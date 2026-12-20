@@ -56,7 +56,7 @@ assert.ok([15n, 105n].includes(store.get('ps').total)); console.log(`ok concurre
 
 // 3. not seen within waitMs, chain time before TTL: pending, kept, next call blocked; later the chain shows it -> stored
 landOnSubmit = false; const before = store.get('ps').total;
-await assert.rejects(call(1), (e: any) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.retryAfterMs > 0);
+await assert.rejects(call(1), (e: any) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.retryAfterMs > 0 && e.reason === 'not-on-chain');
 assert.equal(await open(), 1); assert.equal(store.get('ps').total, before);
 await assert.rejects(call(1), (e: any) => e instanceof PendingCallError && /not settled/.test(e.message)); console.log('ok unseen tx: pending (not failed), next call blocked');
 const pendingTx = (await j.list()).entries[0].txIds![0];
@@ -66,7 +66,7 @@ assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.equal(store.get
 // 4. same, but it never lands: dropped only when chain time passes TTL + margin
 await assert.rejects(call(1), (e: any) => e.outcome === 'pending');
 chainNow = new Date(TTL + 60_000); assert.equal((await g.reconcile())[0].outcome, 'pending');
-chainNow = new Date(TTL + 180_000); assert.equal((await g.reconcile())[0].outcome, 'dropped'); assert.equal(store.get('ps').total, before + 1n);
+chainNow = new Date(TTL + 180_000); assert.deepEqual(((r) => [r.outcome, r.reason])((await g.reconcile())[0]), ['dropped', 'expired']); assert.equal(store.get('ps').total, before + 1n);
 chainNow = new Date('2026-12-19T12:00:00Z'); console.log('ok never lands: dropped only after chain time passes TTL + margin');
 
 // 5. indexer unreachable after submit: offline, kept
@@ -94,21 +94,23 @@ await assert.rejects(callFast(4), /Invalid Transaction/); assert.equal(store.get
 console.log('ok same with fastDrop: entry deleted although the tx landed (documented premise)');
 nodeBehaviour = 'accept';
 // 6d. the chain records FailEntirely. Default: pending until TTL + margin (the same bytes could land again), then dropped.
-nodeBehaviour = 'failEntirely'; const t6d = store.get('ps').total;
-await assert.rejects(call(1), (e: any) => e instanceof CallNotStoredError && e.outcome === 'pending' && /FailEntirely/.test(e.detail) && e.retryAfterMs > 0);
+nodeBehaviour = 'failEntirely'; const t6d = store.get('ps').total; const ev6d = events.length;
+// reason (ui lane): 'fail-entirely-until-ttl' tells this pending apart from 'not-on-chain' without reading the detail
+await assert.rejects(call(1), (e: any) => e instanceof CallNotStoredError && e.outcome === 'pending' && /FailEntirely/.test(e.detail) && e.retryAfterMs > 0 && e.reason === 'fail-entirely-until-ttl');
+assert.equal((events.slice(ev6d).find((e) => e.kind === 'settled') as any)?.reason, 'fail-entirely-until-ttl');
 assert.equal(await open(), 1); assert.equal(store.get('ps').total, t6d);
 // the same bytes land again before TTL: the SUCCESS record wins, stored
 const feTx = (await j.list()).entries[0].txIds![0]; chain.set(feTx, { status: 'SucceedEntirely', blockHeight: 9 });
 assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.equal(store.get('ps').total, t6d + 1n);
 console.log('ok FailEntirely (default): pending, kept; the same bytes landing later are stored');
 await assert.rejects(call(1), (e: any) => e.outcome === 'pending');
-chainNow = new Date(TTL + 60_000); assert.equal((await g.reconcile())[0].outcome, 'pending');
-chainNow = new Date(TTL + 180_000); const rFE = (await g.reconcile())[0]; assert.equal(rFE.outcome, 'dropped'); assert.match(rFE.detail, /block 8 as FailEntirely/);
+chainNow = new Date(TTL + 60_000); const pFE = (await g.reconcile())[0]; assert.deepEqual([pFE.outcome, pFE.reason], ['pending', 'fail-entirely-until-ttl']);
+chainNow = new Date(TTL + 180_000); const rFE = (await g.reconcile())[0]; assert.equal(rFE.outcome, 'dropped'); assert.match(rFE.detail, /block 8 as FailEntirely/); assert.equal(rFE.reason, 'fail-entirely');
 chainNow = new Date('2026-12-19T12:00:00Z'); assert.equal(store.get('ps').total, t6d + 1n);
 console.log('ok FailEntirely (default): dropped after TTL + margin, found record in detail');
 const eFast = await callFast(1).then(() => null, (e) => e);
-assert.ok(eFast instanceof CallNotStoredError && eFast.outcome === 'dropped'); assert.equal(await open(), 0);
-console.log('ok FailEntirely (fastDrop): dropped at once');
+assert.ok(eFast instanceof CallNotStoredError && eFast.outcome === 'dropped' && eFast.reason === 'fail-entirely'); assert.equal(await open(), 0);
+console.log("ok FailEntirely (fastDrop): dropped at once; reason 'fail-entirely-until-ttl' (pending) / 'fail-entirely' (dropped) on CallNotStoredError, results and events");
 nodeBehaviour = 'accept';
 
 // 7. transport error after handing it over, but it did land: ask the chain, store
@@ -463,8 +465,9 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   }
 }
 
-// 18. B1: reconcile({ deadlineMs, signal }) does not hold start-up: entries not reached -> offline (kept), the one in flight
-//     -> busy (journal unknown) and it finishes in the background with its own 'settled' event.
+// 18. B1: reconcile({ deadlineMs, signal }) does not hold start-up: entries not reached -> offline, journal 'unknown' (I40,
+//     FABLE-REVIEW-G must-fix 4: nothing was read for them, so 'kept' would be a claim it cannot make), reason
+//     'not-looked-at'; the one in flight -> busy (journal unknown) and it finishes in the background with its own 'settled' event.
 {
   const jd = new MemoryJournalStore(); const evs: GuardEvent[] = [];
   let release!: () => void; let gate = new Promise<void>((r) => { release = r; }); let hangs = 0;
@@ -477,14 +480,15 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   const rs = await gd.reconcile({ deadlineMs: 60 });
   const took = performance.now() - t;
   assert.ok(took < 1500, `reconcile took ${took} ms past its deadline`);
-  assert.deepEqual(rs.map((r) => [r.entry?.id, r.outcome, r.journal]), [['e-psA', 'busy', 'unknown'], ['e-psB', 'offline', 'kept']]);
-  assert.match(rs[1].detail, /not looked at: its deadline of 60 ms passed/); assert.equal(rs[1].settlesAfter, new Date(TTL + MARGIN).toISOString());
+  assert.deepEqual(rs.map((r) => [r.entry?.id, r.outcome, r.journal]), [['e-psA', 'busy', 'unknown'], ['e-psB', 'offline', 'unknown']]);
+  assert.match(rs[1].detail, /not looked at: its deadline of 60 ms passed; nothing read or written for it/); assert.doesNotMatch(rs[1].detail, /kept/);
+  assert.equal(rs[1].reason, 'not-looked-at'); assert.equal(rs[0].reason, undefined); assert.equal(rs[1].settlesAfter, new Date(TTL + MARGIN).toISOString());
   assert.deepEqual([store.get('psA').total, store.get('psB').total, jd.m.size, hangs], [0n, 0n, 2, 1]);
   assert.equal(evs.filter((e: any) => e.kind === 'settled' && e.entry.id === 'e-psA').length, 0);
   release(); await until(() => evs.some((e: any) => e.kind === 'settled' && e.entry.id === 'e-psA'), 'the late settled event');
   const late: any = evs.find((e: any) => e.kind === 'settled' && e.entry.id === 'e-psA');
   assert.deepEqual([late.outcome, late.journal, store.get('psA').total, (await jd.get(keyOf('c1', 'psA'))) ?? null], ['stored', 'removed', 5n, null]);
-  console.log(`ok B1 reconcile({ deadlineMs: 60 }) returned in ${Math.round(took)} ms: in-flight entry busy (journal unknown), the next offline (kept, nothing read); the in-flight one finished later with its own settled event (stored)`);
+  console.log(`ok B1 reconcile({ deadlineMs: 60 }) returned in ${Math.round(took)} ms: in-flight entry busy (journal unknown), the next offline (journal unknown, reason not-looked-at, nothing read; I40); the in-flight one finished later with its own settled event (stored)`);
   // signal: aborted while the first entry is asked
   gate = new Promise<void>((r) => { release = r; }); const ac = new AbortController(); evs.length = 0;
   await jd.put(mkE('psC', 'cc81'));
@@ -610,6 +614,11 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
     ['no txIds', { ...base, txIds: [] }, /txIds/], ['non-hex id', { ...base, txIds: ['zz'] }, /txIds/], ['no TTL', { ...base, ttl: undefined }, /TTL/],
     ['both prev forms', { ...base, prevHash: 'h' }, /not both/], ['Map in the state', { ...base, nextPrivateState: { m: new Map() } }, /cannot store exactly/],
     ['bad phase', { ...base, phase: 'built' }, /phase/], ['no circuitId', { ...base, circuitId: '' }, /circuitId/], ['nothing', undefined, /needs/],
+    // FABLE-REVIEW-G: a TTL in seconds (1970 as ms, recommendation 1, I42 ④), a carried 'submitted' call without the state it
+    // was built on (must-fix 2, I42 ③), an empty era
+    ['TTL in seconds', { ...base, ttl: Math.floor(TTL / 1000) }, /before 2001-09-09: a TTL in seconds/], ['TTL in seconds as a Date', { ...base, ttl: new Date(Math.floor(TTL / 1000)) }, /in seconds/],
+    ['submitted without prev', { contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', txIds: ['ab0001'], ttl: TTL, nextPrivateState: next, phase: 'submitted', id: 'carried-x' }, /needs prevHash or prevPrivateState/],
+    ['empty era', { ...base, era: '' }, /era/],
   ];
   for (const [name, spec, re] of refused) { const e: any = await go.open(spec).then(() => null, (x) => x); assert.ok(wasNotSent(e) && re.test(e.message), `${name}: ${e}`); }
   assert.equal(jo.m.size, 0); assert.equal(evs.length, 0);
@@ -624,7 +633,18 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   assert.ok(pe instanceof PendingCallError && pe.settled?.outcome === 'pending', String(pe));
   // a second open() of another call is refused the same way; the same id again (portable re-carrying it) writes nothing
   const e2: any = await go.open({ ...base, txIds: ['ab0002'] }).then(() => null, (x) => x); assert.ok(e2 instanceof PendingCallError && wasNotSent(e2));
+  // FABLE-REVIEW-G must-fix 1 (I42 ①): "the same id" is the same call only with the same content. The candidate above was
+  // mutated by the caller (-5n) after open(): re-opening with that changed candidate is ANOTHER call (refused, not sent);
+  // with the candidate as it was opened, it is the same call (opened: false, nothing written).
+  const changed: any = await go.open({ ...base, id: rec.entry.id, phase: 'submitted' }).then(() => null, (x) => x);
+  assert.ok(changed instanceof PendingCallError && wasNotSent(changed) && changed.settled?.outcome === 'pending', String(changed));
+  (next as any).total = prev.total + 9n;
   const again = await go.open({ ...base, id: rec.entry.id, phase: 'submitted' }); assert.equal(again.opened, false); assert.equal((await jo.get(KEY))!.phase, 'submitting');
+  for (const [what, over] of [['tx ids', { txIds: ['ab0009'] }], ['TTL', { ttl: TTL + 1000 }], ['era', { era: 'v10' }], ['starting state', { prevPrivateState: { total: 777n } }]] as const) {
+    const x: any = await go.open({ ...base, ...over, id: rec.entry.id }).then(() => null, (y) => y);
+    assert.ok(x instanceof PendingCallError && wasNotSent(x), `same id, other ${what}: ${x}`);
+  }
+  assert.equal((await jo.get(KEY))!.id, rec.entry.id);
   // it lands: reconcile stores it, as one of callTx's
   chain.set('AB0001', { status: 'SucceedEntirely', blockHeight: 80 });
   const rr = await go.reconcile(); assert.deepEqual(rr.map((r) => [r.outcome, r.journal]), [['stored', 'removed']]); assert.equal(store.get('ps').total, prev.total + 9n);
@@ -640,4 +660,190 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   assert.equal((await jo.get(KEY))!.prevHash, stateHash(cur)); chainNow = new Date(TTL + MARGIN + 1000);
   const rr3 = await go.reconcile(); chainNow = new Date('2026-12-19T12:00:00Z'); assert.deepEqual([rr3[0].entry?.id, rr3[0].outcome, jo.m.size], [r3.entry.id, 'dropped', 0]);
   console.log("ok B7 open(): durable 'submitting' entry (hex ids, TTL, era, network; a copy of the state), journal + beforeSubmit events; slot rules as callTx (B1 settle, PendingCallError); same id -> opened: false; settled by reconcile like callTx's (stored / I2 conflict / dropped past TTL)");
+}
+
+// ───────────── FABLE-REVIEW-G (0.1.1-rc1 review): the four must-fix repros as regressions, and the code-level recommendations ─────────────
+// The review's own world (test/repro-g-common.ts in the review): one fake chain, store and SDK per case.
+function worldG() {
+  const GT = Date.parse('2026-12-19T13:00:00Z');
+  const store = new Map<string, any>(); const chain = new Map<string, any>();
+  const w: any = { store, chain, now: new Date('2026-12-19T12:00:00Z'), sent: [] as string[], land: true, n: 0, TTL: GT };
+  w.providers = {
+    privateStateProvider: { forContract: () => ({ get: async (k: string) => (store.has(k) ? store.get(k) : null), set: async (k: string, v: unknown) => { if (!w.noopSet) store.set(k, v); } }) },
+    midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); if (w.land) chain.set(f.id, { status: 'SucceedEntirely', blockHeight: 7 }); return f.id; } },
+  };
+  w.sdk = {
+    createUnprovenCallTx: async (_p: any, o: any) => { const cur = store.get(o.privateStateId) ?? { total: 0n };
+      return { private: { nextPrivateState: w.nextOf ? w.nextOf(cur) : { total: cur.total + 1n }, result: 'r', unprovenTx: { id: `ee${++w.n}`, ttl: GT } }, public: {} }; },
+    submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx),
+    inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
+  };
+  w.fakeChain = { observe: async (ids: string[]) => { if (w.slow?.(ids)) await (w.gate ?? new Promise((r) => setTimeout(r, w.slowMs ?? 100))); for (const id of ids) { const r = chain.get(id); if (r) return { time: w.now, found: { txId: id, ...r }, network: 'g1' }; } return { time: w.now, found: null, network: 'g1' }; }, genesis: async () => 'g1' };
+  w.journal = new MemoryJournalStore(); w.events = [] as GuardEvent[];
+  w.guard = (extra: any = {}) => createCallGuard(w.providers, { journal: w.journal, sdk: w.sdk, chain: w.fakeChain, waitMs: 5, pollMs: 1, onEvent: (e: GuardEvent) => w.events.push(e), ...extra });
+  return w;
+}
+const GMARGIN = 120_000;
+// 23. must-fix 1 (I42 ①): open({ id }) took ANY entry with that id as "this call": a rebuilt tx B under the same app-level id
+//     got opened: false, the caller submitted it, it landed, and nothing ever stored it (A's empty answer dropped the entry).
+{
+  const w = worldG(); const gg = w.guard(); w.store.set('ps', { total: 0n });
+  const base = { contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x', ttl: w.TTL, prevPrivateState: { total: 0n } };
+  const a = await gg.open({ ...base, id: 'call-1', txIds: ['aa01'], nextPrivateState: { total: 1n } });
+  assert.equal(a.opened, true);
+  const b: any = await gg.open({ ...base, id: 'call-1', txIds: ['bb02'], nextPrivateState: { total: 5n } }).then(() => null, (x) => x);
+  assert.ok(b instanceof PendingCallError && wasNotSent(b), `the rebuilt tx under the same id was taken as the same call: ${b}`);
+  assert.deepEqual([b.settled?.outcome, (await w.journal.get(keyOf('c1', 'ps')))?.txIds], ['pending', ['aa01']]);
+  // the caller is told not to submit B; the same call again (same content) is still opened: false, nothing written
+  const again = await gg.open({ ...base, id: 'call-1', txIds: ['aa01'], nextPrivateState: { total: 1n }, phase: 'submitted' });
+  assert.deepEqual([again.opened, again.entry.txIds, again.entry.phase], [false, ['aa01'], 'submitting']);
+  // A was never sent (the wallet refused it): dropped after TTL + margin, the device keeps 0, the slot is free again
+  w.now = new Date(w.TTL + 10 * 60_000);
+  const r = await gg.reconcile(); assert.deepEqual(r.map((x) => [x.outcome, x.reason]), [['dropped', 'expired']]); assert.equal(w.store.get('ps').total, 0n);
+  console.log('ok FABLE-G must-fix 1: open() with the same id but another tx (rebuilt under the app id) -> PendingCallError (not sent), the journaled tx stays watched; the same call again -> opened: false');
+}
+// 24. must-fix 2 (I42 ③): open({ phase: 'submitted' }) without prevHash / prevPrivateState took "whatever is stored now" as the
+//     call's base: I2 was void, a newer stored state (S2) was overwritten by the carried call's older candidate (S1).
+{
+  const w = worldG(); const gg = w.guard();
+  w.store.set('ps', { total: 2n }); w.chain.set('aa01', { status: 'SucceedEntirely', blockHeight: 5 });
+  const carried = { contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x', id: 'carried-T', phase: 'submitted' as const, txIds: ['aa01'], ttl: w.TTL, nextPrivateState: { total: 1n } };
+  const e: any = await gg.open(carried).then(() => null, (x) => x);
+  assert.ok(wasNotSent(e) && /needs prevHash or prevPrivateState/.test(e.message), String(e)); assert.equal(w.journal.m.size, 0);
+  assert.deepEqual(await gg.reconcile(), []); assert.equal(w.store.get('ps').total, 2n);
+  // carried with the state it was built on (S0): landed over another state -> conflict, never overwritten (I2 holds)
+  await gg.open({ ...carried, prevHash: stateHash({ total: 0n }) });
+  const r = await gg.reconcile(); assert.deepEqual(r.map((x) => x.outcome), ['conflict']); assert.equal(w.store.get('ps').total, 2n);
+  console.log("ok FABLE-G must-fix 2: open({ phase: 'submitted' }) without the carried base -> refused (not sent, nothing journaled); with it, a newer stored state is a conflict, not overwritten");
+}
+// 25. must-fix 3 (I38): discard({ force }) removed a healthy, still pending entry only because its era differed, BEFORE TTL +
+//     margin; the tx landed afterwards and its state was lost.
+{
+  const w = worldG(); w.land = false; w.store.set('ps', { total: 0n });
+  const v9 = w.guard(); await v9.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).catch(() => {});
+  const v10 = w.guard({ sdk: { ...w.sdk, era: 'v10' } });
+  const [r] = await v10.reconcile(); assert.equal(r.outcome, 'pending');
+  const rec: any = await v10.discard(r.key, { id: r.entry!.id, force: true, reason: 'looks stuck' }).then((x) => x, (x) => x);
+  assert.ok(rec instanceof Error && /can still land/.test(rec.message), `force went before TTL + margin: ${rec?.action ?? rec}`);
+  assert.ok(await w.journal.get(r.key), 'the refused force removed the entry');
+  // it lands within its TTL: reconcile() on the v10 guard stores it (a landing is settled across eras, I37)
+  w.chain.set('ee1', { status: 'SucceedEntirely', blockHeight: 9 });
+  const st = await v10.reconcile(); assert.deepEqual(st.map((x) => [x.outcome, x.journal]), [['stored', 'removed']]); assert.equal(w.store.get('ps').total, 1n);
+  // never lands: past TTL + margin it is undecidable (cross-era); the next call says force discard, not resolve(); force goes
+  await v9.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).catch(() => {});
+  w.now = new Date(w.TTL + GMARGIN); // exactly at TTL + margin: still pending (I17 boundary), force refused
+  const at: any = await v10.discard(r.key, { id: (await w.journal.get(r.key))!.id, force: true, reason: 'gone' }).then((x) => x, (x) => x);
+  assert.ok(at instanceof Error && /can still land/.test(at.message), String(at?.action ?? at));
+  w.now = new Date(w.TTL + GMARGIN + 1000);
+  const [u] = await v10.reconcile(); assert.deepEqual([u.outcome, u.reason], ['undecidable', 'cross-era']);
+  const pe: any = await v10.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).then(() => null, (x) => x);
+  assert.ok(pe instanceof PendingCallError && /discard\(key, \{ id, force: true, reason \}\)/.test(pe.message) && !/decide it with resolve\(\)/.test(pe.message), String(pe?.message));
+  const gone = await v10.discard(u.key, { id: u.entry!.id, force: true, reason: 'checked: never landed' });
+  assert.equal(gone?.action, 'force-discard'); assert.equal(w.journal.m.size, 0); assert.equal(w.store.get('ps').total, 1n);
+  console.log('ok FABLE-G must-fix 3: force on an entry only its era keeps (I37) is refused until chain time passes TTL + margin; it lands meanwhile -> stored; after, undecidable (cross-era) -> PendingCallError says force discard; force goes');
+}
+// 26. must-fix 4 (I40): reconcile({ deadlineMs }) said journal: 'kept' for an entry it never looked at, while another settle
+//     had already stored and removed it.
+{
+  const w = worldG(); w.land = false; const gg = w.guard(); const g2 = w.guard();
+  w.store.set('p1', { total: 0n }); w.store.set('p2', { total: 0n });
+  for (const ps of ['p1', 'p2']) await gg.callTx({ contractAddress: 'c1', privateStateId: ps, circuitId: 'x' }).catch(() => {});
+  w.chain.set('ee2', { status: 'SucceedEntirely', blockHeight: 9 });
+  w.slow = (ids: string[]) => ids.includes('ee1'); w.slowMs = 150;
+  const p = gg.reconcile({ deadlineMs: 50 });
+  await sleep(10);
+  await g2.reconcile().catch(() => {});
+  const rs = await p; const x = rs.find((y) => y.key === keyOf('c1', 'p2'))!;
+  assert.equal(await w.journal.get(keyOf('c1', 'p2')), null); assert.equal(w.store.get('p2').total, 1n);
+  assert.deepEqual([x.outcome, x.journal, x.reason], ['offline', 'unknown', 'not-looked-at']); assert.doesNotMatch(x.detail, /kept/);
+  await sleep(200); // let the in-flight p1 settle end
+  console.log("ok FABLE-G must-fix 4: an entry reconcile({ deadlineMs }) did not look at is offline / journal 'unknown' / reason 'not-looked-at' (another settle had stored and removed it)");
+}
+// 27. recommendations 2 (I44) and 9 (I45): a stored call never throws afterwards (an undefined candidate used to throw a
+//     SyntaxError after the save); one hand-over per call (an SDK retry of submitTx is refused, no second beforeSubmit).
+{
+  const w = worldG(); w.store.set('pu', { total: 0n }); w.nextOf = () => undefined;
+  const gg = w.guard();
+  const r = await gg.callTx({ contractAddress: 'c1', privateStateId: 'pu', circuitId: 'x' });
+  assert.deepEqual([r.status, r.journal, r.private.nextPrivateState, r.cleanup, w.store.get('pu'), w.journal.m.size], ['SucceedEntirely', 'removed', undefined, [], undefined, 0]);
+  w.nextOf = undefined;
+  // an SDK that retries submitTx after a transport error (the first send arrived and landed): refused, the call still settles
+  let subs = 0; let fail = true; const sdkR = { ...w.sdk, submitTxAsync: async (p: any, o: any) => { try { return await p.midnightProvider.submitTx(o.unprovenTx); } catch { return p.midnightProvider.submitTx(o.unprovenTx); } } };
+  const provR = { ...w.providers, midnightProvider: { submitTx: async (f: any) => { subs++; w.chain.set(f.id, { status: 'SucceedEntirely', blockHeight: 8 }); if (fail) { fail = false; throw new Error('socket hang up ECONNRESET'); } return f.id; } } };
+  const evs: GuardEvent[] = [];
+  const gr = createCallGuard(provR, { journal: w.journal, sdk: sdkR, chain: w.fakeChain, waitMs: 5, pollMs: 1, onEvent: (e) => evs.push(e) });
+  w.store.set('pr', { total: 0n });
+  const rr = await gr.callTx({ contractAddress: 'c1', privateStateId: 'pr', circuitId: 'x' });
+  assert.deepEqual([rr.status, subs, evs.filter((e) => e.kind === 'beforeSubmit').length, w.store.get('pr').total], ['SucceedEntirely', 1, 1, 1n]);
+  console.log('ok FABLE-G rec 2 / 9: an undefined candidate is stored and returned (no throw after stored, I44); an SDK retry of submitTx is refused: 1 send, 1 beforeSubmit, stored (I45)');
+}
+// 28. recommendations 3 (I43), 4, 5 (I46), 7, 8: wrap() refuses another era's handle and honours circuitIds; open({ era });
+//     the guard's era is read once; this run's own pre-submit leftover does not block its next call for maxBuildMs.
+{
+  const w = worldG(); w.store.set('ps', { total: 0n }); const gg = w.guard();
+  const deployed = { contractAddress: 'c1', compiledContract: {}, era: 'v9', callTx: { x: async () => {}, y: async () => {} } };
+  assert.throws(() => gg.wrap({ ...deployed, era: 'v8' }, { privateStateId: 'ps' }), /handle of ledger era v8, but this guard builds and reads era v9/);
+  const wr = gg.wrap(deployed, { privateStateId: 'ps', circuitIds: ['x'] });
+  const ny: any = await wr.callTx.y().then(() => null, (e) => e); assert.ok(ny instanceof NotSentError && /not checked when this contract was found/.test(ny.message)); assert.equal(w.journal.m.size, 0);
+  assert.equal((await wr.callTx.x()).status, 'SucceedEntirely');
+  assert.throws(() => gg.wrap(deployed, { privateStateId: 'ps', circuitIds: ['zz'] }), /circuitIds/); assert.throws(() => gg.wrap(deployed, { privateStateId: 'ps', circuitIds: [] }), /circuitIds/);
+  // open({ era }): a carried v10 entry on a v9 guard is never dropped (I37): past TTL + margin it is undecidable
+  const o = await gg.open({ contractAddress: 'c1', privateStateId: 'pe', circuitId: 'x', txIds: ['ab10'], ttl: w.TTL, nextPrivateState: { total: 1n }, prevPrivateState: null, phase: 'submitted', era: 'v10' });
+  assert.equal(o.entry.era, 'v10'); w.now = new Date(w.TTL + GMARGIN + 1000);
+  assert.deepEqual((await gg.reconcile()).map((x) => [x.outcome, x.reason]), [['undecidable', 'cross-era']]);
+  await gg.discard(o.key, { id: o.entry.id, force: true, reason: 'test' }); w.now = new Date('2026-12-19T12:00:00Z');
+  // I46: sdk.era is read once; a later change is not seen (entries and decisions keep the guard's era)
+  const sdk10 = { ...w.sdk, era: 'v10' }; const g10 = w.guard({ sdk: sdk10 }); sdk10.era = 'v9'; w.land = false;
+  const e10: any = await g10.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).then(() => null, (e) => e);
+  assert.ok(e10 instanceof CallNotStoredError && e10.entry.era === 'v10', String(e10));
+  w.now = new Date(w.TTL + GMARGIN + 1000);
+  assert.deepEqual((await g10.reconcile()).map((x) => x.outcome), ['dropped']); // v10 entry, v10 guard: same era, dropped
+  w.now = new Date('2026-12-19T12:00:00Z'); w.land = true;
+  // recommendation 7: a 'built' entry of THIS run (its remove failed earlier) is a leftover once this guard holds the key
+  const me = nodeLiveness().me();
+  await w.journal.put({ key: keyOf('c1', 'ps'), id: 'mine-built', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x', phase: 'built', owner: me, createdAt: 'x', updatedAt: new Date().toISOString() } as any);
+  const ok7 = await gg.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' });
+  assert.equal(ok7.status, 'SucceedEntirely');
+  const healed: any = w.events.find((e: any) => e.kind === 'settled' && e.entry.id === 'mine-built'); assert.deepEqual([healed?.outcome, healed?.reason], ['dropped', 'never-sent']);
+  // ... while one of another live process stays busy (test 17), and an older run of this pid is dead (test 11)
+  console.log("ok FABLE-G rec 3 / 4 / 5 / 7: wrap() refuses a v8 handle and honours circuitIds (NotSentError); open({ era }) keeps the carried era (I37 undecidable, never dropped); sdk.era read once (I46); this run's own 'built' leftover is dropped (never-sent), the call goes on");
+}
+// 29. recommendation 6 (I40): an InvariantError is never swallowed: in the background after a deadline it is a 'warning'
+//     event (code 'invariant') and goes to a running watch's onError; in the foreground reconcile() throws it with the pass's
+//     results, and watch() hands those to onChange before onError. Optional DiscardOptions.storedHash (I32) is compared.
+{
+  const w = worldG(); w.store.set('pa', { total: 0n }); w.store.set('pb', { total: 0n }); w.land = false;
+  const gg = w.guard();
+  for (const ps of ['pa', 'pb']) await gg.callTx({ contractAddress: 'c1', privateStateId: ps, circuitId: 'x' }).catch(() => {});
+  w.chain.set('ee1', { status: 'SucceedEntirely', blockHeight: 9 }); w.noopSet = true; // a store whose set() keeps nothing: I5
+  let open1!: () => void; w.gate = new Promise<void>((r) => { open1 = r; }); w.slow = (ids: string[]) => ids.includes('ee1');
+  const errs: unknown[] = []; const seen: SettleResult[][] = [];
+  const wt = gg.watch({ minMs: 60_000, maxMs: 60_000, offlineMs: 60_000, deadlineMs: 30, onChange: (rs) => seen.push(rs), onError: (e) => errs.push(e) });
+  await until(() => seen.length >= 1, 'the first watch pass');
+  assert.deepEqual(seen[0].map((x) => [x.outcome, x.journal]), [['busy', 'unknown'], ['offline', 'unknown']]);
+  open1(); await until(() => errs.length >= 1, 'the background InvariantError in onError');
+  assert.ok(errs[0] instanceof InvariantError && (errs[0] as InvariantError).id === 'I5');
+  const warn: any = w.events.find((e: any) => e.kind === 'warning' && e.code === 'invariant'); assert.match(warn?.detail ?? '', /invariant I5/);
+  const late: any = w.events.filter((e: any) => e.kind === 'settled' && e.entry.id === seen[0][0].entry?.id).at(-1); assert.deepEqual([late.outcome, late.reason], ['offline', 'invariant']);
+  wt.stop(); w.slow = undefined;
+  // foreground: thrown at the end, with every entry's result; watch: onChange gets them, then onError
+  const fg: any = await gg.reconcile().then(() => null, (e) => e);
+  assert.ok(fg instanceof InvariantError && Array.isArray(fg.results), String(fg));
+  assert.deepEqual(fg.results.map((x: SettleResult) => [x.outcome, x.reason ?? null]), [['offline', 'invariant'], ['pending', 'not-on-chain']]);
+  const seen2: SettleResult[][] = []; const errs2: unknown[] = [];
+  const w2 = gg.watch({ minMs: 60_000, maxMs: 60_000, offlineMs: 60_000, onChange: (rs) => seen2.push(rs), onError: (e) => errs2.push(e) });
+  await until(() => errs2.length >= 1, 'the watch onError'); w2.stop();
+  assert.equal(seen2.length, 1); assert.deepEqual(seen2[0].map((x) => x.outcome), ['offline', 'pending']);
+  w.noopSet = false; assert.deepEqual((await gg.reconcile()).map((x) => x.outcome), ['stored', 'pending']);
+  // DiscardOptions.storedHash: a damaged entry (no TTL) is undecidable with the storedHash it was shown; force with another
+  // stored state -> StaleDecisionError, nothing changed; with the shown one it goes
+  const kb = keyOf('c1', 'pb'); const eb = (await w.journal.get(kb))!; await w.journal.put({ ...eb, ttl: undefined } as any);
+  const [ub] = await gg.reconcile(); assert.deepEqual([ub.outcome, ub.reason], ['undecidable', 'no-tx-ids-or-ttl']);
+  w.store.set('pb', { total: 42n });
+  const stale: any = await gg.discard(kb, { id: ub.entry!.id, force: true, reason: 'x', storedHash: ub.storedHash }).then(() => null, (e) => e);
+  assert.ok(stale instanceof Error && stale.constructor.name === 'StaleDecisionError', String(stale)); assert.ok(await w.journal.get(kb));
+  await assert.rejects(gg.discard(kb, { id: ub.entry!.id, force: true, reason: 'x', storedHash: '' }), /storedHash/);
+  const [ub2] = await gg.reconcile();
+  assert.equal((await gg.discard(kb, { id: ub2.entry!.id, force: true, reason: 'x', storedHash: ub2.storedHash }))?.action, 'force-discard');
+  console.log("ok FABLE-G rec 6: background InvariantError -> 'warning' (invariant) + settled reason 'invariant' + watch onError; foreground -> thrown with err.results, watch onChange then onError; discard({ storedHash }) compared (StaleDecisionError when it changed)");
 }

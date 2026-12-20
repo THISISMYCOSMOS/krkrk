@@ -3,10 +3,15 @@
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
 import type { JournalEntry } from './types.ts';
-import { otherScope, otherEra, eraOf, short, type Decision, type Observation } from './decide.ts';
+import { otherScope, otherEra, eraOf, short, type Decision, type Observation, type ChainAnswer } from './decide.ts';
 
 export class InvariantError extends Error {
   id: string;
+  /**
+   * reconcile() only (FABLE-REVIEW-G recommendation 6): the results (SettleResult[]) of every entry of the same pass,
+   * this one included as 'offline' with reason 'invariant'. watch() hands them to onChange before onError.
+   */
+  results?: readonly unknown[];
   constructor(id: string, msg: string) {
     super(`call-guard: invariant ${id} violated: ${msg}. Nothing further was changed; please report this.`);
     this.name = 'InvariantError';
@@ -122,8 +127,42 @@ export function checkCleanupClaim(said: string, reread: { id?: string } | null |
  */
 export function checkSeen(e: Pick<JournalEntry, 'id' | 'prevHash' | 'nextHash' | 'ttl' | 'txIds'> | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string, status?: string) {
   invariant(!!e && typeof seen?.id === 'string' && e.id === seen.id, 'I32', `${action} of entry ${String(e?.id).slice(0, 8)}, but the entry shown was ${String(seen?.id).slice(0, 8)}`);
-  if (action === 'discard') return;
+  // discard() leaves the store alone, so the stored state it was shown matters only when the person passed it (DiscardOptions.storedHash)
+  if (action === 'discard') { invariant(seen.storedHash === undefined || storedHash === seen.storedHash, 'I32', `discard over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`); return; }
   invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
   const settles = status === 'SucceedEntirely' && !!e.txIds?.length && typeof e.ttl === 'string' && Number.isFinite(Date.parse(e.ttl)) && (storedHash === e.prevHash || storedHash === e.nextHash);
   invariant((status === 'SucceedEntirely' || status === 'FailFallible') && !settles, 'I32', `${action} of a call that is not a person's decision (chain ${status ?? 'nothing'}, stored state ${settles ? "is the call's starting state or its candidate" : 'unknown'}): reconcile() settles it`);
+}
+
+/**
+ * I38 (FABLE-REVIEW-G must-fix 3): discard(key, { force }) of an entry stuckReason() does not name (the I37 way out for an
+ * entry written for another ledger era) only where decide() says undecidable (cross-era) right now: a sent entry of another
+ * era than the guard's, an explicit chain answer from its network that does not show it landed, and chain time past its
+ * TTL + margin. Before that it can still land, and reconcile() settles it (stored across eras, I37). Checked right before
+ * the remove.
+ */
+export function checkForce(e: JournalEntry, era: string, a: ChainAnswer | undefined, marginMs: number) {
+  if (stuckReason(e) !== null) return;
+  invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I38', `force discard of a settleable ${e.phase} entry`);
+  invariant(eraOf(e) !== era, 'I38', `force discard of a settleable entry of the guard's own ledger era ${era}`);
+  invariant(!!a, 'I38', 'force discard of a settleable entry without a chain answer');
+  const s = a.found?.status;
+  invariant(s !== 'SucceedEntirely' && s !== 'FailFallible', 'I38', `force discard while the chain shows it landed (${s})`);
+  invariant(!(e.network && a.network !== e.network), 'I38', 'force discard on an answer from another network');
+  invariant(a.time instanceof Date && a.time.getTime() > Date.parse(e.ttl!) + marginMs, 'I38', `force discard before chain time passed its TTL ${e.ttl} + ${marginMs / 1000} s: it can still land`);
+}
+
+/**
+ * I42 (FABLE-REVIEW-G must-fix 1, 2): when open() returns (opened or not), the durable entry is a sent-phase entry that
+ * covers this call: every tx id, the TTL, the candidate's hash, the starting state's hash the caller gave (when given) and
+ * the era it was opened for. Checked on the entry read back right before open() returns.
+ */
+export function checkOpened(durable: JournalEntry | null, want: { id?: string; txIds: readonly string[]; ttl: string; nextHash: string; prevHash?: string; era: string }) {
+  invariant(!!durable && (durable.phase === 'submitting' || durable.phase === 'submitted'), 'I42', `open() returns, but the journal holds ${durable ? `a ${durable.phase} entry` : 'nothing'}`);
+  invariant(want.id === undefined || durable.id === want.id, 'I42', `open() returns, but the journal holds entry ${String(durable.id).slice(0, 8)}, not ${String(want.id).slice(0, 8)}`);
+  invariant(want.txIds.length > 0 && want.txIds.every((t) => durable.txIds?.includes(t)), 'I42', 'open() returns, but the journal entry does not carry every tx id of this call');
+  invariant(durable.ttl === want.ttl, 'I42', `open() returns, but the journal entry's TTL ${durable.ttl} is not this call's ${want.ttl}`);
+  invariant(durable.nextHash === want.nextHash, 'I42', "open() returns, but the journal entry's candidate is not this call's nextPrivateState");
+  invariant(want.prevHash === undefined || durable.prevHash === want.prevHash, 'I42', "open() returns, but the journal entry's starting state is not the one given (prevHash / prevPrivateState)");
+  invariant(eraOf(durable) === want.era, 'I42', `open() returns, but the journal entry is of ledger era ${eraOf(durable)}, not ${want.era}`);
 }

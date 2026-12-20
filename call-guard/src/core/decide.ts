@@ -13,6 +13,9 @@
 //  5. An answer read by another ledger era's code is no proof that a tx did NOT land (I37, B8): an entry written for
 //     another era than the guard's is never dropped; a landing it shows is still settled (stored / conflict / undecidable).
 
+import type { SettleReason } from './types.ts';
+export type { SettleReason } from './types.ts';
+
 export type Outcome =
   | 'stored'       // landed SucceedEntirely: new private state saved (or already saved)
   | 'dropped'      // can never land, or failed entirely: private state unchanged
@@ -78,7 +81,8 @@ const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'f
   ? `written without a scope (this guard: ${short(o.scope)}), so its account is unknown: kept; ${UNSCOPED_WAY}`
   : `written for another account (scope ${short(e.scope)}, this guard: ${short(o.scope)}): kept; it is settled when the guard runs with that account's scope` });
 
-export interface Decision { outcome: Outcome; action: 'none' | 'delete' | 'save'; detail: string; retryAfterMs?: number }
+/** reason: see SettleReason (core/types.ts); set exactly where the table gives one (the prop test checks the pairs). */
+export interface Decision { outcome: Outcome; action: 'none' | 'delete' | 'save'; detail: string; retryAfterMs?: number; reason?: SettleReason }
 
 export const isPreSubmit = (e: EntryFacts) => e.phase === 'reserved' || e.phase === 'built';
 /** A TTL the decision can use: an ISO string Date.parse reads. A broken one is treated as missing (I17, I21). */
@@ -91,12 +95,12 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
     if (otherScope(e, o.scope)) return foreignScope(e, o);
     return o.ownerAlive
       ? { outcome: 'busy', action: 'none', detail: 'another call on this private state is still being built' }
-      : { outcome: 'dropped', action: 'delete', detail: 'never handed to the node' };
+      : { outcome: 'dropped', action: 'delete', detail: 'never handed to the node', reason: 'never-sent' };
   }
   if (o.pre !== false) throw new Error('decide: submitted entry needs a chain observation');
   if (otherScope(e, o.scope)) return foreignScope(e, o);
-  if (!e.txIds?.length || !e.ttl) return { outcome: 'undecidable', action: 'none', detail: 'submitted without tx ids or TTL: cannot be decided from the chain' };
-  if (!validTtl(e.ttl)) return { outcome: 'undecidable', action: 'none', detail: `submitted with an unparseable TTL "${String(e.ttl).slice(0, 30)}": cannot be decided from the chain` };
+  if (!e.txIds?.length || !e.ttl) return { outcome: 'undecidable', action: 'none', detail: 'submitted without tx ids or TTL: cannot be decided from the chain', reason: 'no-tx-ids-or-ttl' };
+  if (!validTtl(e.ttl)) return { outcome: 'undecidable', action: 'none', detail: `submitted with an unparseable TTL "${String(e.ttl).slice(0, 30)}": cannot be decided from the chain`, reason: 'no-tx-ids-or-ttl' };
   if (!o.chain.ok) return { outcome: 'offline', action: 'none', detail: `no answer from the chain: ${o.chain.why}` };
   if (e.network && o.chain.network && e.network !== o.chain.network) {
     return { outcome: 'foreign', action: 'none', detail: `written on another network (genesis ${e.network.slice(0, 12)}…, now ${o.chain.network.slice(0, 12)}…): kept; discard() it if that network is gone` };
@@ -107,23 +111,23 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   // I37: what would drop this entry (an empty answer or FailEntirely past TTL + margin, fastDrop) was read by another
   // era's code than the entry's: no proof. Kept for a person (undecidable) once it would have been dropped.
   const eraNote = `written for ledger era ${eraOf(e)}, this guard reads era ${o.era}`;
-  const crossEra = (what: string): Decision => ({ outcome: 'undecidable', action: 'none', detail: `${what}, but the entry was ${eraNote}: an answer across eras is no proof that it did not land (I37); kept: discard(key, { id, force: true, reason }) once you are sure` });
+  const crossEra = (what: string): Decision => ({ outcome: 'undecidable', action: 'none', detail: `${what}, but the entry was ${eraNote}: an answer across eras is no proof that it did not land (I37); kept: discard(key, { id, force: true, reason }) once you are sure`, reason: 'cross-era' });
   const cross = otherEra(e, o);
   if (found) {
     const at = `block ${found.blockHeight ?? '?'}`;
     if (found.status === 'FailEntirely') {
       if (cross && late) return crossEra(`landed in ${at} as FailEntirely and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
-      if ((fastDrop || late) && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed${fastDrop && !late ? ' (fastDrop)' : `; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`}` };
-      return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime() };
+      if ((fastDrop || late) && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed${fastDrop && !late ? ' (fastDrop)' : `; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`}`, reason: 'fail-entirely' };
+      return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };
     }
-    if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()` };
+    if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()`, reason: 'fail-fallible' };
     if (o.storedHash === e.nextHash) return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
     if (o.storedHash !== e.prevHash) return { outcome: 'conflict', action: 'none', detail: `landed in ${at}, but the stored private state changed since the call began: not overwritten; decide with resolve()` };
     return { outcome: 'stored', action: 'save', detail: `landed in ${at}; saved` };
   }
   if (late && cross) return crossEra(`the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
   if (late) {
-    return { outcome: 'dropped', action: 'delete', detail: `the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s): it can no longer land` };
+    return { outcome: 'dropped', action: 'delete', detail: `the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s): it can no longer land`, reason: 'expired' };
   }
-  return { outcome: 'pending', action: 'none', detail: `not on chain yet; it can still land until ${e.ttl} (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime() };
+  return { outcome: 'pending', action: 'none', detail: `not on chain yet; it can still land until ${e.ttl} (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'not-on-chain' };
 }

@@ -68,26 +68,28 @@ const acrossEras = (e: EntryFacts, o: Observation) => o.era !== undefined && (e.
 const validTtl = (t: unknown): t is string => typeof t === 'string' && t !== '' && Number.isFinite(Date.parse(t));
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
-function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => void, n = 3000) {
+// fast-check 5: fc.assert returns a Promise even for a synchronous property, and a failure rejects it. Not awaited, a
+// failing property printed "ok prop" first and died later as an unhandled rejection (FABLE-REVIEW-G); every call awaits.
+async function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => void, n = 3000) {
   if (modelOnly) return;
-  fc.assert(fc.property(arb, (a: any) => { p(...a); }), { numRuns: runs(n), seed });
+  await fc.assert(fc.property(arb, (a: any) => { p(...a); }), { numRuns: runs(n), seed });
   console.log(`ok prop ${name}`);
 }
 const asEntry = (e: EntryFacts) => ({ key: 'k', id: 'i', contractAddress: 'c', privateStateId: 'p', circuitId: 'x', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: '', updatedAt: '', ...e }) as JournalEntry;
 
 // I15: total (every well-formed input gets a decision from the table) and deterministic and pure.
-prop('I15 decide is total, deterministic and pure', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I15 decide is total, deterministic and pure', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const e0 = structuredClone(e), o0 = structuredClone(o);
   const d = decide(e, o, m, f);
   assert.ok(OUTCOMES.has(d.outcome) && ACTIONS[d.outcome]?.includes(d.action) && typeof d.detail === 'string', JSON.stringify(d));
   assert.deepEqual(decide(e, o, m, f), d);
   assert.deepEqual(structuredClone(e), e0); assert.deepEqual(structuredClone(o), o0); // (fast-check records have a null prototype)
 });
-prop('I15 an observation of the wrong kind is refused, never guessed', fc.tuple(fc.oneof(fc.tuple(preA, postObsA), fc.tuple(submittedA, preObsA)), marginA), ([e, o], m) => {
+await prop('I15 an observation of the wrong kind is refused, never guessed', fc.tuple(fc.oneof(fc.tuple(preA, postObsA), fc.tuple(submittedA, preObsA)), marginA), ([e, o], m) => {
   assert.throws(() => decide(e as EntryFacts, o as Observation, m), /decide: /);
 });
 // I1: delete only with proof.
-prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
   if (d.action !== 'delete') return;
   if (o.pre) { assert.equal(o.ownerAlive, false); return; }
@@ -98,7 +100,7 @@ prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tuple(case
   assert.ok(proof, JSON.stringify({ e, o, d }));
 });
 // I2 + I8: save only on SucceedEntirely over exactly the state the call started from.
-prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
   if (o.pre) { assert.notEqual(d.action, 'save'); return; }
   if (d.action === 'save') {
@@ -109,40 +111,55 @@ prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA
   assert.equal(d.outcome === 'conflict', !!landed && o.storedHash !== e.prevHash && o.storedHash !== e.nextHash);
 });
 // I7: no answer, no change.
-prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
+await prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
   assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && notOurs(e, o)));
 });
 // I27/I29: an entry whose scope is not the guard's is foreign: no save, no delete, whatever the chain or the owner says
 // (pre-submit too). "No scope" counts as a scope of its own (I29): an unscoped entry is foreign to a scoped guard and a
 // scoped entry to a guard without scope.
-prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
   if (e.scope === o.scope) return;
   assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none');
   assert.match(d.detail, e.scope === undefined ? /without a scope.*guard WITHOUT scope/ : /another account/);
 });
 // ... and when both have no scope, the decision is the one two equal scopes get (as before scope existed).
-prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   if (e.scope !== undefined || o.scope !== undefined) return;
   assert.deepEqual(decide(e, o, m, f), decide({ ...e, scope: 'sX' }, { ...o, scope: 'sX' } as Observation, m, f));
 });
 // I14: foreign entries are kept.
-prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
+await prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
   const foreign = o.chain.ok && e.network && o.chain.network && e.network !== o.chain.network;
   if (foreign) assert.equal(d.action, 'none');
   if (foreign && e.txIds?.length && e.ttl) assert.equal(d.outcome, 'foreign');
 });
 // I17: retryAfterMs exactly for pending, never negative.
-prop('I17 retryAfterMs defined iff pending, and >= 0', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I17 retryAfterMs defined iff pending, and >= 0', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
   assert.equal(d.retryAfterMs !== undefined, d.outcome === 'pending');
   if (d.outcome === 'pending') assert.ok(Number.isFinite(d.retryAfterMs) && d.retryAfterMs! >= 0, String(d.retryAfterMs));
 });
+// reason (SettleReason, asked for by the ui lane): restated from the observation, independently of decide.ts. FailEntirely
+// kept before TTL + margin is 'fail-entirely-until-ttl' (never 'not-on-chain'); every drop and undecidable says why; the
+// other outcomes carry none.
+await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+  const d = decide(e, o, m, f);
+  const st = !o.pre && o.chain.ok ? o.chain.answer.found?.status : undefined;
+  const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : 'expired')
+    : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
+    : d.outcome === 'undecidable' ? (!e.txIds?.length || !validTtl(e.ttl) ? 'no-tx-ids-or-ttl' : st === 'FailFallible' ? 'fail-fallible' : 'cross-era')
+    : undefined;
+  assert.equal(d.reason, want, JSON.stringify({ e, o, d }));
+  if (d.reason === 'cross-era') assert.ok(acrossEras(e, o) && !o.pre && o.chain.ok && o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m, 'cross-era only across eras, past TTL + margin');
+  // kept only while the same bytes can still land: chain time not past TTL + margin, and no fastDrop (or across eras)
+  if (d.reason === 'fail-entirely-until-ttl') assert.ok(!o.pre && o.chain.ok && o.chain.answer.time.getTime() <= Date.parse(e.ttl!) + m && (!f || acrossEras(e, o)));
+});
 // I37 (B8): across ledger eras a submitted entry is never dropped; the only delete is "already saved" (the stored state
 // is its candidate). Pre-submit entries (never sent) are not compared.
-prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
+await prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
   if (!acrossEras(e, o) || d.action !== 'delete') return;
   assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash, JSON.stringify({ e, o, d }));
@@ -150,7 +167,7 @@ prop('I37 across eras: no drop of a submitted entry (only the already-saved dele
 });
 // ... and that is the only difference: the decision within the entry's own era, unless that one is a drop; a drop becomes
 // undecidable (past TTL + margin: a person's, with force discard) or pending (fastDrop before TTL + margin).
-prop('I37 across eras: the same decision as within the era, a drop becomes undecidable / pending', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I37 across eras: the same decision as within the era, a drop becomes undecidable / pending', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   if (!acrossEras(e, o)) return;
   const d = decide(e, o, m, f); const same = decide(e, { ...o, era: e.era ?? 'v9' } as Observation, m, f);
   if (o.pre || same.outcome !== 'dropped') { assert.deepEqual(d, same); return; }
@@ -158,7 +175,7 @@ prop('I37 across eras: the same decision as within the era, a drop becomes undec
   if (d.outcome === 'undecidable') assert.match(d.detail, /ledger era .*\(I37\).*force: true/);
 });
 // Time only moves a missing tx towards dropped, never back: pending at t => pending at any earlier t; dropped => dropped later.
-prop('I1 time-monotone: a later chain time never revives, an earlier one never drops', fc.tuple(submittedA, postObsA.filter((o) => o.chain.ok && (!o.chain.answer.found || o.chain.answer.found.status === 'FailEntirely')), marginA, fc.integer({ min: 0, max: 2 * H }), fastA), (e, o, m, dt, f) => {
+await prop('I1 time-monotone: a later chain time never revives, an earlier one never drops', fc.tuple(submittedA, postObsA.filter((o) => o.chain.ok && (!o.chain.answer.found || o.chain.answer.found.status === 'FailEntirely')), marginA, fc.integer({ min: 0, max: 2 * H }), fastA), (e, o, m, dt, f) => {
   const at = (ms: number) => decide(e, { ...o, chain: { ...(o.chain as any), answer: { ...(o.chain as any).answer, time: new Date(ms) } } }, m, f).outcome;
   const t = (o.chain as any).answer.time.getTime();
   if (at(t) === 'dropped') assert.equal(at(t + dt), 'dropped');
@@ -167,11 +184,11 @@ prop('I1 time-monotone: a later chain time never revives, an earlier one never d
 // The runtime restatement (src/core/invariants.ts checkDecision) accepts every decision decide() makes.
 // Domain: guard.ts always reads storedHash when the chain shows SucceedEntirely (decide's precondition, INVARIANTS.md I15).
 const guardDomain = ([e, o]: [EntryFacts, Observation]) => o.pre || !(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely') || o.storedHash !== undefined;
-prop('runtime checkDecision accepts every decide() result', fc.tuple(caseA.filter(guardDomain), marginA, fastA), ([e, o], m, f) => {
+await prop('runtime checkDecision accepts every decide() result', fc.tuple(caseA.filter(guardDomain), marginA, fastA), ([e, o], m, f) => {
   checkDecision(asEntry(e), o, decide(e, o, m, f), m, f);
 });
 // FailEntirely (I1, review must-fix 4): before TTL + margin it is kept unless fastDrop; after, it is dropped either way.
-prop('I1 FailEntirely: dropped before TTL + margin only with fastDrop', fc.tuple(submittedA.filter((e) => !!e.txIds?.length && !!e.ttl && !e.network && !e.scope), marginA, fc.integer({ min: -2 * H, max: 2 * H }), fastA), (e, m, dt, f) => {
+await prop('I1 FailEntirely: dropped before TTL + margin only with fastDrop', fc.tuple(submittedA.filter((e) => !!e.txIds?.length && !!e.ttl && !e.network && !e.scope), marginA, fc.integer({ min: -2 * H, max: 2 * H }), fastA), (e, m, dt, f) => {
   const time = new Date(Date.parse(e.ttl!) + m + dt);
   const d = decide(e, { pre: false, chain: { ok: true, answer: { time, found: { txId: 't1', status: 'FailEntirely', blockHeight: 5 } } } }, m, f);
   assert.equal(d.outcome, f || dt > 0 ? 'dropped' : 'pending', d.detail);
@@ -232,10 +249,10 @@ if (!modelOnly) {
       fc.dictionary(keyJ, tie('treeJ'), { maxKeys: 3, noNullPrototype: true }).filter(noTagOnly)),
   }));
   const eqJ = (x: unknown, y: unknown) => { try { assert.deepStrictEqual(x, y); return true; } catch { return false; } };
-  prop('I26 allowed range: assertJournalable accepts, decode(encode(x)) deep-equals x', fc.tuple(treeJ), (x) => {
+  await prop('I26 allowed range: assertJournalable accepts, decode(encode(x)) deep-equals x', fc.tuple(treeJ), (x) => {
     assertJournalable(x); assert.deepStrictEqual(decode(encode(x)), x);
   });
-  prop('I26 stateHash injective over the allowed range (equal hash <=> equal value, key order ignored)', fc.tuple(treeJ, treeJ), (x, y) => {
+  await prop('I26 stateHash injective over the allowed range (equal hash <=> equal value, key order ignored)', fc.tuple(treeJ, treeJ), (x, y) => {
     assert.equal(canonical(x) === canonical(y), eqJ(x, y), `${canonical(x)} vs ${canonical(y)}`);
     assert.equal(stateHash(x) === stateHash(y), eqJ(x, y));
     const rev = decode(encode(x)); assert.equal(stateHash(rev), stateHash(x)); // what the journal gives back hashes the same
@@ -243,7 +260,7 @@ if (!modelOnly) {
   const poison = fc.constantFrom<[string, () => unknown]>(['Map', () => new Map([[1, 2]])], ['Set', () => new Set()], ['Date', () => new Date(0)],
     ['class', () => new (class P { a = 1; })()], ['NaN', () => NaN], ['Infinity', () => -Infinity], ['-0', () => -0], ['undefined', () => undefined],
     ['tag', () => ({ $u: 'ff' })], ['Uint16Array', () => new Uint16Array(1)]);
-  prop('I26 a value outside the range anywhere inside is refused with its path', fc.tuple(treeJ, poison, fc.array(fc.oneof(keyJ, fc.nat({ max: 2 })), { maxLength: 3 })), (x, [what, make], steps) => {
+  await prop('I26 a value outside the range anywhere inside is refused with its path', fc.tuple(treeJ, poison, fc.array(fc.oneof(keyJ, fc.nat({ max: 2 })), { maxLength: 3 })), (x, [what, make], steps) => {
     if (!steps.length && what === 'undefined') return; // undefined at the top means "no private state" (allowed)
     // put the poison at a path built from steps (objects: key, arrays: index), creating containers as needed
     const root: any = { r: x }; let cur: any = root; let k: string | number = 'r'; let path = 'state';
@@ -265,7 +282,7 @@ const damagedA = fc.record({
   txIds: fc.constantFrom(undefined, [] as string[], ['ab'], ['zz'], ['zz', 'ab'], ['0xab']),
   ttl: fc.oneof(isoA, fc.constantFrom(undefined, '', 'garbage', '2026-13-45')),
 }, { requiredKeys: ['phase'] });
-prop('I21 every entry stuckReason() does not name has a way out once the chain answers', fc.tuple(damagedA, foundA, hashA, marginA, fastA), (e, found, storedHash, m, f) => {
+await prop('I21 every entry stuckReason() does not name has a way out once the chain answers', fc.tuple(damagedA, foundA, hashA, marginA, fastA), (e, found, storedHash, m, f) => {
   const ent = asEntry(e as EntryFacts);
   if (e.phase === 'reserved' || e.phase === 'built') { assert.equal(decide(e as EntryFacts, { pre: true, ownerAlive: false }, m, f).action, 'delete'); return; }
   const ttlOk = typeof e.ttl === 'string' && Number.isFinite(Date.parse(e.ttl));
@@ -340,15 +357,19 @@ if (!modelOnly) {
   assert.equal((await r.j.list()).entries.length, 1); console.log('ok I5 runtime: save that did not persist -> InvariantError, journal entry kept');
 }
 if (!modelOnly) {
-  // I12/I13 runtime check: an SDK that hands a second, different tx to submitTx after the first was accepted must not
-  // rewind the journal to 'submitting' or forget the first tx id (it may land). midnight-js 6 calls submitTx once.
-  const r = rig(); r.store.set('ps', v(0, 'init'));
+  // I12/I13 + I45: an SDK that hands a second, different tx to submitTx after the first was accepted must not rewind the
+  // journal to 'submitting' or forget the first tx id (it may land). midnight-js 6 calls submitTx once. Since FABLE-REVIEW-G
+  // (recommendation 9) the second call is refused before anything (I45: one hand-over per call, no second beforeSubmit),
+  // so the call settles the first tx from the chain like any submit that reported an error (pending here).
+  const r = rig(); r.store.set('ps', v(0, 'init')); let sends = 0; const evs: GuardEvent[] = [];
   r.sdk.submitTxAsync = async (p: any, o: any) => { await p.midnightProvider.submitTx(o.unprovenTx); return p.midnightProvider.submitTx({ ...o.unprovenTx, id: 'bb' }); };
-  r.chain.clear(); r.providers.midnightProvider.submitTx = async (f: any) => f.id; // nothing lands yet
-  const g = createCallGuard(r.providers, { journal: r.j, chain: r.fake, sdk: r.sdk, waitMs: 5, pollMs: 1 });
-  await assert.rejects(g.callTx(callOpts), (e: any) => e instanceof InvariantError && e.id === 'I12');
+  r.chain.clear(); r.providers.midnightProvider.submitTx = async (f: any) => { sends++; return f.id; }; // nothing lands yet
+  const g = createCallGuard(r.providers, { journal: r.j, chain: r.fake, sdk: r.sdk, waitMs: 5, pollMs: 1, onEvent: (e) => evs.push(e) });
+  await assert.rejects(g.callTx(callOpts), (e: any) => e instanceof CallNotStoredError && e.outcome === 'pending' && !wasNotSent(e));
+  assert.match((evs.find((x) => x.kind === 'settled') as any)?.detail ?? '', /submit reported: call-guard: submitTx was called a second time/);
   const left = (await r.j.list()).entries; assert.equal(left[0]?.phase, 'submitted'); assert.deepEqual(left[0]?.txIds, ['ee1']);
-  console.log('ok I12/I13 runtime: second submit refused before it leaves; journal stays submitted with the first tx id');
+  assert.deepEqual([sends, evs.filter((x) => x.kind === 'beforeSubmit').length], [1, 1]);
+  console.log('ok I12/I13 + I45: a second submitTx of one call is refused before it leaves (1 send, 1 beforeSubmit); journal stays submitted with the first tx id, settled from the chain');
 }
 
 const entryShape = (e: any) => ({ phase: e.phase, txIds: e.txIds, ttl: e.ttl, owner: !!e.owner, updatedAt: e.updatedAt });
@@ -518,6 +539,12 @@ const openA = fc.record({
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'never', 'fail', 'partial'), landSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 900 })),
   lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 })), ttlSec: fc.integer({ min: 30, max: 600 }),
   node: fc.constantFrom('ok', 'ok', 'ok', 'lost', 'reject', 'arrivedErr'), cut: cutA,
+  // I42 (FABLE-REVIEW-G must-fix 1, 2): after the open, the app opens again with the same id: the same call ('same': must be
+  // opened: false), another tx under that id ('other': never opened: false), or a carried 'submitted' call without the
+  // state it was built on ('bare': refused, nothing journaled)
+  re: fc.constantFrom('none', 'none', 'none', 'none', 'same', 'other', 'bare'),
+  // B8 / recommendation 4: a carried entry (phase 'submitted', its own id, prevPrivateState) of a given ledger era
+  era: fc.constantFrom(undefined, undefined, undefined, 'v9', 'v10'),
 });
 const stepA = fc.oneof(
   { weight: 18, arbitrary: callA },
@@ -563,11 +590,13 @@ const stepA = fc.oneof(
 );
 type Step = any;
 const MARGIN = 120_000;
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+  'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; era: string; entryId?: string }
+interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; era: string; entryId?: string; sends?: number; carried?: boolean }
 const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks)
 const heightAt = (t: number) => Math.floor((t - BASE) / 1000);
@@ -602,6 +631,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     era: 'v9', blind: false, // B8: the ledger era the app's code reads now; blind: its indexer reads cannot see the other era's txs
     lastLost: new Set<string>(), // I34: W.lost of the last op() (op clears W.lost when it ends)
     bs: new Set<string>(), // B3: entry ids a 'beforeSubmit' event was sent for
+    bsCall: new Set<string>(), // I45: (entry id, tx ids) a 'beforeSubmit' event was sent for: once per call
+    openEra: undefined as string | undefined, // the era an open() in progress was given (a carried entry), else the guard's
     pause: null as null | { point: string; nth: number; n: number; hit: boolean; ac: AbortController; gate: Promise<void> }, // B1 reconcileA
     violations: [] as string[], log: [] as string[],
   };
@@ -640,7 +671,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     async create(e) {
       if (W.lost.has(e.key)) bad(`I34 journal create (${e.phase}) after the cross-process lock was lost`);
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 created submitting without tx ids / TTL');
-      if (eraOf(e) !== W.era) bad(`B8 entry written with era ${e.era} by a guard reading era ${W.era}`);
+      if (eraOf(e) !== (W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
       const r = await inner.create(e); await hook('create:after'); return r;
     },
     async put(e) {
@@ -726,9 +757,12 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const by = bound ?? W.acct; const owner = tx.scope ?? tx.acct;
       if (by !== owner) { if (W.swAt && SUBMIT_GAP.has(W.swAt)) count('I28-1b gap: sent by the other account (switch after the look)'); else bad(`I28-1b ${tx.tag}, made for account ${owner}, was submitted by account ${by} (switch at ${W.swAt ?? 'none'})`); }
       await hook('submit:before');
+      // I45: one hand-over per call (the guard refuses an SDK's second submitTx; the app submits an opened call once)
+      tx.sends = (tx.sends ?? 0) + 1; if (tx.sends > 1) bad(`I45 ${tx.tag} handed to the node ${tx.sends} times`);
       const e = await rawGet(keyOf('c', tx.ps, tx.scope));
-      if (!e || e.phase !== 'submitting' || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
-      if (e && !W.bs.has(e.id)) bad(`B3 bytes of ${tx.tag} left without a 'beforeSubmit' event for its entry`);
+      // (a carried entry was opened 'submitted': its bytes went out before, from another device; no submitting phase here)
+      if (!e || (e.phase !== 'submitting' && !(tx.carried && e.phase === 'submitted')) || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
+      if (e && !W.bs.has(e.id) && !tx.carried) bad(`B3 bytes of ${tx.tag} left without a 'beforeSubmit' event for its entry`);
       if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       tx.arrived = true; tx.entryId = e?.id;
@@ -808,8 +842,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     // I28: a following store needs it. A switch can happen inside the call, right after it read the account ('scopeNow').
     const scopeNow = scope !== undefined && bound === null ? async () => { W.unchecked = false; const a = W.acct; await hook('scopeNow'); return a; } : undefined;
     liveRuns.add(run); const held = new Set<string>();
+    const pid = procN; // its own (recommendation 7: the guard tells this run's own leftovers by pid, host and run)
+    const myEra = W.era; // I46: the era this process's guard reads for its whole life (sdk.era as it was created)
     const liveness: Liveness = {
-      me: () => ({ pid: procN, host: 'sim', run }),
+      me: () => ({ pid, host: 'sim', run }),
       alive: (o) => liveRuns.has(o.run),
       withLock: async (key, fn) => { if (held.has(key)) return BUSY; held.add(key); try { return await fn(); } finally { held.delete(key); } },
     };
@@ -817,12 +853,17 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       events.push(ev); leak(ev, `'${ev.kind}' event`); if (ev.kind === 'settled') count(ev.outcome); if (ev.kind === 'resolved') count(`resolve:${ev.action}`);
       // B3 / I22: 'beforeSubmit' only once the journal durably holds this call as 'submitting' with its ids and TTL
       if (ev.kind === 'beforeSubmit') {
+        const call = `${ev.entry.id}|${(ev.entry.txIds ?? []).join(',')}`; if (W.bsCall.has(call)) bad(`I45 a second 'beforeSubmit' for the same call (entry ${ev.entry.id})`); W.bsCall.add(call);
         W.bs.add(ev.entry.id); let cur: JournalEntry | null = null; try { const raw = inner.m.get(ev.entry.key); cur = raw ? decode<JournalEntry>(raw) : null; } catch { cur = null; }
         if (!cur || cur.id !== ev.entry.id || cur.phase !== 'submitting' || !cur.txIds?.length || !cur.ttl) bad(`I22/B3 'beforeSubmit' without a durable submitting entry (${cur?.phase ?? 'none'})`);
       }
       // I37: a submitted entry of another era is never dropped (its drop proofs were read by this era's code)
       const en = ev.kind === 'settled' ? (ev.entry as Partial<JournalEntry>) : null;
-      if (en && ev.kind === 'settled' && ev.outcome === 'dropped' && (en.phase === 'submitting' || en.phase === 'submitted') && eraOf(en) !== W.era) bad(`I37 entry of era ${eraOf(en)} dropped by a guard reading era ${W.era}: ${ev.detail.slice(0, 80)}`);
+      // (compared with this process's era, I46: a settle of an earlier process that went on in the background after the
+      // app upgraded reads the era that process was created with)
+      if (en && ev.kind === 'settled' && ev.outcome === 'dropped' && (en.phase === 'submitting' || en.phase === 'submitted') && eraOf(en) !== myEra) bad(`I37 entry of era ${eraOf(en)} dropped by a guard reading era ${myEra}: ${ev.detail.slice(0, 80)}`);
+      if (en && ev.kind === 'settled' && ev.reason === 'cross-era' && eraOf(en) === myEra) bad(`I37 'cross-era' for an entry of the guard's own era ${myEra}`);
+      if (ev.kind === 'warning' && ev.code === 'invariant') bad(`runtime (background, I40) ${ev.detail}`);
     };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
     return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
@@ -874,6 +915,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const want = (r.entry.phase === 'submitting' || r.entry.phase === 'submitted') && validTtl(r.entry.ttl) ? new Date(Date.parse(r.entry.ttl) + MARGIN).toISOString() : undefined;
       if (r.settlesAfter !== want) bad(`B3 ${r.outcome} result with settlesAfter ${r.settlesAfter} for a ${r.entry.phase} entry with TTL ${r.entry.ttl}`);
       if (r.chainTime !== undefined && !Number.isFinite(Date.parse(r.chainTime))) bad(`B3 chainTime ${r.chainTime}`);
+    }
+    // reason (SettleReason): only with its outcome; every pending / dropped says why; 'fail-entirely-until-ttl' only when the
+    // chain did record the tx as FailEntirely; 'cross-era' only across eras (the results here are the current guard's)
+    for (const r of rs) {
+      if (r.reason !== undefined && REASON_OUTCOME[r.reason] !== r.outcome) bad(`reason ${r.reason} on a ${r.outcome} result`);
+      if ((r.outcome === 'pending' || r.outcome === 'dropped') && r.reason === undefined) bad(`${r.outcome} result without a reason: ${r.detail.slice(0, 60)}`);
+      const tx = W.byId.get(r.entry?.txIds?.[0] ?? '');
+      if (r.reason === 'fail-entirely-until-ttl' && !(tx && seen(tx, 'FailEntirely'))) bad(`reason fail-entirely-until-ttl but the chain has no FailEntirely for ${tx?.tag}`);
+      if (r.reason === 'cross-era' && r.entry && eraOf(r.entry) === W.era) bad(`reason cross-era for an entry of the guard's own era ${W.era}`);
     }
   }
   // The only runtime invariant a well-behaved world may trip: a store whose set() silently does nothing (I5).
@@ -1015,7 +1065,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         if (!pause.hit && (stopped.length || skipped.length)) bad('B1 reconcile() stopped although its signal was never aborted');
         if (stopped.length > 1) bad(`B1 ${stopped.length} entries in flight at once`);
         for (const x of stopped) if (x.outcome !== 'busy' || x.journal !== 'unknown') bad(`B1 the entry in flight at the abort reported ${x.outcome}/${x.journal}`);
-        for (const x of skipped) if (x.outcome !== 'offline' || x.journal !== 'kept') bad(`B1 an entry not looked at reported ${x.outcome}/${x.journal}`);
+        // I40 (FABLE-REVIEW-G must-fix 4): nothing read for it, so nothing claimed: journal 'unknown', never 'kept'
+        for (const x of skipped) if (x.outcome !== 'offline' || x.journal !== 'unknown' || x.reason !== 'not-looked-at') bad(`I40 an entry not looked at reported ${x.outcome}/${x.journal}/${x.reason}`);
         // not looked at: nothing read or written for it (its entry exactly as listed)
         for (const x of skipped) { const was = listedE.find((e) => e.id === x.entry?.id); const now = await rawGet(x.key); if (!was || now?.id !== was.id || now.phase !== was.phase) bad(`B1 entry ${x.entry?.id} 'not looked at' but changed (${was?.phase} -> ${now?.phase ?? 'gone'})`); }
         const shownIds = new Set(r.v.map((x) => x.entry?.id));
@@ -1030,13 +1081,18 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       }
       void atReturn;
     } else if (s.t === 'open') {
-      // B7: the app opens the entry itself (a beforeSubmit hook that holds the finalized tx), then sends the bytes
+      // B7: the app opens the entry itself (a beforeSubmit hook that holds the finalized tx), then sends the bytes.
+      // s.era: a carried entry instead (phase 'submitted', its own id, the state it was built on, that ledger era).
       const key = keyOf('c', s.ps, sc()); const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const slot0 = await rawGet(key);
-      const cur = W.state.get(s.ps); const tag = `o${++W.n}`; const ids = [`ab${W.n}`];
-      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, era: W.era };
+      const cur = W.state.get(s.ps); const tag = `o${++W.n}`; const ids = [`ab${W.n}`]; const carried = s.era !== undefined;
+      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, era: s.era ?? W.era, carried };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx); W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
-      const r = await op(() => P.guard.open({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur }), s.cut);
-      count(r.v ? `open:${r.v.opened ? 'opened' : 'same'}` : r.crashed ? 'open:crashed' : `open:${r.e?.constructor?.name}`);
+      const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur,
+        ...(carried ? { phase: 'submitted', id: `carried-${tag}`, era: s.era } : {}) };
+      W.openEra = s.era;
+      const r = await op(() => P.guard.open(spec), s.cut);
+      W.openEra = undefined;
+      count(r.v ? `open:${r.v.opened ? 'opened' : 'same'}${carried ? ' (carried)' : ''}` : r.crashed ? 'open:crashed' : `open:${r.e?.constructor?.name}`);
       if (r.e !== undefined) {
         leak(r.e, `open ${r.e?.constructor?.name}`);
         if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
@@ -1047,12 +1103,41 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         // the known gap of I20 for a never-sent entry; reconcile() drops it after TTL + margin)
         if (now?.txIds?.some((i) => ids.includes(i))) { if (W.lastLost.has(key) || W.failGet.has(key) || (s.cut?.kind === 'fail' && s.cut.point.startsWith('remove'))) count('open:left after error (lock lost / remove failed)'); else bad(`B7 open() threw (${String(r.e?.message).slice(0, 60)}) but left its entry`); }
       }
+      // I42 ①: whatever open() returned, the durable entry is a sent-phase entry covering this call
+      const covers = (d: JournalEntry | null, sp: any, era: string) => !!d && (d.phase === 'submitting' || d.phase === 'submitted') && sp.txIds.every((i: string) => d.txIds?.includes(i)) && d.ttl === new Date(sp.ttl).toISOString()
+        && d.nextHash === stateHash(sp.nextPrivateState) && d.prevHash === stateHash(sp.prevPrivateState) && eraOf(d) === era && d.scope === sc();
       if (r.v) {
         if (legacy) bad('I6/I27 open() journaled a scoped call beside an unscoped (legacy) entry of the same pair');
         const d = await rawGet(key);
-        if (!d || d.id !== r.v.entry.id || d.phase !== 'submitting' || !ids.every((i) => d.txIds?.includes(i)) || d.ttl !== new Date(tx.ttl).toISOString() || eraOf(d) !== W.era || d.scope !== sc() || d.prevHash !== stateHash(cur)) bad(`B7 open() returned but the durable entry is not this call (${d?.phase}, ${d?.id === r.v.entry.id})`);
+        if (!d || d.id !== r.v.entry.id || d.phase !== (carried ? 'submitted' : 'submitting') || !covers(d, spec, tx.era)) bad(`I42/B7 open() returned but the durable entry is not this call (${d?.phase}, ${d?.id === r.v.entry.id})`);
         healed(slot0, true, evFrom, 'open');
         await nodeFor(pinned ? W.acct : null).submitTx({ tx, ttl: tx.ttl }).catch(() => {}); // the app's own submission (its error is the app's)
+        if ((s.re ?? 'none') !== 'none') {
+          // the same id again: the same call / another tx under it / a carried 'submitted' call without its base
+          const id = r.v.entry.id; const before2 = await snapshot(); const ev2 = events.length;
+          let spec2: any; let tx2: Tx | undefined;
+          if (s.re === 'same') spec2 = { ...spec, id };
+          else {
+            const tag2 = `o${++W.n}`; const ids2 = [`ab${W.n}`];
+            tx2 = { ...tx, ids: ids2, tag: tag2, arrived: false, lands: [], sends: 0, entryId: undefined };
+            W.txs.push(tx2); W.byTag.set(tag2, tx2); for (const i of ids2) W.byId.set(i, tx2); W.delta.set(tag2, s.delta + 1); W.parent.set(tag2, cur.tag);
+            spec2 = { ...spec, id, txIds: ids2, nextPrivateState: v(cur.total + s.delta + 1, tag2, cur.tag) };
+            if (s.re === 'bare') { delete spec2.prevPrivateState; spec2.phase = 'submitted'; spec2.id = `bare-${tag2}`; }
+          }
+          W.openEra = s.era; const r2 = await op(() => P.guard.open(spec2)); W.openEra = undefined;
+          count(`open:again ${s.re} -> ${r2.v ? (r2.v.opened ? 'opened' : 'same') : r2.e?.constructor?.name}`);
+          if (r2.e !== undefined) { if (!(r2.e instanceof InvariantError) && !wasNotSent(r2.e)) bad(`I42 open() again threw an error not marked "not sent": ${String(r2.e?.message).slice(0, 80)}`); if (unexpected(r2.e, null)) bad(`runtime ${r2.e.message}`); if (r2.e instanceof PendingCallError && r2.e.settled) { checkResults([r2.e.settled]); remember(r2.e.settled); } }
+          if (s.re === 'bare') { // I42 ③: refused before anything (no lock, no write, no event)
+            if (!r2.e || !wasNotSent(r2.e) || !/needs prevHash or prevPrivateState/.test(String(r2.e.message))) bad(`I42 open({ phase: 'submitted' }) without its base was not refused: ${r2.v ? `opened ${r2.v.opened}` : r2.e?.message}`);
+            const after2 = await snapshot(); if (after2.j !== before2.j || events.length !== ev2) bad('I42 a refused carried open changed the journal or sent an event');
+          }
+          if (r2.v) {
+            const d2 = await rawGet(key);
+            if (!covers(d2, spec2, tx.era)) bad(`I42 open() again (${s.re}) returned opened: ${r2.v.opened}, but the durable entry does not cover that call`);
+            if (s.re === 'other' && !r2.v.opened) bad('I42 another tx under the same id was taken as the same call (opened: false): it would go out with no entry watching it');
+            if (s.re === 'other' && r2.v.opened && tx2) await nodeFor(pinned ? W.acct : null).submitTx({ tx: tx2, ttl: tx2.ttl }).catch(() => {});
+          }
+        }
       }
     } else if (s.t === 'era') {
       W.era = W.era === 'v9' ? 'v10' : 'v9'; sdk.era = W.era; W.blind = s.blind; kill(); count(`era -> ${W.era}${s.blind ? ' (blind)' : ''}`);
@@ -1170,7 +1255,11 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (!r.e && e) {
         count('force');
         if (e.id !== id) bad(`I32 force discard removed entry ${e.id}, the person saw ${id}`);
-        if (stuckReason(e) === null && e.network === W.genesis && !(eraOf(e) !== W.era && (e.phase === 'submitting' || e.phase === 'submitted'))) bad(`I21/I1 force discard removed an entry reconcile/resolve could settle (${e.phase})`);
+        const sentE = e.phase === 'submitting' || e.phase === 'submitted';
+        if (stuckReason(e) === null && e.network === W.genesis && !(eraOf(e) !== W.era && sentE)) bad(`I21/I1 force discard removed an entry reconcile/resolve could settle (${e.phase})`);
+        // I38 (FABLE-REVIEW-G must-fix 3): an entry only its era keeps goes by force only once chain time is past TTL + margin
+        // (the guard's answer time is at most W.now: the indexer may lag, never lead)
+        if (stuckReason(e) === null && e.network === W.genesis && sentE && eraOf(e) !== W.era) { count('force:cross-era'); if (!(W.now > Date.parse(e.ttl!) + MARGIN)) bad(`I38 force discard of a cross-era entry before chain time passed its TTL + margin (it can still land)`); }
         for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }
       }
       if (r.e && e && !(await rawGet(key))) bad('refused force discard removed the entry');
@@ -1345,6 +1434,14 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   [false, [openStep, { t: 'reconcile', cut: null }, { ...openStep, node: 'lost' }, { ...landedCall, landSec: 0 }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...openStep, cut: { kind: 'crash', point: 'create:after', nth: 1 } }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }, openStep], false, false],
   [false, [crashedCall, openStep, { t: 'reconcile', cut: null }], true, false],
+  // FABLE-REVIEW-G. must-fix 1: another tx under the same id while the first is still pending (never "opened: false");
+  // must-fix 2: a carried 'submitted' open without its base (refused); must-fix 3: force on an entry only its era keeps,
+  // BEFORE TTL + margin (refused; it lands later and is stored); carried entries of a given era (I37: never dropped);
+  // must-fix 4 is the reconcileA examples above (the entry not reached: journal 'unknown').
+  [false, [{ ...openStep, landSec: 200, re: 'other' }, { t: 'advance', sec: 250 }, { t: 'reconcile', cut: null }], false, false],
+  [false, [{ ...openStep, re: 'same' }, { ...openStep, landSec: 200, re: 'bare' }, { t: 'reconcile', cut: null }], false, false],
+  [false, [{ ...crashedCall, landSec: 200 }, { t: 'era', blind: false }, { t: 'force', ps: 'a', seen: 'fresh' }, { t: 'advance', sec: 250 }, { t: 'reconcile', cut: null }], false, false],
+  [false, [{ ...openStep, fate: 'never', era: 'v10' }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }, { t: 'force', ps: 'a', seen: 'fresh' }, { ...openStep, era: 'v9', re: 'same' }], false, false],
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
