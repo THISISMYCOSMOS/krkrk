@@ -9,7 +9,7 @@ export function createCallGuard(providers: any, opts: NodeGuardOptions) {
   const coinCheck = !opts.coinCheck ? false : opts.coinCheck instanceof InflightRegistry ? opts.coinCheck : new InflightRegistry();
   return createGuardCore(providers, { ...opts, coinCheck, liveness: opts.liveness ?? nodeLiveness(opts.maxBuildMs) });
 }
-export { isNodeRejection, PendingCallError, CallNotStoredError, InvariantError, JournalValueError, assertJournalable, CoinConflictError, type GuardOptions, type GuardEvent, type DiscardOptions, type DiscardRecord, type Sdk, type CoinRegistry, type JournalState, type WarningCode, type CallResult, type SettleResult, type ResolveRecord } from './guard.ts';
+export { isNodeRejection, PendingCallError, CallNotStoredError, StaleDecisionError, InvariantError, JournalValueError, assertJournalable, CoinConflictError, type GuardOptions, type GuardEvent, type DiscardOptions, type DiscardRecord, type Sdk, type CoinRegistry, type JournalState, type WarningCode, type CallResult, type SettleResult, type ResolveRecord, type Seen } from './guard.ts';
 export { decide, type Outcome, type ChainAnswer, type TxStatus, type Decision, type Observation, type Segment, type ContractCallInfo } from './core/decide.ts';
 export { indexerChain, type ChainReader } from './chain/indexer.ts';
 export { JournalUnreadableError, JournalOwnershipError, entryInfo, type EntryInfo, type JournalStore, type JournalEntry, type JournalList, type Liveness } from './core/types.ts';

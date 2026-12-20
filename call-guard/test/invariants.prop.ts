@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { decide, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -363,7 +363,7 @@ if (!modelOnly) {
       const before = JSON.stringify([...st]); const stuck = stuckReason(e);
       const landedTx = e.txIds?.some((t) => /^[0-9a-f]+$/i.test(t) && (status.get(t) === 'SucceedEntirely' || status.get(t) === 'FailFallible'));
       const n = evs.length;
-      const r = await g.discard(e.key, { force: true, reason: 'prop' }).then((x) => ({ x }), (err) => ({ err }));
+      const r = await g.discard(e.key, { id: e.id, force: true, reason: 'prop' }).then((x) => ({ x }), (err) => ({ err }));
       if ('x' in r) {
         forced++;
         assert.ok(stuck, `force removed a settleable entry ${JSON.stringify(entryShape(e))}`);
@@ -375,7 +375,7 @@ if (!modelOnly) {
         assert.ok(await j.get(e.key), 'refused force changed the journal');
         assert.equal(JSON.stringify([...st]), before, 'refused force changed private state');
         if (after) assert.ok(!stuck || landedTx, `force refused a stuck entry: ${(r as any).err?.message}`);
-        if (after) await g.resolve(e.key, 'drop'); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
+        if (after) await g.resolve(e.key, 'drop', { id: e.id }); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
       }
     };
     for (const [i, e] of (await j.list()).entries.entries()) if (shapes[i]?.early) await forceOnce(e, false);
@@ -475,13 +475,15 @@ const stepA = fc.oneof(
   { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA, sw: swA }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('reconcile2' as const) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null })) }) },
-  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set') }) },
+  // I32: the person decides on what a reconcile() result or CallNotStoredError showed EARLIER (other steps ran since:
+  // 'shown'), or on what is current right now ('fresh')
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh') }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b') }) },
+  { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
   // a damaged entry (file damage, another writer; the guard never writes these): no tx ids, no TTL, broken TTL, no hex id (I21)
   { weight: 2, arbitrary: fc.record({ t: fc.constant('damage' as const), ps: fc.constantFrom('a', 'b'), how: fc.constantFrom('noIds', 'noTtl', 'badTtl', 'nonHex') }) },
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b') }) }, // discard(key, { force: true, reason })
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh') }) }, // discard(key, { id, force: true, reason })
   { weight: 3, arbitrary: fc.record({ t: fc.constant('external' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }) }) }, // the app (or another device) writes the private state itself
   // I27: the wallet switches account (A <-> B): a new guard with the other scope and that account's own private-state
   // store, over the SAME journal. Both accounts start from the same states (the rc3 bug: B saved A's candidate).
@@ -522,6 +524,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1)
     inResolve: false, cut: null as Cut, cutCount: 0, hung: null as null | (() => void),
     sw: null as Sw, swCount: 0, swAt: null as string | null, unchecked: false, // I28 switches during an operation
+    shown: new Map<string, Seen>(), // I32: per journal key, what the last reconcile() result / CallNotStoredError showed a person
     violations: [] as string[], log: [] as string[],
   };
   const bad = (m: string) => { W.violations.push(m); };
@@ -745,6 +748,28 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   // which store got the value, so it keeps the entry and throws).
   const unexpected = (e: any, cut: Cut) => e instanceof InvariantError && !(e.id === 'I5' && cut?.point === 'set:noop')
     && !(e.id === 'I28' && !pinned && ['set:before', 'set:after', 'scopeNow', 'psget'].includes(W.swAt ?? ''));
+  // I32: what a person passes to resolve() / discard(): what an earlier result showed for this key ('shown'; if nothing was
+  // shown yet, what is current), or what is current right now ('fresh': the entry's id and the stored state's hash).
+  const seenFor = async (key: string, ps: string, how: string): Promise<Seen> => {
+    const shown = how === 'shown' ? W.shown.get(key) : undefined;
+    if (shown) return shown;
+    if (how === 'shown') count('shown:nothing yet');
+    return { id: (await rawGet(key))?.id ?? 'none', storedHash: stateHash(W.state.get(ps)) };
+  };
+  // I32: a reconcile() result / CallNotStoredError carries storedHash exactly for conflict and undecidable, the hash of the
+  // stored state it was decided on; it is what the person is shown.
+  const remember = (x: { key: string; entry?: any; outcome: string; storedHash?: string }) => {
+    if (!x.entry) return;
+    const person = x.outcome === 'conflict' || x.outcome === 'undecidable';
+    if ((x.storedHash !== undefined) !== person) bad(`I32 ${x.outcome} result ${x.storedHash === undefined ? 'without' : 'with'} storedHash`);
+    if (person && !W.swAt && x.entry.scope === sc() && x.storedHash !== stateHash(W.state.get(x.entry.privateStateId))) bad(`I32 ${x.outcome} storedHash is not the hash of the stored state`);
+    W.shown.set(x.key, { id: x.entry.id, ...(x.storedHash !== undefined ? { storedHash: x.storedHash } : {}) });
+  };
+  // I32: a StaleDecisionError changes nothing: no write, no journal change, no event
+  const staleChangedNothing = async (what: string, before: { j: string; s: string }, evFrom: number) => {
+    const after = await snapshot();
+    if (after.s !== before.s || after.j !== before.j || events.length !== evFrom) bad(`I32 ${what}: StaleDecisionError, but the ${after.s !== before.s ? 'private state' : after.j !== before.j ? 'journal' : 'events'} changed`);
+  };
   async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
@@ -765,6 +790,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (r.e.journal === 'kept' && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19/I31 callTx reported ${r.e.outcome}/${r.e.entry.phase}, journal kept, but the journal holds ${cur?.phase ?? 'nothing'}`);
       if (r.e.journal === 'removed' && cur?.id === r.e.entry.id) bad(`I31 callTx reported journal removed but the entry is there`);
       if (r.e.cleanup?.length) count('callTx:CallNotStoredError+cleanup');
+      remember({ key: r.e.entry.key, entry: r.e.entry, outcome: r.e.outcome, storedHash: r.e.storedHash });
     }
     // A finished call (any error) leaves no reservation owned by a live process: otherwise the slot is blocked for nothing.
     // (Known gap, INVARIANTS.md I20: if journal.remove itself fails here, the reservation stays until maxBuildMs.)
@@ -798,6 +824,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const r = await op(() => P.guard.reconcile(), s.cut, s.sw);
       if (r.v) checkResults(r.v); if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
       if (r.v) {
+        for (const x of r.v) remember(x);
         // I31: 'kept' -> the entry is there with that id; 'removed' -> it is not
         for (const x of r.v) if (x.entry) {
           const cur = await rawGet(x.key);
@@ -823,10 +850,16 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const cur = W.state.get(s.ps);
       const action = s.action === 'set' ? { set: v(cur.total + 1000, `s${++W.n}`, cur.tag) } : s.action;
       if (typeof action === 'object') { W.delta.set(action.set.tag, 1000); W.parent.set(action.set.tag, cur.tag); W.humanSet.add(action.set.tag); }
+      const sn = await seenFor(key, s.ps, s.seen ?? 'fresh'); const hNow = stateHash(cur);
+      const matches = !!e && e.id === sn.id && (s.action === 'drop' || sn.storedHash === hNow);
       W.inResolve = true;
-      const r = await op(() => P.guard.resolve(key, action));
+      const r = await op(() => P.guard.resolve(key, action, sn));
       W.inResolve = false;
       if (!r.e && !landedNow) bad(`I11 resolve accepted while the chain shows no landing (${tx?.fate}, visible ${tx && visible(tx)})`);
+      // I32: accepted only on the entry and (store / set) the stored state the person saw
+      if (!r.e && !matches) bad(`I32 resolve(${s.action}) accepted on ${e ? `entry ${e.id}` : 'no entry'}, stored ${hNow.slice(0, 8)}, but the person saw ${sn.id}, ${String(sn.storedHash).slice(0, 8)}`);
+      if (r.e instanceof StaleDecisionError) { count('resolve:stale'); if (matches) bad('I32 StaleDecisionError although the entry and the stored state shown are current'); await staleChangedNothing('resolve', before, evFrom); }
+      if (!r.e && s.seen === 'shown') count(`resolve:${s.action} on an earlier result`);
       if (!r.e && e) { W.human.add(tx?.tag ?? ''); for (const t of ancestry(cur.tag)) W.human.add(t); }
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
     } else if (s.t === 'restart') kill();
@@ -841,7 +874,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     else if (s.t === 'xresolve') {
       if (scoped) {
         const key = keyOf('c', s.ps, W.acct === 'A' ? 'B' : 'A'); const e = await rawGet(key);
-        const r = await op(() => (s.action === 'discard' ? P.guard.discard(key) : P.guard.resolve(key, s.action)));
+        const id = e?.id ?? 'none'; // the person saw this entry (the refusal checked here is I27's, not I32's)
+        const r = await op(() => (s.action === 'discard' ? P.guard.discard(key, { id }) : P.guard.resolve(key, s.action, { id, storedHash: stateHash(W.state.get(s.ps)) })));
         if (e) { count('xresolve'); if (!r.e) bad(`I27 ${s.action} of another account's entry accepted`); }
         const after = await snapshot();
         if (after.s !== before.s || after.j !== before.j) bad(`I27 refused cross-account ${s.action} changed state or journal`);
@@ -861,17 +895,22 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       }
     } else if (s.t === 'force') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
-      const r = await op(() => P.guard.discard(key, { force: true, reason: 'model' }));
+      const { id } = await seenFor(key, s.ps, s.seen ?? 'fresh');
+      const r = await op(() => P.guard.discard(key, { id, force: true, reason: 'model' }));
+      if (r.e instanceof StaleDecisionError) { count('force:stale'); if (e?.id === id) bad('I32 force discard: StaleDecisionError on the entry shown'); await staleChangedNothing('force discard', before, evFrom); }
       if (!r.e && e) {
         count('force');
+        if (e.id !== id) bad(`I32 force discard removed entry ${e.id}, the person saw ${id}`);
         if (stuckReason(e) === null && e.network === W.genesis) bad(`I21/I1 force discard removed an entry reconcile/resolve could settle (${e.phase})`);
         for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }
       }
       if (r.e && e && !(await rawGet(key))) bad('refused force discard removed the entry');
     } else if (s.t === 'discard') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
-      const r = await op(() => P.guard.discard(key));
-      if (!r.e && e) { if (e.network === W.genesis) bad('I14 discard removed a this-network entry'); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); } }
+      const id = s.seen === 'none' ? undefined : (await seenFor(key, s.ps, s.seen ?? 'fresh')).id;
+      const r = await op(() => P.guard.discard(key, id === undefined ? undefined : { id }));
+      if (r.e instanceof StaleDecisionError) { count('discard:stale'); if (e && e.id === id) bad('I32 discard: StaleDecisionError on the entry shown'); await staleChangedNothing('discard', before, evFrom); }
+      if (!r.e && e) { if (e.network === W.genesis) bad('I14 discard removed a this-network entry'); if (e.id !== id) bad(`I32 discard removed readable entry ${e.id}, the person saw ${id ?? 'no id'}`); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); } }
     }
     // I7: a step that ran with the indexer down changes neither private state nor any submitted entry.
     if (downAll && W.down && ['reconcile', 'reconcile2', 'resolve', 'call', 'race', 'discard', 'force'].includes(s.t)) {
@@ -918,9 +957,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
       else if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); g = P.guard; }
       const tag = (e.txIds ?? []).map((i) => W.byId.get(i)?.tag).find(Boolean);
-      const way = e.network && e.network !== W.genesis ? () => g.discard(e.key)
-        : stuckReason(e) !== null ? () => g.discard(e.key, { force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop'); throw err; })
-        : () => g.resolve(e.key, 'drop');
+      const id = e.id; // the drainer is shown each entry (I32)
+      const way = e.network && e.network !== W.genesis ? () => g.discard(e.key, { id })
+        : stuckReason(e) !== null ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id }); throw err; })
+        : () => g.resolve(e.key, 'drop', { id });
       if (tag) W.human.add(tag);
       const r = await op(way as () => Promise<unknown>); done();
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
@@ -977,7 +1017,19 @@ const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
   [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { t: 'account' },
     { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
 ];
+// I32 (Sol 1-4 and repro C): the person decides on what an EARLIER reconcile() showed. Sol: a conflict is shown for e1, the
+// person drops it in another tab, a new call e2 takes the slot; the old dialog's 'store' / 'drop' must be refused (before
+// 0.1.1 it wrote e1's candidate over the state and deleted e2's entry). C: same entry, the stored state changed after the
+// dialog was shown; 'store' / { set } must be refused, the fresh reconcile's result then goes through.
+const crashedCall = { ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } };
+const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
+    crashedCall, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
+    { t: 'discard', ps: 'a', seen: 'shown' }, { t: 'reconcile', cut: null }], false, false],
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 7 },
+    { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }], false, false],
+];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), scenario),
-  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
-console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) scenarios first), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
+console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) scenarios first; resolve / discard on what an earlier result showed), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);

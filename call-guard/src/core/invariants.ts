@@ -108,3 +108,12 @@ export function checkStoreScope(scope: string | undefined, now: unknown, where: 
 export function checkCleanupClaim(said: string, reread: { id?: string } | null | undefined, id: string) {
   invariant(said !== 'kept' || reread?.id === id, 'I31', `said journal entry ${id.slice(0, 8)} is kept, but reading it back shows ${reread ? `entry ${String(reread.id).slice(0, 8)}` : 'none'}`);
 }
+
+/**
+ * I32: a person's decision (resolve / discard) is carried out only on the entry they saw, and a write ('store', 'set')
+ * only over the stored state they saw. Checked right before the irreversible step.
+ */
+export function checkSeen(e: { id: string } | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string) {
+  invariant(!!e && typeof seen?.id === 'string' && e.id === seen.id, 'I32', `${action} of entry ${String(e?.id).slice(0, 8)}, but the entry shown was ${String(seen?.id).slice(0, 8)}`);
+  if (action === 'store' || action === 'set') invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
+}

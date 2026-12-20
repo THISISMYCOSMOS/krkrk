@@ -84,7 +84,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'M12', name: '같은 망 discard (망 검사 없앰)', inv: 'I14', patches: [
     { file: G, from: 'if (!e.network || e.network === here) throw', to: 'if (false) throw' }],
     // after discard(key, { force }) was added (T10): the foreign-network branch is taken for every readable entry
-    alt: [[{ file: G, from: '    if (e.network && e.network !== here) {\n      await journal.remove(key, e.id);', to: '    if (true) {\n      await journal.remove(key, e.id);' }]] },
+    alt: [[{ file: G, from: '    if (e.network && e.network !== here) {\n      await journal.remove(key, e.id);', to: '    if (true) {\n      await journal.remove(key, e.id);' }],
+      // 0.1.1 (I32): the branch first checks that the entry is the one shown
+      [{ file: G, from: "    if (e.network && e.network !== here) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: "    if (true) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n" }]] },
 
   // Extra probes (not part of the 12).
   { id: 'X1', name: 'id 조건 없는 remove (MemoryJournalStore가 남의 항목도 지움)', inv: 'I9', patches: [
@@ -123,7 +125,9 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      assertJournalable(prev, 'stored private state');\n", to: '' },
     { file: G, from: "      assertJournalable(next, 'nextPrivateState');\n", to: '' }] },
   { id: 'X15', name: 'settle이 범위 밖 저장 상태도 해시로 판정 (Map이 든 저장 상태를 {}로 비교)', inv: 'I26/I2', patches: [
-    { file: G, from: "        try { assertJournalable(stored, 'stored private state'); storedHash = stateHash(stored); }", to: "        try { storedHash = stateHash(stored); }" }] },
+    { file: G, from: "        try { assertJournalable(stored, 'stored private state'); storedHash = stateHash(stored); }", to: "        try { storedHash = stateHash(stored); }" }],
+    // 0.1.1 (I28/I32): the stored state is read in readStored(), shared by settle and resolve
+    alt: [[{ file: G, from: "    try { assertJournalable(stored, 'stored private state'); return { ok: true, hash: stateHash(stored) }; }", to: "    try { return { ok: true, hash: stateHash(stored) }; }" }]] },
   // rc3 (Fable F2 recommendations 1 and 3).
   { id: 'X16', name: "resolve('store')가 일지의 nextHash와 비교 (rc1 항목에서 저장 뒤 거짓 I5)", inv: 'I5', patches: [
     { file: G, from: '      const want = stateHash(value);\n', to: "      const want = action === 'store' ? e.nextHash ?? stateHash(value) : stateHash(value);\n" }] },
@@ -158,6 +162,18 @@ const MUTATIONS: Mutation[] = [
   { id: 'X26', name: "삭제 실패를 확인 없이 'kept'라고 말함", inv: 'I31', patches: [
     { file: G, from: "      const said: JournalState = back?.id === e.id ? 'kept' : 'unknown';\n      checkCleanupClaim(said, back, e.id);\n", to: "      const said: JournalState = 'kept';\n" }],
     note: 'runtime checkCleanupClaim 호출도 같이 뺌' },
+  { id: 'X27', name: '사람의 결정에서 seen.id 확인 빼기 (옛 확인창이 다른 호출의 항목을 지우거나 덮음)', inv: 'I32', patches: [
+    { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
+    { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' },
+    { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
+    { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
+    { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
+    { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    await journal.remove(key, e.id);\n", to: '    await journal.remove(key, e.id);\n' }],
+    note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
+  { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
+    { file: G, from: '      if (now !== seen.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
+    { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' }],
+    note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
     { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur) : null;' }] },
 ];
