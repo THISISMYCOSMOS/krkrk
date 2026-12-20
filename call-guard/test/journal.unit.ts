@@ -1,7 +1,7 @@
 // Journal file: encrypted, survives a reopen, one open entry per private state, bad files reported not thrown.
 // node test/journal.unit.ts
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FileJournalStore, JournalUnreadableError, keyOf } from '../src/journal.ts';
@@ -137,4 +137,56 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   assert.equal(sent, 0, 'sent under a lost hold'); assert.equal((await j.list()).entries.length, 0, 'entry kept'); assert.deepEqual(store.get('ps'), { n: 0n });
   assert.equal(readFileSync(hold7, 'utf8'), theirs, 'the new holder\'s hold was removed');
   console.log('ok callTx under a hold taken over while building: PendingCallError before submit, node never called, journal entry dropped, the new holder\'s hold untouched');
+}
+
+// I30 (W7): a hold whose release failed (unlink EIO) is abandoned, not live: this process (any FileJournalStore on the
+// folder) takes the key again at once instead of waiting holdStaleMs; the release still throws (the guard warns).
+// An operation lock whose removal failed does not change what put/remove did, and does not block the next one.
+// I31 support: remove() whose unlink happened but whose directory fsync failed throws with removed: true; the file is gone.
+{
+  const { createRequire, syncBuiltinESMExports } = await import('node:module');
+  const fs = createRequire(import.meta.url)('node:fs');
+  const orig = { rmSync: fs.rmSync, openSync: fs.openSync, fsyncSync: fs.fsyncSync };
+  let failRm: RegExp | null = null; let dirSyncFails = false; const fdPath = new Map<number, string>();
+  const eio = (what: string) => Object.assign(new Error(`EIO: i/o error, ${what} (injected)`), { code: 'EIO' });
+  fs.rmSync = (p: string, ...r: any[]) => { if (failRm?.test(String(p))) { failRm = null; throw eio('unlink'); } return orig.rmSync(p, ...r); };
+  fs.openSync = (p: string, ...r: any[]) => { const fd = orig.openSync(p, ...r); fdPath.set(fd, String(p)); return fd; };
+  fs.fsyncSync = (fd: number) => { if (dirSyncFails && !/\.(tmp|entry)$/.test(fdPath.get(fd) ?? '.tmp')) throw eio('fsync'); return orig.fsyncSync(fd); };
+  syncBuiltinESMExports();
+  try {
+    const d = mkdtempSync(path.join(tmpdir(), 'cg-release-'));
+    const a = new FileJournalStore(d, 'correct horse battery', { holdStaleMs: 60_000 });
+    const b = new FileJournalStore(d, 'correct horse battery', { holdStaleMs: 60_000 });
+    const k = keyOf('c', 'release'); const hf = path.join(d, `${k}.hold`);
+    const r1 = await a.hold(k); assert.ok(r1);
+    assert.equal(await b.hold(k), null, 'a live hold of this process must block (same pid, same run)');
+    failRm = /\.hold$/; await assert.rejects(r1!(), /EIO/); assert.ok(existsSync(hf), 'the failed release left its hold file');
+    const r2 = await a.hold(k); assert.ok(r2, 'own hold whose release failed blocked this process'); await r2!(); assert.equal(existsSync(hf), false);
+    const r3 = await a.hold(k); failRm = /\.hold$/; await assert.rejects(r3!(), /EIO/);
+    const r4 = await b.hold(k); assert.ok(r4, 'another store of this process blocked by the abandoned hold'); await r4!();
+    assert.deepEqual(readdirSync(d).filter((f) => f.startsWith(k)), []);
+    console.log('ok I30 file journal: a hold whose release failed (unlink EIO) throws, and this process (same or another store on the folder) takes the key again at once; a live hold still blocks');
+
+    const e9 = { ...e, key: keyOf('c', 'oplock') };
+    await a.create(e9);
+    failRm = /\.lock$/; await a.put({ ...e9, phase: 'submitting' as any }); // the write happened: its result stands
+    assert.equal((await a.get(e9.key))?.phase, 'submitting'); assert.ok(existsSync(path.join(d, `${e9.key}.lock`)), 'the failed unlock left the operation lock');
+    const t0 = Date.now(); await b.put({ ...e9, phase: 'submitted' as any });
+    assert.ok(Date.now() - t0 < 1000, `next put waited ${Date.now() - t0} ms for an abandoned operation lock`);
+    assert.equal((await a.get(e9.key))?.phase, 'submitted'); assert.equal(existsSync(path.join(d, `${e9.key}.lock`)), false);
+    failRm = /\.lock$/; await assert.rejects(a.put({ ...e9, id: 'someone-else' }), /belongs to another call/); // the put's own error stands too
+    console.log('ok I30 operation lock: a failed unlock does not turn a done put into an error (nor replace its own error), and the next put does not wait for it');
+
+    const ek = { ...e, key: keyOf('c', 'rmsync') }; const ef = path.join(d, `${ek.key}.entry`);
+    await a.create(ek); dirSyncFails = true;
+    await assert.rejects(a.remove(ek.key, ek.id), (err: any) => err.code === 'EIO' && err.removed === true);
+    dirSyncFails = false; assert.equal(existsSync(ef), false); assert.equal(await a.get(ek.key), null);
+    await a.remove(ek.key, ek.id); // none now: no change, no error
+    await a.create(ek); dirSyncFails = true;
+    await assert.rejects(a.remove(ek.key), (err: any) => err.code === 'EIO' && err.removed === true); dirSyncFails = false;
+    await a.create(ek); dirSyncFails = true;
+    await assert.rejects(a.put({ ...ek, phase: 'submitting' as any }), (err: any) => err.code === 'EIO' && err.removed === undefined); dirSyncFails = false;
+    await a.remove(ek.key, 'not-this-call'); assert.ok(await a.get(ek.key), 'remove with another id removed the entry');
+    console.log('ok remove then directory fsync EIO: throws with removed: true and the file is gone (also without id); a later remove(key, id) is a no-op; put\'s fsync error carries no removed');
+  } finally { Object.assign(fs, orig); syncBuiltinESMExports(); }
 }

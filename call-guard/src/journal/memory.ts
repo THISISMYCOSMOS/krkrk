@@ -1,4 +1,5 @@
-// In-memory journal for tests. Same rules as the real stores (exclusive create, id-conditional put/remove).
+// In-memory journal for tests. Same rules as the real stores (exclusive create, id-conditional put/remove, and I33 (나):
+// an entry whose id cannot be read, or a failed read, makes put/remove(key, id) throw with nothing changed).
 import { encode, decode } from '../core/codec.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
 
@@ -6,7 +7,7 @@ export class MemoryJournalStore implements JournalStore {
   m = new Map<string, string>();
   async create(e: JournalEntry) { if (this.m.has(e.key)) return false; this.m.set(e.key, encode(e)); return true; }
   async put(e: JournalEntry) {
-    const cur = await this.get(e.key).catch(() => undefined);
+    const cur = await this.get(e.key); // I33 (나): unreadable or a failed read throws here, nothing written
     if (cur && cur.id !== e.id) throw new JournalOwnershipError(e.key);
     this.m.set(e.key, encode(e));
   }
@@ -22,7 +23,7 @@ export class MemoryJournalStore implements JournalStore {
     return out;
   }
   async remove(key: string, id?: string) {
-    if (id !== undefined) { const cur = await this.get(key).catch(() => undefined); if (cur && cur.id !== id) return; }
+    if (id !== undefined) { const cur = await this.get(key); if (!cur || cur.id !== id) return; } // I33 (나): a failed read throws, nothing removed
     this.m.delete(key);
   }
 }

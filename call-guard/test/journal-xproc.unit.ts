@@ -81,6 +81,9 @@ async function main() {
     const key = keyOf('c', 'ps'); const f = path.join(dir, `${key}.entry`);
     writeFileSync(f, '');
     assert.equal(await j.create(entry(key, 'young')), false); assert.equal(readFileSync(f, 'utf8'), '');
+    // I33 (나): an empty file is never a call's entry: put does not write over it, remove(key, id) leaves it
+    await assert.rejects(j.put(entry(key, 'young', 'built')), /belongs to another call/); await j.remove(key, 'young');
+    assert.equal(readFileSync(f, 'utf8'), '');
     const g = createCallGuard({ privateStateProvider: { get: async () => null, set: async () => {} } }, {
       journal: j, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), found: null, network: 'g' }) } as any,
       sdk: { createUnprovenCallTx: async () => { throw new Error('must not build'); }, submitTxAsync: async () => 'x', inspect: () => ({ txIds: [], zswap: [], dust: [] }) },
@@ -89,7 +92,7 @@ async function main() {
     assert.equal(existsSync(f), true); assert.equal(readFileSync(f, 'utf8'), '');
     const old = new Date(Date.now() - 2 * 60_000); utimesSync(f, old, old);
     assert.equal(await j.create(entry(key, 'after-debris')), true); assert.equal((await j.get(key))?.id, 'after-debris');
-    console.log('ok empty journal file: younger than a minute kept (create false, callTx refused, file untouched); older is debris, cleared by create()');
+    console.log('ok empty journal file: younger than a minute kept (create false, put refused, remove(key, id) leaves it, callTx refused, file untouched); older is debris, cleared by create()');
   }
 
   // 3. put / remove are id-conditional under the operation lock; put re-creates a removed entry only through link().
@@ -135,6 +138,27 @@ async function main() {
     sleeper.kill('SIGKILL'); await new Promise((r) => sleeper.on('exit', r));
     await p; assert.equal(await j.get('k'), null); assert.equal(existsSync(op), false);
     console.log('ok locks: live holder blocks (hold null, remove waits); dead pid / reused pid of this run / before boot / garbage / old other-host lock broken');
+  }
+
+  // 4b. I30: a hold whose release failed is abandoned only in the process that held it (it re-takes the key at once);
+  //     another process still sees a live pid and waits for holdStaleMs, as for any live holder.
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-abandon-'));
+    const j = new FileJournalStore(dir, PW, { holdStaleMs: 60_000 });
+    const { createRequire, syncBuiltinESMExports } = await import('node:module');
+    const fs = createRequire(import.meta.url)('node:fs'); const rm = fs.rmSync;
+    fs.rmSync = (p: string, ...r: any[]) => { if (String(p).endsWith('.hold')) throw Object.assign(new Error('EIO: i/o error, unlink (injected)'), { code: 'EIO' }); return rm(p, ...r); };
+    syncBuiltinESMExports();
+    let rel: any;
+    try { rel = await j.hold('k'); assert.ok(rel); await assert.rejects(rel(), /EIO/); }
+    finally { fs.rmSync = rm; syncBuiltinESMExports(); }
+    assert.ok(existsSync(path.join(dir, 'k.hold')));
+    const kid = fork(HERE, ['hold', dir, 'k']);
+    assert.deepEqual(await new Promise((r) => kid.once('message', r)), { held: false }, 'another process took a hold whose holder is alive');
+    kid.send('release'); await new Promise((r) => kid.once('exit', r));
+    rel = await j.hold('k'); assert.ok(rel, 'the holder process could not re-take its abandoned hold'); await rel();
+    assert.equal(existsSync(path.join(dir, 'k.hold')), false);
+    console.log('ok I30 across processes: after a failed release the holder re-takes the key at once; another process still waits (live pid)');
   }
 
   // 5. The guard holds the cross-process lock (I18): while another process holds a key, reconcile says busy and callTx refuses.

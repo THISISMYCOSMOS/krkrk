@@ -13,6 +13,10 @@
 //    nobody refreshes (dead holder on another host, a frozen process) is ever broken by age.
 //  A lock whose holder is provably gone (same host and the pid is dead or was reused by this run, written before the
 //  last boot) or older than its bound (other hosts can't be checked) is broken with rename-verify (see breakStale).
+//  A lock this process failed to release is abandoned (I30): this process breaks it at once (see ABANDONED).
+// Verification (I33 나): put() and remove(key, id) read the entry's id under the operation lock before anything changes.
+//  Only a missing file is "none". A file that exists but whose id cannot be read (wrong password, damaged, I/O error)
+//  makes them throw with nothing changed; an empty file is never the caller's entry (ours are linked whole).
 // Durability (I3): data is fsynced before it is made visible (tmp fsync, then link / rename), and the directory is
 // fsynced after the name changes, so an OS crash or power cut cannot roll back a write that returned.
 import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, writeSync, closeSync, fsyncSync, linkSync, statSync, unlinkSync } from 'node:fs';
@@ -31,6 +35,23 @@ export function syncDir(dir: string) {
   try { fsyncSync(fd); } catch (err: any) { if (!DIR_SYNC_UNSUPPORTED.has(err?.code)) throw err; } finally { closeSync(fd); }
 }
 const DIR_SYNC_UNSUPPORTED = new Set(['EISDIR', 'EPERM', 'EINVAL', 'ENOTSUP', 'EBADF']);
+
+/**
+ * Lock contents (holds and operation locks) this process tried to release and could not (I30). Its own lock would
+ * otherwise look alive (same pid, same run) and block this process until holdStaleMs; stale() treats these as abandoned
+ * and breaks them at once. Process-wide, so another FileJournalStore on the same folder in this process sees them too.
+ * Other processes still see a live pid and wait for the age bound, as for any live holder.
+ */
+const ABANDONED = new Set<string>();
+
+/** remove() unlinked the entry but could not make that durable (the directory fsync failed): the error carries
+ *  removed: true, so the guard can say the journal state is unknown without reading it again (I31). */
+function removedNotSynced(err: unknown): unknown {
+  if (err !== null && typeof err === 'object') { try { (err as any).removed = true; if ((err as any).removed === true) return err; } catch { /* frozen */ } }
+  const out: any = new Error(`call-guard: the journal entry was removed, but its folder could not be synced: ${String((err as Error)?.message ?? err).slice(0, 120)}`);
+  out.code = (err as any)?.code; out.cause = err; out.removed = true;
+  return out;
+}
 
 const uid = () => globalThis.crypto.randomUUID();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,6 +78,8 @@ const OP_LOCK_STALE_MS = 30_000;
 const OP_LOCK_WAIT_MS = 15_000;
 
 interface LockRec { pid: number; host: string; run: string; at: number }
+/** What is under an entry's name, as put/remove see it under the operation lock. */
+type Current = { kind: 'none' } | { kind: 'empty' } | { kind: 'entry'; e: JournalEntry };
 
 export interface FileJournalOptions {
   /** Open an existing journal without writing anything: no mkdir, no salt file; create/put/remove/hold throw. */
@@ -126,14 +149,15 @@ export class FileJournalStore implements JournalStore {
     const box = await this.box(e);
     await this.withOpLock(e.key, async () => {
       const f = this.file(e.key);
-      let cur: JournalEntry | null | undefined;
-      try { cur = await this.read(e.key); } catch { cur = undefined; } // unreadable: overwritten as before (no id to compare)
-      if (cur && cur.id !== e.id) throw new JournalOwnershipError(e.key);
-      if (cur === null && !existsSync(f)) {
+      const cur = await this.current(e.key); // I33 (나): a file whose id cannot be read throws here, nothing written
+      if (cur.kind === 'entry' && cur.e.id !== e.id) throw new JournalOwnershipError(e.key);
+      // An empty file is never this call's entry (create() links whole files); it may be an old create() still writing.
+      if (cur.kind === 'empty') throw new JournalOwnershipError(e.key);
+      if (cur.kind === 'none') {
         // Gone (settled or dropped meanwhile): re-created only if still free, never over a create() that won the name.
         if (!linkNew(f, box, true)) throw new JournalOwnershipError(e.key);
       } else {
-        // The name exists and is ours (or unreadable/empty debris): nobody can replace or remove it while we hold the lock.
+        // The name exists and is ours: nobody can replace or remove it while we hold the lock.
         const tmp = `${f}.${uid()}.tmp`;
         const fd = openSync(tmp, 'wx');
         try { writeSync(fd, box); fsyncSync(fd); } finally { closeSync(fd); }
@@ -144,17 +168,26 @@ export class FileJournalStore implements JournalStore {
   }
 
   get(key: string) { return this.read(key); }
-  /** get() without the overridable method: what put/remove check under the operation lock. */
   private async read(key: string): Promise<JournalEntry | null> {
+    const cur = await this.current(key);
+    // Empty: debris of an old create() crash (see EMPTY_DEBRIS_MS) or such a create() still writing; nothing was built, so none.
+    return cur.kind === 'entry' ? cur.e : null;
+  }
+  /**
+   * get() without the overridable method: what put/remove check under the operation lock. 'none' only when the file
+   * does not exist. Throws JournalUnreadableError (wrong password, damaged, sealed for another key) or the I/O error
+   * when the file exists but cannot be read: the caller then changes nothing (I33 나).
+   */
+  private async current(key: string): Promise<Current> {
     const raw = readOrNull(this.file(key));
-    // Empty: debris of an old create() crash (see EMPTY_DEBRIS_MS); nothing was built, so none.
-    if (raw === null || raw.trim() === '') return null;
+    if (raw === null) return { kind: 'none' };
+    if (raw.trim() === '') return { kind: 'empty' };
     let e: JournalEntry;
     try { e = decode<JournalEntry>(await unseal(await this.k, raw)); }
     catch (err) { throw new JournalUnreadableError(key, err); }
     // An entry sealed for another key (a file copied or renamed in the folder) is not this private state's call.
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its file name`));
-    return e;
+    return { kind: 'entry', e };
   }
 
   async list() {
@@ -174,17 +207,23 @@ export class FileJournalStore implements JournalStore {
     return { entries: entries.map(entryInfo), unreadable };
   }
 
+  /**
+   * With id (I9, I33 나): removes the entry only if it reads as that call. None (no file), an empty file or another
+   * call's entry: nothing changes. A file whose id cannot be read: throws, nothing changes. Without id: removes whatever
+   * is there, unread (discard of an unreadable entry). If the unlink happened but the directory fsync failed, the error
+   * carries removed: true.
+   */
   async remove(key: string, id?: string) {
     this.writable();
     if (id !== undefined) { // cheap pre-check without the lock; the check that counts is repeated under it
-      const pre = await this.get(key).catch(() => undefined);
-      if (pre === null && !existsSync(this.file(key))) return;
+      const pre = await this.get(key).catch(() => undefined); // a failed read is decided under the lock
+      if (pre === null) return; // no file, or an empty one (never this call's)
       if (pre && pre.id !== id) return;
     }
     await this.withOpLock(key, async () => {
-      if (id !== undefined) { const cur = await this.read(key).catch(() => undefined); if (cur && cur.id !== id) return; }
-      rmSync(this.file(key), { force: true });
-      syncDir(this.dir);
+      if (id !== undefined) { const cur = await this.current(key); if (cur.kind !== 'entry' || cur.e.id !== id) return; }
+      try { unlinkSync(this.file(key)); } catch (err: any) { if (err?.code === 'ENOENT') return; throw err; }
+      try { syncDir(this.dir); } catch (err) { throw removedNotSynced(err); }
     });
   }
 
@@ -207,7 +246,12 @@ export class FileJournalStore implements JournalStore {
       try { const next = this.refresh(f, token!); if (next === null) { lost = true; clearInterval(timer); } else token = next; } catch { /* next tick */ }
     }, Math.min(2 ** 31 - 1, Math.max(10, Math.floor(this.holdStaleMs / 3))));
     (timer as any).unref?.();
-    const release: HoldRelease = async () => { clearInterval(timer); this.unlock(f, token!); };
+    // I30: a release that fails still throws (the guard reports it as a warning), but its token is abandoned, so this
+    // process takes the key again at once instead of waiting holdStaleMs for its own leftover.
+    const release: HoldRelease = async () => {
+      clearInterval(timer);
+      try { this.unlock(f, token!); } catch (err) { ABANDONED.add(token!); throw err; }
+    };
     release.lost = () => lost || readOrNull(f) !== token;
     return release;
   }
@@ -236,7 +280,13 @@ export class FileJournalStore implements JournalStore {
       if (Date.now() > end) throw new Error(`call-guard: journal entry ${key.slice(0, 12)}… is locked by another process (${f}); try again`);
       await sleep(1 + Math.random() * 3);
     }
-    try { return await fn(); } finally { this.unlock(f, token); }
+    // I30: failing to remove the operation lock does not change what fn did (its value or its error stands). The lock
+    // is abandoned: this process breaks it at once, others after OP_LOCK_STALE_MS.
+    const unlock = () => { try { this.unlock(f, token!); } catch { ABANDONED.add(token!); } };
+    let out: T;
+    try { out = await fn(); } catch (err) { unlock(); throw err; }
+    unlock();
+    return out;
   }
 
   /** Take lock file f (linked from a complete tmp file). Returns its content (the token) or null if a live holder has it. */
@@ -248,6 +298,7 @@ export class FileJournalStore implements JournalStore {
       if (seen === null) continue; // released meanwhile
       if (!this.stale(seen, staleMs)) return null;
       this.breakStale(f, seen);
+      ABANDONED.delete(seen); // gone from the folder now (broken here or removed meanwhile)
     }
     return null;
   }
@@ -259,6 +310,7 @@ export class FileJournalStore implements JournalStore {
 
   /** Is the lock content `seen` provably abandoned? */
   private stale(seen: string, staleMs: number): boolean {
+    if (ABANDONED.has(seen)) return true; // our own, its release failed (I30)
     let r: LockRec;
     try { r = JSON.parse(seen); } catch { return true; } // never written by us half-way (linked whole): garbage
     if (typeof r?.at !== 'number' || typeof r?.pid !== 'number') return true;
