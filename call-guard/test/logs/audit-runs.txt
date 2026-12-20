@@ -1,7 +1,7 @@
-# full audit output for each of the 12 repos. 2026-12-20T18:56:38.383Z node v22.23.5
+# full audit output for each of the 12 repos. 2026-12-20T20:46:14.112Z node v22.23.5
 
 call-guard audit: /tmp/p2-repos/sereno
-  파일 19개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.03초.
+  파일 19개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.28초.
   확인할 곳 5곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 4곳
@@ -18,7 +18,7 @@ call-guard audit: /tmp/p2-repos/sereno
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-passport-sdk
-  파일 216개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.13초.
+  파일 216개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.20초.
   확인할 곳 12곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 2곳
@@ -49,7 +49,7 @@ call-guard audit: /tmp/p2-repos/midnight-passport-sdk
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/capacity-exchange
-  파일 451개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.16초.
+  파일 451개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.41초.
   확인할 곳 23곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 8곳
@@ -92,7 +92,7 @@ call-guard audit: /tmp/p2-repos/capacity-exchange
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/example-bboard
-  파일 41개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
+  파일 41개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.02초.
   확인할 곳 9곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 4곳
@@ -119,7 +119,7 @@ call-guard audit: /tmp/p2-repos/example-bboard
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/example-counter
-  파일 18개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.00초.
+  파일 18개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
   확인할 곳 1곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 1곳
@@ -225,7 +225,7 @@ call-guard audit: /tmp/p2-repos/sotto
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-seabattle
-  파일 63개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.03초.
+  파일 63개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.07초.
   확인할 곳 13곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [B] 내보내기가 없는 저장소 (B-provider-no-export) 1곳
@@ -256,7 +256,7 @@ call-guard audit: /tmp/p2-repos/midnight-seabattle
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-sea-battle-hackathon
-  파일 31개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
+  파일 31개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.59초.
   확인할 곳 10곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 6곳

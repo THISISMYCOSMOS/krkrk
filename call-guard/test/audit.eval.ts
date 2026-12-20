@@ -51,19 +51,21 @@ const targets = readFileSync(path.join(logs, 'audit-targets.txt'), 'utf8').split
   return { repo, file, lines, cats, kind };
 });
 const a1: string[] = [`# A1: DAPP-SCAN A·B·H target lines found by an A·B·H rule in the same file. ${stamp}`, '# file = same file (the A1 criterion); line = a finding inside the cited range ±3 (stricter, for information)', ''];
-let gapN = 0, gapFile = 0, gapLine = 0, posFile = 0;
+let gapN = 0, gapFile = 0, gapLine = 0, posFile = 0, posLine = 0;
 for (const t of targets) {
   const r = reports[t.repo];
   const inFile = r.findings.filter((f) => f.file === t.file && ['A', 'B', 'H'].includes(f.category) && (t.kind === 'positive' ? true : !f.info));
   const inLine = inFile.filter((f) => ranges(t.lines).some(([a, b]) => f.line >= a - 3 && f.line <= b + 3));
-  if (t.kind === 'gap') { gapN++; if (inFile.length) gapFile++; if (inLine.length) gapLine++; } else if (inFile.length) posFile++;
+  if (t.kind === 'gap') { gapN++; if (inFile.length) gapFile++; if (inLine.length) gapLine++; } else { if (inFile.length) posFile++; if (inLine.length) posLine++; }
   a1.push(`${inFile.length ? 'FOUND' : 'MISSED'} file / ${inLine.length ? 'FOUND' : 'MISSED'} line  [${t.kind}] ${t.repo} ${t.file}:${t.lines} (${t.cats})`);
   for (const f of inFile) a1.push(`    ${f.file}:${f.line} ${f.rule}${f.info ? ' (note)' : ''}`);
 }
 const pct = (a: number, b: number) => `${((100 * a) / b).toFixed(1)}%`;
-a1.push('', `gap targets ${gapN}: same file ${gapFile}/${gapN} (${pct(gapFile, gapN)}), within range ${gapLine}/${gapN} (${pct(gapLine, gapN)})`);
-a1.push(`positive targets (tab lock present, reported as a note): ${posFile}/${targets.length - gapN}`);
-a1.push(`A1 ${gapFile / gapN >= 0.8 ? 'PASS' : 'FAIL'} (needs >= 80% same file)`);
+const all = targets.length, allFile = gapFile + posFile, allLine = gapLine + posLine;
+a1.push('', `all targets ${all}: same file ${allFile}/${all} (${pct(allFile, all)}), within range ${allLine}/${all} (${pct(allLine, all)})`);
+a1.push(`  gap targets ${gapN}: same file ${gapFile}/${gapN}, within range ${gapLine}/${gapN}`);
+a1.push(`  positive targets (tab lock present, found as a note): same file ${posFile}/${all - gapN}, within range ${posLine}/${all - gapN}`);
+a1.push(`A1 ${allFile / all >= 0.8 ? 'PASS' : 'FAIL'} (needs >= 80% of all ${all} in the same file)`);
 writeFileSync(path.join(logs, 'audit-A1.txt'), a1.join('\n') + '\n');
 
 // A2: zero A·B places on three controls.
