@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "call-guard-lab-report/1",
+  "title": "call-guard lab report",
+  "type": "object",
+  "required": ["schema", "createdAt", "chain", "runners", "methods", "runs", "durationMs", "subjects", "scenes", "cells", "summary"],
+  "additionalProperties": false,
+  "$defs": {
+    "result": { "enum": ["ok", "lost", "double", "stuck", "wrong-verdict", "not-run", "unverified", "incomplete"] },
+    "byResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ok", "lost", "double", "stuck", "wrong-verdict", "not-run", "unverified", "incomplete"],
+      "patternProperties": { "^(ok|lost|double|stuck|wrong-verdict|not-run|unverified|incomplete)$": { "type": "integer", "minimum": 0 } }
+    },
+    "caps": {
+      "type": "object", "additionalProperties": false, "required": ["journal", "durableStore", "backup", "tabs"],
+      "properties": { "journal": { "type": "boolean" }, "durableStore": { "type": "boolean" }, "backup": { "type": "boolean" }, "tabs": { "type": "boolean" } }
+    },
+    "word": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+    "cell": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "subject", "scene", "n", "run", "result", "inCaps", "asserted", "red", "reached", "chain", "counts", "outcomes", "verdicts", "note", "ms"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[^/\\s]+/(baseline|[a-z-]+(@(kill|tab|block))?(#[a-z]+)?)$" },
+        "subject": { "type": "string" },
+        "scene": { "type": "string" },
+        "n": { "type": "integer", "minimum": 0, "maximum": 18 },
+        "method": { "enum": ["kill", "tab", "block"] },
+        "variant": { "type": "string" },
+        "run": { "type": "integer", "minimum": 1 },
+        "result": { "$ref": "#/$defs/result" },
+        "inCaps": { "type": "boolean" },
+        "asserted": { "type": "boolean" },
+        "red": { "type": "boolean" },
+        "reached": { "type": ["boolean", "null"] },
+        "chain": { "enum": ["fake", "devnet"] },
+        "counts": {
+          "type": "object", "additionalProperties": false, "required": ["chain", "device", "intended"],
+          "properties": { "chain": { "type": ["integer", "null"] }, "device": { "type": ["integer", "null"] }, "intended": { "type": "integer" } }
+        },
+        "outcomes": { "type": "array", "items": { "$ref": "#/$defs/word" } },
+        "verdicts": { "type": "array", "items": { "$ref": "#/$defs/word" } },
+        "note": { "type": "string", "maxLength": 300 },
+        "ms": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "properties": {
+    "schema": { "const": "call-guard-lab-report/1" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "chain": { "enum": ["fake", "devnet"] },
+    "runners": { "type": "array", "items": { "type": "string" } },
+    "methods": { "type": "array", "items": { "enum": ["kill", "tab", "block"] } },
+    "runs": { "type": "integer", "minimum": 1 },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "subjects": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": false, "required": ["name", "caps", "asserted"], "properties": { "name": { "type": "string" }, "caps": { "$ref": "#/$defs/caps" }, "asserted": { "type": "boolean" } } }
+    },
+    "scenes": {
+      "type": "array", "minItems": 18, "maxItems": 18,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["n", "name", "needs", "inject", "pass"],
+        "properties": { "n": { "type": "integer" }, "name": { "type": "string" }, "point": { "type": "string" }, "needs": { "type": "array", "items": { "type": "string" } }, "variants": { "type": "array", "items": { "type": "string" } }, "inject": { "type": "string" }, "pass": { "type": "string" } }
+      }
+    },
+    "cells": { "type": "array", "items": { "$ref": "#/$defs/cell" } },
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["total", "byResult", "red", "redCells", "unverified", "incomplete", "notRun", "exitCode", "subjects"],
+      "properties": {
+        "total": { "type": "integer" }, "byResult": { "$ref": "#/$defs/byResult" }, "red": { "type": "integer" },
+        "redCells": { "type": "array", "items": { "type": "string" } },
+        "unverified": { "type": "integer" }, "incomplete": { "type": "integer" }, "notRun": { "type": "integer" },
+        "exitCode": { "enum": [0, 1, 2] },
+        "subjects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["byResult", "red", "losesIn", "stuckIn"],
+            "properties": { "byResult": { "$ref": "#/$defs/byResult" }, "red": { "type": "integer" }, "losesIn": { "type": "array", "items": { "type": "string" } }, "stuckIn": { "type": "array", "items": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "plaintext": {
+      "type": "object", "additionalProperties": false, "required": ["files", "hits"],
+      "properties": { "files": { "type": "array", "items": { "type": "string" } }, "hits": { "type": "integer", "minimum": 0 } }
+    }
+  }
+}

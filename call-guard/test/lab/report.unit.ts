@@ -1,0 +1,77 @@
+// lab report: JSON matches lab/report/schema.json, the HTML page is one self-contained file, no secret in any report
+// file (L6), a planted secret IS found, and the exit code is not 0 when a cell is wrong (L2).
+//   node test/lab/report.unit.ts [--log test/logs/lab-report.txt]
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { main } from '../../lab/cli.ts';
+import { validate } from '../../lab/report/validate.ts';
+import { scanText, secretsOf } from '../../lab/report/plaintext.ts';
+import { stateHash } from '../../src/index.ts';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const schema = JSON.parse(readFileSync(path.join(here, '../../lab/report/schema.json'), 'utf8'));
+const out: string[] = []; const say = (s: string) => { out.push(s); console.log(s); };
+const tmp = mkdtempSync(path.join(tmpdir(), 'cg-lab-rep-'));
+const quiet = async (argv: string[]) => { const log = console.log; const lines: string[] = []; console.log = (...a: unknown[]) => { lines.push(a.join(' ')); }; try { return { code: await main(argv), lines }; } finally { console.log = log; } };
+try {
+  // 1. a full fake-chain grid of the two reference subjects
+  const d1 = path.join(tmp, 'full');
+  const r1 = await quiet(['lab', '--out', d1, '--quiet']);
+  const rep = JSON.parse(readFileSync(path.join(d1, 'report.json'), 'utf8'));
+  const errs = validate(schema, rep);
+  assert.deepEqual(errs, [], `schema: ${errs.slice(0, 5).join('; ')}`);
+  assert.equal(rep.cells.length, 42); assert.equal(rep.scenes.length, 18);
+  assert.equal(r1.code, 0, r1.lines.join('\n')); assert.equal(rep.summary.exitCode, 0); assert.equal(rep.plaintext.hits, 0);
+  const jsonl = readFileSync(path.join(d1, 'runs.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(jsonl.length, 42); for (const l of jsonl) assert.deepEqual(validate(schema.$defs.cell, JSON.parse(l), schema), []);
+  say(`ok report.json valid against schema.json (${rep.cells.length} cells, 18 scenes); runs.jsonl ${jsonl.length} lines, each a valid cell; exit 0`);
+  const html = readFileSync(path.join(d1, 'report.html'), 'utf8');
+  assert.match(html, /^<!doctype html>/); assert.doesNotMatch(html, /<script|<link|src=|href=/i);
+  for (const c of rep.cells) assert.ok(html.includes(c.id.split('/')[0]));
+  say(`ok report.html: one page, no script / link / external resource (${html.length} bytes)`);
+  // the comparison is reported as is: plain-sdk loses where it has no journal, call-guard nowhere inside its caps
+  assert.ok(rep.summary.subjects['plain-sdk'].losesIn.includes('cut-after-submit@block'));
+  assert.deepEqual(rep.summary.subjects['call-guard'].losesIn.filter((w: string) => !['device-store-wiped', 'move-pending-export'].includes(w)), []);
+  say(`ok loses in — plain-sdk: ${rep.summary.subjects['plain-sdk'].losesIn.join(' ')}; call-guard (outside caps only): ${rep.summary.subjects['call-guard'].losesIn.join(' ')}`);
+
+  // 2. L6: no secret form in any report file. The marker IS in the device private states (checked: stateOf has it),
+  // so 0 hits means the report kept it out, not that there was nothing to leak.
+  const secrets = secretsOf('LAB-MARKER-abc', stateHash);
+  assert.deepEqual(scanText('x LAB-MARKER-abc y', secrets), ['marker']);
+  assert.deepEqual(scanText(Buffer.from('LAB-MARKER-abc').toString('hex'), secrets), ['marker-hex']);
+  assert.ok(scanText(`h=${stateHash({ count: 3n, secret: 'LAB-MARKER-abc', sk: new TextEncoder().encode('sk:LAB-MARKER-abc') })}`, secrets).includes('state-hash(count 3)'));
+  say('ok plaintext scanner finds the marker as text, as hex and a state hash of a reachable count');
+  {
+    // the marker really is in what the devices keep (lab storage is plain files): there was something to leak
+    const { InProcessHost } = await import('../../lab/runners/fake.ts');
+    const { builtinSubjects } = await import('../../lab/engine/reference/node.ts');
+    const { FakeChain } = await import('../../lab/engine/fake-chain.ts');
+    const root = path.join(tmp, 'dev');
+    const lab = { chain: new FakeChain(), marker: 'LAB-MARKER-ondisk', scope: 'a', timing: { waitMs: 1500, pollMs: 2, ttlMarginMs: 120000 }, contract: { address: '02ab', privateStateId: 'lab-ps', circuitId: 'increment' }, root };
+    const h = new InProcessHost(builtinSubjects()['call-guard'], lab); const st = h.newStorage('x'); const d = await h.open({ storage: st });
+    assert.equal((await d.call()).ok, true);
+    const { readdirSync } = await import('node:fs'); const kvDir = path.join(st, 'kv', 'private-state');
+    assert.ok(readdirSync(kvDir).some((f) => readFileSync(path.join(kvDir, f), 'utf8').includes('LAB-MARKER-ondisk')));
+    say('ok the marker is in the device private state on disk (so 0 hits in the report means it was kept out)');
+  }
+  const d2 = path.join(tmp, 'leaky');
+  const r2 = await quiet(['lab', '--out', d2, '--quiet', '--subject-module', path.join(here, 'fixtures/subjects.ts'), '--subjects', 'leaky', '--scenes', 'baseline']);
+  const rep2 = JSON.parse(readFileSync(path.join(d2, 'report.json'), 'utf8'));
+  assert.equal(r2.code, 3); assert.ok(rep2.plaintext.hits > 0);
+  say(`ok a subject that writes the marker into its error text: plaintext hits ${rep2.plaintext.hits}, exit 3`);
+
+  // 3. L2: a wrong cell makes the exit code non-zero
+  const d3 = path.join(tmp, 'broken');
+  const r3 = await quiet(['lab', '--out', d3, '--quiet', '--subject-module', path.join(here, 'fixtures/subjects.ts'), '--subjects', 'call-guard~broken']);
+  const rep3 = JSON.parse(readFileSync(path.join(d3, 'report.json'), 'utf8'));
+  assert.equal(r3.code, 1); assert.ok(rep3.summary.red > 0);
+  say(`ok an asserted subject that loses (call-guard~broken = plain SDK): red ${rep3.summary.red} (${rep3.summary.redCells.slice(0, 4).join(', ')}, …), exit 1`);
+  // usage errors
+  assert.equal((await quiet(['lab', '--runner', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'nope'])).code, 4);
+  say('ok usage errors: exit 4');
+} finally { rmSync(tmp, { recursive: true, force: true }); }
+const i = process.argv.indexOf('--log');
+if (i > 0) { mkdirSync(path.dirname(process.argv[i + 1]), { recursive: true }); writeFileSync(process.argv[i + 1], `# node test/lab/report.unit.ts (${new Date().toISOString()}, node ${process.version})\n${out.join('\n')}\n`); }
