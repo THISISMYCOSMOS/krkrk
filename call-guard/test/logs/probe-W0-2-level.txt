@@ -1,0 +1,49 @@
+   0.7s Q2: @midnightntwrk/midnight-js-level-private-state-provider 6.0.0 in Chromium chromium-1243 (bundled for browser: level -> browser-level/IndexedDB)
+   0.7s --- L1 reload and whole-browser SIGKILL, same profile
+   2.1s   set(a, votes 5) -> {"ok":true,"ms":181}  (first op: PBKDF2 600k key derivation)
+   2.1s   set(a, votes 6) -> {"ok":true,"ms":6}  (cached key)
+   2.1s   get(a) -> {"ok":true,"value":"{secretKey e421c613…, votes 6}","ms":4}
+   2.6s   after reload get(a) -> {"ok":true,"value":"{secretKey e421c613…, votes 6}","ms":178}  (cold key again)
+   2.6s   get(a) again -> {"ok":true,"value":"{secretKey e421c613…, votes 6}","ms":2}
+   3.6s   after SIGKILL + restart get(a) -> {"ok":true,"value":"{secretKey e421c613…, votes 6}","ms":193}
+   3.7s   exportPrivateStates() -> {"ok":true,"bytes":686}
+   3.7s --- L2 two tabs, sequential: write in one, read in the other
+   5.2s   tab1 set(a, 1) {"ok":true,"ms":181}; tab2 get(a) -> {"ok":true,"value":"{secretKey 6059824a…, votes 1}","ms":184}
+   5.3s   tab2 set(a, 2) {"ok":true,"ms":9}; tab1 get(a) -> {"ok":true,"value":"{secretKey cf068e40…, votes 2}","ms":8}
+   5.3s --- L3 two tabs open a FRESH store at the same moment (first write in both): 10 rounds, new db name each
+   7.7s   round 1: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey 3060d8a4…, votes 2} -> LOST/UNREADABLE
+   8.5s   round 2: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey 99337717…, votes 2} -> LOST/UNREADABLE
+   9.3s   round 3: write tab1 ok / tab2 ok; after reload read x {secretKey 55d57f86…, votes 1} / y PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password -> LOST/UNREADABLE
+  10.0s   round 4: write tab1 ok / tab2 ok; after reload read x {secretKey 7721b87f…, votes 1} / y PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password -> LOST/UNREADABLE
+  10.8s   round 5: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey e6760267…, votes 2} -> LOST/UNREADABLE
+  11.6s   round 6: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey a5d7db26…, votes 2} -> LOST/UNREADABLE
+  12.4s   round 7: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey 6ef3e459…, votes 2} -> LOST/UNREADABLE
+  13.2s   round 8: write tab1 ok / tab2 ok; after reload read x {secretKey 14fcb269…, votes 1} / y PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password -> LOST/UNREADABLE
+  14.0s   round 9: write tab1 ok / tab2 ok; after reload read x {secretKey 7835f48e…, votes 1} / y PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password -> LOST/UNREADABLE
+  14.8s   round 10: write tab1 ok / tab2 ok; after reload read x PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / y {secretKey cde31293…, votes 2} -> LOST/UNREADABLE
+  14.8s   L3 summary: 10/10 rounds lost or unreadable
+  14.9s --- L3b same race, tab2 starts d ms after tab1; SAME id in both tabs (two bboard tabs joining one contract) vs DIFFERENT ids; 5 rounds each
+  23.7s   delay   0 ms: same id 0/5 unreadable; different ids 5/5 rounds with one record unreadable
+  31.7s   delay  50 ms: same id 0/5 unreadable; different ids 5/5 rounds with one record unreadable
+  39.1s   delay 100 ms: same id 0/5 unreadable; different ids 0/5 rounds with one record unreadable
+  47.8s   delay 200 ms: same id 0/5 unreadable; different ids 0/5 rounds with one record unreadable
+  58.8s   delay 400 ms: same id 0/5 unreadable; different ids 0/5 rounds with one record unreadable
+  73.5s   delay 800 ms: same id 0/5 unreadable; different ids 0/5 rounds with one record unreadable
+  73.6s --- L4 two tabs read-modify-write the same id at once (bare store, no lock), 50 bumps each, 5 rounds
+  75.4s   round 1: errors tab1 0 tab2 0; final get(a) -> {secretKey ad1c4949…, votes 79}  (100 if no update was lost)
+  75.6s   round 2: errors tab1 0 tab2 0; final get(a) -> {secretKey f4ed2df0…, votes 54}  (100 if no update was lost)
+  75.8s   round 3: errors tab1 0 tab2 0; final get(a) -> {secretKey b55b2351…, votes 54}  (100 if no update was lost)
+  76.1s   round 4: errors tab1 0 tab2 0; final get(a) -> {secretKey 85641d1f…, votes 51}  (100 if no update was lost)
+  76.3s   round 5: errors tab1 0 tab2 0; final get(a) -> {secretKey a3a76e78…, votes 51}  (100 if no update was lost)
+  76.4s --- L5 call-guard over the Level store: cut after submit (reload); restart path does nothing; reconcile
+  77.2s   start: init(random) -> {secretKey de82c72a…, votes 0}
+  77.5s   call(): event submitted -> reload the tab now (tx not landed yet)
+  77.9s   after reload: store has {secretKey de82c72a…, votes 0}; journal [submitted]
+  77.9s   DApp restart path init(none) -> {secretKey de82c72a…, votes 0}
+  79.8s   reconcile() after landing -> stored (landed in block 101; saved)
+  79.8s   store now {secretKey de82c72a…, votes 1}; journal [-]
+  80.3s   one more plain reload: store has {secretKey de82c72a…, votes 1}
+  80.3s --- L6 call-guard over Level, two tabs call at once (Web Locks), then reload both
+  81.6s   init(random) {secretKey ce62366f…, votes 0}
+  83.9s   tab1 stored:SucceedEntirely / tab2 busy; after reload tab2 reads {secretKey ce62366f…, votes 1}
+  84.0s end

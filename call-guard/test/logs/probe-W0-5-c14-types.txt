@@ -1,0 +1,224 @@
+# C14: private-state types of the six DApps DESIGN.md names, vs call-guard I26 (src/core/codec.ts assertJournalable)   2026-12-20T19:02:31Z
+# repos (read only): Bitcoindefi/sereno, ErickRomeroDev/naval-battle-game_v2, yashbaing/Zktrdermidnight, esis8/hack-midnight, Gamferno/ShadowMarket, midnightntwrk/passport
+# (repo names from /mnt/project-files/state-loss-evidence-2026-12-19/collect-midnight-dapps.md; sereno at DAPP-SCAN's 630fcba, the rest at today's HEAD)
+
+## sereno
+--- sereno @ 630fcba contract/src/witnesses.ts:11-41
+   11 export type SerenoNote = {
+   12   readonly amount: bigint;
+   13   readonly randomness: Uint8Array;
+   14   /**
+   15    * Leaf index once known (from commitments.firstFree() at insertion).
+   16    * When null, the witness falls back to findPathForLeaf.
+   17    */
+   18   readonly mtIndex: bigint | null;
+   19 };
+   20 
+   21 export type SerenoPrivateState = {
+   22   /** Owner spending key. publicKey(sk) is the user's Sereno address. */
+   23   readonly secretKey: Uint8Array;
+   24   readonly notes: SerenoNote[];
+   25   /** Index into `notes` for transfer / unshield / discloseToAuditor. */
+   26   readonly activeNoteIndex: number;
+   27   /**
+   28    * Randomness reserved for the next output note (shield/transfer).
+   29    * Set by the dApp before the call when possible.
+   30    */
+   31   readonly pendingRandomness: Uint8Array | null;
+   32 };
+   33 
+   34 export const createSerenoPrivateState = (secretKey: Uint8Array): SerenoPrivateState => ({
+   35   secretKey,
+   36   notes: [],
+   37   activeNoteIndex: 0,
+   38   pendingRandomness: null,
+   39 });
+   40 
+   41 export const randomBytes32 = (): Uint8Array => crypto.getRandomValues(new Uint8Array(32));
+--- sereno @ 630fcba cli/src/api.ts:450-450
+  450     initialPrivateState: createSerenoPrivateState(randomBytes32()),
+
+## naval-battle
+--- c14-naval-battle-game_v2 @ 083f623 src/features/battle-naval/libs/contract/witnesses.ts:4-14
+    4 export type LocalGameplay = Record<string, string[]>;
+    5 
+    6 export type NavalBattlePrivateState = {
+    7   readonly secretKey: Uint8Array;
+    8   readonly localGameplay: LocalGameplay;
+    9 };
+   10 
+   11 export const createNavalBattleGameInitialPrivateState = (secretKey: Uint8Array) : NavalBattlePrivateState => ({
+   12   secretKey,
+   13   localGameplay: {},
+   14 });
+--- c14-naval-battle-game_v2 @ 083f623 src/features/battle-naval/libs/midnight-js-api/api/cryptography.ts:26-31
+   26 export const unsafeCryptography = (): Cryptography => {
+   27   return {
+   28     randomUUID: () => uuid.v1(),
+   29     randomSk: () => fromHex([...Array(DEFAULT_SK_LENGTH * 2)].map(() => Math.floor(Math.random() * 16).toString(16)).join('')),
+   30   };
+   31 };
+--- c14-naval-battle-game_v2 @ 083f623 src/features/battle-naval/contexts/battle-naval.tsx:141-141
+  141           crypto: unsafeCryptography(),
+--- c14-naval-battle-game_v2 @ 083f623 src/features/battle-naval/libs/midnight-js-api/api/welcome-midnight-js-apis.ts:36-36
+   36     existingPrivateState = createNavalBattleGameInitialPrivateState(appProviders.crypto.randomSk());
+midnight-js-utils 0.2.5 (naval's pin) dist/index.mjs:89:
+const fromHex = (str) => Buffer.from(str, 'hex');
+
+## Zktrader
+--- c14-Zktrdermidnight @ 9e42e38 midnight-zk-trader/contract/src/witnesses.ts:19-19
+   19 import { randomBytes } from "crypto";
+--- c14-Zktrdermidnight @ 9e42e38 midnight-zk-trader/contract/src/witnesses.ts:27-78
+   27 export interface PrivateState {
+   28   /** User's 32-byte secret key — never leaves the device */
+   29   secretKey: Uint8Array;
+   30 
+   31   /** Private token balances (hidden from chain) */
+   32   balances: {
+   33     WBTC: bigint;
+   34     WETH: bigint;
+   35     WSOL: bigint;
+   36     USDC: bigint;
+   37   };
+   38 
+   39   /** Private order details (orderId → { price, amount, status }) */
+   40   orders: Map<bigint, {
+   41     price: bigint;
+   42     amount: bigint;
+   43     filled: bigint;
+   44     status: number; // 0=OPEN, 1=FILLED, 2=PARTIAL, 3=CANCELLED
+   45   }>;
+   46 
+   47   /** Leader strategy allocations (if user is a leader) */
+   48   leaderAllocations?: {
+   49     WBTC: number;
+   50     WETH: number;
+   51     WSOL: number;
+   52     USDC: number;
+   53   };
+   54 
+   55   /** Follower copy-trading budget */
+   56   followerBudget?: bigint;
+   57 
+   58   /** Nonce counter for commitment uniqueness */
+   59   nonce: bigint;
+   60 }
+   61 
+   62 /**
+   63  * Create a fresh private state with a random secret key.
+   64  * Called when the user first initializes the DApp.
+   65  */
+   66 export function createPrivateState(): PrivateState {
+   67   return {
+   68     secretKey: randomBytes(32),
+   69     balances: {
+   70       WBTC: 0n,
+   71       WETH: 0n,
+   72       WSOL: 0n,
+   73       USDC: 0n,
+   74     },
+   75     orders: new Map(),
+   76     nonce: 0n,
+   77   };
+   78 }
+--- c14-Zktrdermidnight @ 9e42e38 midnight-zk-trader/contract/src/witnesses.ts:164-164
+  164   const newOrders = new Map(ctx.privateState.orders);
+
+## hack-midnight
+--- c14-hack-midnight @ 707cd50 contract/src/witnesses.ts:4-14
+    4 export type BBoardPrivateState = {
+    5   readonly trueCount: bigint;
+    6   readonly falseCount: bigint;
+    7   readonly result: State;
+    8 };
+    9 
+   10 export const createBBoardPrivateState = () => ({
+   11   trueCount: 0n,
+   12   falseCount: 0n,
+   13   result: State.DRAW,
+   14 });
+
+## ShadowMarket
+--- c14-ShadowMarket @ b041811 src/types/index.ts:19-39
+   19 export interface ShieldedBetReceipt {
+   20   id: string;
+   21   marketId: string;
+   22   marketQuestion?: string;
+   23   commitmentHex: string;
+   24   amount: bigint;
+   25   isYes: boolean;
+   26   nonceHex: string;
+   27   nonceBytes: Uint8Array;
+   28   timestamp: number;
+   29   claimed: boolean;
+   30   claimedPayout?: bigint;
+   31 }
+   32 
+   33 export interface ShadowMarketPrivateState {
+   34   secretKey: Uint8Array;
+   35   recipientAddress?: Uint8Array;
+   36   receipts: Map<string, ShieldedBetReceipt>;
+   37   activeClaimReceiptId?: string;
+   38   activeMarketId?: string;
+   39 }
+--- c14-ShadowMarket @ b041811 src/utils/witnesses.ts:143-150
+  143       const updatedMap = new Map(context.privateState.receipts);
+  144       updatedMap.set(commitmentHex, newReceipt);
+  145       saveReceipts(updatedMap);
+  146 
+  147       const nextState: ShadowMarketPrivateState = {
+  148         ...context.privateState,
+  149         receipts: updatedMap
+  150       };
+--- c14-ShadowMarket @ b041811 src/utils/midnight-preprod-providers.ts:116-116
+  116   const privateStateProvider = inMemoryPrivateStateProvider<string, ShadowMarketPrivateState>();
+
+## passport
+--- c14-passport @ 82f07dd contract/src/wallet/witnesses.ts:1-3
+    1 // Wallet-local qualified coin descriptions enter the circuit only through
+    2 // held_coin. The store is JSON-safe; coin identity excludes the mutable
+    3 // Merkle-tree position used to qualify a particular spend.
+--- c14-passport @ 82f07dd contract/src/wallet/witnesses.ts:12-35
+   12 export interface StoredCoin {
+   13   nonceHex: string;
+   14   colorHex: string;
+   15   value: string;
+   16   mtIndex: string;
+   17 }
+   18 export interface CoinIdentity { nonce: Uint8Array; color: Uint8Array; value: bigint }
+   19 export interface CoinStorePrivateState {
+   20   encSecretKeyHex: string | null;
+   21   /** Public network configuration sealed at deployment. */
+   22   deploymentNetwork?: StoredBootstrapNetwork;
+   23   /** Trusted local verification history, bound to an exact recovery artefact set. */
+   24   viewingWrapVerification?: ViewingWrapVerification;
+   25   /** Absent in the legacy colour-keyed store. */
+   26   version?: 2;
+   27   /** Stable coin identity -> live qualified description in version 2. */
+   28   coins: Record<string, StoredCoin>;
+   29   coinsByColour?: Record<string, string[]>;
+   30   /** Local spend knowledge, not a chain-validated nullifier index. */
+   31   spentCoins?: Record<string, true>;
+   32   /** Transient exact input pinned by a single guarded account operation. */
+   33   selectedCoin?: StoredCoin;
+   34 }
+   35 export interface MultiCoinStore extends CoinStorePrivateState {
+--- c14-passport @ 82f07dd contract/src/wallet/witnesses.ts:84-88
+   84   const coinsByColour: Record<string, string[]> = {};
+   85   for (const id of Object.keys(coins).sort()) (coinsByColour[coins[id].colorHex] ??= []).push(id);
+   86   const { selectedCoin: _selection, ...rest } = state;
+   87   return { ...rest, version: 2, coins, coinsByColour, spentCoins };
+   88 }
+
+## explicit ': undefined' / new Date( / new Set( in the six state files: none (git grep, empty)
+
+## $ node test/probe/c14-check.ts  (assertJournalable from src/core/codec.ts on each state as the DApp builds it)
+PASS    sereno initial (createSerenoPrivateState(randomBytes32()))
+PASS    sereno after shield (note + pendingRandomness)
+REJECT  naval initial, unsafeCryptography (fromHex = Buffer.from): a Buffer at state.secretKey
+PASS    naval initial, webCryptoCryptography (Uint8Array)
+REJECT  Zktrader createPrivateState(): a Buffer at state.secretKey
+REJECT  Zktrader with Uint8Array key, still Map orders: a Map at state.orders
+PASS    hack-midnight createBBoardPrivateState()
+REJECT  ShadowMarket createInitialPrivateState(sk, new Map()): a Map at state.receipts
+PASS    passport emptyCoinStore + deploymentNetwork

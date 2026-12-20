@@ -1,0 +1,41 @@
+   0.5s Q1: in-memory private state (bboard-ui style) + call-guard browser entry; Chromium chromium-1243
+   0.5s --- M1 cut after submit; restart path does nothing before reconcile
+   1.5s   start: init(random) -> {secretKey 0614bdb1…, votes 0}
+   1.8s   call(): event submitted -> reload the tab now (tx not landed yet)
+   2.2s   after reload: store has null; journal [submitted]
+   2.2s   DApp restart path init(none) -> null
+   4.1s   reconcile() after landing -> conflict (landed in block 101, but the stored private state changed since the call began: not overwritten; decide with r)
+   4.1s   store now null; journal [submitted]
+   4.4s   one more plain reload: store has null
+   4.5s --- M2 cut after submit; restart path = bboard getPrivateState() (existing ?? NEW random secretKey)
+   5.2s   start: init(random) -> {secretKey d914e0ac…, votes 0}
+   5.5s   call(): event submitted -> reload the tab now (tx not landed yet)
+   5.9s   after reload: store has null; journal [submitted]
+   5.9s   DApp restart path init(random) -> {secretKey dceb306a…, votes 0}
+   7.9s   reconcile() after landing -> conflict (landed in block 102, but the stored private state changed since the call began: not overwritten; decide with r)
+   7.9s   store now {secretKey dceb306a…, votes 0}; journal [submitted]
+   7.9s   resolve('store') -> resolved store; store now {secretKey d914e0ac…, votes 1}; journal [-]
+   8.2s   one more plain reload: store has null
+   8.3s --- M3 cut after submit; restart path = existing ?? FIXED initial state (equals the pre-call state)
+   8.9s   start: init(fixed) -> {secretKey 07070707…, votes 0}
+   9.2s   call(): event submitted -> reload the tab now (tx not landed yet)
+   9.6s   after reload: store has null; journal [submitted]
+   9.6s   DApp restart path init(fixed) -> {secretKey 07070707…, votes 0}
+  11.5s   reconcile() after landing -> stored (landed in block 103; saved)
+  11.5s   store now {secretKey 07070707…, votes 1}; journal [-]
+  11.8s   one more plain reload: store has null
+  11.9s --- M4 cut after submit; bboard restart; reconcile once before landing, again after
+  12.6s   start: init(random) -> {secretKey b9f01bc7…, votes 0}
+  12.9s   call(): event submitted -> reload the tab now (tx not landed yet)
+  13.3s   after reload: store has null; journal [submitted]
+  13.3s   DApp restart path init(random) -> {secretKey 296abea1…, votes 0}
+  13.3s   reconcile() before landing -> pending (not on chain yet; it can still land until 2026-12-20T19:02:54.887Z (chain time 2026-12-20T18:52:55.278Z))
+  15.2s   reconcile() after landing -> conflict (landed in block 104, but the stored private state changed since the call began: not overwritten; decide with r)
+  15.2s   store now {secretKey 296abea1…, votes 0}; journal [submitted]
+  15.5s   one more plain reload: store has null
+  15.5s --- M5 no cut: call stores normally, then a plain reload
+  16.2s   init(random) -> {secretKey 11f998b6…, votes 0}
+  18.2s   call() -> stored:SucceedEntirely; store {secretKey 11f998b6…, votes 1}
+  18.5s   after reload: store null; journal [-]; reconcile() -> [] (nothing journaled)
+  18.5s   bboard restart init(random) -> {secretKey c1884b3a…, votes 0}  (a different secretKey: the user is no longer the poster)
+  20.1s end

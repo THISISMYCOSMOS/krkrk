@@ -1,0 +1,56 @@
+# C1 (4) audit target lines: each row printed from 'git show <commit>:<file>' at the DAPP-SCAN pinned commit
+# generated 2026-12-20T19:00:45Z by test/probe/audit-lines.sh
+1   midnight-passport-sdk            9435319 packages/adapter-browser/src/index.ts:27 [H]
+      ? { lock: (name, fn) => navigator.locks.request(name, fn) }
+2   midnight-passport-sdk            9435319 packages/adapter-waas/src/metadata.ts:48 [H]
+      return navigator.locks.request('passport:waas-metadata', { ifAvailable: true }, (lock) => {
+3   capacity-exchange                9876662 packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34 [B]
+      async exportPrivateStates() {
+4   capacity-exchange                9876662 packages/midnight-core/src/inMemoryPrivateStateProvider.ts:37 [B]
+      async importPrivateStates() {
+5   capacity-exchange                9876662 packages/midnight-core/src/contractProviders.ts:40 [A]
+      privateStateProvider: inMemoryPrivateStateProvider(),
+6   example-bboard                   28b5603 bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226 [A]
+      const inMemoryBBoardPrivateStateProvider = inMemoryPrivateStateProvider<string, BBoardPrivateState>();
+7   example-bboard                   28b5603 bboard-ui/src/in-memory-private-state-provider.ts:147 [B]
+      exportPrivateStates(options?: ExportPrivateStatesOptions): Promise<PrivateStateExport> {
+8   example-bboard                   28b5603 bboard-ui/src/in-memory-private-state-provider.ts:159 [B]
+      importPrivateStates(
+9   blindcartel                      b708d86 web/src/lib/BrowserBlindCartelManager.ts:63 [A B]
+      localStorage.setItem(
+10  blindcartel                      b708d86 web/src/lib/BrowserBlindCartelManager.ts:137 [A]
+      privateStateProvider: inMemoryPrivateStateProvider(),
+11  blindcartel                      b708d86 web/src/in-memory-private-state-provider.ts:77 [B]
+      exportPrivateStates(_options?: ExportPrivateStatesOptions): Promise<PrivateStateExport> {
+12  blindcartel                      b708d86 web/src/in-memory-private-state-provider.ts:88 [B]
+      importPrivateStates(
+13  midnight-sealed-bid-marketplace  b6b56d2 frontend/src/lib/midnight.ts:84 [B]
+      async exportPrivateStates(): Promise<never> {
+14  midnight-sealed-bid-marketplace  b6b56d2 frontend/src/lib/contract.ts:110 [A H]
+      localStorage.setItem(`auction_secret_${contractAddress}`, Array.from(secret).map(b => b.toString(16).padStart(2, '0')).j
+15  midnight-sealed-bid-marketplace  b6b56d2 frontend/src/lib/secret.ts:14 [A H]
+      localStorage.setItem(`private-auction:${role}:${contractAddress}`, toHex(secret));
+16  midnight-sealed-bid-marketplace  b6b56d2 frontend/src/app/create/page.tsx:118 [H]
+      localStorage.setItem('midnight_custom_auctions', JSON.stringify([newAuction, ...existing]));
+17  midnight-sealed-bid-marketplace  b6b56d2 frontend/src/components/AuctionDashboard.tsx:103 [H]
+      localStorage.setItem('midnight_custom_auctions', JSON.stringify(updated));
+18  sotto                            42dde8e ui/src/keys.ts:20 [A B]
+      else localStorage.setItem(k, v);
+19  sotto                            42dde8e ui/src/App.tsx:635 [B]
+      onClick={() => download('sotto-credential.txt', bytesToHex(cred.secretKey))}
+20  sotto                            42dde8e ui/src/chain.ts:84 [A]
+      privateStateProvider: inMemoryPrivateStateProvider(),
+21  sotto                            42dde8e ui/src/App.tsx:444 [H]
+      localStorage.setItem(SENT, JSON.stringify({ ...loadSent(), [sentKey(caseHex, seq)]: text }));
+22  midnight-seabattle               77d7b15 battleship-ui/src/MyBattles.tsx:157 [H]
+      collection(getFirestore(), `/battleship-contracts-` + config.NETWORK_ID),
+23  midnight-sea-battle-hackathon    3fb6e41 src/services/private-state-provider.ts:27 [A B]
+      localStorage.setItem(`${this.storeName}:${key}`, this.serializeValue(state));
+24  midnight-sea-battle-hackathon    3fb6e41 src/services/private-state-provider.ts:40 [A]
+      localStorage.clear();
+x1  example-bboard                   28b5603 api/src/index.ts:69 [A excluded: TODO comment, no storage code]
+      // TODO: Update BBoardAPI to use contract level private state storage.
+x2  sotto                            42dde8e ui/src/App.tsx:531 [B excluded: UI copy (the backup itself is row 19)]
+      I already have a credential (restore from my backup file)
+x3  midnight-sea-battle-hackathon    3fb6e41 src/services/game-service.ts:66 [H A excluded: consequence (throw on missing state), not a storage site]
+      throw new Error('No private state found, could not join contract');
