@@ -9,6 +9,7 @@
 //  2. If the chain can't be asked, don't decide (offline): keep the entry.
 //  3. Never overwrite a private state that changed since the call began (conflict).
 //  4. Never settle another account's entry (I27): an entry whose scope differs from the guard's is foreign, kept.
+//     An entry written without a scope is foreign to a guard with one (I29): its owner is unknown.
 
 export type Outcome =
   | 'stored'       // landed SucceedEntirely: new private state saved (or already saved)
@@ -19,7 +20,7 @@ export type Outcome =
   | 'conflict'     // landed, but the stored private state changed meanwhile: the developer decides with resolve()
   | 'busy'         // another live call owns this pre-submit entry
   | 'unreadable'   // entry cannot be decrypted: discard() or fix the password
-  | 'foreign';     // entry was written on another network (genesis differs; discard() to remove) or for another account (scope differs, I27): kept, shown
+  | 'foreign';     // entry was written on another network (genesis differs; discard() to remove), for another account (scope differs, I27) or without a scope while the guard has one (I29): kept, shown
 
 export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 
@@ -46,10 +47,18 @@ export type Observation =
   | { pre: true; ownerAlive: boolean; scope?: string }
   | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string }; storedHash?: string; scope?: string };
 
-/** I27: the entry was written for an account other than the guard's. An entry without scope (rc3, or a scope-less guard) is nobody's in particular: as before. */
-export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;
-const short = (s: string | undefined) => (s === undefined ? 'none' : s.length > 16 ? `${s.slice(0, 12)}…` : s);
-const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'foreign', action: 'none', detail: `written for another account (scope ${short(e.scope)}, this guard: ${short(o.scope)}): kept; it is settled when the guard runs with that account's scope` });
+/**
+ * I27/I29: the entry is not this guard's account's: e.scope ≠ scope, with "no scope" (⊥) as a value of its own.
+ * An entry written without a scope (rc3, or a scope-less guard) is settled only by a guard without scope; a guard
+ * with scope never saves, deletes or resolves it, because it cannot tell which account wrote it (I29).
+ */
+export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;
+export const short = (s: unknown) => (s === undefined ? 'none' : typeof s !== 'string' ? `(${typeof s})` : s.length > 16 ? `${s.slice(0, 12)}…` : s);
+/** I29: what to do with an entry written without a scope, as the guard says it (detail, refusals, PendingCallError). */
+export const UNSCOPED_WAY = 'settle it on the account that made it with a guard WITHOUT scope (reconcile()), then pass scope again';
+const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'foreign', action: 'none', detail: e.scope === undefined
+  ? `written without a scope (this guard: ${short(o.scope)}), so its account is unknown: kept; ${UNSCOPED_WAY}`
+  : `written for another account (scope ${short(e.scope)}, this guard: ${short(o.scope)}): kept; it is settled when the guard runs with that account's scope` });
 
 export interface Decision { outcome: Outcome; action: 'none' | 'delete' | 'save'; detail: string; retryAfterMs?: number }
 

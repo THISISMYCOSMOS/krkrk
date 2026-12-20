@@ -6,6 +6,7 @@
 //   node test/mutants.ts --ref HEAD      # copy src/ + test/ as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
+//   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
 //
 // Rules:
 //  - Each mutation is a list of exact text replacements. A replacement whose text is not found EXACTLY ONCE is an ERROR
@@ -15,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X21 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X32 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -27,6 +28,7 @@ const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const REF = opt('--ref');
 const LOG = opt('--log');
+const SITES_ONLY = args.includes('--check-sites'); // only check that every patch site is found (no test runs)
 const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
@@ -65,7 +67,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'M7', name: '저장 전 삭제 (일지 지운 뒤 저장)', inv: 'I5', patches: [
     { file: G,
       from: "    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n    if (d.action !== 'none') await journal.remove(e.key, e.id);\n",
-      to: "    if (d.action !== 'none') await journal.remove(e.key, e.id);\n    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n" }] },
+      to: "    if (d.action !== 'none') await journal.remove(e.key, e.id);\n    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n" }],
+    // 0.1.1 (I28 and later checks around the write): the journal entry is removed first thing in the save branch
+    alt: [[{ file: G, from: "    if (d.action === 'save') {\n      const gate = await scopeHere('before saving its private state');", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      const gate = await scopeHere('before saving its private state');" }],
+      // 0.1.1 (I34): the save branch starts with the held() check
+      [{ file: G, from: "    if (d.action === 'save') {\n      if (!held()) return lostHold('before saving its private state'); // I34\n", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      if (!held()) return lostHold('before saving its private state'); // I34\n" }]] },
   { id: 'M8', name: 'submitting 쓰기 빼기 (메모리만 바꾸고 노드로 보냄)', inv: 'I3', patches: [
     { file: G,
       from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n",
@@ -80,7 +86,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'M12', name: '같은 망 discard (망 검사 없앰)', inv: 'I14', patches: [
     { file: G, from: 'if (!e.network || e.network === here) throw', to: 'if (false) throw' }],
     // after discard(key, { force }) was added (T10): the foreign-network branch is taken for every readable entry
-    alt: [[{ file: G, from: '    if (e.network && e.network !== here) {\n      await journal.remove(key, e.id);', to: '    if (true) {\n      await journal.remove(key, e.id);' }]] },
+    alt: [[{ file: G, from: '    if (e.network && e.network !== here) {\n      await journal.remove(key, e.id);', to: '    if (true) {\n      await journal.remove(key, e.id);' }],
+      // 0.1.1 (I32): the branch first checks that the entry is the one shown
+      [{ file: G, from: "    if (e.network && e.network !== here) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: "    if (true) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n" }]] },
 
   // Extra probes (not part of the 12).
   { id: 'X1', name: 'id 조건 없는 remove (MemoryJournalStore가 남의 항목도 지움)', inv: 'I9', patches: [
@@ -92,7 +100,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X3', name: '사건·오류에 nextPrivateState 흘림', inv: 'I25', patches: [
     { file: 'src/core/types.ts', from: "'createdAt', 'updatedAt'] as const", to: "'createdAt', 'updatedAt', 'nextPrivateState'] as const" }] },
   { id: 'X4', name: 'resolve 저장 뒤 다시 읽기 빼기', inv: 'I5', patches: [
-    { file: G, from: "      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }] },
+    { file: G, from: "      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }],
+    alt: [[{ file: G, from: "      invariant(stateHash(back) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }]] },
   { id: 'X5', name: '답에 망이 없어도 받기 (look의 망 검사 없앰)', inv: 'I14', patches: [
     { file: G, from: "      if (e.network && !answer.network) return { ok: false, why: 'the chain reader gave no network (genesis hash) with its answer' };\n", to: '' }] },
   { id: 'X6', name: '한 키에 두 정리자 (Node 프로세스 안 잠금 없앰)', inv: 'I18', patches: [
@@ -118,12 +127,14 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      assertJournalable(prev, 'stored private state');\n", to: '' },
     { file: G, from: "      assertJournalable(next, 'nextPrivateState');\n", to: '' }] },
   { id: 'X15', name: 'settle이 범위 밖 저장 상태도 해시로 판정 (Map이 든 저장 상태를 {}로 비교)', inv: 'I26/I2', patches: [
-    { file: G, from: "        try { assertJournalable(stored, 'stored private state'); storedHash = stateHash(stored); }", to: "        try { storedHash = stateHash(stored); }" }] },
+    { file: G, from: "        try { assertJournalable(stored, 'stored private state'); storedHash = stateHash(stored); }", to: "        try { storedHash = stateHash(stored); }" }],
+    // 0.1.1 (I28/I32): the stored state is read in readStored(), shared by settle and resolve
+    alt: [[{ file: G, from: "    try { assertJournalable(stored, 'stored private state'); return { ok: true, hash: stateHash(stored) }; }", to: "    try { return { ok: true, hash: stateHash(stored) }; }" }]] },
   // rc3 (Fable F2 recommendations 1 and 3).
   { id: 'X16', name: "resolve('store')가 일지의 nextHash와 비교 (rc1 항목에서 저장 뒤 거짓 I5)", inv: 'I5', patches: [
     { file: G, from: '      const want = stateHash(value);\n', to: "      const want = action === 'store' ? e.nextHash ?? stateHash(value) : stateHash(value);\n" }] },
   { id: 'X17', name: '빼앗긴 hold를 제출 직전에 보지 않음 (다른 프로세스가 잡은 뒤에도 보냄)', inv: 'I18', patches: [
-    { file: G, from: "        if (!held()) throw new PendingCallError(", to: "        if (false) throw new PendingCallError(" }] },
+    { file: G, from: "        if (!held()) throw new PendingCallError(entry, ", to: "        if (false) throw new PendingCallError(entry, " }] },
   // rc4 (Fable triage A11): account scope.
   { id: 'X18', name: '계정 범위 검사 빼기 (다른 계정 항목도 판정해 이 계정 저장소에 저장·삭제)', inv: 'I27', patches: [
     { file: D, from: "    if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');\n    if (otherScope(e, o.scope)) return foreignScope(e, o);\n", to: "    if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');\n" },
@@ -139,6 +150,41 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      const cls = Array.isArray(f.calls) ? f.calls.filter((c: any) => c && typeof c === 'object' && typeof c.address === 'string' && c.address) : [];", to: "      const cls: any[] = (f.calls as any) ?? [];" }] },
   { id: 'X21', name: 'force만으로 다른 계정 항목을 지움 (allowOtherScope 확인 빼기)', inv: 'I27', patches: [
     { file: G, from: '    if (otherScope(e, scope) && !(opts?.force && opts.allowOtherScope === true)) throw', to: '    if (otherScope(e, scope) && !opts?.force) throw' }] },
+  // 0.1.1 (Fable 4fbb9c4 W1, 8229cb2 W1): I28-I35.
+  { id: 'X22', name: 'otherScope를 옛 정의로 (scope 없는 항목을 scope guard가 "예전처럼" 정리)', inv: 'I29', patches: [
+    { file: D, from: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;', to: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;' }] },
+  { id: 'X23', name: 'ps.set 직전 scopeNow 확인 빼기 (읽은 뒤 계정이 바뀌어도 씀)', inv: 'I28', patches: [
+    { file: G, from: "      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return keep(gate);\n", to: '' }] },
+  { id: 'X24', name: 'ps.set 뒤 scopeNow 확인 빼기 (쓰는 도중 바뀌어도 일지를 지움)', inv: 'I28', patches: [
+    { file: G, from: "      const w1 = await scopeAfterWrite('saved its private state'); if (w1) return keep(w1);\n", to: '' },
+    { file: G, from: "      const w2 = await scopeAfterWrite('saved and read back its private state'); if (w2) return keep(w2); // a switch during the read-back is I28, not I5\n", to: '' }],
+    note: 'I5 다시 읽기 앞뒤의 두 확인(checkStoreScope 호출)을 같이 뺌' },
+  { id: 'X25', name: '잠금 해제 오류가 결과를 덮음 (0.1.0의 finally: stored·pending 대신 맨 Error)', inv: 'I30', patches: [
+    { file: G, from: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail });\n", to: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail }); throw err;\n" }] },
+  { id: 'X26', name: "삭제 실패를 확인 없이 'kept'라고 말함", inv: 'I31', patches: [
+    { file: G, from: "      const said: JournalState = back?.id === e.id ? 'kept' : 'unknown';\n      checkCleanupClaim(said, back, e.id);\n", to: "      const said: JournalState = 'kept';\n" }],
+    note: 'runtime checkCleanupClaim 호출도 같이 뺌' },
+  { id: 'X27', name: '사람의 결정에서 seen.id 확인 빼기 (옛 확인창이 다른 호출의 항목을 지우거나 덮음)', inv: 'I32', patches: [
+    { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
+    { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' },
+    { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
+    { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
+    { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
+    { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }],
+    note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
+  { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
+    { file: G, from: '      if (now !== seen.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
+    { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' }],
+    note: 'runtime checkSeen 호출도 같이 뺌' },
+  { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+  // X30 (put / remove skip the id comparison when their read fails, I9): added once lane J's store contract (W7) lands;
+  // its sites are in src/journal/*, which change there (FABLE-8229cb2 W1 10).
+  { id: 'X31', name: 'ps.set 직전 held() 빼기 (잠금을 잃은 프로세스가 옛 후보를 씀)', inv: 'I34', patches: [
+    { file: G, from: "      if (!held()) return lostHold('before saving its private state'); // I34\n", to: '' }] },
+  { id: 'X32', name: "제출 뒤 오류에도 wasNotSent (넘긴 뒤의 CallNotStoredError까지 '보내지 않음'으로 표식)", inv: 'I35', patches: [
+    { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
+    { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -226,6 +272,11 @@ async function main() {
   say();
   let exitCode = 0;
   try {
+    if (SITES_ONLY) {
+      let bad = 0;
+      for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
+      say(`patch sites: ${bad ? `${bad} not found` : 'all found'}`); exitCode = bad ? 1 : 0; return;
+    }
     const base = await runSuite(dir);
     say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(1)}s`).join(', ')}`);
     if (base.some((r) => !r.ok)) {

@@ -3,7 +3,7 @@
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
 import type { JournalEntry } from './types.ts';
-import { otherScope, type Decision, type Observation } from './decide.ts';
+import { otherScope, short, type Decision, type Observation } from './decide.ts';
 
 export class InvariantError extends Error {
   id: string;
@@ -93,4 +93,27 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
     ? (found.status === 'FailEntirely' && (late || fastDrop)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
+}
+
+/**
+ * I28: right after a private-state write (and after its I5 read-back), the wallet's current account (GuardOptions.scopeNow)
+ * must still be the guard's scope. If it changed, the write may have gone to the other account's store: the journal entry
+ * is kept (no remove), so the account the call was made for loses nothing; the other store needs a human.
+ */
+export function checkStoreScope(scope: string | undefined, now: unknown, where: string) {
+  invariant(now === scope, 'I28', `${where}: the wallet's current account changed to ${short(now)} (this guard: ${short(scope)}), so the value may have gone to that account's private-state store; journal entry kept`);
+}
+
+/** I31: the guard says a journal entry is 'kept' only about an entry it just read back with the same id. */
+export function checkCleanupClaim(said: string, reread: { id?: string } | null | undefined, id: string) {
+  invariant(said !== 'kept' || reread?.id === id, 'I31', `said journal entry ${id.slice(0, 8)} is kept, but reading it back shows ${reread ? `entry ${String(reread.id).slice(0, 8)}` : 'none'}`);
+}
+
+/**
+ * I32: a person's decision (resolve / discard) is carried out only on the entry they saw, and a write ('store', 'set')
+ * only over the stored state they saw. Checked right before the irreversible step.
+ */
+export function checkSeen(e: { id: string } | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string) {
+  invariant(!!e && typeof seen?.id === 'string' && e.id === seen.id, 'I32', `${action} of entry ${String(e?.id).slice(0, 8)}, but the entry shown was ${String(seen?.id).slice(0, 8)}`);
+  if (action === 'store' || action === 'set') invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
 }

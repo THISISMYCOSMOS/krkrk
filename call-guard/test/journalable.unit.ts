@@ -96,9 +96,11 @@ const rec = await g.reconcile();
 assert.equal(rec[0].outcome, 'conflict'); assert.match(rec[0].detail, /I26/); assert.match(rec[0].detail, /stored private state\.votes/);
 assert.equal(store.get('ps'), appState); assert.equal(await open(), 1);
 // resolve({ set }) with a Map: refused, nothing changed; resolve('store') saves the journaled (plain) candidate
-await assert.rejects(g.resolve(pend.key, { set: { votes: new Map() } }), (e: any) => e instanceof JournalValueError && e.path === 'resolve({ set }).votes');
+// I32: the result shows the out-of-range mark as storedHash; the decision is bound to it
+assert.equal(rec[0].storedHash, 'out-of-range:stored private state.votes'); const seen = { id: pend.id, storedHash: rec[0].storedHash! };
+await assert.rejects(g.resolve(pend.key, { set: { votes: new Map() } }, seen), (e: any) => e instanceof JournalValueError && e.path === 'resolve({ set }).votes');
 assert.equal(store.get('ps'), appState); assert.equal(await open(), 1);
-await g.resolve(pend.key, 'store'); assert.deepEqual(store.get('ps'), { votes: { r2: false } }); assert.equal(await open(), 0);
+await g.resolve(pend.key, 'store', seen); assert.deepEqual(store.get('ps'), { votes: { r2: false } }); assert.equal(await open(), 0);
 console.log('ok I26 settle: stored state holding a Map is not decided by hash -> conflict (detail names the path), nothing written, entry kept; resolve({ set: Map }) refused, resolve("store") saves the plain candidate');
 
 // key order: a store that hands keys back in another order still recognises "already saved" / prev
@@ -121,8 +123,8 @@ console.log('ok key order: stored state with reordered keys still matches prevHa
   assert.notEqual(rc1Hash(e.nextPrivateState), stateHash(e.nextPrivateState), 'the test needs an rc1 hash that differs');
   await j.put({ ...e, prevHash: rc1Hash(base), nextHash: rc1Hash(e.nextPrivateState) }); // as rc1 would have journaled it
   chain.set(e.txIds![0], { status: 'SucceedEntirely', blockHeight: 13 });
-  assert.equal((await g.reconcile())[0].outcome, 'conflict'); assert.deepEqual(store.get('ps'), base); assert.equal(await open(), 1);
-  await g.resolve(e.key, 'store'); // no InvariantError
+  const shown = (await g.reconcile())[0]; assert.equal(shown.outcome, 'conflict'); assert.deepEqual(store.get('ps'), base); assert.equal(await open(), 1);
+  await g.resolve(e.key, 'store', { id: e.id, storedHash: shown.storedHash! }); // no InvariantError
   assert.deepEqual(store.get('ps'), { secretKey: new Uint8Array([7]), voterState: 1n, vote: true }); assert.equal(await open(), 0);
   console.log('ok rc1 entry: rc1-style hashes -> conflict, nothing written; resolve("store") saves the candidate and removes the entry (no false I5)');
 }

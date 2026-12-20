@@ -1,4 +1,5 @@
 // Journal types shared by every store and by the guard. No node: or browser APIs.
+import { NotSentError } from './errors.ts';
 export type Phase =
   | 'reserved'    // slot taken, nothing built yet: safe to drop once the owner is gone
   | 'built'       // unproven tx built, nothing sent: safe to drop once the owner is gone
@@ -43,7 +44,7 @@ export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   return Object.freeze(out) as EntryInfo;
 }
 
-export class JournalUnreadableError extends Error {
+export class JournalUnreadableError extends NotSentError { // I35: callTx is blocked before anything is sent
   key: string;
   constructor(key: string, cause: unknown) {
     super(`call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${String((cause as Error)?.message ?? cause).slice(0, 120)}. Calls on this private state are blocked until it is fixed or removed with discard().`);
@@ -77,7 +78,7 @@ export interface JournalStore {
 /** What hold() returns: release the lock; lost() (optional) is true once the lock was seen taken over by someone else. */
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };
 
-export class JournalOwnershipError extends Error {
+export class JournalOwnershipError extends NotSentError {
   constructor(key: string) { super(`call-guard: journal entry ${key.slice(0, 12)}… now belongs to another call; not written`); }
 }
 

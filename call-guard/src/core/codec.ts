@@ -5,6 +5,7 @@
 // I26: only values this codec carries exactly are journaled or compared by hash (assertJournalable). Anything else
 // (Map, Set, Date, class instances, other typed arrays, NaN, ...) would encode to {} / null and be lost or confused
 // silently, so the guard refuses it before anything is sent.
+import { NotSentError } from './errors.ts';
 export const toHex = (u: Uint8Array) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
 export function fromHex(h: string): Uint8Array<ArrayBuffer> {
   if (h.length % 2 || /[^0-9a-fA-F]/.test(h)) throw new Error('codec: bad hex');
@@ -29,7 +30,7 @@ export function decode<T = unknown>(text: string): T {
 }
 
 /** A private state (or part of one) the journal cannot carry exactly (I26). `path` names the first bad value. */
-export class JournalValueError extends Error {
+export class JournalValueError extends NotSentError { // I35: thrown before anything is journaled or sent
   path: string; kind: string;
   constructor(path: string, kind: string) {
     super(`call-guard: private state value at ${path} is ${kind}, which the journal cannot store exactly (I26). Allowed: null, boolean, string, finite number, bigint, Uint8Array, arrays and plain objects of these. Convert Map/Set/Date/class instances to plain objects/arrays (e.g. Map -> [[k, v], ...], Date -> number). Nothing was sent.`);

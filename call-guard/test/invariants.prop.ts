@@ -7,14 +7,16 @@
 //     lags, goes down, catches up (lookups answered from an older snapshot than block fields), changes network; a wallet
 //     that retries (1010 after the tx landed); fastDrop on in 1 of 4 scenarios (without replays/retries, its premise); calls cut at random points (crash = the call hangs forever and its process dies,
 //     or an injected throw); random reconcile / resolve / discard / restart / network reset; damaged entries (no tx ids,
-//     no TTL, broken TTL, no hex id) and discard(key, { force: true }); at the end every entry left must have a way out (I21). After every step the
+//     no TTL, broken TTL, no hex id) and discard(key, { force: true }); a person's resolve / discard on what an earlier result
+//     showed (I32); the cross-process lock taken over in the middle of an operation (I34); clean-up failures (I30 I31 I33);
+//     at the end every entry left must have a way out (I21). After every step the
 //     journal, the private states and the events are checked against a reference model of what the chain did.
 // Set FC_SEED / FC_RUNS to replay or widen a run.
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { decide, otherScope, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
+import { decide, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, wasNotSent, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -53,6 +55,8 @@ const postObsA = fc.record({ pre: fc.constant(false as const), chain: chainA, st
 const preObsA = fc.record({ pre: fc.constant(true as const), ownerAlive: fc.boolean(), scope: scopeA });
 const marginA = fc.integer({ min: 0, max: 300_000 });
 const fastA = fc.boolean(); // GuardOptions.fastDrop
+// I27/I29, restated independently of src (decide.ts otherScope): not this guard's account, "no scope" being a value of its own.
+const notOurs = (e: EntryFacts, o: Observation) => e.scope !== o.scope;
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
 function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => void, n = 3000) {
@@ -92,19 +96,27 @@ prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA
     assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely');
     assert.equal(o.storedHash, e.prevHash); assert.notEqual(o.storedHash, e.nextHash);
   }
-  const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !otherScope(e, o.scope);
+  const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !notOurs(e, o);
   assert.equal(d.outcome === 'conflict', !!landed && o.storedHash !== e.prevHash && o.storedHash !== e.nextHash);
 });
 // I7: no answer, no change.
 prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
-  assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && otherScope(e, o.scope)));
+  assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && notOurs(e, o)));
 });
-// I27: another account's entry is foreign: no save, no delete, whatever the chain or the owner says (pre-submit too).
-prop('I27 another account => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+// I27/I29: an entry whose scope is not the guard's is foreign: no save, no delete, whatever the chain or the owner says
+// (pre-submit too). "No scope" counts as a scope of its own (I29): an unscoped entry is foreign to a scoped guard and a
+// scoped entry to a guard without scope.
+prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
-  if (otherScope(e, o.scope)) { assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none'); assert.match(d.detail, /another account/); }
-  else if (e.scope === undefined) assert.deepEqual(d, decide({ ...e, scope: undefined }, { ...o, scope: 'sX' } as Observation, m, f)); // unscoped entries: as before, whatever the guard's scope
+  if (e.scope === o.scope) return;
+  assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none');
+  assert.match(d.detail, e.scope === undefined ? /without a scope.*guard WITHOUT scope/ : /another account/);
+});
+// ... and when both have no scope, the decision is the one two equal scopes get (as before scope existed).
+prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+  if (e.scope !== undefined || o.scope !== undefined) return;
+  assert.deepEqual(decide(e, o, m, f), decide({ ...e, scope: 'sX' }, { ...o, scope: 'sX' } as Observation, m, f));
 });
 // I14: foreign entries are kept.
 prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
@@ -353,7 +365,7 @@ if (!modelOnly) {
       const before = JSON.stringify([...st]); const stuck = stuckReason(e);
       const landedTx = e.txIds?.some((t) => /^[0-9a-f]+$/i.test(t) && (status.get(t) === 'SucceedEntirely' || status.get(t) === 'FailFallible'));
       const n = evs.length;
-      const r = await g.discard(e.key, { force: true, reason: 'prop' }).then((x) => ({ x }), (err) => ({ err }));
+      const r = await g.discard(e.key, { id: e.id, force: true, reason: 'prop' }).then((x) => ({ x }), (err) => ({ err }));
       if ('x' in r) {
         forced++;
         assert.ok(stuck, `force removed a settleable entry ${JSON.stringify(entryShape(e))}`);
@@ -365,7 +377,7 @@ if (!modelOnly) {
         assert.ok(await j.get(e.key), 'refused force changed the journal');
         assert.equal(JSON.stringify([...st]), before, 'refused force changed private state');
         if (after) assert.ok(!stuck || landedTx, `force refused a stuck entry: ${(r as any).err?.message}`);
-        if (after) await g.resolve(e.key, 'drop'); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
+        if (after) await g.resolve(e.key, 'drop', { id: e.id }); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
       }
     };
     for (const [i, e] of (await j.list()).entries.entries()) if (shapes[i]?.early) await forceOnce(e, false);
@@ -429,20 +441,35 @@ if (!modelOnly) {
 
 // ───────────────────────── C. random scenarios ─────────────────────────
 type Fate = 'land' | 'never' | 'fail' | 'partial' | 'failThenLand'; // failThenLand: FailEntirely, then the same bytes land SucceedEntirely (no replay protection)
-type Cut = { kind: 'crash' | 'fail'; point: string; nth: number } | null;
+type Cut = { kind: 'crash' | 'fail' | 'lose'; point: string; nth: number } | null;
 const CRASH_POINTS = ['build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
   'put:submitted:before', 'put:submitted:after', 'observe', 'psget', 'set:before', 'set:after', 'remove:before', 'remove:after', 'create:after'];
-const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop'];
+// remove:after: the entry is gone, then remove throws (a failed directory sync); release: the cross-process hold's release
+// throws (I30); get: one journal read throws (I33: the read again under the lock, the read-back after a failed remove, ...).
+const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop',
+  'remove:after', 'release', 'get'];
+// I34: at one of these points another process takes the cross-process lock over (this one was frozen past holdStaleMs):
+// from then on this process must write nothing and remove nothing (set:before: inside the write, the documented ms window)
+const LOSE_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'get', 'scopeNow'];
+const loseA = fc.record({ kind: fc.constant('lose' as const), point: fc.constantFrom(...LOSE_POINTS), nth: fc.integer({ min: 1, max: 2 }) });
 const cutA: fc.Arbitrary<Cut> = fc.option(fc.oneof(
-  fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
-  fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }) },
+  { weight: 1, arbitrary: loseA },
 ), { nil: null, freq: 4 }); // a cut in about 1 of 4 operations
+// I28: the wallet switches account DURING an operation, at one of these points (observe: while the chain is asked;
+// psget: inside a private-state read; set:before: inside a write, after the guard's check, before the value lands;
+// set:after: right after the value landed, before the read-back; remove:before: after every check, before the journal remove;
+// scopeNow: inside the guard's own scopeNow() call, right after it read the (old) account).
+type Sw = { point: string; nth: number } | null;
+const SWITCH_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'remove:before', 'scopeNow', 'scopeNow'];
+const swA: fc.Arbitrary<Sw> = fc.option(fc.record({ point: fc.constantFrom(...SWITCH_POINTS), nth: fc.integer({ min: 1, max: 4 }) }), { nil: null, freq: 6 });
 const callA = fc.record({
   t: fc.constant('call' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
   landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
   ttlSec: fc.integer({ min: 30, max: 600 }), noTtl: fc.integer({ min: 0, max: 9 }).map((x) => x === 0), multiId: fc.boolean(),
-  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010'), cut: cutA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
+  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
 });
 const stepA = fc.oneof(
   { weight: 18, arbitrary: callA },
@@ -452,16 +479,18 @@ const stepA = fc.oneof(
   // the indexer restarts and catches up: it is behindSec behind the head and gains stepSec DURING each request, so a
   // request's tx lookups are answered from an older snapshot than its block fields (the review's must-fix 1)
   { weight: 4, arbitrary: fc.record({ t: fc.constant('catchup' as const), behindSec: fc.integer({ min: 60, max: 1800 }), stepSec: fc.integer({ min: 30, max: 1800 }) }) },
-  { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA }) },
+  { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA, sw: swA }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('reconcile2' as const) }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null })) }) },
-  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set') }) },
+  { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null })) }) },
+  // I32: the person decides on what a reconcile() result or CallNotStoredError showed EARLIER (other steps ran since:
+  // 'shown'), or on what is current right now ('fresh')
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh'), cut: fc.option(loseA, { nil: null, freq: 4 }) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b') }) },
+  { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
   // a damaged entry (file damage, another writer; the guard never writes these): no tx ids, no TTL, broken TTL, no hex id (I21)
   { weight: 2, arbitrary: fc.record({ t: fc.constant('damage' as const), ps: fc.constantFrom('a', 'b'), how: fc.constantFrom('noIds', 'noTtl', 'badTtl', 'nonHex') }) },
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b') }) }, // discard(key, { force: true, reason })
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh') }) }, // discard(key, { id, force: true, reason })
   { weight: 3, arbitrary: fc.record({ t: fc.constant('external' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }) }) }, // the app (or another device) writes the private state itself
   // I27: the wallet switches account (A <-> B): a new guard with the other scope and that account's own private-state
   // store, over the SAME journal. Both accounts start from the same states (the rc3 bug: B saved A's candidate).
@@ -480,7 +509,12 @@ const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PAR
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks)
 const heightAt = (t: number) => Math.floor((t - BASE) / 1000);
 
-async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
+/**
+ * scoped: the guards pass scope (account A / B) over one journal. pinned (scoped only): every guard's private-state store is
+ * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
+ * wallet's current account and the guards pass scopeNow (I28).
+ */
+async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0,
@@ -496,6 +530,11 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     knownLeft: new Set<string>(), // reservations left by a failed journal.remove (known gap I20)
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1)
     inResolve: false, cut: null as Cut, cutCount: 0, hung: null as null | (() => void),
+    sw: null as Sw, swCount: 0, swAt: null as string | null, unchecked: false, // I28 switches during an operation
+    lost: new Set<string>(), // I34: journal keys whose cross-process lock was taken over during the running operation
+    submitCalled: false, nodeRejected: false, // I35: the running call reached the node's submitTx / the node refused it (1010)
+    intents: 0, // P-intent: intents the simulated user saw done
+    shown: new Map<string, Seen>(), // I32: per journal key, what the last reconcile() result / CallNotStoredError showed a person
     violations: [] as string[], log: [] as string[],
   };
   const bad = (m: string) => { W.violations.push(m); };
@@ -509,8 +548,16 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
   const landed = (tx: Tx) => tx.arrived && tx.lands.some((l) => l.status === 'SucceedEntirely' && l.at <= tx.ttl && l.at <= W.now); // on its own network
 
   async function hook(point: string) {
+    const w = W.sw;
+    if (scoped && w && w.point === point && ++W.swCount === w.nth && !W.swAt) {
+      W.acct = W.acct === 'A' ? 'B' : 'A'; W.swAt = point; count(`switch:${point}`);
+      // I28 remaining gap ①: a switch after the guard's last look at the account and before the write (inside the write, or
+      // inside the scopeNow() call right before it). Any later scopeNow() call clears it: the guard looked again.
+      if ((point === 'set:before' || point === 'scopeNow') && !pinned) W.unchecked = true;
+    }
     const c = W.cut;
     if (!c || c.point !== point || ++W.cutCount !== c.nth) return false;
+    if (c.kind === 'lose') { for (const [k, h] of holds) if (liveRuns.has(h.run)) { holds.set(k, { run: 'taken-over' }); W.lost.add(k); } count(`lose:${point}`); return false; }
     if (c.kind === 'fail') { if (point === 'set:noop') return true; throw new Error(`injected failure at ${point}`); }
     W.log.push(`crash at ${point}`); count('crash'); W.hung?.(); return new Promise<never>(() => {});
   }
@@ -525,36 +572,70 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 submitting without tx ids / TTL');
       await inner.put(e); await hook(`put:${e.phase}:after`);
     },
-    get: async (k) => { if (W.failGet.has(k)) throw new Error('EIO: injected read failure'); return inner.get(k); },
+    get: async (k) => { if (W.failGet.has(k)) throw new Error('EIO: injected read failure'); await hook('get'); return inner.get(k); },
     list: () => inner.list(),
     async remove(key, id) {
+      // I34: nothing is removed once the lock is lost (a never-sent call's own reservation excepted: callTx frees its slot)
+      if (W.lost.has(key)) { const cur = await rawGet(key); if (cur && !(RANK[cur.phase] < 2 && liveRuns.has(cur.owner?.run))) bad(`I34 journal remove of a ${cur.phase} entry after the cross-process lock was lost`); }
       await hook('remove:before');
       if (id === undefined && (await rawGet(key))) bad('I9 remove without id while an entry exists');
       await inner.remove(key, id); await hook('remove:after');
     },
   };
-  const ps = {
-    get: async (k: string) => { await hook('psget'); return W.state.get(k) ?? null; },
-    set: async (k: string, x: any) => {
-      await hook('set:before');
-      if (await hook('set:noop')) return;
-      if (!W.inResolve) {
-        const cur = W.state.get(k);
-        if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
-        const tx = W.byTag.get(x.tag);
-        if (tx && tx.acct !== W.acct) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${W.acct}'s store`);
-        if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
-      }
-      W.state.set(k, x); await hook('set:after');
+  // Each process has its own journal object over the one journal (as FileJournalStore per process), with a cross-process
+  // hold per key (I18): a live holder blocks it, a dead one's hold is taken over. A failing release (I30) frees the
+  // hold and then throws (the fixed FileJournalStore: a token that failed to release does not block its own process).
+  const holds = new Map<string, { run: string }>();
+  const journalOf = (run: string): JournalStore => ({
+    ...journal,
+    async hold(key) {
+      const h = holds.get(key);
+      if (h && h.run !== run && liveRuns.has(h.run)) return null;
+      const rec = { run }; holds.set(key, rec); W.lost.delete(key); // a new hold: not lost (I34 is about the token that was taken over)
+      const release: any = async () => { if (holds.get(key) === rec) holds.delete(key); await hook('release'); };
+      release.lost = () => holds.get(key) !== rec;
+      return release;
     },
+  });
+  // A private-state store: bound to one account (as levelPrivateStateProvider({ accountId })), or (bound null) one object
+  // that follows the wallet's current account W.acct (the shape I28 is about).
+  const psFor = (bound: string | null) => {
+    const acct = () => bound ?? W.acct;
+    const store = () => W.stores.get(acct())!;
+    return {
+      acct,
+      get: async (k: string) => { await hook('psget'); return store().get(k) ?? null; },
+      set: async (k: string, x: any) => {
+        if ([keyOf('c', k), keyOf('c', k, 'A'), keyOf('c', k, 'B')].some((j) => W.lost.has(j))) bad('I34 private state written after the cross-process lock was lost');
+        await hook('set:before');
+        if (await hook('set:noop')) return;
+        const a = acct(), st = store();
+        // I28 remaining gap ①: the account switched between the guard's check and the write (a store that follows the
+        // wallet). The value lands in the other account's store; the guard must then throw InvariantError('I28') and keep
+        // the entry (checked: unexpected(), and I1 "landed but neither stored nor journaled" for the call's own account).
+        const gap = W.unchecked; W.unchecked = false;
+        // The other account's stored state is overwritten: its earlier history (txs whose entries are gone) is lost with it.
+        // That is the documented gap's damage, not a guard decision: the model stops holding I1 for that history.
+        if (gap) { count('I28 gap: written into the other account'); for (const t of ancestry(st.get(k)?.tag ?? '')) W.human.add(t); }
+        else if (!W.inResolve) {
+          const cur = st.get(k);
+          if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
+          const tx = W.byTag.get(x.tag);
+          if (tx && tx.acct !== a) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${a}'s store`);
+          if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
+        }
+        st.set(k, x); await hook('set:after');
+      },
+    };
   };
   const node = {
     async submitTx(f: any) {
+      W.submitCalled = true;
       await hook('submit:before');
       const tx: Tx = f.tx;
       const e = await rawGet(keyOf('c', tx.ps, tx.scope));
       if (!e || e.phase !== 'submitting' || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
-      if (tx.node === 'reject') throw new Error('1010: Invalid Transaction: Custom error');
+      if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       tx.arrived = true; tx.entryId = e?.id;
       const at = tx.landSec < 0 ? tx.ttl : W.now + tx.landSec * 1000;
@@ -562,18 +643,18 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
         failThenLand: [{ at, status: 'FailEntirely' }, { at: at + tx.againSec * 1000, status: 'SucceedEntirely' }] } as Record<Fate, Tx['lands']>)[tx.fate];
       await hook('submit:after');
       if (tx.node === 'arrivedErr') throw new Error('ECONNRESET after send');
-      if (tx.node === 'retry1010') throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)');
+      if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)'); }
       return tx.ids[0];
     },
   };
   const sdk = {
-    async createUnprovenCallTx(_p: any, o: any) {
+    async createUnprovenCallTx(p: any, o: any) {
       await hook('build');
-      const s = o.step; const cur = await ps.get(o.privateStateId);
+      const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
       // fastDrop is only for wallets that never retry and chains without replays (its documented premise): no such worlds then
       const fate: Fate = fastDrop && s.fate === 'failThenLand' ? 'fail' : s.fate; const nodeB = fastDrop && s.node === 'retry1010' ? 'reject' : s.node;
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: nodeB, arrived: false, lands: [], network: W.genesis };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: nodeB, arrived: false, lands: [], network: W.genesis };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       return { private: { nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
@@ -607,7 +688,6 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     }
     return { ok: true, status: 200, json: async () => ({ data }) };
   };
-  const providers = { privateStateProvider: ps, midnightProvider: node };
   const events: GuardEvent[] = [];
   // I25: what leaves the guard (events, errors, reconcile results) carries no candidate state and no live journal object.
   const leak = (x: any, where: string) => {
@@ -617,7 +697,17 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     if (/"from":|nextPrivateState/.test(dump)) bad(`I25 ${where}: candidate private state left the guard`);
   };
   const liveRuns = new Set<string>(); let procN = 0;
-  function proc() {
+  /**
+   * A process with one guard. Default: the scenario's guard for the current account (scope sc(), a store that follows
+   * W.acct). legacy: a guard WITHOUT scope over account A's store, the setup before scope was passed (I29's way out for
+   * entries written without a scope; in these scenarios only account A ever runs without scope).
+   */
+  function proc(o: { legacy?: boolean } = {}) {
+    const scope = o.legacy ? undefined : sc();
+    const bound = o.legacy ? 'A' : pinned ? W.acct : null;
+    const providers = { privateStateProvider: psFor(bound), midnightProvider: node, scope };
+    // I28: a following store needs it. A switch can happen inside the call, right after it read the account ('scopeNow').
+    const scopeNow = scope !== undefined && bound === null ? async () => { W.unchecked = false; const a = W.acct; await hook('scopeNow'); return a; } : undefined;
     const run = `run${++procN}`; liveRuns.add(run); const held = new Set<string>();
     const liveness: Liveness = {
       me: () => ({ pid: procN, host: 'sim', run }),
@@ -626,18 +716,18 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     };
     const onEvent = async (ev: GuardEvent) => { events.push(ev); leak(ev, `'${ev.kind}' event`); if (ev.kind === 'settled') count(ev.outcome); if (ev.kind === 'resolved') count(`resolve:${ev.action}`); };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope: sc() }) };
+    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
 
   /** Run one guard operation; a crash point makes it hang forever, which kills its process. */
-  async function op<T>(f: () => Promise<T>, cut: Cut = null): Promise<{ v?: T; e?: any; crashed?: true }> {
-    W.cut = cut; W.cutCount = 0;
+  async function op<T>(f: () => Promise<T>, cut: Cut = null, sw: Sw = null): Promise<{ v?: T; e?: any; crashed?: true }> {
+    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false; W.lost.clear(); W.submitCalled = false; W.nodeRejected = false;
     let hung!: () => void; const crashed = new Promise<{ crashed: true }>((r) => { hung = () => r({ crashed: true }); }); W.hung = hung;
     const r = await Promise.race([f().then((x) => ({ v: x }), (e) => ({ e })), crashed]);
-    W.cut = null; W.hung = null;
-    if ('crashed' in r) kill();
+    W.cut = null; W.hung = null; W.sw = null; W.lost.clear();
+    if ('crashed' in r || W.swAt) kill(); // after an account switch the app makes providers and a guard for the new account
     return r;
   }
 
@@ -671,17 +761,64 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     for (const r of rs) if ((r.retryAfterMs !== undefined) !== (r.outcome === 'pending') || (r.outcome === 'pending' && !(r.retryAfterMs >= 0))) bad(`I17 ${r.outcome} with retryAfterMs ${r.retryAfterMs}`);
   }
   // The only runtime invariant a well-behaved world may trip: a store whose set() silently does nothing (I5).
-  const unexpected = (e: any, cut: Cut) => e instanceof InvariantError && !(e.id === 'I5' && cut?.point === 'set:noop');
-  async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step) {
+  // ... and I28 when the wallet switched account while a following store was being written (the guard cannot tell
+  // which store got the value, so it keeps the entry and throws).
+  const unexpected = (e: any, cut: Cut) => e instanceof InvariantError && !(e.id === 'I5' && cut?.point === 'set:noop')
+    && !(e.id === 'I28' && !pinned && ['set:before', 'set:after', 'scopeNow', 'psget'].includes(W.swAt ?? ''));
+  // I32: what a person passes to resolve() / discard(): what an earlier result showed for this key ('shown'; if nothing was
+  // shown yet, what is current), or what is current right now ('fresh': the entry's id and the stored state's hash).
+  const seenFor = async (key: string, ps: string, how: string): Promise<Seen> => {
+    const shown = how === 'shown' ? W.shown.get(key) : undefined;
+    if (shown) return shown;
+    if (how === 'shown') count('shown:nothing yet');
+    return { id: (await rawGet(key))?.id ?? 'none', storedHash: stateHash(W.state.get(ps)) };
+  };
+  // I32: a reconcile() result / CallNotStoredError carries storedHash exactly for conflict and undecidable, the hash of the
+  // stored state it was decided on; it is what the person is shown.
+  const remember = (x: { key: string; entry?: any; outcome: string; storedHash?: string }) => {
+    if (!x.entry) return;
+    const person = x.outcome === 'conflict' || x.outcome === 'undecidable';
+    if ((x.storedHash !== undefined) !== person) bad(`I32 ${x.outcome} result ${x.storedHash === undefined ? 'without' : 'with'} storedHash`);
+    if (person && !W.swAt && x.entry.scope === sc() && x.storedHash !== stateHash(W.state.get(x.entry.privateStateId))) bad(`I32 ${x.outcome} storedHash is not the hash of the stored state`);
+    W.shown.set(x.key, { id: x.entry.id, ...(x.storedHash !== undefined ? { storedHash: x.storedHash } : {}) });
+  };
+  // I32: a StaleDecisionError changes nothing: no write, no journal change, no event
+  const staleChangedNothing = async (what: string, before: { j: string; s: string }, evFrom: number) => {
+    const after = await snapshot();
+    if (after.s !== before.s || after.j !== before.j || events.length !== evFrom) bad(`I32 ${what}: StaleDecisionError, but the ${after.s !== before.s ? 'private state' : after.j !== before.j ? 'journal' : 'events'} changed`);
+  };
+  async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
+    // I35: "not sent" only when the node's submitTx was never called in this call (or it refused under fastDrop); every
+    // other error object thrown before the hand-over carries the mark (CallNotStoredError / InvariantError never do)
+    if (r.e !== undefined) {
+      const marked = wasNotSent(r.e);
+      if (marked && W.submitCalled && !(fastDrop && W.nodeRejected)) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
+      if (!W.submitCalled && typeof r.e === 'object' && r.e !== null && !(r.e instanceof InvariantError) && !(r.e instanceof CallNotStoredError) && !marked) bad(`I35 a call that never reached the node threw an unmarked ${r.e.constructor?.name}: ${String(r.e.message).slice(0, 80)}`);
+      if (r.e instanceof CallNotStoredError && marked) bad('I35 CallNotStoredError marked not sent');
+      count(marked ? 'callTx:wasNotSent' : 'callTx:error not marked');
+    }
     if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
-    if (r.v) { const st = W.state.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate'); }
+    if (r.v) {
+      const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate');
+      // I31: the journal state on the result is a fact: 'kept' -> the call's entry is there, 'removed' -> it is not
+      const mine = W.byId.get(r.v.txId); const cur = mine ? await rawGet(keyOf('c', s.ps, mine.scope)) : undefined;
+      if (r.v.journal === 'kept' && (!mine?.entryId || cur?.id !== mine.entryId)) bad(`I31 callTx said journal 'kept' but the journal holds ${cur?.id ?? 'nothing'}`);
+      if (r.v.journal === 'removed' && mine?.entryId && cur?.id === mine.entryId) bad("I31 callTx said journal 'removed' but the entry is there");
+      if (r.v.cleanup?.length) count('callTx:stored+cleanup'); if (r.v.journal !== 'removed') count(`callTx:stored+journal:${r.v.journal}`);
+    }
     if (r.e instanceof CallNotStoredError) {
       checkResults([r.e]);
       const cur = await rawGet(r.e.entry.key);
       const kept = !['dropped', 'stored'].includes(r.e.outcome);
-      if (kept && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19 callTx reported ${r.e.outcome}/${r.e.entry.phase} but the journal holds ${cur?.phase ?? 'nothing'}`);
+      // (I34 busy: the lock was taken over, the new holder may be at the entry: 'unknown')
+      if (kept && r.e.journal !== 'kept' && !(r.e.outcome === 'busy' && r.e.journal === 'unknown')) bad(`I31 ${r.e.outcome} (nothing removed) reported journal ${r.e.journal}`);
+      if (r.e.outcome === 'busy') count('callTx:busy (I34)');
+      if (r.e.journal === 'kept' && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19/I31 callTx reported ${r.e.outcome}/${r.e.entry.phase}, journal kept, but the journal holds ${cur?.phase ?? 'nothing'}`);
+      if (r.e.journal === 'removed' && cur?.id === r.e.entry.id) bad(`I31 callTx reported journal removed but the entry is there`);
+      if (r.e.cleanup?.length) count('callTx:CallNotStoredError+cleanup');
+      remember({ key: r.e.entry.key, entry: r.e.entry, outcome: r.e.outcome, storedHash: r.e.storedHash });
     }
     // A finished call (any error) leaves no reservation owned by a live process: otherwise the slot is blocked for nothing.
     // (Known gap, INVARIANTS.md I20: if journal.remove itself fails here, the reservation stays until maxBuildMs.)
@@ -697,24 +834,41 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     const foreignBefore = (await inner.list()).entries.filter((e) => e.network && e.network !== W.genesis && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
     const downAll = W.down;
     const evFrom = events.length;
+    const unscopedBefore = scoped ? (await inner.list()).entries.filter((e) => e.scope === undefined).map((e) => e.id) : []; // I29
     if (s.t === 'call') {
       // I6/I27 upgrade (Fable F4): an unscoped entry for the same pair (readable or not) blocks a scoped call; nothing is sent.
       const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived).length;
-      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut);
+      const acct0 = W.acct;
+      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut, s.sw);
       count(r.v ? 'callTx:stored' : r.crashed ? 'callTx:crashed' : `callTx:${r.e?.constructor?.name}`);
       if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }
-      await afterCall(r, s);
+      await afterCall(r, s, acct0);
     } else if (s.t === 'advance') W.now += s.sec * 1000;
     else if (s.t === 'indexer') W.down = s.down;
     else if (s.t === 'catchup') { W.behind = Math.min(s.behindSec * 1000, W.now - BASE); W.catchStep = s.stepSec * 1000; count('catchup'); }
     else if (s.t === 'nearTtl') { const last = W.txs[W.txs.length - 1]; if (last) W.now = Math.max(W.now, last.ttl + s.sec * 1000); }
     else if (s.t === 'reconcile') {
-      const r = await op(() => P.guard.reconcile(), s.cut);
+      const listed = (await inner.list()).entries;
+      const r = await op(() => P.guard.reconcile(), s.cut, s.sw);
       if (r.v) checkResults(r.v); if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
+      if (r.v) {
+        for (const x of r.v) remember(x);
+        // I31: 'kept' -> the entry is there with that id; 'removed' -> it is not
+        for (const x of r.v) if (x.entry) {
+          const cur = await rawGet(x.key);
+          if (x.journal === 'kept' && cur?.id !== x.entry.id) bad(`I31 reconcile said ${x.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
+          if (x.journal === 'removed' && cur?.id === x.entry.id) bad(`I31 reconcile said ${x.outcome}, journal removed, but the entry is there`);
+          if (x.journal !== 'removed' && ['stored', 'dropped'].includes(x.outcome)) count(`reconcile:${x.outcome}+journal:${x.journal}`);
+        }
+        // I33: an entry listed before but left out of the results is gone or replaced (a failed read is never "none")
+        const shown = new Set(r.v.map((x) => x.entry?.id));
+        for (const e of listed) if (!shown.has(e.id) && (await rawGet(e.key))?.id === e.id) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
+      }
     } else if (s.t === 'reconcile2') {
       const rs = await Promise.allSettled([P.guard.reconcile(), P.guard.reconcile()]);
       for (const x of rs) if (x.status === 'fulfilled') checkResults(x.value); else if (x.reason instanceof InvariantError) bad(`runtime ${x.reason.message}`);
     } else if (s.t === 'race') {
+      W.submitCalled = false; W.nodeRejected = false;
       const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call }), P.guard.reconcile()]);
       await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call);
       if (rc.status === 'fulfilled') checkResults(rc.value);
@@ -725,20 +879,62 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       const cur = W.state.get(s.ps);
       const action = s.action === 'set' ? { set: v(cur.total + 1000, `s${++W.n}`, cur.tag) } : s.action;
       if (typeof action === 'object') { W.delta.set(action.set.tag, 1000); W.parent.set(action.set.tag, cur.tag); W.humanSet.add(action.set.tag); }
+      const sn = await seenFor(key, s.ps, s.seen ?? 'fresh'); const hNow = stateHash(cur);
+      const matches = !!e && e.id === sn.id && (s.action === 'drop' || sn.storedHash === hNow);
       W.inResolve = true;
-      const r = await op(() => P.guard.resolve(key, action));
+      const r = await op(() => P.guard.resolve(key, action, sn), s.cut ?? null);
       W.inResolve = false;
       if (!r.e && !landedNow) bad(`I11 resolve accepted while the chain shows no landing (${tx?.fate}, visible ${tx && visible(tx)})`);
+      // I32: accepted only on the entry and (store / set) the stored state the person saw
+      if (!r.e && !matches) bad(`I32 resolve(${s.action}) accepted on ${e ? `entry ${e.id}` : 'no entry'}, stored ${hNow.slice(0, 8)}, but the person saw ${sn.id}, ${String(sn.storedHash).slice(0, 8)}`);
+      if (r.e instanceof StaleDecisionError) { count('resolve:stale'); if (matches) bad('I32 StaleDecisionError although the entry and the stored state shown are current'); await staleChangedNothing('resolve', before, evFrom); }
+      if (!r.e && s.seen === 'shown') count(`resolve:${s.action} on an earlier result`);
       if (!r.e && e) { W.human.add(tx?.tag ?? ''); for (const t of ancestry(cur.tag)) W.human.add(t); }
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
+    } else if (s.t === 'intent') {
+      // P-intent: a user of an accumulating contract (total += 1) who follows the README rule: a new request only after
+      // wasNotSent(e) or a proven 'dropped'; otherwise only reconcile() until this private state has no open entry, then
+      // the stored total says whether the intent is done (journal empty: every landed call is stored, I1).
+      const target = W.intents + 1; const key = keyOf('c', 'a', sc());
+      const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null };
+      let done = false;
+      for (let attempt = 0; !done && attempt < 12 && !W.violations.length; attempt++) {
+        const c = attempt < s.tries.length ? s.tries[attempt] : clean;
+        if (attempt >= s.tries.length) W.down = false;
+        const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', circuitId: 'x', step: c }), c.cut);
+        await afterCall(r, c);
+        if (r.v) { done = true; count('intent:stored'); break; }
+        const proven = r.e instanceof CallNotStoredError && r.e.outcome === 'dropped';
+        if (!r.crashed && (wasNotSent(r.e) || proven) && !(r.e instanceof PendingCallError)) { count(`intent:new request after ${proven ? 'dropped' : 'wasNotSent'}`); continue; }
+        // not known (or another call is open): reconcile() only, until the entry is gone
+        count(r.crashed ? 'intent:crashed -> reconcile' : `intent:${r.e?.constructor?.name ?? 'error'} -> reconcile`);
+        W.down = false;
+        for (let k = 0; k < 40 && (await rawGet(key)); k++) {
+          if (k === 10) kill(); // a reservation of a live process (left by a failed remove, I20) goes when the app restarts
+          const rr = await op(() => P.guard.reconcile()); if (rr.v) checkResults(rr.v); if (unexpected(rr.e, null)) bad(`runtime ${rr.e.message}`);
+          W.now += 60_000;
+        }
+        if (await rawGet(key)) { bad('P-intent: the open entry never settled'); break; }
+        const total = W.state.get('a').total;
+        if (total === target) { done = true; count('intent:done (seen after reconcile)'); }
+        else if (total !== target - 1) bad(`P-intent: total ${total} after intent ${target}`);
+      }
+      if (!done && !W.violations.length) bad(`P-intent: intent ${target} not done after 12 requests`);
+      W.intents = target;
     } else if (s.t === 'restart') kill();
     else if (s.t === 'upgrade') { if (!scoped) { scoped = true; kill(); count('upgrade'); } } // the app starts passing scope (rc3 -> rc4 journal)
+    else if (s.t === 'legacy') { // I29's way out for entries written without a scope: the earlier setup on account A
+      const L = proc({ legacy: true }); count('legacy');
+      const r = await op(() => L.guard.reconcile()); liveRuns.delete(L.run);
+      if (r.v) checkResults(r.v); if (unexpected(r.e, null)) bad(`runtime ${r.e.message}`);
+    }
     else if (s.t === 'failGet') { const k = keyOf('c', s.ps); if (s.on) W.failGet.add(k); else W.failGet.delete(k); }
     else if (s.t === 'account') { if (scoped) { W.acct = W.acct === 'A' ? 'B' : 'A'; kill(); count('account'); } }
     else if (s.t === 'xresolve') {
       if (scoped) {
         const key = keyOf('c', s.ps, W.acct === 'A' ? 'B' : 'A'); const e = await rawGet(key);
-        const r = await op(() => (s.action === 'discard' ? P.guard.discard(key) : P.guard.resolve(key, s.action)));
+        const id = e?.id ?? 'none'; // the person saw this entry (the refusal checked here is I27's, not I32's)
+        const r = await op(() => (s.action === 'discard' ? P.guard.discard(key, { id }) : P.guard.resolve(key, s.action, { id, storedHash: stateHash(W.state.get(s.ps)) })));
         if (e) { count('xresolve'); if (!r.e) bad(`I27 ${s.action} of another account's entry accepted`); }
         const after = await snapshot();
         if (after.s !== before.s || after.j !== before.j) bad(`I27 refused cross-account ${s.action} changed state or journal`);
@@ -758,17 +954,22 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       }
     } else if (s.t === 'force') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
-      const r = await op(() => P.guard.discard(key, { force: true, reason: 'model' }));
+      const { id } = await seenFor(key, s.ps, s.seen ?? 'fresh');
+      const r = await op(() => P.guard.discard(key, { id, force: true, reason: 'model' }));
+      if (r.e instanceof StaleDecisionError) { count('force:stale'); if (e?.id === id) bad('I32 force discard: StaleDecisionError on the entry shown'); await staleChangedNothing('force discard', before, evFrom); }
       if (!r.e && e) {
         count('force');
+        if (e.id !== id) bad(`I32 force discard removed entry ${e.id}, the person saw ${id}`);
         if (stuckReason(e) === null && e.network === W.genesis) bad(`I21/I1 force discard removed an entry reconcile/resolve could settle (${e.phase})`);
         for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }
       }
       if (r.e && e && !(await rawGet(key))) bad('refused force discard removed the entry');
     } else if (s.t === 'discard') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
-      const r = await op(() => P.guard.discard(key));
-      if (!r.e && e) { if (e.network === W.genesis) bad('I14 discard removed a this-network entry'); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); } }
+      const id = s.seen === 'none' ? undefined : (await seenFor(key, s.ps, s.seen ?? 'fresh')).id;
+      const r = await op(() => P.guard.discard(key, id === undefined ? undefined : { id }));
+      if (r.e instanceof StaleDecisionError) { count('discard:stale'); if (e && e.id === id) bad('I32 discard: StaleDecisionError on the entry shown'); await staleChangedNothing('discard', before, evFrom); }
+      if (!r.e && e) { if (e.network === W.genesis) bad('I14 discard removed a this-network entry'); if (e.id !== id) bad(`I32 discard removed readable entry ${e.id}, the person saw ${id ?? 'no id'}`); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); } }
     }
     // I7: a step that ran with the indexer down changes neither private state nor any submitted entry.
     if (downAll && W.down && ['reconcile', 'reconcile2', 'resolve', 'call', 'race', 'discard', 'force'].includes(s.t)) {
@@ -776,6 +977,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       const sub = (x: string) => JSON.parse(x).filter((r: any) => r[1] === 'submitting' || r[1] === 'submitted');
       if (after.s !== before.s || JSON.stringify(sub(after.j)) !== JSON.stringify(sub(before.j))) bad(`I7 step ${s.t} changed state or submitted entries while the indexer was down`);
     }
+    // I29: a scoped guard never removes an entry written without a scope; only the guard without scope ('legacy') does.
+    if (s.t !== 'legacy') { const now = new Set((await inner.list()).entries.map((e) => e.id)); for (const id of unscopedBefore) if (!now.has(id)) bad(`I29 step ${s.t}: a scoped guard removed an entry written without a scope`); }
     // I14: foreign entries leave only through discard().
     if (s.t !== 'discard' && s.t !== 'force') { const now = new Set((await inner.list()).entries.map((e) => e.id)); for (const id of foreignBefore) if (!now.has(id)) bad('I14 a foreign-network entry was removed without discard()'); }
     // I22: events report durable facts only.
@@ -791,27 +994,43 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
   // I24 drain: indexer back, everyone gone, chain time far past every TTL. Only foreign, undecidable and conflict may remain.
   if (!W.violations.length) {
     W.down = false; W.now += 3 * H;
-    for (const acct of scoped ? ['A', 'B'] : [W.acct]) { // I27: each account drains its own entries (the other's are foreign to it)
-      W.acct = acct; kill();
-      const r1 = await op(() => P.guard.reconcile()); const r2 = await op(() => P.guard.reconcile());
+    // I27: each account drains its own entries (the other's are foreign to it); I29: entries written without a scope are
+    // drained by the earlier setup (a guard without scope on account A, the only account that ran without scope).
+    const drainers: (() => { guard: typeof P.guard; scope?: string; done?: () => void })[] = scoped
+      ? [() => { W.acct = 'A'; kill(); return { guard: P.guard, scope: 'A' }; }, () => { W.acct = 'B'; kill(); return { guard: P.guard, scope: 'B' }; },
+         () => { const L = proc({ legacy: true }); return { guard: L.guard, done: () => liveRuns.delete(L.run) }; }]
+      : [() => { kill(); return { guard: P.guard }; }];
+    for (const drainer of drainers) {
+      const d = drainer();
+      const r1 = await op(() => d.guard.reconcile()); const r2 = await op(() => d.guard.reconcile()); d.done?.();
       if (r1.e || r2.e) bad(`drain reconcile threw ${String(r1.e ?? r2.e)}`);
       const stuckIds = new Set((await inner.list()).entries.filter((e) => stuckReason(e) !== null).map((e) => e.id)); // damaged: outside I24
       for (const x of r2.v ?? []) if (!['foreign', 'undecidable', 'conflict'].includes(x.outcome) && !stuckIds.has(x.entry?.id)) bad(`I24 drain: entry left as ${x.outcome}: ${x.detail}`);
-      for (const x of r2.v ?? []) if (x.outcome === 'foreign' && x.entry?.scope === sc() && x.entry?.network === W.genesis) bad(`I24 drain: own-account entry left foreign: ${x.detail}`);
+      for (const x of r2.v ?? []) if (x.outcome === 'foreign' && x.entry?.scope === d.scope && x.entry?.network === W.genesis) bad(`I24 drain: own-account entry left foreign: ${x.detail}`);
     }
     await checkAll('drain');
     // I21 drain: every entry left has a way out: discard (foreign), discard with force (stuck), resolve (landed).
     for (const e of (await inner.list()).entries) {
-      if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); } // the way out of an account's entry is that account's guard
+      // the way out of an account's entry is that account's guard; of an entry without scope, the guard without scope (I29)
+      let g = P.guard; let done = () => {};
+      if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
+      else if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); g = P.guard; }
       const tag = (e.txIds ?? []).map((i) => W.byId.get(i)?.tag).find(Boolean);
-      const way = e.network && e.network !== W.genesis ? () => P.guard.discard(e.key)
-        : stuckReason(e) !== null ? () => P.guard.discard(e.key, { force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return P.guard.resolve(e.key, 'drop'); throw err; })
-        : () => P.guard.resolve(e.key, 'drop');
+      const id = e.id; // the drainer is shown each entry (I32)
+      const way = e.network && e.network !== W.genesis ? () => g.discard(e.key, { id })
+        : stuckReason(e) !== null ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id }); throw err; })
+        : () => g.resolve(e.key, 'drop', { id });
       if (tag) W.human.add(tag);
-      const r = await op(way as () => Promise<unknown>);
+      const r = await op(way as () => Promise<unknown>); done();
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
+  }
+  // P-intent: N intents -> exactly N landed calls on the chain, the device's total N, the journal empty
+  if (intents && !W.violations.length) {
+    const onChain = W.txs.filter((t) => t.ps === 'a' && landed(t)).length; const total = W.stores.get('A')!.get('a').total;
+    if (onChain !== W.intents || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain, device total ${total}, ${(await inner.list()).entries.length} journal entries`);
+    else count(`P-intent ok (${W.intents} intents)`);
   }
   if (W.violations.length) throw new Error(`${W.violations.join('\n')}\n--- log ---\n${W.log.join('\n')}`);
 }
@@ -831,24 +1050,70 @@ const CATCHUP_EXAMPLES: [boolean, Step[]][] = [
   [false, [{ ...landedCall, landSec: 0, lagSec: 60 }, { t: 'reset' }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }]],
 ];
 const t0 = performance.now();
-const ACCOUNT_EXAMPLES: [boolean, Step[], boolean][] = [
+const ACCOUNT_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // the A11 reproduction: A's call lands, A's process dies before the save, the wallet switches to B (same journal,
   // same initial states), B reconciles. rc3 saved A's candidate into B's store and deleted A's entry.
-  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'xresolve', ps: 'a', action: 'drop' }, { t: 'account' }, { t: 'reconcile', cut: null }], true],
+  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'xresolve', ps: 'a', action: 'drop' }, { t: 'account' }, { t: 'reconcile', cut: null }], true, false],
+  // I28 (Astra 4fbb9c4 counterexample 1): the wallet switches to B WHILE A's call settles, one store object following the
+  // wallet + scopeNow. While the chain is asked: foreign, nothing written; inside the decision read (psget 3: after the
+  // build's two reads): foreign; inside the write: B's store gets the value (documented gap), InvariantError('I28'), A's
+  // entry kept; right after the write: I28, entry kept. Each time back on A, reconcile stores it in A once.
+  ...(['observe', 'psget', 'set:before', 'set:after'] as const).map((point): [boolean, Step[], boolean, boolean] => [false, [
+    { ...landedCall, landSec: 0, sw: { point, nth: point === 'psget' ? 3 : 1 } }, { t: 'reconcile', cut: null }, { t: 'account' }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], true, false]),
+  // the same switch with stores bound to their account (no scopeNow): A's guard keeps writing A's store, stored at once
+  [false, [{ ...landedCall, landSec: 0, sw: { point: 'observe', nth: 1 } }, { t: 'reconcile', cut: null }, { t: 'account' }, { t: 'reconcile', cut: null }], true, true],
 ];
 // Fable F4 recommendation 8 (upgrade, mixed): an unscoped (rc3) guard's call lands and its process dies before the save;
 // the app restarts passing scope. The scoped guard's calls on that pair are refused while the legacy entry is there,
 // also while reading it fails (EIO: fail closed, must-fix 1); its reconcile settles the legacy entry; then calls go on.
-const UPGRADE_EXAMPLES: [boolean, Step[], boolean][] = [
+// I29 (0.1.1): the scoped guard's reconcile leaves the legacy entry alone (foreign, the store untouched; checked after every
+// step by the I8/I1 model checks and the 'I6/I27' call check); the earlier setup (a guard without scope on account A,
+// step 'legacy') settles it, then scoped calls on that pair go on.
+const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
   [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' },
     { t: 'failGet', ps: 'a', on: true }, { ...landedCall, landSec: 0 }, { t: 'failGet', ps: 'a', on: false },
     { ...landedCall, landSec: 0 }, { t: 'call', ps: 'b', delta: 2, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null },
-    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false],
+    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
   // the same with fastDrop, and the legacy entry still pending (not landed yet) when the scoped guard starts
   [true, [{ ...landedCall, landSec: 30, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { ...landedCall, landSec: 0 },
-    { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false],
+    { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
+  // upgrade -> account switch -> reconcile: account B's scoped guard sees A's legacy entry as foreign (B's store untouched,
+  // A's entry kept); back on A the legacy guard settles it into A's store
+  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { t: 'account' },
+    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
 ];
-await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), scenario),
-  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false] as [boolean, Step[], boolean]), ...ACCOUNT_EXAMPLES, ...UPGRADE_EXAMPLES] });
-console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3; ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) scenarios first), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+// I32 (Sol 1-4 and repro C): the person decides on what an EARLIER reconcile() showed. Sol: a conflict is shown for e1, the
+// person drops it in another tab, a new call e2 takes the slot; the old dialog's 'store' / 'drop' must be refused (before
+// 0.1.1 it wrote e1's candidate over the state and deleted e2's entry). C: same entry, the stored state changed after the
+// dialog was shown; 'store' / { set } must be refused, the fresh reconcile's result then goes through.
+const crashedCall = { ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } };
+const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
+    crashedCall, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
+    { t: 'discard', ps: 'a', seen: 'shown' }, { t: 'reconcile', cut: null }], false, false],
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 7 },
+    { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }], false, false],
+];
+await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
+  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
+console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) scenarios first; resolve / discard on what an earlier result showed (I32); the cross-process lock taken over mid-operation (I34)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+
+// P-intent (FABLE-8229cb2 W1 9, Astra's first goal "one retry never runs finished work again"): an accumulating contract
+// (total += 1) and a user who follows the README rule only (a new request after wasNotSent(e) or a proven 'dropped',
+// otherwise reconcile() until the entry is gone, then read the total). Calls are cut at random points (crash, injected
+// failure, lock taken over), the node refuses / loses / retries, the chain lands / never / fails / fails then lands, the
+// indexer goes down, the app restarts. After N intents: exactly N calls landed, the device total is N, the journal is empty.
+const intentTryA = callA.map((c) => ({ ...c, ps: 'a', delta: 1, sw: null, fate: c.fate === 'partial' ? ('land' as Fate) : c.fate })); // FailFallible goes to a person (resolve), not to this user
+const intentStepA = fc.oneof(
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('intent' as const), tries: fc.array(intentTryA, { maxLength: 4 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('advance' as const), sec: fc.integer({ min: 1, max: 900 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('indexer' as const), down: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
+);
+stats.clear();
+const t1 = performance.now();
+await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
+  { numRuns: runs(1000), seed });
+console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
