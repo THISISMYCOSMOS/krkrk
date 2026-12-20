@@ -447,12 +447,19 @@ const cutA: fc.Arbitrary<Cut> = fc.option(fc.oneof(
   fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
   fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
 ), { nil: null, freq: 4 }); // a cut in about 1 of 4 operations
+// I28: the wallet switches account DURING an operation, at one of these points (observe: while the chain is asked;
+// psget: inside a private-state read; set:before: inside a write, after the guard's check, before the value lands;
+// set:after: right after the value landed, before the read-back; remove:before: after every check, before the journal remove;
+// scopeNow: inside the guard's own scopeNow() call, right after it read the (old) account).
+type Sw = { point: string; nth: number } | null;
+const SWITCH_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'remove:before', 'scopeNow', 'scopeNow'];
+const swA: fc.Arbitrary<Sw> = fc.option(fc.record({ point: fc.constantFrom(...SWITCH_POINTS), nth: fc.integer({ min: 1, max: 4 }) }), { nil: null, freq: 6 });
 const callA = fc.record({
   t: fc.constant('call' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
   landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
   ttlSec: fc.integer({ min: 30, max: 600 }), noTtl: fc.integer({ min: 0, max: 9 }).map((x) => x === 0), multiId: fc.boolean(),
-  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010'), cut: cutA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
+  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
 });
 const stepA = fc.oneof(
   { weight: 18, arbitrary: callA },
@@ -462,9 +469,9 @@ const stepA = fc.oneof(
   // the indexer restarts and catches up: it is behindSec behind the head and gains stepSec DURING each request, so a
   // request's tx lookups are answered from an older snapshot than its block fields (the review's must-fix 1)
   { weight: 4, arbitrary: fc.record({ t: fc.constant('catchup' as const), behindSec: fc.integer({ min: 60, max: 1800 }), stepSec: fc.integer({ min: 30, max: 1800 }) }) },
-  { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA }) },
+  { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA, sw: swA }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('reconcile2' as const) }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null })) }) },
+  { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null })) }) },
   { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set') }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
@@ -490,7 +497,12 @@ const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PAR
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks)
 const heightAt = (t: number) => Math.floor((t - BASE) / 1000);
 
-async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
+/**
+ * scoped: the guards pass scope (account A / B) over one journal. pinned (scoped only): every guard's private-state store is
+ * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
+ * wallet's current account and the guards pass scopeNow (I28).
+ */
+async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0,
@@ -506,6 +518,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     knownLeft: new Set<string>(), // reservations left by a failed journal.remove (known gap I20)
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1)
     inResolve: false, cut: null as Cut, cutCount: 0, hung: null as null | (() => void),
+    sw: null as Sw, swCount: 0, swAt: null as string | null, unchecked: false, // I28 switches during an operation
     violations: [] as string[], log: [] as string[],
   };
   const bad = (m: string) => { W.violations.push(m); };
@@ -519,6 +532,13 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
   const landed = (tx: Tx) => tx.arrived && tx.lands.some((l) => l.status === 'SucceedEntirely' && l.at <= tx.ttl && l.at <= W.now); // on its own network
 
   async function hook(point: string) {
+    const w = W.sw;
+    if (scoped && w && w.point === point && ++W.swCount === w.nth && !W.swAt) {
+      W.acct = W.acct === 'A' ? 'B' : 'A'; W.swAt = point; count(`switch:${point}`);
+      // I28 remaining gap ①: a switch after the guard's last look at the account and before the write (inside the write, or
+      // inside the scopeNow() call right before it). Any later scopeNow() call clears it: the guard looked again.
+      if ((point === 'set:before' || point === 'scopeNow') && !pinned) W.unchecked = true;
+    }
     const c = W.cut;
     if (!c || c.point !== point || ++W.cutCount !== c.nth) return false;
     if (c.kind === 'fail') { if (point === 'set:noop') return true; throw new Error(`injected failure at ${point}`); }
@@ -555,7 +575,12 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
         await hook('set:before');
         if (await hook('set:noop')) return;
         const a = acct(), st = store();
-        if (!W.inResolve) {
+        // I28 remaining gap ①: the account switched between the guard's check and the write (a store that follows the
+        // wallet). The value lands in the other account's store; the guard must then throw InvariantError('I28') and keep
+        // the entry (checked: unexpected(), and I1 "landed but neither stored nor journaled" for the call's own account).
+        const gap = W.unchecked; W.unchecked = false;
+        if (gap) count('I28 gap: written into the other account');
+        else if (!W.inResolve) {
           const cur = st.get(k);
           if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
           const tx = W.byTag.get(x.tag);
@@ -641,7 +666,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
    */
   function proc(o: { legacy?: boolean } = {}) {
     const scope = o.legacy ? undefined : sc();
-    const providers = { privateStateProvider: psFor(o.legacy ? 'A' : null), midnightProvider: node, scope };
+    const bound = o.legacy ? 'A' : pinned ? W.acct : null;
+    const providers = { privateStateProvider: psFor(bound), midnightProvider: node, scope };
+    // I28: a following store needs it. A switch can happen inside the call, right after it read the account ('scopeNow').
+    const scopeNow = scope !== undefined && bound === null ? async () => { W.unchecked = false; const a = W.acct; await hook('scopeNow'); return a; } : undefined;
     const run = `run${++procN}`; liveRuns.add(run); const held = new Set<string>();
     const liveness: Liveness = {
       me: () => ({ pid: procN, host: 'sim', run }),
@@ -650,18 +678,18 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     };
     const onEvent = async (ev: GuardEvent) => { events.push(ev); leak(ev, `'${ev.kind}' event`); if (ev.kind === 'settled') count(ev.outcome); if (ev.kind === 'resolved') count(`resolve:${ev.action}`); };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope }) };
+    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
 
   /** Run one guard operation; a crash point makes it hang forever, which kills its process. */
-  async function op<T>(f: () => Promise<T>, cut: Cut = null): Promise<{ v?: T; e?: any; crashed?: true }> {
-    W.cut = cut; W.cutCount = 0;
+  async function op<T>(f: () => Promise<T>, cut: Cut = null, sw: Sw = null): Promise<{ v?: T; e?: any; crashed?: true }> {
+    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false;
     let hung!: () => void; const crashed = new Promise<{ crashed: true }>((r) => { hung = () => r({ crashed: true }); }); W.hung = hung;
     const r = await Promise.race([f().then((x) => ({ v: x }), (e) => ({ e })), crashed]);
-    W.cut = null; W.hung = null;
-    if ('crashed' in r) kill();
+    W.cut = null; W.hung = null; W.sw = null;
+    if ('crashed' in r || W.swAt) kill(); // after an account switch the app makes providers and a guard for the new account
     return r;
   }
 
@@ -695,12 +723,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     for (const r of rs) if ((r.retryAfterMs !== undefined) !== (r.outcome === 'pending') || (r.outcome === 'pending' && !(r.retryAfterMs >= 0))) bad(`I17 ${r.outcome} with retryAfterMs ${r.retryAfterMs}`);
   }
   // The only runtime invariant a well-behaved world may trip: a store whose set() silently does nothing (I5).
-  const unexpected = (e: any, cut: Cut) => e instanceof InvariantError && !(e.id === 'I5' && cut?.point === 'set:noop');
-  async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step) {
+  // ... and I28 when the wallet switched account while a following store was being written (the guard cannot tell
+  // which store got the value, so it keeps the entry and throws).
+  const unexpected = (e: any, cut: Cut) => e instanceof InvariantError && !(e.id === 'I5' && cut?.point === 'set:noop')
+    && !(e.id === 'I28' && !pinned && ['set:before', 'set:after', 'scopeNow', 'psget'].includes(W.swAt ?? ''));
+  async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
     if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
-    if (r.v) { const st = W.state.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate'); }
+    if (r.v) { const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate'); }
     if (r.e instanceof CallNotStoredError) {
       checkResults([r.e]);
       const cur = await rawGet(r.e.entry.key);
@@ -725,16 +756,17 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     if (s.t === 'call') {
       // I6/I27 upgrade (Fable F4): an unscoped entry for the same pair (readable or not) blocks a scoped call; nothing is sent.
       const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived).length;
-      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut);
+      const acct0 = W.acct;
+      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut, s.sw);
       count(r.v ? 'callTx:stored' : r.crashed ? 'callTx:crashed' : `callTx:${r.e?.constructor?.name}`);
       if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }
-      await afterCall(r, s);
+      await afterCall(r, s, acct0);
     } else if (s.t === 'advance') W.now += s.sec * 1000;
     else if (s.t === 'indexer') W.down = s.down;
     else if (s.t === 'catchup') { W.behind = Math.min(s.behindSec * 1000, W.now - BASE); W.catchStep = s.stepSec * 1000; count('catchup'); }
     else if (s.t === 'nearTtl') { const last = W.txs[W.txs.length - 1]; if (last) W.now = Math.max(W.now, last.ttl + s.sec * 1000); }
     else if (s.t === 'reconcile') {
-      const r = await op(() => P.guard.reconcile(), s.cut);
+      const r = await op(() => P.guard.reconcile(), s.cut, s.sw);
       if (r.v) checkResults(r.v); if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
     } else if (s.t === 'reconcile2') {
       const rs = await Promise.allSettled([P.guard.reconcile(), P.guard.reconcile()]);
@@ -872,10 +904,18 @@ const CATCHUP_EXAMPLES: [boolean, Step[]][] = [
   [false, [{ ...landedCall, landSec: 0, lagSec: 60 }, { t: 'reset' }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }]],
 ];
 const t0 = performance.now();
-const ACCOUNT_EXAMPLES: [boolean, Step[], boolean][] = [
+const ACCOUNT_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // the A11 reproduction: A's call lands, A's process dies before the save, the wallet switches to B (same journal,
   // same initial states), B reconciles. rc3 saved A's candidate into B's store and deleted A's entry.
-  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'xresolve', ps: 'a', action: 'drop' }, { t: 'account' }, { t: 'reconcile', cut: null }], true],
+  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'xresolve', ps: 'a', action: 'drop' }, { t: 'account' }, { t: 'reconcile', cut: null }], true, false],
+  // I28 (Astra 4fbb9c4 counterexample 1): the wallet switches to B WHILE A's call settles, one store object following the
+  // wallet + scopeNow. While the chain is asked: foreign, nothing written; inside the decision read (psget 3: after the
+  // build's two reads): foreign; inside the write: B's store gets the value (documented gap), InvariantError('I28'), A's
+  // entry kept; right after the write: I28, entry kept. Each time back on A, reconcile stores it in A once.
+  ...(['observe', 'psget', 'set:before', 'set:after'] as const).map((point): [boolean, Step[], boolean, boolean] => [false, [
+    { ...landedCall, landSec: 0, sw: { point, nth: point === 'psget' ? 3 : 1 } }, { t: 'reconcile', cut: null }, { t: 'account' }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], true, false]),
+  // the same switch with stores bound to their account (no scopeNow): A's guard keeps writing A's store, stored at once
+  [false, [{ ...landedCall, landSec: 0, sw: { point: 'observe', nth: 1 } }, { t: 'reconcile', cut: null }, { t: 'account' }, { t: 'reconcile', cut: null }], true, true],
 ];
 // Fable F4 recommendation 8 (upgrade, mixed): an unscoped (rc3) guard's call lands and its process dies before the save;
 // the app restarts passing scope. The scoped guard's calls on that pair are refused while the legacy entry is there,
@@ -883,7 +923,7 @@ const ACCOUNT_EXAMPLES: [boolean, Step[], boolean][] = [
 // I29 (0.1.1): the scoped guard's reconcile leaves the legacy entry alone (foreign, the store untouched; checked after every
 // step by the I8/I1 model checks and the 'I6/I27' call check); the earlier setup (a guard without scope on account A,
 // step 'legacy') settles it, then scoped calls on that pair go on.
-const UPGRADE_EXAMPLES: [boolean, Step[], boolean][] = [
+const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
   [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' },
     { t: 'failGet', ps: 'a', on: true }, { ...landedCall, landSec: 0 }, { t: 'failGet', ps: 'a', on: false },
     { ...landedCall, landSec: 0 }, { t: 'call', ps: 'b', delta: 2, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null },
@@ -896,7 +936,7 @@ const UPGRADE_EXAMPLES: [boolean, Step[], boolean][] = [
   [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { t: 'account' },
     { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
 ];
-await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), scenario),
-  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false] as [boolean, Step[], boolean]), ...ACCOUNT_EXAMPLES, ...UPGRADE_EXAMPLES] });
-console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3; ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) scenarios first), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), scenario),
+  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
+console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) scenarios first), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);

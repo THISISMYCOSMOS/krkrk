@@ -1,6 +1,6 @@
 // reconcile()/resolve() decisions with fake providers (no chain). node test/settle.unit.ts
 import assert from 'node:assert/strict';
-import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError } from '../src/index.ts';
 import { BUSY } from '../src/core/types.ts';
 import { hostname } from 'node:os';
 
@@ -405,4 +405,85 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     else assert.doesNotMatch(ev.detail, /\[indexer/);
   }
   console.log('ok per-call detail from a custom ChainReader with malformed segments / calls: stored and reported stored (malformed parts left out)');
+}
+
+// I28 (Astra 4fbb9c4 counterexample 1): ONE private-state store object that follows the wallet's current account (the
+// shape of test/browser/page.ts before 0.1.1). A submits, the wallet switches to B while callTx waits for the block.
+// Assertions on per-account values and journal counts, never on the outcome string alone (Fable 4fbb9c4 section 1).
+{
+  const W = { acct: 'A', stores: { A: { votes: 0 }, B: { votes: 0 } } as Record<string, any>, landed: {} as Record<string, number>, sent: 0, n: 0,
+    onObserve: null as null | (() => void), onSet: null as null | (() => void), nowThrows: false };
+  const follow = { get: async () => W.stores[W.acct], set: async (_k: string, x: any) => { W.onSet?.(); W.stores[W.acct] = x; } };
+  const ch = { genesis: async () => 'g', observe: async (ids: string[]) => { W.onObserve?.(); const id = ids.find((x) => W.landed[x]);
+    return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely' as const, blockHeight: W.landed[id] } : null }; } };
+  const mkF = (journal: MemoryJournalStore, withNow: boolean, build?: () => void) => {
+    const prov: any = { privateStateProvider: follow, midnightProvider: { submitTx: async (tx: any) => { W.sent++; W.landed[tx.id] = ++W.n; return tx.id; } } };
+    const sdk: any = { createUnprovenCallTx: async (_p: any, o: any) => { const cur = await follow.get(); build?.(); return { private: { nextPrivateState: { ...cur, votes: cur.votes + 1 }, unprovenTx: { id: `ab${String(++W.n).padStart(4, '0')}`, ttl: Date.now() + 600_000 } } }; },
+      submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }) };
+    return createCallGuard(prov, { journal, chain: ch as any, sdk, waitMs: 30, pollMs: 5, scope: 'acct-A', ...(withNow ? { scopeNow: async () => { if (W.nowThrows) throw new Error('wallet not connected'); return `acct-${W.acct}`; } } : {}) });
+  };
+  const reset = () => { W.acct = 'A'; W.stores = { A: { votes: 0 }, B: { votes: 0 } }; W.onObserve = null; W.onSet = null; W.nowThrows = false; W.sent = 0; };
+  const call = { contractAddress: 'c-follow', privateStateId: 'ps1', circuitId: 'vote' };
+  const switchOnFirstObserve = () => { W.onObserve = () => { W.acct = 'B'; W.onObserve = null; }; };
+  // (가) no scopeNow: the 0.1.0 behaviour, kept as the reproduction (A=0, B=1, journal 0).
+  {
+    reset(); const jr = new MemoryJournalStore(); switchOnFirstObserve();
+    const r = await mkF(jr, false).callTx(call); assert.equal(r.status, 'SucceedEntirely');
+    assert.deepEqual([W.stores.A.votes, W.stores.B.votes, (await jr.list()).entries.length], [0, 1, 0]);
+    console.log("ok I28 (가) repro without scopeNow: a following store + switch while waiting -> 'stored' but A=0, B=1, journal 0 (why scopeNow or bound providers are needed)");
+  }
+  // (나) the same store with scopeNow: CallNotStoredError(foreign), A=0, B=0, entry kept; back on A: reconcile stores once, then [].
+  {
+    reset(); const jr = new MemoryJournalStore(); switchOnFirstObserve(); const g = mkF(jr, true);
+    await assert.rejects(g.callTx(call), (e: any) => e instanceof CallNotStoredError && e.outcome === 'foreign' && /current account \(acct-B\).*I28/.test(e.detail));
+    assert.deepEqual([W.stores.A.votes, W.stores.B.votes, (await jr.list()).entries.length], [0, 0, 1]);
+    assert.equal((await g.reconcile())[0].outcome, 'foreign'); assert.deepEqual([W.stores.A.votes, W.stores.B.votes], [0, 0]); // still B: nothing read or written
+    W.acct = 'A';
+    const r = await g.reconcile(); assert.equal(r.length, 1); assert.equal(r[0].outcome, 'stored');
+    assert.deepEqual([W.stores.A.votes, W.stores.B.votes, (await jr.list()).entries.length], [1, 0, 0]);
+    assert.deepEqual(await g.reconcile(), []); assert.equal(W.stores.A.votes, 1);
+    console.log('ok I28 (나) scopeNow + switch while waiting: CallNotStoredError(foreign), A=0 B=0, entry kept; back on A reconcile -> A=1 once, then []');
+  }
+  // (다) the account switches INSIDE set (before the value lands): InvariantError('I28'), A's entry kept (A loses nothing;
+  //      B's store got A's candidate: the documented gap between the check and the write, a human fixes B).
+  {
+    reset(); const jr = new MemoryJournalStore(); const g = mkF(jr, true); W.onSet = () => { W.acct = 'B'; W.onSet = null; };
+    await assert.rejects(g.callTx(call), (e: any) => e instanceof InvariantError && e.id === 'I28');
+    assert.deepEqual([W.stores.A.votes, W.stores.B.votes, (await jr.list()).entries.length], [0, 1, 1]);
+    W.acct = 'A'; assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.deepEqual([W.stores.A.votes, (await jr.list()).entries.length], [1, 0]);
+    console.log("ok I28 (다) account switches inside set: InvariantError('I28'), A's entry kept (no loss for A), back on A it is stored once");
+  }
+  // (라) callTx while another account is current: refused before anything is reserved; nothing sent, nothing journaled.
+  {
+    reset(); const jr = new MemoryJournalStore(); W.acct = 'B';
+    await assert.rejects(mkF(jr, true).callTx(call), /current account \(acct-B\).*not sent/);
+    assert.equal(W.sent, 0); assert.equal(jr.m.size, 0); assert.deepEqual([W.stores.A.votes, W.stores.B.votes], [0, 0]);
+    // ... and a switch while building: not submitted, the reservation dropped
+    W.acct = 'A'; await assert.rejects(mkF(jr, true, () => { W.acct = 'B'; }).callTx(call), /current account \(acct-B\).*not submitted/);
+    assert.equal(W.sent, 0); assert.equal(jr.m.size, 0);
+    console.log('ok I28 (라) callTx with another account current: refused, 0 sent, journal empty; a switch during build: not submitted, slot freed');
+  }
+  // (마) scopeNow throws while settling: offline, entry kept, nothing written; once it answers, reconcile stores it.
+  {
+    reset(); const jr = new MemoryJournalStore(); W.onObserve = () => { W.nowThrows = true; W.onObserve = null; }; const g = mkF(jr, true);
+    await assert.rejects(g.callTx(call), (e: any) => e instanceof CallNotStoredError && e.outcome === 'offline' && /scopeNow threw: wallet not connected/.test(e.detail));
+    assert.deepEqual([W.stores.A.votes, (await jr.list()).entries.length], [0, 1]);
+    W.nowThrows = false; assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.deepEqual([W.stores.A.votes, (await jr.list()).entries.length], [1, 0]);
+    console.log('ok I28 (마) scopeNow throws while settling: offline, entry kept, nothing written; then reconcile stores it');
+  }
+  // The switch lands between the guard's read of the store and its write (scopeNow, asked right after the read, still says A
+  // and then the wallet moves to B): the look right before the write sees B -> foreign, nothing written anywhere.
+  {
+    reset(); const jr = new MemoryJournalStore(); W.onObserve = () => { W.nowThrows = true; W.onObserve = null; };
+    await assert.rejects(mkF(jr, true).callTx(call), (e: any) => e.outcome === 'offline'); W.nowThrows = false; // a landed, unsaved entry of A
+    let read = false; const realGet = follow.get; follow.get = async () => { read = true; return realGet(); };
+    const g = createCallGuard({ privateStateProvider: follow }, { journal: jr, chain: ch as any, sdk: {} as any, scope: 'acct-A',
+      scopeNow: async () => { const a = W.acct; if (read) { W.acct = 'B'; read = false; } return `acct-${a}`; } });
+    const r = await g.reconcile(); follow.get = realGet;
+    assert.equal(r[0].outcome, 'foreign'); assert.deepEqual([W.stores.A.votes, W.stores.B.votes, (await jr.list()).entries.length], [0, 0, 1]);
+    W.acct = 'A'; assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.equal(W.stores.A.votes, 1);
+    console.log('ok I28 switch between the read and the write: the look right before ps.set sees the other account -> foreign, nothing written; back on A stored once');
+  }
+  assert.throws(() => createCallGuard({}, { journal: new MemoryJournalStore(), chain: ch as any, scopeNow: () => 'x' }), /scopeNow needs scope/);
+  console.log('ok I28 scopeNow without scope: refused at creation');
 }

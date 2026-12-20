@@ -53,7 +53,7 @@ export type Observation =
  * with scope never saves, deletes or resolves it, because it cannot tell which account wrote it (I29).
  */
 export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;
-const short = (s: string | undefined) => (s === undefined ? 'none' : s.length > 16 ? `${s.slice(0, 12)}…` : s);
+export const short = (s: unknown) => (s === undefined ? 'none' : typeof s !== 'string' ? `(${typeof s})` : s.length > 16 ? `${s.slice(0, 12)}…` : s);
 /** I29: what to do with an entry written without a scope, as the guard says it (detail, refusals, PendingCallError). */
 export const UNSCOPED_WAY = 'settle it on the account that made it with a guard WITHOUT scope (reconcile()), then pass scope again';
 const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'foreign', action: 'none', detail: e.scope === undefined

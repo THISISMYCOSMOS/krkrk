@@ -8,9 +8,9 @@ import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, en
 import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError } from './core/codec.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
-import { decide, isPreSubmit, validTtl, otherScope, UNSCOPED_WAY, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader } from './chain/indexer.ts';
-import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, normTxId, stuckReason } from './core/invariants.ts';
+import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
 export type { Outcome } from './core/decide.ts';
@@ -111,6 +111,16 @@ export interface GuardOptions {
    * see more than one account; once passed, keep passing it.
    */
   scope?: string;
+  /**
+   * I28: the account the private-state store (and wallet) point at RIGHT NOW, for a store object that follows the wallet's
+   * current account. Needs scope. When given, callTx refuses to start (and to submit) unless it returns scope, and every
+   * settle / resolve looks right before it reads or writes the store: another account -> 'foreign' (nothing read or
+   * written, entry kept), a throw -> 'offline' (entry kept). If it changed while the store was being written, the entry
+   * is kept and InvariantError('I28') is thrown (the value may sit in the other account's store; this account loses
+   * nothing). Without it, the providers must be bound to the guard's account: on an account switch, create new providers
+   * and a new guard (scope alone cannot see a store that follows the current account).
+   */
+  scopeNow?: () => string | Promise<string>;
 }
 
 /** The node said the tx is invalid: it was not accepted and never will be. Transport errors are NOT this. */
@@ -141,6 +151,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const fastDrop = opts.fastDrop ?? false;
   const scope = opts.scope;
   if (scope !== undefined && (typeof scope !== 'string' || !scope)) throw new Error('call-guard: scope must be a non-empty string (e.g. walletProvider.getCoinPublicKey())');
+  const scopeNow = opts.scopeNow;
+  if (scopeNow !== undefined && typeof scopeNow !== 'function') throw new Error('call-guard: scopeNow must be a function returning the current account (as scope)');
+  if (scopeNow && scope === undefined) throw new Error('call-guard: scopeNow needs scope (the account this guard works for)');
   if (!opts.chain && !opts.indexerUri) throw new Error('call-guard: give indexerUri (the chain decides when a missing tx can be dropped; a local clock is never used)');
   const chain: ChainReader = opts.chain ?? indexerChain(opts.indexerUri!, lookupMs);
   const registry = opts.coinCheck || null;
@@ -167,6 +180,27 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
 
   const why = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
+  /**
+   * I28: is the store still this guard's account? Asked right before the private-state store is read or written.
+   * { ok: false } carries what settle reports: 'foreign' (another account is current) or 'offline' (scopeNow threw).
+   */
+  async function scopeHere(where: string): Promise<{ ok: true } | { ok: false; outcome: 'foreign' | 'offline'; detail: string }> {
+    if (!scopeNow) return { ok: true };
+    let now: unknown;
+    try { now = await scopeNow(); }
+    catch (err) { return { ok: false, outcome: 'offline', detail: `cannot tell the wallet's current account ${where} (scopeNow threw: ${why(err)}): nothing read or written, journal entry kept` }; }
+    if (now === scope) return { ok: true };
+    return { ok: false, outcome: 'foreign', detail: `the wallet's current account (${short(now)}) is not this guard's (${short(scope)}) ${where}: nothing read or written, journal entry kept; it is settled when that account is current again (I28)` };
+  }
+  /** I28 after a store write: a throw -> 'offline' (entry kept); another account -> InvariantError('I28') (entry kept). */
+  async function scopeAfterWrite(where: string): Promise<{ outcome: 'offline'; detail: string } | null> {
+    if (!scopeNow) return null;
+    let now: unknown;
+    try { now = await scopeNow(); }
+    catch (err) { return { outcome: 'offline', detail: `${where}, but the wallet's current account cannot be told (scopeNow threw: ${why(err)}): journal entry kept; reconcile() finishes it` }; }
+    checkStoreScope(scope, now, where);
+    return null;
+  }
   /** I27/I29: why an entry is not this guard's, for refusals. */
   const notOurs = (e: JournalEntry) => e.scope === undefined
     ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
@@ -214,7 +248,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const c = other ? { ok: false as const, why: 'entry of another account' } : !e.txIds?.length || !validTtl(e.ttl) ? { ok: false as const, why: 'no tx ids or no valid TTL' } : ans ?? await look(e);
       let storedHash: string | undefined;
       if (c.ok && c.answer.found?.status === 'SucceedEntirely') {
+        // I28: only this guard's account's store is read (before and after the read: the value read must be that account's)
+        const gate = await scopeHere('before reading its private state'); if (!gate.ok) return { outcome: gate.outcome, detail: gate.detail };
         const stored = await ps(e.contractAddress).get(e.privateStateId);
+        const gate2 = await scopeHere('while reading its private state'); if (!gate2.ok) return { outcome: gate2.outcome, detail: gate2.detail };
         // I26: a stored state outside the journalable range can't be compared by hash (a Map hashes as {}). It can't
         // be the journaled prev or next (both are in range), so it is marked as "changed": decide() gives 'conflict'
         // (nothing written, entry kept, resolve() decides). Never 'already saved', never a save over it.
@@ -227,8 +264,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     checkDecision(e, o, d, margin, fastDrop);
     if (outOfRange && d.outcome === 'conflict') d = { ...d, detail: `${d.detail.split(',')[0]}, but the stored private state holds ${outOfRange.kind} at ${outOfRange.path}, which cannot be compared (I26): not overwritten, entry kept; decide with resolve()` };
     if (d.action === 'save') {
+      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return { outcome: gate.outcome, detail: gate.detail };
       await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);
-      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');
+      // I28: the account must not have changed while writing (checked before the read-back, so a switch is not reported as I5, and after it)
+      const w1 = await scopeAfterWrite('saved its private state'); if (w1) return w1;
+      const back = await ps(e.contractAddress).get(e.privateStateId);
+      const w2 = await scopeAfterWrite('saved and read back its private state'); if (w2) return w2; // a switch during the read-back is I28, not I5
+      invariant(stateHash(back) === e.nextHash, 'I5', 'private state not saved, journal entry kept');
     }
     if (d.action !== 'none') await journal.remove(e.key, e.id);
     const found = !o.pre && o.chain.ok ? o.chain.answer.found : undefined;
@@ -264,6 +306,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const { contractAddress, privateStateId, circuitId } = options;
     sdk ??= await loadSdk();
     const network = await chain.genesis(); // before anything is reserved: no indexer, no call
+    // I28: the store and the wallet must be this guard's account before anything is reserved or built.
+    const acct = await scopeHere('when the call starts');
+    if (!acct.ok) throw new Error(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
     const entry: JournalEntry = {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network,
       ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),
@@ -320,6 +365,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // Fable F2 recommendation 3: the cross-process hold was broken and re-taken by another process (this one was
         // frozen past holdStaleMs): it may be settling this key now, so nothing is sent (still pre-submit: entry dropped).
         if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
+        // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
+        const acctNow = await scopeHere('right before submitting');
+        if (!acctNow.ok) throw new Error(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
         const ttl = new Date(info.ttl).toISOString();
         await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });
         checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);
@@ -425,9 +473,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // hash, which would report a false I5 after a successful store (Fable F2 recommendation 1). For an rc2+ entry the
       // two are equal (the journaled candidate is in the I26 range).
       const want = stateHash(value);
+      const gate = await scopeHere('before resolve() writes its private state');
+      if (!gate.ok) throw new Error(`call-guard: ${gate.detail}. Nothing is changed`);
       await ps(e.contractAddress).set(e.privateStateId, value);
+      const w1 = await scopeAfterWrite('resolve() wrote its private state'); if (w1) throw new Error(`call-guard: ${w1.detail}`);
+      const back = await ps(e.contractAddress).get(e.privateStateId);
+      const w2 = await scopeAfterWrite('resolve() wrote and read back its private state'); if (w2) throw new Error(`call-guard: ${w2.detail}`);
       // I5 for resolve: the store must hold what was written before the entry goes.
-      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');
+      invariant(stateHash(back) === want, 'I5', 'resolve: private state not saved, journal entry kept');
     }
     await journal.remove(key, e.id);
     emit({ kind: 'resolved', key, action: typeof action === 'string' ? action : 'set' });

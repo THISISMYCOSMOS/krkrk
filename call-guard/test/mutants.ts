@@ -6,6 +6,7 @@
 //   node test/mutants.ts --ref HEAD      # copy src/ + test/ as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
+//   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
 //
 // Rules:
 //  - Each mutation is a list of exact text replacements. A replacement whose text is not found EXACTLY ONCE is an ERROR
@@ -27,6 +28,7 @@ const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const REF = opt('--ref');
 const LOG = opt('--log');
+const SITES_ONLY = args.includes('--check-sites'); // only check that every patch site is found (no test runs)
 const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
@@ -65,7 +67,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'M7', name: '저장 전 삭제 (일지 지운 뒤 저장)', inv: 'I5', patches: [
     { file: G,
       from: "    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n    if (d.action !== 'none') await journal.remove(e.key, e.id);\n",
-      to: "    if (d.action !== 'none') await journal.remove(e.key, e.id);\n    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n" }] },
+      to: "    if (d.action !== 'none') await journal.remove(e.key, e.id);\n    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n" }],
+    // 0.1.1 (I28 and later checks around the write): the journal entry is removed first thing in the save branch
+    alt: [[{ file: G, from: "    if (d.action === 'save') {\n      const gate = await scopeHere('before saving its private state');", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      const gate = await scopeHere('before saving its private state');" }]] },
   { id: 'M8', name: 'submitting 쓰기 빼기 (메모리만 바꾸고 노드로 보냄)', inv: 'I3', patches: [
     { file: G,
       from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n",
@@ -92,7 +96,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X3', name: '사건·오류에 nextPrivateState 흘림', inv: 'I25', patches: [
     { file: 'src/core/types.ts', from: "'createdAt', 'updatedAt'] as const", to: "'createdAt', 'updatedAt', 'nextPrivateState'] as const" }] },
   { id: 'X4', name: 'resolve 저장 뒤 다시 읽기 빼기', inv: 'I5', patches: [
-    { file: G, from: "      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }] },
+    { file: G, from: "      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }],
+    alt: [[{ file: G, from: "      invariant(stateHash(back) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }]] },
   { id: 'X5', name: '답에 망이 없어도 받기 (look의 망 검사 없앰)', inv: 'I14', patches: [
     { file: G, from: "      if (e.network && !answer.network) return { ok: false, why: 'the chain reader gave no network (genesis hash) with its answer' };\n", to: '' }] },
   { id: 'X6', name: '한 키에 두 정리자 (Node 프로세스 안 잠금 없앰)', inv: 'I18', patches: [
@@ -142,6 +147,12 @@ const MUTATIONS: Mutation[] = [
   // 0.1.1 (Fable 4fbb9c4 W1, 8229cb2 W1): I28-I35.
   { id: 'X22', name: 'otherScope를 옛 정의로 (scope 없는 항목을 scope guard가 "예전처럼" 정리)', inv: 'I29', patches: [
     { file: D, from: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;', to: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;' }] },
+  { id: 'X23', name: 'ps.set 직전 scopeNow 확인 빼기 (읽은 뒤 계정이 바뀌어도 씀)', inv: 'I28', patches: [
+    { file: G, from: "      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return { outcome: gate.outcome, detail: gate.detail };\n", to: '' }] },
+  { id: 'X24', name: 'ps.set 뒤 scopeNow 확인 빼기 (쓰는 도중 바뀌어도 일지를 지움)', inv: 'I28', patches: [
+    { file: G, from: "      const w1 = await scopeAfterWrite('saved its private state'); if (w1) return w1;\n", to: '' },
+    { file: G, from: "      const w2 = await scopeAfterWrite('saved and read back its private state'); if (w2) return w2; // a switch during the read-back is I28, not I5\n", to: '' }],
+    note: 'I5 다시 읽기 앞뒤의 두 확인(checkStoreScope 호출)을 같이 뺌' },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -229,6 +240,11 @@ async function main() {
   say();
   let exitCode = 0;
   try {
+    if (SITES_ONLY) {
+      let bad = 0;
+      for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
+      say(`patch sites: ${bad ? `${bad} not found` : 'all found'}`); exitCode = bad ? 1 : 0; return;
+    }
     const base = await runSuite(dir);
     say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(1)}s`).join(', ')}`);
     if (base.some((r) => !r.ok)) {

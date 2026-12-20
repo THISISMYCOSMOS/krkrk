@@ -3,7 +3,7 @@
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
 import type { JournalEntry } from './types.ts';
-import { otherScope, type Decision, type Observation } from './decide.ts';
+import { otherScope, short, type Decision, type Observation } from './decide.ts';
 
 export class InvariantError extends Error {
   id: string;
@@ -93,4 +93,13 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
     ? (found.status === 'FailEntirely' && (late || fastDrop)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
+}
+
+/**
+ * I28: right after a private-state write (and after its I5 read-back), the wallet's current account (GuardOptions.scopeNow)
+ * must still be the guard's scope. If it changed, the write may have gone to the other account's store: the journal entry
+ * is kept (no remove), so the account the call was made for loses nothing; the other store needs a human.
+ */
+export function checkStoreScope(scope: string | undefined, now: unknown, where: string) {
+  invariant(now === scope, 'I28', `${where}: the wallet's current account changed to ${short(now)} (this guard: ${short(scope)}), so the value may have gone to that account's private-state store; journal entry kept`);
 }
