@@ -212,20 +212,20 @@ export async function createFakeVault(o: FakeVaultOptions) {
 export interface Device {
   label: string; net: FakeNet; db: MemoryLevel<string, string>; journal: MemoryJournalStore;
   vault: FakeVault; port: VaultPort; guard: ReturnType<typeof createCallGuard>; accountId: string; era?: string;
-  restart(crash?: (step: string) => void): Promise<Device>;
+  restart(crash?: (step: string) => void, wrapJournal?: (j: MemoryJournalStore) => any): Promise<Device>;
 }
 let seq = 0;
-export async function makeDevice(label: string, net: FakeNet, o: { accountId?: string; db?: MemoryLevel<string, string>; journal?: MemoryJournalStore; crash?: (step: string) => void; era?: string; name?: string } = {}): Promise<Device> {
+export async function makeDevice(label: string, net: FakeNet, o: { accountId?: string; db?: MemoryLevel<string, string>; journal?: MemoryJournalStore; crash?: (step: string) => void; era?: string; name?: string; wrapJournal?: (j: MemoryJournalStore) => any } = {}): Promise<Device> {
   const db = o.db ?? new MemoryLevel<string, string>();
   const journal = o.journal ?? new MemoryJournalStore();
   const accountId = o.accountId ?? 'acct-1';
   const name = o.name ?? `vault-${label}-${seq++}`;
   const vault = await createFakeVault({ db, name, accountId, net, crash: o.crash });
   const sdk = o.era ? { era: o.era, createUnprovenCallTx: async () => { throw new Error('no'); }, submitTxAsync: async () => { throw new Error('no'); }, inspect: () => ({ txIds: [], zswap: [], dust: [] }) } : undefined;
-  const guard = createCallGuard({ privateStateProvider: vault }, { journal, chain: net, scope: accountId, ttlMarginMs: 60_000, ...(sdk ? { sdk } : {}) });
+  const guard = createCallGuard({ privateStateProvider: vault }, { journal: o.wrapJournal ? o.wrapJournal(journal) : journal, chain: net, scope: accountId, ttlMarginMs: 60_000, ...(sdk ? { sdk } : {}) });
   const dev: Device = {
     label, net, db, journal, vault, port: fromVault(vault as never), guard, accountId, era: o.era,
-    restart: (crash) => makeDevice(label, net, { accountId, db, journal, crash, era: o.era, name }),
+    restart: (crash, wrapJournal?: (j: MemoryJournalStore) => any) => makeDevice(label, net, { accountId, db, journal, crash, era: o.era, name, wrapJournal }),
   };
   return dev;
 }
