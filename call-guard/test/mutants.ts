@@ -173,10 +173,21 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
     { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
     { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }],
+    // 0.1.1-rc1 (FABLE-81654d1 I32 조임): checkSeen in resolve also gets the chain status
+    alt: [[
+      { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
+      { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
+      { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
+      { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }]],
     note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
   { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
     { file: G, from: '      if (now !== seen.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
     { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' }],
+    // 0.1.1-rc1 (I32 가): the stored state is compared for every action
+    alt: [[{ file: G, from: '    if (now !== seen.storedHash) throw new StaleDecisionError(', to: '    if (false) throw new StaleDecisionError(' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' }]],
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
     { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
@@ -208,6 +219,17 @@ const MUTATIONS: Mutation[] = [
   { id: 'X32', name: "제출 뒤 오류에도 wasNotSent (넘긴 뒤의 CallNotStoredError까지 '보내지 않음'으로 표식)", inv: 'I35', patches: [
     { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
     { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }] },
+  // 0.1.1-rc1 (FABLE-81654d1): I32 조임 (가)(나), I28-1b.
+  { id: 'X33', name: "resolve('drop')의 storedHash 확인 빼기 (옛 확인창의 drop이 바뀐 저장값 위에서 후보를 지움)", inv: 'I32', patches: [
+    { file: G, from: '    if (now !== seen.storedHash) throw new StaleDecisionError(', to: "    if (action !== 'drop' && now !== seen.storedHash) throw new StaleDecisionError(" },
+    { file: 'src/core/invariants.ts', from: "  invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32',", to: "  invariant(action === 'drop' || (storedHash !== undefined && storedHash === seen.storedHash), 'I32'," }],
+    note: 'runtime checkSeen의 drop 저장값 비교도 같이 뺌' },
+  { id: 'X34', name: 'resolve의 재판정 빼기 (reconcile이 스스로 정리할 호출에도 사람의 결정을 받음)', inv: 'I32', patches: [
+    { file: G, from: "    if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(", to: '    if (false) throw new StaleDecisionError(' },
+    { file: 'src/core/invariants.ts', from: "  invariant((status === 'SucceedEntirely' || status === 'FailFallible') && !settles, 'I32',", to: "  invariant(status === 'SucceedEntirely' || status === 'FailFallible', 'I32'," }],
+    note: 'runtime checkSeen의 (나) 조건도 같이 뺌' },
+  { id: 'X35', name: '제출 직전 scopeNow 확인 빼기 (증명 중 계정이 바뀌면 A의 호출이 B의 제출자로 나감)', inv: 'I28', patches: [
+    { file: G, from: '        if (!acctNow.ok) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

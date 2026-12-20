@@ -35,8 +35,9 @@ export type GuardEvent =
   | { kind: 'warning'; key: string; code: WarningCode; detail: string };
 
 /**
- * I32: what the person deciding saw: the entry id (EntryInfo.id) and, for 'store' / { set }, the storedHash that the
- * reconcile() result or the CallNotStoredError carried. resolve() refuses with StaleDecisionError if either changed.
+ * I32: what the person deciding saw: the entry id (EntryInfo.id) and the storedHash that the same reconcile() result or
+ * CallNotStoredError carried. resolve() needs both for every action ('drop' too: it keeps exactly that stored state) and
+ * refuses with StaleDecisionError if either changed. discard() takes only the id (DiscardOptions.id).
  */
 export interface Seen { id: string; storedHash?: string }
 /** discard(key, { force: true, reason }): the human escape for an entry the chain can never settle (I21). */
@@ -75,8 +76,9 @@ export class CallNotStoredError extends Error {
 }
 /**
  * I32: resolve() / discard() was given what the person saw (Seen), and the entry or the stored private state is not that
- * any more (a later call replaced the entry, another tab saved, the state was written meanwhile). Nothing was changed and
- * no event was sent: run reconcile() again and show the new result.
+ * any more (a later call replaced the entry, another tab saved, the state was written or restored meanwhile), or the call
+ * is no longer a person's decision (the chain and the stored state now let reconcile() settle it by itself). Nothing was
+ * changed and no event was sent: run reconcile() again and show the new result.
  */
 export class StaleDecisionError extends Error {
   key: string; seen: Partial<Seen>; current: { id?: string; storedHash?: string };
@@ -595,14 +597,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * The developer's decision for a 'conflict' or 'undecidable' entry. The chain is asked again first:
    * allowed only when it shows the tx landed (SucceedEntirely or FailFallible). Never runs on its own.
    * 'store' saves the journaled next state, 'drop' keeps the stored one, { set } stores a merged state.
-   * I32: seen is what the person was shown: { id: entry.id } for 'drop', plus storedHash (from the same reconcile()
-   * result or CallNotStoredError) for 'store' / { set }. Another entry, or another stored state -> StaleDecisionError.
+   * I32: seen is what the person was shown: { id: entry.id, storedHash } from the same reconcile() result or
+   * CallNotStoredError, for every action ('drop' keeps exactly that stored state). Another entry, another stored state, or
+   * a call that is no longer a person's decision (decide() on what the chain and the store show now is not conflict /
+   * undecidable: reconcile() settles it) -> StaleDecisionError, nothing changed.
    */
   async function resolve(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen): Promise<ResolveRecord> {
     if (typeof action === 'object') assertJournalable(action?.set, 'resolve({ set })'); // I26: before anything is read or written
     const name = typeof action === 'string' ? `'${action}'` : '{ set }';
-    if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id${action === 'drop' ? '' : ', storedHash'} } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);
-    if (action !== 'drop' && (typeof seen.storedHash !== 'string' || !seen.storedHash)) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen.storedHash (the stored state the decision was made on, from the same result) (I32); nothing is changed`);
+    if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id, storedHash } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);
+    if (typeof seen.storedHash !== 'string' || !seen.storedHash) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen.storedHash (the stored state the decision was made on, from the same result; 'drop' too, it keeps that state) (I32); nothing is changed`);
     const r = await withLock(key, (held) => resolveLocked(key, action, seen, held));
     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
     return r;
@@ -617,15 +621,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (c.network && e.network && c.network !== e.network) throw new Error('call-guard: entry is from another network; use discard()');
     const s = c.answer.found?.status;
     if (s !== 'SucceedEntirely' && s !== 'FailFallible') throw new Error(`call-guard: the chain shows ${s ?? 'no such tx yet'}; resolve() is only for landed calls (conflict or undecidable). Run reconcile().`);
-    // I32: a value is written only over the stored state the person saw.
-    let now: string | undefined;
-    if (action !== 'drop') {
-      const st = await readStored(e, 'resolve()');
-      if (!st.ok) throw new Error(`call-guard: ${st.detail}. Nothing is changed`);
-      now = st.hash;
-      if (now !== seen.storedHash) throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, 'the stored private state changed since the decision was shown');
-    }
-    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');
+    // I32 (가): every action, 'drop' too, applies only to the stored state the person saw ('drop' keeps it: if it changed,
+    // e.g. restored to the call's starting state, reconcile() may store the candidate itself and 'drop' would lose it).
+    const st = await readStored(e, 'resolve()');
+    if (!st.ok) throw new Error(`call-guard: ${st.detail}. Nothing is changed`);
+    const now = st.hash;
+    if (now !== seen.storedHash) throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, 'the stored private state changed since the decision was shown');
+    // I32 (나): only while it is still a person's decision: decide() on the same observation settle() would make. Anything
+    // else (stored / already saved) is reconcile()'s to carry out; a seen made up from the current values does not pass.
+    const d = decide(e, { pre: false, chain: c, storedHash: now, scope }, margin, fastDrop);
+    if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, `this call is not a person's decision now: reconcile() settles it by itself (${d.outcome}: ${d.detail.slice(0, 80)})`);
+    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
     if (action !== 'drop') {
       const value = action === 'store' ? e.nextPrivateState : action.set;
       // Compared with the hash of the value just written, not e.nextHash: an rc1 entry carries an rc1-style (key order)

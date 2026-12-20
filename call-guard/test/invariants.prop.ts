@@ -57,6 +57,8 @@ const marginA = fc.integer({ min: 0, max: 300_000 });
 const fastA = fc.boolean(); // GuardOptions.fastDrop
 // I27/I29, restated independently of src (decide.ts otherScope): not this guard's account, "no scope" being a value of its own.
 const notOurs = (e: EntryFacts, o: Observation) => e.scope !== o.scope;
+// A TTL the chain can be compared with, restated independently of src (decide.ts validTtl).
+const validTtl = (t: unknown): t is string => typeof t === 'string' && t !== '' && Number.isFinite(Date.parse(t));
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
 function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => void, n = 3000) {
@@ -377,7 +379,7 @@ if (!modelOnly) {
         assert.ok(await j.get(e.key), 'refused force changed the journal');
         assert.equal(JSON.stringify([...st]), before, 'refused force changed private state');
         if (after) assert.ok(!stuck || landedTx, `force refused a stuck entry: ${(r as any).err?.message}`);
-        if (after) await g.resolve(e.key, 'drop', { id: e.id }); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
+        if (after) await g.resolve(e.key, 'drop', { id: e.id, storedHash: stateHash(st.get(e.privateStateId)) }); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
       }
     };
     for (const [i, e] of (await j.list()).entries.entries()) if (shapes[i]?.early) await forceOnce(e, false);
@@ -880,14 +882,21 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const action = s.action === 'set' ? { set: v(cur.total + 1000, `s${++W.n}`, cur.tag) } : s.action;
       if (typeof action === 'object') { W.delta.set(action.set.tag, 1000); W.parent.set(action.set.tag, cur.tag); W.humanSet.add(action.set.tag); }
       const sn = await seenFor(key, s.ps, s.seen ?? 'fresh'); const hNow = stateHash(cur);
-      const matches = !!e && e.id === sn.id && (s.action === 'drop' || sn.storedHash === hNow);
+      // I32 (가): every action, 'drop' too, only on the entry and the stored state the person saw
+      const matches = !!e && e.id === sn.id && sn.storedHash === hNow;
+      // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
+      // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
+      const autoNow = !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && e.network === W.genesis && (hNow === e.prevHash || hNow === e.nextHash);
       W.inResolve = true;
       const r = await op(() => P.guard.resolve(key, action, sn), s.cut ?? null);
       W.inResolve = false;
       if (!r.e && !landedNow) bad(`I11 resolve accepted while the chain shows no landing (${tx?.fate}, visible ${tx && visible(tx)})`);
       // I32: accepted only on the entry and (store / set) the stored state the person saw
       if (!r.e && !matches) bad(`I32 resolve(${s.action}) accepted on ${e ? `entry ${e.id}` : 'no entry'}, stored ${hNow.slice(0, 8)}, but the person saw ${sn.id}, ${String(sn.storedHash).slice(0, 8)}`);
-      if (r.e instanceof StaleDecisionError) { count('resolve:stale'); if (matches) bad('I32 StaleDecisionError although the entry and the stored state shown are current'); await staleChangedNothing('resolve', before, evFrom); }
+      if (!r.e && autoNow) bad(`I32 resolve(${s.action}) accepted on a call reconcile() settles by itself (stored ${hNow === e!.prevHash ? "is its starting state" : 'is its candidate'})`);
+      // FABLE-81654d1: a landed call's candidate that is gone after the person's decision was a person's decision then
+      if (!r.e && tx && landed(tx) && s.action !== 'store' && hNow === e!.prevHash && !W.down && e!.network === W.genesis && validTtl(e!.ttl)) bad(`I32 resolve(${s.action}) discarded landed candidate ${tx.tag} although reconcile() would store it`);
+      if (r.e instanceof StaleDecisionError) { count(autoNow && matches ? 'resolve:stale (reconcile settles it)' : 'resolve:stale'); if (matches && !autoNow) bad('I32 StaleDecisionError although the entry and the stored state shown are current'); await staleChangedNothing('resolve', before, evFrom); }
       if (!r.e && s.seen === 'shown') count(`resolve:${s.action} on an earlier result`);
       if (!r.e && e) { W.human.add(tx?.tag ?? ''); for (const t of ancestry(cur.tag)) W.human.add(t); }
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
@@ -1016,10 +1025,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
       else if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); g = P.guard; }
       const tag = (e.txIds ?? []).map((i) => W.byId.get(i)?.tag).find(Boolean);
-      const id = e.id; // the drainer is shown each entry (I32)
+      const id = e.id; const storedHash = stateHash(W.stores.get(e.scope ?? 'A')!.get(e.privateStateId)); // the drainer is shown each entry and its stored state (I32)
       const way = e.network && e.network !== W.genesis ? () => g.discard(e.key, { id })
-        : stuckReason(e) !== null ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id }); throw err; })
-        : () => g.resolve(e.key, 'drop', { id });
+        : stuckReason(e) !== null ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id, storedHash }); throw err; })
+        : () => g.resolve(e.key, 'drop', { id, storedHash });
       if (tag) W.human.add(tag);
       const r = await op(way as () => Promise<unknown>); done();
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);

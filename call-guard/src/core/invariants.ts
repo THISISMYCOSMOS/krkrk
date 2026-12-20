@@ -110,10 +110,16 @@ export function checkCleanupClaim(said: string, reread: { id?: string } | null |
 }
 
 /**
- * I32: a person's decision (resolve / discard) is carried out only on the entry they saw, and a write ('store', 'set')
- * only over the stored state they saw. Checked right before the irreversible step.
+ * I32: a person's decision (resolve / discard) is carried out only on the entry they saw; resolve ('store', 'set' and
+ * 'drop') only on the stored state they saw, and only while it is a person's decision: the chain shows the tx landed
+ * (status) and reconcile() could not settle it by itself (restated here without decide(): SucceedEntirely over the
+ * call's starting state or its candidate, with tx ids and a valid TTL, is reconcile()'s). Checked right before the
+ * irreversible step.
  */
-export function checkSeen(e: { id: string } | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string) {
+export function checkSeen(e: Pick<JournalEntry, 'id' | 'prevHash' | 'nextHash' | 'ttl' | 'txIds'> | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string, status?: string) {
   invariant(!!e && typeof seen?.id === 'string' && e.id === seen.id, 'I32', `${action} of entry ${String(e?.id).slice(0, 8)}, but the entry shown was ${String(seen?.id).slice(0, 8)}`);
-  if (action === 'store' || action === 'set') invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
+  if (action === 'discard') return;
+  invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
+  const settles = status === 'SucceedEntirely' && !!e.txIds?.length && typeof e.ttl === 'string' && Number.isFinite(Date.parse(e.ttl)) && (storedHash === e.prevHash || storedHash === e.nextHash);
+  invariant((status === 'SucceedEntirely' || status === 'FailFallible') && !settles, 'I32', `${action} of a call that is not a person's decision (chain ${status ?? 'nothing'}, stored state ${settles ? "is the call's starting state or its candidate" : 'unknown'}): reconcile() settles it`);
 }

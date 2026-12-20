@@ -1,6 +1,6 @@
 // reconcile()/resolve() decisions with fake providers (no chain). node test/settle.unit.ts
 import assert from 'node:assert/strict';
-import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError, StaleDecisionError } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError, StaleDecisionError, wasNotSent } from '../src/index.ts';
 import { BUSY, JournalUnreadableError } from '../src/core/types.ts';
 import { hostname } from 'node:os';
 
@@ -111,7 +111,7 @@ await assert.rejects(g2.resolve(keyOf('c1', 'partial'), 'store', { id: 'partial'
 // I32: conflict and undecidable results carry the hash of the stored state they were decided against
 assert.equal(r['landed-changed'].storedHash, stateHash({ v: 9n })); assert.equal(r.partial.storedHash, stateHash(v1));
 assert.equal(r.landed.storedHash, undefined); assert.equal(r['missing-before-ttl'].storedHash, undefined);
-await g.resolve(keyOf('c1', 'partial'), 'drop', { id: 'partial' }); assert.deepEqual(store.get('partial'), v1);
+await g.resolve(keyOf('c1', 'partial'), 'drop', { id: 'partial', storedHash: r.partial.storedHash! }); assert.deepEqual(store.get('partial'), v1);
 await g.resolve(keyOf('c1', 'landed-changed'), { set: { v: 11n } }, { id: 'landed-changed', storedHash: r['landed-changed'].storedHash! }); assert.deepEqual(store.get('landed-changed'), { v: 11n });
 await g.discard('bad-key');
 await assert.rejects(g.discard(keyOf('c1', 'fresh'), { id: 'fresh' }), /use reconcile/);
@@ -209,10 +209,10 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   const d1 = await show(); assert.equal(d1.outcome, 'conflict'); assert.equal(d1.storedHash, stateHash({ v: 5n }));
   assert.equal(evs.find((e) => e.kind === 'settled' && e.entry.id === 'e1')?.storedHash, stateHash({ v: 5n }), "the 'settled' event carries storedHash too");
   const seen1 = { id: d1.entry!.id, storedHash: d1.storedHash! };
-  await g8.resolve(k8, 'drop', { id: 'e1' }); st.set('s', { v: 9n }); await put8('e2', { v: 9n }, { v: 10n }, 'tx-e2');
+  await g8.resolve(k8, 'drop', seen1); st.set('s', { v: 9n }); await put8('e2', { v: 9n }, { v: 10n }, 'tx-e2');
   await nothing("old dialog 'store' after another call took the slot", () => g8.resolve(k8, 'store', seen1), 'e2', { v: 9n });
   await nothing("old dialog { set }", () => g8.resolve(k8, { set: { v: 66n } }, seen1), 'e2', { v: 9n });
-  await nothing("old dialog 'drop'", () => g8.resolve(k8, 'drop', { id: 'e1' }), 'e2', { v: 9n });
+  await nothing("old dialog 'drop'", () => g8.resolve(k8, 'drop', seen1), 'e2', { v: 9n });
   console.log("ok I32 Sol: the old dialog's resolve (store / set / drop) on another entry -> StaleDecisionError; store 9 kept, e2 kept, 0 writes, 0 removes, 0 events");
   // repro C (same id, the stored state changed after the dialog was shown): 'store' is refused; a fresh reconcile shows the
   // new state and the decision on it goes through.
@@ -226,17 +226,22 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   const rec3 = await g8.resolve(k8, 'store', { id: d3b.entry!.id, storedHash: d3b.storedHash! });
   assert.equal(rec3.action, 'store'); assert.equal(rec3.journal, 'removed'); assert.deepEqual(st.get('s'), { v: 6n }); assert.equal(await j8.get(k8), null);
   console.log('ok I32 repro C: same id, stored state changed after it was shown -> store / set refused (StaleDecisionError carries seen and current); decided again on the fresh reconcile -> stored');
-  // drop needs only the id: the stored state is not written, so a change to it does not matter
+  // FABLE-81654d1 I32 (가): 'drop' keeps exactly the stored state that was shown, so it checks storedHash too (the earlier
+  // "drop passes with the id alone" was wrong). The stored state changed after the dialog: refused; decided on the fresh
+  // result: goes through, nothing written.
   st.set('s', { v: 5n }); await put8('e4', { v: 1n }, { v: 6n }, 'tx-e4'); landed['tx-e4'] = 'FailFallible';
   const d4 = await show(); assert.equal(d4.outcome, 'undecidable'); assert.equal(d4.storedHash, stateHash({ v: 5n }), 'undecidable carries storedHash (read only to be shown)');
   st.set('s', { v: 8n });
-  const s4 = sets; const rec4 = await g8.resolve(k8, 'drop', { id: d4.entry!.id }); assert.equal(rec4.action, 'drop'); assert.equal(sets, s4); assert.deepEqual(st.get('s'), { v: 8n }); assert.equal(await j8.get(k8), null);
-  console.log('ok I32 drop with the right id goes through (no storedHash needed, nothing written); undecidable shows storedHash');
+  await nothing("'drop' over a stored state that changed since it was shown", () => g8.resolve(k8, 'drop', { id: d4.entry!.id, storedHash: d4.storedHash! }), 'e4', { v: 8n });
+  const d4b = await show(); assert.equal(d4b.storedHash, stateHash({ v: 8n }));
+  const s4 = sets; const rec4 = await g8.resolve(k8, 'drop', { id: d4b.entry!.id, storedHash: d4b.storedHash! }); assert.equal(rec4.action, 'drop'); assert.equal(sets, s4); assert.deepEqual(st.get('s'), { v: 8n }); assert.equal(await j8.get(k8), null);
+  console.log("ok I32 (가) 'drop' with the right id but a stored state changed since it was shown -> StaleDecisionError, nothing changed; on the fresh result it goes through (nothing written); undecidable shows storedHash");
   // seen missing or incomplete: refused before anything is read
   await put8('e5', { v: 8n }, { v: 9n }, 'tx-e5'); landed['tx-e5'] = 'FailFallible';
   for (const [what, call, re] of [
     ['no seen', () => (g8.resolve as any)(k8, 'store'), /needs seen = \{ id, storedHash \}/],
-    ['no seen for drop', () => (g8.resolve as any)(k8, 'drop'), /needs seen = \{ id \}/],
+    ['no seen for drop', () => (g8.resolve as any)(k8, 'drop'), /needs seen = \{ id, storedHash \}/],
+    ['drop without storedHash', () => g8.resolve(k8, 'drop', { id: 'e5' }), /needs seen.storedHash.*'drop' too/],
     ['seen without id', () => g8.resolve(k8, 'drop', {} as any), /needs seen/],
     ['store without storedHash', () => g8.resolve(k8, 'store', { id: 'e5' }), /needs seen.storedHash/],
     ['set without storedHash', () => g8.resolve(k8, { set: { v: 1n } }, { id: 'e5' }), /needs seen.storedHash/],
@@ -271,12 +276,57 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.equal((await show()).outcome, 'pending');
     st.set('s', { votes: 1n, schema: 2 }); landed['tx-m1'] = 'SucceedEntirely'; const s0 = sets;
     const r = await show(); assert.equal(r.outcome, 'conflict'); assert.equal(sets, s0); assert.deepEqual(st.get('s'), { votes: 1n, schema: 2 }); assert.equal((await j8.get(k8))?.id, 'm1');
-    await g8.resolve(k8, 'drop', { id: 'm1' });
+    await g8.resolve(k8, 'drop', { id: r.entry!.id, storedHash: r.storedHash! });
     st.set('s', { v: 2n }); await put8('m2', { v: 1n }, { v: 2n }, 'tx-m2'); landed['tx-m2'] = 'SucceedEntirely'; // saved, the remove was cut
     st.set('s', { votes: 2n, schema: 2 });
     const r2 = await show(); assert.equal(r2.outcome, 'conflict'); assert.equal(sets, s0); assert.equal(r2.storedHash, stateHash({ votes: 2n, schema: 2 }));
-    await g8.resolve(k8, 'drop', { id: r2.entry!.id }); assert.equal((await j8.list()).entries.length, 0); assert.deepEqual(st.get('s'), { votes: 2n, schema: 2 }); assert.equal(sets, s0);
+    await g8.resolve(k8, 'drop', { id: r2.entry!.id, storedHash: r2.storedHash! }); assert.equal((await j8.list()).entries.length, 0); assert.deepEqual(st.get('s'), { votes: 2n, schema: 2 }); assert.equal(sets, s0);
     console.log('ok 4-2 migration while an entry is open: pending then landed -> conflict, 0 writes; saved-not-removed then migrated -> conflict, resolve(drop, seen) -> journal 0, store as migrated');
+  }
+  // FABLE-81654d1 stale drop (repro, turned around): the call began from 3 and made 4; the stored state was 99, so a
+  // conflict was shown. While the dialog is open the stored state goes back to 3 (a backup restored, the app's repair).
+  // Now reconcile() can store 4 by itself. Before 0.1.1-rc1 the old dialog's 'drop' passed on the id alone and removed the
+  // candidate: chain 4, device 3, journal empty. Now: StaleDecisionError, nothing changed; reconcile() stores 4 once.
+  {
+    await j8.remove(k8, (await j8.get(k8))?.id ?? '-'); st.set('s', { total: 99n }); await put8('sd', { total: 3n }, { total: 4n }, 'tx-sd'); landed['tx-sd'] = 'SucceedEntirely';
+    const d = await show(); assert.equal(d.outcome, 'conflict'); assert.equal(d.storedHash, stateHash({ total: 99n }));
+    st.set('s', { total: 3n }); // restored meanwhile
+    await nothing("the old dialog's 'drop' after the stored state went back to the call's starting state", () => g8.resolve(k8, 'drop', { id: d.entry!.id, storedHash: d.storedHash! }), 'sd', { total: 3n });
+    const s0 = sets; const r = await show(); assert.equal(r.outcome, 'stored'); assert.deepEqual(st.get('s'), { total: 4n }); assert.equal(sets, s0 + 1); assert.equal(await j8.get(k8), null);
+    assert.equal(await show(), undefined); assert.equal(sets, s0 + 1);
+    console.log("ok I32 (가) stale 'drop' (FABLE-81654d1 repro): conflict shown over 99, stored state restored to 3, the old dialog's drop -> StaleDecisionError, 0 writes, 0 removes, 0 events; reconcile stores 4 once");
+  }
+  // I32 (나): resolve() only while it is a person's decision. A seen made up from the current values (id and the current
+  // storedHash) on a call reconcile() settles by itself (landed over its starting state: stored; already saved) is refused
+  // for 'drop', 'store' and { set }: nothing read further, nothing written, nothing removed, no event.
+  {
+    st.set('s', { total: 3n }); await put8('auto', { total: 3n }, { total: 4n }, 'tx-auto'); landed['tx-auto'] = 'SucceedEntirely';
+    const forged = { id: 'auto', storedHash: stateHash({ total: 3n }) };
+    for (const [what, action] of [['drop', 'drop'], ['store', 'store'], ['set', { set: { total: 50n } }]] as const) {
+      await nothing(`made-up seen, ${what} on a call reconcile() stores by itself`, () => g8.resolve(k8, action as any, forged), 'auto', { total: 3n });
+    }
+    await assert.rejects(g8.resolve(k8, 'drop', forged), (e: any) => /not a person's decision now: reconcile\(\) settles it by itself \(stored/.test(e.message) && e.current?.storedHash === forged.storedHash);
+    st.set('s', { total: 4n }); // saved, the journal remove was cut: already saved
+    const saved = { id: 'auto', storedHash: stateHash({ total: 4n }) };
+    await nothing("made-up seen, 'drop' on an already saved call", () => g8.resolve(k8, 'drop', saved), 'auto', { total: 4n });
+    await nothing("made-up seen, { set } on an already saved call", () => g8.resolve(k8, { set: { total: 51n } }, saved), 'auto', { total: 4n });
+    const s0 = sets; const r = await show(); assert.equal(r.outcome, 'stored'); assert.match(r.detail, /already saved/); assert.equal(sets, s0); assert.equal(await j8.get(k8), null);
+    console.log("ok I32 (나) a made-up seen on a call reconcile() settles by itself (landed over its starting state / already saved): drop, store, { set } -> StaleDecisionError, nothing changed; reconcile settles it (stored / already saved)");
+  }
+  // I36 (FABLE-81654d1, an app premise, nothing in the guard): the app migrates its private state BEFORE the old entry is
+  // settled (the wrong order). (a) No format number in the state and the migration leaves the same bytes (3 in the old
+  // unit and in the new one): the old candidate is stored, in the old unit (the remaining gap the premise closes).
+  // (b) A format number in the state: a migration always changes the hash, so the old candidate is a conflict: 0 writes,
+  // 0 removes; resolve(drop, seen) clears the journal and keeps the migrated state.
+  {
+    st.set('s', { total: 3n }); await put8('mig-a', { total: 3n }, { total: 4n }, 'tx-mig-a'); landed['tx-mig-a'] = 'SucceedEntirely';
+    st.set('s', { total: 3n }); // migrated, same bytes
+    const s0 = sets; const ra = await show(); assert.equal(ra.outcome, 'stored'); assert.equal(sets, s0 + 1); assert.deepEqual(st.get('s'), { total: 4n });
+    st.set('s', { fmt: 1, total: 3n }); await put8('mig-b', { fmt: 1, total: 3n }, { fmt: 1, total: 4n }, 'tx-mig-b'); landed['tx-mig-b'] = 'SucceedEntirely';
+    st.set('s', { fmt: 2, total: 3n }); // migrated: the format number changes the hash
+    const [s1, r1] = [sets, removes]; const rb = await show(); assert.equal(rb.outcome, 'conflict'); assert.deepEqual([sets - s1, removes - r1], [0, 0]); assert.equal(rb.storedHash, stateHash({ fmt: 2, total: 3n }));
+    await g8.resolve(k8, 'drop', { id: rb.entry!.id, storedHash: rb.storedHash! }); assert.equal(await j8.get(k8), null); assert.deepEqual(st.get('s'), { fmt: 2, total: 3n }); assert.equal(sets, s1);
+    console.log('ok I36 migrated before the old entry settled: without a format number and same bytes -> the old-unit candidate is stored (the gap); with a format number -> conflict, 0 writes, 0 removes; resolve(drop, seen) -> journal 0, migrated state kept');
   }
 }
 // I32 on callTx: a conflict while the call waits carries storedHash on the CallNotStoredError, and resolve() takes it.
@@ -332,7 +382,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   // resolve / discard: refused with nothing changed when the lock is lost before the write / the remove
   const kRes = await put('res', { v: 9n }, 'aa05', 'FailFallible'); const shown = (await gh.reconcile()).find((x) => x.key === kRes)!;
   const seenRes = { id: 'res', storedHash: shown.storedHash! };
-  for (const [what, at, f] of [['store', 'get', () => gh.resolve(kRes, 'store', seenRes)], ['set', 'get', () => gh.resolve(kRes, { set: { v: 3n } }, seenRes)], ['drop', 'observe', () => gh.resolve(kRes, 'drop', { id: 'res' })]] as const) {
+  for (const [what, at, f] of [['store', 'get', () => gh.resolve(kRes, 'store', seenRes)], ['set', 'get', () => gh.resolve(kRes, { set: { v: 3n } }, seenRes)], ['drop', 'observe', () => gh.resolve(kRes, 'drop', seenRes)]] as const) {
     lostAt = at; const [s0, r0, e0] = [sets, removes, evs.length];
     await assert.rejects(f(), /taken over by another process.*\(I34\)\. Nothing is changed/, what);
     assert.deepEqual([sets - s0, removes - r0, evs.length - e0], [0, 0, 0], what); assert.equal((await jh.get(kRes))?.id, 'res'); assert.deepEqual(st.get('res'), { v: 9n });
@@ -341,7 +391,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   // the entry left behind is a FailFallible one: reconcile shows it again (undecidable, now over the written state); the
   // person's 'drop' on that removes it, the state stays as resolved
   lostAt = null; const again = (await gh.reconcile())[0]; assert.equal(again.outcome, 'undecidable'); assert.equal(again.storedHash, stateHash(v2));
-  await gh.resolve(kRes, 'drop', { id: 'res' }); assert.equal(await jh.get(kRes), null); assert.deepEqual(st.get('res'), v2);
+  await gh.resolve(kRes, 'drop', { id: 'res', storedHash: again.storedHash! }); assert.equal(await jh.get(kRes), null); assert.deepEqual(st.get('res'), v2);
   const kDis = await put('dis', v1, 'aa06', 'SucceedEntirely', { network: 'g-old' }); lostAt = 'observe'; lostNow = false;
   (jh as any).hold = async () => { const rel: any = async () => {}; rel.lost = () => true; return rel; }; // lost from the start
   const r0 = removes; await assert.rejects(gh.discard(kDis, { id: 'dis' }), /taken over by another process; discard\(\) removed nothing \(I34\)/); assert.equal(removes, r0); assert.ok(await jh.get(kDis));
@@ -491,7 +541,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.equal(r.length, 1); assert.equal(r[0].outcome, 'foreign'); assert.match(r[0].detail, /another account/); assert.equal(r[0].entry?.scope, 'acct-A');
     assert.deepEqual(await sB.get(), b0); assert.deepEqual(await sA.get(), a0); assert.ok(await jr.get(eA.key));
     // B can neither resolve nor (plainly or by force) discard it; nothing changes.
-    await assert.rejects(gB.resolve(eA.key, 'drop', { id: eA.id }), /another account/); await assert.rejects(gB.resolve(eA.key, 'store', { id: eA.id, storedHash: stateHash(b0) }), /another account/);
+    await assert.rejects(gB.resolve(eA.key, 'drop', { id: eA.id, storedHash: stateHash(b0) }), /another account/); await assert.rejects(gB.resolve(eA.key, 'store', { id: eA.id, storedHash: stateHash(b0) }), /another account/);
     await assert.rejects(gB.discard(eA.key, { id: eA.id }), /another account/);
     await assert.rejects(gB.discard(eA.key, { id: eA.id, force: true, reason: 'x' }), /another account.*allowOtherScope/); // rc5: force alone is refused for another account
     await assert.rejects(gB.discard(eA.key, { id: eA.id, force: true, reason: 'x', allowOtherScope: true }), /use reconcile/); // and then force keeps its rules: a settleable entry is refused
@@ -545,7 +595,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     const [legacy] = (await jr.list()).entries;
     const gB = mk(jr, sB, 'B', 'acct-B');
     const r = await gB.reconcile(); assert.equal(r[0].outcome, 'foreign');
-    await assert.rejects(gB.resolve(legacy.key, 'store', { id: legacy.id, storedHash: stateHash(b0) }), /without a scope/); await assert.rejects(gB.resolve(legacy.key, 'drop', { id: legacy.id }), /without a scope/);
+    await assert.rejects(gB.resolve(legacy.key, 'store', { id: legacy.id, storedHash: stateHash(b0) }), /without a scope/); await assert.rejects(gB.resolve(legacy.key, 'drop', { id: legacy.id, storedHash: stateHash(b0) }), /without a scope/);
     assert.deepEqual(await sB.get(), b0); assert.deepEqual(await sA.get(), a0); assert.equal((await jr.get(legacy.key))?.id, legacy.id);
     const rA = await mk(jr, sA, 'A', undefined).reconcile(); assert.equal(rA[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1); assert.deepEqual(await sB.get(), b0);
     console.log(`ok I29 B's scoped guard on A's unscoped entry (${name}): foreign, B's store unchanged, resolve refused, entry kept; A's guard without scope stores it in A`);
@@ -687,6 +737,34 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.deepEqual([W.stores.A.votes, (await jr.list()).entries.length], [0, 1]);
     W.nowThrows = false; assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.deepEqual([W.stores.A.votes, (await jr.list()).entries.length], [1, 0]);
     console.log('ok I28 (마) scopeNow throws while settling: offline, entry kept, nothing written; then reconcile stores it');
+  }
+  // (바) FABLE-81654d1 I28-1b: the store is bound to A, but the submitter (midnightProvider: wallet, node connection)
+  //      follows the wallet's current account, and the wallet switches to B WHILE PROVING (tens of seconds: the likeliest
+  //      moment). Without scopeNow (kept as the reproduction): A's call goes out with B as the submitter (B pays for a tx
+  //      it never asked for), 'stored' into A. With scopeNow: the look inside the wrapped submitTx, next to held(), sees
+  //      B -> NotSentError (wasNotSent), node never called, the reservation dropped; a scopeNow that throws there: the same.
+  {
+    const run = async (opts: { scopeNow?: () => string; during: () => void }) => {
+      reset(); const jr = new MemoryJournalStore(); let by: string | null = null; let built: string | null = null; let sent = 0;
+      const pinnedA = { get: async () => W.stores.A, set: async (_k: string, x: any) => { W.stores.A = x; } };
+      const prov: any = { privateStateProvider: pinnedA, midnightProvider: { submitTx: async (tx: any) => { sent++; by = W.acct; W.landed[tx.id] = ++W.n; return tx.id; } } };
+      const sdk: any = { createUnprovenCallTx: async () => { const cur = await pinnedA.get(); built = W.acct; opts.during(); // proving
+          return { private: { nextPrivateState: { ...cur, votes: cur.votes + 1 }, unprovenTx: { id: `ab${String(++W.n).padStart(4, '0')}`, ttl: Date.now() + 600_000 } } }; },
+        submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }) };
+      const g = createCallGuard(prov, { journal: jr, chain: ch as any, sdk, waitMs: 30, pollMs: 5, scope: 'acct-A', ...(opts.scopeNow ? { scopeNow: opts.scopeNow } : {}) });
+      const r = await g.callTx(call).then((v) => ({ v }), (e) => ({ e }));
+      return { r: r as { v?: any; e?: any }, by, built, sent, journal: jr.m.size };
+    };
+    const neg = await run({ during: () => { W.acct = 'B'; } });
+    assert.equal(neg.r.v?.status, 'SucceedEntirely'); assert.deepEqual([neg.built, neg.by, neg.sent, W.stores.A.votes, W.stores.B.votes, neg.journal], ['A', 'B', 1, 1, 0, 0]);
+    const pos = await run({ scopeNow: () => `acct-${W.acct}`, during: () => { W.acct = 'B'; } });
+    assert.ok(wasNotSent(pos.r.e), String(pos.r.e)); assert.match(pos.r.e.message, /current account \(acct-B\).*right before submitting.*not submitted/);
+    assert.deepEqual([pos.built, pos.by, pos.sent, W.stores.A.votes, W.stores.B.votes, pos.journal], ['A', null, 0, 0, 0, 0]);
+    let throwing = false;
+    const thr = await run({ scopeNow: () => { if (throwing) throw new Error('wallet locked'); return `acct-${W.acct}`; }, during: () => { throwing = true; } });
+    assert.ok(wasNotSent(thr.r.e), String(thr.r.e)); assert.match(thr.r.e.message, /scopeNow threw: wallet locked.*not submitted/);
+    assert.deepEqual([thr.by, thr.sent, W.stores.A.votes, thr.journal], [null, 0, 0, 0]);
+    console.log('ok I28-1b (바) switch while proving, submitter following the wallet: without scopeNow built for A, submitted by B, stored in A (repro); with scopeNow NotSentError (wasNotSent), 0 sent, journal 0; scopeNow throwing there: the same');
   }
   // The switch lands between the guard's read of the store and its write (scopeNow, asked right after the read, still says A
   // and then the wallet moves to B): the look right before the write sees B -> foreign, nothing written anywhere.
