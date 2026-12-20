@@ -50,7 +50,7 @@ for (const kind of queue) {
   const lateLanding = Number(s.uses) > Number(after1.uses);
   const landed = Number(s.uses) > Number(before.uses);
   const verdict = Number(s.seq) === Number(s.uses) ? (landed ? 'landed+saved' : 'not landed, consistent') : 'LOST (on chain, not saved)';
-  if (verdict.startsWith('LOST')) await run(['repair']);
+  if (verdict.startsWith('LOST') && arm !== 'guard') await run(['repair']); // D0a: no repair in the auto-recovery (guard) arm: a loss stays visible in later trials
   const bal = r.events.find((e) => e[1] === 'balanced')?.[0]; const sub = r.events.find((e) => e[1].startsWith('submitted'))?.[0]; const saved = r.events.find((e) => e[1] === 'saved')?.[0];
   const rec = { i, kind, killedAt: r.killedAt ?? null, balancedAt: bal ?? null, submittedAt: sub ?? null, sendWindowMs: bal && saved ? saved - bal : null, savedAt: saved ?? null, windowMs: sub && saved ? saved - sub : null,
     before: before.uses, after: s.uses, verdict, lateLanding, reconcile: (settle as any).reconcile?.reconcile ?? null, err: r.results[0]?.err ?? null };
