@@ -1,0 +1,48 @@
+2026-12-20 17:38:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://localhost:9944/: 1000:: Normal Closure
+2026-12-20 17:38:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://localhost:9944/: 1000:: Normal Closure
+2026-12-20 17:38:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://localhost:9944/: 1000:: Normal Closure
+2026-12-20 17:38:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://localhost:9944/: 1000:: Normal Closure
+   35.8s   [wallet] 2026-12-20T17:38:29.843Z synced
+   35.8s   [wallet] 2026-12-20T17:38:29.851Z wallet daemon on :7777
+   38.1s bundled page.js 4.2 MB, wasm 0-midnight_onchain_runtime_wasm_bg.wasm, 1-midnight_ledger_wasm_v9_bg.wasm, 2-midnight_ledger_wasm_bg.wasm, 3-midnight_onchain_runtime_wasm_bg.wasm
+   41.5s   [org] 0.02s ready org
+   61.5s   [wallet] 2026-12-20T17:38:55.583Z submitted 000952cc53354f464a3ffc753b2b192655c5f7c50b8a5718d2f13a7e5329078f40
+   62.7s   [org] 21.26s deployed 0f538b6fd7834404a7ff967b427e2ea126c1f52004f4ca8611c1e8c45af6d081
+   97.9s   [wallet] 2026-12-20T17:39:31.968Z submitted 00b2a5d878866c687b2183ad86e8ecb8092ede35a3eddb1bf094aaee66834e8e9b
+   98.0s   [org] 56.56s initialize OK SucceedEntirely 35.29 s (plain)
+   98.0s initialize: ok:SucceedEntirely
+  102.5s   [B] 0.03s ready B
+  139.7s   [wallet] 2026-12-20T17:40:13.768Z submitted 0066bb516199161fdc54f292e677813c1c26d2dd409e9185005f180cf5d54a2be0
+  140.0s   [org] 98.55s addVoter OK SucceedEntirely 37.29 s (plain)
+  140.0s voter B pk 77b4bb7fab93c75c… addVoter: ok:SucceedEntirely
+  141.3s   [B] 0.02s ready B
+  142.1s   [B] 0.81s event journal 6034b705 (voteCommit)
+  181.3s   [wallet] 2026-12-20T17:40:55.338Z submitted 009380f25ec6b6b38faf1f6bff55ab7fa0229f94cdae30536f4fb6d5fe7ef776a3
+  181.3s   [B] 39.97s event submitted 00c733769dd6715e
+  181.4s   B: whole browser SIGKILLed right after 'submitted'
+  181.4s   B: the page's call promise -> evaluate ended: Error: page.evaluate: Target page, context or browser has been closed
+  192.3s   B: browser restarted with the same profile
+  194.5s   [B] 0.02s ready B
+  194.6s   B: reopen -> journal [voteCommit:submitted], local initial vote=null
+  194.6s   [B] 0.18s voteCommit busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal 6034b705, phase submitted).
+  194.6s   B: new commit before reconcile -> busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal 6034b705, phase submitted).
+  194.7s   [B] 0.22s event settled stored — landed in block 31; saved [indexer: calls 0f538b6fd783…:voteCommit] (0.03 s)
+  194.7s   B: reconcile -> stored — landed in block 31; saved [indexer: calls 0f538b6fd783…:voteCommit]; local committed vote=true; journal []
+  194.7s PASS  B guard, cut after submit (sigkill): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 31; saved [indexer: calls 0f538b6fd783…:voteCommit]", local committed vote=true
+  217.3s   [wallet] 2026-12-20T17:41:31.406Z submitted 007de9a06b115e993f04998f3ac59e4ab65da32ac6acfb83bd602ce4350f960c6b
+  218.4s   [org] 176.94s advanceToReveal OK SucceedEntirely 23.67 s (plain)
+  218.4s advanceToReveal: ok:SucceedEntirely
+  219.8s   [B] 0.01s ready B
+  220.3s   [B] 0.53s event journal 9748cf42 (voteReveal)
+  246.7s   [wallet] 2026-12-20T17:42:00.796Z submitted 00349770d44e4777e5ec4c276737bfe56785a1be13b09d974a0d10a540030ca344
+  246.8s   [B] 26.96s event submitted 00fec1a62c907373
+  247.9s   [B] 28.05s event settled stored — landed in block 42; saved [indexer: calls 0f538b6fd783…:voteReveal] (27.89 s)
+  247.9s   [B] 28.05s voteReveal OK SucceedEntirely 28.02 s (guarded)
+  247.9s PASS  B reveal: stored:SucceedEntirely, local revealed vote=true
+  248.0s PASS  tally: state=reveal yes=1 no=0 (expected yes=1 no=0: B yes)
+  248.3s contract 0f538b6fd7834404a7ff967b427e2ea126c1f52004f4ca8611c1e8c45af6d081
+
+PASS  B guard, cut after submit (sigkill): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 31; saved [indexer: calls 0f538b6fd783…:voteCommit]", local committed vote=true
+PASS  B reveal: stored:SucceedEntirely, local revealed vote=true
+PASS  tally: state=reveal yes=1 no=0 (expected yes=1 no=0: B yes)
+exit=0

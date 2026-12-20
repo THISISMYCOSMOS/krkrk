@@ -1,0 +1,4 @@
+next-call {"before":{"votes":"0","pending":"submitted@A"},"status":"done:stored","after":{"votes":"1","pending":""},"repeat":"done:","next":"done:stored:SucceedEntirely","final":{"votes":"2","pending":""}}
+legacy {"before":{"votes":"0","pending":"submitted"},"status":"done:stored","after":{"votes":"1","pending":""},"originalReconcileAndVotes":["","0"]}
+live-switch {"status":"done:stored:SucceedEntirely","B":{"votes":"1","pending":""},"A":{"votes":"0","pending":""}}
+exit=1

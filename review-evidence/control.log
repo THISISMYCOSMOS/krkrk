@@ -1,0 +1,3 @@
+next-call {"before":{"votes":"0","pending":"submitted@A"},"status":"done:stored","after":{"votes":"1","pending":""},"repeat":"done:","next":"done:stored:SucceedEntirely","final":{"votes":"2","pending":""}}
+live-switch {"status":"done:stored:SucceedEntirely","B":{"votes":"0","pending":""},"A":{"votes":"1","pending":""}}
+exit=0

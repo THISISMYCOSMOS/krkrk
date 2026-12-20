@@ -1,0 +1,22 @@
+--- test/browser/page.ts
++++ test/browser/bound.ts
+@@ -1,6 +1,6 @@
+ // Test page: the real browser entry (IndexedDB journal, Web Locks, indexer reader) with a fake SDK and a fake indexer
+ // served by run.ts. Exposes window.cg for the test driver.
+-import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError } from '../../src/browser.ts';
++import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError } from '@proof-kit/call-guard/browser';
+ 
+ const log = (...a: unknown[]) => console.log('[page]', ...a);
+ const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+@@ -25,7 +25,10 @@
+   submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx),
+   inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
+ };
+-const make = (scope?: string) => createCallGuard(providers, {
++const make = (scope?: string) => createCallGuard({...providers, privateStateProvider: {forContract: () => {
++  const key=(k:string)=>'ps:'+(scope ? scope+':' : '')+k;
++  return {get:async(k:string)=>dec(localStorage.getItem(key(k))),set:async(k:string,v:unknown)=>localStorage.setItem(key(k),enc(v))};
++}}}, {
+   journal: new IndexedDbJournalStore('cg-test', 'test-journal-password-1'), indexerUri: location.origin + '/graphql', sdk, waitMs: 60_000, pollMs: 200,
+   onEvent: (e) => log('event', e.kind, (e as any).outcome ?? '', (e as any).entry?.phase ?? ''), ...(scope ? { scope } : {}),
+ });

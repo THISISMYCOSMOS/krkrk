@@ -1,0 +1,79 @@
+--- test/browser-devnet/run.ts
++++ test/browser-devnet/review.ts
+@@ -87,7 +87,7 @@
+ const commitDeadline = now + COMMIT_S;
+ log('initialize:', await cg(op, 'plain', 'initialize', ['Should we test?', { $b: String(commitDeadline) }, { $b: String(now + COMMIT_S + REVEAL_S) }]));
+ const dev: Record<string, B> = {};
+-for (const n of ['A', 'B', 'C', 'D', 'E']) {
++for (const n of ['B']) {
+   dev[n] = await startBrowser(n);
+   const p = await openPage(dev[n], addr);
+   const pk = await cg(p, 'pk'); await p.close();
+@@ -118,65 +118,20 @@
+     `journal after reopen [${pend}], new call ${again.split(':')[0]}, reconcile "${rec}", local ${loc}`);
+   await p2.close();
+ }
+-await cutAfterSubmit('A', 'crash', true);
+ await cutAfterSubmit('B', 'sigkill', true);
+ 
+-// ---- C: cut before submit (right after the journal entry is written, before proving) ----
+-{
+-  const x = dev.C; const p = await openPage(x, addr);
+-  const j = ev(p, /event journal/);
+-  const call = cg(p, 'call', 'voteCommit', [true]).catch(() => '');
+-  await j; await crashRenderer(x, p); log(`  C: renderer crashed right after 'journal' (before proving/submit)`); void call;
+-  const p2 = await openPage(x, addr);
+-  const pend = await cg(p2, 'pending'); const rec = await cg(p2, 'reconcile'); const loc = await cg(p2, 'local');
+-  log(`  C: reopen -> journal [${pend}]; reconcile -> ${rec}; local ${loc}`);
+-  const again = await cg(p2, 'call', 'voteCommit', [true]); const loc2 = await cg(p2, 'local');
+-  log(`  C: vote again -> ${again}; local ${loc2}`);
+-  check('C guard, cut before submit', /^dropped/.test(rec) && loc.startsWith('initial') && again.startsWith('stored') && loc2.startsWith('committed'), `reconcile "${rec}", vote again ${again}, local ${loc2}`);
+-  await p2.close();
+-}
+-// ---- D: no cut ----
+-{
+-  const p = await openPage(dev.D, addr);
+-  const r = await cg(p, 'call', 'voteCommit', [false]); const loc = await cg(p, 'local');
+-  check('D guard, no cut', r.startsWith('stored') && loc.startsWith('committed'), `${r}, local ${loc}`);
+-  await p.close();
+-}
+-// ---- E: plain SDK, renderer crash right after submit (control) ----
+-{
+-  const x = dev.E; const p = await openPage(x, addr);
+-  const sub = ev(p, /plain submitted/);
+-  const call = cg(p, 'plain', 'voteCommit', [true], 'after-submit').catch(() => '');
+-  const raced = await Promise.race([sub.then(() => 'sub'), call.then((r: string) => 'call ' + r)]);
+-  if (raced !== 'sub') throw new Error('E: plain call ended before submit: ' + raced);
+-  await crashRenderer(x, p); log(`  E: renderer crashed right after the plain SDK's submit`);
+-  await sleep(10_000);
+-  const p2 = await openPage(x, addr);
+-  const loc = await cg(p2, 'local'); const led = await cg(p2, 'ledger');
+-  const again = await cg(p2, 'plain', 'voteCommit', [true]);
+-  log(`  E: reopen -> local ${loc}; ${led}; commit again -> ${again}`);
+-  check('E plain SDK, cut after submit (control)', loc.startsWith('initial') && /Already committed/.test(again), `local ${loc}, commit again "${again}" -> vote lost`);
+-  await p2.close();
+-}
+-
+ // ---- reveal ----
+ const wait = commitDeadline * 1000 - Date.now() + 15_000;
+ if (wait > 0) { log(`waiting ${(wait / 1000).toFixed(0)} s for the commit deadline`); await sleep(wait); }
+ log('advanceToReveal:', await cg(op, 'plain', 'advanceToReveal', []));
+-for (const n of ['A', 'B', 'C', 'D']) {
++for (const n of ['B']) {
+   const p = await openPage(dev[n], addr);
+   const r = await cg(p, 'call', 'voteReveal', []); const loc = await cg(p, 'local');
+   check(`${n} reveal`, r.startsWith('stored') && loc.startsWith('revealed'), `${r}, local ${loc}`);
+   await p.close();
+ }
+-{
+-  const p = await openPage(dev.E, addr);
+-  const r = await cg(p, 'plain', 'voteReveal', []);
+-  check('E reveal (control)', r.startsWith('error'), `"${r}"`);
+-  await p.close();
+-}
+ const tally = await cg(op, 'ledger');
+-check('tally', /yes=3 no=1/.test(tally), `${tally} (expected yes=3 no=1: A, B, C yes; D no; E's yes lost)`);
++check('tally', /yes=1 no=0/.test(tally), `${tally} (expected yes=1 no=0: B yes)`);
+ 
+ for (const x of [org, ...Object.values(dev)]) { await kill(x); try { rmSync(x.profile, { recursive: true, force: true }); } catch { /* temp */ } }
+ server.close();

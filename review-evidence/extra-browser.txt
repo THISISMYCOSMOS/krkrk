@@ -1,0 +1,59 @@
+// Insert before server.close() in test/browser/run.ts. The SDK and indexer are simulated.
+for (const mode of ['next-call', 'legacy', 'live-switch']) {
+  const profile = mkdtempSync(path.join(tmpdir(), 'cg-extra-'));
+  const b = await startBrowser(profile);
+  try {
+    let p = await openPage(b.ctx);
+    const ui = async () => p.evaluate(() => {
+      for (const action of ['call','reconcile']) {
+        const button = document.createElement('button');
+        button.textContent = action;
+        button.onclick = async () => {
+          document.title = 'waiting';
+          document.title = 'done:' + await (window as any).cg[action]();
+        };
+        document.body.append(button);
+      }
+    });
+    const account = async (name:string) => p.evaluate((n:string) => (window as any).cg.account(n),name);
+    const read = async () => p.evaluate(async () => ({
+      votes:await (window as any).cg.votes(), pending:await (window as any).cg.pending()
+    }));
+    const click = async (action:string) => p.getByRole('button',{name:action,exact:true}).click();
+    const done = async () => {
+      await p.waitForFunction(()=>document.title.startsWith('done:'),null,{timeout:15000});
+      return p.title();
+    };
+    await ui();
+    if(mode !== 'legacy') await account('A');
+    const sub = submitted(p);
+    await click('call'); await sub;
+    if(mode==='live-switch') {
+      await account('B');
+      const status = await done(), B = await read();
+      await account('A');
+      console.log(mode,JSON.stringify({status,B,A:await read()}));
+      if(B.votes!=='0') process.exitCode=1;
+      continue;
+    }
+    await p.close();
+    await new Promise(r=>setTimeout(r,LANDING_MS+400));
+    p=await openPage(b.ctx); await ui();
+    await account(mode==='legacy'?'B':'A');
+    const before=await read();
+    await click('reconcile');
+    const status=await done(), after=await read();
+    if(mode==='legacy') {
+      const original=await openPage(b.ctx);
+      const old=await original.evaluate(async()=>[(await (window as any).cg.reconcile()),await (window as any).cg.votes()]);
+      console.log(mode,JSON.stringify({before,status,after,originalReconcileAndVotes:old}));
+      if(after.votes!=='0'||!after.pending) process.exitCode=1;
+    } else {
+      await click('reconcile'); const repeat=await done();
+      await click('call'); const next=await done(), final=await read();
+      console.log(mode,JSON.stringify({before,status,after,repeat,next,final}));
+      assert.equal(after.votes,'1'); assert.equal(repeat,'done:');
+      assert.deepEqual(final,{votes:'2',pending:''});
+    }
+  } finally { await stop(b,profile); }
+}
