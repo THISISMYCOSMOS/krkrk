@@ -1,0 +1,110 @@
+# C1 (3): does example-bboard bboard-ui (28b5603) build with midnight-js 6.0.x?   2026-12-20T19:01:11Z
+# clones in /tmp/p0-thirdparty (read only, npm install --ignore-scripts, no repo scripts run). node v22.23.5, npm 10.9.9
+
+## 1. What the pinned commit is
+$ git -C example-bboard log -1 --format='%h %ci %s'
+28b5603 2026-10-23 11:46:14 -0400 Merge pull request #1620 from midnightntwrk/docs/archive-note
+$ head -6 README.md
+> [!WARNING]
+> **This repository is archived and no longer maintained.**
+>
+> `example-bboard` is no longer Midnight's starter example. Its replacements live in [midnight-examples](https://github.com/midnightntwrk/midnight-examples), Midnight's example monorepo, where every example compiles and runs against one pinned toolchain in CI.
+>
+> For working examples, start with the [learning path](https://github.com/midnightntwrk/midnight-examples#learning-path). This repo is read-only and will not be updated for future SDK releases.
+$ grep midnight-js-contracts package.json
+21:    "@midnight-ntwrk/midnight-js-contracts": "4.1.1",
+32:    "@midnight-ntwrk/wallet-sdk": "1.2.0",
+66:    "@midnight-ntwrk/wallet-sdk": "1.2.0"
+(upstream HEAD == 28b5603: archived, no later commits)
+
+## 2. As pinned (midnight-js 4.1.1, old @midnight-ntwrk scope): npm install --ignore-scripts
+added 867 packages in 20s
+exit 0
+
+## 3. Port attempt to 6.0.0 (worktree bboard-6): mechanical changes only
+- package.json: @midnight-ntwrk/midnight-js-* 4.1.1 -> @midnightntwrk/midnight-js-* 6.0.0, testkit-js 6.0.0, dapp-connector-api 4.1.0, wallet-sdk 2.0.1, + @midnight-ntwrk/compact-runtime 0.22.0; midnight-js-network-id dropped (no 6.x on npm:)
+$ npm view @midnightntwrk/midnight-js-network-id version
+npm error code E404
+$ npm view @midnightntwrk/midnight-js-contracts dist-tags.latest
+6.0.0
+- sources: sed @midnight-ntwrk/(midnight-js-|dapp-connector-api|wallet-sdk|testkit-js) -> @midnightntwrk/...
+$ compactc 0.37.0 (the 6.0.0 toolchain) src/bboard.compact  -- as pinned
+Exception: bboard.compact line 16 char 1:
+  language version 0.29.0 mismatch
+-> changed 'pragma language_version 0.23;' to '>= 0.23;' : compiles (2 circuits)
+$ npm install --ignore-scripts
+added 807 packages in 48s
+exit 0
+
+## 4. Typecheck after the mechanical port (tsc --noEmit; bboard-ui's build script is 'tsc && vite build', so tsc errors stop the build)
+$ (cd contract && npx tsc -p tsconfig.build.json --noEmit)
+exit 2, 2 TS errors
+src/index.ts:16: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-js' or its corresponding type declarations.
+src/witnesses.ts:22: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+
+$ (cd api && npx tsc -p tsconfig.json --noEmit)
+exit 2, 9 TS errors
+src/index.ts:24: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+src/index.ts:78: error TS2339: Property 'setContractAddress' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+src/index.ts:83: error TS2339: Property 'data' does not exist on type 'PositionedRecord<ContractStateRead>'.
+src/index.ts:100: error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+src/index.ts:197: error TS2345: Argument of type 'Ledger8DeployedContract<any>' is not assignable to parameter of type 'Ledger9FoundContract<BBoardContract>'.
+src/index.ts:236: error TS2339: Property 'setContractAddress' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+src/index.ts:237: error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+../contract/src/index.ts:16: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-js' or its corresponding type declarations.
+../contract/src/witnesses.ts:22: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+
+$ (cd bboard-ui && npx tsc -p tsconfig.json --noEmit)
+exit 2, 22 TS errors
+../api/src/index.ts:24: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+../api/src/index.ts:78: error TS2339: Property 'setContractAddress' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+../api/src/index.ts:83: error TS2339: Property 'data' does not exist on type 'PositionedRecord<ContractStateRead>'.
+../api/src/index.ts:100: error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+../api/src/index.ts:197: error TS2345: Argument of type 'Ledger8DeployedContract<any>' is not assignable to parameter of type 'Ledger9FoundContract<BBoardContract>'.
+../api/src/index.ts:236: error TS2339: Property 'setContractAddress' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+../api/src/index.ts:237: error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<"bboardPrivateState", BBoardPrivateState>'.
+src/components/Board.EmptyCardContent.tsx:17: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+src/components/Board.tsx:17: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+src/contexts/BrowserDeployedBoardManager.ts:22: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+src/contexts/BrowserDeployedBoardManager.ts:51: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/ledger' or its corresponding type declarations.
+src/contexts/BrowserDeployedBoardManager.ts:52: error TS2307: Cannot find module '@midnight-ntwrk/bboard-contract' or its corresponding type declarations.
+src/contexts/BrowserDeployedBoardManager.ts:54: error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+src/contexts/BrowserDeployedBoardManager.ts:55: error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'UnboundTransaction'.
+src/contexts/BrowserDeployedBoardManager.ts:224: error TS2559: Type '{ (input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>; (input: string | URL | Request, init?: RequestInit | undefined): Promise<...>; }' has no properties in common with type 'FetchZkConfigProviderOptions'.
+src/contexts/BrowserDeployedBoardManager.ts:233: error TS2741: Property 'supportedEras' is missing in type '{ getCoinPublicKey(): string; getEncryptionPublicKey(): string; balanceTx: (tx: UnboundTransaction, ttl?: Date | undefined) => Promise<FinalizedTransaction>; }' but required in type 'WalletProvider'.
+src/contexts/BrowserDeployedBoardManager.ts:257: error TS2741: Property 'supportedEras' is missing in type '{ submitTx: (tx: FinalizedTransaction) => Promise<TransactionId>; }' but required in type 'MidnightProvider'.
+src/in-memory-private-state-provider.ts:16: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+src/in-memory-private-state-provider.ts:72: error TS2353: Object literal may only specify known properties, and 'setContractAddress' does not exist in type 'PrivateStateProvider<PSI, PS>'.
+src/main.tsx:27: error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+../contract/src/index.ts:16: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-js' or its corresponding type declarations.
+../contract/src/witnesses.ts:22: error TS2307: Cannot find module '@midnightntwrk/midnight-js-protocol/compact-runtime' or its corresponding type declarations.
+
+## 5. Distinct errors: contract 2, api 7, bboard-ui own 13 = 22. Kinds:
+- import paths moved: midnight-js-protocol/compact-runtime|compact-js|ledger -> /v9/... (8)
+- midnight-js-network-id package gone (2)
+- PrivateStateProvider: setContractAddress()/get() removed -> forContract(addr).get() (5, incl. the in-memory provider)
+- ledger v8 -> v9 contract types; PositionedRecord.data (2)
+- WalletProvider/MidnightProvider need supportedEras; UnboundTransaction export gone; FetchZkConfigProvider options (4)
+- workspace import @midnight-ntwrk/bboard-contract unresolved (contract not built) (1)
+Verdict: NO. bboard-ui@28b5603 does not build with midnight-js 6.0.x; it needs a source port (API changes in api/src/index.ts,
+BrowserDeployedBoardManager.ts, in-memory-private-state-provider.ts, main.tsx) plus a Compact pragma change. Not attempted further.
+
+## 6. The replacement the archive note points to: midnightntwrk/midnight-examples
+$ git -C midnight-examples log -1 --format='%h %ci'
+1cfc18e 2026-12-18 18:50:16 -0700
+$ jq '.compact.compiler, .npm["midnight-js"], .images' toolchain.json
+0.37.0 6.0.0 {'midnightntwrk/proof-server': '9.0.2', 'midnightntwrk/indexer-standalone': '4.4.101', 'midnightntwrk/midnight-node': '2.1.101'}
+$ grep PRIVATE_STATE_STORAGE examples/*/ui/src/midnight/contract.ts
+examples/shielded-chips	"persistent"
+examples/token-transfers	"memory"
+examples/hello-world	"memory"
+examples/battleship	"persistent"
+examples/private-party	"persistent"
+examples/calculator	"memory"
+battleship/ui/src/midnight/private-state.ts: persistentPrivateStateProvider = levelPrivateStateProvider on IndexedDB (browser-level), webcrypto,
+passphrase typed each session + canary record at address 00..00 to catch a wrong passphrase at unlock.
+battleship: contract compiled with compactc 0.37.0 here (5 circuits, exit 0); npm install --ignore-scripts -w battleship -w battleship/ui:
+compact exit 0
+added 690 packages in 14s
+exit 0
+The UI build itself ('npm run build' runs the repo's scripts/copy-zk.mjs) was NOT run: the session's permission check blocked running that repo script.
