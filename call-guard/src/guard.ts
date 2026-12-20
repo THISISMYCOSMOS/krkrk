@@ -312,6 +312,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   // Nothing removed on these paths: the entry, read or written under this lock, is still there (I31 'kept').
   const keep = (r: { outcome: Outcome; detail: string }): Settled => ({ outcome: r.outcome, detail: r.detail, journal: 'kept' });
   /**
+   * I34: this process's cross-process lock was taken over (it was frozen past holdStaleMs and another process holds the
+   * key now). It writes nothing more and removes nothing; the new holder may be working on the entry, so 'unknown'.
+   */
+  const LOST = 'the cross-process lock of this private state was taken over by another process';
+  const lostHold = (where: string): Settled => ({ outcome: 'busy', detail: `${LOST} ${where}: nothing written, nothing removed (I34); reconcile() later`, journal: 'unknown' });
+  /** I34 after a save: the entry is left to the process that holds the key now. 'kept' only if it reads back with this id (I31). */
+  async function leftToHolder(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
+    let back: JournalEntry | null = null; try { back = await journal.get(e.key); } catch { back = null; }
+    const left: JournalState = back !== null && back.id === e.id ? 'kept' : 'unknown'; checkCleanupClaim(left, back, e.id);
+    return { journal: left, note: `; ${LOST} after the save, so its journal entry is left to that process (I34)${left === 'kept' ? ': the entry is kept, the next reconcile() removes it' : ''}` };
+  }
+  /**
    * Read the stored private state's hash, only while this guard's account is current (I28: looked at before and after
    * the read). I26: a stored state outside the journalable range can't be compared by hash (a Map hashes as {}). It can't
    * be the journaled prev or next (both are in range), so it is marked "out-of-range:<path>": decide() gives 'conflict'
@@ -325,7 +337,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     catch (err) { if (!(err instanceof JournalValueError)) throw err; return { ok: true, hash: `out-of-range:${err.path}`, outOfRange: err }; }
   }
   /** Decide one entry and carry out the decision. ans: a chain answer already in hand (callTx's wait loop). */
-  async function settle(e: JournalEntry, ans?: Extract<Observation, { pre: false }>['chain']): Promise<Settled> {
+  async function settle(e: JournalEntry, held: () => boolean, ans?: Extract<Observation, { pre: false }>['chain']): Promise<Settled> {
     let o: Observation;
     let outOfRange: JournalValueError | undefined;
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
@@ -351,6 +363,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       shown = st.hash;
     }
     if (d.action === 'save') {
+      if (!held()) return lostHold('before saving its private state'); // I34
       const gate = await scopeHere('before saving its private state'); if (!gate.ok) return keep(gate);
       await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);
       // I28: the account must not have changed while writing (checked before the read-back, so a switch is not reported as I5, and after it)
@@ -360,14 +373,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       invariant(stateHash(back) === e.nextHash, 'I5', 'private state not saved, journal entry kept');
     }
     const found = !o.pre && o.chain.ok ? o.chain.answer.found : undefined;
+    // I34: nothing is removed once the lock is lost. Before any write: busy. After a save the outcome stands (the state is
+    // saved and read back) and the entry is left to the new holder (its reconcile finds it already saved).
+    const lost = d.action !== 'none' && !held();
+    if (lost && d.action !== 'save') return lostHold('before removing its journal entry');
     // I31: from here the outcome stands (saved and read back, or proven dropped); the journal remove only sets `journal`.
-    const rm = d.action !== 'none' ? await removeEntry(e) : { journal: 'kept' as const, note: '' };
+    const rm = d.action === 'none' ? { journal: 'kept' as const, note: '' } : lost ? await leftToHolder(e) : await removeEntry(e);
     return { outcome: d.outcome, detail: d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs: d.retryAfterMs, found,
       ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}) };
   }
 
   /** callTx after submit: ask the chain every pollMs until the tx shows up or waitMs passes (the SDK waits forever). */
-  async function waitLanding(e: JournalEntry) {
+  async function waitLanding(e: JournalEntry, held: () => boolean) {
     const end = performance.now() + waitMs;
     let last = await look(e);
     while (!(last.ok && last.answer.found) && performance.now() + pollMs < end) {
@@ -375,7 +392,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const next = await look(e);
       if (next.ok || !last.ok) last = next; // keep the latest explicit answer over a later failure
     }
-    return settle(e, last);
+    return settle(e, held, last);
   }
 
   /**
@@ -423,7 +440,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // Gone again (settled meanwhile) or provable debris the store did not clear yet: try again a few times. Never
       // removed here without an id: a file that reads as none may be another process's create() in progress (I9).
       if (!other) { if (attempt < 3) continue; throw new PendingCallError({ id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry, 'the journal slot of this private state is being written by another process (or holds an empty file younger than a minute)'); }
-      if (attempt === 0 && isPreSubmit(other) && !live.alive(other.owner, other.updatedAt)) { await journal.remove(key, other.id); continue; }
+      if (attempt === 0 && isPreSubmit(other) && !live.alive(other.owner, other.updatedAt)) {
+        if (!held()) throw new PendingCallError(other, `${LOST}; nothing removed, not sent (I34)`);
+        await journal.remove(key, other.id); continue;
+      }
       throw new PendingCallError(other, other.phase === 'reserved' || other.phase === 'built'
         ? 'another call on this private state is in progress (other tab, process or a concurrent call)'
         : 'an earlier call on this private state was submitted and is not settled yet; run reconcile()');
@@ -483,9 +503,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // already landed), so it stays pending until chain time passes TTL + margin.
       await registry?.release(entry.id).catch(() => {});
       if (err instanceof InvariantError) throw err; // change nothing more; reconcile() decides from the chain
-      if (isPreSubmit(entry) || (rejected && fastDrop)) { await journal.remove(key, entry.id).catch(() => {}); throw err; }
+      // (I34: a refused submitting entry is not removed once the lock is lost; the new holder's reconcile drops it after TTL.
+      // A never-sent reservation of this call is always freed.)
+      if (isPreSubmit(entry) || (rejected && fastDrop)) { if (isPreSubmit(entry) || held()) await journal.remove(key, entry.id).catch(() => {}); throw err; }
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
-      const r = await settleOrKeep(entry, () => settle(entry));
+      const r = await settleOrKeep(entry, () => settle(entry, held));
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r) });
       if (r.outcome === 'stored') return { ...r.found!, journal: r.journal, cleanup };
       throw new CallNotStoredError(entry, r.outcome, rejected ? `${r.detail} (the node refused it: ${why(err)})` : r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash });
@@ -493,7 +515,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
     // 4. Wait for the block, bounded (the SDK waits forever). Then settle exactly as reconcile would.
     try {
-      const r = await settleOrKeep(entry, () => waitLanding(entry));
+      const r = await settleOrKeep(entry, () => waitLanding(entry, held));
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: r.detail, ms: performance.now() - t0, windowMs: tSubmit ? performance.now() - tSubmit : undefined, journal: r.journal, ...shownHash(r) });
       if (r.outcome === 'stored') return { ...r.found!, journal: r.journal, cleanup };
       throw new CallNotStoredError(entry, r.outcome, r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash });
@@ -530,7 +552,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       let got: Settled | null | typeof BUSY;
       // I33: the read again under the lock is not caught here: only "none" or another id skips the entry. A failed read
       // is this entry's result (offline, or unreadable), kept, and the other entries go on.
-      try { got = await withLock(e.key, async () => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur) : null; }); }
+      try { got = await withLock(e.key, async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null; }); }
       catch (err) {
         if (err instanceof InvariantError) broken ??= err;
         got = err instanceof JournalUnreadableError
@@ -560,11 +582,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const name = typeof action === 'string' ? `'${action}'` : '{ set }';
     if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id${action === 'drop' ? '' : ', storedHash'} } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);
     if (action !== 'drop' && (typeof seen.storedHash !== 'string' || !seen.storedHash)) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen.storedHash (the stored state the decision was made on, from the same result) (I32); nothing is changed`);
-    const r = await withLock(key, () => resolveLocked(key, action, seen));
+    const r = await withLock(key, (held) => resolveLocked(key, action, seen, held));
     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
     return r;
   }
-  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen): Promise<ResolveRecord> {
+  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, held: () => boolean): Promise<ResolveRecord> {
     const e = await journal.get(key);
     if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen, { id: e?.id }, e ? `the journal entry of this private state is another call now (${String(e.id).slice(0, 8)}, shown: ${seen.id.slice(0, 8)})` : 'the journal entry that was shown is gone');
     if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; resolve() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
@@ -589,6 +611,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // hash, which would report a false I5 after a successful store (Fable F2 recommendation 1). For an rc2+ entry the
       // two are equal (the journaled candidate is in the I26 range).
       const want = stateHash(value);
+      if (!held()) throw new Error(`call-guard: ${LOST}; resolve() wrote nothing (I34). Nothing is changed: run reconcile() and decide again`);
       const gate = await scopeHere('before resolve() writes its private state');
       if (!gate.ok) throw new Error(`call-guard: ${gate.detail}. Nothing is changed`);
       await ps(e.contractAddress).set(e.privateStateId, value);
@@ -598,8 +621,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I5 for resolve: the store must hold what was written before the entry goes.
       invariant(stateHash(back) === want, 'I5', 'resolve: private state not saved, journal entry kept');
     }
+    // I34: drop removes nothing once the lock is lost; after a write the decision stands and the entry is left to the new holder.
+    const lost = !held();
+    if (lost && action === 'drop') throw new Error(`call-guard: ${LOST}; resolve('drop') removed nothing (I34). Nothing is changed: run reconcile() and decide again`);
     // I31: the decision is carried out; a failed remove only sets `journal` (the next reconcile() finds it already saved).
-    const rm = await removeEntry(e);
+    const rm = lost ? await leftToHolder(e) : await removeEntry(e);
     const rec: ResolveRecord = { key, action: typeof action === 'string' ? action : 'set', entry: entryInfo(e), journal: rm.journal };
     emit({ kind: 'resolved', ...rec, ...(rm.note ? { detail: rm.note.slice(2) } : {}) });
     return rec;
@@ -617,12 +643,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function discard(key: string, opts?: DiscardOptions): Promise<DiscardRecord | null> {
     if (opts?.force && !(typeof opts.reason === 'string' && opts.reason.trim())) throw new Error('call-guard: discard(key, { force: true }) needs a reason (it is put in the resolved event)');
-    const r = await withLock(key, () => discardLocked(key, opts));
+    const r = await withLock(key, (held) => discardLocked(key, opts, held));
     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
     return r;
   }
-  async function discardLocked(key: string, opts?: DiscardOptions): Promise<DiscardRecord | null> {
+  async function discardLocked(key: string, opts: DiscardOptions | undefined, held: () => boolean): Promise<DiscardRecord | null> {
     const done = (rec: DiscardRecord) => { emit({ kind: 'resolved', ...rec }); return rec; };
+    // I34: nothing is removed once the cross-process lock is lost
+    const stillHeld = () => { if (!held()) throw new Error(`call-guard: ${LOST}; discard() removed nothing (I34). Nothing is changed`); };
     const seenId = opts?.id;
     let e: JournalEntry | null;
     try { e = await journal.get(key); }
@@ -630,6 +658,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!(err instanceof JournalUnreadableError)) throw err;
       // I32: discard(key) without id is the way out for an unreadable entry; with an id, what was shown was a readable entry
       if (seenId !== undefined) throw new StaleDecisionError(key, { id: seenId }, {}, 'the journal entry that was shown (readable) cannot be read now');
+      stillHeld();
       await journal.remove(key);
       return done({ key, action: 'discard', detail: `unreadable: ${why(err)}${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
@@ -644,6 +673,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const here = await chain.genesis();
     if (e.network && e.network !== here) {
       checkSeen(e, undefined, { id: seenId }, 'discard');
+      stillHeld();
       await journal.remove(key, e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network (genesis ${e.network.slice(0, 12)}…)${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
@@ -660,6 +690,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (s === 'SucceedEntirely' || s === 'FailFallible') throw new Error(`call-guard: the chain shows this tx landed (${s}); use resolve(), not discard()`);
     }
     checkSeen(e, undefined, { id: seenId }, 'discard');
+    stillHeld();
     await journal.remove(key, e.id);
     return done({ key, action: 'force-discard', entry: entryInfo(e), detail: `${stuck}; reason: ${opts.reason!.trim()}` });
   }

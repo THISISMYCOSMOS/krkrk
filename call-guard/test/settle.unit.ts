@@ -292,6 +292,76 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   console.log('ok I32 callTx conflict: CallNotStoredError carries storedHash; resolve(store) with it stores, with another hash is refused');
 }
 
+// I34: a process whose cross-process lock was taken over (frozen past holdStaleMs; the journal's release.lost() turns
+// true) writes nothing more and removes nothing: busy (reconcile), CallNotStoredError('busy') (callTx), an error
+// (resolve / discard). After a save the outcome stands and the entry is left to the new holder.
+{
+  const jh = new MemoryJournalStore(); const st = new Map<string, unknown>(); let sets = 0; let removes = 0; let lostAt: string | null = null; let lostNow = false;
+  const flip = (at: string) => { if (lostAt === at) lostNow = true; };
+  (jh as any).hold = async () => { lostNow = false; const rel: any = async () => {}; rel.lost = () => lostNow; return rel; };
+  const orm = jh.remove.bind(jh); jh.remove = async (...a: any[]) => { removes++; return (orm as any)(...a); };
+  const status: Record<string, string> = {};
+  const ch = { genesis: async () => 'g', observe: async (ids: string[]) => { flip('observe'); const id = ids.find((i) => status[i]);
+    return { time: new Date(t('12:00')), network: 'g', found: id ? { txId: id, status: status[id], blockHeight: 4 } : null }; } };
+  const ph = { privateStateProvider: { forContract: () => ({ get: async (k: string) => { flip('get'); return st.get(k) ?? null; }, set: async (k: string, x: unknown) => { sets++; st.set(k, x); flip('set'); } }) } };
+  const evs: any[] = [];
+  const gh = createCallGuard(ph, { journal: jh, chain: ch as any, sdk: {} as any, onEvent: (e) => evs.push(e) });
+  const put = async (id: string, stored: unknown, tx: string, s0: string, over: any = {}) => { st.set(id, stored); status[tx] = s0;
+    await jh.put({ key: keyOf('ch', id), id, contractAddress: 'ch', privateStateId: id, circuitId: 'x', phase: 'submitted', owner: DEAD, prevHash: stateHash(v1), nextHash: stateHash(v2), nextPrivateState: v2,
+      txIds: [tx], ttl: t('13:00'), network: 'g', createdAt: t('10:00'), updatedAt: t('10:00'), ...over } as any); return keyOf('ch', id); };
+  // save path (landed, stored = prev), delete paths (already saved; dropped past TTL): the lock is lost once the chain answered
+  const kSave = await put('save', v1, 'aa01', 'SucceedEntirely'); const kSaved = await put('saved', v2, 'aa02', 'SucceedEntirely');
+  const kDrop = await put('drop', v1, 'aa03', 'FailEntirely', { ttl: t('09:00') });
+  lostAt = 'observe';
+  const r1 = await gh.reconcile();
+  assert.deepEqual(r1.map((x) => [x.entry?.id, x.outcome, x.journal]), [['save', 'busy', 'unknown'], ['saved', 'busy', 'unknown'], ['drop', 'busy', 'unknown']]);
+  assert.ok(r1.every((x) => /taken over by another process.*nothing written, nothing removed \(I34\)/.test(x.detail)));
+  assert.deepEqual([sets, removes, (await jh.list()).entries.length], [0, 0, 3]); assert.deepEqual(st.get('save'), v1);
+  lostAt = null;
+  const r2 = await gh.reconcile(); assert.deepEqual(r2.map((x) => x.outcome), ['stored', 'stored', 'dropped']); assert.deepEqual([sets, (await jh.list()).entries.length], [1, 0]);
+  console.log('ok I34 lock lost after the decision: save / already-saved / dropped -> busy, 0 writes, 0 removes, entries kept (journal unknown); with the lock: stored once, dropped');
+  // the lock is lost while writing: the state is saved (the outcome stands), the entry is left to the new holder
+  const kMid = await put('mid', v1, 'aa04', 'SucceedEntirely'); lostAt = 'set'; const n0 = removes;
+  const r3 = await gh.reconcile(); assert.equal(r3[0].outcome, 'stored'); assert.equal(r3[0].journal, 'kept'); assert.match(r3[0].detail, /after the save.*left to that process \(I34\)/);
+  assert.equal(removes, n0); assert.deepEqual(st.get('mid'), v2); assert.equal((await jh.get(kMid))?.id, 'mid');
+  lostAt = null; const s1 = sets; assert.equal((await gh.reconcile())[0].outcome, 'stored'); assert.equal(sets, s1); assert.equal(await jh.get(kMid), null);
+  console.log('ok I34 lock lost during the write: stored (saved and read back), journal kept, not removed; the next reconcile finds it already saved and removes it (no second write)');
+  // resolve / discard: refused with nothing changed when the lock is lost before the write / the remove
+  const kRes = await put('res', { v: 9n }, 'aa05', 'FailFallible'); const shown = (await gh.reconcile()).find((x) => x.key === kRes)!;
+  const seenRes = { id: 'res', storedHash: shown.storedHash! };
+  for (const [what, at, f] of [['store', 'get', () => gh.resolve(kRes, 'store', seenRes)], ['set', 'get', () => gh.resolve(kRes, { set: { v: 3n } }, seenRes)], ['drop', 'observe', () => gh.resolve(kRes, 'drop', { id: 'res' })]] as const) {
+    lostAt = at; const [s0, r0, e0] = [sets, removes, evs.length];
+    await assert.rejects(f(), /taken over by another process.*\(I34\)\. Nothing is changed/, what);
+    assert.deepEqual([sets - s0, removes - r0, evs.length - e0], [0, 0, 0], what); assert.equal((await jh.get(kRes))?.id, 'res'); assert.deepEqual(st.get('res'), { v: 9n });
+  }
+  lostAt = 'set'; const recR = await gh.resolve(kRes, 'store', seenRes); assert.equal(recR.journal, 'kept'); assert.deepEqual(st.get('res'), v2); assert.equal((await jh.get(kRes))?.id, 'res');
+  // the entry left behind is a FailFallible one: reconcile shows it again (undecidable, now over the written state); the
+  // person's 'drop' on that removes it, the state stays as resolved
+  lostAt = null; const again = (await gh.reconcile())[0]; assert.equal(again.outcome, 'undecidable'); assert.equal(again.storedHash, stateHash(v2));
+  await gh.resolve(kRes, 'drop', { id: 'res' }); assert.equal(await jh.get(kRes), null); assert.deepEqual(st.get('res'), v2);
+  const kDis = await put('dis', v1, 'aa06', 'SucceedEntirely', { network: 'g-old' }); lostAt = 'observe'; lostNow = false;
+  (jh as any).hold = async () => { const rel: any = async () => {}; rel.lost = () => true; return rel; }; // lost from the start
+  const r0 = removes; await assert.rejects(gh.discard(kDis, { id: 'dis' }), /taken over by another process; discard\(\) removed nothing \(I34\)/); assert.equal(removes, r0); assert.ok(await jh.get(kDis));
+  jh.m.set(keyOf('ch', 'bad'), 'not json'); await assert.rejects(gh.discard(keyOf('ch', 'bad')), /\(I34\)/); assert.ok(jh.m.has(keyOf('ch', 'bad')));
+  console.log("ok I34 resolve (store / set / drop) and discard with the lock lost: refused, 0 writes, 0 removes, 0 events; lost during resolve's write: the decision stands, entry left (kept) for the next reconcile");
+}
+// I34 on callTx: the lock is lost after the call landed -> CallNotStoredError('busy'), nothing written, entry kept for reconcile()
+{
+  const jc = new MemoryJournalStore(); let v: any = { n: 1 }; let writes = 0; const landedAt = new Set<string>(); let lost = false; let lose = true;
+  (jc as any).hold = async () => { lost = false; const rel: any = async () => {}; rel.lost = () => lost; return rel; };
+  const store = { get: async () => v, set: async (_k: string, x: any) => { writes++; v = x; } };
+  const ch = { genesis: async () => 'g', observe: async (ids: string[]) => { if (lose && landedAt.size) lost = true; return { time: new Date(), network: 'g', found: ids.some((i) => landedAt.has(i)) ? { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 1 } : null }; } };
+  const prov: any = { privateStateProvider: store, midnightProvider: { submitTx: async (tx: any) => { landedAt.add(tx.id); return tx.id; } } };
+  const sdk: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: 2 }, unprovenTx: { id: 'dd0001', ttl: Date.now() + 600_000 } } }),
+    submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }) };
+  const gc = createCallGuard(prov, { journal: jc, chain: ch as any, sdk, waitMs: 30, pollMs: 5 });
+  const err: any = await gc.callTx({ contractAddress: 'cc', privateStateId: 'p', circuitId: 'x' }).catch((e) => e);
+  assert.ok(err instanceof CallNotStoredError, String(err)); assert.equal(err.outcome, 'busy'); assert.equal(err.journal, 'unknown'); assert.match(err.detail, /I34/);
+  assert.equal(writes, 0); assert.deepEqual(v, { n: 1 }); assert.equal((await jc.list()).entries.length, 1);
+  lose = false; const r = await gc.reconcile(); assert.equal(r[0].outcome, 'stored'); assert.deepEqual(v, { n: 2 }); assert.equal(writes, 1); assert.equal((await jc.list()).entries.length, 0);
+  console.log("ok I34 callTx: lock lost after landing -> CallNotStoredError('busy'), journal unknown, 0 writes, entry kept; reconcile stores it once");
+}
+
 // HELD (I18) is process-global: two copies of the package in one process share the in-process lock.
 {
   const a = await import('../src/lock/owner.ts?copy=a'); const b = await import('../src/lock/owner.ts?copy=b');

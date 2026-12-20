@@ -69,7 +69,9 @@ const MUTATIONS: Mutation[] = [
       from: "    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n    if (d.action !== 'none') await journal.remove(e.key, e.id);\n",
       to: "    if (d.action !== 'none') await journal.remove(e.key, e.id);\n    if (d.action === 'save') {\n      await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);\n      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');\n    }\n" }],
     // 0.1.1 (I28 and later checks around the write): the journal entry is removed first thing in the save branch
-    alt: [[{ file: G, from: "    if (d.action === 'save') {\n      const gate = await scopeHere('before saving its private state');", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      const gate = await scopeHere('before saving its private state');" }]] },
+    alt: [[{ file: G, from: "    if (d.action === 'save') {\n      const gate = await scopeHere('before saving its private state');", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      const gate = await scopeHere('before saving its private state');" }],
+      // 0.1.1 (I34): the save branch starts with the held() check
+      [{ file: G, from: "    if (d.action === 'save') {\n      if (!held()) return lostHold('before saving its private state'); // I34\n", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      if (!held()) return lostHold('before saving its private state'); // I34\n" }]] },
   { id: 'M8', name: 'submitting 쓰기 빼기 (메모리만 바꾸고 노드로 보냄)', inv: 'I3', patches: [
     { file: G,
       from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n",
@@ -132,7 +134,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X16', name: "resolve('store')가 일지의 nextHash와 비교 (rc1 항목에서 저장 뒤 거짓 I5)", inv: 'I5', patches: [
     { file: G, from: '      const want = stateHash(value);\n', to: "      const want = action === 'store' ? e.nextHash ?? stateHash(value) : stateHash(value);\n" }] },
   { id: 'X17', name: '빼앗긴 hold를 제출 직전에 보지 않음 (다른 프로세스가 잡은 뒤에도 보냄)', inv: 'I18', patches: [
-    { file: G, from: "        if (!held()) throw new PendingCallError(", to: "        if (false) throw new PendingCallError(" }] },
+    { file: G, from: "        if (!held()) throw new PendingCallError(entry, ", to: "        if (false) throw new PendingCallError(entry, " }] },
   // rc4 (Fable triage A11): account scope.
   { id: 'X18', name: '계정 범위 검사 빼기 (다른 계정 항목도 판정해 이 계정 저장소에 저장·삭제)', inv: 'I27', patches: [
     { file: D, from: "    if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');\n    if (otherScope(e, o.scope)) return foreignScope(e, o);\n", to: "    if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');\n" },
@@ -168,14 +170,16 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
     { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
     { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
-    { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    await journal.remove(key, e.id);\n", to: '    await journal.remove(key, e.id);\n' }],
+    { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }],
     note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
   { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
     { file: G, from: '      if (now !== seen.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
     { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' }],
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
-    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur) : null;' }] },
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+  { id: 'X31', name: 'ps.set 직전 held() 빼기 (잠금을 잃은 프로세스가 옛 후보를 씀)', inv: 'I34', patches: [
+    { file: G, from: "      if (!held()) return lostHold('before saving its private state'); // I34\n", to: '' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

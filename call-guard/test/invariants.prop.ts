@@ -7,7 +7,9 @@
 //     lags, goes down, catches up (lookups answered from an older snapshot than block fields), changes network; a wallet
 //     that retries (1010 after the tx landed); fastDrop on in 1 of 4 scenarios (without replays/retries, its premise); calls cut at random points (crash = the call hangs forever and its process dies,
 //     or an injected throw); random reconcile / resolve / discard / restart / network reset; damaged entries (no tx ids,
-//     no TTL, broken TTL, no hex id) and discard(key, { force: true }); at the end every entry left must have a way out (I21). After every step the
+//     no TTL, broken TTL, no hex id) and discard(key, { force: true }); a person's resolve / discard on what an earlier result
+//     showed (I32); the cross-process lock taken over in the middle of an operation (I34); clean-up failures (I30 I31 I33);
+//     at the end every entry left must have a way out (I21). After every step the
 //     journal, the private states and the events are checked against a reference model of what the chain did.
 // Set FC_SEED / FC_RUNS to replay or widen a run.
 import assert from 'node:assert/strict';
@@ -439,16 +441,21 @@ if (!modelOnly) {
 
 // ───────────────────────── C. random scenarios ─────────────────────────
 type Fate = 'land' | 'never' | 'fail' | 'partial' | 'failThenLand'; // failThenLand: FailEntirely, then the same bytes land SucceedEntirely (no replay protection)
-type Cut = { kind: 'crash' | 'fail'; point: string; nth: number } | null;
+type Cut = { kind: 'crash' | 'fail' | 'lose'; point: string; nth: number } | null;
 const CRASH_POINTS = ['build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
   'put:submitted:before', 'put:submitted:after', 'observe', 'psget', 'set:before', 'set:after', 'remove:before', 'remove:after', 'create:after'];
 // remove:after: the entry is gone, then remove throws (a failed directory sync); release: the cross-process hold's release
 // throws (I30); get: one journal read throws (I33: the read again under the lock, the read-back after a failed remove, ...).
 const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop',
   'remove:after', 'release', 'get'];
+// I34: at one of these points another process takes the cross-process lock over (this one was frozen past holdStaleMs):
+// from then on this process must write nothing and remove nothing (set:before: inside the write, the documented ms window)
+const LOSE_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'get', 'scopeNow'];
+const loseA = fc.record({ kind: fc.constant('lose' as const), point: fc.constantFrom(...LOSE_POINTS), nth: fc.integer({ min: 1, max: 2 }) });
 const cutA: fc.Arbitrary<Cut> = fc.option(fc.oneof(
-  fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
-  fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }) },
+  { weight: 1, arbitrary: loseA },
 ), { nil: null, freq: 4 }); // a cut in about 1 of 4 operations
 // I28: the wallet switches account DURING an operation, at one of these points (observe: while the chain is asked;
 // psget: inside a private-state read; set:before: inside a write, after the guard's check, before the value lands;
@@ -477,7 +484,7 @@ const stepA = fc.oneof(
   { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null })) }) },
   // I32: the person decides on what a reconcile() result or CallNotStoredError showed EARLIER (other steps ran since:
   // 'shown'), or on what is current right now ('fresh')
-  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh') }) },
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh'), cut: fc.option(loseA, { nil: null, freq: 4 }) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
@@ -524,6 +531,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1)
     inResolve: false, cut: null as Cut, cutCount: 0, hung: null as null | (() => void),
     sw: null as Sw, swCount: 0, swAt: null as string | null, unchecked: false, // I28 switches during an operation
+    lost: new Set<string>(), // I34: journal keys whose cross-process lock was taken over during the running operation
     shown: new Map<string, Seen>(), // I32: per journal key, what the last reconcile() result / CallNotStoredError showed a person
     violations: [] as string[], log: [] as string[],
   };
@@ -547,6 +555,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     }
     const c = W.cut;
     if (!c || c.point !== point || ++W.cutCount !== c.nth) return false;
+    if (c.kind === 'lose') { for (const [k, h] of holds) if (liveRuns.has(h.run)) { holds.set(k, { run: 'taken-over' }); W.lost.add(k); } count(`lose:${point}`); return false; }
     if (c.kind === 'fail') { if (point === 'set:noop') return true; throw new Error(`injected failure at ${point}`); }
     W.log.push(`crash at ${point}`); count('crash'); W.hung?.(); return new Promise<never>(() => {});
   }
@@ -564,6 +573,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     get: async (k) => { if (W.failGet.has(k)) throw new Error('EIO: injected read failure'); await hook('get'); return inner.get(k); },
     list: () => inner.list(),
     async remove(key, id) {
+      // I34: nothing is removed once the lock is lost (a never-sent call's own reservation excepted: callTx frees its slot)
+      if (W.lost.has(key)) { const cur = await rawGet(key); if (cur && !(RANK[cur.phase] < 2 && liveRuns.has(cur.owner?.run))) bad(`I34 journal remove of a ${cur.phase} entry after the cross-process lock was lost`); }
       await hook('remove:before');
       if (id === undefined && (await rawGet(key))) bad('I9 remove without id while an entry exists');
       await inner.remove(key, id); await hook('remove:after');
@@ -578,7 +589,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     async hold(key) {
       const h = holds.get(key);
       if (h && h.run !== run && liveRuns.has(h.run)) return null;
-      const rec = { run }; holds.set(key, rec);
+      const rec = { run }; holds.set(key, rec); W.lost.delete(key); // a new hold: not lost (I34 is about the token that was taken over)
       const release: any = async () => { if (holds.get(key) === rec) holds.delete(key); await hook('release'); };
       release.lost = () => holds.get(key) !== rec;
       return release;
@@ -593,6 +604,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       acct,
       get: async (k: string) => { await hook('psget'); return store().get(k) ?? null; },
       set: async (k: string, x: any) => {
+        if ([keyOf('c', k), keyOf('c', k, 'A'), keyOf('c', k, 'B')].some((j) => W.lost.has(j))) bad('I34 private state written after the cross-process lock was lost');
         await hook('set:before');
         if (await hook('set:noop')) return;
         const a = acct(), st = store();
@@ -600,7 +612,9 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         // wallet). The value lands in the other account's store; the guard must then throw InvariantError('I28') and keep
         // the entry (checked: unexpected(), and I1 "landed but neither stored nor journaled" for the call's own account).
         const gap = W.unchecked; W.unchecked = false;
-        if (gap) count('I28 gap: written into the other account');
+        // The other account's stored state is overwritten: its earlier history (txs whose entries are gone) is lost with it.
+        // That is the documented gap's damage, not a guard decision: the model stops holding I1 for that history.
+        if (gap) { count('I28 gap: written into the other account'); for (const t of ancestry(st.get(k)?.tag ?? '')) W.human.add(t); }
         else if (!W.inResolve) {
           const cur = st.get(k);
           if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
@@ -706,10 +720,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
 
   /** Run one guard operation; a crash point makes it hang forever, which kills its process. */
   async function op<T>(f: () => Promise<T>, cut: Cut = null, sw: Sw = null): Promise<{ v?: T; e?: any; crashed?: true }> {
-    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false;
+    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false; W.lost.clear();
     let hung!: () => void; const crashed = new Promise<{ crashed: true }>((r) => { hung = () => r({ crashed: true }); }); W.hung = hung;
     const r = await Promise.race([f().then((x) => ({ v: x }), (e) => ({ e })), crashed]);
-    W.cut = null; W.hung = null; W.sw = null;
+    W.cut = null; W.hung = null; W.sw = null; W.lost.clear();
     if ('crashed' in r || W.swAt) kill(); // after an account switch the app makes providers and a guard for the new account
     return r;
   }
@@ -786,7 +800,9 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       checkResults([r.e]);
       const cur = await rawGet(r.e.entry.key);
       const kept = !['dropped', 'stored'].includes(r.e.outcome);
-      if (kept && r.e.journal !== 'kept') bad(`I31 ${r.e.outcome} (nothing removed) reported journal ${r.e.journal}`);
+      // (I34 busy: the lock was taken over, the new holder may be at the entry: 'unknown')
+      if (kept && r.e.journal !== 'kept' && !(r.e.outcome === 'busy' && r.e.journal === 'unknown')) bad(`I31 ${r.e.outcome} (nothing removed) reported journal ${r.e.journal}`);
+      if (r.e.outcome === 'busy') count('callTx:busy (I34)');
       if (r.e.journal === 'kept' && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19/I31 callTx reported ${r.e.outcome}/${r.e.entry.phase}, journal kept, but the journal holds ${cur?.phase ?? 'nothing'}`);
       if (r.e.journal === 'removed' && cur?.id === r.e.entry.id) bad(`I31 callTx reported journal removed but the entry is there`);
       if (r.e.cleanup?.length) count('callTx:CallNotStoredError+cleanup');
@@ -853,7 +869,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const sn = await seenFor(key, s.ps, s.seen ?? 'fresh'); const hNow = stateHash(cur);
       const matches = !!e && e.id === sn.id && (s.action === 'drop' || sn.storedHash === hNow);
       W.inResolve = true;
-      const r = await op(() => P.guard.resolve(key, action, sn));
+      const r = await op(() => P.guard.resolve(key, action, sn), s.cut ?? null);
       W.inResolve = false;
       if (!r.e && !landedNow) bad(`I11 resolve accepted while the chain shows no landing (${tx?.fate}, visible ${tx && visible(tx)})`);
       // I32: accepted only on the entry and (store / set) the stored state the person saw
@@ -1031,5 +1047,5 @@ const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), scenario),
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
-console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) scenarios first; resolve / discard on what an earlier result showed), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) scenarios first; resolve / discard on what an earlier result showed (I32); the cross-process lock taken over mid-operation (I34)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
