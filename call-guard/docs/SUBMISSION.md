@@ -45,7 +45,7 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 6. 가상 사용자 시험은 대용 검증이고 사람 시험이 아니에요. 한계 15개 전부는 README "한계" 절에 있어요(위 1–3·6과 겹침).
 
 ### 완료 기준
-**27개 중 27개 통과**(0.1.0, 열린 것 0개): [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md), 기준 정의 [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
+1판(사용자 승인 전 초안) 기준의 과거 보고: **27개 중 27개 통과**(0.1.0, 열린 것 0개). 2판 기준은 [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md)이고 아직 판정 전이에요: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md), 기준 정의 [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
 
 ### 링크
 - 저장소: https://github.com/thisismycosmos/krkrk/tree/claude/project-thread-m2hx9r/call-guard
@@ -95,7 +95,7 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 6. Virtual-user trials are agent stand-ins, not human tests. All 15 limits (overlapping 1–3 and 6 above) are in the Korean README "한계" section; README.en.md has a 12-item summary.
 
 ### Completion criteria
-**27 of 27 pass** (0.1.0, 0 open): [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md); definitions in [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
+Past report against the first-edition criteria (a draft not yet approved by the user): **27 of 27 pass** (0.1.0, 0 open). The second-edition criteria are in [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md) and have not been judged yet: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md); definitions in [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
 
 ### Links
 - Repository: https://github.com/thisismycosmos/krkrk/tree/claude/project-thread-m2hx9r/call-guard
@@ -113,7 +113,7 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 | 15 "직접 일지 대비 차이" | 위와 같음. 차이는 1칸(노드에 안 간 거래) | 같음 |
 | 18-4 "직접 일지와의 칸별 비교" | 위 3군 숫자 | 같음 |
 | 19 기술적: 바꾸는 코드 줄 수 | +15/−3(`package.json` +1) | `test/logs/adopt-diff-F.txt` |
-| 19 사용자: 끊긴 뒤 다음 호출 성공률 | 일반 SDK 0/12, call-guard 13/13. 0.1.0-rc1 재시험: 끊긴 13회 모두 맞게 정리(stored 11, dropped 2), 15/15 일치 | `preview-RESULT.md`, `v010/RESULT.md` |
+| 19 사용자: 끊긴 뒤 체인 사용 횟수와 기기 상태가 맞는 회차 | 일반 SDK 0/12, call-guard 13/13(다음 호출을 실제로 부른 수치가 아니에요. 이 계약은 둘이 어긋나면 다음 호출이 막혀요. 실제 후속 호출 근거는 devnet 투표 E2E의 공개 단계예요: `test/logs/devnet-F5.txt`). 0.1.0-rc1 재시험: 끊긴 13회 모두 맞게 정리(stored 11, dropped 2), 15/15 일치 | `preview-RESULT.md`, `v010/RESULT.md` |
 | 19 비교: 칸별 틀린 판정 | call-guard 0(재현한 칸 전부) | `3arm-RESULT.md`, README 비교 표 |
 | 칸별 숫자 [대기 거래 성급한 실패] | A·B 0/4, C 0/2, call-guard 0/2 | README 비교 V표 |
 | [두 탭] | 두 프로세스로 잼: A 무효, B 0/1, C 안 돌림, call-guard 0/2 | 같음 |

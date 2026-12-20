@@ -29,7 +29,7 @@
 | `txIds` | `string[]?` | submitting | 완성된 거래의 식별자 전부. 노드에 넘기기 **직전에** 적어요. 16진수만 적고 앞의 `0x`는 떼요(I21). submitted 단계에서 노드가 돌려준 번호가 16진수이고 처음 보는 것이면 맨 앞에 더해요. |
 | `ttl` | `string?` | submitting | 거래 TTL(ISO 시각). 거래 안 intent들의 TTL 중 가장 이른 값이에요. **체인 시간**이 이 값 + 여유(`ttlMarginMs`, 기본 120초)를 넘어야 "못 찾음"을 "안 들어감"으로 봐요. TTL 없는 거래는 보내지 않아요. |
 | `network` | `string?` | reserved | 호출한 망의 제네시스 해시(`chain.genesis()`). 지금 망과 다르면 `foreign`으로 두고 지우지 않아요. |
-| `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 rc3 항목과 같아요(키도 같음). 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
+| `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터(구현 예정) `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
