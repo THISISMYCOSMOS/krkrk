@@ -71,7 +71,8 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | 시험 | 끝 기준 |
 |---|---|
 | `node test/flow.table.ts` | F3: 표 줄 전부를 실제 입력이 지나감, README = 코드 |
+| `node test/flow.run.ts` | 드라이버 규칙: callTx로만 보냄, 기다림은 안 보냄, 사람 판정 뒤 resume은 안 보냄, 예산, 키당 의도 하나 |
 | `node test/flow.grid.ts` | F1: 끊는 지점 9개 × 10회, 체인 반영 = 기기 반영, 이중 반영 0. F2: 같은 격자에 단순 백오프 재시도(B군)와 공식 오류의 상태를 바로 저장하고 다시 보내기(C군) |
 | `npm test` + `src/` diff | F4 |
 
-격자는 lab의 가짜 체인·가짜 SDK·providers 프록시(`lab/engine/`, 9개 지점)를 빌려 써요. 방법은 `block`(같은 프로세스, 끊긴 뒤 기기를 다시 엶)뿐이에요. 자식 프로세스 kill·Chromium 탭은 lab C13 어댑터 몫이에요.
+격자에는 9개 지점 밖 줄 셋(baseline, `fail-entirely-final`, `fail-entirely-replay`: 같은 바이트가 TTL 전에 다시 착지한다는 모델 가정)과 격자 자체 확인 M1(I35 거짓말, 그래도 guard.callTx로 감)·M2(거짓말 + guard 우회)를 더 돌려요. 격자는 lab의 가짜 체인·가짜 SDK·providers 프록시(`lab/engine/`, 9개 지점)를 빌려 써요. 방법은 `block`(같은 프로세스, 끊긴 뒤 기기를 다시 엶)뿐이에요. 자식 프로세스 kill·Chromium 탭은 lab C13 어댑터 몫이에요.

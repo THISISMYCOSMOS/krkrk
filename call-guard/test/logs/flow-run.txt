@@ -1,0 +1,16 @@
+# node test/flow.run.ts (v22.23.5)
+ok  not sent twice, then stored: 3 sends, all through callTx
+ok  retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept)
+ok  pending: never sends again; waits, reconciles, stored -> done
+ok  wait budget: offline x4 -> status wait after 3 waits, one send
+ok  dropped from reconcile -> send again through callTx
+ok  conflict -> human, intent marked; resume() does not send even when no entry is left
+ok  retry(key) after a person: may send, only under I35 (no entry + state unchanged)
+ok  resume after restart: entry stored by reconcile -> done, 0 sends
+ok  resume after restart: no entry, state moved -> done (killed between store and intent delete), 0 sends
+ok  one intent per key: a second call() while one is open -> open, nothing sent
+ok  concurrent call() on one key: serialized (never two drives of one key at once)
+ok  state outside I26 at start: human, nothing sent
+ok  key: lower-cased address, scope mixed in (same as guard)
+
+flow.run: 13 cases
