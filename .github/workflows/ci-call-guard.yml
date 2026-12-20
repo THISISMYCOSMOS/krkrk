@@ -1,0 +1,128 @@
+name: ci-call-guard
+
+on:
+  push:
+    paths:
+      - 'call-guard/**'
+      - '.github/workflows/ci-call-guard.yml'
+  pull_request:
+    paths:
+      - 'call-guard/**'
+      - '.github/workflows/ci-call-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-call-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: call-guard
+
+env:
+  NODE_VERSION: '22.x' # package.json engines: >=22.18
+  PLAYWRIGHT_VERSION: '1.63.0'
+
+jobs:
+  test:
+    name: npm test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a<22||(a===22&&b<18)) { console.error('need node >=22.18, got '+process.version); process.exit(1) } console.log('node', process.version)"
+      - run: npm ci
+      - name: Resolved midnight-js 6.x
+        run: npm ls --depth=0 @midnightntwrk/midnight-js-contracts @midnightntwrk/midnight-js-types @midnight-ntwrk/compact-runtime
+      - run: npm test
+
+  mutants:
+    name: mutants (12 named + extra probes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: node test/mutants.ts --ref HEAD --log "$RUNNER_TEMP/mutants.txt"
+      - name: Require 12/12
+        run: grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-log
+          path: ${{ runner.temp }}/mutants.txt
+          if-no-files-found: ignore
+
+  twoproc:
+    name: two processes (3 cases x 50 rounds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: node test/twoproc/twoproc.ts
+        env:
+          LOG: ${{ runner.temp }}/twoproc.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: twoproc-log
+          path: ${{ runner.temp }}/twoproc.txt
+          if-no-files-found: ignore
+
+  browser:
+    name: Chromium (8 trials + plaintext)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - name: Install Playwright + Chromium (outside the package)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT_PATH=$RUNNER_TEMP/pw/node_modules/playwright/index.js" >> "$GITHUB_ENV"
+      - run: node test/browser/run.ts
+      - run: node test/browser/plaintext.ts
+
+  pack:
+    name: pack + install smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: node test/pack/smoke.mjs
