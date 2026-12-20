@@ -69,7 +69,7 @@ const timed = async <T>(f: () => Promise<T>) => { const t = performance.now(); c
     catch (e) { return e instanceof PendingCallError ? 'busy' : e instanceof CallNotStoredError ? 'notstored:' + e.outcome : 'error:' + short(e); } },
   reconcile: async () => (await guard.reconcile()).map((r) => `${r.outcome} (${r.detail.slice(0, 110)})`).join(' | ') || '[] (nothing journaled)',
   pending: async () => (await guard.pending()).entries.map((e) => e.phase).join(',') || '-',
-  resolve: async (action: 'store' | 'drop') => { const [e] = (await guard.pending()).entries; if (!e) return 'no entry'; try { await guard.resolve(e.key, action); return 'resolved ' + action; } catch (x) { return 'error:' + short(x); } },
+  resolve: async (action: 'store' | 'drop') => { const r = (await guard.reconcile()).find((x) => x.entry && x.storedHash); if (!r) return 'no entry to decide'; try { await guard.resolve(r.key, action, { id: r.entry!.id, storedHash: r.storedHash! }); return 'resolved ' + action; } catch (x) { return 'error:' + short(x); } },
   // Raw store access (Level probe).
   raw: {
     get: async (id: string) => { try { const r = await timed(() => ps().get(id)); return { ok: true, value: show(r.v), ms: r.ms }; } catch (e) { return { ok: false, error: short(e) }; } },

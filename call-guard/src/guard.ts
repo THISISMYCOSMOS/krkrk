@@ -6,10 +6,10 @@
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
 import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, entryInfo, JournalUnreadableError, BUSY } from './core/types.ts';
 import { keyOf, stateHash } from './core/hash.ts';
-import { assertJournalable, JournalValueError } from './core/codec.ts';
+import { assertJournalable, JournalValueError, encode, decode } from './core/codec.ts';
 import { NotSentError, wasNotSent } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
-import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
@@ -29,6 +29,12 @@ export type WarningCode = 'hold-release-failed';
 // I25: every entry handed out (events, errors, reconcile results) is a frozen copy without nextPrivateState (entryInfo).
 export type GuardEvent =
   | { kind: 'journal'; entry: EntryInfo }
+  /**
+   * B3: the entry is durably 'submitting' (tx ids and TTL journaled, checked) and the bytes go to the node's submitTx
+   * next. Sent once per call, not awaited (a handler cannot hold the submit back). Named as midnight-js #1746's
+   * beforeSubmit hook, at the same point of the call. From open() (B7) it means the same: the caller submits next.
+   */
+  | { kind: 'beforeSubmit'; entry: EntryInfo }
   | { kind: 'submitted'; entry: EntryInfo }
   | { kind: 'settled'; entry: EntryInfo | { key: string }; outcome: Outcome; detail: string; ms: number; windowMs?: number; journal: JournalState; storedHash?: string }
   | { kind: 'resolved'; key: string; action: string; entry?: EntryInfo; detail?: string; journal?: JournalState }
@@ -51,13 +57,21 @@ export interface DiscardOptions {
 /** What discard() removed; the same record is emitted as a 'resolved' event. */
 export interface DiscardRecord { key: string; action: 'discard' | 'force-discard'; entry?: EntryInfo; detail: string }
 
-/** Another call holds this private state's slot (or its lock): nothing was sent by this call (I35: a NotSentError). */
+/**
+ * Another call holds this private state's slot (or its lock): nothing was sent by this call (I35: a NotSentError).
+ * B1: when callTx found an earlier call's entry in the slot, it settled it once as reconcile() would (same lock, same
+ * decision); `settled` is that result (the same record reconcile() returns, with storedHash for conflict / undecidable,
+ * so a person can resolve() it from here). Absent when nothing was settled (the lock was busy, or the slot was being
+ * written).
+ */
 export class PendingCallError extends NotSentError {
   entry: EntryInfo;
-  constructor(entry: Partial<JournalEntry> | EntryInfo, why: string) {
+  settled?: SettleResult;
+  constructor(entry: Partial<JournalEntry> | EntryInfo, why: string, settled?: SettleResult) {
     const info = entryInfo(entry as Partial<JournalEntry>);
     super(`call-guard: ${why} ("${info.circuitId}", journal ${String(info.id).slice(0, 8)}, phase ${info.phase}).`);
     this.entry = info;
+    if (settled) this.settled = settled;
   }
 }
 /**
@@ -68,10 +82,19 @@ export class CallNotStoredError extends Error {
   entry!: EntryInfo; outcome!: Outcome; detail!: string; retryAfterMs?: number; journal!: JournalState; cleanup!: string[];
   /** I32: for conflict / undecidable, the hash of the stored private state it was decided against (pass it to resolve()). */
   storedHash?: string;
-  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string } = {}) {
+  /** B3: the chain time (ISO) of the chain answer the decision was made on; absent when the chain gave none. */
+  chainTime?: string;
+  /**
+   * B3: the chain time (ISO) after which a tx the chain still does not show can no longer land: the entry's TTL +
+   * ttlMarginMs. Compare it with chainTime, not with the device clock. Absent for an entry without a valid TTL.
+   */
+  settlesAfter?: string;
+  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string } = {}) {
     super(`call-guard: ${outcome}: ${detail}`);
     Object.assign(this, { entry: entryInfo(entry as Partial<JournalEntry>), outcome, detail, retryAfterMs, journal: extra.journal ?? 'kept', cleanup: extra.cleanup ?? [] });
     if (extra.storedHash !== undefined) this.storedHash = extra.storedHash;
+    if (extra.chainTime !== undefined) this.chainTime = extra.chainTime;
+    if (extra.settlesAfter !== undefined) this.settlesAfter = extra.settlesAfter;
   }
 }
 /**
@@ -87,10 +110,70 @@ export class StaleDecisionError extends Error {
     this.name = 'StaleDecisionError'; this.key = key; this.seen = { ...seen }; this.current = current;
   }
 }
-/** What callTx returns once the new private state is stored: the chain's record of the tx, plus I31 journal and I30 cleanup. */
-export type CallResult = NonNullable<ChainAnswer['found']> & { journal: JournalState; cleanup: string[] };
-/** One settled entry: what reconcile() returns per entry and what a 'settled' event carries. */
-export interface SettleResult { key: string; entry?: EntryInfo; outcome: Outcome; detail: string; ms: number; retryAfterMs?: number; journal: JournalState; storedHash?: string }
+/**
+ * What callTx returns once the new private state is stored: the chain's record of the tx, plus I31 journal and I30
+ * cleanup. B2: also what midnight-js submitCallTx gives for the call, as far as call-guard knows it: `result` (the
+ * circuit's return value, also as private.result), `private.nextPrivateState` (a copy of the stored state) and `public`
+ * (the SDK's public call data from building, e.g. nextContractState, with txId / status / blockHeight from the chain).
+ * Not the SDK's finalized tx fields call-guard does not read (txHash, identifiers, segment map, the tx itself).
+ */
+export type CallResult = NonNullable<ChainAnswer['found']> & {
+  journal: JournalState; cleanup: string[];
+  result: unknown;
+  private: { result: unknown; nextPrivateState: unknown };
+  public: Record<string, unknown> & { txId: string; status: string; blockHeight?: number };
+};
+/**
+ * One settled entry: what reconcile() returns per entry and what a 'settled' event carries. B3: chainTime is the chain
+ * time of the answer it was decided on, settlesAfter the chain time (TTL + ttlMarginMs) after which a tx still not shown
+ * can no longer land (both ISO, both absent when unknown).
+ */
+export interface SettleResult { key: string; entry?: EntryInfo; outcome: Outcome; detail: string; ms: number; retryAfterMs?: number; journal: JournalState; storedHash?: string; chainTime?: string; settlesAfter?: string }
+/**
+ * B1: reconcile({ deadlineMs, signal }) does not hold app start-up: once deadlineMs passed or signal aborted, the
+ * entries not looked at yet are 'offline' (kept, nothing read or written) and an entry being settled at that moment is
+ * 'busy' (journal 'unknown'): its settle goes on under its lock and sends its own 'settled' event when it ends.
+ */
+export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal }
+/**
+ * B1: guard.watch(): reconcile() again by itself. After each pass: a pending entry is asked again at its retryAfterMs,
+ * offline / busy ones after offlineMs, a person's ones (conflict, undecidable, foreign, unreadable) after maxMs; with
+ * no entry left it waits until callTx leaves one (CallNotStoredError / PendingCallError) or the browser comes back
+ * online / visible. Every delay is kept within [minMs, maxMs]. It only calls reconcile(): no decision of its own.
+ */
+export interface WatchOptions {
+  /** Called after a pass whenever the results (key, entry id, outcome, journal) differ from the last ones told; the first pass always. */
+  onChange?: (results: SettleResult[]) => void;
+  /** A pass that threw (InvariantError, the journal could not list): told here, asked again after offlineMs. */
+  onError?: (err: unknown) => void;
+  minMs?: number; maxMs?: number; offlineMs?: number;
+  /** Passed to each reconcile() (default 20 s): one hung indexer request never stops the watch. */
+  deadlineMs?: number;
+  /** Stops the watch when aborted (as stop()). */
+  signal?: AbortSignal;
+  /** Where 'online' / 'visibilitychange' are listened for (default globalThis, when it has addEventListener). */
+  target?: { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void };
+}
+export interface Watch { stop(): void; check(): Promise<SettleResult[]> }
+/** B7: what open() journals for a call submitted outside callTx (see open()). */
+export interface OpenSpec {
+  contractAddress: string; privateStateId: string; circuitId: string;
+  /** Every identifier of the finalized tx (hex; a leading 0x is stripped). */
+  txIds: readonly string[];
+  /** The tx TTL: a Date, epoch milliseconds or an ISO string. */
+  ttl: Date | number | string;
+  /** What the store must hold once the tx lands (the call's next private state). */
+  nextPrivateState: unknown;
+  /** The stored private state the call was built on (its hash is the entry's prevHash). */
+  prevPrivateState?: unknown;
+  /** Or its hash, as carried in another device's entry (stateHash). */
+  prevHash?: string;
+  /** 'submitting' (default: the bytes go next) or 'submitted' (a carried entry whose tx was already sent). */
+  phase?: 'submitting' | 'submitted';
+  /** A carried entry's id: kept, and nothing is written if the slot already holds it. */
+  id?: string;
+}
+export interface OpenRecord { key: string; entry: EntryInfo; opened: boolean }
 /** What resolve() did; the same record is emitted as a 'resolved' event. */
 export interface ResolveRecord { key: string; action: 'store' | 'drop' | 'set'; entry: EntryInfo; journal: JournalState }
 export interface Conflict { other: { label: string; pid: number }; zswap: string[]; dust: string[] }
@@ -113,6 +196,11 @@ export interface Sdk {
   createUnprovenCallTx(providers: any, options: any): Promise<any>;
   submitTxAsync(providers: any, options: any): Promise<string>;
   inspect(finalized: any): { txIds: string[]; ttl?: number; zswap: string[]; dust: string[] };
+  /**
+   * B8: the ledger era this SDK builds and reads transactions for (midnight-js LedgerEra, e.g. 'v9'). Written into every
+   * entry (JournalEntry.era) and compared with it when settling (I37). Default LEDGER_ERA ('v9').
+   */
+  era?: string;
 }
 
 export interface GuardOptions {
@@ -176,6 +264,7 @@ async function loadSdk(): Promise<Sdk> {
   const c: any = await import('@midnightntwrk/midnight-js-contracts');
   const { Transaction }: any = await import('@midnightntwrk/ledger-v9');
   return {
+    era: 'v9', // deserialized with { v9: Transaction } below
     createUnprovenCallTx: c.createUnprovenCallTx,
     submitTxAsync: c.submitTxAsync,
     inspect(finalized: any) {
@@ -206,6 +295,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const live = opts.liveness;
   if (!live) throw new Error('call-guard: liveness missing (import createCallGuard from the package entry point)');
   let sdk: Sdk | undefined = opts.sdk;
+  /** B8: the ledger era this guard reads (its SDK's), written into new entries and compared when settling (I37). */
+  const eraNow = () => (typeof sdk?.era === 'string' && sdk.era ? sdk.era : LEDGER_ERA);
   const emit = (e: GuardEvent) => { try { opts.onEvent?.(e); } catch { /* a UI handler must not break the call */ } };
   const why = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
   // I18: the liveness lock (in-process / Web Locks) and, if the journal has one, its cross-process lock (FileJournalStore).
@@ -316,7 +407,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     }
   }
 
-  type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string };
+  type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string; chainTime?: string };
+  /** B3: chain time of an answer as ISO (a custom reader may give anything: only a valid Date counts). */
+  const isoOf = (t: unknown) => (t instanceof Date && Number.isFinite(t.getTime()) ? t.toISOString() : undefined);
+  /** B3: the chain time after which a tx still not shown can no longer land (TTL + margin); undefined without a valid TTL. */
+  const settlesAfterOf = (e: { ttl?: string }) => (validTtl(e.ttl) ? new Date(Date.parse(e.ttl) + margin).toISOString() : undefined);
+  /** B3: chainTime / settlesAfter for a result, only the ones known. */
+  const times = (e: { ttl?: string; phase?: string }, r: { chainTime?: string }) => {
+    const after = e.phase === 'submitting' || e.phase === 'submitted' ? settlesAfterOf(e) : undefined;
+    return { ...(r.chainTime !== undefined ? { chainTime: r.chainTime } : {}), ...(after !== undefined ? { settlesAfter: after } : {}) };
+  };
   // Nothing removed on these paths: the entry, read or written under this lock, is still there (I31 'kept').
   const keep = (r: { outcome: Outcome; detail: string }): Settled => ({ outcome: r.outcome, detail: r.detail, journal: 'kept' });
   /**
@@ -349,7 +449,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let o: Observation;
     let outOfRange: JournalValueError | undefined;
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
-    if (isPreSubmit(e)) o = { pre: true, ownerAlive: live.alive(e.owner, e.updatedAt), scope };
+    if (isPreSubmit(e)) o = { pre: true, ownerAlive: live.alive(e.owner, e.updatedAt), scope, era: eraNow() };
     else {
       const c = other ? { ok: false as const, why: 'entry of another account' } : !e.txIds?.length || !validTtl(e.ttl) ? { ok: false as const, why: 'no tx ids or no valid TTL' } : ans ?? await look(e);
       let storedHash: string | undefined;
@@ -357,7 +457,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const st = await readStored(e, 'settling'); if (!st.ok) return keep(st);
         storedHash = st.hash; outOfRange = st.outOfRange;
       }
-      o = { pre: false, chain: c, storedHash, scope };
+      o = { pre: false, chain: c, storedHash, scope, era: eraNow() };
     }
     let d = decide(e, o, margin, fastDrop);
     checkDecision(e, o, d, margin, fastDrop);
@@ -387,8 +487,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (lost && d.action !== 'save') return lostHold('before removing its journal entry');
     // I31: from here the outcome stands (saved and read back, or proven dropped); the journal remove only sets `journal`.
     const rm = d.action === 'none' ? { journal: 'kept' as const, note: '' } : lost ? await leftToHolder(e) : await removeEntry(e);
+    const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
     return { outcome: d.outcome, detail: d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs: d.retryAfterMs, found,
-      ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}) };
+      ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}) };
   }
 
   /** callTx after submit: ask the chain every pollMs until the tx shows up or waitMs passes (the SDK waits forever). */
@@ -413,10 +514,76 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return new NotSentError(String((err as Error).message ?? err), { cause: err });
   }
 
+  /** A placeholder for PendingCallError when the slot's entry could not be read (I33: only used to name it). */
+  const UNKNOWN_CALL = { id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry;
+  /** B1: the result record of one settled entry, as reconcile() returns it and the 'settled' event carries it. */
+  const resultOf = (e: JournalEntry, r: Settled, ms: number): SettleResult =>
+    ({ key: e.key, entry: entryInfo(e), outcome: r.outcome, detail: r.detail, ms, retryAfterMs: r.retryAfterMs, journal: r.journal, ...shownHash(r), ...times(e, r) });
+  const settledEvent = (x: SettleResult): GuardEvent =>
+    ({ kind: 'settled', entry: x.entry ?? { key: x.key }, outcome: x.outcome, detail: x.detail, ms: x.ms, journal: x.journal, ...(x.storedHash !== undefined ? { storedHash: x.storedHash } : {}) });
+
+  /**
+   * I27 upgrade: an unscoped entry (written before scope was passed) for the same pair still holds this private state's
+   * open call. A scoped guard never settles it (I29, its account is unknown, so B1's settling of the slot does not apply
+   * to it); until a guard without scope on the account that made it settles it, no scoped call starts beside it.
+   */
+  async function legacyBlocks(contractAddress: string, privateStateId: string) {
+    if (scope !== undefined) {
+      // Not caught (Fable F4 must-fix 1): an unreadable legacy entry or a failed read blocks this call, as on the own slot
+      // below; discard(legacy key) or a working read lets it go on. Reading it as "none" would open a second call.
+      const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded
+      if (legacy && legacy.scope === undefined) throw new PendingCallError(legacy, `an earlier call on this private state, journaled without a scope, is not settled yet; ${UNSCOPED_WAY}`);
+    }
+  }
+
+  /**
+   * Take the journal slot of entry.key for a new call (I6: one open call per private state, across processes), under
+   * the lock withLock holds for this key.
+   * B1 (callTx settles its own leftover): an earlier call's entry found in the slot is settled ONCE, exactly as
+   * reconcile() settles it: settle() under this same lock (I18), the same decision table and runtime checks (I1, I2,
+   * I5, I7, I8, I14, I27-I34), the same 'settled' event. If that settles it away (stored / dropped, and its entry not
+   * 'kept'), the slot is taken; otherwise PendingCallError carrying that result. Nothing of the new call is journaled,
+   * built or sent before the slot is taken.
+   * accept(other): an entry that already is this call (B7 open() of a carried entry); the slot is left as it is.
+   */
+  async function takeSlot(entry: JournalEntry, held: () => boolean, accept?: (other: JournalEntry) => boolean): Promise<'created' | 'same'> {
+    let healed: SettleResult | undefined;
+    // I34: no entry is written once the cross-process lock is lost (another process may be settling this key now)
+    if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled, not sent (I34)`);
+    for (let attempt = 0; !(await journal.create(entry)); attempt++) {
+      const other = await journal.get(entry.key); // throws JournalUnreadableError: blocked until fixed or discarded
+      // Gone again (settled meanwhile) or provable debris the store did not clear yet: try again a few times. Never
+      // removed here without an id: a file that reads as none may be another process's create() in progress (I9).
+      if (!other) { if (attempt < 3) continue; throw new PendingCallError(UNKNOWN_CALL, 'the journal slot of this private state is being written by another process (or holds an empty file younger than a minute)', healed); }
+      if (accept?.(other)) return 'same';
+      if (!healed) {
+        if (!held()) throw new PendingCallError(other, `${LOST}; nothing settled, not sent (I34)`);
+        const t = performance.now();
+        const r = await settleOrKeep(other, () => settle(other, held));
+        healed = resultOf(other, r, performance.now() - t);
+        emit(settledEvent(healed));
+        if ((r.outcome === 'stored' || r.outcome === 'dropped') && r.journal !== 'kept') {
+          // I34: the slot is taken only while this process still holds the key
+          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);
+          continue;
+        }
+      }
+      const mine = healed !== undefined && healed.entry?.id === other.id;
+      const how = mine ? ` (${healed!.outcome}: ${healed!.detail.slice(0, 160)})` : '';
+      const done = mine && (healed!.outcome === 'stored' || healed!.outcome === 'dropped'); // settled, but its entry is still there
+      throw new PendingCallError(other, other.phase === 'reserved' || other.phase === 'built'
+        ? `another call on this private state is in progress (other tab, process or a concurrent call)${how}`
+        : done ? `an earlier call on this private state is settled, but its journal entry is still there${how}; reconcile() or watch() clears it`
+        : `an earlier call on this private state was submitted and is not settled yet${how}; ${healed?.outcome === 'conflict' || healed?.outcome === 'undecidable' ? 'decide it with resolve() (error.settled carries what to show)' : 'reconcile() or watch() settles it'}`, healed);
+    }
+    return 'created';
+  }
+
   /**
    * Same options as midnight-js submitCallTx (privateStateId required). Returns { txId, status, blockHeight, journal,
    * cleanup } once the new private state is stored (I31: also when only the journal clean-up failed, journal 'kept' /
-   * 'unknown'; I30: cleanup lists failed clean-up steps).
+   * 'unknown'; I30: cleanup lists failed clean-up steps), and B2 the call's return value (result, private, public).
+   * B1: an earlier call of this private state still in the journal is settled first, as reconcile() would.
    */
   async function callTx(options: CallOptions): Promise<CallResult> {
     const { contractAddress, privateStateId } = options;
@@ -426,11 +593,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
     let r: CallResult | typeof BUSY;
     try { r = await withLock(key, (held) => callTxLocked(options, key, held, cleanup, sent), cleanup); }
-    catch (err) { throw sent.handed ? err : notSent(err); }
+    catch (err) {
+      // B1: an entry left in the journal is watch()'s to ask again
+      if (err instanceof CallNotStoredError && err.journal !== 'removed') poke(err.retryAfterMs ?? 0);
+      if (err instanceof PendingCallError && err.settled) poke(err.settled.retryAfterMs ?? 0);
+      throw sent.handed ? err : notSent(err);
+    }
     if (r === BUSY) {
       // I33: the one journal read whose failure is read as "none": it only names the other call in the message.
       const other = await journal.get(key).catch(() => null);
-      throw new PendingCallError(other ?? ({ id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry), 'another call or reconcile on this private state is running (this process, another process or another tab)');
+      throw new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
     }
     return r;
   }
@@ -444,34 +616,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
     const entry: JournalEntry = {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network,
-      ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),
+      ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
-    // I27 upgrade: an unscoped entry (written before scope was passed) for the same pair still holds this private state's
-    // open call. A scoped guard never settles it (I29, its account is unknown); until a guard without scope on the account
-    // that made it settles it, no scoped call starts beside it.
-    if (scope !== undefined) {
-      // Not caught (Fable F4 must-fix 1): an unreadable legacy entry or a failed read blocks this call, as on the own slot
-      // below; discard(legacy key) or a working read lets it go on. Reading it as "none" would open a second call.
-      const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded
-      if (legacy && legacy.scope === undefined) throw new PendingCallError(legacy, `an earlier call on this private state, journaled without a scope, is not settled yet; ${UNSCOPED_WAY}`);
-    }
-    // 1. Take the slot. One open call per private state, across processes.
-    for (let attempt = 0; !(await journal.create(entry)); attempt++) {
-      const other = await journal.get(key); // throws JournalUnreadableError: blocked until fixed or discarded
-      // Gone again (settled meanwhile) or provable debris the store did not clear yet: try again a few times. Never
-      // removed here without an id: a file that reads as none may be another process's create() in progress (I9).
-      if (!other) { if (attempt < 3) continue; throw new PendingCallError({ id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry, 'the journal slot of this private state is being written by another process (or holds an empty file younger than a minute)'); }
-      if (attempt === 0 && isPreSubmit(other) && !live.alive(other.owner, other.updatedAt)) {
-        if (!held()) throw new PendingCallError(other, `${LOST}; nothing removed, not sent (I34)`);
-        await journal.remove(key, other.id); continue;
-      }
-      throw new PendingCallError(other, other.phase === 'reserved' || other.phase === 'built'
-        ? 'another call on this private state is in progress (other tab, process or a concurrent call)'
-        : 'an earlier call on this private state was submitted and is not settled yet; run reconcile()');
-    }
+    await legacyBlocks(contractAddress, privateStateId);
+    // 1. Take the slot (B1: an earlier call's entry there is settled first, as reconcile() would).
+    await takeSlot(entry, held);
 
     let rejected = false;
     const t0 = performance.now(); let tSubmit = 0;
+    let built: { result: unknown; pub: Record<string, unknown>; next: unknown } | undefined; // B2: what the SDK gave for the call
+    // B2: the value callTx returns once stored (the next private state as a copy: nothing the caller holds aliases guard state, I25)
+    const done = (r: Settled): CallResult => ({ ...r.found!, journal: r.journal, cleanup, result: built?.result,
+      private: { result: built?.result, nextPrivateState: decode(encode(built?.next)) },
+      public: { ...(built?.pub ?? {}), txId: r.found!.txId, status: r.found!.status, ...(r.found!.blockHeight !== undefined ? { blockHeight: r.found!.blockHeight } : {}) } });
     try {
       // 2. Build, journal the candidate state BEFORE proving.
       const prev = await ps(contractAddress).get(privateStateId);
@@ -481,6 +638,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const unproven = await sdk.createUnprovenCallTx(providers, options);
       const next = unproven.private.nextPrivateState;
       assertJournalable(next, 'nextPrivateState');
+      built = { result: unproven.private.result, pub: unproven.public && typeof unproven.public === 'object' ? { ...unproven.public } : {}, next };
       await update(entry, { phase: 'built', prevHash: stateHash(prev), nextHash: stateHash(next), nextPrivateState: next });
       emit({ kind: 'journal', entry: entryInfo(entry) });
 
@@ -507,6 +665,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const ttl = new Date(info.ttl).toISOString();
         await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });
         checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);
+        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
         let id: unknown;
         sent.handed = true; // I35: from here on no error of this call is "not sent" (the node may have the bytes)
         try { id = await inner.submitTx.call(inner, finalized); }
@@ -532,16 +691,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
       const r = await settleOrKeep(entry, () => settle(entry, held));
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r) });
-      if (r.outcome === 'stored') return { ...r.found!, journal: r.journal, cleanup };
-      throw new CallNotStoredError(entry, r.outcome, rejected ? `${r.detail} (the node refused it: ${why(err)})` : r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash });
+      if (r.outcome === 'stored') return done(r);
+      throw new CallNotStoredError(entry, r.outcome, rejected ? `${r.detail} (the node refused it: ${why(err)})` : r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r) });
     }
 
     // 4. Wait for the block, bounded (the SDK waits forever). Then settle exactly as reconcile would.
     try {
       const r = await settleOrKeep(entry, () => waitLanding(entry, held));
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: r.detail, ms: performance.now() - t0, windowMs: tSubmit ? performance.now() - tSubmit : undefined, journal: r.journal, ...shownHash(r) });
-      if (r.outcome === 'stored') return { ...r.found!, journal: r.journal, cleanup };
-      throw new CallNotStoredError(entry, r.outcome, r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash });
+      if (r.outcome === 'stored') return done(r);
+      throw new CallNotStoredError(entry, r.outcome, r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r) });
     } finally {
       await registry?.release(entry.id).catch(() => {});
     }
@@ -561,36 +720,147 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     }
   }
 
-  /** Settle every journaled call. Call it on startup and when the network comes back. */
-  async function reconcile(): Promise<SettleResult[]> {
-    const { entries, unreadable } = await journal.list();
-    const out: SettleResult[] = [];
-    for (const u of unreadable) {
-      out.push({ key: u.key, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
-      emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
-    }
-    let broken: unknown; // I23: one entry's failure must not stop the others; an InvariantError is rethrown at the end
-    for (const e of entries) {
-      const t = performance.now();
-      let got: Settled | null | typeof BUSY;
-      // I33: the read again under the lock is not caught here: only "none" or another id skips the entry. A failed read
-      // is this entry's result (offline, or unreadable), kept, and the other entries go on.
-      try { got = await withLock(e.key, async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null; }); }
-      catch (err) {
-        if (err instanceof InvariantError) broken ??= err;
-        got = err instanceof JournalUnreadableError
-          ? { outcome: 'unreadable', detail: why(err), journal: 'kept' }
-          : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: 'kept' };
+  /**
+   * B1: when reconcile() stops waiting: deadlineMs passed or signal aborted. reason() is null until then; at() resolves
+   * then (never rejects); done() clears the timer and the listener.
+   */
+  function stopper(o: ReconcileOptions) {
+    const { deadlineMs, signal } = o;
+    if (deadlineMs !== undefined && !(typeof deadlineMs === 'number' && Number.isFinite(deadlineMs) && deadlineMs >= 0)) throw new Error('call-guard: reconcile({ deadlineMs }) must be a finite number of milliseconds >= 0');
+    if (signal !== undefined && (typeof signal !== 'object' || signal === null || typeof signal.addEventListener !== 'function')) throw new Error('call-guard: reconcile({ signal }) must be an AbortSignal');
+    let reason: string | null = null; let fire!: () => void;
+    const at = new Promise<void>((r) => { fire = r; });
+    const stop = (why: string) => { if (reason === null) { reason = why; fire(); } };
+    const onAbort = () => stop('reconcile() was aborted (signal)');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // not unref'd: until the deadline it keeps the process alive, so reconcile() returns then (cleared as soon as it ends)
+    if (deadlineMs !== undefined) timer = setTimeout(() => stop(`its deadline of ${deadlineMs} ms passed`), deadlineMs);
+    if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
+    return { reason: () => reason, at, done: () => { if (timer !== undefined) clearTimeout(timer); signal?.removeEventListener('abort', onAbort); } };
+  }
+
+  /**
+   * Settle every journaled call. Call it on startup and when the network comes back (or let watch() do it).
+   * B1: reconcile({ deadlineMs, signal }) never holds start-up past the deadline or the abort: the entries not looked at by
+   * then are 'offline' (kept: nothing read or written for them), and the entry being settled at that moment is 'busy'
+   * (journal 'unknown'); its settle goes on under its lock and sends its own 'settled' event when it ends. Throws only
+   * when the journal itself does not list its entries in time (nothing settled).
+   */
+  async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> {
+    const stop = stopper(o);
+    try {
+      const listed = await Promise.race([journal.list(), stop.at.then(() => null)]);
+      if (listed === null) throw new Error(`call-guard: the journal did not list its entries before ${stop.reason()}; nothing was settled`);
+      const { entries, unreadable } = listed;
+      const out: SettleResult[] = [];
+      for (const u of unreadable) {
+        out.push({ key: u.key, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
+        emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
       }
-      if (got === null) continue; // settled or replaced meanwhile
-      const r: Settled = got === BUSY ? { outcome: 'busy', detail: 'another call or reconcile is working on this private state (this process or another tab)', journal: 'unknown' } : got;
-      const ms = performance.now() - t;
-      const info = entryInfo(e);
-      emit({ kind: 'settled', entry: info, outcome: r.outcome, detail: r.detail, ms, journal: r.journal, ...shownHash(r) });
-      out.push({ key: e.key, entry: info, outcome: r.outcome, detail: r.detail, ms, retryAfterMs: r.retryAfterMs, journal: r.journal, ...shownHash(r) });
+      let broken: unknown; // I23: one entry's failure must not stop the others; an InvariantError is rethrown at the end
+      const failed = (err: unknown): Settled => err instanceof JournalUnreadableError
+        ? { outcome: 'unreadable', detail: why(err), journal: 'kept' }
+        : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: 'kept' };
+      for (const e of entries) {
+        const t = performance.now();
+        const info = entryInfo(e);
+        const late = stop.reason();
+        if (late !== null) { // B1: not looked at (nothing read or written for it): kept, as when the chain can't be asked
+          const x: SettleResult = { key: e.key, entry: info, outcome: 'offline', detail: `not looked at: ${late}; kept, reconcile() later`, ms: 0, journal: 'kept', ...times(e, {}) };
+          emit(settledEvent(x)); out.push(x); continue;
+        }
+        // I33: the read again under the lock is not caught here: only "none" or another id skips the entry. A failed read
+        // is this entry's result (offline, or unreadable), kept, and the other entries go on.
+        const run = withLock(e.key, async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null; });
+        type Ran = { v: Settled | null | typeof BUSY } | { x: unknown };
+        const raced = await Promise.race([run.then((v): Ran => ({ v }), (x: unknown): Ran => ({ x })), stop.at.then(() => null)]);
+        if (raced === null) { // B1: stopped while this entry was being settled: it goes on in the background, under its lock
+          out.push({ key: e.key, entry: info, outcome: 'busy', detail: `${stop.reason()} while this entry was being settled; that goes on in the background and sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown', ...times(e, {}) });
+          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },
+            (err) => emit(settledEvent(resultOf(e, failed(err), performance.now() - t))));
+          continue;
+        }
+        let got: Settled | null | typeof BUSY;
+        if ('x' in raced) { if (raced.x instanceof InvariantError) broken ??= raced.x; got = failed(raced.x); } else got = raced.v;
+        if (got === null) continue; // settled or replaced meanwhile
+        const r: Settled = got === BUSY ? { outcome: 'busy', detail: 'another call or reconcile is working on this private state (this process or another tab)', journal: 'unknown' } : got;
+        const x = resultOf(e, r, performance.now() - t);
+        emit(settledEvent(x)); out.push(x);
+      }
+      if (broken) throw broken;
+      return out;
+    } finally { stop.done(); }
+  }
+
+  // B1: watch(): every running watch, poked when callTx leaves an entry behind (ms: when it may be asked again).
+  const watchers = new Set<(ms: number) => void>();
+  const poke = (ms: number) => { for (const w of watchers) { try { w(ms); } catch { /* a watch never breaks a call */ } } };
+  const OPEN_TO_PERSON = new Set<Outcome>(['conflict', 'undecidable', 'foreign', 'unreadable']);
+  function watch(o: WatchOptions = {}): Watch {
+    const num = (v: unknown, d: number, name: string) => { if (v === undefined) return d; if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`call-guard: watch({ ${name} }) must be a finite number of milliseconds >= 0`); return v; };
+    const minMs = num(o.minMs, 1_000, 'minMs'), maxMs = Math.max(minMs, num(o.maxMs, 60_000, 'maxMs')), offlineMs = num(o.offlineMs, 15_000, 'offlineMs'), deadlineMs = num(o.deadlineMs, 20_000, 'deadlineMs');
+    const clamp = (ms: number) => Math.min(maxMs, Math.max(minMs, ms));
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null; let due = Infinity; let stopped = false;
+    let running: Promise<SettleResult[]> | null = null; let again = false; let told: string | undefined;
+    const schedule = (ms: number) => {
+      if (stopped) return;
+      const wait = Math.max(0, ms); const at = performance.now() + wait;
+      if (timer !== null && at >= due) return; // an earlier pass is already due
+      if (timer !== null) clearTimeout(timer);
+      due = at; timer = setTimeout(() => { timer = null; due = Infinity; void check(); }, wait);
+      (timer as { unref?: () => void }).unref?.();
+    };
+    /** When to look again after a pass; undefined: nothing open, wait for a poke. */
+    const nextDelay = (rs: SettleResult[]): number | undefined => {
+      let next: number | undefined;
+      const at = (ms: number) => { next = next === undefined ? ms : Math.min(next, ms); };
+      for (const r of rs) {
+        if ((r.outcome === 'stored' || r.outcome === 'dropped') && r.journal === 'removed') continue;
+        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));
+        else if (OPEN_TO_PERSON.has(r.outcome)) at(maxMs);
+        else at(clamp(offlineMs)); // offline, busy, or settled with its entry not removed
+      }
+      return next;
+    };
+    async function check(): Promise<SettleResult[]> {
+      if (stopped) return [];
+      if (running) { again = true; return running; }
+      running = (async () => {
+        try {
+          const rs = await reconcile({ deadlineMs, signal: ctl.signal });
+          if (stopped) return rs;
+          const sig = JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal]).sort());
+          if (sig !== told) { told = sig; try { o.onChange?.(rs); } catch { /* the app's handler must not stop the watch */ } }
+          const next = nextDelay(rs); if (next !== undefined) schedule(next);
+          return rs;
+        } catch (err) {
+          if (!stopped) { try { o.onError?.(err); } catch { /* as above */ } schedule(clamp(offlineMs)); }
+          return [];
+        } finally {
+          running = null;
+          if (again && !stopped) { again = false; schedule(0); }
+        }
+      })();
+      return running;
     }
-    if (broken) throw broken;
-    return out;
+    const pokeMe = (ms: number) => schedule(clamp(ms));
+    const now = () => schedule(0);
+    const visible = () => { if ((globalThis as { document?: { visibilityState?: string } }).document?.visibilityState !== 'hidden') schedule(0); };
+    const target = o.target ?? (globalThis as WatchOptions['target']);
+    const listen = typeof target?.addEventListener === 'function';
+    if (listen) { target!.addEventListener!('online', now); target!.addEventListener!('visibilitychange', visible); }
+    watchers.add(pokeMe);
+    const stop = () => {
+      if (stopped) return; stopped = true;
+      if (timer !== null) clearTimeout(timer); timer = null;
+      ctl.abort(); watchers.delete(pokeMe);
+      if (listen) { target!.removeEventListener?.('online', now); target!.removeEventListener?.('visibilitychange', visible); }
+      o.signal?.removeEventListener('abort', stop);
+    };
+    if (o.signal?.aborted) stop(); else o.signal?.addEventListener('abort', stop, { once: true });
+    schedule(0);
+    return { stop, check: () => check() };
   }
 
   /**
@@ -629,7 +899,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (now !== seen.storedHash) throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, 'the stored private state changed since the decision was shown');
     // I32 (나): only while it is still a person's decision: decide() on the same observation settle() would make. Anything
     // else (stored / already saved) is reconcile()'s to carry out; a seen made up from the current values does not pass.
-    const d = decide(e, { pre: false, chain: c, storedHash: now, scope }, margin, fastDrop);
+    const d = decide(e, { pre: false, chain: c, storedHash: now, scope, era: eraNow() }, margin, fastDrop);
     if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, `this call is not a person's decision now: reconcile() settles it by itself (${d.outcome}: ${d.detail.slice(0, 80)})`);
     checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
     if (action !== 'drop') {
@@ -704,7 +974,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       await journal.remove(key, e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network (genesis ${e.network.slice(0, 12)}…)${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
-    const stuck = stuckReason(e);
+    // I37: a submitted entry of another ledger era is never dropped by reconcile(): force (with the checks below) is its way out
+    const stuck = stuckReason(e) ?? (!isPreSubmit(e) && eraOf(e) !== eraNow() ? `written for ledger era ${eraOf(e)}, this guard reads era ${eraNow()}: reconcile() never drops it (I37)` : null);
     if (!stuck) throw new Error('call-guard: entry is readable and from this network; use reconcile() or resolve()');
     if (!opts?.force) throw new Error(`call-guard: entry is readable and from this network; use reconcile() or resolve(). It can never be settled from the chain (${stuck}): only discard(key, { force: true, reason }) removes it, losing its candidate private state`);
     // I1 for force: if any id can be asked, the chain must answer and must not show it landed.
@@ -722,8 +993,97 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return done({ key, action: 'force-discard', entry: entryInfo(e), detail: `${stuck}; reason: ${opts.reason!.trim()}` });
   }
 
+  /**
+   * B7: open a journal entry for a call this guard does not submit itself: a midnight-js beforeSubmit hook (#1746) that
+   * knows the finalized tx, or portable carrying an entry to another device (CONTRACTS 3.7). Call it BEFORE the bytes
+   * go to the node; if it throws, do not submit (nothing was journaled: a NotSentError, wasNotSent true). The entry is
+   * written as callTx writes its own (I3, I4, I6, I21, I26, I27, I28, I37 era, network, owner) in phase 'submitting' (or
+   * 'submitted' for a carried entry), so reconcile(), watch() and a later callTx settle it exactly as one of callTx's.
+   * prevHash: the stored state the call was built on (prevPrivateState hashed, or prevHash as carried); without either,
+   * the stored state now (then a write between building and open() is not seen). I2 is enforced when it settles.
+   * id: keep a carried entry's id; if the slot already holds that id, nothing is written (opened: false).
+   * An earlier call's entry in the slot is settled first, as in callTx (B1).
+   */
+  async function open(spec: OpenSpec): Promise<OpenRecord> {
+    try {
+      if (!spec || typeof spec !== 'object') throw new Error('call-guard: open(spec) needs { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState }');
+      const { contractAddress, privateStateId, circuitId } = spec;
+      for (const [k, v] of [['contractAddress', contractAddress], ['privateStateId', privateStateId], ['circuitId', circuitId]] as const) if (typeof v !== 'string' || !v) throw new Error(`call-guard: open() needs ${k} (a non-empty string); nothing journaled, do not submit`);
+      const phase = spec.phase ?? 'submitting';
+      if (phase !== 'submitting' && phase !== 'submitted') throw new Error(`call-guard: open({ phase }) is 'submitting' (default) or 'submitted', not ${String(phase).slice(0, 20)}`);
+      // I21: hex ids only (0x stripped), at least one; I10 / I4: a TTL the chain time can be compared with
+      const ids = Array.isArray(spec.txIds) ? spec.txIds.map(normTxId) : [];
+      if (!ids.length || ids.some((t) => t === null)) throw new Error('call-guard: open() needs txIds: every identifier of the finalized tx, hex; nothing journaled, do not submit');
+      const ttlMs = spec.ttl instanceof Date ? spec.ttl.getTime() : typeof spec.ttl === 'number' ? spec.ttl : typeof spec.ttl === 'string' ? Date.parse(spec.ttl) : NaN;
+      if (!Number.isFinite(ttlMs)) throw new Error('call-guard: open() needs the tx TTL (a Date, epoch ms or ISO string), so a missing tx can ever be dropped; nothing journaled, do not submit');
+      if (spec.prevHash !== undefined && 'prevPrivateState' in spec) throw new Error('call-guard: open() takes prevPrivateState or prevHash, not both');
+      if (spec.prevHash !== undefined && (typeof spec.prevHash !== 'string' || !spec.prevHash)) throw new Error('call-guard: open({ prevHash }) must be a non-empty string (stateHash of the state the call was built on)');
+      if (spec.id !== undefined && (typeof spec.id !== 'string' || !spec.id)) throw new Error('call-guard: open({ id }) must be a non-empty string');
+      assertJournalable(spec.nextPrivateState, 'open({ nextPrivateState })'); // I26
+      if ('prevPrivateState' in spec) assertJournalable(spec.prevPrivateState, 'open({ prevPrivateState })');
+      const key = keyOf(contractAddress, privateStateId, scope);
+      const r = await withLock(key, async (held) => {
+        const network = await chain.genesis(); // I14: no indexer, no entry
+        const acct = await scopeHere('when open() starts'); // I28
+        if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
+        let prevHash = spec.prevHash;
+        if (prevHash === undefined && 'prevPrivateState' in spec) prevHash = stateHash(spec.prevPrivateState);
+        if (prevHash === undefined) { const st = await readStored({ contractAddress, privateStateId } as JournalEntry, 'open()'); if (!st.ok) throw new NotSentError(`call-guard: ${st.detail}; nothing journaled, do not submit`); if (st.outOfRange) throw st.outOfRange; prevHash = st.hash; }
+        const ttl = new Date(ttlMs).toISOString();
+        const entry: JournalEntry = {
+          key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network,
+          ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
+          nextPrivateState: decode(encode(spec.nextPrivateState)), txIds: ids as string[], ttl, createdAt: iso(), updatedAt: iso(),
+        };
+        await legacyBlocks(contractAddress, privateStateId);
+        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);
+        if (took === 'same') return { key, entry: entryInfo((await journal.get(key)) ?? entry), opened: false };
+        // I3 / I4 / I21 as before callTx's submit: the DURABLE entry is this call, with every id and the TTL
+        let durable: JournalEntry | null;
+        try { durable = await journal.get(key); }
+        catch (err) { // nothing was sent (the caller is told not to submit): its own entry goes, while this process holds the key (I34, I20)
+          if (held()) await journal.remove(key, entry.id).catch(() => {});
+          throw err;
+        }
+        invariant(durable?.id === entry.id && durable.phase === phase, 'I3', `open(): no durable ${phase} entry for this call`);
+        checkSubmittable({ ...durable, phase: 'submitting' }, entry.id, entry.txIds!, ttl);
+        emit({ kind: 'journal', entry: entryInfo(entry) });
+        if (phase === 'submitting') emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });
+        return { key, entry: entryInfo(entry), opened: true };
+      });
+      if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab); nothing journaled, do not submit');
+      return r;
+    } catch (err) { throw notSent(err); }
+  }
+
+  /**
+   * B2: the same handle midnight-js findDeployedContract / deployContract returned, with callTx guarded:
+   * guard.wrap(deployed, { privateStateId }).callTx.vote(a, b) runs guard.callTx({ compiledContract, contractAddress,
+   * privateStateId, circuitId: 'vote', args: [a, b] }) and resolves to its CallResult (result / private / public as the
+   * SDK's finalized call data, plus journal and cleanup). privateStateId is the one given to findDeployedContract (the
+   * handle does not expose it). A transaction context (several calls in one tx) is refused, nothing sent.
+   */
+  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any }>(deployed: T, o: { privateStateId: string }): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
+    if (!deployed || typeof deployed !== 'object' || !deployed.callTx || typeof deployed.callTx !== 'object') throw new Error('call-guard: wrap(deployed) needs the handle findDeployedContract / deployContract returned (with callTx)');
+    if (!o || typeof o.privateStateId !== 'string' || !o.privateStateId) throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract (calls without private state need no guard)');
+    const contractAddress = deployed.contractAddress ?? deployed.deployTxData?.public?.contractAddress;
+    if (typeof contractAddress !== 'string' || !contractAddress) throw new Error('call-guard: wrap(deployed) found no contractAddress on the handle');
+    const compiledContract = deployed.compiledContract;
+    const callTxs: Record<string, (...args: any[]) => Promise<CallResult>> = {};
+    for (const circuitId of Object.keys(deployed.callTx)) {
+      callTxs[circuitId] = async (...args: any[]) => {
+        const a0 = args[0] as { getAdditionalMappings?: unknown; getLastUnsubmittedCallTxDataToTransact?: unknown } | undefined;
+        if (a0 && typeof a0 === 'object' && (typeof a0.getAdditionalMappings === 'function' || typeof a0.getLastUnsubmittedCallTxDataToTransact === 'function')) {
+          throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Call the circuits one at a time`);
+        }
+        return callTx({ compiledContract, contractAddress, privateStateId: o.privateStateId, circuitId, ...(args.length ? { args } : {}) });
+      };
+    }
+    return { ...deployed, callTx: Object.freeze(callTxs) } as any;
+  }
+
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
   const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
 
-  return { callTx, reconcile, resolve, discard, pending };
+  return { callTx, reconcile, resolve, discard, pending, watch, wrap, open };
 }

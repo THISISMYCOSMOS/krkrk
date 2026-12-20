@@ -3,7 +3,7 @@
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
 import type { JournalEntry } from './types.ts';
-import { otherScope, short, type Decision, type Observation } from './decide.ts';
+import { otherScope, otherEra, eraOf, short, type Decision, type Observation } from './decide.ts';
 
 export class InvariantError extends Error {
   id: string;
@@ -27,6 +27,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.txIds || from.txIds.every((t) => to.txIds?.includes(t)), 'I13', 'a recorded tx id was dropped from the journal');
   invariant(!from.ttl || from.ttl === to.ttl, 'I13', 'a recorded TTL was changed');
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
+  invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
 }
 
 const HEX = /^[0-9a-fA-F]+$/;
@@ -74,7 +75,8 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  * - save   ⇒ chain answered SucceedEntirely and the stored state is exactly the one the call started from;
  * - delete ⇒ dead pre-submit owner, or an explicit chain answer that proves it (already saved, empty past TTL+margin,
  *   FailEntirely past TTL+margin; FailEntirely before that only with fastDrop: it leaves no replay protection);
- * - no chain answer, foreign network, another account's entry (I27) ⇒ no action.
+ * - no chain answer, foreign network, another account's entry (I27) ⇒ no action;
+ * - I37: a delete that is not "already saved" (the drop proofs above) only when the entry's ledger era is the guard's.
  */
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number, fastDrop = false) {
   if (d.action === 'none') return;
@@ -93,6 +95,8 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
     ? (found.status === 'FailEntirely' && (late || fastDrop)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
+  const saved = found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash;
+  invariant(saved || !otherEra(e, o), 'I37', `drop of an entry written for ledger era ${eraOf(e)} on an answer read by era ${String(o.era)}`);
 }
 
 /**

@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X35 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X48 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -217,8 +217,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'X31', name: 'ps.set 직전 held() 빼기 (잠금을 잃은 프로세스가 옛 후보를 씀)', inv: 'I34', patches: [
     { file: G, from: "      if (!held()) return lostHold('before saving its private state'); // I34\n", to: '' }] },
   { id: 'X32', name: "제출 뒤 오류에도 wasNotSent (넘긴 뒤의 CallNotStoredError까지 '보내지 않음'으로 표식)", inv: 'I35', patches: [
-    { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
-    { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }] },
+    { file: G, from: '      throw sent.handed ? err : notSent(err);\n    }', to: '      throw notSent(err);\n    }' },
+    { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }],
+    alt: [[
+      { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
+      { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }]] },
   // 0.1.1-rc1 (FABLE-81654d1): I32 조임 (가)(나), I28-1b.
   { id: 'X33', name: "resolve('drop')의 storedHash 확인 빼기 (옛 확인창의 drop이 바뀐 저장값 위에서 후보를 지움)", inv: 'I32', patches: [
     { file: G, from: '    if (now !== seen.storedHash) throw new StaleDecisionError(', to: "    if (action !== 'drop' && now !== seen.storedHash) throw new StaleDecisionError(" },
@@ -230,6 +233,36 @@ const MUTATIONS: Mutation[] = [
     note: 'runtime checkSeen의 (나) 조건도 같이 뺌' },
   { id: 'X35', name: '제출 직전 scopeNow 확인 빼기 (증명 중 계정이 바뀌면 A의 호출이 B의 제출자로 나감)', inv: 'I28', patches: [
     { file: G, from: '        if (!acctNow.ok) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
+  // 0.1.1 B bundle: B1 callTx settles its slot first, reconcile({ deadlineMs, signal }), watch(); B3 beforeSubmit; B7 open(); B8 era (I37).
+  { id: 'X36', name: '자리의 이전 항목을 판정 없이 지우고 새 호출 진행 (착지한 이전 호출의 후보 상태를 잃음)', inv: 'I1/B1', patches: [
+    { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }] },
+  { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
+    { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }] },
+  { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
+    { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
+  { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
+    { file: G, from: '        if (late !== null) { // B1: not looked at', to: '        if (false) { // B1: not looked at' }] },
+  { id: 'X40', name: "멈출 때 판정 중이던 항목을 journal 'kept'로 보고 (백그라운드에서 지워질 수 있는데)", inv: 'I31/B1', patches: [
+    { file: G, from: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown'", to: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'kept'" }] },
+  { id: 'X41', name: "멈춘 뒤 백그라운드 판정이 끝나도 'settled' 사건 없음", inv: 'I22/B1', patches: [
+    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }] },
+  { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제 (시대를 넘은 답을 착지 안 함의 증거로 씀)', inv: 'I37', patches: [
+    { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },
+    { file: D, from: '      if (cross && late) return crossEra(', to: '      if (false) return crossEra(' },
+    { file: D, from: '      if ((fastDrop || late) && !cross) return', to: '      if (fastDrop || late) return' }],
+    note: 'runtime checkDecision의 I37도 (모든 변이처럼) 호출째 꺼짐' },
+  { id: 'X43', name: 'open()이 자리를 잡지 않고 있던 항목을 지운 뒤 씀', inv: 'I6/I9/B7', patches: [
+    { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }] },
+  { id: 'X44', name: "beforeSubmit을 'submitting' 기록 전에 보냄", inv: 'I22/B3', patches: [
+    { file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }] },
+  { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
+    { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }] },
+  { id: 'X46', name: '새 항목에 원장 시대를 적지 않음 (v10으로 만든 항목이 v9로 읽힘)', inv: 'B8/I37', patches: [
+    { file: G, from: '      ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),', to: '      ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),' }] },
+  { id: 'X47', name: "자리를 정리할 때 'settled' 사건 없음 (조용한 삭제)", inv: 'I22/B1', patches: [
+    { file: G, from: '        emit(settledEvent(healed));\n', to: '' }] },
+  { id: 'X48', name: '첫 create 전 잠금 확인 빼기 (잠금을 잃은 뒤 예약을 씀)', inv: 'I34', patches: [
+    { file: G, from: '    if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled, not sent (I34)`);\n', to: '' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
