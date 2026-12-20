@@ -1,0 +1,182 @@
+// call-guard audit (FINAL-PLAN ⑥): every rule fires on a small positive case and stays quiet on its near-miss,
+// skipped files are counted, "필요 없음" points to WHEN-NOT, wording is "확인할 곳" (never a vulnerability verdict),
+// and the audit code makes no network call.
+// node test/audit.unit.ts
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { audit } from '../audit/scan.ts';
+import { main } from '../audit/cli.ts';
+import { RULES } from '../audit/rules.ts';
+import { splitComments } from '../audit/source.ts';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+let n = 0;
+const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn()).then(() => { n++; console.log(`ok ${name}`); });
+
+function project(files: Record<string, string>): string {
+  const d = mkdtempSync(path.join(tmpdir(), 'cg-audit-'));
+  for (const [rel, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); writeFileSync(path.join(d, rel), text); }
+  return d;
+}
+const places = (d: string, rule?: string) => audit(d).findings.filter((f) => !f.info && (!rule || f.rule === rule));
+
+const PROVIDER_LS = `import type { PrivateStateProvider } from '@midnight-ntwrk/midnight-js-types';
+class LsProvider implements PrivateStateProvider<any> {
+  set(key: string, v: any) { localStorage.setItem('ps:' + key, JSON.stringify(v)); return Promise.resolve(); }
+  get(key: string) { return Promise.resolve(localStorage.getItem('ps:' + key)); }
+  setSigningKey(key: string, k: any) { localStorage.setItem('sk:' + key, k); return Promise.resolve(); }
+  clear() { localStorage.clear(); return Promise.resolve(); }
+}
+`;
+
+await ok('splitComments keeps strings, moves comments', () => {
+  const { code, comments } = splitComments(`const a = "// not a comment"; // real\n/* b\n c */ x('/*')`);
+  assert.equal(code[0].trim(), 'const a = "// not a comment";');
+  assert.equal(comments[0].trim(), 'real');
+  assert.equal(comments[1].trim(), 'b');
+  assert.match(code[2], /x\('\/\*'\)/);
+});
+
+await ok('A-inmemory: call site and Map-backed provider; import line and comment are not reported', () => {
+  const d = project({
+    'ui/manager.ts': `import { inMemoryPrivateStateProvider } from './mem';\n// inMemoryPrivateStateProvider in a comment\nexport const p = { privateStateProvider: inMemoryPrivateStateProvider() };\n`,
+    'ui/mem.ts': `export const mem = () => {\n  const states = new Map();\n  const keys = new Map();\n  return { get: async (k: string) => states.get(k), set: async (k: string, v: any) => { states.set(k, v); }, setSigningKey: async (k: string, s: any) => { keys.set(k, s); } };\n};\n`,
+  });
+  const hits = places(d, 'A-inmemory').map((f) => `${f.file}:${f.line}`);
+  assert.deepEqual(hits, ['ui/manager.ts:3', 'ui/mem.ts:2']);
+});
+
+await ok('A-localstorage-secret: secret-ish key, localStorage provider, clear(); non-secret goes to H', () => {
+  const d = project({
+    'web/secrets.ts': `export const save = (s: string) => localStorage.setItem('bidder', s);\n`,
+    'web/bid.ts': `const SECRET_KEY = 'x';\nexport const load = () => localStorage.getItem(SECRET_KEY);\n`,
+    'web/provider.ts': PROVIDER_LS,
+    'web/theme.ts': `export const t = (v: string) => localStorage.setItem('theme', v);\n`,
+  });
+  const a = places(d, 'A-localstorage-secret').map((f) => `${f.file}:${f.line}`);
+  assert.deepEqual(a, ['web/bid.ts:2', 'web/provider.ts:3', 'web/provider.ts:4', 'web/provider.ts:5', 'web/provider.ts:6', 'web/secrets.ts:1']);
+  assert.ok(audit(d).findings.some((f) => f.rule === 'A-localstorage-secret' && f.line === 6 && /clear/.test(f.message)));
+  assert.deepEqual(places(d, 'H-localstorage-state').map((f) => f.file), ['web/theme.ts']);
+});
+
+await ok('A-todo: TODO about private state only', () => {
+  const d = project({ 'a.ts': `// TODO: store private state per contract\n// TODO: rename button\nexport {};\n` });
+  assert.deepEqual(places(d, 'A-todo').map((f) => f.line), [1]);
+});
+
+await ok("B-export-not-implemented: 'not implemented' throw; other throw messages are not reported", () => {
+  const d = project({
+    'p.ts': `export const p = {\n  async exportPrivateStates() {\n    throw new Error('Not implemented.');\n  },\n  importPrivateStates: async () => { throw new Error('not in test shim'); },\n};\n`,
+  });
+  assert.deepEqual(places(d, 'B-export-not-implemented').map((f) => f.line), [2]);
+});
+
+await ok('B-own-backup: export written in an app provider, and a downloaded credential file', () => {
+  const d = project({
+    'mem.ts': `const states = new Map();\nexport const p = {\n  get: async (k: string) => states.get(k),\n  set: async (k: string, v: any) => { states.set(k, v); },\n  setSigningKey: async () => {},\n  exportPrivateStates(options?: any) {\n    return Promise.resolve({ format: 'x', encryptedPayload: '', salt: '' });\n  },\n};\n`,
+    'App.tsx': `// backup screen\nconst save = (secretKey: string) => download('my-credential.txt', secretKey);\nexport default save;\n`,
+    'Report.tsx': `export const csv = (rows: string) => new Blob([rows]);\n`,
+  });
+  assert.deepEqual(places(d, 'B-own-backup').map((f) => `${f.file}:${f.line}`), ['App.tsx:2', 'mem.ts:6']);
+});
+
+await ok('B-provider-no-export: provider class without exportPrivateStates', () => {
+  const d = project({ 'p.ts': PROVIDER_LS });
+  assert.deepEqual(places(d, 'B-provider-no-export').map((f) => f.line), [2]);
+  const withExport = project({ 'p.ts': PROVIDER_LS.replace('clear()', 'exportPrivateStates() { return Promise.resolve({} as any); }\n  clear()') });
+  assert.equal(places(withExport, 'B-provider-no-export').length, 0);
+});
+
+await ok('C-call-no-journal: only with privateStateId in the folder and no call-guard / reconcile', () => {
+  const call = `export const go = (p: any, c: any) => submitCallTx(p, { compiledContract: c, contractAddress: 'a', privateStateId: 'ps', circuitId: 'vote' });\nexport const go2 = (d: any) => d.callTx.vote(1);\n`;
+  assert.deepEqual(places(project({ 'a.ts': call }), 'C-call-no-journal').map((f) => f.line), [1, 2]);
+  assert.equal(places(project({ 'a.ts': call.replace(/privateStateId: 'ps', /, '') }), 'C-call-no-journal').length, 0, 'no private state: no place');
+  assert.equal(places(project({ 'a.ts': call, 'b.ts': `import { createGuard } from '@proof-kit/call-guard';\n` }), 'C-call-no-journal').length, 0, 'call-guard in use');
+});
+
+await ok('D-own-retry: retry function, rxjs retry, attempt loop; onRetry prop is not', () => {
+  const d = project({
+    'r.ts': `export async function retryWithBackoff(fn: () => Promise<void>) {}\nconst x$ = src.pipe(retry({ delay: 500 }));\nfor (let attempt = 0; attempt < 3; attempt++) {}\nexport const C = ({ onRetry }: any) => onRetry();\n`,
+  });
+  assert.deepEqual(places(d, 'D-own-retry').map((f) => f.line), [1, 2, 3]);
+});
+
+await ok('H-no-tab-lock: browser provider without locks is a place; with navigator.locks only a note; type annotation is not', () => {
+  const ui = `interface P { privateStateProvider: PrivateStateProvider<string, any>; }\nexport const providers = { privateStateProvider: idb('x'), origin: window.location.origin };\n`;
+  assert.deepEqual(places(project({ 'ui.ts': ui }), 'H-no-tab-lock').map((f) => f.line), [2]);
+  const withLock = audit(project({ 'ui.ts': ui, 'lock.ts': `export const l = (f: any) => navigator.locks.request('ps', f);\n` }));
+  assert.equal(withLock.findings.filter((f) => f.rule === 'H-no-tab-lock' && !f.info).length, 0);
+  assert.ok(withLock.findings.some((f) => f.rule === 'H-no-tab-lock' && f.info));
+  assert.equal(places(project({ 'cli.ts': `export const providers = { privateStateProvider: level({}) };\n` }), 'H-no-tab-lock').length, 0, 'not browser code');
+});
+
+await ok('H-no-state-dead-end and H-offchain-index', () => {
+  const d = project({
+    'g.ts': `const s = await providers.privateStateProvider.get(key);\nif (s === null) {\n  throw new Error('No private state found');\n}\n`,
+    'g2.ts': `let s = await providers.privateStateProvider.get(key);\nif (!s) s = fresh();\n`,
+    'M.tsx': `import { getFirestore } from 'firebase/firestore';\n`,
+  });
+  assert.deepEqual(places(d, 'H-no-state-dead-end').map((f) => f.file), ['g.ts']);
+  assert.deepEqual(places(d, 'H-offchain-index').map((f) => f.file), ['M.tsx']);
+});
+
+await ok('skips node_modules / managed / tests, counts unreadable, large and binary files', () => {
+  const d = project({
+    'src/a.ts': `export {};\n`, 'src/bad.ts': `export {};\n`, 'src/bin.js': 'a\u0000b',
+    'node_modules/x/index.ts': `inMemoryPrivateStateProvider();\n`, 'contract/managed/c/index.js': `inMemoryPrivateStateProvider();\n`,
+    'src/a.test.ts': `inMemoryPrivateStateProvider();\n`, 'src/big.ts': 'x'.repeat(1_000_001),
+  });
+  const r = audit(d, { readFile: (abs) => { if (abs.endsWith('bad.ts')) { const e = new Error('denied') as NodeJS.ErrnoException; e.code = 'EACCES'; throw e; } return readFileSync(abs); } });
+  assert.equal(r.filesScanned, 1);
+  assert.deepEqual(r.skipped.map((s) => s.file).sort(), ['src/bad.ts', 'src/big.ts', 'src/bin.js']);
+  assert.match(r.skipped.find((s) => s.file === 'src/bad.ts')!.reason, /EACCES/);
+  assert.equal(r.findings.length, 0);
+  assert.equal(audit(d, { includeTests: true }).findings.filter((f) => f.rule === 'A-inmemory').length, 1, '--include-tests adds src/a.test.ts');
+});
+
+await ok('"필요 없음" with WHEN-NOT on a folder with no private state; not on one with privateStateId', async () => {
+  const out: string[] = [];
+  assert.equal(await main(['audit', path.join(ROOT, 'audit/fixtures/no-private-state')], (s) => out.push(s), () => {}), 0);
+  assert.match(out.join('\n'), /필요 없음/);
+  assert.match(out.join('\n'), /docs\/WHEN-NOT\.md/);
+  assert.match(out.join('\n'), /건너뛴 파일 0개/);
+  const d = project({ 'a.ts': `submitCallTx(p, { privateStateId: 'x' });\n` });
+  const out2: string[] = [];
+  await main([d], (s) => out2.push(s));
+  assert.doesNotMatch(out2.join('\n'), /필요 없음/);
+});
+
+await ok('main: usage errors exit 2, --json parses, --help exits 0', async () => {
+  const err: string[] = [];
+  assert.equal(await main(['audit'], () => {}, (s) => err.push(s)), 2);
+  assert.equal(await main(['audit', '/no/such/folder-cg'], () => {}, (s) => err.push(s)), 2);
+  assert.equal(await main(['audit', '.', '--bogus'], () => {}, (s) => err.push(s)), 2);
+  assert.equal(await main(['--help'], () => {}), 0);
+  const out: string[] = [];
+  assert.equal(await main(['audit', path.join(ROOT, 'audit/fixtures/no-private-state'), '--json'], (s) => out.push(s)), 0);
+  const j = JSON.parse(out.join(''));
+  assert.equal(j.notNeeded, true);
+  assert.equal(j.whenNot, 'docs/WHEN-NOT.md');
+  assert.deepEqual(j.skipped, []);
+});
+
+await ok('wording: every message says what to check, none calls a place vulnerable', () => {
+  const d = project({ 'web/provider.ts': PROVIDER_LS, 'ui.tsx': `export const p = { privateStateProvider: inMemoryPrivateStateProvider() };\nretry(3);\n` });
+  const r = audit(d);
+  assert.ok(r.findings.length >= 5);
+  for (const f of r.findings) { assert.doesNotMatch(f.message, /취약/); assert.match(f.message, /확인하세요/); }
+  for (const rule of RULES) assert.ok(readFileSync(path.join(ROOT, 'audit/RULES.md'), 'utf8').includes(`## ${rule.id} `), `RULES.md documents ${rule.id}`);
+  assert.ok(readFileSync(path.join(ROOT, 'audit/RULES.md'), 'utf8').split('**거짓 양성 예:**').length - 1 >= RULES.length, 'a false-positive example per rule');
+});
+
+await ok('no network call in audit/**: 0 occurrences of fetch, http(s) modules, sockets', () => {
+  const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = path.join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+  const code = walk(path.join(ROOT, 'audit')).filter((p) => /\.[cm]?[jt]sx?$/.test(p) && !p.includes(`${path.sep}fixtures${path.sep}`));
+  assert.ok(code.length >= 4);
+  for (const p of code) assert.doesNotMatch(readFileSync(p, 'utf8'), /\bfetch\b|node:(http|https|net|tls|dgram)|XMLHttpRequest|WebSocket/, p);
+});
+
+console.log(`audit.unit: ${n} ok`);

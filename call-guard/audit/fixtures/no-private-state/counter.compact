@@ -1,0 +1,7 @@
+// Control for `call-guard audit`: a contract with no private state (WHEN-NOT case 2). No witnesses.
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+export ledger round: Counter;
+export circuit increment(): [] {
+  round.increment(1);
+}
