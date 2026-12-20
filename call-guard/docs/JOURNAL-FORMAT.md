@@ -29,7 +29,7 @@
 | `txIds` | `string[]?` | submitting | 완성된 거래의 식별자 전부. 노드에 넘기기 **직전에** 적어요. 16진수만 적고 앞의 `0x`는 떼요(I21). submitted 단계에서 노드가 돌려준 번호가 16진수이고 처음 보는 것이면 맨 앞에 더해요. |
 | `ttl` | `string?` | submitting | 거래 TTL(ISO 시각). 거래 안 intent들의 TTL 중 가장 이른 값이에요. **체인 시간**이 이 값 + 여유(`ttlMarginMs`, 기본 120초)를 넘어야 "못 찾음"을 "안 들어감"으로 봐요. TTL 없는 거래는 보내지 않아요. |
 | `network` | `string?` | reserved | 호출한 망의 제네시스 해시(`chain.genesis()`). 지금 망과 다르면 `foreign`으로 두고 지우지 않아요. |
-| `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터(구현 예정) `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
+| `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터 `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -102,11 +102,11 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `<dir>/<key>.hold` | guard가 `callTx`·`reconcile`·`resolve`·`discard` 한 번 동안 잡는 키별 프로세스 간 잠금(I18). 내용 형식은 `.lock`과 같아요. |
 
 - `create()`: 봉투를 임시 파일에 쓰고 fsync → `link(tmp, <key>.entry)` → 임시 파일 지움 → 폴더 fsync. `link()`는 이름이 있으면 `EEXIST`로 실패하니 자리 잡기가 원자적이고, **빈 파일이 보이는 순간이 없어요**(0.1.0-rc1은 `wx` 열기 뒤 쓰기라 그 사이 다른 프로세스가 빈 파일을 봤어요: T3 버그 1). 이름이 있으면 `false`. 단 그 파일이 **비어 있고 1분(`EMPTY_DEBRIS_MS`)보다 오래됐으면** 옛 판의 `create()` 충돌 잔해로 보고 작업 잠금 아래에서 다시 확인한 뒤 지우고 한 번 더 시도해요. 1분보다 새 빈 파일은 옛 판 프로세스가 아직 쓰는 중일 수 있어서 건드리지 않아요.
-- `put()`: 작업 잠금 아래에서 저장된 항목을 읽어 `id`가 다르면 `JournalOwnershipError`. 이름이 있으면 임시 파일 fsync → 이름 바꾸기, **이름이 없으면**(그 사이 정리됨) `link()`로만 다시 만들어요: 그 사이 다른 호출이 `create()`로 자리를 잡았으면 `EEXIST` → `JournalOwnershipError`. 그다음 폴더 fsync(I3). 폴더 fsync를 못 하는 플랫폼(EISDIR, EPERM, EINVAL, ENOTSUP, EBADF)은 건너뛰고, 다른 오류는 그대로 올려요.
+- `put()`: 작업 잠금 아래에서 저장된 항목을 읽어 `id`가 다르면 `JournalOwnershipError`. **빈 파일**은 다른 프로세스의 `create()`가 아직 쓰는 중일 수 있어 남의 것으로 보고 `JournalOwnershipError`예요. 저장된 항목의 `id`를 **읽지 못하면**(풀 수 없음, `EIO` 같은 읽기 오류) 아무것도 바꾸지 않고 그 오류를 던져요(0.1.1, I33 나). 이름이 있으면 임시 파일 fsync → 이름 바꾸기, **이름이 없으면**(그 사이 정리됨) `link()`로만 다시 만들어요: 그 사이 다른 호출이 `create()`로 자리를 잡았으면 `EEXIST` → `JournalOwnershipError`. 그다음 폴더 fsync(I3). 폴더 fsync를 못 하는 플랫폼(EISDIR, EPERM, EINVAL, ENOTSUP, EBADF)은 건너뛰고, 다른 오류는 그대로 올려요.
 - `get()`: 파일이 없으면 `null`. **빈 파일도 `null`**이에요(옛 판 `create()` 잔해). 풀 수 없으면 `JournalUnreadableError`. 잠그지 않아요.
 - `list()`: `.entry` 파일 전부. 못 읽는 항목은 던지지 않고 `unreadable`에 담아요. 항목은 `createdAt` 순. `listInfo()`는 같은 목록을 `EntryInfo`(평문 `nextPrivateState` 없는 동결 사본)로 돌려줘요.
-- `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 지운 뒤 폴더 fsync.
-- `hold(key)`: guard가 쓰는 프로세스 간 잠금. 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요).
+- `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 빈 파일이면 그대로 둬요. 저장된 항목의 `id`를 읽지 못하면 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
+- `hold(key)`: guard가 쓰는 프로세스 간 잠금. 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
 - 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid가 이 프로세스와 같은데 `run`이 다름(재시작), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 잠금 파일을 고유한 이름으로 `rename` 하고(원자적), 옮긴 내용이 버리기로 판단한 그 내용인지 확인해요. 그 사이 다른 쪽이 새 잠금을 잡았으면 `link()`로 되돌려 놓아요.
 - `FileJournalStore.open(dir, password, { readOnly: true })`: 폴더나 `salt`가 없으면 던지고, 폴더·소금·잠금을 만들지 않아요. `get`·`list`·`listInfo`만 되고 `create`·`put`·`remove`·`hold`는 던져요(`doctor`가 써요).
 - 남는 전제: 파일 시스템이 `link()`·`rename()`을 원자적으로 해야 해요(로컬 파일 시스템은 그래요. NFS 등 네트워크 파일 시스템은 전제 밖). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT)에서는 `create()`가 던져요.
@@ -121,6 +121,8 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 - 모든 쓰기는 `durability: 'strict'`인 readwrite 트랜잭션 하나이고, 트랜잭션이 끝난 뒤에 호출이 다음으로 가요.
 - `create()`는 같은 트랜잭션 안에서 키를 확인하고 `add()`해요. `put()`·`remove()`도 같은 트랜잭션 안에서 `<key>#id`를 확인해서, 탭 사이에서도 정확해요.
+- `get()`·`list()`는 봉투를 푼 항목의 `id`를 `<key>#id`와 맞대요(0.1.1). `#id`가 없거나 다른 호출의 것이면 그 항목은 읽을 수 없음(`JournalUnreadableError`, `list()`는 `unreadable`)이에요. guard의 `reconcile()`은 `unreadable`로 알리고 `discard(key)`로 지워요.
+- 봉투는 있는데 `#id`가 없으면 `put()`·`remove(key, id)`는 아무것도 바꾸지 않고 던져요(I33 나). `#id`가 다른 호출의 것이면 주인 확인은 `#id`를 따라가요: `put()`은 `JournalOwnershipError`, `remove(key, id)`는 그대로 둬요. 시험: `test/idb.unit.ts` "#id: written with every entry …", `test/journal-contract.unit.ts` "[indexeddb] …" 7줄.
 
 ### 시험용: `MemoryJournalStore`
 
@@ -156,7 +158,9 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `test/journal.unit.ts`: "second open call on the same private state refused", "no plaintext on disk", "reopen restores bigint/bytes", "wrong password refused", "list reports unreadable instead of throwing", "empty leftover of a crash inside create() reads as none", "I3 file journal: salt and create write a tmp file, fsync it, link it (never visible half-written), then fsync the dir; put fsyncs tmp before rename and dir after; …"
 - `test/journal-xproc.unit.ts`(실제 OS 프로세스): "2 processes x 400 create/put/remove on one key: … 0 lost, … 0 empty files seen, nothing left over", "empty journal file: younger than a minute kept …; older is debris, cleared by create()", "put/remove id-conditional; put re-creates a removed entry only if the name is still free", "locks: live holder blocks (hold null, remove waits); dead pid / reused pid of this run / before boot / garbage / old other-host lock broken", "guard takes the journal's cross-process hold: …", "read-only open: …"
 - `test/twoproc/repro-empty-create.ts`, `test/twoproc/repro-stale-remove.ts`(T3 재현, 이제 `ok:`로 끝나고 종료 코드 0)
-- `test/idb.unit.ts`: "exclusive create", "reopen restores bigint/bytes", "wrong password: unreadable, listed not thrown", "put/remove conditional on entry id", "slot free again after remove"
+- `test/idb.unit.ts`: "exclusive create", "reopen restores bigint/bytes", "wrong password: unreadable, listed not thrown", "put/remove conditional on entry id", "slot free again after remove", "#id: written with every entry; a box without it -> get/list unreadable, put/remove(key, id) refused with nothing changed, …"
+- `test/journal-contract.unit.ts`(0.1.1, 세 저장소 공통 계약): "journal contract: 72 cases over 3 stores (none / same id / other id / unverifiable / read EIO + store-specific states x put, remove(k, id), remove(k), get); a failed id check changes nothing"
+- `test/journal.unit.ts`(0.1.1): "I30 file journal: a hold whose release failed (unlink EIO) throws, and this process … takes the key again at once; a live hold still blocks", "remove then directory fsync EIO: throws with removed: true and the file is gone …"
 - `test/hash.unit.ts`: "sha256 matches node:crypto (padding edges, utf-8)", "codec has no Buffer and round-trips bytes/bigint; stateHash stable"
 - `test/calltx.unit.ts`: "I21 0x-prefixed id: journaled without 0x, looked up, stored", "I21 non-hex id from the node: not journaled, settled by the inspected ids", "I25 … no candidate-state bytes, entries frozen copies; mutating them changes no journal write"
 - `test/invariants.prop.ts`: "I12/I13 runtime: second submit refused before it leaves; journal stays submitted with the first tx id"

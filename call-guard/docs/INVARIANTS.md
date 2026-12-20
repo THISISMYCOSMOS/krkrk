@@ -348,7 +348,7 @@
 
 - **형식:** `withLock(k, fn)`에서 `fn`이 값 `v`로 끝나면 `withLock`도 `v`, 오류 `x`로 끝나면 `x`예요. `release`의 성패와 무관해요. `release`가 던지면 `emit({ kind: 'warning', key, code: 'hold-release-failed', detail })`. `callTx`의 반환값과 `CallNotStoredError`에는 `cleanup: string[]`로 같은 문장이 붙어요(사건 처리기가 없어도 사라지지 않게).
 - **파일 일지:** 해제에 실패한 자기 잠금이 같은 프로세스를 `holdStaleMs` 동안 막지 않아요. `FileJournalStore`가 "이 프로세스가 놓으려던 토큰" 집합을 두고, `stale()`은 그 내용을 버려진 것으로 봐요(J 갈래, MASTER-PLAN A10). 그래서 해제에 실패한 토큰은 같은 프로세스가 곧바로 다시 잡아요(같은 폴더의 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요.
-- **왜:** `guard.ts:151`의 `finally { await release?.(); }`가 던지면 `fn`의 반환값도, 던진 오류도 사라져요. 사건은 `stored`인데 호출자는 맨 `Error`를 받아요. `CallNotStoredError(pending)`도 같이 덮여서, 노드에 넘긴 호출이 맨 오류로 나와요. README의 "그 밖의 오류는 다시 해도 된다"와 만나면 이중 제출로 이어져요. 파일 일지에서는 `.hold`가 남아 그 키가 30분 동안 `PendingCallError`예요.
+- **왜:** `guard.ts:151`의 `finally { await release?.(); }`가 던지면 `fn`의 반환값도, 던진 오류도 사라져요. 사건은 `stored`인데 호출자는 맨 `Error`를 받아요. `CallNotStoredError(pending)`도 같이 덮여서, 노드에 넘긴 호출이 맨 오류로 나와요. 0.1.0 README의 "그 밖의 오류는 다시 해도 된다"(0.1.1에서 지움)와 만나면 이중 제출로 이어져요. 파일 일지에서는 `.hold`가 남아 그 키가 30분 동안 `PendingCallError`예요.
 - **검사:** 런타임 없음(구조로 지킴). unit `calltx.unit.ts` "I30 release fails after a stored call …", "I30 release fails while pending …"; `journal.unit.ts` "I30 file journal: a hold whose release failed …", "I30 operation lock: a failed unlock …"; `journal-xproc.unit.ts` "I30 across processes …"; model `release` 던짐 단계; 변이 X25, X30f·X30g·X30h(해제 실패한 토큰을 버려진 것으로 보지 않음).
 
 ### I31. `stored`는 체인 착지와 기기 저장만 말하고, 일지 정리는 따로 말해요 (새로, 0.1.1-rc1, Astra 8229cb2 경로 2·3)
