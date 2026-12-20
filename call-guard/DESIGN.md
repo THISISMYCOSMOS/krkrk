@@ -50,6 +50,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - `callTx`도 블록 확인 뒤 `reconcile`과 **같은 판정 함수**(`decide`)로 저장해요. 그래서 정상 경로에서도 "그 사이 저장 상태가 바뀌었으면 덮어쓰지 않음"이 지켜져요.
 - 일지에는 바뀔 비공개 상태가 들어가서 AES-256-GCM으로 암호화해요(SDK 저장소와 같은 수준). 오류·사건·`reconcile()` 결과·`pending()`에는 평문을 뺀 동결 사본(`EntryInfo`)만 나가요(I25).
 - 거래 번호와 TTL은 노드에 넘기기 **직전에** 적고 다시 읽어 확인해요(I4). 넘긴 뒤 적는 틈이 없어요. 파일 일지는 `create`·`put`·`remove`마다 파일·디렉터리를 fsync해요(I3).
+- **B 묶음(`3d364e0`):** ① 자리를 잡다가 앞 호출의 항목을 만나면, `callTx`는 그 항목을 같은 잠금 안에서 `reconcile()`과 똑같이(`settle()`, 같은 판정표·검사·사건) 한 번 정리하고, 비었을 때만 이어가요. 비지 않으면 `PendingCallError.settled`로 그 결과를 돌려줘요. 판정 규칙을 새로 만들지 않고 정리 시점만 앞당긴 것이에요. ② `submitting`이 지속 저장되고 확인된 뒤 `beforeSubmit` 사건을 내요(기다리지 않음). ③ 항목마다 원장 시대(`era`)를 적고, 시대가 다른 항목은 빈 답으로 지우지 않아요(I37). ④ `open(spec)`은 `callTx` 밖에서 보내는 호출을 같은 형식·같은 자리 규칙으로 `submitting`(또는 `submitted`)부터 적어요. ⑤ `reconcile({ deadlineMs, signal })`은 앱 시작을 붙잡지 않고, `watch()`는 `reconcile()`을 다시 부르기만 해요(판정 없음). ⑥ `wrap(deployed, { privateStateId })`는 SDK 핸들의 `callTx.x(...)`를 `callTx`로 돌려요.
 
 ## 예외 처리 (확정)
 
@@ -69,7 +70,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 | `pending` 대기 | 체인에 안 보이거나 `FailEntirely`이고(노드가 거절한 경우 포함), 인덱서는 명시적으로 답했고, 체인 시간이 TTL + 여유 전(같으면 전) | 유지 | 그대로 | 막음(남은 시간 `retryAfterMs`) | TTL + 여유 |
 | `offline` 판정 불가: 물을 수 없음 | 체인 답이 없음: 연결 실패, 시간 초과, 오류, 이상한 데이터, 망이 적힌 항목인데 답에 망이 없음 | 유지 | 그대로 | 막음 | 연결이 돌아올 때까지 |
 | `foreign` 다른 망·다른 계정 | 항목의 망(제네시스 해시)과 답의 망이 둘 다 있고 서로 다름, 또는 항목의 `scope`가 guard의 `scope`와 다름(I27; 체인에 묻지도, 저장 상태와 비교하지도 않음) | 유지 | 그대로 | 막음 | 다른 망: 개발자가 망을 확인하고 `discard` 할 때까지. 다른 계정: 그 계정의 guard가 정리할 때까지(`resolve`·`discard` 거부) |
-| `undecidable` 판정 불가: 사람이 정함 | 체인이 `FailFallible`(일부만 들어감. SDK도 "체인을 읽고 직접 정하라". call-guard는 거래 전체 상태만 봐서 이 호출의 효과가 들어갔는지 모름), 또는 제출된 항목인데 번호·TTL이 없거나 TTL이 날짜로 안 읽힘(손상·다른 작성자만) | 유지 | 그대로 | 막음 | 개발자가 `resolve`(착지했으면) 또는 `discard(key, { force: true, reason })` 할 때까지 |
+| `undecidable` 판정 불가: 사람이 정함 | 체인이 `FailFallible`(일부만 들어감. SDK도 "체인을 읽고 직접 정하라". call-guard는 거래 전체 상태만 봐서 이 호출의 효과가 들어갔는지 모름), 또는 제출된 항목인데 번호·TTL이 없거나 TTL이 날짜로 안 읽힘(손상·다른 작성자만), 또는 (B 묶음, I37) 항목의 원장 시대가 guard와 다른데 빈 답·`FailEntirely`가 TTL + 여유를 넘음(다른 시대의 "없음"은 증거가 아님) | 유지 | 그대로 | 막음 | 개발자가 `resolve`(착지했으면) 또는 `discard(key, { force: true, reason })` 할 때까지 |
 | `conflict` 덮어쓰기 거부 | 들어갔는데 저장 상태가 시작 때와도, 새 상태와도 다름 | 유지 | 그대로 | 막음 | 개발자가 `resolve` 할 때까지 |
 | `busy` 진행 중 | 제출 전 단계의 항목을 살아 있는 다른 호출이 잡고 있음, 또는 같은 상태의 잠금(프로세스 안 `HELD`, 브라우저 Web Locks, 파일 일지 `hold`)을 다른 호출이 쥐고 있음 | 남의 것 | 그대로 | 이번 호출 거부(`PendingCallError`) | 주인이 끝날 때까지. 주인을 판단 못 하면 30분(`maxBuildMs`·`holdStaleMs`) |
 | `unreadable` 못 읽음 | 일지 복호화 실패(비밀번호 바뀜, 파일 깨짐) | 유지 | 그대로 | 그 상태만 막음, 다른 계약은 정상 | 개발자가 `discard` 할 때까지 |
@@ -108,7 +109,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 
 | # | 지켜야 할 것 | 시험 | 결과 |
 |---|---|---|---|
-| Q1 | 어느 단계에서 끊겨도 잃음·잘못 저장 0건 | `npm test`(단위·속성·모델: 판정표 14줄(0–13), 저장 직후 죽음, 만들다 실패, 죽은 주인, 무작위 시나리오) | ok 139줄, not ok 0줄(`test/logs/npm-test-F5.txt`, 0.1.0-rc5). 모델 30000개 "invariants held after every step"(`FC_RUNS=30000`) |
+| Q1 | 어느 단계에서 끊겨도 잃음·잘못 저장 0건 | `npm test`(단위·속성·모델: 판정표 14줄(0–13, B 묶음에서 6a·12a), 저장 직후 죽음, 만들다 실패, 죽은 주인, 무작위 시나리오) | B 묶음 `0fdcda5`: ok 247줄, not ok 0줄(로그 파일 없음). 앞선 판: ok 139줄, not ok 0줄(`test/logs/npm-test-F5.txt`, 0.1.0-rc5). 모델 30000개 "invariants held after every step"(`FC_RUNS=30000`) |
 | Q2 | 시험이 실제로 어긴 코드를 잡음 | `node test/mutants.ts`: INVARIANTS.md의 망가뜨리기 12가지 | 12/12 잡음, 덤 21/21(`test/logs/mutants-F5.txt`) |
 | Q3 | 안 보이는 거래를 실패로 단정 안 함 | 단위: 대기 후 늦게 들어감 → 저장, 기기 시계는 TTL 지났지만 체인 시간은 전 → 대기, TTL+여유 지나야 버림, 인덱서 안 닿음·시간 초과 → offline. 실제 인덱서 전제 | 통과. Preview 인덱서 8/8(`test/logs/indexer-live-F5.txt`, rc5 조회), 로컬 devnet 인덱서 8/8(`test/logs/indexer-live-devnet-F5.txt`) |
 | Q4 | 같은 상태 동시 호출은 하나만 | 단위(같은 프로세스), 두 OS 프로세스 3경우 × 50회, Chromium 두 탭 | 통과(`test/logs/twoproc-F5.txt`, `test/logs/browser-B3-F5.txt`) |
@@ -131,6 +132,15 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 ## 변경 기록
 
 아래는 판마다 바뀐 것이에요. 위 본문이 지금 판의 설명이고, 여기 적힌 옛 동작(한 요청 읽기, `O_EXCL` 만들기 등)은 지금 판에 없어요.
+
+### B 묶음 (2026-12-20, `3d364e0`·`7254dbe`, 판 번호는 아직 0.1.1-rc1)
+
+- B1 스스로 정리: `callTx`·`open()`이 자리에 남은 앞 호출을 `reconcile()`처럼 한 번 정리해요(`PendingCallError.settled`). 죽은 주인의 예약도 `settled` 사건을 내요(I22). 자리 잡기에도 I34(잠금을 잃으면 만들지 않음). `reconcile({ deadlineMs, signal })`(보지 못한 항목 `offline`, 정리 중이던 항목 `busy` + 늦은 `settled` 사건, I23), `watch()`.
+- B2 `wrap(deployed, { privateStateId })`, 성공 값에 `result`·`private`·`public`.
+- B3 `beforeSubmit` 사건(지속된 `submitting` 뒤, 기다리지 않음), `chainTime`·`settlesAfter`.
+- B7 `open(spec)`. B8 항목의 `era`(I37 새로, I13에 시대 더함). B9 `@proof-kit/call-guard/seal`.
+- 모델: 시대·`open`·`reconcileA` 단계, 고정 시나리오 11개. 변이 X36–X48. `npm test` ok 247줄(`0fdcda5`).
+- 공개 API는 더하기만 했어요(기존 서명·결과 모양 그대로, 성공 값에 칸만 늘어남).
 
 ### 0.1.0 (2026-12-20)
 
