@@ -200,3 +200,64 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   }
   console.log(`ok I25 ${events.length} events + ${errors.length} errors + reconcile/pending: no candidate-state bytes, entries frozen copies; mutating them changes no journal write`);
 }
+
+// 15. I30 / I31 (Astra 8229cb2 paths 1-3; GPT's two scripts with their assertions turned to the safe side). A separate
+//     journal per case; set and submit are counted.
+{
+  let sets = 0, subs = 0;
+  const prov: any = { privateStateProvider: { forContract: () => ({ get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: unknown) => { sets++; store.set(k, v); } }) },
+    midnightProvider: { submitTx: async (f: any) => { subs++; return providers.midnightProvider.submitTx(f); } } };
+  const mkG = (jj: MemoryJournalStore, evs: GuardEvent[], extra: any = {}) => createCallGuard(prov, { journal: jj, sdk, chain: fakeChain, waitMs: 5, pollMs: 1, onEvent: (e) => evs.push(e), ...extra });
+  const c15 = (gg: any) => caught(gg.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', args: [1] }));
+  const failingHold = (jj: MemoryJournalStore) => { (jj as any).hold = async () => { const r: any = async () => { throw new Error('unlock EIO'); }; r.lost = () => false; return r; }; };
+  landOnSubmit = true; nodeBehaviour = 'accept';
+  // (a) release fails after a stored call: the value is returned (not a bare Error), cleanup 1, one warning event.
+  {
+    const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; failingHold(jj); const gg = mkG(jj, evs);
+    const t0 = store.get('ps').total; sets = 0; subs = 0;
+    const res = await c15(gg);
+    assert.equal(res.status, 'SucceedEntirely'); assert.equal(res.journal, 'removed'); assert.equal(res.cleanup.length, 1); assert.match(res.cleanup[0], /unlock EIO/);
+    const warns = evs.filter((e) => e.kind === 'warning'); assert.equal(warns.length, 1); assert.deepEqual([(warns[0] as any).code, (warns[0] as any).detail], ['hold-release-failed', res.cleanup[0]]);
+    assert.deepEqual([store.get('ps').total, jj.m.size, subs, sets], [t0 + 1n, 0, 1, 1]);
+    console.log('ok I30 release fails after a stored call: value returned, cleanup 1, one warning event; state +1, journal 0, 1 submit, 1 set');
+    // (b) release fails while the call is pending: CallNotStoredError(pending) as it was, entry kept, cleanup on the error.
+    landOnSubmit = false;
+    const e: any = await c15(gg).then(() => null, (x) => x);
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(e.journal, 'kept'); assert.equal(e.cleanup.length, 1); assert.match(e.cleanup[0], /unlock EIO/);
+    assert.equal(jj.m.size, 1); landOnSubmit = true;
+    chain.set((await jj.list()).entries[0].txIds![0], { status: 'SucceedEntirely', blockHeight: 40 });
+    const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'stored'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0);
+    console.log('ok I30 release fails while pending: CallNotStoredError(pending) unchanged (not masked), journal kept, cleanup on the error; reconcile stores it');
+  }
+  // (c) the journal remove throws BEFORE deleting, after the save: D-1, the value is returned with journal 'kept'; the next
+  //     callTx is blocked; reconcile removes it with no second set.
+  {
+    const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; const orig = jj.remove.bind(jj); let fail = 'before' as '' | 'before' | 'after';
+    jj.remove = async (k: string, id?: string) => { const f = fail; fail = ''; if (f === 'after') await orig(k, id); if (f) throw new Error(`EIO: remove (${f})`); return orig(k, id); };
+    const gg = mkG(jj, evs); const t0 = store.get('ps').total; sets = 0; subs = 0;
+    const res = await c15(gg);
+    assert.equal(res.status, 'SucceedEntirely'); assert.equal(res.journal, 'kept'); assert.deepEqual([store.get('ps').total, jj.m.size, sets, subs], [t0 + 1n, 1, 1, 1]);
+    const ev: any = evs.find((x) => x.kind === 'settled'); assert.equal(ev.outcome, 'stored'); assert.equal(ev.journal, 'kept'); assert.match(ev.detail, /saved; removing its journal entry failed \(EIO: remove \(before\)\): the entry is kept/);
+    await assert.rejects(c15(gg), (x: any) => x instanceof PendingCallError && /not settled/.test(x.message));
+    const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'stored'); assert.match(rr[0].detail, /already saved/); assert.equal(rr[0].journal, 'removed');
+    assert.deepEqual([store.get('ps').total, jj.m.size, sets, subs], [t0 + 1n, 0, 1, 1]);
+    console.log("ok I31 remove fails before deleting, after the save: value returned, journal 'kept'; next callTx PendingCallError; reconcile -> stored (already saved), no second set, journal 0");
+    // (d) the remove throws AFTER deleting (e.g. the directory sync): journal 'unknown', no "kept" claim anywhere; reconcile -> [].
+    fail = 'after'; evs.length = 0;
+    const res2 = await c15(gg);
+    assert.equal(res2.status, 'SucceedEntirely'); assert.equal(res2.journal, 'unknown'); assert.equal(jj.m.size, 0);
+    const ev2: any = evs.find((x) => x.kind === 'settled'); assert.equal(ev2.journal, 'unknown'); assert.doesNotMatch(ev2.detail, /kept/); assert.match(ev2.detail, /it reads as gone: whether it is gone for good is unknown/);
+    assert.deepEqual(await gg.reconcile(), []);
+    console.log("ok I31 remove fails after deleting: value returned, journal 'unknown', no 'kept' in the detail; reconcile -> []");
+  }
+  // (e) dropped (FailEntirely, fastDrop) and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile drops it.
+  {
+    const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; const orig = jj.remove.bind(jj); let fail = true;
+    jj.remove = async (k: string, id?: string) => { if (fail) { fail = false; throw new Error('EIO: remove'); } return orig(k, id); };
+    const gg = mkG(jj, evs, { fastDrop: true }); nodeBehaviour = 'failEntirely';
+    const e: any = await c15(gg).then(() => null, (x) => x); nodeBehaviour = 'accept';
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'dropped', String(e)); assert.equal(e.journal, 'kept'); assert.match(e.detail, /the entry is kept/); assert.equal(jj.m.size, 1);
+    const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'dropped'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0);
+    console.log("ok I31 dropped and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile removes it");
+  }
+}

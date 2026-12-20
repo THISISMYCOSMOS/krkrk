@@ -442,7 +442,10 @@ type Fate = 'land' | 'never' | 'fail' | 'partial' | 'failThenLand'; // failThenL
 type Cut = { kind: 'crash' | 'fail'; point: string; nth: number } | null;
 const CRASH_POINTS = ['build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
   'put:submitted:before', 'put:submitted:after', 'observe', 'psget', 'set:before', 'set:after', 'remove:before', 'remove:after', 'create:after'];
-const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop'];
+// remove:after: the entry is gone, then remove throws (a failed directory sync); release: the cross-process hold's release
+// throws (I30); get: one journal read throws (I33: the read again under the lock, the read-back after a failed remove, ...).
+const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop',
+  'remove:after', 'release', 'get'];
 const cutA: fc.Arbitrary<Cut> = fc.option(fc.oneof(
   fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
   fc.record({ kind: fc.constant('fail' as const), point: fc.constantFrom(...FAIL_POINTS), nth: fc.integer({ min: 1, max: 2 }) }),
@@ -555,7 +558,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 submitting without tx ids / TTL');
       await inner.put(e); await hook(`put:${e.phase}:after`);
     },
-    get: async (k) => { if (W.failGet.has(k)) throw new Error('EIO: injected read failure'); return inner.get(k); },
+    get: async (k) => { if (W.failGet.has(k)) throw new Error('EIO: injected read failure'); await hook('get'); return inner.get(k); },
     list: () => inner.list(),
     async remove(key, id) {
       await hook('remove:before');
@@ -563,6 +566,21 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       await inner.remove(key, id); await hook('remove:after');
     },
   };
+  // Each process has its own journal object over the one journal (as FileJournalStore per process), with a cross-process
+  // hold per key (I18): a live holder blocks it, a dead one's hold is taken over. A failing release (I30) frees the
+  // hold and then throws (the fixed FileJournalStore: a token that failed to release does not block its own process).
+  const holds = new Map<string, { run: string }>();
+  const journalOf = (run: string): JournalStore => ({
+    ...journal,
+    async hold(key) {
+      const h = holds.get(key);
+      if (h && h.run !== run && liveRuns.has(h.run)) return null;
+      const rec = { run }; holds.set(key, rec);
+      const release: any = async () => { if (holds.get(key) === rec) holds.delete(key); await hook('release'); };
+      release.lost = () => holds.get(key) !== rec;
+      return release;
+    },
+  });
   // A private-state store: bound to one account (as levelPrivateStateProvider({ accountId })), or (bound null) one object
   // that follows the wallet's current account W.acct (the shape I28 is about).
   const psFor = (bound: string | null) => {
@@ -678,7 +696,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     };
     const onEvent = async (ev: GuardEvent) => { events.push(ev); leak(ev, `'${ev.kind}' event`); if (ev.kind === 'settled') count(ev.outcome); if (ev.kind === 'resolved') count(`resolve:${ev.action}`); };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
+    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
@@ -731,12 +749,22 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
     if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
-    if (r.v) { const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate'); }
+    if (r.v) {
+      const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate');
+      // I31: the journal state on the result is a fact: 'kept' -> the call's entry is there, 'removed' -> it is not
+      const mine = W.byId.get(r.v.txId); const cur = mine ? await rawGet(keyOf('c', s.ps, mine.scope)) : undefined;
+      if (r.v.journal === 'kept' && (!mine?.entryId || cur?.id !== mine.entryId)) bad(`I31 callTx said journal 'kept' but the journal holds ${cur?.id ?? 'nothing'}`);
+      if (r.v.journal === 'removed' && mine?.entryId && cur?.id === mine.entryId) bad("I31 callTx said journal 'removed' but the entry is there");
+      if (r.v.cleanup?.length) count('callTx:stored+cleanup'); if (r.v.journal !== 'removed') count(`callTx:stored+journal:${r.v.journal}`);
+    }
     if (r.e instanceof CallNotStoredError) {
       checkResults([r.e]);
       const cur = await rawGet(r.e.entry.key);
       const kept = !['dropped', 'stored'].includes(r.e.outcome);
-      if (kept && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19 callTx reported ${r.e.outcome}/${r.e.entry.phase} but the journal holds ${cur?.phase ?? 'nothing'}`);
+      if (kept && r.e.journal !== 'kept') bad(`I31 ${r.e.outcome} (nothing removed) reported journal ${r.e.journal}`);
+      if (r.e.journal === 'kept' && (cur?.id !== r.e.entry.id || cur.phase !== r.e.entry.phase)) bad(`I19/I31 callTx reported ${r.e.outcome}/${r.e.entry.phase}, journal kept, but the journal holds ${cur?.phase ?? 'nothing'}`);
+      if (r.e.journal === 'removed' && cur?.id === r.e.entry.id) bad(`I31 callTx reported journal removed but the entry is there`);
+      if (r.e.cleanup?.length) count('callTx:CallNotStoredError+cleanup');
     }
     // A finished call (any error) leaves no reservation owned by a live process: otherwise the slot is blocked for nothing.
     // (Known gap, INVARIANTS.md I20: if journal.remove itself fails here, the reservation stays until maxBuildMs.)
@@ -766,8 +794,21 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     else if (s.t === 'catchup') { W.behind = Math.min(s.behindSec * 1000, W.now - BASE); W.catchStep = s.stepSec * 1000; count('catchup'); }
     else if (s.t === 'nearTtl') { const last = W.txs[W.txs.length - 1]; if (last) W.now = Math.max(W.now, last.ttl + s.sec * 1000); }
     else if (s.t === 'reconcile') {
+      const listed = (await inner.list()).entries;
       const r = await op(() => P.guard.reconcile(), s.cut, s.sw);
       if (r.v) checkResults(r.v); if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
+      if (r.v) {
+        // I31: 'kept' -> the entry is there with that id; 'removed' -> it is not
+        for (const x of r.v) if (x.entry) {
+          const cur = await rawGet(x.key);
+          if (x.journal === 'kept' && cur?.id !== x.entry.id) bad(`I31 reconcile said ${x.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
+          if (x.journal === 'removed' && cur?.id === x.entry.id) bad(`I31 reconcile said ${x.outcome}, journal removed, but the entry is there`);
+          if (x.journal !== 'removed' && ['stored', 'dropped'].includes(x.outcome)) count(`reconcile:${x.outcome}+journal:${x.journal}`);
+        }
+        // I33: an entry listed before but left out of the results is gone or replaced (a failed read is never "none")
+        const shown = new Set(r.v.map((x) => x.entry?.id));
+        for (const e of listed) if (!shown.has(e.id) && (await rawGet(e.key))?.id === e.id) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
+      }
     } else if (s.t === 'reconcile2') {
       const rs = await Promise.allSettled([P.guard.reconcile(), P.guard.reconcile()]);
       for (const x of rs) if (x.status === 'fulfilled') checkResults(x.value); else if (x.reason instanceof InvariantError) bad(`runtime ${x.reason.message}`);

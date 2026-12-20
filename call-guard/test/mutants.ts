@@ -148,11 +148,18 @@ const MUTATIONS: Mutation[] = [
   { id: 'X22', name: 'otherScope를 옛 정의로 (scope 없는 항목을 scope guard가 "예전처럼" 정리)', inv: 'I29', patches: [
     { file: D, from: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;', to: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;' }] },
   { id: 'X23', name: 'ps.set 직전 scopeNow 확인 빼기 (읽은 뒤 계정이 바뀌어도 씀)', inv: 'I28', patches: [
-    { file: G, from: "      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return { outcome: gate.outcome, detail: gate.detail };\n", to: '' }] },
+    { file: G, from: "      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return keep(gate);\n", to: '' }] },
   { id: 'X24', name: 'ps.set 뒤 scopeNow 확인 빼기 (쓰는 도중 바뀌어도 일지를 지움)', inv: 'I28', patches: [
-    { file: G, from: "      const w1 = await scopeAfterWrite('saved its private state'); if (w1) return w1;\n", to: '' },
-    { file: G, from: "      const w2 = await scopeAfterWrite('saved and read back its private state'); if (w2) return w2; // a switch during the read-back is I28, not I5\n", to: '' }],
+    { file: G, from: "      const w1 = await scopeAfterWrite('saved its private state'); if (w1) return keep(w1);\n", to: '' },
+    { file: G, from: "      const w2 = await scopeAfterWrite('saved and read back its private state'); if (w2) return keep(w2); // a switch during the read-back is I28, not I5\n", to: '' }],
     note: 'I5 다시 읽기 앞뒤의 두 확인(checkStoreScope 호출)을 같이 뺌' },
+  { id: 'X25', name: '잠금 해제 오류가 결과를 덮음 (0.1.0의 finally: stored·pending 대신 맨 Error)', inv: 'I30', patches: [
+    { file: G, from: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail });\n", to: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail }); throw err;\n" }] },
+  { id: 'X26', name: "삭제 실패를 확인 없이 'kept'라고 말함", inv: 'I31', patches: [
+    { file: G, from: "      const said: JournalState = back?.id === e.id ? 'kept' : 'unknown';\n      checkCleanupClaim(said, back, e.id);\n", to: "      const said: JournalState = 'kept';\n" }],
+    note: 'runtime checkCleanupClaim 호출도 같이 뺌' },
+  { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur) : null;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

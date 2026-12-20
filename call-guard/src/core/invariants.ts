@@ -103,3 +103,8 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
 export function checkStoreScope(scope: string | undefined, now: unknown, where: string) {
   invariant(now === scope, 'I28', `${where}: the wallet's current account changed to ${short(now)} (this guard: ${short(scope)}), so the value may have gone to that account's private-state store; journal entry kept`);
 }
+
+/** I31: the guard says a journal entry is 'kept' only about an entry it just read back with the same id. */
+export function checkCleanupClaim(said: string, reread: { id?: string } | null | undefined, id: string) {
+  invariant(said !== 'kept' || reread?.id === id, 'I31', `said journal entry ${id.slice(0, 8)} is kept, but reading it back shows ${reread ? `entry ${String(reread.id).slice(0, 8)}` : 'none'}`);
+}

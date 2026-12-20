@@ -1,7 +1,7 @@
 // reconcile()/resolve() decisions with fake providers (no chain). node test/settle.unit.ts
 import assert from 'node:assert/strict';
 import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError } from '../src/index.ts';
-import { BUSY } from '../src/core/types.ts';
+import { BUSY, JournalUnreadableError } from '../src/core/types.ts';
 import { hostname } from 'node:os';
 
 const store = new Map<string, unknown>();
@@ -133,6 +133,32 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   const out = Object.fromEntries((await g3.reconcile()).map((x) => [x.entry?.id, x.outcome]));
   assert.equal(out.ok, 'stored'); assert.equal(out.bad, 'offline'); assert.deepEqual(st.get('ok'), v2); assert.ok(await j3.get(keyOf('c3', 'bad')));
   console.log('ok I23 one failing entry: others still settled, failing one kept (offline)');
+}
+
+// I33 (Astra 8229cb2 path 5): reconcile reads each listed entry again under its lock. A read that fails there is not
+// "none": that entry's result is offline (unreadable for JournalUnreadableError), one event, entry kept; other entries go on.
+{
+  const j7 = new MemoryJournalStore(); const st = new Map<string, unknown>([['x', v1], ['y', v1], ['z', v1]]); let sets = 0; const evs: any[] = [];
+  const p7 = { privateStateProvider: { forContract: () => ({ get: async (k: string) => st.get(k) ?? null, set: async (k: string, v: unknown) => { sets++; st.set(k, v); } }) } };
+  for (const [i, id] of ['x', 'y', 'z'].entries()) await j7.put({ key: keyOf('c7', id), id, contractAddress: 'c7', privateStateId: id, circuitId: 'x', phase: 'submitted', owner: DEAD,
+    prevHash: stateHash(v1), nextHash: stateHash(v2), nextPrivateState: v2, txIds: ['tx-ok'], ttl: t('13:00'), network: 'g-preview', createdAt: t(`10:0${i}`), updatedAt: t('10:00') });
+  const og = j7.get.bind(j7); const nGet = new Map<string, number>(); let failing = true;
+  j7.get = async (k: string) => { // the 2nd read of x (list() reads once, then reconcile under the lock) throws EIO; of z: unreadable
+    const n = (nGet.get(k) ?? 0) + 1; nGet.set(k, n);
+    if (failing && n === 2 && k === keyOf('c7', 'x')) throw new Error('EIO: i/o error');
+    if (failing && n === 2 && k === keyOf('c7', 'z')) throw new JournalUnreadableError(k, new Error('bad tag'));
+    return og(k);
+  };
+  const g7 = createCallGuard(p7, { journal: j7, chain: fakeChain(() => new Date(t('12:00'))) as any, sdk: {} as any, onEvent: (e) => evs.push(e) });
+  const r = Object.fromEntries((await g7.reconcile()).map((x) => [x.entry?.id, x]));
+  assert.equal(r.x?.outcome, 'offline'); assert.match(r.x.detail, /EIO/); assert.equal(r.x.journal, 'kept');
+  assert.equal(r.z?.outcome, 'unreadable'); assert.equal(r.y?.outcome, 'stored');
+  assert.deepEqual(evs.filter((e) => e.kind === 'settled').map((e) => [e.entry.id, e.outcome]), [['x', 'offline'], ['y', 'stored'], ['z', 'unreadable']]);
+  assert.deepEqual([st.get('x'), st.get('y'), st.get('z')], [v1, v2, v1]); assert.ok(await og(keyOf('c7', 'x'))); assert.ok(await og(keyOf('c7', 'z')));
+  failing = false;
+  const r2 = await g7.reconcile(); assert.deepEqual(r2.map((x) => [x.entry?.id, x.outcome]), [['x', 'stored'], ['z', 'stored']]);
+  assert.deepEqual([st.get('x'), st.get('z'), sets, (await j7.list()).entries.length], [v2, v2, 3, 0]);
+  console.log('ok I33 a failed read again under the lock: that entry offline (unreadable for a damaged one), one event each, kept; others stored; next reconcile stores each once');
 }
 
 // I5 for resolve: the stored state is read back and must hash to what was written before the entry is removed.
