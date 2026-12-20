@@ -1,7 +1,9 @@
 // callTx() flow with a fake SDK and fake chain: every exception path. node test/calltx.unit.ts
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
-import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, type GuardEvent } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, wasNotSent, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, type GuardEvent } from '../src/index.ts';
+import { createGuardCore } from '../src/guard.ts';
+import { nodeLiveness } from '../src/lock/owner.ts';
 
 const TTL = Date.parse('2026-12-19T13:00:00Z');
 let chainNow = new Date('2026-12-19T12:00:00Z');
@@ -223,7 +225,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     // (b) release fails while the call is pending: CallNotStoredError(pending) as it was, entry kept, cleanup on the error.
     landOnSubmit = false;
     const e: any = await c15(gg).then(() => null, (x) => x);
-    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(e.journal, 'kept'); assert.equal(e.cleanup.length, 1); assert.match(e.cleanup[0], /unlock EIO/);
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(e.journal, 'kept'); assert.equal(e.cleanup.length, 1); assert.equal(wasNotSent(e), false); // I35: handed over assert.match(e.cleanup[0], /unlock EIO/);
     assert.equal(jj.m.size, 1); landOnSubmit = true;
     chain.set((await jj.list()).entries[0].txIds![0], { status: 'SucceedEntirely', blockHeight: 40 });
     const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'stored'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0);
@@ -260,4 +262,76 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'dropped'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0);
     console.log("ok I31 dropped and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile removes it");
   }
+}
+
+// 16. I35: wasNotSent(e) is true only for errors thrown before this call's bytes reached the node's submitTx (or a node
+//     refusal under fastDrop, which fastDrop takes as final); false for everything thrown after the hand-over
+//     (CallNotStoredError, InvariantError) and for a thrown primitive (unknown). A fresh journal and guard per case.
+{
+  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex'; node?: 'reject' | 'lost' | 'never' | 'failEntirely'; genesisDown?: boolean; observeDown?: boolean;
+    failPut?: 'built' | 'submitting'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean };
+  const attempt = async (c: C) => {
+    const jj = new MemoryJournalStore(); let submits = 0; const landed = new Set<string>(); let st: any = { total: 0n };
+    if (c.failPut) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.phase === c.failPut) throw new Error('EIO: journal write failed'); return p0(e); }; }
+    if (c.releaseFails || c.lose) (jj as any).hold = async () => { const rel: any = async () => { if (c.releaseFails) throw new Error('unlock EIO'); }; rel.lost = () => !!c.lose && landed.size > 0; return rel; };
+    if (c.slot === 'pending') await jj.put({ key: keyOf('c', 'p'), id: 'open', contractAddress: 'c', privateStateId: 'p', circuitId: 'x', phase: 'submitted', owner: { pid: 2 ** 22 + 3, host: hostname(), run: 'gone' },
+      prevHash: 'h', nextHash: 'h2', nextPrivateState: { total: 1n }, txIds: ['ab01'], ttl: new Date(Date.now() + 3_600_000).toISOString(), network: 'g', createdAt: 'x', updatedAt: new Date().toISOString() } as any);
+    if (c.slot === 'unreadable') jj.m.set(keyOf('c', 'p'), 'not a journal entry');
+    const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { if (c.setThrows) throw new Error('store locked'); if (!c.setNoop) st = x; } },
+      midnightProvider: { submitTx: async (f: any) => { submits++; if (c.node === 'reject') throw new Error('1010: Invalid Transaction: Custom error'); if (c.node === 'lost') throw new Error('socket hang up ECONNRESET'); if (c.node !== 'never') landed.add(f.id); return f.id; } } };
+    const sdk2: any = {
+      createUnprovenCallTx: async () => { if (c.build === 'throw') throw new Error('witness threw'); if (c.build === 'primitive') throw 'witness threw a string'; // eslint-disable-line no-throw-literal
+        return { private: { nextPrivateState: c.build === 'map' ? { total: new Map() } : { total: st.total + 1n }, unprovenTx: { id: c.build === 'nonhex' ? 'not-hex!' : 'ab02', ttl: c.build === 'nottl' ? undefined : Date.now() + 600_000 } } }; },
+      submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: ['n1'], dust: [] }) };
+    const ch: any = { genesis: async () => { if (c.genesisDown) throw new Error('ECONNREFUSED indexer'); return 'g'; },
+      observe: async (ids: string[]) => { if (c.observeDown) throw new Error('ECONNREFUSED'); const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: c.node === 'failEntirely' ? 'FailEntirely' : 'SucceedEntirely', blockHeight: 1 } : null }; } };
+    const coinCheck = c.coin ? { claim: async () => [{ other: { label: 'other call', pid: 1 }, zswap: ['n1'], dust: [] }], release: async () => {} } : false;
+    const gg = createGuardCore(prov, { journal: jj, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, fastDrop: !!c.fastDrop, coinCheck: coinCheck as any, ...(c.scopeNow ? { scope: 'A', scopeNow: () => c.scopeNow! } : {}) });
+    const e = await gg.callTx({ contractAddress: 'c', privateStateId: c.noPs ? '' : 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
+    return { e, submits };
+  };
+  const before: [string, C, RegExp, ((e: any) => boolean)?][] = [
+    ['indexer down before the call', { genesisDown: true }, /ECONNREFUSED indexer/],
+    ['build / witness throws', { build: 'throw' }, /witness threw/],
+    ["journal write of 'built' fails", { failPut: 'built' }, /EIO: journal write failed/],
+    ["journal write of 'submitting' fails", { failPut: 'submitting' }, /EIO: journal write failed/],
+    ['another call open on this state', { slot: 'pending' }, /not settled yet/, (e) => e instanceof PendingCallError],
+    ['journal slot unreadable', { slot: 'unreadable' }, /cannot be read/, (e) => e instanceof JournalUnreadableError],
+    ['Map in the next private state', { build: 'map' }, /cannot store exactly/, (e) => e instanceof JournalValueError],
+    ['coin spent by another call', { coin: true }, /same shielded coin/, (e) => e instanceof CoinConflictError],
+    ['another account current (scopeNow)', { scopeNow: 'B' }, /not sent \(nothing journaled\)/],
+    ['tx without TTL', { build: 'nottl' }, /no TTL/],
+    ['non-hex tx id', { build: 'nonhex' }, /not hex/],
+    ['no privateStateId', { noPs: true }, /needs privateStateId/],
+  ];
+  for (const [name, c, re, cls] of before) {
+    const { e, submits } = await attempt(c);
+    assert.equal(submits, 0, name); assert.equal(wasNotSent(e), true, `${name}: ${e?.message}`); assert.ok(e instanceof NotSentError, name); assert.match(e.message, re, name);
+    if (cls) assert.ok(cls(e), `${name}: keeps its own class`);
+    else if (e.cause !== undefined) { assert.ok(e.cause instanceof Error, name); assert.equal(e.message, e.cause.message, `${name}: same message as the cause`); assert.equal(e.name, 'NotSentError'); }
+  }
+  console.log(`ok I35 wasNotSent table, before the hand-over: ${before.length} kinds -> true, submitTx never called (foreign errors become NotSentError with the same message and cause; guard errors keep their class)`);
+  { const { e, submits } = await attempt({ node: 'reject', fastDrop: true }); assert.equal(submits, 1); assert.equal(wasNotSent(e), true); assert.match(e.message, /1010/); assert.match(e.cause?.message, /1010/); }
+  console.log('ok I35 node refusal under fastDrop (taken as final, entry dropped): wasNotSent true');
+  const after: [string, C, (e: any) => boolean][] = [
+    ['node connection lost, not landed', { node: 'lost' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
+    ['node refused (default: settled from the chain)', { node: 'reject' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
+    ['not seen in time', { node: 'never' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
+    ['indexer down after submit', { observeDown: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'offline'],
+    ['FailEntirely under fastDrop', { node: 'failEntirely', fastDrop: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'dropped'],
+    ['lock release fails while pending', { node: 'never', releaseFails: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.cleanup.length === 1],
+    ['private-state write throws', { setThrows: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'offline'],
+    ['private-state write does nothing (I5)', { setNoop: true }, (e) => e instanceof InvariantError && e.id === 'I5'],
+    ['lock lost after landing (I34)', { lose: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'busy'],
+  ];
+  for (const [name, c, ok] of after) {
+    const { e, submits } = await attempt(c);
+    assert.equal(submits, 1, name); assert.ok(ok(e), `${name}: ${e?.constructor?.name} ${e?.outcome ?? ''} ${e?.message}`); assert.equal(wasNotSent(e), false, name); assert.ok(!(e instanceof NotSentError), name);
+  }
+  console.log(`ok I35 wasNotSent table, after the hand-over: ${after.length} kinds (pending, offline, dropped, busy, release failure, I5) -> false`);
+  { const { e, submits } = await attempt({ build: 'primitive' }); assert.equal(submits, 0); assert.equal(e, 'witness threw a string'); assert.equal(wasNotSent(e), false); }
+  for (const x of [undefined, null, 'x', 1, {}, new Error('plain'), Object.create(null)]) assert.equal(wasNotSent(x), false);
+  const other = await import('../src/core/errors.ts?copy=b'); const { e: eb } = await attempt({ build: 'throw' });
+  assert.equal(other.wasNotSent(eb), true, 'a second copy of the package reads the mark'); assert.equal(other.wasNotSent(new CallNotStoredError({}, 'pending', 'x')), false);
+  console.log('ok I35 a thrown primitive stays as thrown (false: unknown); plain values and errors are false; a second copy of the package reads the same mark');
 }

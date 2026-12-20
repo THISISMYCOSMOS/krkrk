@@ -7,12 +7,14 @@
 import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, entryInfo, JournalUnreadableError, BUSY } from './core/types.ts';
 import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError } from './core/codec.ts';
+import { NotSentError, wasNotSent } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
 import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
+export { NotSentError, wasNotSent } from './core/errors.ts';
 export type { Outcome } from './core/decide.ts';
 
 /**
@@ -48,7 +50,8 @@ export interface DiscardOptions {
 /** What discard() removed; the same record is emitted as a 'resolved' event. */
 export interface DiscardRecord { key: string; action: 'discard' | 'force-discard'; entry?: EntryInfo; detail: string }
 
-export class PendingCallError extends Error {
+/** Another call holds this private state's slot (or its lock): nothing was sent by this call (I35: a NotSentError). */
+export class PendingCallError extends NotSentError {
   entry: EntryInfo;
   constructor(entry: Partial<JournalEntry> | EntryInfo, why: string) {
     const info = entryInfo(entry as Partial<JournalEntry>);
@@ -94,7 +97,7 @@ export interface CoinRegistry {
   claim(r: { label: string; pid: number; at: number; ttl: number; zswap: string[]; dust: string[] }): Promise<Conflict[]>;
   release(label: string): Promise<void>;
 }
-export class CoinConflictError extends Error {
+export class CoinConflictError extends NotSentError { // I35: refused before submit
   conflicts: Conflict[];
   constructor(conflicts: Conflict[]) {
     const c = conflicts[0];
@@ -396,16 +399,29 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
 
   /**
+   * I35: an error callTx throws before this call was handed to the node's submitTx is marked "not sent". Already marked
+   * errors, CallNotStoredError, InvariantError (never marked) and thrown primitives (unknown) pass unchanged; any other
+   * error object comes back as a NotSentError with the same message and the original as `cause`.
+   */
+  function notSent(err: unknown): unknown {
+    if (typeof err !== 'object' || err === null || wasNotSent(err) || err instanceof InvariantError || err instanceof CallNotStoredError) return err;
+    return new NotSentError(String((err as Error).message ?? err), { cause: err });
+  }
+
+  /**
    * Same options as midnight-js submitCallTx (privateStateId required). Returns { txId, status, blockHeight, journal,
    * cleanup } once the new private state is stored (I31: also when only the journal clean-up failed, journal 'kept' /
    * 'unknown'; I30: cleanup lists failed clean-up steps).
    */
   async function callTx(options: CallOptions): Promise<CallResult> {
     const { contractAddress, privateStateId } = options;
-    if (!privateStateId) throw new Error('call-guard: callTx needs privateStateId (calls without private state need no guard)');
+    if (!privateStateId) throw new NotSentError('call-guard: callTx needs privateStateId (calls without private state need no guard)');
     const key = keyOf(contractAddress, privateStateId, scope);
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
-    const r = await withLock(key, (held) => callTxLocked(options, key, held, cleanup), cleanup);
+    const sent = { handed: false }; // I35: set right before the node's submitTx is called
+    let r: CallResult | typeof BUSY;
+    try { r = await withLock(key, (held) => callTxLocked(options, key, held, cleanup, sent), cleanup); }
+    catch (err) { throw sent.handed ? err : notSent(err); }
     if (r === BUSY) {
       // I33: the one journal read whose failure is read as "none": it only names the other call in the message.
       const other = await journal.get(key).catch(() => null);
@@ -414,13 +430,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return r;
   }
 
-  async function callTxLocked(options: CallOptions, key: string, held: () => boolean, cleanup: string[]): Promise<CallResult> {
+  async function callTxLocked(options: CallOptions, key: string, held: () => boolean, cleanup: string[], sent: { handed: boolean }): Promise<CallResult> {
     const { contractAddress, privateStateId, circuitId } = options;
     sdk ??= await loadSdk();
     const network = await chain.genesis(); // before anything is reserved: no indexer, no call
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
     const acct = await scopeHere('when the call starts');
-    if (!acct.ok) throw new Error(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
+    if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
     const entry: JournalEntry = {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network,
       ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),
@@ -482,11 +498,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
         const acctNow = await scopeHere('right before submitting');
-        if (!acctNow.ok) throw new Error(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
+        if (!acctNow.ok) throw new NotSentError(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
         const ttl = new Date(info.ttl).toISOString();
         await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });
         checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);
         let id: unknown;
+        sent.handed = true; // I35: from here on no error of this call is "not sent" (the node may have the bytes)
         try { id = await inner.submitTx.call(inner, finalized); }
         catch (err) { if (isNodeRejection(err)) rejected = true; throw err; }
         tSubmit = performance.now();
@@ -505,7 +522,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (err instanceof InvariantError) throw err; // change nothing more; reconcile() decides from the chain
       // (I34: a refused submitting entry is not removed once the lock is lost; the new holder's reconcile drops it after TTL.
       // A never-sent reservation of this call is always freed.)
-      if (isPreSubmit(entry) || (rejected && fastDrop)) { if (isPreSubmit(entry) || held()) await journal.remove(key, entry.id).catch(() => {}); throw err; }
+      // I35: never handed over, or refused by the node under fastDrop (taken as final): the error says "not sent".
+      if (isPreSubmit(entry) || (rejected && fastDrop)) { if (isPreSubmit(entry) || held()) await journal.remove(key, entry.id).catch(() => {}); throw notSent(err); }
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
       const r = await settleOrKeep(entry, () => settle(entry, held));
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r) });

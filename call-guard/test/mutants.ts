@@ -178,8 +178,13 @@ const MUTATIONS: Mutation[] = [
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
     { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+  // X30 (put / remove skip the id comparison when their read fails, I9): added once lane J's store contract (W7) lands;
+  // its sites are in src/journal/*, which change there (FABLE-8229cb2 W1 10).
   { id: 'X31', name: 'ps.set 직전 held() 빼기 (잠금을 잃은 프로세스가 옛 후보를 씀)', inv: 'I34', patches: [
     { file: G, from: "      if (!held()) return lostHold('before saving its private state'); // I34\n", to: '' }] },
+  { id: 'X32', name: "제출 뒤 오류에도 wasNotSent (넘긴 뒤의 CallNotStoredError까지 '보내지 않음'으로 표식)", inv: 'I35', patches: [
+    { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
+    { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

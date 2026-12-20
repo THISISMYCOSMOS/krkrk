@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { decide, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, type GuardEvent, type Seen } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, wasNotSent, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -514,7 +514,7 @@ const heightAt = (t: number) => Math.floor((t - BASE) / 1000);
  * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
  * wallet's current account and the guards pass scopeNow (I28).
  */
-async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false) {
+async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0,
@@ -532,6 +532,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     inResolve: false, cut: null as Cut, cutCount: 0, hung: null as null | (() => void),
     sw: null as Sw, swCount: 0, swAt: null as string | null, unchecked: false, // I28 switches during an operation
     lost: new Set<string>(), // I34: journal keys whose cross-process lock was taken over during the running operation
+    submitCalled: false, nodeRejected: false, // I35: the running call reached the node's submitTx / the node refused it (1010)
+    intents: 0, // P-intent: intents the simulated user saw done
     shown: new Map<string, Seen>(), // I32: per journal key, what the last reconcile() result / CallNotStoredError showed a person
     violations: [] as string[], log: [] as string[],
   };
@@ -628,11 +630,12 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   };
   const node = {
     async submitTx(f: any) {
+      W.submitCalled = true;
       await hook('submit:before');
       const tx: Tx = f.tx;
       const e = await rawGet(keyOf('c', tx.ps, tx.scope));
       if (!e || e.phase !== 'submitting' || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
-      if (tx.node === 'reject') throw new Error('1010: Invalid Transaction: Custom error');
+      if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       tx.arrived = true; tx.entryId = e?.id;
       const at = tx.landSec < 0 ? tx.ttl : W.now + tx.landSec * 1000;
@@ -640,7 +643,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         failThenLand: [{ at, status: 'FailEntirely' }, { at: at + tx.againSec * 1000, status: 'SucceedEntirely' }] } as Record<Fate, Tx['lands']>)[tx.fate];
       await hook('submit:after');
       if (tx.node === 'arrivedErr') throw new Error('ECONNRESET after send');
-      if (tx.node === 'retry1010') throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)');
+      if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)'); }
       return tx.ids[0];
     },
   };
@@ -720,7 +723,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
 
   /** Run one guard operation; a crash point makes it hang forever, which kills its process. */
   async function op<T>(f: () => Promise<T>, cut: Cut = null, sw: Sw = null): Promise<{ v?: T; e?: any; crashed?: true }> {
-    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false; W.lost.clear();
+    W.cut = cut; W.cutCount = 0; W.sw = sw; W.swCount = 0; W.swAt = null; W.unchecked = false; W.lost.clear(); W.submitCalled = false; W.nodeRejected = false;
     let hung!: () => void; const crashed = new Promise<{ crashed: true }>((r) => { hung = () => r({ crashed: true }); }); W.hung = hung;
     const r = await Promise.race([f().then((x) => ({ v: x }), (e) => ({ e })), crashed]);
     W.cut = null; W.hung = null; W.sw = null; W.lost.clear();
@@ -787,6 +790,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
+    // I35: "not sent" only when the node's submitTx was never called in this call (or it refused under fastDrop); every
+    // other error object thrown before the hand-over carries the mark (CallNotStoredError / InvariantError never do)
+    if (r.e !== undefined) {
+      const marked = wasNotSent(r.e);
+      if (marked && W.submitCalled && !(fastDrop && W.nodeRejected)) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
+      if (!W.submitCalled && typeof r.e === 'object' && r.e !== null && !(r.e instanceof InvariantError) && !(r.e instanceof CallNotStoredError) && !marked) bad(`I35 a call that never reached the node threw an unmarked ${r.e.constructor?.name}: ${String(r.e.message).slice(0, 80)}`);
+      if (r.e instanceof CallNotStoredError && marked) bad('I35 CallNotStoredError marked not sent');
+      count(marked ? 'callTx:wasNotSent' : 'callTx:error not marked');
+    }
     if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
     if (r.v) {
       const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate');
@@ -856,6 +868,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const rs = await Promise.allSettled([P.guard.reconcile(), P.guard.reconcile()]);
       for (const x of rs) if (x.status === 'fulfilled') checkResults(x.value); else if (x.reason instanceof InvariantError) bad(`runtime ${x.reason.message}`);
     } else if (s.t === 'race') {
+      W.submitCalled = false; W.nodeRejected = false;
       const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call }), P.guard.reconcile()]);
       await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call);
       if (rc.status === 'fulfilled') checkResults(rc.value);
@@ -878,6 +891,36 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (!r.e && s.seen === 'shown') count(`resolve:${s.action} on an earlier result`);
       if (!r.e && e) { W.human.add(tx?.tag ?? ''); for (const t of ancestry(cur.tag)) W.human.add(t); }
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
+    } else if (s.t === 'intent') {
+      // P-intent: a user of an accumulating contract (total += 1) who follows the README rule: a new request only after
+      // wasNotSent(e) or a proven 'dropped'; otherwise only reconcile() until this private state has no open entry, then
+      // the stored total says whether the intent is done (journal empty: every landed call is stored, I1).
+      const target = W.intents + 1; const key = keyOf('c', 'a', sc());
+      const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null };
+      let done = false;
+      for (let attempt = 0; !done && attempt < 12 && !W.violations.length; attempt++) {
+        const c = attempt < s.tries.length ? s.tries[attempt] : clean;
+        if (attempt >= s.tries.length) W.down = false;
+        const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', circuitId: 'x', step: c }), c.cut);
+        await afterCall(r, c);
+        if (r.v) { done = true; count('intent:stored'); break; }
+        const proven = r.e instanceof CallNotStoredError && r.e.outcome === 'dropped';
+        if (!r.crashed && (wasNotSent(r.e) || proven) && !(r.e instanceof PendingCallError)) { count(`intent:new request after ${proven ? 'dropped' : 'wasNotSent'}`); continue; }
+        // not known (or another call is open): reconcile() only, until the entry is gone
+        count(r.crashed ? 'intent:crashed -> reconcile' : `intent:${r.e?.constructor?.name ?? 'error'} -> reconcile`);
+        W.down = false;
+        for (let k = 0; k < 40 && (await rawGet(key)); k++) {
+          if (k === 10) kill(); // a reservation of a live process (left by a failed remove, I20) goes when the app restarts
+          const rr = await op(() => P.guard.reconcile()); if (rr.v) checkResults(rr.v); if (unexpected(rr.e, null)) bad(`runtime ${rr.e.message}`);
+          W.now += 60_000;
+        }
+        if (await rawGet(key)) { bad('P-intent: the open entry never settled'); break; }
+        const total = W.state.get('a').total;
+        if (total === target) { done = true; count('intent:done (seen after reconcile)'); }
+        else if (total !== target - 1) bad(`P-intent: total ${total} after intent ${target}`);
+      }
+      if (!done && !W.violations.length) bad(`P-intent: intent ${target} not done after 12 requests`);
+      W.intents = target;
     } else if (s.t === 'restart') kill();
     else if (s.t === 'upgrade') { if (!scoped) { scoped = true; kill(); count('upgrade'); } } // the app starts passing scope (rc3 -> rc4 journal)
     else if (s.t === 'legacy') { // I29's way out for entries written without a scope: the earlier setup on account A
@@ -983,6 +1026,12 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
   }
+  // P-intent: N intents -> exactly N landed calls on the chain, the device's total N, the journal empty
+  if (intents && !W.violations.length) {
+    const onChain = W.txs.filter((t) => t.ps === 'a' && landed(t)).length; const total = W.stores.get('A')!.get('a').total;
+    if (onChain !== W.intents || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain, device total ${total}, ${(await inner.list()).entries.length} journal entries`);
+    else count(`P-intent ok (${W.intents} intents)`);
+  }
   if (W.violations.length) throw new Error(`${W.violations.join('\n')}\n--- log ---\n${W.log.join('\n')}`);
 }
 
@@ -1045,7 +1094,26 @@ const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 7 },
     { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }], false, false],
 ];
-await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), scenario),
+await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
 console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) scenarios first; resolve / discard on what an earlier result showed (I32); the cross-process lock taken over mid-operation (I34)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+
+// P-intent (FABLE-8229cb2 W1 9, Astra's first goal "one retry never runs finished work again"): an accumulating contract
+// (total += 1) and a user who follows the README rule only (a new request after wasNotSent(e) or a proven 'dropped',
+// otherwise reconcile() until the entry is gone, then read the total). Calls are cut at random points (crash, injected
+// failure, lock taken over), the node refuses / loses / retries, the chain lands / never / fails / fails then lands, the
+// indexer goes down, the app restarts. After N intents: exactly N calls landed, the device total is N, the journal is empty.
+const intentTryA = callA.map((c) => ({ ...c, ps: 'a', delta: 1, sw: null, fate: c.fate === 'partial' ? ('land' as Fate) : c.fate })); // FailFallible goes to a person (resolve), not to this user
+const intentStepA = fc.oneof(
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('intent' as const), tries: fc.array(intentTryA, { maxLength: 4 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('advance' as const), sec: fc.integer({ min: 1, max: 900 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('indexer' as const), down: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
+);
+stats.clear();
+const t1 = performance.now();
+await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
+  { numRuns: runs(1000), seed });
+console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
