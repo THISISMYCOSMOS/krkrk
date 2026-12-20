@@ -1,9 +1,12 @@
-# A2: A·B places on the controls must be 0. 2026-12-20T20:46:14.112Z node v22.23.5
+# A2: A·B places on the controls must be 0. 2026-12-20T20:52:18.656Z node v22.23.5
 
-## call-guard voting DApp in the browser (test/browser-devnet; test/voting is not fetched in this worktree): A·B 0, other places 1, verdict private state on device
+## call-guard voting DApp in the browser (test/browser-devnet; test/voting is not fetched in this worktree): A·B 0, other places 2, verdict private state on device
     call-guard audit: test/browser-devnet
-      파일 6개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.00초.
-      확인할 곳 1곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+      파일 6개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
+      확인할 곳 2곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+    
+    [C] 배포 중 닫기 경고·복구 경로 없음 (C-deploy-no-unload-guard) 1곳
+      page.ts:77  브라우저에서 배포하는데 닫기 경고(beforeunload)도 복구 경로도 없어요. 배포가 끝나기 전에 탭을 닫으면 새 계약의 서명 키와 초기 비공개 상태를 잃어요. 배포 중 닫기를 경고하는지 확인하세요.
     
     [H] 탭 잠금 없음 (H-no-tab-lock) 1곳
       page.ts:50  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.

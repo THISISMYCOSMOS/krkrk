@@ -1,7 +1,7 @@
-# full audit output for each of the 12 repos. 2026-12-20T20:46:14.112Z node v22.23.5
+# full audit output for each of the 12 repos. 2026-12-20T20:52:18.656Z node v22.23.5
 
 call-guard audit: /tmp/p2-repos/sereno
-  파일 19개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.28초.
+  파일 19개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.06초.
   확인할 곳 5곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 4곳
@@ -18,7 +18,7 @@ call-guard audit: /tmp/p2-repos/sereno
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-passport-sdk
-  파일 216개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.20초.
+  파일 216개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.16초.
   확인할 곳 12곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 2곳
@@ -49,10 +49,10 @@ call-guard audit: /tmp/p2-repos/midnight-passport-sdk
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/capacity-exchange
-  파일 451개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.41초.
+  파일 451개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.19초.
   확인할 곳 23곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
-[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 8곳
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 7곳
   apps/coupler-cli/src/coupling/prepare.ts:91  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   apps/coupler-cli/src/local/counter.ts:5  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   apps/coupler-cli/src/local/counter.ts:39  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
@@ -60,13 +60,15 @@ call-guard audit: /tmp/p2-repos/capacity-exchange
   packages/coupler/src/lib/couplerLegs.ts:58  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   packages/midnight-core/src/contractProviders.ts:40  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   packages/midnight-core/src/inMemoryPrivateStateProvider.ts:4  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
-  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:5  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
+
+[A] 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A-own-inmemory) 1곳
+  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:5  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
 
 [B] 내보내기 'not implemented' (B-export-not-implemented) 4곳
-  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:37  importPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:59  exportSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:62  importSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
+  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:37  importPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:59  exportSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  packages/midnight-core/src/inMemoryPrivateStateProvider.ts:62  importSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
 
 [C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 2곳
   apps/demo/src/features/ces/counterContract.ts:71  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
@@ -87,19 +89,21 @@ call-guard audit: /tmp/p2-repos/capacity-exchange
   apps/demo/src/hooks/useWalletStore.ts:59  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
   packages/midnight-core/src/localStorageStateStore.ts:7  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
 
-비공개 상태를 기기에 두는 흔적 29곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+비공개 상태를 기기에 두는 흔적 28곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
 
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/example-bboard
-  파일 41개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.02초.
+  파일 41개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
   확인할 곳 9곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
-[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 4곳
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 3곳
   bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:229  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   bboard-ui/src/in-memory-private-state-provider.ts:36  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
-  bboard-ui/src/in-memory-private-state-provider.ts:40  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
+
+[A] 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A-own-inmemory) 1곳
+  bboard-ui/src/in-memory-private-state-provider.ts:40  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
 
 [A] 비공개 상태 저장에 대한 TODO (A-todo) 1곳
   api/src/index.ts:69  비공개 상태 저장에 대한 TODO가 남아 있어요. 지금 상태가 어디에 남는지 확인하세요.
@@ -114,7 +118,7 @@ call-guard audit: /tmp/p2-repos/example-bboard
 [H] 탭 잠금 없음 (H-no-tab-lock) 1곳
   bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:229  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
 
-비공개 상태를 기기에 두는 흔적 8곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+비공개 상태를 기기에 두는 흔적 7곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
 
 ================================================================================
 
@@ -130,24 +134,29 @@ call-guard audit: /tmp/p2-repos/example-counter
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/blindcartel
-  파일 52개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.02초.
-  확인할 곳 16곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+  파일 52개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.03초.
+  확인할 곳 17곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
-[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 4곳
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 2곳
   web/src/in-memory-private-state-provider.ts:18  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
-  web/src/in-memory-private-state-provider.ts:22  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
   web/src/lib/BrowserBlindCartelManager.ts:137  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
-  web/src/lib/midnight.ts:34  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
+
+[A] 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A-own-inmemory) 2곳
+  web/src/in-memory-private-state-provider.ts:22  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
+  web/src/lib/midnight.ts:34  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 2곳
   web/src/lib/BrowserBlindCartelManager.ts:50  비밀로 보이는 값을 localStorage에 평문으로 둬요. 브라우저 데이터를 지우거나 기기를 바꾸면 복구할 길이 있는지 확인하세요.
   web/src/lib/BrowserBlindCartelManager.ts:63  비밀로 보이는 값을 localStorage에 평문으로 둬요. 브라우저 데이터를 지우거나 기기를 바꾸면 복구할 길이 있는지 확인하세요.
 
+[A] join이 저장된 비공개 상태를 덮어씀 (A-join-overwrite) 1곳
+  api/src/index.ts:132  findDeployedContract에 initialPrivateState를 넘기면 이 기기에 저장된 비공개 상태를 덮어써요(공식 가이드의 경고). 저장된 상태가 있으면 넘기지 않는지(joinOnce 또는 먼저 get) 확인하세요.
+
 [B] 내보내기 'not implemented' (B-export-not-implemented) 4곳
-  web/src/lib/midnight.ts:65  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  web/src/lib/midnight.ts:68  importPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  web/src/lib/midnight.ts:71  exportSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
-  web/src/lib/midnight.ts:74  importSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
+  web/src/lib/midnight.ts:65  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  web/src/lib/midnight.ts:68  importPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  web/src/lib/midnight.ts:71  exportSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
+  web/src/lib/midnight.ts:74  importSigningKeys가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
 
 [B] 직접 만든 백업·내보내기 (B-own-backup) 1곳
   web/src/in-memory-private-state-provider.ts:77  내보내기를 직접 구현했어요. 백업에 대기 중인 호출·세대 정보가 없으면 더 오래된 백업으로 덮을 수 있어요. 형식과 가져오기 충돌 처리를 확인하세요.
@@ -163,7 +172,7 @@ call-guard audit: /tmp/p2-repos/blindcartel
 [H] localStorage에만 있는 앱 상태 (H-localstorage-state) 1곳
   web/src/lib/progress.ts:185  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
 
-비공개 상태를 기기에 두는 흔적 13곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+비공개 상태를 기기에 두는 흔적 11곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
 
 ================================================================================
 
@@ -171,8 +180,8 @@ call-guard audit: /tmp/p2-repos/midnight-sealed-bid-marketplace
   파일 37개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.02초.
   확인할 곳 8곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
-[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 1곳
-  frontend/src/lib/midnight.ts:53  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
+[A] 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A-own-inmemory) 1곳
+  frontend/src/lib/midnight.ts:53  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 3곳
   frontend/src/lib/contract.ts:110  비밀로 보이는 값을 localStorage에 평문으로 둬요. 브라우저 데이터를 지우거나 기기를 바꾸면 복구할 길이 있는지 확인하세요.
@@ -180,7 +189,7 @@ call-guard audit: /tmp/p2-repos/midnight-sealed-bid-marketplace
   frontend/src/lib/secret.ts:22  비밀로 보이는 값을 localStorage에 평문으로 둬요. 브라우저 데이터를 지우거나 기기를 바꾸면 복구할 길이 있는지 확인하세요.
 
 [B] 내보내기 'not implemented' (B-export-not-implemented) 1곳
-  frontend/src/lib/midnight.ts:84  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.
+  frontend/src/lib/midnight.ts:84  exportPrivateStates가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.
 
 [H] 탭 잠금 없음 (H-no-tab-lock) 1곳
   frontend/src/lib/midnight.ts:160  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
@@ -189,7 +198,7 @@ call-guard audit: /tmp/p2-repos/midnight-sealed-bid-marketplace
   frontend/src/app/create/page.tsx:118  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
   frontend/src/components/AuctionDashboard.tsx:103  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
 
-비공개 상태를 기기에 두는 흔적 5곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+비공개 상태를 기기에 두는 흔적 4곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
 
 ================================================================================
 
@@ -197,11 +206,13 @@ call-guard audit: /tmp/p2-repos/sotto
   파일 24개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
   확인할 곳 13곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
-[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 4곳
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 3곳
   src/providers.ts:73  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   ui/src/chain.ts:84  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
   ui/src/in-memory-private-state-provider.ts:26  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
-  ui/src/in-memory-private-state-provider.ts:27  저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.
+
+[A] 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A-own-inmemory) 1곳
+  ui/src/in-memory-private-state-provider.ts:27  직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 3곳
   ui/src/App.tsx:444  비밀로 보이는 값을 localStorage에 평문으로 둬요. 브라우저 데이터를 지우거나 기기를 바꾸면 복구할 길이 있는지 확인하세요.
@@ -220,13 +231,13 @@ call-guard audit: /tmp/p2-repos/sotto
 [H] 탭 잠금 없음 (H-no-tab-lock) 1곳
   ui/src/chain.ts:84  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
 
-비공개 상태를 기기에 두는 흔적 13곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+비공개 상태를 기기에 두는 흔적 12곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
 
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-seabattle
-  파일 63개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.07초.
-  확인할 곳 13곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+  파일 63개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.03초.
+  확인할 곳 14곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [B] 내보내기가 없는 저장소 (B-provider-no-export) 1곳
   battleship-ui/src/components/privateStateProvider.ts:5  직접 만든 비공개 상태 저장소에 exportPrivateStates가 없어요. 백업·기기 이동 경로를 확인하세요.
@@ -237,6 +248,9 @@ call-guard audit: /tmp/p2-repos/midnight-seabattle
   battleship-api/src/index.ts:207  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
   battleship-api/src/index.ts:218  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
   battleship-ui/src/components/MintButton.tsx:100  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+
+[C] 배포 중 닫기 경고·복구 경로 없음 (C-deploy-no-unload-guard) 1곳
+  battleship-ui/src/components/MintButton.tsx:128  브라우저에서 배포하는데 닫기 경고(beforeunload)도 복구 경로도 없어요. 배포가 끝나기 전에 탭을 닫으면 새 계약의 서명 키와 초기 비공개 상태를 잃어요. 배포 중 닫기를 경고하는지 확인하세요.
 
 [D] 직접 짠 재시도 (D-own-retry) 3곳
   battleship-api/src/index.ts:114  rxjs retry를 직접 걸었어요. 감싼 것이 제출이라면 두 번 들어갈 수 있는지 확인하세요.
@@ -256,8 +270,8 @@ call-guard audit: /tmp/p2-repos/midnight-seabattle
 ================================================================================
 
 call-guard audit: /tmp/p2-repos/midnight-sea-battle-hackathon
-  파일 31개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.59초.
-  확인할 곳 10곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+  파일 31개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.01초.
+  확인할 곳 11곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
 
 [A] localStorage에 둔 비밀 (A-localstorage-secret) 6곳
   src/services/private-state-provider.ts:27  localStorage로 만든 비공개 상태 저장소예요(평문, 탭 잠금 없음). 암호화·잠금·내보내기를 확인하세요.
@@ -269,6 +283,9 @@ call-guard audit: /tmp/p2-repos/midnight-sea-battle-hackathon
 
 [B] 내보내기가 없는 저장소 (B-provider-no-export) 1곳
   src/services/private-state-provider.ts:18  직접 만든 비공개 상태 저장소에 exportPrivateStates가 없어요. 백업·기기 이동 경로를 확인하세요.
+
+[C] 배포 중 닫기 경고·복구 경로 없음 (C-deploy-no-unload-guard) 1곳
+  src/services/game-service.ts:38  브라우저에서 배포하는데 닫기 경고(beforeunload)도 복구 경로도 없어요. 배포가 끝나기 전에 탭을 닫으면 새 계약의 서명 키와 초기 비공개 상태를 잃어요. 배포 중 닫기를 경고하는지 확인하세요.
 
 [H] 탭 잠금 없음 (H-no-tab-lock) 1곳
   src/services/midnight-service.ts:24  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.

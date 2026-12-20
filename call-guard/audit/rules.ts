@@ -19,6 +19,9 @@ export interface ProjectFacts {
   hasTabLock: boolean;         // navigator.locks / BroadcastChannel anywhere
   usesCallGuard: boolean;      // imports call-guard or calls reconcile()
   usesPrivateStateId: boolean; // some call or deploy passes a privateStateId
+  hasUnloadWarning: boolean;   // a beforeunload handler anywhere (C-deploy-no-unload-guard)
+  witnessReadsPrivateState: boolean; // some witness takes privateState (A-join-overwrite: else state never changes)
+  browserRoots: Set<string>;   // package roots that hold a .tsx/.jsx file (C-deploy-no-unload-guard)
 }
 
 export interface Rule {
@@ -54,10 +57,13 @@ function eachLine(f: SourceFile, re: RegExp, cb: (i: number, m: RegExpExecArray)
   for (let i = 0; i < f.code.length; i++) { const m = re.exec(f.code[i]); if (m) cb(i, m); }
 }
 
+/** The line with the contents of string literals blanked (quotes kept). Single-line only. */
+export const stripStrings = (l: string) => l.replace(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g, (_m, q: string, body: string) => q + ' '.repeat(body.length) + q);
+
 const near = (arr: string[], i: number, before: number, after: number) =>
   arr.slice(Math.max(0, i - before), i + after + 1).join('\n');
 
-// A1: in-memory private state provider (gone on reload).
+// A1: in-memory private state provider (gone on reload). A hand-written Map store is A-own-inmemory (C32).
 const inMemory: Rule = {
   id: 'A-inmemory', category: 'A', title: '메모리에만 있는 비공개 상태 저장소',
   run(f) {
@@ -66,12 +72,6 @@ const inMemory: Rule = {
       if (IMPORT_LINE.test(f.code[i])) return;
       out.push(at(f, this, i, '비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.'));
     });
-    if (definesProvider(f) && !/localStorage|indexedDB|IDB|level/i.test(f.code.join('\n'))) {
-      const first = f.code.findIndex((l) => /new\s+Map\s*[<(]/.test(l));
-      if (first >= 0) [first].forEach((i) => {
-        if (!out.some((o) => o.line === i + 1)) out.push(at(f, this, i, '저장소가 Map(메모리)에 상태를 둬요. 새로고침 뒤에도 남아야 하는 값인지 확인하세요.'));
-      });
-    }
     return out;
   },
 };
@@ -114,7 +114,7 @@ const exportNotImpl: Rule = {
     const out: Finding[] = [];
     eachLine(f, /(^|[^.\w])(exportPrivateStates|importPrivateStates|exportSigningKeys|importSigningKeys)\s*(\(|:|=)/, (i, m) => {
       const body = near(f.code, i, 0, 3);
-      if (/\bthrow\b/.test(body) && NOT_IMPL.test(body)) out.push(at(f, this, i, `${m[2]}가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요.`));
+      if (/\bthrow\b/.test(body) && NOT_IMPL.test(body)) out.push(at(f, this, i, `${m[2]}가 'not implemented'로 던져요. 사용자가 상태를 백업하거나 기기를 옮길 수 없어요. 공식 내보내기(levelPrivateStateProvider의 exportPrivateStates) 또는 vault를 쓸 수 있는지 확인하세요.`));
     });
     return out;
   },
@@ -241,18 +241,103 @@ const offChainIndex: Rule = {
   },
 };
 
-export const RULES: Rule[] = [inMemory, lsSecret, todoState, exportNotImpl, ownExport, noExport, unjournaled, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
+
+// ---- C32 (FABLE-MIDNIGHT-QUEUE M5): four rules where the official docs describe the behaviour but give no tool. ----
+
+/** Package root of a path: up to and including the first segment that is not packages/apps/examples. */
+export function packageRoot(rel: string): string {
+  const seg = rel.split('/');
+  let i = 0;
+  while (i < seg.length - 1 && /^(packages|apps|examples)$/.test(seg[i])) i++;
+  return seg.slice(0, Math.min(i + 1, seg.length - 1)).join('/');
+}
+
+// M5-1: findDeployedContract with initialPrivateState and no look at what is stored overwrites the stored state
+// (the official guide warns about this). Quiet when the code reads the stored state first or uses joinOnce().
+const STORED_CHECK = /privateStateProvider[\s\S]*?\.get\s*\(|\b(get|read|load)\w*PrivateState\w*\s*\(|\bjoinOnce\s*\(/;
+const joinOverwrite: Rule = {
+  id: 'A-join-overwrite', category: 'A', title: 'join이 저장된 비공개 상태를 덮어씀',
+  run(f, p) {
+    if (!p.witnessReadsPrivateState) return [];
+    const out: Finding[] = [];
+    eachLine(f, /(^|[^\w.])findDeployedContract\s*(<[^>]*>)?\s*\(/, (i) => {
+      if (IMPORT_LINE.test(f.code[i])) return;
+      const args = f.code.slice(i, i + 9);
+      const end = args.findIndex((l, k) => k > 0 && /^\s*\}\s*\)/.test(l));
+      const block = /\}\s*\)/.test(args[0]) ? args[0] : (end > 0 ? args.slice(0, end + 1) : args).join('\n');
+      if (!/\binitialPrivateState\b/.test(block)) return;
+      const before = near(f.code, i, 15, 0);
+      if (STORED_CHECK.test(before + '\n' + block)) return;
+      // a fresh private state id per join (generatePrivateStateId(), randomUUID()) has nothing stored to overwrite
+      const id = /\bprivateStateId\s*(?::\s*(\w+))?\s*[,}\n]/.exec(block);
+      const idVar = id ? (id[1] ?? 'privateStateId') : null;
+      if (idVar && new RegExp(`\\b${idVar}\\s*=\\s*(await\\s+)?[\\w.]*(generate|random|uuid|fresh|new)\\w*\\s*\\(`, 'i').test(before + '\n' + block)) return;
+      out.push(at(f, this, i, 'findDeployedContract에 initialPrivateState를 넘기면 이 기기에 저장된 비공개 상태를 덮어써요(공식 가이드의 경고). 저장된 상태가 있으면 넘기지 않는지(joinOnce 또는 먼저 get) 확인하세요.'));
+    });
+    return out;
+  },
+};
+
+// M5-2: a browser deploy with no close warning and no recovery path. Closing the page mid-deploy loses the new
+// contract's signing key and initial private state (the official guide only says "keep the page open").
+const deployNoGuard: Rule = {
+  id: 'C-deploy-no-unload-guard', category: 'C', title: '배포 중 닫기 경고·복구 경로 없음',
+  run(f, p) {
+    if (p.hasUnloadWarning) return [];
+    if (!isBrowserFile(f) && !p.browserRoots.has(packageRoot(f.rel))) return [];
+    if (/\b(submitDeployTx|createUnprovenDeployTx)\b/.test(f.code.join('\n'))) return []; // split deploy: the app handles the steps itself
+    const out: Finding[] = [];
+    eachLine(f, /(^|[^\w.])deployContract\s*(<[^>]*>)?\s*\(/, (i) => {
+      if (IMPORT_LINE.test(f.code[i]) || /\bfunction\s+deployContract\b/.test(f.code[i])) return;
+      out.push(at(f, this, i, '브라우저에서 배포하는데 닫기 경고(beforeunload)도 복구 경로도 없어요. 배포가 끝나기 전에 탭을 닫으면 새 계약의 서명 키와 초기 비공개 상태를 잃어요. 배포 중 닫기를 경고하는지 확인하세요.'));
+    });
+    return out;
+  },
+};
+
+// M5-3: calls bundled in a contract-scoped transaction. call-guard keeps one journal entry per (contract, state id)
+// and does not cover this path, so a cut-off scope is not settled by reconcile().
+const scopedCall: Rule = {
+  id: 'C-scoped-call', category: 'C', title: 'scope로 묶은 호출(call-guard 미지원)',
+  run(f) {
+    const out: Finding[] = [];
+    const re = /(?<!\w)with(Ledger[89])?ContractScopedTransaction\s*(<[^>]*>)?\s*(\(|\??\.\s*(bind|call|apply)\s*\()/;
+    f.code.forEach((l, i) => {
+      if (IMPORT_LINE.test(l) || !re.test(stripStrings(l))) return;
+      out.push(at(f, this, i, 'scope로 묶은 호출이에요. call-guard는 이 경로를 지원하지 않아요(일지는 계약·상태 id마다 하나). 끊기면 scope 안의 어느 상태가 저장됐는지 따로 확인하세요.'));
+    });
+    return out;
+  },
+};
+
+// M5-4: a hand-written in-memory provider where the official levelPrivateStateProvider (browser IndexedDB and Node,
+// encrypted, with export/import) would do. (Was the second half of A-inmemory.)
+const ownInMemory: Rule = {
+  id: 'A-own-inmemory', category: 'A', title: '공식 Level 저장소 대신 직접 짠 인메모리 저장소',
+  run(f) {
+    if (!definesProvider(f) || /localStorage|indexedDB|IDB|level/i.test(f.code.join('\n'))) return [];
+    const first = f.code.findIndex((l) => /new\s+Map\s*[<(]/.test(l));
+    if (first < 0) return [];
+    return [at(f, this, first, '직접 짠 저장소가 Map(메모리)에 상태를 둬요. 새로고침하면 사라져요. 공식 levelPrivateStateProvider(브라우저 IndexedDB·Node, 암호화·내보내기 있음) 또는 vault로 바꿀 수 있는지 확인하세요.')];
+  },
+};
+
+export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOverwrite, exportNotImpl, ownExport, noExport, unjournaled, deployNoGuard, scopedCall, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
 
 /** Project-wide facts; computed over every readable file before the rules run. */
 export function gatherFacts(files: SourceFile[]): ProjectFacts {
-  let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false;
+  let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false, hasUnloadWarning = false, witnessReadsPrivateState = false;
+  const browserRoots = new Set<string>();
   for (const f of files) {
     const t = f.code.join('\n');
+    if (/\bbeforeunload\b|\bonbeforeunload\b/.test(t)) hasUnloadWarning = true;
+    if (/\bWitnessContext\b|\(\s*\{\s*privateState\b|\bprivateState\s*\.\s*\w+/.test(t)) witnessReadsPrivateState = true;
+    if (/\.(tsx|jsx)$/.test(f.rel)) browserRoots.add(packageRoot(f.rel));
     if (/navigator\s*\.\s*locks\b|\bBroadcastChannel\b/.test(t)) hasTabLock = true;
     if (/from\s+['"]@proof-kit\/call-guard|from\s+['"][^'"]*call-guard[^'"]*['"]|\.reconcile\s*\(/.test(t)) usesCallGuard = true;
     if (/\bprivateStateId\b/.test(t)) usesPrivateStateId = true;
   }
-  return { hasTabLock, usesCallGuard, usesPrivateStateId };
+  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, browserRoots };
 }
 
 /** Signs that the folder keeps private state on the device at all (for the "필요 없음" verdict). */

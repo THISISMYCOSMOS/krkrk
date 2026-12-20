@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audit } from '../audit/scan.ts';
 import { main } from '../audit/cli.ts';
-import { RULES } from '../audit/rules.ts';
+import { RULES, packageRoot, stripStrings } from '../audit/rules.ts';
 import { splitComments } from '../audit/source.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,13 +40,15 @@ await ok('splitComments keeps strings, moves comments', () => {
   assert.match(code[2], /x\('\/\*'\)/);
 });
 
-await ok('A-inmemory: call site and Map-backed provider; import line and comment are not reported', () => {
+await ok('A-inmemory / A-own-inmemory: call site and Map-backed provider; import line and comment are not reported', () => {
   const d = project({
     'ui/manager.ts': `import { inMemoryPrivateStateProvider } from './mem';\n// inMemoryPrivateStateProvider in a comment\nexport const p = { privateStateProvider: inMemoryPrivateStateProvider() };\n`,
     'ui/mem.ts': `export const mem = () => {\n  const states = new Map();\n  const keys = new Map();\n  return { get: async (k: string) => states.get(k), set: async (k: string, v: any) => { states.set(k, v); }, setSigningKey: async (k: string, s: any) => { keys.set(k, s); } };\n};\n`,
   });
   const hits = places(d, 'A-inmemory').map((f) => `${f.file}:${f.line}`);
-  assert.deepEqual(hits, ['ui/manager.ts:3', 'ui/mem.ts:2']);
+  assert.deepEqual(hits, ['ui/manager.ts:3']);
+  // the Map-backed hand-written provider is now A-own-inmemory (C32 M5-4)
+  assert.deepEqual(places(d, 'A-own-inmemory').map((f) => `${f.file}:${f.line}`), ['ui/mem.ts:2']);
 });
 
 await ok('A-localstorage-secret: secret-ish key, localStorage provider, clear(); non-secret goes to H', () => {
@@ -121,6 +123,55 @@ await ok('H-no-state-dead-end and H-offchain-index', () => {
   });
   assert.deepEqual(places(d, 'H-no-state-dead-end').map((f) => f.file), ['g.ts']);
   assert.deepEqual(places(d, 'H-offchain-index').map((f) => f.file), ['M.tsx']);
+});
+
+// ---- C32 (FABLE-MIDNIGHT-QUEUE M5) ----
+const WITNESS = `export const witnesses = { localSk: ({ privateState }: WitnessContext<L, PS>) => [privateState, privateState.sk] };\n`;
+
+await ok('A-join-overwrite: initialPrivateState with no look at the store; quiet after get(), joinOnce, fresh id, or with no witness state', () => {
+  const join = `export async function join(providers: P, addr: string) {\n  return findDeployedContract(providers, {\n    contractAddress: addr,\n    privateStateId: 'ps',\n    initialPrivateState: fresh(),\n  });\n}\n`;
+  const checked = `export async function join(providers: P, addr: string) {\n  const stored = await providers.privateStateProvider.forContract(addr).get('ps');\n  if (stored !== null) return findDeployedContract(providers, { contractAddress: addr, privateStateId: 'ps' });\n  return findDeployedContract(providers, {\n    contractAddress: addr,\n    privateStateId: 'ps',\n    initialPrivateState: fresh(),\n  });\n}\n`;
+  const freshId = `export async function join(providers: P, addr: string) {\n  const privateStateId = generatePrivateStateId();\n  await findDeployedContract(providers, {\n    contractAddress: addr,\n    privateStateId,\n    initialPrivateState: fresh(),\n  });\n}\n`;
+  const noInit = `export const j = (providers: P, addr: string) => findDeployedContract(providers, {\n  contractAddress: addr,\n  privateStateId: 'ps',\n});\n`;
+  const once = `export const j = (providers: P, addr: string) => joinOnce(providers, () => findDeployedContract(providers, {\n  contractAddress: addr,\n  initialPrivateState: fresh(),\n}));\n`;
+  const d = project({ 'w.ts': WITNESS, 'join.ts': join, 'checked.ts': checked, 'fresh-id.ts': freshId, 'no-init.ts': noInit, 'once.ts': once, 'imp.ts': `import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';\n` });
+  assert.deepEqual(places(d, 'A-join-overwrite').map((f) => `${f.file}:${f.line}`), ['join.ts:2']);
+  assert.equal(places(project({ 'join.ts': join, 'w.ts': `export const witnesses = {};\n` }), 'A-join-overwrite').length, 0, 'no witness reads private state: nothing to lose');
+});
+
+await ok('C-deploy-no-unload-guard: browser deploy without beforeunload; quiet with a warning, in a CLI package, or a split deploy', () => {
+  const api = `import { deployContract } from '@midnightntwrk/midnight-js-contracts';\nexport const deploy = (p: P) => deployContract(p, { compiledContract: C, privateStateId: 'ps', initialPrivateState: s });\n`;
+  const d = project({ 'ui/src/api.ts': api, 'ui/src/App.tsx': `export const App = () => null;\n`, 'cli/src/api.ts': api });
+  assert.deepEqual(places(d, 'C-deploy-no-unload-guard').map((f) => `${f.file}:${f.line}`), ['ui/src/api.ts:2'], 'browser package only; import line skipped');
+  const warned = project({ 'ui/src/api.ts': api, 'ui/src/App.tsx': `window.addEventListener('beforeunload', (e) => e.preventDefault());\n` });
+  assert.equal(places(warned, 'C-deploy-no-unload-guard').length, 0);
+  const split = project({ 'ui/src/api.ts': api + `export const d2 = () => submitDeployTx(p, o);\n`, 'ui/src/App.tsx': `export const App = () => null;\n` });
+  assert.equal(places(split, 'C-deploy-no-unload-guard').length, 0);
+  assert.equal(packageRoot('packages/web/src/x.ts'), 'packages/web');
+  assert.equal(packageRoot('App.tsx'), '');
+});
+
+await ok('C-scoped-call: scoped transaction call or bind, even with call-guard; type, string and import are not', () => {
+  const d = project({
+    'a.ts': `import { callTx } from '@proof-kit/call-guard';\nawait withContractScopedTransaction(providers, async (ctx) => {});\n`,
+    'b.mts': `interface C { withContractScopedTransaction?(p: unknown): Promise<unknown>; }\nconst s = contracts?.withContractScopedTransaction?.bind(contracts);\nthrow new Error('withContractScopedTransaction( not found');\n`,
+    'c.ts': `import { withLedger9ContractScopedTransaction } from '@midnightntwrk/midnight-js-contracts';\nawait withLedger9ContractScopedTransaction<C>(p, fn);\n`,
+  });
+  assert.deepEqual(places(d, 'C-scoped-call').map((f) => `${f.file}:${f.line}`), ['a.ts:2', 'b.mts:2', 'c.ts:2']);
+  assert.equal(stripStrings(`f('a(b)', "x") + \`y\``), `f('    ', " ") + \` \``);
+});
+
+await ok('A-own-inmemory: hand-written Map provider; quiet when the file persists (localStorage/IndexedDB/level)', () => {
+  const mem = `export const mem = () => {\n  const states = new Map();\n  return { get: async (k: string) => states.get(k), set: async (k: string, v: any) => { states.set(k, v); }, setSigningKey: async () => {} };\n};\n`;
+  assert.deepEqual(places(project({ 'mem.ts': mem }), 'A-own-inmemory').map((f) => f.line), [2]);
+  assert.equal(places(project({ 'mem.ts': mem.replace('return {', 'const db = indexedDB.open("x");\n  return {') }), 'A-own-inmemory').length, 0);
+  assert.equal(places(project({ 'cache.ts': `const cache = new Map();\nexport const get = (k: string) => cache.get(k);\n` }), 'A-own-inmemory').length, 0, 'not a provider');
+});
+
+await ok("B-export-not-implemented advice names the official export or vault (C32)", () => {
+  const d = project({ 'p.ts': `export const p = {\n  exportPrivateStates: async () => { throw new Error('Not implemented'); },\n};\n` });
+  const [f] = places(d, 'B-export-not-implemented');
+  assert.match(f.message, /공식 내보내기.*vault/);
 });
 
 await ok('skips node_modules / managed / tests, counts unreadable, large and binary files', () => {
