@@ -1,0 +1,88 @@
+--- a/src/guard.ts
++++ b/src/guard.ts
+@@ -17,6 +17,7 @@
+ 
+ // I25: every entry handed out (events, errors, reconcile results) is a frozen copy without nextPrivateState (entryInfo).
+ export type GuardEvent =
++  | { kind: 'cleanup'; key: string; stage: 'release' | 'remove' }
+   | { kind: 'journal'; entry: EntryInfo }
+   | { kind: 'submitted'; entry: EntryInfo }
+   | { kind: 'settled'; entry: EntryInfo | { key: string }; outcome: Outcome; detail: string; ms: number; windowMs?: number }
+@@ -148,7 +149,11 @@
+   const withLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>): Promise<T | typeof BUSY> => live.withLock(key, async () => {
+     const release = journal.hold ? await journal.hold(key) : null;
+     if (journal.hold && !release) return BUSY;
+-    try { return await fn(() => !release?.lost?.()); } finally { await release?.(); }
++    try { return await fn(() => !release?.lost?.()); } finally {
++      // Cleanup failure must not replace the operation's result or its original error.
++      try { await release?.(); }
++      catch { emit({ kind: 'cleanup', key, stage: 'release' }); }
++    }
+   });
+   let sdk: Sdk | undefined = opts.sdk;
+   const emit = (e: GuardEvent) => { try { opts.onEvent?.(e); } catch { /* a UI handler must not break the call */ } };
+@@ -223,7 +228,15 @@
+       await ps(e.contractAddress).set(e.privateStateId, e.nextPrivateState);
+       invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === e.nextHash, 'I5', 'private state not saved, journal entry kept');
+     }
+-    if (d.action !== 'none') await journal.remove(e.key, e.id);
++    if (d.action !== 'none') {
++      try { await journal.remove(e.key, e.id); }
++      catch (err) {
++        // Only a confirmed and verified save may be reported as stored.
++        if (d.outcome !== 'stored') throw err;
++        emit({ kind: 'cleanup', key: e.key, stage: 'remove' });
++        d = { ...d, detail: d.detail + '; cleanup unconfirmed, reconcile before continuing' };
++      }
++    }
+     const found = !o.pre && o.chain.ok ? o.chain.answer.found : undefined;
+     return { outcome: d.outcome, detail: d.detail + callInfo(found), retryAfterMs: d.retryAfterMs, found };
+   }
+@@ -375,7 +388,7 @@
+     for (const e of entries) {
+       const t = performance.now();
+       let got;
+-      try { got = await withLock(e.key, async () => { const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur) : null; }); }
++      try { got = await withLock(e.key, async () => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur) : null; }); }
+       catch (err) {
+         if (err instanceof InvariantError) broken ??= err;
+         got = { outcome: 'offline' as Outcome, detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, retryAfterMs: undefined };
+@@ -401,8 +414,18 @@
+     const r = await withLock(key, () => resolveLocked(key, action));
+     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
+   }
+-  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }) {
++  // UI callers must capture the entry id and the state they reviewed, not reread them at click time.
++  async function resolveChecked(key: string, action: 'store' | 'drop' | { set: unknown },
++    expected: { id: string; storedHash: string }) {
++    if (typeof action === 'object') assertJournalable(action?.set, 'resolveChecked({ set })');
++    const snapshot = { id: expected.id, storedHash: expected.storedHash };
++    const r = await withLock(key, () => resolveLocked(key, action, snapshot));
++    if (r === BUSY) throw new Error('call-guard: busy, refresh the decision');
++  }
++  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown },
++    expected?: { id: string; storedHash: string }) {
+     const e = await journal.get(key);
++    if (expected && e?.id !== expected.id) throw new Error('call-guard: stale decision, refresh the entry');
+     if (!e) throw new Error(`call-guard: no journal entry ${key.slice(0, 12)}…`);
+     if (otherScope(e, scope)) throw new Error(`call-guard: this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…); resolve() it with a guard for that account. Nothing is changed`);
+     if (isPreSubmit(e) || !e.txIds?.length) throw new Error('call-guard: resolve() is only for submitted calls the chain has answered; this one was never sent (reconcile drops it)');
+@@ -411,6 +434,11 @@
+     if (c.network && e.network && c.network !== e.network) throw new Error('call-guard: entry is from another network; use discard()');
+     const s = c.answer.found?.status;
+     if (s !== 'SucceedEntirely' && s !== 'FailFallible') throw new Error(`call-guard: the chain shows ${s ?? 'no such tx yet'}; resolve() is only for landed calls (conflict or undecidable). Run reconcile().`);
++    if (expected) {
++      const current = await ps(e.contractAddress).get(e.privateStateId);
++      assertJournalable(current, 'resolveChecked stored state');
++      if (stateHash(current) !== expected.storedHash) throw new Error('call-guard: stale decision, refresh the state');
++    }
+     if (action !== 'drop') {
+       const value = action === 'store' ? e.nextPrivateState : action.set;
+       // Compared with the hash of the value just written, not e.nextHash: an rc1 entry carries an rc1-style (key order)
+@@ -477,5 +505,5 @@
+   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
+   const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
+ 
+-  return { callTx, reconcile, resolve, discard, pending };
++  return { callTx, reconcile, resolve, resolveChecked, discard, pending };
+ }
