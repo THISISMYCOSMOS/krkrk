@@ -20,7 +20,9 @@ export interface ProjectFacts {
   usesCallGuard: boolean;      // imports call-guard or calls reconcile()
   usesPrivateStateId: boolean; // some call or deploy passes a privateStateId
   hasUnloadWarning: boolean;   // a beforeunload handler anywhere (C-deploy-no-unload-guard)
-  witnessReadsPrivateState: boolean; // some witness takes privateState (A-join-overwrite: else state never changes)
+  witnessReadsPrivateState: boolean; // some witness takes privateState (else calls cannot change it: C-call-no-journal)
+  privateStateRead: boolean;   // a witness or app code reads the stored private state (else losing it loses nothing)
+  callsExport: boolean;        // some code calls .exportPrivateStates( (B-no-backup-path)
   browserRoots: Set<string>;   // package roots that hold a .tsx/.jsx file (C-deploy-no-unload-guard)
 }
 
@@ -69,7 +71,7 @@ const inMemory: Rule = {
   run(f) {
     const out: Finding[] = [];
     eachLine(f, /\b[iI]nMemory\w*PrivateStateProvider\b/, (i) => {
-      if (IMPORT_LINE.test(f.code[i])) return;
+      if (IMPORT_LINE.test(f.code[i]) || !/\b[iI]nMemory\w*PrivateStateProvider\b/.test(stripStrings(f.code[i]))) return; // the name inside an error message (C3b)
       out.push(at(f, this, i, '비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.'));
     });
     return out;
@@ -158,7 +160,7 @@ const noExport: Rule = {
 const unjournaled: Rule = {
   id: 'C-call-no-journal', category: 'C', title: '일지·reconcile 없이 부르는 호출',
   run(f, p) {
-    if (p.usesCallGuard || !p.usesPrivateStateId) return [];
+    if (p.usesCallGuard || !p.usesPrivateStateId || !p.witnessReadsPrivateState) return []; // no witness sees private state: calls cannot change it (C3b)
     const out: Finding[] = [];
     eachLine(f, /\bsubmitCallTx\s*\(|\.callTx\s*\.\s*\w+\s*\(|\.callTx\s*\)?\s*\.\s*\w+\s*\(|\bcallTx\s*\[/, (i) => {
       out.push(at(f, this, i, '호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.'));
@@ -222,6 +224,13 @@ const deadEnd: Rule = {
   id: 'H-no-state-dead-end', category: 'H', title: '이 기기에 상태가 없으면 막힘',
   run(f) {
     const out: Finding[] = [];
+    // a wrapper named for the private state or a secret: `const base = await readPrivateState(…); if (!base) throw` (C3b)
+    eachLine(f, /(const|let)\s+(\w+)\s*=\s*await\s+[\w.]*?(PrivateState|Secret)\w*\s*\(/, (i, m) => {
+      if (/privateStateProvider/.test(f.code[i])) return; // the direct form below
+      const v = m[2];
+      const after = near(f.code, i, 0, 2);
+      if (new RegExp(`(!\\s*${v}\\b|\\b${v}\\s*===?\\s*(null|undefined))[^\\n]*\\)\\s*\\{?\\s*(\\n\\s*)?throw\\b`).test(after)) out.push(at(f, this, i, '이 기기에 비공개 상태(또는 비밀)가 없으면 오류로 끝나요. 다른 브라우저·기기에서 이어 하려는 사용자가 상태를 가져올 길이 있는지 확인하세요.'));
+    });
     eachLine(f, /privateStateProvider\s*(\.\s*forContract\s*\([^)]*\))?\s*\.\s*get\s*\(/, (i) => {
       const after = near(f.code, i, 0, 4);
       if (/(===?\s*null|===?\s*undefined|!\s*\w+\s*\)|\?\?\s*throw)/.test(after) && /\bthrow\b/.test(after)) out.push(at(f, this, i, '이 기기에 비공개 상태가 없으면 오류로 끝나요. 다른 브라우저·기기에서 이어 하려는 사용자가 상태를 가져올 길이 있는지 확인하세요.'));
@@ -242,6 +251,20 @@ const offChainIndex: Rule = {
 };
 
 
+// B4 (C3b): the official Level store has exportPrivateStates, but nothing in the app ever calls it.
+const noBackupPath: Rule = {
+  id: 'B-no-backup-path', category: 'B', title: '내보내기가 있는 저장소인데 백업 경로 없음',
+  run(f, p) {
+    if (p.callsExport || !p.privateStateRead) return [];
+    const out: Finding[] = [];
+    eachLine(f, /(^|[^\w.])levelPrivateStateProvider\s*(<[^>]*>)?\s*\(/, (i) => {
+      if (IMPORT_LINE.test(f.code[i]) || /\bfunction\s+levelPrivateStateProvider\b/.test(f.code[i])) return;
+      out.push(at(f, this, i, '공식 Level 저장소는 exportPrivateStates로 내보낼 수 있는데, 앱 어디에서도 부르지 않아요. 브라우저 데이터를 지우거나 비밀번호를 잊거나 기기를 바꾸면 상태를 되살릴 길이 있는지 확인하세요.'));
+    });
+    return out;
+  },
+};
+
 // ---- C32 (FABLE-MIDNIGHT-QUEUE M5): four rules where the official docs describe the behaviour but give no tool. ----
 
 /** Package root of a path: up to and including the first segment that is not packages/apps/examples. */
@@ -258,7 +281,7 @@ const STORED_CHECK = /privateStateProvider[\s\S]*?\.get\s*\(|\b(get|read|load)\w
 const joinOverwrite: Rule = {
   id: 'A-join-overwrite', category: 'A', title: 'join이 저장된 비공개 상태를 덮어씀',
   run(f, p) {
-    if (!p.witnessReadsPrivateState) return [];
+    if (!p.privateStateRead) return [];
     const out: Finding[] = [];
     eachLine(f, /(^|[^\w.])findDeployedContract\s*(<[^>]*>)?\s*\(/, (i) => {
       if (IMPORT_LINE.test(f.code[i])) return;
@@ -322,22 +345,24 @@ const ownInMemory: Rule = {
   },
 };
 
-export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOverwrite, exportNotImpl, ownExport, noExport, unjournaled, deployNoGuard, scopedCall, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
+export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOverwrite, exportNotImpl, ownExport, noExport, noBackupPath, unjournaled, deployNoGuard, scopedCall, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
 
 /** Project-wide facts; computed over every readable file before the rules run. */
 export function gatherFacts(files: SourceFile[]): ProjectFacts {
-  let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false, hasUnloadWarning = false, witnessReadsPrivateState = false;
+  let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false, hasUnloadWarning = false, witnessReadsPrivateState = false, callsExport = false, appReadsPrivateState = false;
   const browserRoots = new Set<string>();
   for (const f of files) {
     const t = f.code.join('\n');
     if (/\bbeforeunload\b|\bonbeforeunload\b/.test(t)) hasUnloadWarning = true;
     if (/\bWitnessContext\b|\(\s*\{\s*privateState\b|\bprivateState\s*\.\s*\w+/.test(t)) witnessReadsPrivateState = true;
     if (/\.(tsx|jsx)$/.test(f.rel)) browserRoots.add(packageRoot(f.rel));
+    if (/\.\s*exportPrivateStates\s*\(/.test(t)) callsExport = true;
+    if (/privateStateProvider[^;]{0,120}?\.\s*get\s*\(/.test(t)) appReadsPrivateState = true;
     if (/navigator\s*\.\s*locks\b|\bBroadcastChannel\b/.test(t)) hasTabLock = true;
     if (/from\s+['"]@proof-kit\/call-guard|from\s+['"][^'"]*call-guard[^'"]*['"]|\.reconcile\s*\(/.test(t)) usesCallGuard = true;
     if (/\bprivateStateId\b/.test(t)) usesPrivateStateId = true;
   }
-  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, browserRoots };
+  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, privateStateRead: witnessReadsPrivateState || appReadsPrivateState, callsExport, browserRoots };
 }
 
 /** Signs that the folder keeps private state on the device at all (for the "필요 없음" verdict). */

@@ -54,3 +54,46 @@ Verdict: overfit confirmed. On DAPP-SCAN the A·B·H rules hit 24/24; outside, o
 encrypted Level store, A·B·H precision is 3/18 and recall 3/11. FP sources: a template that carries a dead in-memory
 branch (A ×3, B ×1 per app), C on read-only witnesses, D on a pre-submission retry. Misses: no rule for a missing backup
 path on a store that has export, and H dead-end/silent-fresh-state behind wrapper functions.
+
+## After tuning (recorded after the untuned table above; rules at the tuning commit, including C32's four rules)
+
+Changes made from what C3b showed (each is generic, with a unit test; none names these files):
+- A-inmemory: a name inside a string literal is not reported (removes private-state.ts:103).
+- H-no-state-dead-end: also a wrapper named …PrivateState…/…Secret… followed by `if (!x) throw` (finds shielded-chips-api.ts:394, shielded-chips-panel.tsx:143).
+- C-call-no-journal: quiet when no witness takes `privateState` (calls cannot change it): removes private-party's 5. Side effect on DAPP-SCAN: shadowvault's 8 C places go (its contract has no witnesses, `initialPrivateState: {}`, so they were FPs too) and example-counter's 1.
+- New B-no-backup-path: `levelPrivateStateProvider(` with no `.exportPrivateStates(` call anywhere and some private-state read (finds private-state.ts:64; also fires on the Node harness src/providers.ts = FP).
+- C32's C-deploy-no-unload-guard fires on each app's browser deployContract (no beforeunload anywhere): TP (closing mid-deploy loses the new contract's signing key and initial private state).
+Raw output: test/logs/audit-outside-raw-tuned.txt.
+
+| app | file:line | rule | label |
+|---|---|---|---|
+| all 3 | src/providers.ts:46/46/58 | B-no-backup-path | FP (Node harness used only by src/test) |
+| all 3 | ui/src/midnight/private-state.ts:64 | B-no-backup-path | TP (fills the B miss) |
+| all 3 | private-state.ts:95, providers.ts:214 | A-inmemory ×2 | FP (dead branch, unchanged) |
+| all 3 | private-state.ts:130 | B-own-backup | FP (unchanged) |
+| all 3 | src/wallet.ts ×2 | D-own-retry | FP (unchanged) |
+| all 3 | ui/src/lib/storage.ts:17 | H-localstorage-state | FP (unchanged) |
+| all 3 | ui/src/midnight/providers.ts:199 | H-no-tab-lock | TP (unchanged) |
+| battleship | battleship-api.ts:77 | C-deploy-no-unload-guard | TP |
+| battleship | battleship-api.ts:138,162,170 / 146,154 | C-call-no-journal | 3 TP / 2 FP (unchanged) |
+| private-party | private-party-api.ts:96 | C-deploy-no-unload-guard | TP |
+| shielded-chips | shielded-chips-api.ts:124, 299 | C-deploy-no-unload-guard | TP ×2 |
+| shielded-chips | shielded-chips-api.ts:394 | H-no-state-dead-end | TP (was a miss) |
+| shielded-chips | shielded-chips-panel.tsx:143 | H-no-state-dead-end | TP (was a miss) |
+| shielded-chips | shielded-chips-api.ts ×10 | C-call-no-journal | FP ×10 (read-only witnesses; the gate sees only "some witness takes privateState") |
+
+Remaining misses: the silent-fresh-state join (battleship 112-116, private-party 131-135, shielded-chips 342-346). Not made a
+rule: it is the pattern the official guide and Q9 joinOnce recommend for a *new* participant; it only hurts a returning one.
+
+| app | reported | TP | FP | precision | A·B·H reported | A·B·H TP | A·B·H misses | A·B·H recall |
+|---|---|---|---|---|---|---|---|---|
+| battleship | 15 | 6 | 9 | 40.0% | 7 | 2 | 1 | 2/3 |
+| private-party | 10 | 3 | 7 | 30.0% | 7 | 2 | 1 | 2/3 |
+| shielded-chips | 23 | 6 | 17 | 26.1% | 9 | 4 | 1 | 4/5 |
+| total | 48 | 15 | 33 | 31.3% | 23 | 8 | 3 | 8/11 = 72.7% |
+
+These tuned numbers are IN-SAMPLE (tuned while looking at these three apps) and so optimistic.
+Held-out look, examples/voting (not looked at while tuning; Node CLI, no UI): tuned rules report 5 places, 0 TP —
+scripts/cli.ts:172 C (CLI sets the private state from its arguments before every call, memory store), src/providers.ts:73
+A-inmemory (deliberate memory for the CLI), :74 B-no-backup-path (test harness, constant test password), src/wallet.ts ×2 D
+(template retry). Quick hand scan found no A·B·H gap (no browser code). Untuned rules would have reported 4 of the same, 0 TP.

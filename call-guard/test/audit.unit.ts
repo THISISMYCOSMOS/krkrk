@@ -94,9 +94,11 @@ await ok('B-provider-no-export: provider class without exportPrivateStates', () 
 
 await ok('C-call-no-journal: only with privateStateId in the folder and no call-guard / reconcile', () => {
   const call = `export const go = (p: any, c: any) => submitCallTx(p, { compiledContract: c, contractAddress: 'a', privateStateId: 'ps', circuitId: 'vote' });\nexport const go2 = (d: any) => d.callTx.vote(1);\n`;
-  assert.deepEqual(places(project({ 'a.ts': call }), 'C-call-no-journal').map((f) => f.line), [1, 2]);
-  assert.equal(places(project({ 'a.ts': call.replace(/privateStateId: 'ps', /, '') }), 'C-call-no-journal').length, 0, 'no private state: no place');
-  assert.equal(places(project({ 'a.ts': call, 'b.ts': `import { createGuard } from '@proof-kit/call-guard';\n` }), 'C-call-no-journal').length, 0, 'call-guard in use');
+  const w = `export const witnesses = { local: ({ privateState }: any) => [privateState, 1] };\n`;
+  assert.deepEqual(places(project({ 'a.ts': call, 'w.ts': w }), 'C-call-no-journal').map((f) => f.line), [1, 2]);
+  assert.equal(places(project({ 'a.ts': call.replace(/privateStateId: 'ps', /, ''), 'w.ts': w }), 'C-call-no-journal').length, 0, 'no private state: no place');
+  assert.equal(places(project({ 'a.ts': call, 'w.ts': w, 'b.ts': `import { createGuard } from '@proof-kit/call-guard';\n` }), 'C-call-no-journal').length, 0, 'call-guard in use');
+  assert.equal(places(project({ 'a.ts': call, 'w.ts': `export const witnesses = {};\n` }), 'C-call-no-journal').length, 0, 'no witness sees private state (C3b, private-party)');
 });
 
 await ok('D-own-retry: retry function, rxjs retry, attempt loop; onRetry prop is not', () => {
@@ -172,6 +174,26 @@ await ok("B-export-not-implemented advice names the official export or vault (C3
   const d = project({ 'p.ts': `export const p = {\n  exportPrivateStates: async () => { throw new Error('Not implemented'); },\n};\n` });
   const [f] = places(d, 'B-export-not-implemented');
   assert.match(f.message, /공식 내보내기.*vault/);
+});
+
+// ---- C3b tuning (after the untuned record in test/logs/audit-outside-midnight-examples.txt) ----
+await ok('C3b: A-inmemory ignores the name inside a string; H-no-state-dead-end sees a PrivateState/Secret wrapper', () => {
+  const d = project({
+    'm.ts': 'const e = (m: string) => new Error(`inMemoryPrivateStateProvider does not support ${m}`);\nexport const p = inMemoryPrivateStateProvider();\n',
+    'g.ts': `const base = await readPrivateState(providers, addr);\nif (!base) throw new Error('No private state for this table');\n`,
+    'g2.ts': `const sk = await readHouseSecret(p, a);\nif (!sk) {\n  throw new Error('no house key');\n}\n`,
+    'g3.ts': `const base = await readPrivateState(providers, addr);\nif (!base) return fresh();\n`,
+  });
+  assert.deepEqual(places(d, 'A-inmemory').map((f) => `${f.file}:${f.line}`), ['m.ts:2']);
+  assert.deepEqual(places(d, 'H-no-state-dead-end').map((f) => `${f.file}:${f.line}`), ['g.ts:1', 'g2.ts:1']);
+});
+
+await ok('B-no-backup-path: Level store and no exportPrivateStates call; quiet with a call or with no witness state', () => {
+  const lvl = `import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';\nexport const p = levelPrivateStateProvider({ midnightDbName: 'x', privateStoragePasswordProvider: () => pw });\n`;
+  const w = `export const witnesses = { local: ({ privateState }: any) => [privateState, 1] };\n`;
+  assert.deepEqual(places(project({ 'p.ts': lvl, 'w.ts': w }), 'B-no-backup-path').map((f) => `${f.file}:${f.line}`), ['p.ts:2']);
+  assert.equal(places(project({ 'p.ts': lvl, 'w.ts': w, 'b.ts': `export const backup = () => provider.exportPrivateStates({ password });\n` }), 'B-no-backup-path').length, 0);
+  assert.equal(places(project({ 'p.ts': lvl, 'w.ts': `export const witnesses = {};\n` }), 'B-no-backup-path').length, 0);
 });
 
 await ok('skips node_modules / managed / tests, counts unreadable, large and binary files', () => {
