@@ -1,0 +1,26 @@
+// The state relation R (CONTRACTS 3.5) between the device's settled meta D (after 1.2.2 / 1.2.5, V-I11) and a backup
+// point B. Pure. Rows are tried from the top; 'unknown' is left only for clone traces (3.6).
+import { sameHash } from './format.ts';
+import type { PortMeta } from './vault-port.ts';
+
+export type Relation = 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown';
+
+/** The highest generation of `lineage` in an ancestry (most recent first; a lineage can come back after a rollback). */
+const at = (ancestry: PortMeta['ancestry'], lineage: string): number | undefined => {
+  let g: number | undefined;
+  for (const p of ancestry) if (p.lineage === lineage && (g === undefined || p.generation > g)) g = p.generation;
+  return g;
+};
+
+export function relation(d: PortMeta | null, b: PortMeta): Relation {
+  if (d === null) return 'fresh';
+  if (sameHash(d.stateHash, b.stateHash)) return 'same';
+  if (d.root !== b.root) return 'diverged';
+  if (d.lineage === b.lineage) return b.generation > d.generation ? 'newer' : b.generation < d.generation ? 'older' : 'unknown';
+  const inB = at(b.ancestry, d.lineage);
+  if (inB !== undefined) return d.generation <= inB ? 'newer' : 'diverged';
+  const inD = at(d.ancestry, b.lineage);
+  if (inD !== undefined) return b.generation <= inD ? 'older' : 'diverged';
+  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';
+  return 'unknown';
+}

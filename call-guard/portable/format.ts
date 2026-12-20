@@ -1,0 +1,159 @@
+// Backup file format v2 (CONTRACTS 2): a sealed envelope around the official PrivateStateExport, plus points, pending
+// journal entries and an anchor with the network identity. Pure: no I/O, no crypto of its own.
+import { keyOf, stateHash, assertJournalable, type JournalEntry } from '../src/browser.ts';
+import type { PortMeta } from './vault-port.ts';
+
+export const FORMAT = 'call-guard-backup';
+export const VERSION = 2;
+/** source.callGuard of files this code writes (display only). */
+export const PORTABLE_SOURCE = 'call-guard-portable/0.1.1-rc1';
+/** Official limit of one export (PROBE-Q1 1). */
+export const MAX_STATES = 10_000;
+
+/** CONTRACTS 0.5: genesis decides; networkId alone cannot tell a restarted network. */
+export interface NetworkIdentity { networkId: string; genesis: string }
+export interface Anchor { height: number; blockHash: string; chainTime: string }
+/** The official export of one contract (PROBE-Q1 1): exactly these three fields. */
+export interface PrivateStateExport { format: 'midnight-private-state-export'; encryptedPayload: string; salt: string }
+export interface SigningKeyExport { format: 'midnight-signing-key-export'; encryptedPayload: string; salt: string }
+/** CONTRACTS 2.2 KeyPoint = KeyMeta without next / updatedAt / outsideWrites, with the private-state id. */
+export type KeyPoint = { v: 2 } & PortMeta & { privateStateId: string };
+export type SigningPoint = { v: 2 } & PortMeta & { contractAddress: string };
+export interface BackupPayload {
+  v: 2; kind: 'backup' | 'archive'; backupId: string; createdAt: string; network: NetworkIdentity;
+  anchor: Anchor; source: { vaultId: string; scope: string; callGuard: string; app?: string };
+  contracts: Array<{ contractAddress: string; export: PrivateStateExport | null; points: KeyPoint[] }>;
+  signingKeys?: { export: SigningKeyExport; points: SigningPoint[] };
+  journal: JournalEntry[];
+}
+/** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
+export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
+
+/** CONTRACTS 0.4: 'absent' for no state, stateHash inside I26, 'opaque' outside (never equal to anything, 3.5). */
+export function H(s: unknown): string {
+  if (s === null || s === undefined) return 'absent';
+  try { assertJournalable(s); } catch { return 'opaque'; }
+  return stateHash(s);
+}
+/** 'opaque' is unequal to every hash, itself included. */
+export const sameHash = (a: string, b: string) => a === b && a !== 'opaque';
+/** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */
+export const normGenesis = (g: unknown) => typeof g === 'string' ? g.toLowerCase().replace(/^0x/, '') : '';
+export const ADDRESS = /^[0-9a-f]{64}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0;
+const isGen = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1;
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+/** A file the import cannot use at all (verdict 1, CONTRACTS 2.1.2 / 2.2.2). Carries no plaintext. */
+export class Unreadable extends Error { readonly name = 'Unreadable'; }
+const bad = (why: string): never => { throw new Unreadable(why); };
+
+function checkPoint(p: unknown, where: string): void {
+  if (!isObj(p)) bad(`${where} is not an object`);
+  const o = p as Record<string, unknown>;
+  if (o.v !== 2) bad(`${where}.v is not 2`);
+  if (!isStr(o.root) || !isStr(o.lineage)) bad(`${where} has no root / lineage`);
+  if (!isGen(o.generation)) bad(`${where}.generation is not a whole number >= 1`);
+  if (!Array.isArray(o.ancestry) || o.ancestry.length > 16) bad(`${where}.ancestry is not a list of at most 16`);
+  for (const a of o.ancestry as unknown[]) if (!isObj(a) || !isStr(a.lineage) || !isGen(a.generation)) bad(`${where}.ancestry holds a bad point`);
+  if (o.stateHash !== 'absent' && !(typeof o.stateHash === 'string' && HEX64.test(o.stateHash))) bad(`${where}.stateHash is not a state hash (opaque states are never carried)`);
+  if ((o.tombstone === true) !== (o.stateHash === 'absent')) bad(`${where}: tombstone and stateHash 'absent' go together`);
+  if (o.tombstone !== undefined && o.tombstone !== true) bad(`${where}.tombstone is not true`);
+}
+function checkExport(x: unknown, format: string, where: string): void {
+  if (!isObj(x) || x.format !== format || !isStr(x.encryptedPayload) || !(typeof x.salt === 'string' && HEX64.test(x.salt))) bad(`${where} is not an official ${format}`);
+}
+
+/** The outer file (2.1): format, v, salt, box and nothing else. */
+export function parseOuter(text: unknown): BackupFile {
+  if (typeof text !== 'string') bad('the file is not text');
+  let o: unknown;
+  try { o = JSON.parse(text as string); } catch { bad('the file is not JSON'); }
+  if (!isObj(o)) bad('the file is not a JSON object');
+  const f = o as Record<string, unknown>;
+  if (f.format !== FORMAT) bad('format is not call-guard-backup');
+  if (f.v !== VERSION) bad(`outer v is ${String(f.v).slice(0, 8)}, not 2`);
+  if (!(typeof f.salt === 'string' && HEX64.test(f.salt))) bad('salt is not 32 bytes of hex');
+  if (typeof f.box !== 'string') bad('box is missing');
+  const extra = Object.keys(f).filter((k) => !['format', 'v', 'salt', 'box'].includes(k));
+  if (extra.length) bad(`outer fields beyond format / v / salt / box: ${extra.slice(0, 3).join(', ')}`);
+  let env: unknown;
+  try { env = JSON.parse(f.box as string); } catch { bad('box is not an envelope'); }
+  if (!isObj(env) || env.v !== 3) bad('box is not envelope v3');
+  return f as unknown as BackupFile;
+}
+
+/** The decoded inner payload (2.2): shape only. The export contents and the entries are checked by the caller. */
+export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
+  if (!isObj(x)) bad('inner payload is not an object');
+  const p = x as Record<string, unknown>;
+  if (p.v !== outerV) bad('inner v differs from outer v');
+  if (p.kind !== 'backup' && p.kind !== 'archive') bad('kind is not backup / archive');
+  if (!isStr(p.backupId) || !isStr(p.createdAt)) bad('backupId / createdAt missing');
+  const n = p.network as Record<string, unknown>;
+  if (!isObj(n) || !isStr(n.networkId) || !isStr(n.genesis) || n.genesis !== normGenesis(n.genesis)) bad('network { networkId, genesis } missing or not normalised');
+  const a = p.anchor as Record<string, unknown>;
+  if (!isObj(a) || !(Number.isSafeInteger(a.height) && (a.height as number) >= 0) || !isStr(a.blockHash) || !isStr(a.chainTime)) bad('anchor { height, blockHash, chainTime } missing');
+  const s = p.source as Record<string, unknown>;
+  if (!isObj(s) || !isStr(s.vaultId) || !isStr(s.scope) || !isStr(s.callGuard)) bad('source { vaultId, scope, callGuard } missing');
+  if (!Array.isArray(p.contracts)) bad('contracts is not a list');
+  const seenAddr = new Set<string>();
+  for (const [i, c] of (p.contracts as unknown[]).entries()) {
+    if (!isObj(c) || typeof c.contractAddress !== 'string' || !ADDRESS.test(c.contractAddress)) bad(`contracts[${i}].contractAddress is not a lower-case contract address`);
+    const cc = c as Record<string, unknown>;
+    if (seenAddr.has(cc.contractAddress as string)) bad(`contract ${i} appears twice`);
+    seenAddr.add(cc.contractAddress as string);
+    if (!Array.isArray(cc.points) || !(cc.points as unknown[]).length || (cc.points as unknown[]).length > MAX_STATES) bad(`contracts[${i}].points is empty or too long`);
+    const ids = new Set<string>();
+    for (const [j, pt] of (cc.points as unknown[]).entries()) {
+      checkPoint(pt, `contracts[${i}].points[${j}]`);
+      const id = (pt as Record<string, unknown>).privateStateId;
+      if (!isStr(id)) bad(`contracts[${i}].points[${j}] has no privateStateId`);
+      if (ids.has(id as string)) bad(`contracts[${i}] carries a private-state id twice`);
+      ids.add(id as string);
+    }
+    const live = (cc.points as Array<{ tombstone?: true }>).some((pt) => !pt.tombstone);
+    if (cc.export === null) { if (live) bad(`contracts[${i}].export is null but it carries states`); }
+    else { checkExport(cc.export, 'midnight-private-state-export', `contracts[${i}].export`); if (!live) bad(`contracts[${i}] carries an export but only tombstones`); }
+  }
+  if (p.signingKeys !== undefined) {
+    const sk = p.signingKeys as Record<string, unknown>;
+    if (!isObj(sk)) bad('signingKeys is not an object');
+    checkExport(sk.export, 'midnight-signing-key-export', 'signingKeys.export');
+    if (!Array.isArray(sk.points) || !(sk.points as unknown[]).length) bad('signingKeys.points is empty');
+    const addrs = new Set<string>();
+    for (const [j, pt] of (sk.points as unknown[]).entries()) {
+      checkPoint(pt, `signingKeys.points[${j}]`);
+      const addr = (pt as Record<string, unknown>).contractAddress;
+      if (typeof addr !== 'string' || !ADDRESS.test(addr) || addrs.has(addr)) bad(`signingKeys.points[${j}].contractAddress is bad or repeated`);
+      if ((pt as Record<string, unknown>).tombstone) bad('signing-key tombstones are not carried');
+      addrs.add(addr as string);
+    }
+  }
+  if (!Array.isArray(p.journal)) bad('journal is not a list');
+  return p as unknown as BackupPayload;
+}
+
+/**
+ * CONTRACTS 2.2.2, per carried entry: its key is keyOf(lower-case address, id, source.scope), its scope and network
+ * are the file's, phase submitting / submitted, tx ids and a TTL, prevHash, nextHash = stateHash(nextPrivateState)
+ * inside I26, one entry per key. Returns why it is refused, or null. Both export (refuses to carry it) and import
+ * (the whole file is unreadable) use it.
+ */
+export function entryFault(e: unknown, scope: string, genesis: string): string | null {
+  if (!isObj(e)) return 'an entry is not an object';
+  const x = e as Record<string, unknown>;
+  if (!isStr(x.contractAddress) || !isStr(x.privateStateId) || !isStr(x.id) || !isStr(x.circuitId)) return 'an entry lacks contractAddress / privateStateId / id / circuitId';
+  if (x.key !== keyOf((x.contractAddress as string).toLowerCase(), x.privateStateId as string, scope)) return 'an entry key is not keyOf(address, id, source.scope)';
+  if (x.scope !== scope) return 'an entry was written for another account';
+  if (normGenesis(x.network) !== genesis || !genesis) return 'an entry was written on another network';
+  if (x.phase !== 'submitting' && x.phase !== 'submitted') return 'an entry is not submitting / submitted';
+  if (!Array.isArray(x.txIds) || !x.txIds.length || x.txIds.some((t) => typeof t !== 'string' || !/^[0-9a-fA-F]+$/.test(t))) return 'an entry has no tx ids';
+  if (typeof x.ttl !== 'string' || !Number.isFinite(Date.parse(x.ttl))) return 'an entry has no TTL';
+  if (!isStr(x.prevHash)) return 'an entry has no prevHash';
+  if (x.era !== undefined && !isStr(x.era)) return 'an entry era is not a string';
+  try { assertJournalable(x.nextPrivateState, 'entry'); } catch { return 'an entry next state is outside the journal range (I26)'; }
+  if (x.nextHash !== stateHash(x.nextPrivateState)) return 'an entry nextHash does not match its next state';
+  return null;
+}
