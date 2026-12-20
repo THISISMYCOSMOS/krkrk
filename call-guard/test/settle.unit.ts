@@ -782,3 +782,58 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   assert.throws(() => createCallGuard({}, { journal: new MemoryJournalStore(), chain: ch as any, scopeNow: () => 'x' }), /scopeNow needs scope/);
   console.log('ok I28 scopeNow without scope: refused at creation');
 }
+
+// B8 / I37: entries carry the ledger era they were built for (absent: written by 0.1.1-rc1 or earlier, read as 'v9').
+// A guard whose SDK reads another era (sdk.era) never drops a submitted entry of another era on an empty answer or on
+// FailEntirely past TTL + margin: undecidable, kept, nothing written (CONTRACTS scene 18 ledger-era-mismatch). A landing
+// it shows is settled as always (stored / conflict). The way out is discard(key, { id, force: true, reason }).
+{
+  const { checkTransition } = await import('../src/core/invariants.ts');
+  const { eraOf, LEDGER_ERA, UNMARKED_ERA } = await import('../src/index.ts');
+  const jr = new MemoryJournalStore(); const evs: any[] = [];
+  const mk = (era?: string) => createCallGuard(providers, { journal: jr, chain: fakeChain(() => chainNow) as any, sdk: (era ? { era } : {}) as any, onEvent: (e) => evs.push(e) });
+  const ent = (ps: string, tx: string, over: any = {}) => { store.set(ps, v1); return { key: keyOf('c1', ps), id: ps, contractAddress: 'c1', privateStateId: ps, circuitId: 'deposit', phase: 'submitted', owner: DEAD,
+    prevHash: stateHash(v1), nextHash: stateHash(v2), nextPrivateState: v2, txIds: [tx], ttl: t('13:00'), network: genesis, createdAt: t('11:59'), updatedAt: new Date().toISOString(), ...over } as any; };
+  assert.deepEqual([LEDGER_ERA, UNMARKED_ERA, eraOf({}), eraOf({ era: 'v10' })], ['v9', 'v9', 'v9', 'v10']);
+  const v10 = mk('v10'); const v9 = mk();
+  chainNow = new Date(t('14:00')); // past TTL + margin for every entry below
+  // an old (unmarked) entry, never landed: a v10 guard keeps it (undecidable), a v9 guard drops it as before
+  await jr.put(ent('era-empty', 'ea01'));
+  let r = await v10.reconcile();
+  assert.deepEqual(r.map((x) => [x.entry?.id, x.outcome, x.journal]), [['era-empty', 'undecidable', 'kept']]); assert.match(r[0].detail, /ledger era v9, this guard reads era v10.*\(I37\)/);
+  assert.equal(r[0].storedHash, stateHash(v1)); assert.deepEqual([store.get('era-empty'), jr.m.size], [v1, 1]);
+  // FailEntirely past TTL + margin: also kept across eras
+  await jr.put(ent('era-fail', 'ea02')); chain.set('ea02', { status: 'FailEntirely', blockHeight: 20 });
+  r = await v10.reconcile(); assert.deepEqual(r.map((x) => x.outcome).sort(), ['undecidable', 'undecidable']); assert.equal(jr.m.size, 2);
+  // the resolve path is not opened by it (the chain does not show a landing): resolve refuses, nothing changes
+  await assert.rejects(v10.resolve(keyOf('c1', 'era-empty'), 'drop', { id: 'era-empty', storedHash: r.find((x) => x.entry?.id === 'era-empty')!.storedHash! }));
+  // a landing is settled across eras: stored (and conflict over a changed state)
+  await jr.put(ent('era-landed', 'ea03', { era: 'v9' })); chain.set('ea03', { status: 'SucceedEntirely', blockHeight: 21 });
+  await jr.put(ent('era-changed', 'ea04')); chain.set('ea04', { status: 'SucceedEntirely', blockHeight: 22 }); store.set('era-changed', { v: 9n });
+  r = await v10.reconcile(); const by = Object.fromEntries(r.map((x) => [x.entry?.id, x.outcome]));
+  assert.deepEqual([by['era-landed'], by['era-changed'], store.get('era-landed')], ['stored', 'conflict', v2]);
+  // a pre-submit entry of another era (never sent) with a dead owner is dropped as always: nothing could land
+  await jr.put({ ...ent('era-pre', 'x'), phase: 'built', txIds: undefined, ttl: undefined });
+  r = await v10.reconcile(); assert.equal(r.find((x) => x.entry?.id === 'era-pre')?.outcome, 'dropped');
+  // the same era: dropped as before (backward compatible)
+  r = await v9.reconcile(); const by9 = Object.fromEntries(r.map((x) => [x.entry?.id, x.outcome]));
+  assert.deepEqual([by9['era-empty'], by9['era-fail']], ['dropped', 'dropped']);
+  console.log('ok B8/I37 a v10 guard: unmarked (v9) entries never dropped on empty / FailEntirely past TTL + margin (undecidable, kept, nothing written); landings still stored / conflict; pre-submit dropped; a v9 guard drops them as before');
+  // way out: force discard (chain asked, not landed); a plain discard names I37
+  await jr.put(ent('era-force', 'ea06', { era: 'v9' }));
+  await assert.rejects(v10.discard(keyOf('c1', 'era-force'), { id: 'era-force' }), /ledger era v9, this guard reads era v10.*force: true/);
+  const d = await v10.discard(keyOf('c1', 'era-force'), { id: 'era-force', force: true, reason: 'checked on the v9 explorer: never landed' });
+  assert.equal(d?.action, 'force-discard'); assert.equal(await jr.get(keyOf('c1', 'era-force')), null);
+  // force refuses a landed tx (resolve's), as for any entry
+  await jr.put(ent('era-force2', 'ea07')); chain.set('ea07', { status: 'FailFallible', blockHeight: 23 });
+  await assert.rejects(v10.discard(keyOf('c1', 'era-force2'), { id: 'era-force2', force: true, reason: 'x' }), /landed/);
+  for (const k of ['era-changed', 'era-force2']) await jr.remove(keyOf('c1', k));
+  console.log('ok B8/I37 way out: discard(key, { id, force: true, reason }) after the chain shows no landing; refused for a landed tx; plain discard names I37');
+  // the era is written on every new entry (callTx / open) and never changes afterwards (I13)
+  const base = ent('era-tr', 'ab'); 
+  assert.throws(() => checkTransition({ ...base, era: 'v9' }, { ...base, era: 'v10' }), (e: any) => e instanceof InvariantError && e.id === 'I13');
+  assert.throws(() => checkTransition(base, { ...base, era: 'v10' }), (e: any) => e instanceof InvariantError && e.id === 'I13', 'unmarked (v9) -> v10');
+  checkTransition(base, { ...base, era: 'v9' }); checkTransition({ ...base, era: 'v9' }, base);
+  chainNow = new Date(t('12:00'));
+  console.log('ok B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)');
+}

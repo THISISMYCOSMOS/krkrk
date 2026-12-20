@@ -10,6 +10,8 @@
 //  3. Never overwrite a private state that changed since the call began (conflict).
 //  4. Never settle another account's entry (I27): an entry whose scope differs from the guard's is foreign, kept.
 //     An entry written without a scope is foreign to a guard with one (I29): its owner is unknown.
+//  5. An answer read by another ledger era's code is no proof that a tx did NOT land (I37, B8): an entry written for
+//     another era than the guard's is never dropped; a landing it shows is still settled (stored / conflict / undecidable).
 
 export type Outcome =
   | 'stored'       // landed SucceedEntirely: new private state saved (or already saved)
@@ -40,12 +42,28 @@ export interface EntryFacts {
   phase: 'reserved' | 'built' | 'submitting' | 'submitted';
   prevHash?: string; nextHash?: string; txIds?: string[]; ttl?: string; network?: string;
   scope?: string; // I27: the account the entry was written for
+  era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
 }
 
-/** scope: the guard's own account (GuardOptions.scope), undefined when the guard runs without one. */
+/**
+ * scope: the guard's own account (GuardOptions.scope), undefined when the guard runs without one.
+ * era (B8/I37): the ledger era the guard's code reads (its SDK's); undefined: era is not compared (decide() alone, tests).
+ */
 export type Observation =
-  | { pre: true; ownerAlive: boolean; scope?: string }
-  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string }; storedHash?: string; scope?: string };
+  | { pre: true; ownerAlive: boolean; scope?: string; era?: string }
+  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string }; storedHash?: string; scope?: string; era?: string };
+
+/** B8: the ledger era call-guard builds and reads today (midnight-js CURRENT_LEDGER_ERA for ledger-v9). */
+export const LEDGER_ERA = 'v9';
+/**
+ * B8: the era of an entry written before entries carried one (call-guard 0.1.1-rc1 and earlier). Those builds read and
+ * wrote ledger-v9 transactions only (the SDK loader deserializes with { v9: Transaction }), so an unmarked entry is v9.
+ */
+export const UNMARKED_ERA = 'v9';
+/** B8: an entry's ledger era, unmarked entries read as UNMARKED_ERA (backward compatible). */
+export const eraOf = (e: { era?: unknown }) => (typeof e.era === 'string' && e.era ? e.era : UNMARKED_ERA);
+/** I37: the guard reads another ledger era than the entry was written for (o.era undefined: not compared). */
+export const otherEra = (e: { era?: unknown }, o: { era?: string }) => o.era !== undefined && eraOf(e) !== o.era;
 
 /**
  * I27/I29: the entry is not this guard's account's: e.scope ≠ scope, with "no scope" (⊥) as a value of its own.
@@ -86,10 +104,16 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   const { time, found } = o.chain.answer;
   const deadline = new Date(e.ttl).getTime() + marginMs;
   const late = time.getTime() > deadline;
+  // I37: what would drop this entry (an empty answer or FailEntirely past TTL + margin, fastDrop) was read by another
+  // era's code than the entry's: no proof. Kept for a person (undecidable) once it would have been dropped.
+  const eraNote = `written for ledger era ${eraOf(e)}, this guard reads era ${o.era}`;
+  const crossEra = (what: string): Decision => ({ outcome: 'undecidable', action: 'none', detail: `${what}, but the entry was ${eraNote}: an answer across eras is no proof that it did not land (I37); kept: discard(key, { id, force: true, reason }) once you are sure` });
+  const cross = otherEra(e, o);
   if (found) {
     const at = `block ${found.blockHeight ?? '?'}`;
     if (found.status === 'FailEntirely') {
-      if (fastDrop || late) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed${fastDrop && !late ? ' (fastDrop)' : `; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`}` };
+      if (cross && late) return crossEra(`landed in ${at} as FailEntirely and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
+      if ((fastDrop || late) && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed${fastDrop && !late ? ' (fastDrop)' : `; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`}` };
       return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime() };
     }
     if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()` };
@@ -97,6 +121,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
     if (o.storedHash !== e.prevHash) return { outcome: 'conflict', action: 'none', detail: `landed in ${at}, but the stored private state changed since the call began: not overwritten; decide with resolve()` };
     return { outcome: 'stored', action: 'save', detail: `landed in ${at}; saved` };
   }
+  if (late && cross) return crossEra(`the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
   if (late) {
     return { outcome: 'dropped', action: 'delete', detail: `the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s): it can no longer land` };
   }

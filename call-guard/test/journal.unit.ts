@@ -190,3 +190,23 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
     console.log('ok remove then directory fsync EIO: throws with removed: true and the file is gone (also without id); a later remove(key, id) is a no-op; put\'s fsync error carries no removed');
   } finally { Object.assign(fs, orig); syncBuiltinESMExports(); }
 }
+
+// B9: call-guard/seal (src/seal.ts) is the journal's own envelope and codec: a box a FileJournalStore wrote opens with
+// deriveKey(password, salt) + unseal + decode, and a box sealed with them is read by the store (same key, same bytes).
+{
+  const S = await import('../src/seal.ts');
+  assert.deepEqual(Object.keys(S).sort(), ['PBKDF2_ITERATIONS', 'decode', 'deriveKey', 'encode', 'newSalt', 'seal', 'unseal']);
+  const d = mkdtempSync(path.join(tmpdir(), 'cg-seal-')); const pw = 'correct horse battery';
+  const st = new FileJournalStore(d, pw);
+  const old = { ...e, key: keyOf('c', 'sealed'), id: 's1' }; // an entry without era (as 0.1.1-rc1 wrote): read back unchanged
+  await st.create(old);
+  const k = await S.deriveKey(pw, readFileSync(path.join(d, 'salt'), 'utf8').trim());
+  const opened = S.decode<any>(await S.unseal(k, readFileSync(path.join(d, `${old.key}.entry`), 'utf8')));
+  assert.deepEqual(opened, old); assert.equal('era' in opened, false);
+  const mine = { ...e, key: keyOf('c', 'sealed2'), id: 's2', era: 'v9', nextPrivateState: { n: 7n, b: new Uint8Array([9, 8]) } };
+  writeFileSync(path.join(d, `${mine.key}.entry`), await S.seal(k, S.encode(mine)));
+  assert.deepEqual(await st.get(mine.key), mine);
+  assert.equal(S.newSalt().length, 64); assert.equal(S.PBKDF2_ITERATIONS, 600_000);
+  await assert.rejects(S.unseal(await S.deriveKey('wrong password here', S.newSalt(), 1000), await S.seal(k, 'x')));
+  console.log('ok B9 call-guard/seal: a FileJournalStore box opens with deriveKey + unseal + decode (an entry without era reads back as written), and a box sealed with seal + encode is read by the store');
+}
