@@ -1,0 +1,58 @@
+// The F3 table: every input flow can meet -> verdict -> what flow does. flow/classify.ts reads its verdicts from here,
+// flow/README.md prints it (test/flow.table.ts checks the README rows equal these), and test/flow.table.ts drives a
+// real input through every row.
+import type { Verdict } from './classify.ts';
+
+export interface Row {
+  /** ui copy key (`state` or `state.reason`, CONTRACTS 5.1 / 5.5). */
+  row: string;
+  verdict: Verdict;
+  /** Official / call-guard names that land on this row. */
+  input: string;
+  /** What flow does. */
+  action: string;
+}
+
+const SEND = 'guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회)';
+const WAIT = '보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정';
+const STOP = '멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음)';
+
+export const ROWS: readonly Row[] = [
+  // 9 outcomes of call-guard (reconcile() row, 'settled' event, CallNotStoredError, PendingCallError.settled)
+  { row: 'done', verdict: 'done', input: '`stored`, callTx 값', action: '의도 지움, 끝' },
+  { row: 'dropped', verdict: 'retry', input: '`dropped`(체인이 못 들어간다고 증명, I35)', action: SEND },
+  { row: 'dropped.failed', verdict: 'retry', input: '`dropped`, detail FailEntirely(TTL+여유 지남)', action: SEND },
+  { row: 'pending', verdict: 'wait', input: '`pending`', action: WAIT },
+  { row: 'pending.failed-until-ttl', verdict: 'wait', input: '`pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능)', action: WAIT },
+  { row: 'offline', verdict: 'wait', input: '`offline`', action: WAIT },
+  { row: 'busy', verdict: 'wait', input: '`busy`', action: WAIT },
+  { row: 'needs-decision.conflict', verdict: 'human', input: '`conflict`', action: `${STOP}: resolve(key, action, seen)` },
+  { row: 'needs-decision.undecidable', verdict: 'human', input: '`undecidable`', action: `${STOP}: resolve(key, action, seen)` },
+  { row: 'locked.unreadable', verdict: 'human', input: '`unreadable`, JournalUnreadableError', action: `${STOP}: 비밀번호 다시 또는 운영자 discard` },
+  { row: 'foreign', verdict: 'human', input: '`foreign`', action: `${STOP}: 계정·망 바꾸기 또는 운영자 discard` },
+  // errors (CONTRACTS 5.5 order: guard first, then official)
+  { row: 'not-sent', verdict: 'retry', input: 'wasNotSent(err) / NotSentError(원인 무엇이든), PendingCallError 없이 표시된 것', action: SEND },
+  { row: 'not-sent.coin-conflict', verdict: 'wait', input: 'CoinConflictError(보내지 않음, 다른 거래가 같은 코인)', action: WAIT },
+  { row: 'not-sent.value', verdict: 'human', input: 'JournalValueError(같은 호출은 같은 이유로 또 실패)', action: STOP },
+  { row: 'not-sent.insufficient-funds', verdict: 'human', input: 'DAppConnectorAPIError `InsufficientFunds`(4.1.0), wasNotSent일 때만', action: `${STOP}: 잔액 채우기` },
+  { row: 'not-sent.wallet-rejected', verdict: 'human', input: 'DAppConnectorAPIError `Rejected`·`PermissionRejected`, wasNotSent일 때만', action: `${STOP}: 사람이 거절함` },
+  { row: 'checking.stale', verdict: 'wait', input: 'StaleDecisionError', action: WAIT },
+  { row: 'checking.pending-call', verdict: 'wait', input: 'PendingCallError(settled 없음 또는 stored·dropped)', action: WAIT },
+  { row: 'checking.after-fail', verdict: 'wait', input: 'TxFailedError `MIDNIGHT_JS_C_TX_FAILED` `FailEntirely`(guard 밖)', action: WAIT },
+  { row: 'needs-decision.fail-fallible', verdict: 'human', input: 'TxFailedError `FailFallible`, operation call', action: STOP },
+  { row: 'needs-decision.not-stored', verdict: 'human', input: '`Ledger9PrivateStatesNotStoredError`(#1746 초안, 있으면 name으로)', action: STOP },
+  { row: 'needs-decision.unconfirmed', verdict: 'human', input: '`Ledger9SubmittedTxUnconfirmedError`(#1746 초안, 있으면 name으로)', action: STOP },
+  { row: 'halted.deploy-unsettled', verdict: 'human', input: 'Ledger8UnconfirmedError `MIDNIGHT_JS_C_LEDGER8_UNCONFIRMED`, Ledger8NotStoredError `MIDNIGHT_JS_C_LEDGER8_NOT_STORED`', action: `${STOP}: 다시 배포 금지` },
+  { row: 'halted.invariant', verdict: 'human', input: 'InvariantError', action: `${STOP}: doctor --bundle` },
+  { row: 'checking.unknown', verdict: 'wait', input: '그 밖의 오류(표시 없는 InsufficientFunds 포함): 노드에 갔을 수 있음', action: WAIT },
+  // flow's own rows (resume: the journal holds nothing for the key)
+  { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 항목 없음 + 저장된 상태가 의도 시작 때와 같음', action: SEND },
+  { row: 'done.no-entry', verdict: 'done', input: '일지에 항목 없음 + 저장된 상태가 의도 시작 때와 다름', action: '의도 지움, 끝' },
+  { row: 'needs-decision.not-comparable', verdict: 'human', input: '저장된 상태가 I26 밖(해시로 비교 불가)', action: STOP },
+];
+
+/** Fallbacks when ui/core gives a state with a reason flow has no row for (the state's own verdict). */
+export const STATE_VERDICTS: Readonly<Record<string, Verdict>> = {
+  done: 'done', dropped: 'retry', pending: 'wait', offline: 'wait', busy: 'wait', checking: 'wait',
+  'not-sent': 'retry', 'needs-decision': 'human', locked: 'human', foreign: 'human', halted: 'human',
+};
