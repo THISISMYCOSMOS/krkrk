@@ -12,7 +12,7 @@
 // Set FC_SEED / FC_RUNS to replay or widen a run.
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { decide, otherScope, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
+import { decide, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
 import { createGuardCore, CallNotStoredError, PendingCallError, type GuardEvent } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
@@ -53,6 +53,8 @@ const postObsA = fc.record({ pre: fc.constant(false as const), chain: chainA, st
 const preObsA = fc.record({ pre: fc.constant(true as const), ownerAlive: fc.boolean(), scope: scopeA });
 const marginA = fc.integer({ min: 0, max: 300_000 });
 const fastA = fc.boolean(); // GuardOptions.fastDrop
+// I27/I29, restated independently of src (decide.ts otherScope): not this guard's account, "no scope" being a value of its own.
+const notOurs = (e: EntryFacts, o: Observation) => e.scope !== o.scope;
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
 function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => void, n = 3000) {
@@ -92,19 +94,27 @@ prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA
     assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely');
     assert.equal(o.storedHash, e.prevHash); assert.notEqual(o.storedHash, e.nextHash);
   }
-  const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !otherScope(e, o.scope);
+  const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !notOurs(e, o);
   assert.equal(d.outcome === 'conflict', !!landed && o.storedHash !== e.prevHash && o.storedHash !== e.nextHash);
 });
 // I7: no answer, no change.
 prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
-  assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && otherScope(e, o.scope)));
+  assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && notOurs(e, o)));
 });
-// I27: another account's entry is foreign: no save, no delete, whatever the chain or the owner says (pre-submit too).
-prop('I27 another account => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+// I27/I29: an entry whose scope is not the guard's is foreign: no save, no delete, whatever the chain or the owner says
+// (pre-submit too). "No scope" counts as a scope of its own (I29): an unscoped entry is foreign to a scoped guard and a
+// scoped entry to a guard without scope.
+prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
   const d = decide(e, o, m, f);
-  if (otherScope(e, o.scope)) { assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none'); assert.match(d.detail, /another account/); }
-  else if (e.scope === undefined) assert.deepEqual(d, decide({ ...e, scope: undefined }, { ...o, scope: 'sX' } as Observation, m, f)); // unscoped entries: as before, whatever the guard's scope
+  if (e.scope === o.scope) return;
+  assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none');
+  assert.match(d.detail, e.scope === undefined ? /without a scope.*guard WITHOUT scope/ : /another account/);
+});
+// ... and when both have no scope, the decision is the one two equal scopes get (as before scope existed).
+prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+  if (e.scope !== undefined || o.scope !== undefined) return;
+  assert.deepEqual(decide(e, o, m, f), decide({ ...e, scope: 'sX' }, { ...o, scope: 'sX' } as Observation, m, f));
 });
 // I14: foreign entries are kept.
 prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
@@ -533,20 +543,28 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       await inner.remove(key, id); await hook('remove:after');
     },
   };
-  const ps = {
-    get: async (k: string) => { await hook('psget'); return W.state.get(k) ?? null; },
-    set: async (k: string, x: any) => {
-      await hook('set:before');
-      if (await hook('set:noop')) return;
-      if (!W.inResolve) {
-        const cur = W.state.get(k);
-        if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
-        const tx = W.byTag.get(x.tag);
-        if (tx && tx.acct !== W.acct) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${W.acct}'s store`);
-        if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
-      }
-      W.state.set(k, x); await hook('set:after');
-    },
+  // A private-state store: bound to one account (as levelPrivateStateProvider({ accountId })), or (bound null) one object
+  // that follows the wallet's current account W.acct (the shape I28 is about).
+  const psFor = (bound: string | null) => {
+    const acct = () => bound ?? W.acct;
+    const store = () => W.stores.get(acct())!;
+    return {
+      acct,
+      get: async (k: string) => { await hook('psget'); return store().get(k) ?? null; },
+      set: async (k: string, x: any) => {
+        await hook('set:before');
+        if (await hook('set:noop')) return;
+        const a = acct(), st = store();
+        if (!W.inResolve) {
+          const cur = st.get(k);
+          if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
+          const tx = W.byTag.get(x.tag);
+          if (tx && tx.acct !== a) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${a}'s store`);
+          if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
+        }
+        st.set(k, x); await hook('set:after');
+      },
+    };
   };
   const node = {
     async submitTx(f: any) {
@@ -567,13 +585,13 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     },
   };
   const sdk = {
-    async createUnprovenCallTx(_p: any, o: any) {
+    async createUnprovenCallTx(p: any, o: any) {
       await hook('build');
-      const s = o.step; const cur = await ps.get(o.privateStateId);
+      const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
       // fastDrop is only for wallets that never retry and chains without replays (its documented premise): no such worlds then
       const fate: Fate = fastDrop && s.fate === 'failThenLand' ? 'fail' : s.fate; const nodeB = fastDrop && s.node === 'retry1010' ? 'reject' : s.node;
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: nodeB, arrived: false, lands: [], network: W.genesis };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: nodeB, arrived: false, lands: [], network: W.genesis };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       return { private: { nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
@@ -607,7 +625,6 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     }
     return { ok: true, status: 200, json: async () => ({ data }) };
   };
-  const providers = { privateStateProvider: ps, midnightProvider: node };
   const events: GuardEvent[] = [];
   // I25: what leaves the guard (events, errors, reconcile results) carries no candidate state and no live journal object.
   const leak = (x: any, where: string) => {
@@ -617,7 +634,14 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     if (/"from":|nextPrivateState/.test(dump)) bad(`I25 ${where}: candidate private state left the guard`);
   };
   const liveRuns = new Set<string>(); let procN = 0;
-  function proc() {
+  /**
+   * A process with one guard. Default: the scenario's guard for the current account (scope sc(), a store that follows
+   * W.acct). legacy: a guard WITHOUT scope over account A's store, the setup before scope was passed (I29's way out for
+   * entries written without a scope; in these scenarios only account A ever runs without scope).
+   */
+  function proc(o: { legacy?: boolean } = {}) {
+    const scope = o.legacy ? undefined : sc();
+    const providers = { privateStateProvider: psFor(o.legacy ? 'A' : null), midnightProvider: node, scope };
     const run = `run${++procN}`; liveRuns.add(run); const held = new Set<string>();
     const liveness: Liveness = {
       me: () => ({ pid: procN, host: 'sim', run }),
@@ -626,7 +650,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     };
     const onEvent = async (ev: GuardEvent) => { events.push(ev); leak(ev, `'${ev.kind}' event`); if (ev.kind === 'settled') count(ev.outcome); if (ev.kind === 'resolved') count(`resolve:${ev.action}`); };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope: sc() }) };
+    return { run, guard: createGuardCore(providers, { journal, chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
@@ -697,6 +721,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
     const foreignBefore = (await inner.list()).entries.filter((e) => e.network && e.network !== W.genesis && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
     const downAll = W.down;
     const evFrom = events.length;
+    const unscopedBefore = scoped ? (await inner.list()).entries.filter((e) => e.scope === undefined).map((e) => e.id) : []; // I29
     if (s.t === 'call') {
       // I6/I27 upgrade (Fable F4): an unscoped entry for the same pair (readable or not) blocks a scoped call; nothing is sent.
       const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived).length;
@@ -733,6 +758,11 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
     } else if (s.t === 'restart') kill();
     else if (s.t === 'upgrade') { if (!scoped) { scoped = true; kill(); count('upgrade'); } } // the app starts passing scope (rc3 -> rc4 journal)
+    else if (s.t === 'legacy') { // I29's way out for entries written without a scope: the earlier setup on account A
+      const L = proc({ legacy: true }); count('legacy');
+      const r = await op(() => L.guard.reconcile()); liveRuns.delete(L.run);
+      if (r.v) checkResults(r.v); if (unexpected(r.e, null)) bad(`runtime ${r.e.message}`);
+    }
     else if (s.t === 'failGet') { const k = keyOf('c', s.ps); if (s.on) W.failGet.add(k); else W.failGet.delete(k); }
     else if (s.t === 'account') { if (scoped) { W.acct = W.acct === 'A' ? 'B' : 'A'; kill(); count('account'); } }
     else if (s.t === 'xresolve') {
@@ -776,6 +806,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
       const sub = (x: string) => JSON.parse(x).filter((r: any) => r[1] === 'submitting' || r[1] === 'submitted');
       if (after.s !== before.s || JSON.stringify(sub(after.j)) !== JSON.stringify(sub(before.j))) bad(`I7 step ${s.t} changed state or submitted entries while the indexer was down`);
     }
+    // I29: a scoped guard never removes an entry written without a scope; only the guard without scope ('legacy') does.
+    if (s.t !== 'legacy') { const now = new Set((await inner.list()).entries.map((e) => e.id)); for (const id of unscopedBefore) if (!now.has(id)) bad(`I29 step ${s.t}: a scoped guard removed an entry written without a scope`); }
     // I14: foreign entries leave only through discard().
     if (s.t !== 'discard' && s.t !== 'force') { const now = new Set((await inner.list()).entries.map((e) => e.id)); for (const id of foreignBefore) if (!now.has(id)) bad('I14 a foreign-network entry was removed without discard()'); }
     // I22: events report durable facts only.
@@ -791,24 +823,33 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false) {
   // I24 drain: indexer back, everyone gone, chain time far past every TTL. Only foreign, undecidable and conflict may remain.
   if (!W.violations.length) {
     W.down = false; W.now += 3 * H;
-    for (const acct of scoped ? ['A', 'B'] : [W.acct]) { // I27: each account drains its own entries (the other's are foreign to it)
-      W.acct = acct; kill();
-      const r1 = await op(() => P.guard.reconcile()); const r2 = await op(() => P.guard.reconcile());
+    // I27: each account drains its own entries (the other's are foreign to it); I29: entries written without a scope are
+    // drained by the earlier setup (a guard without scope on account A, the only account that ran without scope).
+    const drainers: (() => { guard: typeof P.guard; scope?: string; done?: () => void })[] = scoped
+      ? [() => { W.acct = 'A'; kill(); return { guard: P.guard, scope: 'A' }; }, () => { W.acct = 'B'; kill(); return { guard: P.guard, scope: 'B' }; },
+         () => { const L = proc({ legacy: true }); return { guard: L.guard, done: () => liveRuns.delete(L.run) }; }]
+      : [() => { kill(); return { guard: P.guard }; }];
+    for (const drainer of drainers) {
+      const d = drainer();
+      const r1 = await op(() => d.guard.reconcile()); const r2 = await op(() => d.guard.reconcile()); d.done?.();
       if (r1.e || r2.e) bad(`drain reconcile threw ${String(r1.e ?? r2.e)}`);
       const stuckIds = new Set((await inner.list()).entries.filter((e) => stuckReason(e) !== null).map((e) => e.id)); // damaged: outside I24
       for (const x of r2.v ?? []) if (!['foreign', 'undecidable', 'conflict'].includes(x.outcome) && !stuckIds.has(x.entry?.id)) bad(`I24 drain: entry left as ${x.outcome}: ${x.detail}`);
-      for (const x of r2.v ?? []) if (x.outcome === 'foreign' && x.entry?.scope === sc() && x.entry?.network === W.genesis) bad(`I24 drain: own-account entry left foreign: ${x.detail}`);
+      for (const x of r2.v ?? []) if (x.outcome === 'foreign' && x.entry?.scope === d.scope && x.entry?.network === W.genesis) bad(`I24 drain: own-account entry left foreign: ${x.detail}`);
     }
     await checkAll('drain');
     // I21 drain: every entry left has a way out: discard (foreign), discard with force (stuck), resolve (landed).
     for (const e of (await inner.list()).entries) {
-      if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); } // the way out of an account's entry is that account's guard
+      // the way out of an account's entry is that account's guard; of an entry without scope, the guard without scope (I29)
+      let g = P.guard; let done = () => {};
+      if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
+      else if (e.scope !== undefined && e.scope !== sc()) { W.acct = e.scope; kill(); g = P.guard; }
       const tag = (e.txIds ?? []).map((i) => W.byId.get(i)?.tag).find(Boolean);
-      const way = e.network && e.network !== W.genesis ? () => P.guard.discard(e.key)
-        : stuckReason(e) !== null ? () => P.guard.discard(e.key, { force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return P.guard.resolve(e.key, 'drop'); throw err; })
-        : () => P.guard.resolve(e.key, 'drop');
+      const way = e.network && e.network !== W.genesis ? () => g.discard(e.key)
+        : stuckReason(e) !== null ? () => g.discard(e.key, { force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop'); throw err; })
+        : () => g.resolve(e.key, 'drop');
       if (tag) W.human.add(tag);
-      const r = await op(way as () => Promise<unknown>);
+      const r = await op(way as () => Promise<unknown>); done();
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
@@ -839,14 +880,21 @@ const ACCOUNT_EXAMPLES: [boolean, Step[], boolean][] = [
 // Fable F4 recommendation 8 (upgrade, mixed): an unscoped (rc3) guard's call lands and its process dies before the save;
 // the app restarts passing scope. The scoped guard's calls on that pair are refused while the legacy entry is there,
 // also while reading it fails (EIO: fail closed, must-fix 1); its reconcile settles the legacy entry; then calls go on.
+// I29 (0.1.1): the scoped guard's reconcile leaves the legacy entry alone (foreign, the store untouched; checked after every
+// step by the I8/I1 model checks and the 'I6/I27' call check); the earlier setup (a guard without scope on account A,
+// step 'legacy') settles it, then scoped calls on that pair go on.
 const UPGRADE_EXAMPLES: [boolean, Step[], boolean][] = [
   [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' },
     { t: 'failGet', ps: 'a', on: true }, { ...landedCall, landSec: 0 }, { t: 'failGet', ps: 'a', on: false },
     { ...landedCall, landSec: 0 }, { t: 'call', ps: 'b', delta: 2, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null },
-    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false],
+    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
   // the same with fastDrop, and the legacy entry still pending (not landed yet) when the scoped guard starts
   [true, [{ ...landedCall, landSec: 30, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { ...landedCall, landSec: 0 },
-    { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false],
+    { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
+  // upgrade -> account switch -> reconcile: account B's scoped guard sees A's legacy entry as foreign (B's store untouched,
+  // A's entry kept); back on A the legacy guard settles it into A's store
+  [false, [{ ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { t: 'account' },
+    { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'account' }, { t: 'reconcile', cut: null }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), scenario),
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false] as [boolean, Step[], boolean]), ...ACCOUNT_EXAMPLES, ...UPGRADE_EXAMPLES] });

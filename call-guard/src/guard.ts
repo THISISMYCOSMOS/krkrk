@@ -8,7 +8,7 @@ import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, en
 import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError } from './core/codec.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
-import { decide, isPreSubmit, validTtl, otherScope, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { decide, isPreSubmit, validTtl, otherScope, UNSCOPED_WAY, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
@@ -104,8 +104,11 @@ export interface GuardOptions {
    * as the private-state store's accountId), or your own account id. Not secret (it is in events and pending()).
    * When set, it is written into every entry and mixed into the journal key; an entry written for another scope is
    * 'foreign' (kept, never saved into this account's store or deleted), and resolve()/discard() refuse it
-   * (only discard({ force: true, reason, allowOtherScope: true }) goes on, under its own rules). Entries without a scope (rc3 and earlier, or a guard without scope)
-   * are settled as before. Pass it whenever one journal store can see more than one account; once passed, keep passing it.
+   * (only discard({ force: true, reason, allowOtherScope: true }) goes on, under its own rules). I29: an entry written
+   * WITHOUT a scope (rc3 and earlier, or a guard without scope) is foreign too, since its account is unknown: settle it
+   * on the account that made it with a guard without scope, then pass scope. Until then a scoped call on the same
+   * contract and private-state id is refused (one open call per private state). Pass it whenever one journal store can
+   * see more than one account; once passed, keep passing it.
    */
   scope?: string;
 }
@@ -164,6 +167,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
 
   const why = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
+  /** I27/I29: why an entry is not this guard's, for refusals. */
+  const notOurs = (e: JournalEntry) => e.scope === undefined
+    ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
+    : `this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…)`;
 
   /**
    * One look at the chain for this entry. Never throws: no answer is { ok: false }.
@@ -262,12 +269,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
     // I27 upgrade: an unscoped entry (written before scope was passed) for the same pair still holds this private state's
-    // open call. It is settled by reconcile() as before; until then no scoped call starts beside it.
+    // open call. A scoped guard never settles it (I29, its account is unknown); until a guard without scope on the account
+    // that made it settles it, no scoped call starts beside it.
     if (scope !== undefined) {
       // Not caught (Fable F4 must-fix 1): an unreadable legacy entry or a failed read blocks this call, as on the own slot
       // below; discard(legacy key) or a working read lets it go on. Reading it as "none" would open a second call.
       const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded
-      if (legacy && legacy.scope === undefined) throw new PendingCallError(legacy, 'an earlier call on this private state, journaled without a scope, is not settled yet; run reconcile()');
+      if (legacy && legacy.scope === undefined) throw new PendingCallError(legacy, `an earlier call on this private state, journaled without a scope, is not settled yet; ${UNSCOPED_WAY}`);
     }
     // 1. Take the slot. One open call per private state, across processes.
     for (let attempt = 0; !(await journal.create(entry)); attempt++) {
@@ -404,7 +412,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }) {
     const e = await journal.get(key);
     if (!e) throw new Error(`call-guard: no journal entry ${key.slice(0, 12)}…`);
-    if (otherScope(e, scope)) throw new Error(`call-guard: this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…); resolve() it with a guard for that account. Nothing is changed`);
+    if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; resolve() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
     if (isPreSubmit(e) || !e.txIds?.length) throw new Error('call-guard: resolve() is only for submitted calls the chain has answered; this one was never sent (reconcile drops it)');
     const c = await look(e);
     if (!c.ok) throw new Error(`call-guard: cannot ask the chain, so nothing is changed: ${c.why}`);
@@ -452,7 +460,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I27: another account's entry is that account's to settle. Only discard(key, { force: true, reason, allowOtherScope: true }) goes on, under its own rules below.
     // Fable F4 recommendation 3: force alone is not enough for another account's entry (a healthy entry of another account
     // that is also from another network would go); it also needs allowOtherScope: true, and then the rules below apply.
-    if (otherScope(e, scope) && !(opts?.force && opts.allowOtherScope === true)) throw new Error(`call-guard: this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…); reconcile() or resolve() it with a guard for that account${opts?.force ? ', or pass allowOtherScope: true with force and reason' : ''}. Nothing is changed`);
+    if (otherScope(e, scope) && !(opts?.force && opts.allowOtherScope === true)) throw new Error(`call-guard: ${notOurs(e)}; reconcile() or resolve() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}${opts?.force ? ', or pass allowOtherScope: true with force and reason' : ''}. Nothing is changed`);
     const here = await chain.genesis();
     if (e.network && e.network !== here) {
       await journal.remove(key, e.id);

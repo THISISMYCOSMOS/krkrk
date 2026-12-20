@@ -15,7 +15,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X21 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X32 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -139,6 +139,9 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      const cls = Array.isArray(f.calls) ? f.calls.filter((c: any) => c && typeof c === 'object' && typeof c.address === 'string' && c.address) : [];", to: "      const cls: any[] = (f.calls as any) ?? [];" }] },
   { id: 'X21', name: 'force만으로 다른 계정 항목을 지움 (allowOtherScope 확인 빼기)', inv: 'I27', patches: [
     { file: G, from: '    if (otherScope(e, scope) && !(opts?.force && opts.allowOtherScope === true)) throw', to: '    if (otherScope(e, scope) && !opts?.force) throw' }] },
+  // 0.1.1 (Fable 4fbb9c4 W1, 8229cb2 W1): I28-I35.
+  { id: 'X22', name: 'otherScope를 옛 정의로 (scope 없는 항목을 scope guard가 "예전처럼" 정리)', inv: 'I29', patches: [
+    { file: D, from: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;', to: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -296,16 +296,42 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.equal((await mk(jr, sA, 'A', 'acct-A').reconcile())[0].outcome, 'stored');
     console.log('ok I27 a guard without scope sees a scoped entry as foreign');
   }
-  // Backward compatibility: an unscoped (rc3) entry is settled by a scoped guard as before, and blocks a new scoped call on
-  // the same pair until then (one open call per private state across the upgrade).
+  // I29 (Astra 4fbb9c4 counterexample 2): an entry written WITHOUT a scope (rc3, or a guard without scope) is foreign to a
+  // scoped guard: its account is unknown. Before 0.1.1 the scoped guard settled it "as before" (so account B saved A's
+  // candidate into B's store). Now: foreign, store untouched, entry kept, resolve()/discard() refused, a scoped call on the
+  // same pair blocked; the way out is a guard WITHOUT scope on the account that made it, then scoped calls go on.
   {
-    const jr = new MemoryJournalStore(); const sA = mkStore({ votes: 0 });
+    const jr = new MemoryJournalStore(); const sA = mkStore({ votes: 0 }); const evS: any[] = [];
     await cutA(mk(jr, sA, 'A', undefined));
-    const gS = mk(jr, sA, 'A', 'acct-A');
+    const [legacy] = (await jr.list()).entries; assert.equal(legacy.scope, undefined);
+    const gS = mk(jr, sA, 'A', 'acct-A', evS);
+    await assert.rejects(gS.callTx(call), /without a scope.*guard WITHOUT scope/);
+    const r = await gS.reconcile();
+    assert.equal(r.length, 1); assert.equal(r[0].outcome, 'foreign'); assert.match(r[0].detail, /without a scope.*account is unknown.*guard WITHOUT scope/);
+    assert.deepEqual(await sA.get(), { votes: 0 }); assert.equal((await jr.get(legacy.key))?.id, legacy.id);
+    for (const action of ['store', 'drop', { set: { votes: 7 } }] as const) await assert.rejects(gS.resolve(legacy.key, action as any), /without a scope.*Nothing is changed/);
+    await assert.rejects(gS.discard(legacy.key), /without a scope/);
+    await assert.rejects(gS.discard(legacy.key, { force: true, reason: 'x' }), /without a scope.*allowOtherScope/);
+    assert.deepEqual(await sA.get(), { votes: 0 }); assert.equal((await jr.get(legacy.key))?.id, legacy.id); assert.equal(evS.filter((e) => e.kind === 'resolved').length, 0);
     await assert.rejects(gS.callTx(call), /without a scope/);
-    const r = await gS.reconcile(); assert.equal(r[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1);
+    // the way out: the same account, a guard without scope (the earlier setup): stored once
+    const r2 = await mk(jr, sA, 'A', undefined).reconcile(); assert.equal(r2.length, 1); assert.equal(r2[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1);
+    assert.equal((await jr.list()).entries.length, 0); assert.deepEqual(await gS.reconcile(), []);
     assert.equal((await gS.callTx(call)).status, 'SucceedEntirely'); assert.equal((await sA.get()).votes, 2);
-    console.log('ok I27 upgrade: an unscoped entry blocks a scoped call on the same pair, is settled by the scoped guard as before, then calls go on');
+    console.log('ok I29 upgrade: an unscoped entry is foreign to the scoped guard (store untouched, kept, resolve/discard refused, scoped call blocked); a guard without scope on the same account stores it once, then scoped calls go on');
+  }
+  // I29: account B's scoped guard opens A's unscoped entry (same and different initial states): B's store unchanged, A's
+  // entry kept. With different states rc5 gave conflict and B's resolve('store') put A's candidate (A's secret) into B's store.
+  for (const [name, a0, b0] of [['same initial state', { votes: 0 }, { votes: 0 }], ['different initial state', { votes: 0, sk: 'A' }, { votes: 0, sk: 'B' }]] as const) {
+    const jr = new MemoryJournalStore(); const sA = mkStore({ ...a0 }), sB = mkStore({ ...b0 });
+    await cutA(mk(jr, sA, 'A', undefined));
+    const [legacy] = (await jr.list()).entries;
+    const gB = mk(jr, sB, 'B', 'acct-B');
+    const r = await gB.reconcile(); assert.equal(r[0].outcome, 'foreign');
+    await assert.rejects(gB.resolve(legacy.key, 'store'), /without a scope/); await assert.rejects(gB.resolve(legacy.key, 'drop'), /without a scope/);
+    assert.deepEqual(await sB.get(), b0); assert.deepEqual(await sA.get(), a0); assert.equal((await jr.get(legacy.key))?.id, legacy.id);
+    const rA = await mk(jr, sA, 'A', undefined).reconcile(); assert.equal(rA[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1); assert.deepEqual(await sB.get(), b0);
+    console.log(`ok I29 B's scoped guard on A's unscoped entry (${name}): foreign, B's store unchanged, resolve refused, entry kept; A's guard without scope stores it in A`);
   }
   // Fable F4 must-fix 1: the legacy check fails closed. An unreadable unscoped entry (e.g. written with another password)
   // or a failing read of it (EIO) blocks the scoped call: nothing reserved, nothing sent. discard(legacy key) lets it go on.
@@ -330,9 +356,10 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.equal(jr.m.size, 1); assert.deepEqual(await sA.get(), { votes: 0 });
     fail = false;
     await assert.rejects(gS.callTx(call), /without a scope/);
-    const r = await gS.reconcile(); assert.equal(r[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1);
+    assert.equal((await gS.reconcile())[0].outcome, 'foreign'); assert.deepEqual(await sA.get(), { votes: 0 });
+    const r = await mk(jr, sA, 'A', undefined).reconcile(); assert.equal(r[0].outcome, 'stored'); assert.equal((await sA.get()).votes, 1);
     assert.equal((await gS.callTx(call)).status, 'SucceedEntirely'); assert.equal((await sA.get()).votes, 2);
-    console.log('ok I27 upgrade fail closed: get() of the unscoped entry throws EIO -> scoped call refused (0 sent); once readable it is settled as before');
+    console.log('ok I27 upgrade fail closed: get() of the unscoped entry throws EIO -> scoped call refused (0 sent); once readable it is foreign to the scoped guard (I29) and settled by a guard without scope');
   }
   // Fable F4 recommendation 3: force alone does not remove another account's entry, even one from another network; it
   // takes allowOtherScope: true (with force and reason), then the usual force rules apply. This account's store is untouched.
