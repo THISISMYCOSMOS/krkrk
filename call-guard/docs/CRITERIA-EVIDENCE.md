@@ -1,5 +1,7 @@
 # call-guard 0.1.0 완료 기준 증거 (T13 1부·2부, 2026-12-20)
 
+> **1판 과거 보고:** 이 파일은 사용자 승인 전 초안인 1판 기준(27개)의 결과예요. 2판 기준은 [COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md)이고, 아직 판정 전이에요. 아래 "통과"는 그때의 판(0.1.0)에 대한 기록이에요. 옛 판으로 닫힌 통과는 [CRITERIA-V2-REVIEW.md](CRITERIA-V2-REVIEW.md) 1절 표를 보세요.
+
 기준 문서: [COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md) 1판(27개). 형식은 그 문서 3절이에요. 이 파일은 T13(조정자)만 고쳐요.
 
 ## 머리말
