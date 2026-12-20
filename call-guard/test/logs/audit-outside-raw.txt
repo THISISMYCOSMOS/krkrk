@@ -1,0 +1,99 @@
+# C3b raw audit output, rules as of 752c141 (untuned), midnight-examples 1cfc18e (main, cloned 2026-12-20); no install/run
+
+call-guard audit: examples/battleship
+  파일 43개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.04초.
+  확인할 곳 13곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 3곳
+  ui/src/midnight/private-state.ts:95  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/private-state.ts:103  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/providers.ts:214  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+
+[B] 직접 만든 백업·내보내기 (B-own-backup) 1곳
+  ui/src/midnight/private-state.ts:130  내보내기를 직접 구현했어요. 백업에 대기 중인 호출·세대 정보가 없으면 더 오래된 백업으로 덮을 수 있어요. 형식과 가져오기 충돌 처리를 확인하세요.
+
+[C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 5곳
+  ui/src/midnight/battleship-api.ts:138  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/battleship-api.ts:146  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/battleship-api.ts:154  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/battleship-api.ts:162  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/battleship-api.ts:170  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+
+[D] 직접 짠 재시도 (D-own-retry) 2곳
+  src/wallet.ts:644  재시도 함수를 직접 만들었어요. 거래 제출을 감싼다면 앞선 제출이 체인에 들어갔는지 확인한 뒤에만 다시 보내는지 확인하세요.
+  src/wallet.ts:650  반복 시도 루프가 있어요. 거래 제출을 다시 보내는 루프인지 확인하세요.
+
+[H] 탭 잠금 없음 (H-no-tab-lock) 1곳
+  ui/src/midnight/providers.ts:199  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
+
+[H] localStorage에만 있는 앱 상태 (H-localstorage-state) 1곳
+  ui/src/lib/storage.ts:17  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
+
+비공개 상태를 기기에 두는 흔적 6곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+
+call-guard audit: examples/private-party
+  파일 45개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.04초.
+  확인할 곳 13곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 3곳
+  ui/src/midnight/private-state.ts:95  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/private-state.ts:103  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/providers.ts:214  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+
+[B] 직접 만든 백업·내보내기 (B-own-backup) 1곳
+  ui/src/midnight/private-state.ts:130  내보내기를 직접 구현했어요. 백업에 대기 중인 호출·세대 정보가 없으면 더 오래된 백업으로 덮을 수 있어요. 형식과 가져오기 충돌 처리를 확인하세요.
+
+[C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 5곳
+  ui/src/midnight/private-party-api.ts:165  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/private-party-api.ts:173  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/private-party-api.ts:185  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/private-party-api.ts:193  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/private-party-api.ts:201  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+
+[D] 직접 짠 재시도 (D-own-retry) 2곳
+  src/wallet.ts:741  재시도 함수를 직접 만들었어요. 거래 제출을 감싼다면 앞선 제출이 체인에 들어갔는지 확인한 뒤에만 다시 보내는지 확인하세요.
+  src/wallet.ts:747  반복 시도 루프가 있어요. 거래 제출을 다시 보내는 루프인지 확인하세요.
+
+[H] 탭 잠금 없음 (H-no-tab-lock) 1곳
+  ui/src/midnight/providers.ts:199  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
+
+[H] localStorage에만 있는 앱 상태 (H-localstorage-state) 1곳
+  ui/src/lib/storage.ts:17  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
+
+비공개 상태를 기기에 두는 흔적 5곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.
+
+call-guard audit: examples/shielded-chips
+  파일 43개를 읽었어요. 건너뛴 파일 0개(못 읽음·너무 큼). 0.06초.
+  확인할 곳 18곳 (취약점 판정이 아니에요. 규칙마다 거짓 양성 예는 audit/RULES.md):
+
+[A] 메모리에만 있는 비공개 상태 저장소 (A-inmemory) 3곳
+  ui/src/midnight/private-state.ts:95  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/private-state.ts:103  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+  ui/src/midnight/providers.ts:214  비공개 상태를 메모리에만 둬요. 새로고침·탭 닫기 뒤 상태(서명 키 포함)가 남는지 확인하세요.
+
+[B] 직접 만든 백업·내보내기 (B-own-backup) 1곳
+  ui/src/midnight/private-state.ts:130  내보내기를 직접 구현했어요. 백업에 대기 중인 호출·세대 정보가 없으면 더 오래된 백업으로 덮을 수 있어요. 형식과 가져오기 충돌 처리를 확인하세요.
+
+[C] 일지·reconcile 없이 부르는 호출 (C-call-no-journal) 10곳
+  ui/src/midnight/shielded-chips-api.ts:205  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:226  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:239  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:253  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:373  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:400  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:476  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:484  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:489  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+  ui/src/midnight/shielded-chips-api.ts:494  호출이 끊기면(새로고침·연결 끊김) 체인에 들어갔는지 모른 채 새 비공개 상태를 잃을 수 있어요. 일지와 재시작 뒤 reconcile이 있는지 확인하세요.
+
+[D] 직접 짠 재시도 (D-own-retry) 2곳
+  src/wallet.ts:716  재시도 함수를 직접 만들었어요. 거래 제출을 감싼다면 앞선 제출이 체인에 들어갔는지 확인한 뒤에만 다시 보내는지 확인하세요.
+  src/wallet.ts:722  반복 시도 루프가 있어요. 거래 제출을 다시 보내는 루프인지 확인하세요.
+
+[H] 탭 잠금 없음 (H-no-tab-lock) 1곳
+  ui/src/midnight/providers.ts:199  브라우저에서 비공개 상태를 쓰는데 탭 잠금(navigator.locks/BroadcastChannel)이 프로젝트 어디에도 없어요. 두 탭이 같은 상태를 동시에 쓰면 한쪽 쓰기를 잃는지 확인하세요.
+
+[H] localStorage에만 있는 앱 상태 (H-localstorage-state) 1곳
+  ui/src/lib/storage.ts:17  앱 상태를 이 브라우저의 localStorage에만 둬요. 다른 브라우저·기기에서는 없고 체인과 대조하지 않아요. 체인에서 다시 읽을 수 있는 값인지 확인하세요.
+
+비공개 상태를 기기에 두는 흔적 5곳. 위의 곳을 확인하고, 상태를 주 비밀이나 체인에서 다시 만들 수 있다면 docs/WHEN-NOT.md를 보세요.

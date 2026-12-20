@@ -1,0 +1,56 @@
+# C3b: audit outside DAPP-SCAN, rules as of 752c141 (UNTUNED, recorded before any rule change).
+# Target: midnightntwrk/midnight-examples main @1cfc18e (2026-12-18), examples/battleship, private-party, shielded-chips.
+# Cloned to /tmp/p2b-new, never installed or run. Raw output: test/logs/audit-outside-raw.txt.
+# Caveat: the three UIs are generated from one template (packages/mnkit/templates/ui): private-state.ts, providers.ts,
+# lib/storage.ts, src/wallet.ts are the same file in all three, so they are ~1 independent sample plus three *-api.ts files.
+# All three set PRIVATE_STATE_STORAGE = "persistent" (ui/src/midnight/contract.ts:44/46): the official
+# levelPrivateStateProvider on IndexedDB, AES-GCM under a passphrase. The in-memory branch is dead code in these three.
+#
+# Label rule: TP = the risk the finding's message describes really exists on the app's configured path.
+#             FP = it does not (dead branch, string literal, read-only witness, retry before submission, convenience value).
+# Miss = an A·B·H place a reviewer would want to check that no rule reported (found by reading every ui/src and src file).
+
+## Reported places (per app; template files counted once per app)
+
+| app | file:line | rule | label | why |
+|---|---|---|---|---|
+| all 3 | ui/src/midnight/private-state.ts:95 | A-inmemory | FP | definition of the template's in-memory provider; not selected (persistent) |
+| all 3 | ui/src/midnight/private-state.ts:103 | A-inmemory | FP | the name inside an error-message string |
+| all 3 | ui/src/midnight/providers.ts:214 | A-inmemory | FP | `if (PRIVATE_STATE_STORAGE === "memory")` branch, dead in these apps |
+| all 3 | ui/src/midnight/private-state.ts:130 | B-own-backup | FP | `exportPrivateStates: unsupported(...)` is a throwing stub, not an own export (and dead) |
+| all 3 | src/wallet.ts:644/741/716 | D-own-retry | FP | DUST registration retry only on ProtocolVersionMismatchError (thrown before submit), Node harness |
+| all 3 | src/wallet.ts:650/747/722 | D-own-retry | FP | the loop of the same function |
+| all 3 | ui/src/midnight/providers.ts:199 | H-no-tab-lock | TP | Level store with no cross-tab lock: PROBE-W0 L4 lost 21-49 of 100 read-modify-writes |
+| all 3 | ui/src/lib/storage.ts:17 | H-localstorage-state | FP | the localStorage wrapper for last network/wallet/address/proving mode; documented as optional conveniences |
+| battleship | ui/src/midnight/battleship-api.ts:138 | C-call-no-journal | TP | acceptGame: witness localSetBoard writes x1,x2,boardState |
+| battleship | ui/src/midnight/battleship-api.ts:146 | C-call-no-journal | FP | player1Shoot: only localSk (read-only) |
+| battleship | ui/src/midnight/battleship-api.ts:154 | C-call-no-journal | FP | player2Shoot: only localSk |
+| battleship | ui/src/midnight/battleship-api.ts:162 | C-call-no-journal | TP | checkBoard1: localCheckBoard writes shotState (low impact) |
+| battleship | ui/src/midnight/battleship-api.ts:170 | C-call-no-journal | TP | checkBoard2: same |
+| private-party | ui/src/midnight/private-party-api.ts:165,173,185,193,201 | C-call-no-journal ×5 | FP ×5 | contract has no witnesses; the secret is a call argument; calls never change private state |
+| shielded-chips | ui/src/midnight/shielded-chips-api.ts:205,226,239,253,373,400,476,484,489,494 | C-call-no-journal ×10 | FP ×10 | every witness returns privateState unchanged; placeBet (400) stores the escrow *before* the call by hand |
+
+## Misses (A·B·H, hand scan)
+
+| app | file:line | pattern | why no rule fired |
+|---|---|---|---|
+| all 3 | ui/src/midnight/providers.ts:220 (persistentPrivateStateProvider) | B: store supports export, app never calls exportPrivateStates; private-state.ts:52 "There is no recovery" | no rule for "export available but no backup path" |
+| battleship | ui/src/midnight/battleship-api.ts:112-116 | H: join with nothing stored silently makes newPrivateState() (new sk) — a player on another browser loses their seat | RULES.md H-no-state-dead-end false-negative class (silent fresh state) |
+| private-party | ui/src/midnight/private-party-api.ts:131-135 | H: same silent fresh secret on another browser (guest cannot checkIn) | same |
+| shielded-chips | ui/src/midnight/shielded-chips-api.ts:342-346 | H: same silent fresh player state | same |
+| shielded-chips | ui/src/midnight/shielded-chips-api.ts:395 | H: `readPrivateState()` wrapper, `if (!base) throw "No private state for this table"` | H-no-state-dead-end only sees a direct `privateStateProvider…get(` |
+| shielded-chips | ui/src/components/shielded-chips-panel.tsx:144 | H: house key only in the deploying browser ("This browser didn't deploy that chips token") | wrapper `readHouseSecret()` |
+
+## Numbers (untuned)
+
+| app | reported | TP | FP | precision | A·B·H reported | A·B·H TP | A·B·H misses | A·B·H recall |
+|---|---|---|---|---|---|---|---|---|
+| battleship | 13 | 4 | 9 | 30.8% | 6 | 1 | 2 | 1/3 |
+| private-party | 13 | 1 | 12 | 7.7% | 6 | 1 | 2 | 1/3 |
+| shielded-chips | 18 | 1 | 17 | 5.6% | 6 | 1 | 4 | 1/5 |
+| total | 44 | 6 | 38 | 13.6% | 18 | 3 | 8 | 3/11 = 27.3% |
+
+Verdict: overfit confirmed. On DAPP-SCAN the A·B·H rules hit 24/24; outside, on code that already uses the official
+encrypted Level store, A·B·H precision is 3/18 and recall 3/11. FP sources: a template that carries a dead in-memory
+branch (A ×3, B ×1 per app), C on read-only witnesses, D on a pre-submission retry. Misses: no rule for a missing backup
+path on a store that has export, and H dead-end/silent-fresh-state behind wrapper functions.
