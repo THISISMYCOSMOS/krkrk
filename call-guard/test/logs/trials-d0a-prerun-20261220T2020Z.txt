@@ -1,0 +1,8 @@
+# D0a harness check (not a measurement): test/rolling.ts + test/trials.ts after the D0a line fixes, local devnet, wallet daemon seed …03 on :7783, src at 8f86f24.
+# DEV=/tmp/br2-trials/dev WALLET_URL=http://127.0.0.1:7783 node test/trials.ts base:1,close-guard:1,net-guard:1
+# (#1 close-guard: the random kill timer fired after the call had finished, kill=null)
+{"i":1,"kind":"close-guard","killedAt":null,"balancedAt":5332,"submittedAt":21241,"sendWindowMs":16950,"savedAt":22282,"windowMs":1041,"before":"0","after":"1","verdict":"landed+saved","lateLanding":false,"reconcile":[],"err":null}
+{"i":2,"kind":"base","killedAt":null,"balancedAt":5128,"submittedAt":20203,"sendWindowMs":16126,"savedAt":21254,"windowMs":1051,"before":"1","after":"2","verdict":"landed+saved","lateLanding":false,"reconcile":[],"err":null}
+{"i":3,"kind":"net-guard","killedAt":null,"balancedAt":4198,"submittedAt":19335,"sendWindowMs":null,"savedAt":null,"windowMs":null,"before":"2","after":"3","verdict":"landed+saved","lateLanding":false,"reconcile":[{"outcome":"stored","detail":"landed in block 5002; saved [indexer: calls 927c26d51991…:use]","ms":150}],"err":"call-guard: offline: no answer from the chain: network down (simulated)"}
+# after: node test/rolling.ts state
+RESULT {"t":159,"uses":"3","seq":"3","journal":0,"unreadable":0}

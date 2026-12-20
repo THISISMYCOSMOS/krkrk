@@ -12,7 +12,7 @@ import { LedgerTransaction } from '@midnightntwrk/midnight-js-types';
 import { CompiledContract } from '@midnightntwrk/midnight-js-protocol/v9/compact-js';
 import { ContractState } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
 import * as R from './rolling/managed/contract/index.js';
-import { createCallGuard, FileJournalStore } from '../src/index.ts';
+import { createCallGuard, FileJournalStore, indexerChain } from '../src/index.ts';
 (globalThis as any).WebSocket ??= WebSocket;
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ZK = path.join(HERE, 'rolling/managed');
@@ -39,7 +39,7 @@ const providers: any = createMidnightProviders({
   publicDataProvider: cuttable(indexerPublicDataProvider(IDX, IDX.replace(/^http/, 'ws') + '/ws')),
   zkConfigProvider: zk, proofProvider: httpClientProofProvider('http://localhost:6300', zk),
   walletProvider: wallet, midnightProvider: wallet, config: { networkId: NETID, ttlSeconds: Number(process.env.TTL ?? 600) } } as any);
-const guard = createCallGuard(providers, { journal: new FileJournalStore(path.join(process.cwd(), 'journal'), 'Device-Journal-Pass#2026!'), coinCheck: false, ttlMarginMs: 60_000,
+const guard = createCallGuard(providers, { journal: new FileJournalStore(path.join(process.cwd(), 'journal'), 'Device-Journal-Pass#2026!'), coinCheck: false, ttlMarginMs: 60_000, chain: cuttable(indexerChain(IDX)), scope: k.coin,
   onEvent: (e) => ev(e.kind === 'settled' ? `settled ${e.outcome} ${e.detail}` : e.kind) });
 const addr = () => fs.readFileSync(ADDR, 'utf8').trim();
 const ps = () => providers.privateStateProvider.forContract(addr());
@@ -57,7 +57,7 @@ try {
     if (flag === '--plain') { const r = await submitCallTx(providers, { compiledContract: compiled, contractAddress: addr(), circuitId: 'use', privateStateId: PSID } as any); ev('saved'); out({ ok: r.public.status }); }
     else { const r = await guard.callTx({ compiledContract: compiled, contractAddress: addr(), circuitId: 'use', privateStateId: PSID }); ev('saved'); out({ ok: r.status }); }
   } else if (cmd === 'reconcile') { const r = await guard.reconcile(); out({ reconcile: r.map((x) => ({ outcome: x.outcome, detail: x.detail, ms: Math.round(x.ms) })) }); }
-  else if (cmd === 'state') { const c: any = await chain(); const p = await ps().get(PSID); out({ uses: c.uses, seq: p?.seq ?? null, journal: (await guard.pending()).length }); }
+  else if (cmd === 'state') { const c: any = await chain(); const p = await ps().get(PSID); const l = await guard.pending(); out({ uses: c.uses, seq: p?.seq ?? null, journal: l.entries.length, unreadable: l.unreadable.length }); }
   else if (cmd === 'repair') { const c: any = await chain(); const p = await ps().get(PSID); await ps().set(PSID, { ...p, seq: BigInt(c.uses) }); out({ repaired: true }); }
 } catch (e) { out({ err: String((e as any)?.message ?? e).split('\n')[0].slice(0, 200) }); }
 process.exit(0);

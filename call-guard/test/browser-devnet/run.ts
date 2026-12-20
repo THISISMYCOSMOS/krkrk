@@ -7,9 +7,17 @@
 // Cases: A renderer crash (CDP Page.crash) right after 'submitted'; B whole-browser SIGKILL right after 'submitted',
 // restart with the same profile; C cut before submit (right after 'journal'); D no cut; E plain SDK (no guard), cut
 // after submit (control: the loss). Then reveal everywhere and check the tally.
+// A14 additions: after each recovery (A, B, C) a second reconcile returns [] and changes neither the device's private
+// state nor the wallet's submit count; after the reveal every device's journal is empty. The log starts with the
+// commit, the tgz sha256 and the package version.
+//   CG_TGZ=<path to .tgz from `node test/pack/build.mjs --pack`>   bundle the PACKED package's "./browser" export
+//                                                                    (default: src/browser.ts, the source tree)
+//   WALLET_PORT=7777 WALLET_SEED=<64 hex>   the wallet daemon this run uses (own seed per lane; …01–…04 are funded)
+//   LOG_OUT=test/logs/browser-devnet-….txt  also write the whole log there
 import http from 'node:http';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -25,15 +33,39 @@ const log = (...a: unknown[]) => { const l = `${((Date.now() - T0) / 1000).toFix
 const verdicts: string[] = [];
 const check = (name: string, ok: boolean, detail: string) => { const l = `${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`; verdicts.push(l); log(l); };
 
+// ---- header: what exactly is under test ----
+const root = path.join(here, '../..');
+const git = (...a: string[]) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim(); } catch { return '?'; } };
+const dirty = git('status', '--porcelain', '--', 'src', 'package.json').split('\n').filter(Boolean).length;
+let pkgDir: string | undefined, version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, sha = '-';
+if (process.env.CG_TGZ) {
+  const tgz = path.resolve(process.env.CG_TGZ);
+  sha = createHash('sha256').update(fs.readFileSync(tgz)).digest('hex');
+  pkgDir = mkdtempSync(path.join(tmpdir(), 'b4-pkg-'));
+  execFileSync('tar', ['-xzf', tgz, '-C', pkgDir, '--strip-components=1']);
+  version = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).version;
+  log(`HEADER mode=package tgz=${tgz}`);
+} else log('HEADER mode=source (src/browser.ts)');
+log(`HEADER commit=${git('rev-parse', 'HEAD')} src-dirty-files=${dirty} tgz-sha256=${sha} version=${version} node=${process.version}`);
+const WALLET = `http://localhost:${Number(process.env.WALLET_PORT ?? 7777)}`;
+const submits = async (): Promise<number> => (await (await fetch(WALLET + '/stats')).json()).submits;
+
 // The wallet daemon (Lace stand-in) lives as long as this run: started here unless one already answers on :7777.
 let daemon: ReturnType<typeof spawn> | null = null;
-if (!(await fetch('http://localhost:7777/keys').then((r) => r.ok, () => false))) {
-  daemon = spawn(process.execPath, [path.join(here, 'wallet-daemon.ts')], { stdio: ['ignore', 'pipe', 'inherit'] });
+if (!(await fetch(WALLET + '/keys').then((r) => r.ok, () => false))) {
+  daemon = spawn(process.execPath, [path.join(here, 'wallet-daemon.ts')], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, WALLET_PORT: new URL(WALLET).port } });
   await new Promise<void>((ok, bad) => { let buf = ''; daemon!.stdout!.on('data', (d) => { buf += d; for (const l of String(d).split('\n')) if (/^\d{4}-.*(submitted|ERR|synced|daemon on)/.test(l)) log('  [wallet]', l.trim().slice(0, 200)); if (buf.includes('wallet daemon on')) ok(); }); daemon!.on('exit', () => bad(new Error('wallet daemon exited'))); });
 }
 process.on('exit', () => daemon?.kill());
-const b = await bundle(path.join(here, 'page.ts'));
+if (!(await fetch(WALLET + '/stats').then((r) => r.ok, () => false))) throw new Error(`the wallet daemon on ${WALLET} has no /stats (an older daemon): stop it or use another WALLET_PORT`);
+const b = await bundle(path.join(here, 'page.ts'), { pkg: pkgDir });
 log(`bundled page.js ${(b.js.length / 1e6).toFixed(1)} MB, wasm ${[...b.wasm.keys()].join(', ')}`);
+{ // which call-guard is in the bundle: in package mode nothing may come from src/
+  const fromSrc = b.inputs.filter((i) => path.resolve(i).startsWith(path.join(root, 'src') + path.sep));
+  const fromPkg = pkgDir ? b.inputs.filter((i) => path.resolve(i).startsWith(pkgDir + path.sep)) : [];
+  log(`bundle inputs: call-guard src/ files ${fromSrc.length}, packed package files ${fromPkg.length}`);
+  if (pkgDir && (fromSrc.length || !fromPkg.length)) throw new Error('package mode, but the bundle does not take call-guard from the tgz only');
+}
 const server = http.createServer((req, res) => {
   const u = new URL(req.url!, 'http://x');
   if (u.pathname === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><title>B4</title><script type="module" src="/loader.js"></script>'); }
@@ -64,7 +96,7 @@ async function openPage(x: B, addr: string) {
     page.on('pageerror', (e: any) => { log(`  [${x.name}] PAGEERROR`, String(e).slice(0, 400)); bad(e); });
   });
   page.on('requestfailed', (r: any) => log(`  [${x.name}] request failed ${r.url().slice(0, 120)} ${r.failure()?.errorText}`));
-  await page.goto(`${url}?device=${x.name}`); await ready;
+  await page.goto(`${url}?device=${x.name}&wallet=${encodeURIComponent(WALLET)}`); await ready;
   if (addr) await page.evaluate((a: string) => (window as any).cg.setAddr(a), addr);
   return page;
 }
@@ -72,6 +104,14 @@ const ev = (page: any, re: RegExp) => new Promise<string>((r) => page.on('consol
 const cg = (page: any, fn: string, ...args: any[]) => page.evaluate(([f, a]: [string, any[]]) => (window as any).cg[f](...a), [fn, args]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, sleep(ms).then(() => undefined)]);
+// A14: after a recovery, a second reconcile finds nothing to do: result [], same private state, no new submit, journal empty.
+async function secondReconcile(n: string, page: any) {
+  const s0 = await submits(), loc0 = await cg(page, 'local');
+  const r = await cg(page, 'reconcileRaw');
+  const s1 = await submits(), loc1 = await cg(page, 'local'), pend = await cg(page, 'pendingRaw');
+  check(`${n} second reconcile`, r === '[]' && s1 === s0 && loc1 === loc0 && pend === '{"entries":0,"unreadable":0}',
+    `result ${r}, local ${loc0} -> ${loc1}, wallet submits ${s0} -> ${s1}, journal ${pend}`);
+}
 async function crashRenderer(x: B, page: any) {
   const crashed = new Promise((r) => page.once('crash', r));
   const cdp = await x.ctx.newCDPSession(page); within(cdp.send('Page.crash').catch(() => {}), 3000);
@@ -116,6 +156,7 @@ async function cutAfterSubmit(n: string, how: 'crash' | 'sigkill', vote: boolean
   log(`  ${n}: reconcile -> ${rec}; local ${loc}; journal [${pend2}]`);
   check(`${n} guard, cut after submit (${how})`, pend === 'voteCommit:submitted' && loc0.startsWith('initial') && again.startsWith('busy') && /^stored/.test(rec) && loc.startsWith('committed') && pend2 === '',
     `journal after reopen [${pend}], new call ${again.split(':')[0]}, reconcile "${rec}", local ${loc}`);
+  await secondReconcile(n, p2);
   await p2.close();
 }
 await cutAfterSubmit('A', 'crash', true);
@@ -133,6 +174,7 @@ await cutAfterSubmit('B', 'sigkill', true);
   const again = await cg(p2, 'call', 'voteCommit', [true]); const loc2 = await cg(p2, 'local');
   log(`  C: vote again -> ${again}; local ${loc2}`);
   check('C guard, cut before submit', /^dropped/.test(rec) && loc.startsWith('initial') && again.startsWith('stored') && loc2.startsWith('committed'), `reconcile "${rec}", vote again ${again}, local ${loc2}`);
+  await secondReconcile('C', p2);
   await p2.close();
 }
 // ---- D: no cut ----
@@ -175,6 +217,13 @@ for (const n of ['A', 'B', 'C', 'D']) {
   check('E reveal (control)', r.startsWith('error'), `"${r}"`);
   await p.close();
 }
+// A14: after the reveal no device keeps a journal entry (org and the plain-SDK device E included).
+for (const [n, x] of [['org', org], ...Object.entries(dev)] as [string, B][]) {
+  const p = n === 'org' ? op : await openPage(x, addr);
+  const pend = await cg(p, 'pendingRaw');
+  check(`${n} journal empty after reveal`, pend === '{"entries":0,"unreadable":0}', pend);
+  if (p !== op) await p.close();
+}
 const tally = await cg(op, 'ledger');
 check('tally', /yes=3 no=1/.test(tally), `${tally} (expected yes=3 no=1: A, B, C yes; D no; E's yes lost)`);
 
@@ -182,5 +231,8 @@ for (const x of [org, ...Object.values(dev)]) { await kill(x); try { rmSync(x.pr
 server.close();
 log(`contract ${addr}`);
 console.log('\n' + verdicts.join('\n'));
-fs.writeFileSync(path.join(tmpdir(), 'b4-raw.txt'), out.join('\n') + '\n\n' + verdicts.join('\n') + '\n'); // raw copy; the curated log is test/logs/browser-devnet-B4.txt
+const text = out.join('\n') + '\n\n' + verdicts.join('\n') + '\n';
+fs.writeFileSync(path.join(tmpdir(), 'b4-raw.txt'), text); // raw copy; the curated log is test/logs/browser-devnet-B4.txt
+if (process.env.LOG_OUT) fs.writeFileSync(path.resolve(process.env.LOG_OUT), text);
+if (pkgDir) rmSync(pkgDir, { recursive: true, force: true });
 process.exit(verdicts.some((v) => v.startsWith('FAIL')) ? 1 : 0);

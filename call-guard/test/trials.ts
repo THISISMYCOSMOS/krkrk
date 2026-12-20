@@ -22,7 +22,10 @@ function run(args: string[], env: Record<string, string> = {}, killAfterMs?: num
 const state = async () => (await run(['state'])).results[0];
 async function settleAll(maxMs = 900_000) {
   const t = Date.now(); let last: any;
-  for (;;) { last = (await run(['reconcile'])).results[0]; const s = await state(); if (!s.journal || Date.now() - t > maxMs) return { reconcile: last, state: s, waitedMs: Date.now() - t }; await new Promise((r) => setTimeout(r, 20000)); }
+  for (;;) { last = (await run(['reconcile'])).results[0]; const s = await state();
+    // D0a/R-6: a missing or unreadable journal count is not "empty": record the trial as incomplete and stop the run.
+    if (typeof s?.journal !== 'number' || s.unreadable !== 0) { fs.appendFileSync(LOG, JSON.stringify({ incomplete: 'journal count missing or unreadable', state: s ?? null, reconcile: last ?? null }) + '\n'); console.log('INCOMPLETE journal count', JSON.stringify(s ?? null), '\nlog', LOG); process.exit(2); }
+    if (!s.journal || Date.now() - t > maxMs) return { reconcile: last, state: s, waitedMs: Date.now() - t }; await new Promise((r) => setTimeout(r, 20000)); }
 }
 if (!fs.existsSync(path.join(DEV, '..', 'rolling-addr.txt'))) console.log('deploy', JSON.stringify((await run(['deploy'])).results));
 console.log('adopt', JSON.stringify((await run(['adopt'])).results));
