@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X32 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X35 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -33,7 +33,7 @@ const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/calltx.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -117,7 +117,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X10', name: 'callTx가 빈 일지 파일을 id 없이 지움 (T3 버그 1의 guard 쪽)', inv: 'I6/I9', patches: [
     { file: G, from: 'if (!other) { if (attempt < 3) continue; throw', to: 'if (!other) { await journal.remove(key); continue; } if (!other) { throw' }] },
   { id: 'X11', name: 'remove의 잠금 안 id 재확인 없앰 (T3 버그 2)', inv: 'I9', patches: [
-    { file: 'src/journal/file.ts', from: '      if (id !== undefined) { const cur = await this.read(key).catch(() => undefined); if (cur && cur.id !== id) return; }\n', to: '' }] },
+    { file: 'src/journal/file.ts', from: '      if (id !== undefined) { const cur = await this.read(key).catch(() => undefined); if (cur && cur.id !== id) return; }\n', to: '' }],
+    // A10 (I33 나): the check under the lock reads current() and fails closed
+    alt: [[{ file: 'src/journal/file.ts', from: "      if (id !== undefined) { const cur = await this.current(key); if (cur.kind !== 'entry' || cur.e.id !== id) return; }\n", to: '' }]] },
   { id: 'X12', name: 'create를 O_EXCL 열기 + 쓰기로 되돌림 (빈 파일이 보임, T3 버그 1의 저장소 쪽)', inv: 'I6', patches: [
     { file: 'src/journal/file.ts', from: '      if (linkNew(this.file(e.key), box, true)) { syncDir(this.dir); return true; }', to: "      { let fd = -1; try { fd = openSync(this.file(e.key), 'wx'); } catch (err: any) { if (err?.code !== 'EEXIST') throw err; } if (fd >= 0) { try { writeSync(fd, box); fsyncSync(fd); } finally { closeSync(fd); } syncDir(this.dir); return true; } }" }] },
   { id: 'X13', name: 'guard가 일지의 프로세스 간 잠금(hold)을 잡지 않음', inv: 'I18', patches: [
@@ -178,8 +180,29 @@ const MUTATIONS: Mutation[] = [
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
     { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
-  // X30 (put / remove skip the id comparison when their read fails, I9): added once lane J's store contract (W7) lands;
-  // its sites are in src/journal/*, which change there (FABLE-8229cb2 W1 10).
+  // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
+  // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
+  // could not sync says removed: true.
+  { id: 'X30a', name: 'FileJournalStore.put: id를 못 읽는 항목을 이 호출의 것으로 보고 덮어씀 (current() 실패를 entry로)', inv: 'I33/I9', patches: [
+    { file: 'src/journal/file.ts', from: '      const cur = await this.current(e.key); // I33 (나): a file whose id cannot be read throws here, nothing written\n', to: "      const cur: Current = await this.current(e.key).catch(() => ({ kind: 'entry', e }));\n" }] },
+  { id: 'X30b', name: 'FileJournalStore.remove(key, id): id를 못 읽는 항목을 이 호출의 것으로 보고 지움', inv: 'I33/I9', patches: [
+    { file: 'src/journal/file.ts', from: "      if (id !== undefined) { const cur = await this.current(key); if (cur.kind !== 'entry' || cur.e.id !== id) return; }\n", to: "      if (id !== undefined) { const cur: Current = await this.current(key).catch(() => ({ kind: 'entry', e: { id } as JournalEntry })); if (cur.kind !== 'entry' || cur.e.id !== id) return; }\n" }] },
+  { id: 'X30c', name: 'MemoryJournalStore: put·remove(key, id)의 읽기 실패를 삼킴 (put은 덮어쓰고 remove는 지움)', inv: 'I33/I9', patches: [
+    { file: 'src/journal/memory.ts', from: '    const cur = await this.get(e.key); // I33 (나): unreadable or a failed read throws here, nothing written\n', to: '    const cur = await this.get(e.key).catch(() => null);\n' },
+    { file: 'src/journal/memory.ts', from: '    if (id !== undefined) { const cur = await this.get(key); if (!cur || cur.id !== id) return; }', to: '    if (id !== undefined) { const cur = await this.get(key).catch(() => ({ id }) as JournalEntry); if (!cur || cur.id !== id) return; }' }] },
+  { id: 'X30d', name: 'IndexedDbJournalStore: #id 없는 상자를 이 호출의 것으로 봄 (put이 덮고 remove가 지움)', inv: 'I33/I9', patches: [
+    { file: 'src/journal/indexeddb.ts', from: '    if (cur.present && cur.id === undefined) { abort(t); throw noId(e.key); }\n', to: '    if (cur.present && cur.id === undefined) cur = { present: true, id: e.id };\n' },
+    { file: 'src/journal/indexeddb.ts', from: '      if (cur.id === undefined) { abort(t); throw noId(key); }\n', to: '      if (cur.id === undefined) cur = { present: true, id };\n' }] },
+  { id: 'X30e', name: 'FileJournalStore.put이 빈 파일(진행 중인 옛 create)을 덮어씀', inv: 'I33/I6', patches: [
+    { file: 'src/journal/file.ts', from: "      if (cur.kind === 'empty') throw new JournalOwnershipError(e.key);\n", to: '' }] },
+  { id: 'X30f', name: '해제 실패한 자기 잠금을 버려진 것으로 보지 않음 (ABANDONED 확인 빼기)', inv: 'I30', patches: [
+    { file: 'src/journal/file.ts', from: '    if (ABANDONED.has(seen)) return true; // our own, its release failed (I30)\n', to: '' }] },
+  { id: 'X30g', name: 'hold 해제 실패 때 토큰을 ABANDONED에 넣지 않음', inv: 'I30', patches: [
+    { file: 'src/journal/file.ts', from: '      try { this.unlock(f, token!); } catch (err) { ABANDONED.add(token!); throw err; }\n', to: '      try { this.unlock(f, token!); } catch (err) { throw err; }\n' }] },
+  { id: 'X30h', name: '작업 잠금 해제 실패 때 토큰을 ABANDONED에 넣지 않음', inv: 'I30', patches: [
+    { file: 'src/journal/file.ts', from: '    const unlock = () => { try { this.unlock(f, token!); } catch { ABANDONED.add(token!); } };\n', to: '    const unlock = () => { try { this.unlock(f, token!); } catch { /* ignored */ } };\n' }] },
+  { id: 'X30i', name: 'remove가 지운 뒤 폴더 동기화 실패를 removed 표시 없이 던짐', inv: 'I31', patches: [
+    { file: 'src/journal/file.ts', from: '      try { syncDir(this.dir); } catch (err) { throw removedNotSynced(err); }\n', to: '      syncDir(this.dir);\n' }] },
   { id: 'X31', name: 'ps.set 직전 held() 빼기 (잠금을 잃은 프로세스가 옛 후보를 씀)', inv: 'I34', patches: [
     { file: G, from: "      if (!held()) return lostHold('before saving its private state'); // I34\n", to: '' }] },
   { id: 'X32', name: "제출 뒤 오류에도 wasNotSent (넘긴 뒤의 CallNotStoredError까지 '보내지 않음'으로 표식)", inv: 'I35', patches: [

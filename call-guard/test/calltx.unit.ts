@@ -252,6 +252,20 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     assert.deepEqual(await gg.reconcile(), []);
     console.log("ok I31 remove fails after deleting: value returned, journal 'unknown', no 'kept' in the detail; reconcile -> []");
   }
+  // (d2) the store says so itself: the error carries removed: true (FileJournalStore: unlinked, the folder sync failed).
+  //      journal 'unknown' at once, without reading the entry back.
+  {
+    const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; const orig = jj.remove.bind(jj); const og = jj.get.bind(jj);
+    let gone = false; let readsAfter = 0;
+    jj.remove = async (k: string, id?: string) => { await orig(k, id); gone = true; throw Object.assign(new Error('EIO: fsync of the journal folder'), { code: 'EIO', removed: true }); };
+    jj.get = async (k: string) => { if (gone) readsAfter++; return og(k); };
+    const gg = mkG(jj, evs); const t0 = store.get('ps').total;
+    const res = await c15(gg);
+    assert.equal(res.status, 'SucceedEntirely'); assert.equal(res.journal, 'unknown'); assert.equal(readsAfter, 0, 'read the entry back although the store said removed: true');
+    assert.deepEqual([store.get('ps').total, jj.m.size], [t0 + 1n, 0]);
+    const ev: any = evs.find((x) => x.kind === 'settled'); assert.equal(ev.journal, 'unknown'); assert.match(ev.detail, /removed, but that could not be made durable \(EIO: fsync/); assert.doesNotMatch(ev.detail, /kept/);
+    console.log("ok I31 remove throws with removed: true (unlinked, folder sync failed): value returned, journal 'unknown' without reading it back");
+  }
   // (e) dropped (FailEntirely, fastDrop) and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile drops it.
   {
     const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; const orig = jj.remove.bind(jj); let fail = true;

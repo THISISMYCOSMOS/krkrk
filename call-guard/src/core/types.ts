@@ -57,13 +57,22 @@ export interface JournalList { entries: JournalEntry[]; unreadable: { key: strin
 export interface JournalStore {
   /** Write e only if no entry with e.key exists. Atomic. Returns false if one exists. */
   create(e: JournalEntry): Promise<boolean>;
-  /** Overwrite the entry with e.key, only if the stored entry is this call (same id). Throws JournalOwnershipError otherwise. */
+  /**
+   * Overwrite the entry with e.key, only if the stored entry is this call (same id); none: write it (only if still free).
+   * Another call's entry (or, FileJournalStore, an empty file): JournalOwnershipError. I33 (나): an entry whose id cannot
+   * be read (JournalUnreadableError, or the store's read error such as EIO) is never written over: throws, nothing changed.
+   */
   put(e: JournalEntry): Promise<void>;
-  /** null if none. Throws JournalUnreadableError if it exists but cannot be read. */
+  /** null only if none. Throws JournalUnreadableError if it exists but cannot be read (or the store's read error, e.g. EIO). */
   get(key: string): Promise<JournalEntry | null>;
   /** Every entry; unreadable ones are reported, never thrown, so one bad file does not block other contracts. */
   list(): Promise<JournalList>;
-  /** Remove the entry. With id: only if the stored entry is that call (a late reconcile must not delete a newer call). */
+  /**
+   * Remove the entry. With id: only if the stored entry is that call (a late reconcile must not delete a newer call); none
+   * or another call's entry: nothing to do. I33 (나): an entry whose id cannot be read makes remove(key, id) throw with
+   * nothing changed. Without id: removes whatever is there, unread (discard of an unreadable entry).
+   * An error thrown after the entry was already removed (it could not be made durable) carries removed: true (I31).
+   */
   remove(key: string, id?: string): Promise<void>;
   /**
    * Optional cross-process lock for one private state, held by the guard around a whole callTx / reconcile / resolve /

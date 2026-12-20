@@ -296,11 +296,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
   /**
    * I31: remove e's entry after its decision was carried out. Never throws: a failed remove does not undo a save or a
-   * drop. 'kept' is said only after reading the entry back with the same id (checkCleanupClaim).
+   * drop. 'kept' is said only after reading the entry back with the same id (checkCleanupClaim). A store error that
+   * carries removed: true (FileJournalStore: unlinked, but the folder sync failed) is 'unknown' at once: the entry is
+   * gone from the store now, but not durably, so reading it back could not tell more.
    */
   async function removeEntry(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
     try { await journal.remove(e.key, e.id); return { journal: 'removed', note: '' }; }
     catch (err) {
+      if ((err as { removed?: unknown } | null)?.removed === true) return { journal: 'unknown', note: `; its journal entry was removed, but that could not be made durable (${why(err)}): whether it is gone for good is unknown` };
       let back: JournalEntry | null | undefined; let readErr: unknown;
       try { back = await journal.get(e.key); } catch (x) { readErr = x; }
       const said: JournalState = back?.id === e.id ? 'kept' : 'unknown';

@@ -254,7 +254,10 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   assert.equal((await g8.discard(k8, { id: 'e6' }))?.action, 'discard'); assert.equal(await j8.get(k8), null);
   // an entry shown as unreadable that is readable now (repaired, or a new call took the slot): discard(key) without id is refused
   j8.m.set(k8, 'not json at all'); assert.equal((await show()).outcome, 'unreadable');
-  await put8('e7', { v: 8n }, { v: 9n }, 'tx-e7', { network: 'g-old' });
+  // the store never writes over a record whose id it cannot read (I33 나): put is refused, the record untouched ...
+  await assert.rejects(put8('e7', { v: 8n }, { v: 9n }, 'tx-e7', { network: 'g-old' }), JournalUnreadableError); assert.equal(j8.m.get(k8), 'not json at all');
+  // ... so it is repaired outside the store (the record restored from a backup, the right password): readable now
+  j8.m.delete(k8); await put8('e7', { v: 8n }, { v: 9n }, 'tx-e7', { network: 'g-old' });
   await nothing('discard(key) of an entry shown unreadable that is readable now', () => g8.discard(k8), 'e7', { v: 8n });
   // and the other way: an id was shown (readable) but the entry can't be read now -> refused, kept
   j8.m.set(k8, 'damaged since'); const e0 = evs.length;
