@@ -74,9 +74,9 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 | `busy` 진행 중 | 제출 전 단계의 항목을 살아 있는 다른 호출이 잡고 있음, 또는 같은 상태의 잠금(프로세스 안 `HELD`, 브라우저 Web Locks, 파일 일지 `hold`)을 다른 호출이 쥐고 있음 | 남의 것 | 그대로 | 이번 호출 거부(`PendingCallError`) | 주인이 끝날 때까지. 주인을 판단 못 하면 30분(`maxBuildMs`·`holdStaleMs`) |
 | `unreadable` 못 읽음 | 일지 복호화 실패(비밀번호 바뀜, 파일 깨짐) | 유지 | 그대로 | 그 상태만 막음, 다른 계약은 정상 | 개발자가 `discard` 할 때까지 |
 
-- `resolve(key, 'store' | 'drop' | { set })`: 먼저 체인에 다시 묻고 `SucceedEntirely`·`FailFallible`이 보일 때만 받아요. 누적 값이면 store도 drop도 한쪽 변경을 잃을 수 있어서, 합친 상태를 직접 넣는 `{ set }`을 둬요. 부품은 이걸 스스로 부르지 않아요.
+- `resolve(key, 'store' | 'drop' | { set }, seen)`: `seen = { id, storedHash }`는 사람이 본 결과에서 가져오고 세 행동 모두 필수예요(0.1.1, I32). 잠금 안에서 항목 id와 저장값이 그대로인지, 체인이 `SucceedEntirely`·`FailFallible`을 보이는지, 다시 판정해도 `conflict`·`undecidable`인지 보고 하나라도 어긋나면 `StaleDecisionError`(아무것도 안 바꿈)예요. 누적 값이면 store도 drop도 한쪽 변경을 잃을 수 있어서, 합친 상태를 직접 넣는 `{ set }`을 둬요. 부품은 이걸 스스로 부르지 않아요.
   - `FailFallible`에서: 판정은 거래 번호·전체 상태·높이로만 해서, 같은 `FailFallible` 아래 이 호출의 효과가 들어간 경우와 빠진 경우를 구별하지 못해요. 보장 단계까지만 적용된 중간 비공개 상태도 없어요. `'store'`는 전체 실행을 가정한 후보(`nextPrivateState`)를 그대로 저장하므로, 계약의 공개 상태에서 이 호출의 효과를 확인한 뒤에만 써요. 효과가 없음을 확인했으면 `'drop'`, 모르면 그대로 둬요(잠김은 남지만 잃지 않음). 체크포인트가 없다고 자동으로 버리지 않는 이유이기도 해요: 체크포인트 없는 투표 계약에서도 같은 인스턴스에 `voteCommit` 둘을 동시에 넣자 한쪽이 `FailFallible`이 됐어요(로컬 devnet, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함).
-- `discard(key)`는 `unreadable`·`foreign` 항목만(다른 계정의 항목은 거부), `discard(key, { force: true, reason })`는 체인으로 영원히 정할 수 없는 손상된 항목만 지워요(I21).
+- `discard(key)`는 읽을 수 없는 항목만, `discard(key, { id })`는 다른 망 항목만(다른 계정의 항목은 거부), `discard(key, { id, force: true, reason })`는 체인으로 영원히 정할 수 없는 손상된 항목만 지워요(I21). 읽히는 항목은 보여 준 `id`가 있어야 해요(0.1.1, I32).
 - TTL 없는 거래는 제출 전에 거부해요(나중에 버릴 근거가 없어서).
 - 전제(확정): 인덱서는 확정된 블록만 넣어요. 확정 전 블록을 보여 주고 그 블록이 되돌려지면, 되돌려진 블록을 근거로 `stored`가 될 수 있어요. Midnight 인덱서 v4.4.0은 노드의 확정 블록 구독만 원천으로 써요(코드 읽기, INVARIANTS.md I1 "전제"). 되돌림을 실제로 일으켜 시험하지는 않았어요.
 

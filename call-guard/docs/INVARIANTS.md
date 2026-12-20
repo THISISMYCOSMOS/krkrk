@@ -1,8 +1,8 @@
-# call-guard 불변 조건 (0.1.0-rc2: rc1 + 12/20 검토 반영 + 2차 필수 2·5 + T10 I21 탈출구 + T10 2차 프로세스 간 파일 일지 + F2 값 범위 I26 + rc4 계정 범위 I27, 2026-12-20; 0.1.1 문장: I28–I35 새로, I5·I9·I18⑤·I19·I22·I23·I27 고침)
+# call-guard 불변 조건 (0.1.0-rc2: rc1 + 12/20 검토 반영 + 2차 필수 2·5 + T10 I21 탈출구 + T10 2차 프로세스 간 파일 일지 + F2 값 범위 I26 + rc4 계정 범위 I27, 2026-12-20; 0.1.1 문장: I28–I35 새로, I5·I9·I18⑤·I19·I22·I23·I27 고침; 0.1.1-rc1 코드: I28–I36, FABLE-81654d1의 I32 조임·I28-1b)
 
 > 판 이름: 이 문서에서 "0.1.0-rc1"은 **처음 꾸린 rc1**(T10 이전 코드)을 말해요. F(`f227fd1`)의 꾸러미도 같은 `0.1.0-rc1` 이름이었고, 그 사이에 여기 적은 구멍들을 고쳤어요. 이름이 겹치지 않게 F2부터 `0.1.0-rc2`예요(Fable F 권장 2).
 
-> **0.1.1 문장(2026-12-20, 아직 코드에 없음):** Astra 커밋 `4fbb9c4`·`8229cb2`의 반례를 Fable이 검토하고(프로젝트 파일 `krkrk-watch/FABLE-4fbb9c4.md` 2절, `krkrk-watch/FABLE-8229cb2.md` 3절, 저장소 밖. 판단 표는 [CODEX-ASTRA-TRIAGE-2.md](CODEX-ASTRA-TRIAGE-2.md)), 그 문장을 이 문서에 옮겼어요. I28–I35는 새 조건이고, I5·I9·I18 남은 틈 ⑤·I19·I22·I23·I27은 문장을 고쳤어요. **코드(S·J 갈래, MASTER-PLAN A1–A10)가 들어오기 전까지 이 문장들은 "0.1.1에서 구현 예정"이에요.** 지금 0.1.0 코드는 옛 동작 그대로이고, 각 절에 "0.1.0 코드" 줄로 차이를 적었어요. 시험 이름은 구현 뒤에 채워요.
+> **0.1.1 문장(2026-12-20), 0.1.1-rc1 코드에 들어왔어요:** Astra 커밋 `4fbb9c4`·`8229cb2`의 반례를 Fable이 검토하고(프로젝트 파일 `krkrk-watch/FABLE-4fbb9c4.md` 2절, `krkrk-watch/FABLE-8229cb2.md` 3절, 저장소 밖. 판단 표는 [CODEX-ASTRA-TRIAGE-2.md](CODEX-ASTRA-TRIAGE-2.md)), 그 문장을 이 문서에 옮겼어요. 그 뒤 `81654d1` 검토(`krkrk-watch/FABLE-81654d1.md` 3절)로 I32를 조였어요(`drop`도 저장값을 확인, `resolve`는 잠금 안에서 다시 판정). I28-1b(제출 직전 확인)와 I36(앱을 올릴 때의 전제)도 더했어요. I28–I36은 새 조건이고, I5·I9·I18 남은 틈 ⑤·I19·I22·I23·I27은 문장을 고쳤어요. 코드는 0.1.1-rc1(`bd2afb7`)이에요. 각 절의 시험 이름은 그 판의 `npm test` 출력(ok 216줄, not ok 0줄)에서 옮겼어요. "0.1.0 코드" 줄은 고치기 전 동작의 기록이에요.
 
 이 문서는 call-guard가 **언제나** 지켜야 하는 조건을 적어 둔 목록이에요. 코드 검토는 이 목록을 기준으로 해요. 바꾸는 코드가 어느 조건에 닿는지 적고, 그 조건을 지키는 근거(시험, 실행 중 검사, 또는 왜 기계로 못 보는지)를 같이 내요.
 
@@ -57,14 +57,15 @@
 | I25 | 평문 비공개 상태는 오류·사건으로 guard 밖에 나가지 않고, 호출자가 쥔 객체는 일지 상태와 이어져 있지 않아요 **(새로, 2차 필수 2)** |
 | I26 | 일지에 적거나 해시로 비교하는 비공개 상태는 코덱이 정확히 되살리는 값뿐이에요(범위 밖이면 보내지 않음) **(새로, Fable F 필수 1)** |
 | I27 | 다른 계정(`scope`)의 항목은 이 계정 저장소에 저장하지도, 지우지도 않아요 **(새로, rc4, Fable 분류 A11; 0.1.1: `scope` 없는 항목도 "다른 계정", I29)** |
-| I28 | `scope` 있는 guard는 "지금 계정"이 `scope`와 같을 때만 비공개 상태 저장소를 읽고 써요 **(새로, 0.1.1 구현 예정, Astra 4fbb9c4 반례 1)** |
-| I29 | 소유자 미상(`scope` 없는) 항목은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요 **(새로, 0.1.1 구현 예정, Astra 4fbb9c4 반례 2)** |
-| I30 | 정리 단계의 실패는 끝난 결과를 바꾸지 못해요 **(새로, 0.1.1 구현 예정, Astra 8229cb2 경로 1)** |
-| I31 | `stored`는 체인 착지와 기기 저장만 말하고, 일지 정리는 따로 말해요 **(새로, 0.1.1 구현 예정, 경로 2·3)** |
-| I32 | 사람의 결정은 그 사람이 본 항목과 저장값에만 적용돼요 **(새로, 0.1.1 구현 예정, 경로 4)** |
-| I33 | 읽지 못한 것은 "없음"이 아니에요 **(새로, 0.1.1 구현 예정, 경로 5 + 가정 4-1)** |
-| I34 | 잠금을 잃은 쪽은 더 쓰지 않아요 **(새로, 0.1.1 구현 예정, 가정 4-3)** |
-| I35 | "보내지 않았다"는 제출 전임이 확인된 오류에만 붙어요 **(새로, 0.1.1 구현 예정, 예제 분기)** |
+| I28 | `scope` 있는 guard는 "지금 계정"이 `scope`와 같을 때만 비공개 상태 저장소를 읽고 써요 **(새로, 0.1.1-rc1, Astra 4fbb9c4 반례 1; I28-1b 제출 직전 확인, FABLE-81654d1)** |
+| I29 | 소유자 미상(`scope` 없는) 항목은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요 **(새로, 0.1.1-rc1, Astra 4fbb9c4 반례 2)** |
+| I30 | 정리 단계의 실패는 끝난 결과를 바꾸지 못해요 **(새로, 0.1.1-rc1, Astra 8229cb2 경로 1)** |
+| I31 | `stored`는 체인 착지와 기기 저장만 말하고, 일지 정리는 따로 말해요 **(새로, 0.1.1-rc1, 경로 2·3)** |
+| I32 | 사람의 결정은 그 사람이 본 항목과 저장값에, 지금도 사람이 정할 일일 때만 적용돼요 **(새로, 0.1.1-rc1, 경로 4; FABLE-81654d1로 조임)** |
+| I33 | 읽지 못한 것은 "없음"이 아니에요 **(새로, 0.1.1-rc1, 경로 5 + 가정 4-1)** |
+| I34 | 잠금을 잃은 쪽은 더 쓰지 않아요 **(새로, 0.1.1-rc1, 가정 4-3)** |
+| I35 | "보내지 않았다"는 제출 전임이 확인된 오류에만 붙어요 **(새로, 0.1.1-rc1, 예제 분기)** |
+| I36 | 형식이 바뀐 상태 위에 옛 후보를 쓰지 않아요 **(새 전제, 0.1.1-rc1, 코어 옵션 없음, FABLE-81654d1)** |
 
 ---
 
@@ -117,7 +118,7 @@
 ### I5. 일지 삭제 전에 저장이 끝나 있어요
 
 - **형식:** `d.action = save`일 때 `S.set(next) 완료 ∧ h(S(k)) = e.nextHash ≺ J.remove(k, e.id)`. **`resolve`도 같아요(12/20 2차 필수 5):** `resolve(k, 'store')`면 `S.set(e.nextPrivateState) ∧ h(S(k)) = h(e.nextPrivateState) ≺ J.remove`(rc3부터 쓴 값의 해시 `stateHash(value)`와 비교, rc2 이후 항목에서는 `e.nextHash`와 같음; rc1 항목은 다른 식의 `nextHash`를 가져서 거짓 I5가 났어요, Fable F2 권장 1·F4 권장 4), `resolve(k, {set: x})`면 `S.set(x) ∧ h(S(k)) = h(x) ≺ J.remove`. `'drop'`은 쓰지 않으니 바로 지워요.
-- **0.1.1 고침(I31, 구현 예정):** 순서는 그대로예요. 다만 `S.set`과 다시 읽기(I5)가 끝난 **뒤** `J.remove`가 던지면, 결과는 그래도 `stored`예요(`callTx`는 값을 돌려줌). 일지를 지웠는지는 `journal` 칸(`removed`·`kept`·`unknown`)이 따로 말해요. `set`이나 다시 읽기가 던진 경우만 지금처럼 `offline`이고 항목이 남아요.
+- **0.1.1 고침(I31, 0.1.1-rc1):** 순서는 그대로예요. 다만 `S.set`과 다시 읽기(I5)가 끝난 **뒤** `J.remove`가 던지면, 결과는 그래도 `stored`예요(`callTx`는 값을 돌려줌). 일지를 지웠는지는 `journal` 칸(`removed`·`kept`·`unknown`)이 따로 말해요. `set`이나 다시 읽기가 던진 경우만 지금처럼 `offline`이고 항목이 남아요.
 - **0.1.0 코드:** 삭제만 실패해도 `settleOrKeep`가 `CallNotStoredError('offline')`로 바꾸고 "the journal entry is kept"라고 적어요. 저장된 호출을 "저장 안 됨"이라 부르는 셈이고, 삭제 직후 동기화가 실패하면 항목이 이미 없는데도 "남김"이라고 말해요(Astra 8229cb2 경로 2·3).
 - **왜:** 지우고 저장하다 끊기면 일지도 새 상태도 없어요. 저장소가 조용히 저장을 안 해도 마찬가지예요.
 - **지키는 곳:** `src/guard.ts:186-190`(settle), `:372-378`(resolve, 0.1.0-rc3부터 방금 쓴 값의 해시와 비교). `set`이 던지면 지우지 않아요. `callTx` 안에서 `set`이 던지면 `CallNotStoredError('offline')`로 알리고 일지는 남겨요(`settleOrKeep`, `:310-316`).
@@ -148,7 +149,7 @@
 ### I9. 덮어쓰기·삭제는 같은 항목 id일 때만 해요
 
 - **형식:** `put(e')`는 `J(k) = ⊥ ∨ J(k).id = e'.id`일 때만 쓰고 아니면 `JournalOwnershipError`. `remove(k, id)`는 `J(k).id = id`일 때만 지워요. guard가 id 없이 `remove(k)`를 부르는 건 읽을 수 없을 때(`discard`, `hold`를 쥔 채)뿐이에요(T10 2차: 빈 파일을 id 없이 지우던 `callTx` 경로는 없앴어요, I6). `discard(…, { force: true })`도 읽은 항목의 id로 지워요.
-- **0.1.1 조임(I33 나, 구현 예정):** `put(e')`·`remove(k, id)`는 지금 항목을 읽어 id를 **확인하지 못하면**(복호화 실패, 입출력 오류, IndexedDB에서 항목은 있는데 `#id` 칸이 없음) 아무것도 바꾸지 않고 던져요. "파일 없음"만 없음(⊥)이에요. id 없는 `remove(k)`만 확인 없이 지워요.
+- **0.1.1 조임(I33 나, 0.1.1-rc1):** `put(e')`·`remove(k, id)`는 지금 항목을 읽어 id를 **확인하지 못하면**(복호화 실패, 입출력 오류, IndexedDB에서 항목은 있는데 `#id` 칸이 없음) 아무것도 바꾸지 않고 던져요. "파일 없음"만 없음(⊥)이에요. id 없는 `remove(k)`만 확인 없이 지워요.
 - **0.1.0 코드:** `file.ts:130`의 `catch { cur = undefined }`가 복호화 실패뿐 아니라 `EIO`도 삼키고 덮어써요. `remove(k, id)`도 읽기 실패 뒤 지워요. `memory.ts`도 같아요. IndexedDB는 `#id` 칸으로 비교하지만, 항목이 있는데 `#id`가 없으면 그냥 덮고 지워요(Astra 8229cb2 가정 4-1). 고치는 일은 J 갈래(MASTER-PLAN A10)예요.
 - **왜:** 늦게 뜬 `reconcile`이 다른 호출의 새 일지를 지우면 I3가 깨져요.
 - **지키는 곳:** 저장소 `put`/`remove`(`src/journal/memory.ts`, `src/journal/file.ts`, `src/journal/indexeddb.ts`), guard의 `journal.remove(…, e.id)` 호출부(`settle`, `callTxLocked`, `resolveLocked`, `discardLocked`).
@@ -228,9 +229,9 @@
 - **형식:** guard가 들고 있는 `entry`에 대해, 모든 `await` 지점에서 `entry = J(k)` 또는 `entry`가 `J(k)`보다 뒤처짐(앞서지 않음). `CallNotStoredError(entry, outcome)`가 항목을 남긴다고 말하면 `J(k).id = entry.id ∧ J(k).phase = entry.phase`.
 - **찾은 구멍:** `update()`가 `journal.put` **전에** 메모리 항목을 바꿨어요. `submitting` 쓰기가 실패하면(디스크 가득·IndexedDB 오류, 아무것도 안 보냄) 메모리는 `submitting`, 일지는 `built`. 그래서 ① 보내지도 않은 거래를 "`pending`, 아직 들어갈 수 있음"이라고 알렸고 ② 살아 있는 이 프로세스가 주인인 `built` 항목이 남아 Node에서 그 상태를 **30분(`maxBuildMs`) 막았어요.** reg `I19`가 고치기 전 코드에서 실패해요.
 - **고친 것:** `src/guard.ts:143-148` 새 항목을 만들어 저장한 뒤에야 메모리에 반영해요.
-- **0.1.1 고침(I31, 구현 예정):** "항목을 남긴다"(`kept`, "the journal entry is kept")는 **방금 다시 읽어 확인한 사실**일 때만 말해요. 삭제를 시도했다가 실패하면 한 번 다시 읽어요: `J(k).id = e.id`면 `kept`, `J(k) = ⊥`이거나 읽기도 실패하면 `unknown`이에요. 추측으로 `kept`라고 쓰지 않아요. 삭제를 시도하지 않은 경로(`set`·I5 확인이 던짐)는 지금처럼 "남김"이 참이에요.
+- **0.1.1 고침(I31, 0.1.1-rc1):** "항목을 남긴다"(`kept`, "the journal entry is kept")는 **방금 다시 읽어 확인한 사실**일 때만 말해요. 삭제를 시도했다가 실패하면 한 번 다시 읽어요: `J(k).id = e.id`면 `kept`, `J(k) = ⊥`이거나 읽기도 실패하면 `unknown`이에요. 추측으로 `kept`라고 쓰지 않아요. 삭제를 시도하지 않은 경로(`set`·I5 확인이 던짐)는 지금처럼 "남김"이 참이에요.
 - **0.1.0 코드:** 삭제 직후 디렉터리 동기화(`syncDir`)가 `EIO`로 던지면 `settleOrKeep`가 "the journal entry is kept, run reconcile()"이라고 적는데, 항목은 이미 없어요. 모델이 삭제를 "끊김"으로만 넣고 "지운 뒤 던짐"으로는 넣지 않아서 못 잡았어요(Astra 8229cb2 경로 3).
-- **검사:** reg `I19`; model(`CallNotStoredError`마다 일지와 대조). 0.1.1에서 구현 예정: model의 "결과가 `kept`라 했으면 일지에 그 id가 있음" 검사, runtime `checkCleanupClaim`.
+- **검사:** reg `I19`; model(`CallNotStoredError`마다 일지와 대조). 0.1.1-rc1: model의 "결과가 `kept`라 했으면 일지에 그 id가 있음" 검사, runtime `checkCleanupClaim`, unit `calltx.unit.ts` "I31 …" 4줄.
 
 ### I20. 끝난 `callTx`는 살아 있는 예약을 남기지 않아요 (새로)
 
@@ -268,7 +269,7 @@
 ### I22. 사건은 이미 저장된 사실만 알려요 (새로)
 
 - **형식:** `emit(journal, e) ⇒ J(k).phase ≥ built`, `emit(submitted, e) ⇒ J(k).phase = submitted`, `emit(settled, stored|dropped)`는 저장·삭제가 끝난 뒤에만.
-- **0.1.1 고침(I31, 구현 예정):** `settled`/`stored` 사건은 **저장(`S.set` + I5 확인)이 끝난 뒤**에 나가요. 일지를 지웠는지는 사건의 `journal` 칸(`removed`·`kept`·`unknown`)이 말해요. 그래서 "`stored` 사건 ⇒ 일지 삭제 끝남"은 더는 성립하지 않고, "`stored` 사건 ⇒ 저장 끝남"과 "`journal: 'removed'` ⇒ 삭제 끝남"으로 나눠요. 잠금 해제 실패는 `warning` 사건(`code: 'hold-release-failed'`)으로 알려요(I30).
+- **0.1.1 고침(I31, 0.1.1-rc1):** `settled`/`stored` 사건은 **저장(`S.set` + I5 확인)이 끝난 뒤**에 나가요. 일지를 지웠는지는 사건의 `journal` 칸(`removed`·`kept`·`unknown`)이 말해요. 그래서 "`stored` 사건 ⇒ 일지 삭제 끝남"은 더는 성립하지 않고, "`stored` 사건 ⇒ 저장 끝남"과 "`journal: 'removed'` ⇒ 삭제 끝남"으로 나눠요. 잠금 해제 실패는 `warning` 사건(`code: 'hold-release-failed'`)으로 알려요(I30).
 - **지키는 곳:** `src/guard.ts:251, 277`와 `settle` 뒤의 `emit`. `resolved` 사건(`resolve`·`discard`·`force`)은 `journal.remove`가 끝난 뒤에만 나가요(`:372-373`, `:391-417`).
 - **검사:** model(`journal`·`submitted` 사건마다 일지 확인); unit `settle.unit.ts` "I21 force discard removes all 8 stuck shapes"(`resolved` 사건 = 지운 뒤의 반환값), "refusals change nothing and emit nothing".
 - **빈 곳:** 제출 전 실패·노드 거절로 지운 항목, 죽은 주인의 예약을 넘겨받으며 지운 항목에는 `settled` 사건이 없어요(`src/guard.ts:230-233, 287`). 안전 문제는 아니고 화면·측정(`windowMs`)이 그 경우를 못 봐요. (`callTx` 정리 중 저장소가 던진 경우는 12/20부터 `settled`/`offline` 사건이 나가요.)
@@ -276,10 +277,10 @@
 ### I23. 한 항목의 실패가 다른 항목의 정리를 막지 않아요 (새로, 12/20 고침)
 
 - **형식:** `reconcile()`에서 항목 `a`의 `settle`이 던져도 `b ≠ a`는 정리돼요. `a`는 일지에 남고 결과는 `offline`이에요. `InvariantError`였다면 모든 항목을 본 뒤 다시 던져요.
-- **0.1.1 고침(I33 가, 구현 예정):** 잠금 안에서 그 항목을 **다시 읽다가** 던져도 같은 규칙이에요: 그 항목의 결과는 `offline`(`JournalUnreadableError`면 `unreadable`), 항목은 남고, 사건 1건이 나가고, 다른 항목은 계속 정리해요. "없음"이나 "다른 id"일 때만 결과에서 빼요.
+- **0.1.1 고침(I33 가, 0.1.1-rc1):** 잠금 안에서 그 항목을 **다시 읽다가** 던져도 같은 규칙이에요: 그 항목의 결과는 `offline`(`JournalUnreadableError`면 `unreadable`), 항목은 남고, 사건 1건이 나가고, 다른 항목은 계속 정리해요. "없음"이나 "다른 id"일 때만 결과에서 빼요.
 - **0.1.0 코드:** `guard.ts:378`의 `journal.get(e.key).catch(() => null)`이 읽기 오류를 "없음"으로 바꿔 그 항목을 결과에서 빼요. 사건도 0건이에요. 잘못 쓰는 것은 없지만(항목 보존, 다음에 성공) 위 형식("`a`는 일지에 남고 결과는 `offline`")을 어겨요(Astra 8229cb2 경로 5).
 - **지키는 곳:** `reconcile`의 항목별 `try`(`src/guard.ts`).
-- **검사:** unit `test/settle.unit.ts` "I23 one failing entry". 0.1.1에서 구현 예정: 목록 뒤 재조회 `EIO` 시험, 변이 X29.
+- **검사:** unit `test/settle.unit.ts` "I23 one failing entry". 0.1.1-rc1: unit `settle.unit.ts` "I33 a failed read again under the lock: that entry offline …"(목록 뒤 재조회 `EIO`), 변이 X29.
 
 ### I24. 체인이 답하고 TTL+여유가 지나면 사람 몫만 남아요 (새로)
 
@@ -312,90 +313,100 @@
 
 ### I27. 다른 계정의 항목은 이 계정 저장소에 저장하지도, 지우지도 않아요 (새로, rc4, Fable 분류 A11)
 
-- **형식(0.1.1, I29):** `otherScope(e, s) := e.scope ≠ s`(⊥ 포함, `s = o.scope`, guard의 `GuardOptions.scope`). 그래서 `scope` 있는 guard에게 `scope` 없는 항목도 "다른 계정"이에요(I29). (0.1.0 코드의 정의는 `e.scope ≠ ⊥ ∧ e.scope ≠ s`였어요: `decide.ts:50`. 0.1.1에서 구현 예정.) 그러면 제출 전·뒤 모두 `otherScope(e, o.scope) ⇒ d = {outcome: foreign, action: none}`. 관측 종류 검사(I15) 다음, 다른 어떤 판정보다 먼저예요. `resolve(k, …)`는 `otherScope(J(k), s)`면 아무것도 읽거나 쓰기 전에 거부해요. `discard(k)`도 거부해요(다른 망 항목이어도). `discard(k, { force: true, reason, allowOtherScope: true })`만 그 뒤의 규칙(다른 망 항목은 지움; 이 망이면 I21: 손상된 항목만, 착지했으면 거부, 체인 못 물으면 거부)으로 계속 가요. rc4는 `force`만으로 계속 가서, 다른 계정의 멀쩡한 항목도 다른 망 것이면 지웠어요(Fable F4 권장 3, rc5에서 좁힘). `scope`가 있으면 `e.scope = s`로 적고 키에 섞어요: `keyOf(c, p, s) = sha256(s \0 c \0 p)`.
+- **형식(0.1.1, I29):** `otherScope(e, s) := e.scope ≠ s`(⊥ 포함, `s = o.scope`, guard의 `GuardOptions.scope`). 그래서 `scope` 있는 guard에게 `scope` 없는 항목도 "다른 계정"이에요(I29). (0.1.0 코드의 정의는 `e.scope ≠ ⊥ ∧ e.scope ≠ s`였어요: `decide.ts:50`. 0.1.1-rc1에서 바꿨어요.) 그러면 제출 전·뒤 모두 `otherScope(e, o.scope) ⇒ d = {outcome: foreign, action: none}`. 관측 종류 검사(I15) 다음, 다른 어떤 판정보다 먼저예요. `resolve(k, …)`는 `otherScope(J(k), s)`면 아무것도 읽거나 쓰기 전에 거부해요. `discard(k)`도 거부해요(다른 망 항목이어도). `discard(k, { force: true, reason, allowOtherScope: true })`만 그 뒤의 규칙(다른 망 항목은 지움; 이 망이면 I21: 손상된 항목만, 착지했으면 거부, 체인 못 물으면 거부)으로 계속 가요. rc4는 `force`만으로 계속 가서, 다른 계정의 멀쩡한 항목도 다른 망 것이면 지웠어요(Fable F4 권장 3, rc5에서 좁힘). `scope`가 있으면 `e.scope = s`로 적고 키에 섞어요: `keyOf(c, p, s) = sha256(s \0 c \0 p)`.
 - **왜:** 일지 키가 (계약, 비공개 상태 id)뿐이라, 두 계정이 한 일지 저장소(같은 IndexedDB 이름·비밀번호, 같은 폴더)를 쓰면 계정 B의 `reconcile`이 계정 A의 항목을 B의 저장소(midnight-js의 비공개 상태 저장소는 계정별, `levelPrivateStateProvider({ accountId })`)와 비교했어요. 두 계정의 시작 상태가 같으면(`{ votes: 0 }` 같은 정해진 초기값) `prevHash`가 맞아 **A의 후보를 B 저장소에 저장하고 A의 항목을 지웠어요**(A는 상태를 잃고 B는 틀린 상태). 시작 상태가 다르면 `conflict`였지만 B가 `resolve('drop')`하면 A의 후보가 사라졌어요. 재현: Fable `/tmp/astra-triage/acct.ts`(rc3 `src/` 그대로), unit `settle.unit.ts` "I27 repro without scope …"(같은 상태 → `stored`·B 저장소에 A 후보·A 항목 지워짐, 다른 상태 → `conflict`).
 - **고친 것:** `GuardOptions.scope`(권장: `walletProvider.getCoinPublicKey()`, SDK의 `accountId`와 같은 값, 또는 앱의 계정 id). 비밀이 아니라 `EntryInfo`에도 실려요. 다른 계정 항목은 체인에 묻지도, 이 계정 저장소를 읽지도 않아요.
 - **지키는 곳:** `src/core/decide.ts:49-52, 64, 70`(`otherScope`, `foreign`), `src/core/invariants.ts:81`(`checkDecision`, 저장·삭제 전), `src/guard.ts:204`(settle 관측), `:247, 260`(키·항목), `:264-271`(올림: 옛 항목이 있으면 자리 안 잡음), `:407`(resolve), `:455`(discard), `src/core/hash.ts:46`(`keyOf`).
-- **검사:** unit `settle.unit.ts` "I27 …" 5줄(두 경우: B의 `reconcile` → `foreign`, B 저장소 그대로, A 항목 남음, B의 `resolve`·`discard`·`force` 거부, B의 같은 쌍 호출은 B에 저장, A의 `reconcile` → A에 저장; `scope` 없는 guard도 `scope` 있는 항목은 `foreign`; 올림: 옛 항목이 새 호출을 막고 `scope` guard가 예전처럼 정리(**0.1.1에서 기대값을 뒤집음:** `scope` guard는 `foreign`, 같은 저장소의 `scope` 없는 guard가 정리); rc5: 읽을 수 없는 옛 항목·옛 자리 `get()`의 `EIO` → 새 호출 거부, 전송 0; 다른 계정 + 다른 망 항목의 `force`는 `allowOtherScope` 없이 거부); prop `I27 another account => foreign, no action`(그리고 `scope` 없는 항목은 guard의 `scope`와 상관없이 예전과 같은 판정. **0.1.1에서 뒤집음:** "`e.scope ≠ o.scope` ⇒ `foreign`·`none`(⊥ 포함)"과 "둘 다 ⊥ ⇒ 예전 판정"으로 나눠요), `runtime checkDecision accepts …`, `runtime checkDecision rejects 8 …`(다른 계정 저장·삭제 → `InvariantError('I27')`); model(시나리오 3개 중 2개에서 `scope`를 주고 `account` 단계로 계정 A↔B 전환, 계정마다 저장소, 시작 상태 같음; 다른 계정 후보를 저장하면 위반, `xresolve`로 다른 계정 항목 `resolve`·`discard`가 받아지거나 무엇이든 바뀌면 위반, 마무리는 계정마다 따로) + 고정 시나리오 1개(A11 재현) + 올림 고정 시나리오 2개(rc5, F4 권장 8: `scope` 없는 guard의 호출이 착지 뒤 저장 전에 죽고 `upgrade` 단계로 `scope` guard가 시작; 옛 항목이 있는 쌍의 `scope` 호출이 나가면 위반, 옛 자리 읽기 `EIO` 중에도; `fastDrop`·아직 착지 안 한 옛 항목 변형); 변이 X18(decide의 범위 검사 두 줄과 settle의 조회 생략을 뺌)을 `settle.unit.ts`·`invariants.prop.ts`가 잡아요; X19(올림 검사의 `.catch(() => null)` 되살림)·X21(`allowOtherScope` 확인 뺌)도 덤 변이; 실제 Chromium `test/browser/run.ts` 7번(한 프로필에 두 계정).
+- **검사:** unit `settle.unit.ts` "I27 …" 5줄(두 경우: B의 `reconcile` → `foreign`, B 저장소 그대로, A 항목 남음, B의 `resolve`·`discard`·`force` 거부, B의 같은 쌍 호출은 B에 저장, A의 `reconcile` → A에 저장; `scope` 없는 guard도 `scope` 있는 항목은 `foreign`; 올림: 옛 항목이 새 호출을 막고 `scope` guard가 예전처럼 정리(**0.1.1-rc1에서 기대값을 뒤집었어요:** `scope` guard는 `foreign`, 같은 저장소의 `scope` 없는 guard가 정리, "I29 upgrade: …"); rc5: 읽을 수 없는 옛 항목·옛 자리 `get()`의 `EIO` → 새 호출 거부, 전송 0; 다른 계정 + 다른 망 항목의 `force`는 `allowOtherScope` 없이 거부); prop `I27 another account => foreign, no action`(그리고 `scope` 없는 항목은 guard의 `scope`와 상관없이 예전과 같은 판정. **0.1.1-rc1에서 둘로 나눴어요**(prop `I27/I29 e.scope != o.scope …`, `I27/I29 both without scope …`): "`e.scope ≠ o.scope` ⇒ `foreign`·`none`(⊥ 포함)"과 "둘 다 ⊥ ⇒ 예전 판정"으로 나눠요), `runtime checkDecision accepts …`, `runtime checkDecision rejects 8 …`(다른 계정 저장·삭제 → `InvariantError('I27')`); model(시나리오 3개 중 2개에서 `scope`를 주고 `account` 단계로 계정 A↔B 전환, 계정마다 저장소, 시작 상태 같음; 다른 계정 후보를 저장하면 위반, `xresolve`로 다른 계정 항목 `resolve`·`discard`가 받아지거나 무엇이든 바뀌면 위반, 마무리는 계정마다 따로) + 고정 시나리오 1개(A11 재현) + 올림 고정 시나리오 2개(rc5, F4 권장 8: `scope` 없는 guard의 호출이 착지 뒤 저장 전에 죽고 `upgrade` 단계로 `scope` guard가 시작; 옛 항목이 있는 쌍의 `scope` 호출이 나가면 위반, 옛 자리 읽기 `EIO` 중에도; `fastDrop`·아직 착지 안 한 옛 항목 변형); 변이 X18(decide의 범위 검사 두 줄과 settle의 조회 생략을 뺌)을 `settle.unit.ts`·`invariants.prop.ts`가 잡아요; X19(올림 검사의 `.catch(() => null)` 되살림)·X21(`allowOtherScope` 확인 뺌)도 덤 변이; 실제 Chromium `test/browser/run.ts` 7번(한 프로필에 두 계정).
 - **옛 항목(0.1.1, I29로 옮김):** "호환" 문단을 지웠어요. `scope` 없는 항목(rc3 이하, 또는 `scope` 없이 만든 guard)은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요(I29). 빠져나갈 길은 그 항목을 만든 계정에서 **`scope` 없는 guard(이전 설정)**로 `reconcile()`하는 것이고, 계정이 없어졌으면 `discard(key, { force: true, reason, allowOtherScope: true })`예요. 반대로 `scope` 있는 항목은 `scope` 없는 guard에게도 `foreign`이라, 한 번 `scope`를 주기 시작하면 계속 줘야 해요. **0.1.0 코드:** `scope` 있는 guard도 옛 항목을 예전처럼 정리해서, 다른 계정 B의 guard가 열면 B 저장소에 쓰고 원래 일지를 지웠어요. 시작 상태가 다르면 `conflict` 뒤 B의 `resolve('store')`가 A의 후보를 B 저장소에 넣었어요(Astra 4fbb9c4 반례 2, Fable 재현 `sk:"A"`). 0.1.0은 공개된 적이 없어 지킬 호환 사용자가 없어요.
 - **남은 틈:** ① `scope`를 안 주면 rc3과 같아요(A11 그대로): 한 일지 저장소를 여러 계정이 볼 수 있으면 꼭 줘야 해요(README 전제). ② `scope` 값이 계정을 제대로 가르는지는 앱 몫이에요(같은 값을 두 계정에 주면 보호 없음). 반대 방향도 전제예요: **`scope`가 다르면 비공개 상태 저장소도 달라야 해요.** 한 저장소를 두 `scope`(같은 계정의 `scope` 값을 바꿈, Fable F4 탐침 P2)나 `scope` 있는 guard와 없는 guard(`scope`를 주다가 뺌, P1)가 쓰면 서로 막지 못해 한 상태에 열린 호출이 둘이 되고, 두 후보가 같으면 둘째 정리가 `stored`로 조용히 지나가요(다르면 `conflict`). 코드로 막지 않기로 했어요(rc5 결정): 일지는 두 `scope`가 같은 저장소를 쓰는지(잘못 씀) 다른 저장소를 쓰는지(두 계정, 바른 쓰임) 가를 수 없어서, 막으면 두 계정 쓰임(이 불변 조건의 목적)을 깨요. `scope`를 뺄 때만 막는 검사(`scope` 없는 호출마다 일지 전체를 훑음)는 기본 경로 모든 호출에 `list()`와 그 실패 경로를 더하는 데 비해 잘못 쓴 경우 하나만 막아서 넣지 않았어요. 대신 README 전제 넷째·한계 14에 "`scope`를 바꾸거나 빼기 전에 옛 설정으로 `reconcile()`해서 일지를 비움"을 적었어요. ③ 키는 `\0`으로 이어 붙여요: `scope`나 계약 주소, 비공개 상태 id에 `\0`이 들어 있으면 이론상 다른 쌍과 키가 겹칠 수 있어요(I6의 `create`가 막으니 덮어쓰지는 않고 `PendingCallError`). ④ 실제 Lace 계정 전환에서 DApp이 일지·저장소를 어떻게 여는지는 시험하지 않았어요(가짜 SDK·실제 Chromium 가짜 인덱서까지). 한 저장소 객체가 "지금 계정"을 따라가는 연결이면 `scope`만으로는 못 막아요(Astra 4fbb9c4 반례 1). 그 경우는 I28(`scopeNow`)이 맡고, Lace에서 무엇이 맞는 탐침인지는 I28 남은 틈 ③과 같아요(MASTER-PLAN D6에서 확인).
 
-### I28. `scope` 있는 guard는 "지금 계정"이 `scope`와 같을 때만 비공개 상태 저장소를 읽고 써요 (새로, 0.1.1 구현 예정, Astra 4fbb9c4 반례 1)
+### I28. `scope` 있는 guard는 "지금 계정"이 `scope`와 같을 때만 비공개 상태 저장소를 읽고 써요 (새로, 0.1.1-rc1, Astra 4fbb9c4 반례 1; I28-1b는 FABLE-81654d1)
 
 - **옵션:** `GuardOptions.scopeNow?: () => string | Promise<string>`. "지금 저장소가 가리키는 계정"을 돌려줘요. `scope` 없이 주면 생성 때 오류예요.
 - **형식:** `now := scopeNow()`, `s = GuardOptions.scope`.
   1. `callTx`: `now ≠ s`면 자리 잡기 전에 거부해요(일지 변화 0, 전송 0).
+  1b. **(I28-1b)** 감싼 `submitTx` 안, `held()` 확인 바로 뒤에서 한 번 더 봐요. `now ≠ s`면 제출하지 않고 `NotSentError`를 던져요. 아직 제출 전이라 항목은 지워지고 `wasNotSent(e)`가 참이에요. `scopeNow`가 던져도 같아요(제출 0). 증명은 수십 초라 계정 전환이 끼기 가장 쉬운 구간이에요.
   2. `settle`·`resolve`: `ps.get` 직전과 `ps.set` 직전에 `now ≠ s`면 읽기·쓰기 없이 `{outcome: foreign, action: none}`(항목 보존)이에요. `resolve`는 오류로 거부해요.
   3. `ps.set`과 I5 다시 읽기 **뒤에** 한 번 더 확인해요: `now ≠ s`면 `InvariantError('I28')`이고 `journal.remove`를 하지 않아요. 즉 **쓰는 도중 계정이 바뀌어도 원래 계정의 후보는 일지에 남아요.**
   4. `scopeNow`가 던지면 `offline`(보존)이에요.
-- **전제(`scopeNow`를 안 준 경우):** providers(지갑·비공개 상태 저장소)는 guard를 만든 계정에 고정돼 있어야 해요. 계정이 바뀌면 providers와 guard를 새로 만들어요. 한 저장소 객체가 "지금 계정"을 따라가게 만들면 `scope`만으로는 못 막아요.
+- **전제(`scopeNow`를 안 준 경우):** providers(지갑·**제출자**(`midnightProvider`)·비공개 상태 저장소)는 guard를 만든 계정에 고정돼 있어야 해요. 계정이 바뀌면 providers와 guard를 새로 만들어요. 한 저장소 객체가 "지금 계정"을 따라가게 만들면 `scope`만으로는 못 막아요. 저장소만 고정하고 제출자가 지금 계정을 따라가면, 증명 중 전환 때 A의 호출이 B의 제출자로 나가요(결과는 `stored`, A에 한 번 저장, B가 수수료를 냄; FABLE-81654d1 재현, unit "I28-1b (바)"의 `scopeNow` 없는 쪽).
 - **왜:** A가 제출한 직후 B로 바꾸면, `ps()`가 부를 때마다 "지금 저장소"(B)를 줘서 읽기·쓰기·다시 읽기가 전부 B를 봐요. `scope` 비교는 guard와 항목 사이라 A의 guard·A의 항목이면 통과해요. 두 계정의 시작 상태가 같으면 B에 저장하고 A의 일지를 지워요(결과 `stored`인데 A=0, B=1, 일지 0). 우리 시험 페이지(`test/browser/page.ts:12-16`)와 모델(`invariants.prop.ts:489`)이 바로 이 따라가는 모양이었어요.
-- **남은 틈:** ① 2와 `ps.set` 사이는 원자적이지 않아요. 그 틈에 바뀌면 다른 계정 저장소에 값이 들어갈 수 있고, 3이 그것을 알리고 일지를 지켜요(원래 계정의 손실 0, 다른 계정 오염은 사람이 고침). ② `scopeNow`가 실제 저장소 계정을 맞게 말하는지는 앱 몫이에요. ③ Lace 연결에서 무엇이 맞는 탐침인지는 확인하지 않았어요.
-- **런타임 검사(0.1.1에서 구현 예정):** `src/core/invariants.ts`에 `checkStoreScope(scope, now, where)`.
-- **검사(0.1.1에서 구현 예정):** `settle.unit.ts` (가) 따라가는 저장소 + `scopeNow` 없음 → 지금 동작 재현으로 남김, (나) `scopeNow` + 기다리는 중 전환 → `CallNotStoredError(foreign)`, A=0·B=0, 항목 남음 → A로 돌아와 `reconcile` → A=1, 다시 `reconcile` 빈 결과, (다) `set` 안에서 계정이 바뀜 → `InvariantError('I28')`, 항목 남음, (라) `now ≠ s`인 `callTx` → 거부, 전송 0, 일지 0, (마) `scopeNow`가 던짐 → `offline`. 모델은 `account` 단계를 호출 도중에도 넣음. 변이 X23(`set` 직전 확인 뺌)·X24(`set` 뒤 확인 뺌). Chromium 11·12번(MASTER-PLAN A13).
+- **남은 틈:** ① 2와 `ps.set` 사이는 원자적이지 않아요. 그 틈에 바뀌면 다른 계정 저장소에 값이 들어갈 수 있고, 3이 그것을 알리고 일지를 지켜요(원래 계정의 손실 0, 다른 계정 오염은 사람이 고침). ② `scopeNow`가 실제 저장소 계정을 맞게 말하는지는 앱 몫이에요. ③ Lace 연결에서 무엇이 맞는 탐침인지는 확인하지 않았어요. ④ **(I28-1b 남은 창)** 제출 직전 확인과 지갑이 실제로 서명·제출하는 사이는 지갑 몫이에요. 그 사이에 바뀌면 A의 호출이 B의 제출자로 나갈 수 있어요. 모델은 이 창을 "I28-1b gap"으로 따로 세고 위반으로 보지 않아요. Lace가 승인 창에서 어느 계정으로 서명하는지는 확인하지 않았어요(MASTER-PLAN D6).
+- **런타임 검사:** `checkStoreScope(scope, now, where)`(`src/core/invariants.ts:103`): `set`과 I5 다시 읽기 뒤(`src/guard.ts:259`). 읽기·쓰기 전 확인과 제출 직전 확인은 `scopeHere()`예요. 이쪽은 `InvariantError`가 아니라 `foreign`·`offline`·`NotSentError`로 끝나요.
+- **검사:** unit `settle.unit.ts` "I28 (가) repro without scopeNow …"(지금 동작 재현으로 남김: `stored`인데 A=0, B=1), "I28 (나) scopeNow + switch while waiting …", "I28 (다) account switches inside set …", "I28 (라) callTx with another account current …", "I28 (마) scopeNow throws while settling …", "I28-1b (바) switch while proving, submitter following the wallet …", "I28 switch between the read and the write …", "I28 scopeNow without scope …". model: 호출 도중 계정 전환(`observe`·`psget`·`set` 앞뒤·`remove` 앞·`scopeNow` 안·증명 중 `prove`·`submitting` 기록 뒤), 따라가는 저장소 + `scopeNow`와 계정에 묶인 저장소를 섞음. 변이 X23(`set` 직전 확인 뺌)·X24(`set` 뒤 확인 뺌)·X35(제출 직전 확인 뺌). Chromium 11·12·14번은 MASTER-PLAN A13이고 아직 안 돌렸어요.
 
-### I29. 소유자 미상(`scope` 없는) 항목은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요 (새로, 0.1.1 구현 예정, Astra 4fbb9c4 반례 2)
+### I29. 소유자 미상(`scope` 없는) 항목은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요 (새로, 0.1.1-rc1, Astra 4fbb9c4 반례 2)
 
 - **형식:** `otherScope(e, s) := e.scope ≠ s`(⊥ 포함). 따라서 `s ≠ ⊥ ∧ e.scope = ⊥ ⇒ d = {foreign, none}`이고, 체인에 묻지도 이 계정 저장소를 읽지도 않아요. `resolve`는 읽기·쓰기 전에 거부해요. `discard`는 `{ force: true, reason, allowOtherScope: true }`일 때만 그 뒤 규칙(I21)으로 가요. 읽을 수 없는 옛 자리의 `discard(key)`는 지금처럼 허용해요(소유를 알 수 없고 후보도 못 읽음). 같은 쌍의 새 `scope` 호출은 지금처럼 막아요(I6).
 - **빠져나갈 길(I21):** 원래 계정에서 **`scope` 없는 guard(이전 설정)**로 `reconcile()`해요. 그 guard는 지금 판정 그대로 정리해요. 계정이 없어졌으면 `discard(key, { force: true, reason, allowOtherScope: true })`.
 - **I27 고침:** "호환(옛 항목)" 문단을 지우고 이 조건을 가리켜요. I27 형식의 `otherScope` 정의도 위로 바꿨어요. 구현은 `decide.ts:50` 한 줄이고, `guard.ts:270`의 안내 문구("run reconcile()")와 `foreignScope` 문구를 "scope 없이 적힌 항목: 그 항목을 만든 계정에서 scope 없는 guard로 정리"로 바꿔요.
 - **일부러 안 넣는 것:** 체인만으로 증명되는 버림(제출 전·주인 없음, TTL + 여유 뒤 빈 답)을 `scope` guard에게 허용하는 완화예요. 안전하긴 하지만 규칙이 둘로 갈려요. Astra 기준 문장("자동 저장·삭제하지 않고")대로 전부 보존해요.
-- **검사(0.1.1에서 구현 예정):** `settle.unit.ts:299-308` "upgrade" 기대값 뒤집기(`scope` guard `reconcile` → `foreign`, `resolve` 3종·`discard` 거부, 같은 저장소의 `scope` 없는 guard `reconcile` → `stored` 한 번), 다른 계정 B의 `scope` guard가 무표식 항목을 여는 경우(시작 상태 같음·다름, B 저장소 변화 0, 다름이면 `resolve('store')` 거부). prop을 둘로 나눔. 모델의 올림 고정 시나리오 2개 기대값 변경 + "올림 → 계정 전환 → `reconcile`" 1개 추가. 변이 X22(`otherScope`를 옛 정의로). Chromium 10번.
+- **검사:** unit `settle.unit.ts` "I29 upgrade: an unscoped entry is foreign to the scoped guard …", "I29 B's scoped guard on A's unscoped entry (same initial state) …", "(different initial state) …", "I27 upgrade fail closed …" 2줄; prop `I27/I29 e.scope != o.scope (none included) => foreign, no action`, `I27/I29 both without scope => …`; model 올림 고정 시나리오 3개(옛 무표식 항목 → `scope` guard); 변이 X22. Chromium 10번은 MASTER-PLAN A13이고 아직 안 돌렸어요.
 
-### I30. 정리 단계의 실패는 끝난 결과를 바꾸지 못해요 (새로, 0.1.1 구현 예정, Astra 8229cb2 경로 1)
+### I30. 정리 단계의 실패는 끝난 결과를 바꾸지 못해요 (새로, 0.1.1-rc1, Astra 8229cb2 경로 1)
 
 - **형식:** `withLock(k, fn)`에서 `fn`이 값 `v`로 끝나면 `withLock`도 `v`, 오류 `x`로 끝나면 `x`예요. `release`의 성패와 무관해요. `release`가 던지면 `emit({ kind: 'warning', key, code: 'hold-release-failed', detail })`. `callTx`의 반환값과 `CallNotStoredError`에는 `cleanup: string[]`로 같은 문장이 붙어요(사건 처리기가 없어도 사라지지 않게).
-- **파일 일지:** 해제에 실패한 자기 잠금이 같은 프로세스를 `holdStaleMs` 동안 막지 않아요. `FileJournalStore`가 "이 프로세스가 놓으려던 토큰" 집합을 두고, `stale()`은 그 내용을 버려진 것으로 봐요(J 갈래, MASTER-PLAN A10).
-- **왜:** `guard.ts:151`의 `finally { await release?.(); }`가 던지면 `fn`의 반환값도, 던진 오류도 사라져요. 사건은 `stored`인데 호출자는 맨 `Error`를 받아요. `CallNotStoredError(pending)`도 같이 덮여서, 노드에 넘긴 호출이 맨 오류로 나와요. README의 "그 밖의 오류는 다시 해도 된다"와 만나면 이중 제출로 이어져요. 파일 일지에서는 `.hold`가 남아 그 키가 30분 동안 `PendingCallError`예요.
-- **검사:** 런타임 없음(구조로 지킴). 0.1.1에서 구현 예정: `calltx.unit.ts` 해제 실패 + 성공(값 반환, `cleanup` 1건, `warning` 1건, 상태 1, 일지 0, 제출 1), 해제 실패 + `pending`(`CallNotStoredError(pending)` 그대로, `wasNotSent = false`), 모델의 `release` 던짐 단계, 변이 X25.
+- **파일 일지:** 해제에 실패한 자기 잠금이 같은 프로세스를 `holdStaleMs` 동안 막지 않아요. `FileJournalStore`가 "이 프로세스가 놓으려던 토큰" 집합을 두고, `stale()`은 그 내용을 버려진 것으로 봐요(J 갈래, MASTER-PLAN A10). 그래서 해제에 실패한 토큰은 같은 프로세스가 곧바로 다시 잡아요(같은 폴더의 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요.
+- **왜:** `guard.ts:151`의 `finally { await release?.(); }`가 던지면 `fn`의 반환값도, 던진 오류도 사라져요. 사건은 `stored`인데 호출자는 맨 `Error`를 받아요. `CallNotStoredError(pending)`도 같이 덮여서, 노드에 넘긴 호출이 맨 오류로 나와요. 0.1.0 README의 "그 밖의 오류는 다시 해도 된다"(0.1.1에서 지움)와 만나면 이중 제출로 이어져요. 파일 일지에서는 `.hold`가 남아 그 키가 30분 동안 `PendingCallError`예요.
+- **검사:** 런타임 없음(구조로 지킴). unit `calltx.unit.ts` "I30 release fails after a stored call …", "I30 release fails while pending …"; `journal.unit.ts` "I30 file journal: a hold whose release failed …", "I30 operation lock: a failed unlock …"; `journal-xproc.unit.ts` "I30 across processes …"; model `release` 던짐 단계; 변이 X25, X30f·X30g·X30h(해제 실패한 토큰을 버려진 것으로 보지 않음).
 
-### I31. `stored`는 체인 착지와 기기 저장만 말하고, 일지 정리는 따로 말해요 (새로, 0.1.1 구현 예정, Astra 8229cb2 경로 2·3)
+### I31. `stored`는 체인 착지와 기기 저장만 말하고, 일지 정리는 따로 말해요 (새로, 0.1.1-rc1, Astra 8229cb2 경로 2·3)
 
 - **형식:** 결과와 `settled` 사건에 `journal: 'removed' | 'kept' | 'unknown'`.
   1. `d.action = save ∧ S.set 완료 ∧ h(S(k)) = e.nextHash`이면 `journal.remove`의 성패와 상관없이 `outcome = stored`예요. `callTx`는 값을 돌려줘요(`CallNotStoredError`가 아님, MASTER-PLAN 결정 D-1).
-  2. `remove`가 던지면 한 번 다시 읽어요: `J(k).id = e.id` → `kept`, `J(k) = ⊥` → `unknown`(지워졌지만 지속을 확인 못 함), 읽기도 실패 → `unknown`. 추측으로 `kept`라고 쓰지 않아요. `dropped`도 같아요.
+  2. `remove`가 던지면 한 번 다시 읽어요: `J(k).id = e.id` → `kept`, `J(k) = ⊥` → `unknown`(지워졌지만 지속을 확인 못 함), 읽기도 실패 → `unknown`. 추측으로 `kept`라고 쓰지 않아요. 저장소 오류가 `removed: true`를 실으면(파일 일지: 지웠지만 폴더 동기화 실패) 다시 읽지 않고 바로 `unknown`이에요. `dropped`도 같아요.
   3. 오류·`detail`의 "the journal entry is kept"는 `kept`가 확인됐거나 삭제를 시도하지 않은 경로에서만 써요(`set`·I5 확인이 던진 경우는 지금처럼 `offline`, 항목 보존이 참).
   4. `kept`·`unknown` 뒤의 `reconcile()`은 저장소 쓰기 0, 제출 0으로 일지만 비워요.
 - **고치는 조건:** I5(순서는 그대로), I19(`kept`는 확인한 사실), I22("`stored` 사건은 저장이 끝난 뒤, 삭제 여부는 `journal` 칸").
-- **런타임 검사(0.1.1에서 구현 예정):** `checkCleanupClaim(said, reread)`: `kept`라고 말하려면 방금 읽은 항목의 id가 같아야 해요.
-- **검사(0.1.1에서 구현 예정):** `calltx.unit.ts` 삭제 직전 실패(값 반환, `journal: 'kept'`, 다음 `callTx`는 `PendingCallError`, `reconcile` → `stored`, `set` 횟수 그대로), 삭제 직후 실패(`journal: 'unknown'`, 문장에 "kept" 없음, `reconcile` → `[]`), `dropped`에서 삭제 실패. 모델의 "`kept`라 했으면 일지에 그 id 있음". 변이 X26.
+- **런타임 검사:** `checkCleanupClaim(said, reread, id)`(`src/core/invariants.ts:108`, 부르는 곳 `src/guard.ts:312, 331`): `kept`라고 말하려면 방금 읽은 항목의 id가 같아야 해요.
+- **검사:** unit `calltx.unit.ts` "I31 remove fails before deleting, after the save …", "I31 remove fails after deleting …", "I31 remove throws with removed: true …", "I31 dropped and the remove fails …"; `journal.unit.ts` "remove then directory fsync EIO: throws with removed: true …"; model "`kept`라 했으면 일지에 그 id 있음"과 `remove:flagged` 단계; 변이 X26, X30i(`removed` 표시 없이 던짐).
 
-### I32. 사람의 결정은 그 사람이 본 항목과 저장값에만 적용돼요 (새로, 0.1.1 구현 예정, Astra 8229cb2 경로 4)
+### I32. 사람의 결정은 그 사람이 본 항목과 저장값에, 지금도 사람이 정할 일일 때만 적용돼요 (새로, 0.1.1-rc1, Astra 8229cb2 경로 4; FABLE-81654d1로 조임)
 
-- **API:** `resolve(key, action, seen: { id: string; storedHash?: string })`, `discard(key, { id?, … })`. `reconcile()` 결과와 `CallNotStoredError`에 `conflict`·`undecidable`이면 `storedHash`(판정 때 읽은 저장값의 해시, 범위 밖이면 `out-of-range:<path>`)를 실어요. `undecidable`(FailFallible)도 저장값을 읽어 싣되 `decide`의 입력은 안 바꿔요.
-- **형식:** 잠금 안에서 `J(k).id ≠ seen.id` 또는 (`action ≠ drop`일 때) `h(S(k)) ≠ seen.storedHash`이면 `StaleDecisionError`예요. 저장 0, 삭제 0, 사건 0. `seen.id`가 없으면 거부, `store`·`{ set }`은 `storedHash`도 없으면 거부해요. `discard`는 읽을 수 있는 항목이면 `id`가 있어야 하고 같아야 해요. `id` 없는 `discard(key)`는 읽을 수 없는 항목만 지워요(읽히면 "다시 `reconcile()`하고 정하세요"로 거부).
+- **API:** `resolve(key, action, seen)`에서 `seen = { id, storedHash }`는 **세 행동 모두 둘 다 필수**예요(`drop`도). 타입은 `Seen { id: string; storedHash?: string }`이지만 비면 실행 때 거부해요. `discard(key, { id, … })`: 읽을 수 있는 항목이면 `id`가 필수예요(`discard`에는 `storedHash`가 없어요). `reconcile()` 결과와 `CallNotStoredError`에 `conflict`·`undecidable`이면 `storedHash`(판정 때 읽은 저장값의 해시, 범위 밖이면 `out-of-range:<path>`)를 실어요. `undecidable`(FailFallible)도 저장값을 읽어 싣되 `decide`의 입력은 안 바꿔요. `StaleDecisionError`는 `seen`과 `current: { id?, storedHash? }`(지금 값)를 실어요.
+- **형식:** `seen.id`나 `seen.storedHash`가 비면 잠금 전에 거부해요. 잠금 안에서는 차례로 봐요. ① `J(k)`가 없거나 `J(k).id ≠ seen.id`면 `StaleDecisionError`. ② 체인이 착지(`SucceedEntirely`·`FailFallible`)를 보이지 않으면 거부(I11). ③ **(가) 세 행동 모두**(`drop` 포함) `h(S(k)) ≠ seen.storedHash`면 `StaleDecisionError`. `drop`은 "지금 저장된 값을 둔다"는 결정이라, 그 값이 바뀌면 낡은 결정이에요. ④ **(나)** `settle`과 같은 관측(체인 답, 지금 저장값 해시)으로 `decide()`를 다시 돌려 `conflict`·`undecidable`일 때만 진행해요. 그 밖이면(자동 저장 가능, 이미 저장됨) 쓰기·삭제 없이 `StaleDecisionError`("reconcile() settles it by itself")예요. `seen`을 지금 값으로 꾸며 넣어도 못 지나가요. 어느 거부든 저장 0, 삭제 0, 사건 0이에요. 식으로: `resolve(k, a, seen)` 성공 ⇒ `J(k).id = seen.id ∧ h(S(k)) = seen.storedHash ∧ decide(e, o_now).outcome ∈ {conflict, undecidable}`. `discard`는 읽을 수 있는 항목이면 `id`가 있어야 하고 같아야 해요. `id` 없는 `discard(key)`는 읽을 수 없는 항목만 지워요(읽히면 거부). `id`를 줬는데 지금 그 항목을 못 읽어도 거부해요(보여 준 것은 읽히는 항목이었어요).
 - **왜 필수 인자인가:** 선택 인자로 두면 기본값이 뚫린 채 남아요(MASTER-PLAN 결정 D-2).
-- **왜:** `resolveLocked`는 잠금 안에서 "지금 항목"을 읽을 뿐 화면이 본 id를 받지 않아요. 오래된 확인창의 `store`가 후속 거래의 저장값(9)을 옛 후보(6)로 덮고 새 일지를 지웠어요(Sol 재현). 같은 id라도 확인창이 뜬 뒤 저장값이 바뀌면 덮어요(Fable 재현 C, 9 → 1).
-- **런타임 검사(0.1.1에서 구현 예정):** `checkSeen(e, storedHash, seen, action)`.
+- **왜:** `resolveLocked`는 잠금 안에서 "지금 항목"을 읽을 뿐 화면이 본 id를 받지 않아요. 오래된 확인창의 `store`가 후속 거래의 저장값(9)을 옛 후보(6)로 덮고 새 일지를 지웠어요(Sol 재현). 같은 id라도 확인창이 뜬 뒤 저장값이 바뀌면 덮어요(Fable 재현 C, 9 → 1). **조임의 이유(FABLE-81654d1):** 처음 문장은 "`drop`은 id만 맞으면 통과"였고, 그게 틀렸어요. 저장값 99 위에서 `conflict`가 뜬 채 확인창이 열려 있는 사이 저장값이 호출 전 값(3)으로 돌아가면(백업 복원, 앱의 `repair`) `reconcile()`은 스스로 4를 저장할 수 있어요. 그런데 옛 확인창의 `drop`이 id만 보고 통과해 후보를 지웠어요(체인 4, 기기 3, 일지 빔). 뿌리는 `resolve`가 체인의 착지 여부만 보고 지금 판정이 사람 몫인지 안 본 것이라 (가)(나) 두 겹으로 막았어요. 지금은 거부되고 다음 `reconcile()`이 4를 한 번 저장해요.
+- **런타임 검사:** `checkSeen(e, storedHash, seen, action, status?)`(`src/core/invariants.ts:119`). `resolve`는 체인 상태까지 넘겨요(`src/guard.ts:634`), `discard`는 id만 봐요(`:702, 719`, `action = 'discard'`). `decide()`를 다시 부르지 않고 (나)를 따로 적어요: 체인이 `SucceedEntirely`이고 번호·TTL이 멀쩡하고 저장값이 `prevHash`나 `nextHash`면 `reconcile()`이 정할 호출이라 `InvariantError('I32')`예요.
 - **남은 틈:** 확인과 `ps.set` 사이는 잠금으로만 지켜요(I18, I34와 같은 한계).
-- **검사(0.1.1에서 구현 예정):** `settle.unit.ts` 옛 확인창(다른 id) → `StaleDecisionError`, 저장값 9 그대로, 새 일지 남음, 사건 0; 같은 id·저장값 바뀜 → 거부; `drop`은 id만 맞으면 통과; `seen` 없음 → 거부; `discard`의 옛 id → 거부. 변이 X27·X28. Chromium 13번.
+- **검사:** unit `settle.unit.ts` "I32 Sol: …"(옛 확인창, 다른 id), "I32 repro C: …"(같은 id·저장값 바뀜), "I32 (가) 'drop' with the right id but a stored state changed …", "I32 (가) stale 'drop' (FABLE-81654d1 repro) …", "I32 (나) a made-up seen on a call reconcile() settles by itself …", "I32 resolve without seen, without seen.id, or store / set without seen.storedHash …", "I32 discard: …", "I32 callTx conflict: CallNotStoredError carries storedHash …"; model: 앞선 결과가 보여 준 `seen`으로 `resolve`·`discard`(`drop` 포함), 저장값 되돌리기(`restore`) 단계, "`reconcile()`이 저장할 착지한 후보를 사람의 결정이 버리지 않음" 검사; 변이 X27·X28, X33(`drop`의 `storedHash` 확인 뺌), X34(재판정 뺌). Chromium 13번은 MASTER-PLAN A13이고 아직 안 돌렸어요. 처음 계획의 "`drop`은 id만 맞으면 통과" 시험은 문장이 틀려서 지웠어요.
 
-### I33. 읽지 못한 것은 "없음"이 아니에요 (새로, 0.1.1 구현 예정, Astra 8229cb2 경로 5 + 가정 4-1)
+### I33. 읽지 못한 것은 "없음"이 아니에요 (새로, 0.1.1-rc1, Astra 8229cb2 경로 5 + 가정 4-1)
 
 - **(가) guard:** `reconcile`의 잠금 안 재조회가 던지면 그 항목의 결과는 `offline`(`JournalUnreadableError`면 `unreadable`)이고, 항목은 보존하고, 다른 항목은 계속해요. "없음"·"다른 id"일 때만 건너뛰어요. guard 안에서 일지 읽기 오류를 `null`로 바꾸는 곳은 0곳이에요(`:250`의 안내 문구용 읽기만 예외로 주석).
 - **(나) 저장소 계약(I9 조임):** `put(e)`·`remove(k, id)`는 지금 항목을 읽어 id를 확인하지 못하면(복호화 실패, 입출력 오류, IndexedDB에서 항목은 있는데 `#id` 없음) 아무것도 바꾸지 않고 던져요. "파일 없음"만 없음이에요. id 없는 `remove(k)`만 확인 없이 지워요.
+  - 저장소별: **파일 일지**는 빈 파일을 다른 프로세스의 `create` 진행 중으로 보고 남의 것으로 다뤄요(`put`은 `JournalOwnershipError`, `remove(k, id)`는 그대로 둠, `get`은 없음). 1분 넘은 빈 파일만 잔해로 보고 `create()`가 치워요. **IndexedDB**는 `get`·`list`가 상자의 `#id` 기록을 항목의 id와 맞대요. `#id`가 없으면 읽을 수 없음이고 `put`·`remove(k, id)`는 바꾸지 않고 던져요. 다른 호출의 `#id`면 읽을 수 없음이고, 주인 확인은 `#id`를 따라가요(`put`은 `JournalOwnershipError`, `remove(k, id)`는 그대로). **메모리 저장소**도 같은 계약이에요.
 - **(다) 문서 규칙:** `reconcile()`의 `[]`는 "이 일지 저장소에 지금 열린 항목이 없다"일 뿐, 방금 한 작업의 성공·실패 증거가 아니에요.
-- **검사(0.1.1에서 구현 예정):** `settle.unit.ts` 목록 뒤 재조회 `EIO` → 그 항목 `offline` 1건 + 사건 1건, 다른 키는 `stored`, 다음 `reconcile`에서 한 번만 저장. 새 `test/journal-contract.unit.ts`(세 저장소 × 지금 항목 없음·같은 id·다른 id·복호화 불가·읽기 `EIO`). 모델의 "목록에 있던 항목을 결과에서 빼면 일지에서 없어졌거나 id가 바뀜". 변이 X29·X30.
+- **검사:** unit `settle.unit.ts` "I33 a failed read again under the lock: …"; `journal-contract.unit.ts` "journal contract: 72 cases over 3 stores …"(파일·메모리·IndexedDB × 없음·같은 id·다른 id·확인 불가·읽기 `EIO`, 저장소별 상태: 파일 `empty`, IndexedDB `undecryptable`·`mismatch`); `journal-xproc.unit.ts` "empty journal file: …"; `idb.unit.ts` "#id: written with every entry …"; model `corrupt`·`eio` 단계와 "목록에 있던 항목을 결과에서 빼면 일지에서 없어졌거나 id가 바뀜"; 변이 X29, X30a–X30e.
 
-### I34. 잠금을 잃은 쪽은 더 쓰지 않아요 (새로, 0.1.1 구현 예정, Astra 8229cb2 가정 4-3)
+### I34. 잠금을 잃은 쪽은 더 쓰지 않아요 (새로, 0.1.1-rc1, Astra 8229cb2 가정 4-3)
 
 - **형식:** `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 봐요. 거짓이면 쓰기·삭제 없이 `busy`(`reconcile`), `CallNotStoredError('busy')`(`callTx`), 오류(`resolve`·`discard`)예요.
 - **`set` 둘레의 최종 순서(I28·I31과 합침):** `held()`(I34) → `scopeNow`(I28-2) → `set` → I5 다시 읽기 → `scopeNow`(I28-3) → `held()` → `remove`를 `try`로(I31).
 - **지원 범위(남은 틈):** 확인과 `set` 사이는 원자적이지 않아요. "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. README 한계에 지원 범위로 적어요(MASTER-PLAN A12). I18 남은 틈 ⑤를 이 문장으로 바꿨어요.
-- **검사(0.1.1에서 구현 예정):** `settle.unit.ts` `lost()`가 판정 뒤 참이 되는 `hold` → `set` 0, 삭제 0, `busy`. 변이 X31.
+- **검사:** unit `settle.unit.ts` "I34 lock lost after the decision …", "I34 lock lost during the write …", "I34 resolve (store / set / drop) and discard with the lock lost …", "I34 callTx: lock lost after landing …"; `journal.unit.ts` "hold taken over: lost() true …", "callTx under a hold taken over while building …"; model 프로세스 간 잠금을 작업 도중 빼앗김(`lose:*`); 변이 X31. 실제 두 프로세스를 멈췄다 깨우는 시험은 MASTER-PLAN A15이고 아직 안 돌렸어요.
 
-### I35. "보내지 않았다"는 제출 전임이 확인된 오류에만 붙어요 (새로, 0.1.1 구현 예정, 예제 분기)
+### I35. "보내지 않았다"는 제출 전임이 확인된 오류에만 붙어요 (새로, 0.1.1-rc1, 예제 분기)
 
 - **API:** `wasNotSent(err): boolean`(두 진입점에서 내보냄). guard가 표식한 오류 객체에만 참이에요.
-- **형식:** `wasNotSent(x) ⇒ 이 호출에서 노드의 submitTx가 불린 적 없음 ∨ (fastDrop ∧ 노드 거절)`. 대우: 노드가 바이트를 받은 호출이 던지는 것은 `CallNotStoredError`·`InvariantError`뿐이고 둘 다 `wasNotSent = false`예요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·제출 전 실패는 참이에요. 원시값을 던진 경우는 거짓(모름으로 취급)이에요.
+- **형식:** `wasNotSent(x) ⇒ 이 호출에서 노드의 submitTx가 불린 적 없음 ∨ (fastDrop ∧ 노드 거절)`. 대우: 노드가 바이트를 받은 호출이 던지는 것은 `CallNotStoredError`·`InvariantError`뿐이고 둘 다 `wasNotSent = false`예요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·`JournalUnreadableError`·`JournalOwnershipError`·제출 전 실패는 참이에요. 넘기기 전에 난 남의 오류(인덱서 못 닿음, 증명, 지갑, 일지 쓰기)는 같은 문장의 `NotSentError`로 바뀌고 원래 오류는 `cause`에 있어요. 원시값을 던진 경우는 거짓(모름으로 취급)이에요.
 - **앱 규칙:** 새 요청을 제안해도 되는 것은 `wasNotSent(e)`와 확정 `dropped`뿐이에요. 나머지는 `reconcile()`만 다시 해요.
-- **검사(0.1.1에서 구현 예정):** `calltx.unit.ts` 던지는 경로 전부의 `wasNotSent` 표(제출 전 6종 참, 제출 뒤 전부 거짓). 모델의 "노드가 바이트를 받은 호출의 오류는 `wasNotSent = false`"와 새 속성 P-의도(누적형 계약에서 README 규칙대로만 다시 요청하는 모의 사용자가 N번 의도했으면 끝에 체인 효과 = 기기 합계 = N, 일지 0). 변이 X32.
+- **검사:** unit `calltx.unit.ts` "I35 wasNotSent table, before the hand-over: 12 kinds -> true …", "I35 node refusal under fastDrop …", "I35 wasNotSent table, after the hand-over: 9 kinds …", "I35 a thrown primitive stays as thrown …"; model "노드가 바이트를 받은 호출의 오류는 `wasNotSent = false`"; 속성 "P-intent: 1000 users of an accumulating contract …"(N번 의도 → 체인 N = 기기 합계 N, 일지 0); 변이 X32.
+
+### I36. 형식이 바뀐 상태 위에 옛 후보를 쓰지 않아요 (새 전제, 0.1.1-rc1, 코어 옵션 없음, FABLE-81654d1)
+
+- **앱 전제 셋:** ① 비공개 상태 안에 형식 번호 칸을 둬요. 그러면 이전은 언제나 저장값의 해시를 바꿔요. ② 앱을 올린 뒤 시작 순서는 `reconcile()` → `pending()`이 빈 것을 확인 → 이전이에요. 안 비었으면 이전을 미뤄요. ③ 올릴 때 일지 저장소 이름·비밀번호·`privateStateId`를 바꿔 옛 일지를 숨기지 않아요.
+- **call-guard가 보장하는 것:** ①이 지켜지면 순서를 틀려 먼저 이전했더라도 옛 후보는 `h(S) ∉ {prevHash, nextHash}`라 `conflict`예요(쓰기 0, 삭제 0, I2). 사람이 `resolve(key, 'drop', seen)`으로 풀어요. ②가 지켜지면 옛 후보는 옛 꼴 저장소에 한 번 들어가고 그 뒤 이전돼요.
+- **guard 안에 넣지 않는 것:** `stateVersion` 같은 옵션. guard는 상태의 뜻을 몰라요(FABLE-8229cb2 6절 판단 그대로). 실행 중 확인은 앱의 시작 함수가 `pending()`과 형식 번호를 봐요(README "앱을 올릴 때").
+- **남은 틈:** ①을 안 지키고(형식 번호 없음) ②도 틀리고 이전 뒤 바이트가 같은 값이면, 옛 단위의 후보가 저장돼요. README 한계에 적었어요.
+- **검사:** unit `settle.unit.ts` "I36 migrated before the old entry settled: …"(형식 번호 없음·같은 바이트 → 옛 단위 후보가 저장됨, 틈 재현; 형식 번호 있음 → `conflict`, 쓰기 0, 삭제 0, `resolve(drop, seen)` → 일지 0, 이전한 상태 유지), "4-2 migration while an entry is open …". 옛 판 항목 둘 × 새 판 셋의 올림 시험표(`test/upgrade.unit.ts`)는 MASTER-PLAN A16이고 아직 없어요.
 
 ---
 
-## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1에 I28–I35 더함, 구현 예정)
+## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함)
 
-**0.1.0 코드 기준으로는 I28–I35와 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)을 아직 어기고 있어요.** 그 줄의 시험은 "0.1.1에서 구현 예정"이고, S·J 갈래가 들어온 뒤 실제 시험 이름으로 바꿔요. 그 밖의 조건은 어긴 채 둔 것이 없어요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요.
+**0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
 
 | ID | 검사 종류 | 시험 이름 (또는 실행 중 검사) | 남은 틈 / 기계로 안 봄 |
 |---|---|---|---|
@@ -403,11 +414,11 @@
 | I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더·`hold` 없는 저장소, 다른 호스트 30분 한도 |
 | I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 전원 차단, 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
 | I4 | runtime, model | runtime `checkSubmittable`; model 일지 `put`·노드 | — |
-| I5 | runtime, reg, unit, model | runtime `invariant('I5')`; reg `I5 runtime`; unit `settle.unit.ts` "I5 resolve", `calltx.unit.ts` 13. 0.1.1에서 구현 예정: 삭제 실패 뒤 `stored` + `journal` 칸(I31) | 0.1.0 코드는 삭제만 실패해도 `offline`(I31로 고침) |
+| I5 | runtime, reg, unit, model | runtime `invariant('I5')`; reg `I5 runtime`; unit `settle.unit.ts` "I5 resolve", `calltx.unit.ts` 13, "I31 remove fails before deleting, after the save …"(삭제 실패 뒤에도 `stored` + `journal` 칸) | — (0.1.0 코드는 삭제만 실패해도 `offline`이었어요, I31로 고침) |
 | I6 | unit, model, 2proc | unit `calltx.unit.ts` 2, `journal-xproc.unit.ts` "2 processes x 400 …", "empty journal file …"; `repro-empty-create.ts`; `twoproc.ts` case 1; model 키 검사 | `link()`·`rename()` 원자성 전제 |
 | I7 | prop, runtime, model | prop `I7 no chain answer => no action`; runtime `checkDecision`; model 인덱서 내림 전후(discard·force 포함) | — |
 | I8 | prop, runtime, model | prop `I2/I8…`; runtime `checkDecision`; model 저장 이력 | — |
-| I9 | unit, model, 2proc (0.1.1에서 구현 예정: `journal-contract.unit.ts`, 변이 X30) | unit `settle.unit.ts` "remove/put by entry id", `journal-xproc.unit.ts` "put/remove id-conditional …", "locks: …"; `repro-stale-remove.ts`; `twoproc.ts` case 3; model `put`/`remove` | 잠금 깨기 3자 경합, 다른 호스트 30초 한도; 0.1.0 코드는 읽기 실패 때 id 비교를 건너뜀(I33 나로 고침) |
+| I9 | unit, model, 2proc, 변이 | unit `journal-contract.unit.ts` "journal contract: 72 cases over 3 stores …", `settle.unit.ts` "remove/put by entry id", `journal-xproc.unit.ts` "put/remove id-conditional …", "locks: …"; `repro-stale-remove.ts`; `twoproc.ts` case 3; model `put`/`remove`; 변이 X30a–X30e | 잠금 깨기 3자 경합, 다른 호스트 30초 한도 (0.1.0 코드는 읽기 실패 때 id 비교를 건너뛰었어요, I33 나로 고침) |
 | I10 | unit, model | unit `calltx.unit.ts` 9; model TTL 없는 거래 | — |
 | I11 | unit, model | unit `settle.unit.ts` "resolve refused…"; model 무작위 `resolve` | — |
 | I12 | runtime, reg, model | runtime `checkTransition`; reg `I12/I13 runtime`; model | — |
@@ -417,38 +428,39 @@
 | I16 | unit, browser | unit `journal.unit.ts` 평문 없음; 실제 Chromium `test/browser/plaintext.ts`(C-B3: IndexedDB 덤프·저장소·프로필 파일에 표지 0건, 대조군은 찾힘) | — |
 | I17 | prop, unit, model | prop `I17 retryAfterMs…`, `I17 boundary`, `I17 unparseable TTL -> undecidable…`; unit `settle.unit.ts` "I21 damaged entries"; model(깨진 TTL 포함) | — |
 | I18 | reg, unit, model, 2proc | reg `I18 concurrent settle…`; unit "HELD shared across two copies", `journal-xproc.unit.ts` "guard takes the journal's cross-process hold …"; model `reconcile2`·`race`; `twoproc.ts` 3경우 | 다른 일지 폴더·`hold` 없는 저장소, pid 재사용(30분 한도), 다른 호스트; 오래 멈춘 프로세스의 밀리초 창(I34 지원 범위) |
-| I19 | reg, model | reg `I19 journal write fails before submit…`; model `CallNotStoredError` 대조. 0.1.1에서 구현 예정: runtime `checkCleanupClaim`, model "`kept`면 일지에 그 id" | 0.1.0 코드는 삭제 직후 동기화 실패 때 근거 없이 "kept"(I31로 고침) |
+| I19 | reg, model | reg `I19 journal write fails before submit…`; model `CallNotStoredError` 대조, "`kept`면 일지에 그 id"; runtime `checkCleanupClaim`; unit `calltx.unit.ts` "I31 …" 4줄 | — (0.1.0 코드는 삭제 직후 동기화 실패 때 근거 없이 "kept"였어요, I31로 고침) |
 | I20 | model | model 매 `callTx` 뒤 | 제출 전 실패 뒤 `journal.remove` 실패 시 예약 남음(`maxBuildMs` 뒤 풀림) |
 | I21 | runtime, unit, prop, model | runtime `checkSubmittable`(16진수); unit `calltx.unit.ts` 12, `settle.unit.ts` "I21 …" 5줄; prop `I21 every entry stuckReason()…`, `I21 force discard over … random journals`; model `damage`·`force` + I21 마무리 | 인덱서가 뒤처진 동안 깨진 TTL 항목의 `force`(사람이 고르는 손실), 비16진수에 답하는 직접 만든 리더 |
-| I22 | model, unit | model 사건마다 일지 확인; unit "I21 force discard removes all 8 stuck shapes". 0.1.1에서 구현 예정: `journal` 칸·`warning` 사건 | 제출 전 실패·넘겨받기로 지운 항목엔 `settled` 사건 없음(안전 문제 아님) |
-| I23 | unit | unit `settle.unit.ts` "I23 one failing entry". 0.1.1에서 구현 예정: 재조회 `EIO` 시험, 변이 X29 | 0.1.0 코드는 재조회 오류를 "없음"으로 삼킴(I33 가로 고침) |
+| I22 | model, unit | model 사건마다 일지 확인; unit "I21 force discard removes all 8 stuck shapes"; `journal` 칸·`warning` 사건: unit `calltx.unit.ts` "I30 release fails after a stored call …", "I31 …" | 제출 전 실패·넘겨받기로 지운 항목엔 `settled` 사건 없음(안전 문제 아님) |
+| I23 | unit, 변이 | unit `settle.unit.ts` "I23 one failing entry", "I33 a failed read again under the lock …"; 변이 X29 | — (0.1.0 코드는 재조회 오류를 "없음"으로 삼켰어요, I33 가로 고침) |
 | I24 | model | model 마무리 단계 | 손상된 항목은 범위 밖 → I21 |
 | I25 | unit, model | unit `calltx.unit.ts` 14; model 모든 사건·오류·결과 | `JournalStore`를 직접 읽는 길(guard 밖) |
 | I26 | unit, prop, 변이 | unit `journalable.unit.ts` 6줄(범위, 해시·왕복, `callTx` 후보·바탕 거부, `settle` `conflict`·`resolve`, 열쇠 순서), `hash.unit.ts`; prop `I26 allowed range …`, `I26 stateHash injective …`, `I26 a value outside the range …`; 변이 X14·X15 | 실제 DApp에서의 빈도는 조사 안 함; 닫힌 범위라 예전에 통과하던 `Buffer` 등이 이제 멈춤 |
-| I27 | unit, prop, runtime, model, 변이, browser | unit `settle.unit.ts` "I27 …" 5줄; prop `I27 another account => foreign, no action`, `runtime checkDecision rejects 8 …`; runtime `checkDecision`; model `account`·`xresolve` + 고정 시나리오(A11); 변이 X18; 실제 Chromium `test/browser/run.ts` 7번 | `scope`를 안 주면 보호 없음(rc3과 같음); `scope` 없는 옛 항목(0.1.1에서 I29로 막음, 구현 예정); `scope` 값이 계정을 가르는지는 앱 몫; `scope`가 다르면 저장소도 달라야 함(바꾸거나 빼기 전에 일지 비움); 실제 지갑 계정 전환은 안 돌림; 따라가는 저장소는 I28 |
-| I28 | 0.1.1에서 구현 예정: unit, runtime, model, 변이, browser | unit `settle.unit.ts` (가)–(마); runtime `checkStoreScope`; model 호출 도중 `account`; 변이 X23·X24; Chromium 11·12 | 확인과 `ps.set` 사이 비원자(3이 알리고 일지 지킴); `scopeNow`가 맞는지는 앱 몫; Lace 탐침 미확인 |
-| I29 | 0.1.1에서 구현 예정: unit, prop, model, 변이, browser | unit `settle.unit.ts` upgrade 뒤집기·다른 계정 무표식; prop 둘로 나눔; model 올림 고정 시나리오; 변이 X22; Chromium 10 | — |
-| I30 | 0.1.1에서 구현 예정: unit, model, 변이 | unit `calltx.unit.ts` 해제 실패 2건; model `release` 던짐; 변이 X25 | 런타임 검사 없음(구조로 지킴) |
-| I31 | 0.1.1에서 구현 예정: unit, runtime, model, 변이 | unit `calltx.unit.ts` 삭제 직전·직후·`dropped` 실패; runtime `checkCleanupClaim`; model; 변이 X26 | 실제 디스크 `EIO`는 못 만듦(감싼 `node:fs`로 흉내) |
-| I32 | 0.1.1에서 구현 예정: unit, runtime, model, 변이, browser | unit `settle.unit.ts` 옛 확인창·같은 id 저장값 바뀜·`seen` 없음·`discard` 옛 id; runtime `checkSeen`; model 예전 `seen`으로 `resolve`; 변이 X27·X28; Chromium 13 | 확인과 `ps.set` 사이는 잠금으로만(I18·I34) |
-| I33 | 0.1.1에서 구현 예정: unit, model, 변이 | unit `settle.unit.ts` 재조회 `EIO`, `journal-contract.unit.ts`; model; 변이 X29·X30 | — |
-| I34 | 0.1.1에서 구현 예정: unit, 변이 | unit `settle.unit.ts` `lost()`가 판정 뒤 참; 변이 X31 | 오래 멈춘 프로세스의 밀리초 창(지원 범위) |
-| I35 | 0.1.1에서 구현 예정: unit, model, 변이 | unit `calltx.unit.ts` `wasNotSent` 표; model P-의도·"바이트 받은 호출은 `false`"; 변이 X32 | — |
+| I27 | unit, prop, runtime, model, 변이, browser | unit `settle.unit.ts` "I27 …" 5줄; prop `I27 another account => foreign, no action`, `runtime checkDecision rejects 8 …`; runtime `checkDecision`; model `account`·`xresolve` + 고정 시나리오(A11); 변이 X18; 실제 Chromium `test/browser/run.ts` 7번 | `scope`를 안 주면 보호 없음(rc3과 같음); `scope` 없는 옛 항목은 I29; `scope` 값이 계정을 가르는지는 앱 몫; `scope`가 다르면 저장소도 달라야 함(바꾸거나 빼기 전에 일지 비움); 실제 지갑 계정 전환은 안 돌림; 따라가는 저장소는 I28 |
+| I28 | unit, runtime, model, 변이 | unit `settle.unit.ts` "I28 (가)"–"(마)", "I28-1b (바) …", "I28 switch between the read and the write …", "I28 scopeNow without scope …"; runtime `checkStoreScope`; model 호출 도중·증명 중 계정 전환; 변이 X23·X24·X35. Chromium 11·12·14는 A13(아직 안 돌림) | 확인과 `ps.set` 사이 비원자(3이 알리고 일지 지킴); `scopeNow`가 맞는지는 앱 몫; 제출 직전 확인과 지갑 서명 사이(I28-1b 남은 창, 모델이 따로 셈); Lace 탐침 미확인 |
+| I29 | unit, prop, model, 변이 | unit `settle.unit.ts` "I29 upgrade: …", "I29 B's scoped guard on A's unscoped entry …" 2줄, "I27 upgrade fail closed …" 2줄; prop `I27/I29 …` 2줄; model 올림 고정 시나리오 3개; 변이 X22. Chromium 10은 A13(아직 안 돌림) | — |
+| I30 | unit, model, 변이 | unit `calltx.unit.ts` "I30 release fails after a stored call …", "I30 release fails while pending …"; `journal.unit.ts` "I30 file journal: …", "I30 operation lock: …"; `journal-xproc.unit.ts` "I30 across processes …"; model `release` 던짐; 변이 X25, X30f–X30h | 런타임 검사 없음(구조로 지킴) |
+| I31 | unit, runtime, model, 변이 | unit `calltx.unit.ts` "I31 …" 4줄(삭제 직전·직후·`removed: true`·`dropped`), `journal.unit.ts` "remove then directory fsync EIO …"; runtime `checkCleanupClaim`; model `remove:flagged`; 변이 X26, X30i | 실제 디스크 `EIO`는 못 만듦(감싼 `node:fs`로 흉내) |
+| I32 | unit, runtime, model, 변이 | unit `settle.unit.ts` "I32 …" 8줄(옛 확인창, 같은 id 저장값 바뀜, `drop`의 저장값 확인, stale `drop` 재현, 꾸민 `seen`, `seen` 없음, `discard`, `CallNotStoredError`의 `storedHash`); runtime `checkSeen`; model 앞선 결과의 `seen`·`restore`; 변이 X27·X28·X33·X34. Chromium 13은 A13(아직 안 돌림) | 확인과 `ps.set` 사이는 잠금으로만(I18·I34) |
+| I33 | unit, model, 변이 | unit `settle.unit.ts` "I33 a failed read again under the lock …", `journal-contract.unit.ts` 72경우, `idb.unit.ts` "#id: …", `journal-xproc.unit.ts` "empty journal file: …"; model `corrupt`·`eio`; 변이 X29, X30a–X30e | — |
+| I34 | unit, model, 변이 | unit `settle.unit.ts` "I34 …" 4줄, `journal.unit.ts` "hold taken over …", "callTx under a hold taken over while building …"; model `lose:*`; 변이 X31 | 오래 멈춘 프로세스의 밀리초 창(지원 범위). 실제 SIGSTOP 시험은 A15(아직 안 돌림) |
+| I35 | unit, model, 변이 | unit `calltx.unit.ts` "I35 …" 4줄; model "바이트 받은 호출은 `false`", P-intent; 변이 X32 | — |
+| I36 | unit | unit `settle.unit.ts` "I36 migrated before the old entry settled …", "4-2 migration while an entry is open …". 올림 시험표는 A16(아직 없음) | 형식 번호 없음 + 이전 먼저 + 같은 바이트면 옛 단위 후보가 저장됨(앱 전제) |
 
-## 실행 중 검사 (`src/core/invariants.ts`; 0.1.1 줄 셋은 구현 예정)
+## 실행 중 검사 (`src/core/invariants.ts`, 줄 번호는 0.1.1-rc1)
 
 | 검사 | 부르는 곳 | 조건 |
 |---|---|---|
-| `checkTransition` | `update()` 안, 일지 쓰기 전 (`src/guard.ts:145`) | I12, I13 |
-| `checkSubmittable` | 노드에 넘기기 직전, 일지를 다시 읽고 (`src/guard.ts:269`) | I3, I4, I21(번호가 16진수) |
-| `checkDecision` | `decide` 직후, 저장·삭제 전, `fastDrop`을 받음 (`src/guard.ts:220`) | I1, I2, I7, I8, I14, I27 |
+| `checkTransition` | `update()` 안, 일지 쓰기 전 (`src/guard.ts:236`) | I12, I13 |
+| `checkSubmittable` | 노드에 넘기기 직전, 일지를 다시 읽고 (`src/guard.ts:509`) | I3, I4, I21(번호가 16진수) |
+| `checkDecision` | `decide` 직후, 저장·삭제 전, `fastDrop`을 받음 (`src/guard.ts:363`) | I1, I2, I7, I8, I14, I27 |
 | `assertJournalable` | `callTx`의 바탕(빌드 전)·후보(`built` 전), `settle`의 저장 상태(`conflict`로), `resolve({ set })` (`src/core/codec.ts`) | I26 (던지는 것은 `JournalValueError`, `InvariantError` 아님: 제출 전이라 항목을 지움) |
-| `invariant(…'I5')` | 저장 뒤 다시 읽어 해시 비교, 삭제 전 (settle `src/guard.ts:188`, resolve `:370`) | I5 |
-| `checkStoreScope` (**0.1.1에서 구현 예정**) | `ps.get`·`ps.set` 직전, `set`·I5 다시 읽기 뒤 | I28 |
-| `checkCleanupClaim` (**0.1.1에서 구현 예정**) | `remove` 실패 뒤 다시 읽고 `kept`라고 말하기 전 | I31 |
-| `checkSeen` (**0.1.1에서 구현 예정**) | `resolve`·`discard`의 잠금 안, 저장·삭제 전 | I32 |
+| `invariant(…'I5')` | 저장 뒤 다시 읽어 해시 비교, 삭제 전 (settle `src/guard.ts:381`, resolve `:649`) | I5 |
+| `checkStoreScope` | `ps.set`과 I5 다시 읽기 뒤 (`src/guard.ts:259`, settle·resolve 둘 다). 읽기·쓰기 직전과 제출 직전 확인은 `scopeHere()`라 `InvariantError`가 아님 | I28 |
+| `checkCleanupClaim` | `remove` 실패 뒤 다시 읽고 `kept`라고 말하기 전 (`src/guard.ts:312`), 잠금을 잃은 뒤 저장한 항목을 남길 때 (`:331`) | I31 |
+| `checkSeen(e, storedHash, seen, action, status?)` | `resolve`의 잠금 안, 재판정 뒤·저장 전 (`src/guard.ts:634`, 체인 상태까지), `discard`의 삭제 전 (`:702, 719`, id만) | I32 (가)(나) |
 
-어기면 `InvariantError`(`id` 칸에 조건 ID)를 던져요. `callTx`의 예외 처리는 `InvariantError`를 받으면 일지를 지우지 않고 그대로 다시 던져요(`src/guard.ts:286`). 남은 항목은 다음 `reconcile`이 체인을 보고 정해요. 비용은 호출마다 일지 읽기 1번(제출 직전)과 저장 상태 읽기 1번(저장 뒤, `resolve`도)이에요.
+어기면 `InvariantError`(`id` 칸에 조건 ID)를 던져요. `callTx`의 예외 처리는 `InvariantError`를 받으면 일지를 지우지 않고 그대로 다시 던져요(`src/guard.ts:527`). 남은 항목은 다음 `reconcile`이 체인을 보고 정해요. 비용은 호출마다 일지 읽기 1번(제출 직전)과 저장 상태 읽기 1번(저장 뒤, `resolve`도)이에요.
 
 ## 무작위 시나리오가 만드는 것 (model)
 
@@ -456,7 +468,7 @@
 
 model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(그때만 `checkDecision`을 끄고): TTL 전에 버리기, 여유 0, 덮어쓰기, 답 없을 때 버리기, FailFallible·FailEntirely 저장, 다른 망 버리기, 저장 전 삭제, `submitting` 쓰기 빼기, 전송 오류 뒤 버리기, `update` 순서 되돌리기, 착지 안 한 `resolve`, 같은 망 `discard`. 모두 잡았어요. `resolve`의 "체인 못 물음" 검사와 TTL 검사 줄은 지워도 다른 줄이 막아서 겉으로 달라지지 않아요(두 겹).
 
-**0.1.1에서 더할 것(구현 예정, MASTER-PLAN A9):** 계정 전환을 호출 **도중**(끊는 지점 `observe`·저장 직전·저장 직후)에도 넣어요(지금은 호출 사이에만 바꿔서 반례 1을 못 만들었어요). 결함 주입 단계(`remove`가 지우기 전/뒤 던짐, `release` 던짐, 목록 뒤 `get` 한 번 던짐, `put`의 읽기 던짐), 예전 `reconcile` 결과의 `seen`으로 `resolve`·`discard`, 새 속성 P-의도를 더하고 `FC_RUNS=30000`으로 다시 돌려요.
+**0.1.1-rc1에서 더한 것(MASTER-PLAN A9):** 계정 전환을 호출 **도중**에도 넣어요(`observe`·`psget`·`set` 앞뒤·`remove` 앞·guard의 `scopeNow` 안·증명 중 `prove`·`submitting` 기록 뒤). 저장소는 "지갑을 따라가는 저장소 + `scopeNow`"와 "계정에 묶인 저장소"(4개 중 1개)를 섞고, 제출자도 프로세스마다 묶이거나 따라가요. 따라가는 제출자가 다른 계정으로 보낸 호출은 위반이에요. 단 전환이 guard의 마지막 확인 뒤(`scopeNow` 안, `submitting` 기록 뒤)면 I28-1b 남은 창으로 따로 세요. 결함 주입: `remove`가 지우기 전·뒤 던짐, `removed: true`로 던짐(`remove:flagged`), `release` 던짐, 일지 `get` 한 번 던짐. 프로세스 간 잠금을 작업 도중 빼앗김(I34). 앞선 결과가 보여 준 `seen`으로 `resolve`·`discard`(`drop` 포함), 저장값을 호출 전 값으로 되돌리는 `restore`(I32 조임). 이 계정 항목을 읽을 수 없게 만들었다 고침(`corrupt`), 그 항목의 읽기가 모두 `EIO`(`eio`, I33 나). 고정 시나리오: 계정 전환 6 + 올림 3 + 오래된 결정 2 + rc1 9(stale `drop`, 꾸민 `seen`, 읽을 수 없는·`EIO` 항목, 증명 중 전환). 새 속성 P-intent(누적형 계약에서 README 규칙대로만 다시 요청하는 모의 사용자 N번 의도 → 체인 N = 기기 합계 N, 일지 0). `npm test`는 3000개씩 돌리고, `FC_RUNS=30000`에서 위반 0이었어요(model 30000개 35.6초, P-intent 30000, I21 force 30000; 커밋 `f34127f` 메시지의 기록이고 따로 로그 파일은 없어요).
 
 ## 아직 기계로 보지 않는 것
 
@@ -468,4 +480,35 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 - I1의 확정 전제(인덱서는 확정된 블록만 넣음): 인덱서 코드 읽기로만 확인(I1 "전제").
 - I21: 인덱서가 뒤처진 동안 깨진 TTL 항목을 `force`로 지우는 경우(사람이 고르는 손실, 원리적으로 증명 불가).
 - 실제 디스크 `EIO`(I30·I31·I33): 시험은 `node:fs`나 해제 함수를 감싸 오류를 주입해요. 실제 디스크 오류는 만들지 않았어요.
-- 오래 멈춘 프로세스의 밀리초 창(I34): `held()` 확인과 `ps.set` 사이에 `holdStaleMs`보다 오래 멈췄다 깨어나는 경우는 시험하지 않아요(지원 범위의 끝).
+- 오래 멈춘 프로세스의 밀리초 창(I34): `held()` 확인과 `ps.set` 사이에 `holdStaleMs`보다 오래 멈췄다 깨어나는 경우는 시험하지 않아요(지원 범위의 끝). 판정 뒤·`ps.set` 앞에서 멈추는 실제 두 프로세스 시험은 MASTER-PLAN A15예요(아직 안 돌림).
+- I28-1b 남은 창: 제출 직전 `scopeNow` 확인과 지갑의 실제 서명·제출 사이의 전환. 모델은 세기만 하고 막지 못해요(지갑 몫). Lace는 확인 안 함.
+- I36 앱 전제(형식 번호, 시작 순서, 일지 이름 유지): guard 밖의 앱 규칙이라 기계로 못 봐요. 전제를 어긴 틈은 unit "I36 …"이 재현으로 남겨요.
+
+## 변이 목록 (0.1.1에서 더한 것, `test/mutants.ts`)
+
+이름 붙은 망가뜨리기 12가지(M1–M12)는 위 "무작위 시나리오" 절이에요. X 번호는 덤 시험이에요. CI(`.github/workflows/ci-call-guard.yml`)는 "named 12/12"와 "extra probes 43/43"을 요구해요. 0.1.1에서 더한 것:
+
+| 번호 | 조건 | 망가뜨리는 것 |
+|---|---|---|
+| X22 | I29 | `otherScope`를 옛 정의로(`scope` 없는 항목을 `scope` guard가 예전처럼 정리) |
+| X23 | I28 | `ps.set` 직전 `scopeNow` 확인 빼기 |
+| X24 | I28 | `ps.set`·I5 다시 읽기 뒤 확인 빼기(`checkStoreScope` 호출 둘) |
+| X25 | I30 | 잠금 해제 오류가 결과를 덮음(0.1.0의 `finally`) |
+| X26 | I31 | 삭제 실패를 다시 읽지 않고 `kept`라고 말함 |
+| X27 | I32 | `resolve`·`discard`의 `seen.id` 확인 빼기(`checkSeen` 호출도) |
+| X28 | I32 | `resolve`의 `storedHash` 확인 빼기(`checkSeen` 호출도) |
+| X29 | I33 | `reconcile`의 잠금 안 재조회 오류를 "없음"으로 |
+| X30a | I33/I9 | `FileJournalStore.put`이 id를 못 읽는 항목을 이 호출의 것으로 보고 덮어씀 |
+| X30b | I33/I9 | `FileJournalStore.remove(key, id)`가 id를 못 읽는 항목을 지움 |
+| X30c | I33/I9 | `MemoryJournalStore`가 `put`·`remove(key, id)`의 읽기 실패를 삼킴 |
+| X30d | I33/I9 | `IndexedDbJournalStore`가 `#id` 없는 상자를 이 호출의 것으로 봄 |
+| X30e | I33/I6 | `FileJournalStore.put`이 빈 파일(진행 중인 남의 `create`)을 덮어씀 |
+| X30f | I30 | 해제에 실패한 자기 잠금을 버려진 것으로 보지 않음 |
+| X30g | I30 | `hold` 해제 실패 때 토큰을 버려진 목록에 넣지 않음 |
+| X30h | I30 | 작업 잠금 해제 실패 때 토큰을 버려진 목록에 넣지 않음 |
+| X30i | I31 | 지운 뒤 폴더 동기화 실패를 `removed` 표시 없이 던짐 |
+| X31 | I34 | `ps.set` 직전 `held()` 빼기 |
+| X32 | I35 | 제출 뒤 오류에도 `wasNotSent` 표식 |
+| X33 | I32 (가) | `resolve('drop')`의 `storedHash` 확인 빼기(`checkSeen`의 `drop` 비교도) |
+| X34 | I32 (나) | `resolve`의 재판정 빼기(`checkSeen`의 (나) 조건도) |
+| X35 | I28-1b | 제출 직전 `scopeNow` 확인 빼기 |

@@ -1,4 +1,4 @@
-# call-guard (0.1.0) — English summary
+# call-guard (0.1.1-rc1) — English summary
 
 A wrapper for midnight-js 6 that makes one Midnight contract call finish the whole path **prove → submit → block → save private state**, even if the app is interrupted in the middle.
 In this document an **interruption** (a "cut" in log names and code comments) means the tab closes, the process crashes or the network drops before the call is finished.
@@ -24,8 +24,8 @@ Not published to npm yet. Build a tarball from the repository and install it. Bu
 cp -r /path/to/krkrk/call-guard /tmp/call-guard-build   # use the absolute path of your clone
 cd /tmp/call-guard-build
 npm install                                   # build tools (tsc etc.); an npm audit warning here is harmless
-npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.0.tgz
-cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.0.tgz   # npm creates package.json if the folder has none
+npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.1-rc1.tgz
+cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.1-rc1.tgz   # npm creates package.json if the folder has none
 ```
 
 - Import name is `@proof-kit/call-guard` (the file name `proof-kit-call-guard` is npm's rendering of it).
@@ -40,7 +40,7 @@ No wallet, proof server or indexer needed: this shows "interruption after submit
 // try-call-guard.mjs: run call-guard alone, without midnight-js.
 //   node try-call-guard.mjs cut   # call → kill the process right after the Midnight node accepted the tx (the interruption)
 //   node try-call-guard.mjs       # rerun → reconcile() asks the chain and saves the new state (stored)
-//   node try-call-guard.mjs call  # call without an interruption: callTx returns { txId, status, blockHeight }
+//   node try-call-guard.mjs call  # call without an interruption: callTx returns { txId, status, blockHeight, journal, cleanup }
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -102,7 +102,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('private state:', await providers.privateStateProvider.get('ps1'), '/ journal:', (await guard.pending()).entries.length, 'entries');
 ```
 
-Output (package tarball installed in a fresh folder, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
+Output (0.1.1-rc1 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
 
 ```text
 $ node try-call-guard.mjs cut
@@ -113,7 +113,7 @@ reconcile: [ 'stored (landed in block 1; saved)' ]
 private state: { votes: 1 } / journal: 0 entries
 $ node try-call-guard.mjs call
 reconcile: []
-callTx: { txId: '…', status: 'SucceedEntirely', blockHeight: 2 }
+callTx: { txId: '…', status: 'SucceedEntirely', blockHeight: 2, journal: 'removed', cleanup: [] }
 private state: { votes: 2 } / journal: 0 entries
 ```
 
@@ -134,14 +134,14 @@ These were run from the installed tarball (`test/logs/try-variants-en-0.1.0.txt`
 Preconditions:
 
 - Pass `indexerUri`, the indexer's GraphQL v4 URL: call-guard asks it whether the transaction landed and reads chain time from it (or pass your own `chain`).
-- Set `providers.config.ttlSeconds`, the transaction's time-to-live: after it (plus the margin) a transaction not on chain can no longer land, so call-guard can decide `dropped`. Keep it short (e.g. 600) so an interrupted call is settled within minutes rather than staying `pending`.
+- Set `providers.config.ttlSeconds`, the transaction's time-to-live: after it (plus the margin) a transaction not on chain can no longer land, so call-guard can decide `dropped`. Keep it short (e.g. 600) so an interrupted call is settled within minutes rather than staying `pending`. The TTL bounds only `pending`: an `offline` entry (chain unreachable) blocks the next call on that state until the connection is back, and `conflict` / `undecidable` until a person decides. For circuits with a deadline (vote reveal, auction close), keep TTL + margin shorter than the time left before the deadline.
 - Keep private state as plain values (no `Map`, `Set`, `Date`, class instances, `Buffer`; otherwise `callTx` throws `JournalValueError` before sending anything).
-- Pass `scope` if more than one account can see the same journal.
+- Pass `scope` if more than one account can see the same journal. The wallet, the submitter (`midnightProvider`) and the private-state store must all be bound to that account: **on an account switch, create new providers and a new guard.** If a store or submitter follows the wallet's current account instead, also pass `scopeNow` (returns the current account): then nothing is read or written while another account is current (`foreign`), and a call whose account changed while proving is not submitted (`NotSentError`).
 
 The margin after the TTL is the `ttlMarginMs` option of `createCallGuard` (default 120 000 ms); `waitMs` (default 120 000 ms) bounds how long `callTx` waits for the block.
 
 ```ts
-import { createCallGuard, FileJournalStore, PendingCallError, CallNotStoredError, InvariantError } from '@proof-kit/call-guard';
+import { createCallGuard, FileJournalStore, PendingCallError, CallNotStoredError, InvariantError, wasNotSent } from '@proof-kit/call-guard';
 
 const providers = { /* your existing midnight-js providers */ config: { networkId: 'preview', ttlSeconds: 600 } };
 const guard = createCallGuard(providers, {
@@ -153,39 +153,72 @@ await guard.reconcile(); // once at start-up: settle calls interrupted last time
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // instead of submitCallTx
-  // { txId, status: 'SucceedEntirely', blockHeight }, returned only after the new private state is saved
+  // { txId, status: 'SucceedEntirely', blockHeight, journal, cleanup }, returned only after the new private state is saved
+  if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
   if (e instanceof PendingCallError) showBusy(e.message);                           // not sent: another call on the same state is open
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
   else if (e instanceof InvariantError) throw e;                                    // call-guard bug: stops, deletes nothing
-  else showNotSent(e);                                                              // failed before reaching the Midnight node; state unchanged, safe to retry
+  else if (wasNotSent(e)) showNotSent(e);                                           // known not to have reached the node: a new request is fine
+  else showCheckAgain(e);                                                           // unknown whether it was handed over: no new request, reconcile() only
 }
 ```
 
-Browser: import from `@proof-kit/call-guard/browser` and use `IndexedDbJournalStore('my-dapp', password)`; pass `scope: providers.walletProvider.getCoinPublicKey()`. Needs a secure context (https or localhost). In the voting DApp we adopted it in, the real `git diff` was 15 source lines added, 3 removed (plus 1 line in `package.json`).
+- **Offer a new request only when `wasNotSent(e)` is true or the result is `dropped`.** `wasNotSent` marks only errors thrown before this call's bytes reached the node (`PendingCallError`, `CoinConflictError`, `JournalValueError`, `JournalUnreadableError`, and any other error before the hand-over, wrapped as `NotSentError` with the original in `e.cause`). `CallNotStoredError` and `InvariantError` are never marked. After anything else, run `reconcile()` again.
+- `journal` on the result says what happened to the journal entry: `removed`, `kept` (removing failed and it was read back) or `unknown` (not confirmed). All three are `stored`: the state is saved. `cleanup` lists clean-up steps that failed afterwards (a lock release); it never changes the result.
+
+```ts
+// Browser: one function builds everything for one account; call it again on an account switch.
+import { createCallGuard, IndexedDbJournalStore } from '@proof-kit/call-guard/browser';
+
+async function connect(account) {
+  const providers = await makeProviders(account); // your code: walletProvider, midnightProvider, privateStateProvider bound to this account
+  const guard = createCallGuard(providers, {
+    journal: new IndexedDbJournalStore('my-dapp', password),
+    indexerUri: INDEXER_GRAPHQL_URL,
+    scope: providers.walletProvider.getCoinPublicKey(),
+  });
+  await guard.reconcile();
+  return { providers, guard };
+}
+```
+
+Browser: import from `@proof-kit/call-guard/browser` (as in `connect()` above). Needs a secure context (https or localhost). The IndexedDB journal can be wiped by the browser (private windows on close, Safari after a period of disuse, storage pressure); call-guard does not call `navigator.storage.persist()`. App follow-up work after a save (caches, "my history" lists) is not redone by `reconcile()`: recompute it from the private state or make it idempotent. In the voting DApp we adopted 0.1.0 in, the real `git diff` was 15 source lines added, 3 removed (plus 1 line in `package.json`); the 0.1.1 form adds the `wasNotSent` branch and `scope` (not re-measured).
 
 ## The 9 outcomes
 
-Values of `reconcile()` results' `outcome` and of `CallNotStoredError.outcome` (`busy` and `unreadable` come only from `reconcile()`). Show end users text chosen by `outcome`, not the developer-facing `detail` string.
+Values of `reconcile()` results' `outcome` and of `CallNotStoredError.outcome` (`unreadable` comes only from `reconcile()`; `busy` from `reconcile()` and, rarely, from `callTx` when this process lost the cross-process lock after submitting). Show end users text chosen by `outcome`, not the developer-facing `detail` string.
 
 | Outcome | Meaning | Journal | What the end user should see |
 |---|---|---|---|
 | `stored` | Transaction fully succeeded and the new private state is saved | removed | "Done." |
-| `dropped` | Interrupted before reaching the Midnight node, or chain time passed TTL + margin (`ttlMarginMs`, default 120 s) with no successful tx. Private state unchanged | removed | "This request was not applied. Please try again." Retrying cannot double-apply |
+| `dropped` | Interrupted before reaching the Midnight node, or chain time passed TTL + margin (`ttlMarginMs`, default 120 s) with no successful tx. Private state unchanged | removed | "This request was not applied. Please try again." This transaction can no longer land, so a new request is fine. If the wallet then reports insufficient funds, the interrupted attempt may still hold its fee coin for a while (seen with the testkit wallet): ask to retry a bit later |
 | `pending` | Indexer says "not there" but TTL + margin has not passed | kept | "Checking your request; this can take a few minutes." Buttons using the same state are locked |
-| `offline` | The chain (indexer) could not be reached | kept | "Connection lost; we'll check again when you're back online. Closing the app keeps the record." |
+| `offline` | The chain (indexer) could not be reached | kept | "Connection lost; we'll check again when you're back online." Also: the device store or journal failed. No new request |
 | `undecidable` | Partly succeeded (`FailFallible`) | kept | "Only part of the request was applied; this needs review by the app's operator." An operator decides with `resolve()`, never the end user automatically |
-| `conflict` | Landed, but the saved private state changed in the meantime | kept | "This overlaps with a change made elsewhere; choose which to keep." Never overwritten automatically |
+| `conflict` | Landed, but the saved private state changed in the meantime | kept | "This overlaps with a change made elsewhere; choose which to keep." Never overwritten automatically. Keep the result's `entry.id` and `storedHash` for `resolve()` |
 | `busy` | Another live call (tab or process) holds this entry | kept | "In progress in another window." Retry later automatically |
 | `unreadable` | Journal entry cannot be decrypted (wrong password, damaged file) | kept | "Cannot open the recovery record; check your password." `discard()` needs a **permanent-loss** warning |
-| `foreign` | Entry from another network (different genesis) or another account (`scope`) | kept | "A record left from another network or account." Same permanent-loss warning before `discard()` |
+| `foreign` | Entry from another network (different genesis), another account (`scope`), an old entry written without `scope` (seen by a scoped guard), or another account is current (`scopeNow`) | kept | "A record left from another network or account." Same permanent-loss warning before `discard()` |
 
-Rule: delete only when the chain proves it, never overwrite a saved state that differs from the starting one, and make no decision when the chain cannot be reached.
+Rule: delete only when the chain proves it, never overwrite a saved state that differs from the starting one, and make no decision when the chain cannot be reached. An empty `reconcile()` result means only that no entry is open now; it is not proof that the last call went through.
 
 Recovery calls for the entries `reconcile()` keeps (the key is the entry's journal key, from `guard.pending()` or the reconcile result):
 
-- `guard.resolve(key, 'store' | 'drop' | { set: value })`: for `conflict` and `undecidable`. Accepted only when the chain shows the transaction landed. `'store'` keeps this call's new state, `'drop'` keeps the stored one, `{ set }` saves a merged value.
-- `guard.discard(key)`: removes an `unreadable` or `foreign` entry only. `guard.discard(key, { force: true, reason })` removes a damaged entry the chain can never settle; another account's entry also needs `allowOtherScope: true`. Both are irreversible: the entry's new private state is lost for good.
+- `guard.resolve(key, 'store' | 'drop' | { set: value }, seen)`: for `conflict` and `undecidable`. `seen = { id: r.entry.id, storedHash: r.storedHash }` from the result that was shown; both are required for every action, `'drop'` too. Under the lock the entry id and the stored state are checked again, the chain must show the transaction landed, and it must still be a person's decision. Otherwise nothing changes and it throws `StaleDecisionError` ("reconcile() settles it by itself" when `reconcile()` can now settle it alone): run `reconcile()` and show the new result. `'store'` keeps this call's new state, `'drop'` keeps the stored one, `{ set }` saves a merged value.
+- `guard.discard(key)`: removes an `unreadable` entry only. A readable entry needs the shown id: `guard.discard(key, { id })` removes an entry from another network; `guard.discard(key, { id, force: true, reason })` removes a damaged entry the chain can never settle; another account's entry also needs `allowOtherScope: true`. All are irreversible: the entry's new private state is lost for good.
+
+## Same request twice = applied twice
+
+call-guard treats a second `callTx` with the same arguments as a new piece of work; it does not block it. On an accumulating contract (balances, counters) a request sent again after the first one landed is applied twice. Offer a new request only after `wasNotSent(e)` or `dropped`. After `CallNotStoredError` or an unknown error, run `reconcile()` only: the first transaction can still land. To recognize "the same work" after a lost response, keep a work id and its result in the app, or make the contract refuse duplicates.
+
+## Upgrading the app
+
+If a new app version changes the shape of the private state: (1) on start, `reconcile()` first, (2) check `pending()` is empty, (3) only then migrate, (4) if not empty, postpone the migration. Keep a format number inside the private state: then a migration done too early turns an old candidate into `conflict` (0 writes) instead of saving it. Do not change the journal store name, password or `privateStateId` when upgrading, or old entries are hidden. Without a format number, with the wrong order and with identical bytes after migration, call-guard cannot tell the old unit from the new one.
+
+## Switching to `scope` (account migration)
+
+1. Do not run the old and new versions at the same time. 2. On the account that wrote the old entries, build a guard **without** `scope` over the **old** private-state store and `reconcile()`. 3. Repeat until `pending()` is empty. 4. If anything cannot be read or confirmed, keep the original journal and store and stop. 5. If you moved the private state to a per-account store, read it back there and compare before switching. 6. From then on always pass `scope`. Last resort, outside these steps: if that account is gone for good, `discard(key, { id, force: true, reason, allowOtherScope: true })`, which still removes only other-network or damaged entries.
 
 ## Key limits
 
@@ -197,12 +230,15 @@ Recovery calls for the entries `reconcile()` keeps (the key is the entry's journ
 6. **Power loss / OS crash not tested**; the file journal relies on fsync ordering and a local file system with atomic `link()`/`rename()`.
 7. **Private state values are a closed set** (see preconditions); out-of-range values block the call before anything is sent.
 8. **No timeout on build/proving**; only waiting for the block is bounded (`waitMs`, default 120 s).
-9. **Old entries written without `scope` are not protected** per account; reconcile them before switching. Changing or removing `scope` later is not blocked by code.
+9. **Old entries written without `scope` are left alone by a scoped guard** (`foreign`, since 0.1.1). Settle them with a guard without `scope` on the account that wrote them (see "Switching to `scope`"). Changing or removing `scope` later is not blocked by code.
 10. **Virtual-user tests are a stand-in** for a human study, not one. Of 26 third-party DApps surveyed, 6 actually need a journal (their private state cannot be re-derived; see [docs/WHEN-NOT.md](docs/WHEN-NOT.md), Korean).
 11. **The comparison with hand-written journals is thin.** A 33-line journal that knows the key trick (record the transaction id right before submitting) matched call-guard in every reproduced cell but one, a transaction that never reached the node, with 1–4 runs per cell. The journals were written by models in a developer role, and the call-guard arm was a pre-0.1.0 build (0.0.2 plus an indexer timeout), not 0.1.0.
-12. **CI does not run call-guard's tests** (the repository's only workflow is `ci-proof-kit.yml`). Every result here was run by hand; logs are in `test/logs/`. The Preview interruption runs used rc1 and rc4; the final 0.1.0 code (= rc5) was not re-run on Preview.
+12. **Only `npm test`, the mutation test and the pack smoke were re-run on 0.1.1-rc1.** The repository CI (`ci-call-guard.yml`) runs `npm test`, mutants, two processes, Chromium and the pack smoke. The devnet, Preview and Chromium results below are from 0.1.0 and earlier. The Preview interruption runs used rc1 and rc4.
+13. **A process frozen longer than `holdStaleMs`** (default 30 min) while another process uses the same journal folder re-checks its lock right before saving or removing and writes nothing once it lost it. A freeze inside the milliseconds between that check and the write is outside the supported range; the real two-process freeze test is not done yet.
+14. **Account switch right before signing.** With `scopeNow`, the account is checked again right before submitting. A switch between that check and the wallet actually signing can still send A's call with B's submitter (A saved once, B pays the fee); that window is the wallet's. Not tested with Lace.
+15. **Upgrading without a format number** can store an old-unit candidate (see "Upgrading the app").
 
-The Korean README lists all 15 limits plus every remaining gap from the invariants document.
+The Korean README lists all 18 limits plus every remaining gap from the invariants document.
 
 ## When not to use it
 
@@ -217,8 +253,8 @@ Log paths are in the repository (`test/` is not in the package).
 
 | Test | Result | Log |
 |---|---|---|
-| `npm test` (fake SDK/chain, properties, model) | ok 139, not ok 0; model test 30000 random scenarios passed | `test/logs/npm-test-F5.txt`, `test/logs/npm-test-0.1.0.txt` |
-| Mutation test | 12/12 documented mutants caught (extra probes 21/21) | `test/logs/mutants-F5.txt` |
+| `npm test` (fake SDK/chain, properties, model) | 0.1.1-rc1: ok 216, not ok 0 (no log file in the repo yet; 30000-run model with 0 violations per commit `f34127f`). Earlier: ok 139 | `test/logs/npm-test-F5.txt`, `test/logs/npm-test-0.1.0.txt` |
+| Mutation test | 0.1.1-rc1 (`--ref HEAD`): 12/12 named, 43/43 extra probes caught (incl. X22–X35, X30a–X30i; no log file in the repo yet). Earlier: 12/12 documented mutants caught (extra probes 21/21) | `test/logs/mutants-F5.txt` |
 | Two OS processes, same file journal | 3 cases × 50 rounds, all 50/50 on each of 7 seeds (1 seed on the final code, 6 on earlier builds): landed-state overwrite 0, landed tx dropped 0 | `test/logs/twoproc-F5.txt` and earlier |
 | Real Chromium (close, reload, renderer crash, kill, two tabs, two accounts) | 8/8 | `test/logs/browser-B3-F5.txt` |
 | Browser journal plaintext | 0 hits in IndexedDB and profile files (control run found them) | `test/logs/browser-plaintext-F5.txt` |
