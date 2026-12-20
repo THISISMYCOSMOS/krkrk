@@ -7,12 +7,23 @@ import { build, type Plugin } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export async function bundle(entry: string) {
+// opts.pkg: a folder holding the unpacked tgz (its package.json, dist/). Then '@proof-kit/call-guard/browser' resolves
+// through that package's "exports" (package-import mode, what an app gets from npm) instead of src/browser.ts, and
+// bare imports from inside it fall back to this repo's node_modules (the peers an app would install).
+export async function bundle(entry: string, opts: { pkg?: string } = {}) {
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname), '../..');
   const wasm = new Map<string, string>(); // served name -> absolute path
   const loaderSpecs: Record<string, [string, string][]> = {};
   const plugin: Plugin = {
     name: 'wasm-esm',
     setup(b) {
+      b.onResolve({ filter: /^@proof-kit\/call-guard\/browser$/ }, () => {
+        if (!opts.pkg) return { path: path.join(root, 'src/browser.ts') };
+        const pkg = JSON.parse(fs.readFileSync(path.join(opts.pkg, 'package.json'), 'utf8'));
+        const e = pkg.exports?.['./browser']; const f = typeof e === 'string' ? e : e?.browser ?? e?.import ?? e?.default;
+        if (!f) throw new Error('package has no "./browser" export');
+        return { path: path.join(opts.pkg, f) };
+      });
       // @subsquid/scale-codec (via wallet-sdk-address-format) requires Node's "assert".
       b.onResolve({ filter: /^assert$/ }, () => ({ path: 'assert', namespace: 'shim' }));
       b.onLoad({ filter: /.*/, namespace: 'shim' }, () => ({ loader: 'js', contents:
@@ -50,7 +61,7 @@ export async function bundle(entry: string) {
   };
   const r = await build({
     entryPoints: [entry], bundle: true, platform: 'browser', format: 'esm', target: 'es2022', write: false, logLevel: 'warning',
-    conditions: ['browser'], plugins: [plugin], define: { 'process.env.NODE_ENV': '"production"', global: 'globalThis' }, metafile: true, inject: [path.join(path.dirname(new URL(import.meta.url).pathname), 'shims.ts')],
+    conditions: ['browser'], plugins: [plugin], nodePaths: opts.pkg ? [path.join(root, 'node_modules')] : [], define: { 'process.env.NODE_ENV': '"production"', global: 'globalThis' }, metafile: true, inject: [path.join(path.dirname(new URL(import.meta.url).pathname), 'shims.ts')],
   });
   // The page loads loader.js: it instantiates each wasm (async) with stubs that call globalThis.__wasmImp, then imports the bundle.
   const loader = `const specs = ${JSON.stringify(loaderSpecs)};

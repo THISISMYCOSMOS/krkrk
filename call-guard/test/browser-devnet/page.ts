@@ -2,7 +2,10 @@
 //   indexer public data provider (localhost:8088), http proof provider (localhost:6300), zk config over HTTP from the
 //   test server (/zk = test/voting/managed/voting), private state in IndexedDB (idb-private-state.ts), wallet = the
 //   devnet wallet daemon over HTTP (Lace stand-in). Exposes window.cg for the Playwright driver (run.ts).
-import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError } from '../../src/browser.ts';
+// A14: '@proof-kit/call-guard/browser' is resolved by build.ts: src/browser.ts by default, or the packed tgz's
+// "./browser" export (CG_TGZ). The guard gets scope = the wallet's coin key, and the private state store and the
+// journal are named by that account AND the device (never by the device alone).
+import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError } from '@proof-kit/call-guard/browser';
 import { indexerPublicDataProvider } from '@midnightntwrk/midnight-js-indexer-public-data-provider';
 import { httpClientProofProvider } from '@midnightntwrk/midnight-js-http-client-proof-provider';
 import { ZKConfigProvider, createProverKey, createVerifierKey, createZKIR, LedgerTransaction } from '@midnightntwrk/midnight-js-types';
@@ -39,10 +42,12 @@ async function remoteWallet(url: string) {
 
 const q = new URLSearchParams(location.search);
 const device = q.get('device') ?? 'dev';
-const wallet: any = await remoteWallet('http://localhost:7777'); // entry module: its own TLA is fine (nothing imports it)
+const wallet: any = await remoteWallet(q.get('wallet') ?? 'http://localhost:7777'); // entry module: its own TLA is fine (nothing imports it)
+const scope: string = wallet.getCoinPublicKey(); // one account for scope, wallet, submitter and stores
+const at = `${scope.slice(0, 24)}-${device}`;
 const zk = new FetchZkConfigProvider(location.origin + '/zk');
 const providers: any = {
-  privateStateProvider: idbPrivateStateProvider('ps-' + device),
+  privateStateProvider: idbPrivateStateProvider('ps-' + at),
   publicDataProvider: indexerPublicDataProvider(INDEXER, 'ws://localhost:8088/api/v4/graphql/ws'),
   zkConfigProvider: zk, proofProvider: httpClientProofProvider('http://localhost:6300', zk),
   walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 3600 },
@@ -52,7 +57,7 @@ const pkOf = (sk: Uint8Array) => RT.persistentCommit(new RT.CompactTypeBytes(12)
 const short = (e: unknown) => String((e as any)?.message ?? e).split('\n')[0].slice(0, 300);
 
 const guard = createCallGuard(providers, {
-  journal: new IndexedDbJournalStore('cg-journal-' + device, 'Device-Journal-Pass#2026!'), indexerUri: INDEXER,
+  journal: new IndexedDbJournalStore('cg-journal-' + at, 'Device-Journal-Pass#2026!'), indexerUri: INDEXER, scope,
   onEvent: (e) => {
     if (e.kind === 'journal') log(`event journal ${e.entry.id.slice(0, 8)} (${e.entry.circuitId})`);
     else if (e.kind === 'submitted') log(`event submitted ${e.entry.txIds?.[0]?.slice(0, 16)}`);
@@ -94,11 +99,16 @@ const states = ['initial', 'committed', 'revealed'];
     catch (e) { const s = e instanceof PendingCallError ? 'busy:' + short(e) : e instanceof CallNotStoredError ? 'notstored:' + e.outcome : 'error:' + short(e); log(`${circuitId} ${s}`); return s; }
   },
   reconcile: async () => (await guard.reconcile()).map((r: any) => `${r.outcome}${r.detail ? ' — ' + r.detail : ''}`).join(' | '),
+  /** The reconcile result as JSON (outcome per entry), so the driver can tell [] from a result with an empty detail. */
+  reconcileRaw: async () => JSON.stringify((await guard.reconcile()).map((r: any) => r.outcome)),
   pending: async () => (await guard.pending()).entries.map((e: any) => `${e.circuitId}:${e.phase}`).join(','),
+  /** Raw journal listing: entry count and unreadable count (unreadable entries are not "empty"). */
+  pendingRaw: async () => { const l = await guard.pending(); return JSON.stringify({ entries: l.entries.length, unreadable: l.unreadable.length }); },
+  scope: () => scope,
   local: async () => { const p = await local(); return p ? `${states[p.voterState]} vote=${p.vote}` : 'NONE'; },
   ledger: async () => { const l: any = V.ledger((await providers.publicDataProvider.queryContractState(addr)).contractState.deserialize({ v9: ContractState }).data);
     return `state=${['setup', 'commit', 'reveal', 'final'][l.state]} yes=${l.yes} no=${l.no}`; },
 };
 // Playwright passes JSON: {"$b":"123"} -> bigint, {"$u":"hex"} -> Uint8Array.
 function revive(a: any): any { return Array.isArray(a) ? a.map(revive) : a && typeof a === 'object' ? ('$b' in a ? BigInt(a.$b) : '$u' in a ? fromHex(a.$u) : a) : a; }
-log('ready', device);
+log('ready', device, 'scope', scope.slice(0, 16));

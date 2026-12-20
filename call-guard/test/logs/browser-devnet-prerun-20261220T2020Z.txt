@@ -1,0 +1,160 @@
+# A14 harness pre-run (harness check, NOT the D0 measurement): 0.1.0-era tgz built from wt-br2 at 8f86f24, local devnet, wallet seed …03 on :7783. Command: CG_TGZ=<tgz> WALLET_PORT=7783 WALLET_SEED=…03 LOG_OUT=<this> node test/browser-devnet/run.ts
+    0.1s HEADER mode=package tgz=/tmp/br2-pack/proof-kit-call-guard-0.1.0.tgz
+    0.1s HEADER commit=8f86f249be2cd4e1020e51716f09f2be62d6aab4 src-dirty-files=0 tgz-sha256=0934b0feb38673a85176a4feed8a8da2f43497cf35d1f615154de927d4ac1c4c version=0.1.0 node=v22.23.5
+   30.8s   [wallet] 2026-12-20T20:20:46.261Z synced
+   30.8s   [wallet] 2026-12-20T20:20:46.262Z wallet daemon on :7783
+   31.6s bundled page.js 4.3 MB, wasm 0-midnight_onchain_runtime_wasm_bg.wasm, 1-midnight_ledger_wasm_v9_bg.wasm, 2-midnight_onchain_runtime_wasm_bg.wasm, 3-midnight_ledger_wasm_bg.wasm
+   31.6s bundle inputs: call-guard src/ files 0, packed package files 14
+   32.5s   [org] 0.02s ready org scope 9a03ec67d8063e8e
+   51.5s   [wallet] 2026-12-20T20:21:06.941Z submitted 0011e7dd67b40af48d8c7a368e3546465fcf049c77a090f9c927efc2d23376a7ea
+   52.5s   [org] 20.11s deployed ec67b12b8e90492ca123f452e96ad4531711afcc61ff28962152000930a12b65
+   75.5s   [wallet] 2026-12-20T20:21:30.956Z submitted 0053d3498af1356affa4e1e3a4888605c84049599903cba312c0bea9c7d719c790
+   76.5s   [org] 44.09s initialize OK SucceedEntirely 23.98 s (plain)
+   76.5s initialize: ok:SucceedEntirely
+   77.2s   [A] 0.02s ready A scope 9a03ec67d8063e8e
+   94.2s   [wallet] 2026-12-20T20:21:49.633Z submitted 002703cc1896fb33f65c1f93431dc2a1cac845a213eb5d5aa9db47691e979d1f19
+   95.2s   [org] 62.77s addVoter OK SucceedEntirely 18.01 s (plain)
+   95.2s voter A pk 8841d4abb7a9b7fc… addVoter: ok:SucceedEntirely
+   96.0s   [B] 0.02s ready B scope 9a03ec67d8063e8e
+  118.2s   [wallet] 2026-12-20T20:22:13.644Z submitted 00e42f8998ed2fafb73bbc2a20b854b360e88fe535b634cd8eabea473f5943cbd6
+  119.2s   [org] 86.79s addVoter OK SucceedEntirely 23.22 s (plain)
+  119.2s voter B pk b778f0439d68a3e7… addVoter: ok:SucceedEntirely
+  120.0s   [C] 0.02s ready C scope 9a03ec67d8063e8e
+  142.2s   [wallet] 2026-12-20T20:22:37.658Z submitted 00dfdc2e6bcd0cdbf2efd3da8b162e190019bd4f9f8d65810e4dab36732fdd2a89
+  143.2s   [org] 110.79s addVoter OK SucceedEntirely 23.23 s (plain)
+  143.2s voter C pk fedbbfea7fb29c40… addVoter: ok:SucceedEntirely
+  143.9s   [D] 0.02s ready D scope 9a03ec67d8063e8e
+  166.2s   [wallet] 2026-12-20T20:23:01.659Z submitted 0020a5b09997fbf62f7c4e544bafa2a57ecccd3eede4f1f2ada08d46d0b2e039c3
+  167.2s   [org] 134.80s addVoter OK SucceedEntirely 23.32 s (plain)
+  167.2s voter D pk 73d9fce58c9e627e… addVoter: ok:SucceedEntirely
+  168.0s   [E] 0.02s ready E scope 9a03ec67d8063e8e
+  190.2s   [wallet] 2026-12-20T20:23:25.672Z submitted 00b8224e05caed2126d7ecee7fb32458a77b2da020017192f302eb1b1f02cb9b96
+  191.2s   [org] 158.81s addVoter OK SucceedEntirely 23.24 s (plain)
+  191.2s voter E pk 3706907a9e3bbee6… addVoter: ok:SucceedEntirely
+  191.8s   [A] 0.02s ready A scope 9a03ec67d8063e8e
+  192.2s   [A] 0.46s event journal bf093f47 (voteCommit)
+  214.2s   [wallet] 2026-12-20T20:23:49.690Z submitted 00ec9168d2d81d46ea1f156dc8764ecb0dcaac94e0ec1b6998f268804eb9500f21
+  214.3s   [A] 22.50s event submitted 005cc3fbe859b8c2
+  214.3s   A: renderer crashed (CDP Page.crash) right after 'submitted'
+  214.3s   A: the page's call promise -> evaluate ended: Error: page.evaluate: Target crashed 
+  224.8s   [A] 0.02s ready A scope 9a03ec67d8063e8e
+  224.9s   A: reopen -> journal [voteCommit:submitted], local initial vote=null
+  224.9s   [A] 0.14s voteCommit busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal bf093f47, phase submitted).
+  224.9s   A: new commit before reconcile -> busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal bf093f47, phase submitted).
+  224.9s   [A] 0.16s event settled stored — landed in block 4897; saved [indexer: calls ec67b12b8e90…:voteCommit] (0.02 s)
+  224.9s   A: reconcile -> stored — landed in block 4897; saved [indexer: calls ec67b12b8e90…:voteCommit]; local committed vote=true; journal []
+  224.9s PASS  A guard, cut after submit (crash): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 4897; saved [indexer: calls ec67b12b8e90…:voteCommit]", local committed vote=true
+  225.0s PASS  A second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 8 -> 8, journal {"entries":0,"unreadable":0}
+  225.5s   [B] 0.02s ready B scope 9a03ec67d8063e8e
+  226.2s   [B] 0.67s event journal 075450ba (voteCommit)
+  250.3s   [wallet] 2026-12-20T20:24:25.719Z submitted 001fd8569f9c77f0540bb2a80ff2de4506ae696157ee0edafe1c31d0ead0091a89
+  250.3s   [B] 24.77s event submitted 00d58efaff753a87
+  250.3s   B: whole browser SIGKILLed right after 'submitted'
+  250.3s   B: the page's call promise -> evaluate ended: Error: page.evaluate: Target page, context or browser has been closed
+  260.6s   B: browser restarted with the same profile
+  261.1s   [B] 0.03s ready B scope 9a03ec67d8063e8e
+  261.2s   B: reopen -> journal [voteCommit:submitted], local initial vote=null
+  261.3s   [B] 0.13s voteCommit busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal 075450ba, phase submitted).
+  261.3s   B: new commit before reconcile -> busy:call-guard: an earlier call on this private state was submitted and is not settled yet; run reconcile() ("voteCommit", journal 075450ba, phase submitted).
+  261.3s   [B] 0.16s event settled stored — landed in block 4903; saved [indexer: calls ec67b12b8e90…:voteCommit] (0.02 s)
+  261.3s   B: reconcile -> stored — landed in block 4903; saved [indexer: calls ec67b12b8e90…:voteCommit]; local committed vote=true; journal []
+  261.3s PASS  B guard, cut after submit (sigkill): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 4903; saved [indexer: calls ec67b12b8e90…:voteCommit]", local committed vote=true
+  261.3s PASS  B second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 9 -> 9, journal {"entries":0,"unreadable":0}
+  261.9s   [C] 0.02s ready C scope 9a03ec67d8063e8e
+  262.4s   [C] 0.52s event journal 6e3477b3 (voteCommit)
+  262.4s   C: renderer crashed right after 'journal' (before proving/submit)
+  263.0s   [C] 0.02s ready C scope 9a03ec67d8063e8e
+  263.1s   [C] 0.11s event settled dropped — never handed to the node (0.00 s)
+  263.1s   C: reopen -> journal [voteCommit:built]; reconcile -> dropped — never handed to the node; local initial vote=null
+  263.7s   [C] 0.64s event journal 9b7224f3 (voteCommit)
+  286.3s   [wallet] 2026-12-20T20:25:01.733Z submitted 00c3e7684347c4f5f3f1faf7976fe8cc488f73905862f34fd7e2b16740cf19b295
+  286.3s   [C] 23.28s event submitted 00b1345fa55b606f
+  287.3s   [C] 24.32s event settled stored — landed in block 4909; saved [indexer: calls ec67b12b8e90…:voteCommit] (24.18 s)
+  287.3s   [C] 24.32s voteCommit OK SucceedEntirely 24.19 s (guarded)
+  287.3s   C: vote again -> stored:SucceedEntirely; local committed vote=true
+  287.3s PASS  C guard, cut before submit: reconcile "dropped — never handed to the node", vote again stored:SucceedEntirely, local committed vote=true
+  287.4s PASS  C second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 10 -> 10, journal {"entries":0,"unreadable":0}
+  288.1s   [D] 0.02s ready D scope 9a03ec67d8063e8e
+  288.6s   [D] 0.52s event journal 70ccc8b5 (voteCommit)
+  310.3s   [wallet] 2026-12-20T20:25:25.748Z submitted 006386cb49622fb00df8ad47a556dcf4450243c4b9b2fdfff2b1dc65a07f71c19a
+  310.3s   [D] 22.26s event submitted 00c1defead8e965b
+  311.3s   [D] 23.30s event settled stored — landed in block 4913; saved [indexer: calls ec67b12b8e90…:voteCommit] (23.18 s)
+  311.3s   [D] 23.30s voteCommit OK SucceedEntirely 23.27 s (guarded)
+  311.3s PASS  D guard, no cut: stored:SucceedEntirely, local committed vote=false
+  311.9s   [E] 0.02s ready E scope 9a03ec67d8063e8e
+  334.3s   [wallet] 2026-12-20T20:25:49.757Z submitted 00b19932f7d86e769d2f4497521c62358bc70dbbdde8c32b6a1f0e043aa125a1f1
+  334.3s   [E] 22.44s plain submitted 00b19932f7d86e76
+  334.4s   E: renderer crashed right after the plain SDK's submit
+  344.8s   [E] 0.02s ready E scope 9a03ec67d8063e8e
+  345.0s   [E] 0.17s voteCommit ERR failed assert: Already committed this round
+  345.0s   E: reopen -> local initial vote=null; state=commit yes=0 no=0; commit again -> error:failed assert: Already committed this round
+  345.0s PASS  E plain SDK, cut after submit (control): local initial vote=null, commit again "error:failed assert: Already committed this round" -> vote lost
+  345.0s waiting 142 s for the commit deadline
+  502.4s   [wallet] 2026-12-20T20:28:37.802Z submitted 002aba55713816e55f54495acb2c27e9d4d337a2eaa08891f65bb76aeedd2d1eeb
+  503.4s   [org] 470.94s advanceToReveal OK SucceedEntirely 16.82 s (plain)
+  503.4s advanceToReveal: ok:SucceedEntirely
+  504.0s   [A] 0.03s ready A scope 9a03ec67d8063e8e
+  504.4s   [A] 0.43s event journal 912b0f63 (voteReveal)
+  526.4s   [wallet] 2026-12-20T20:29:01.826Z submitted 00075180e1db6954a271ec0b949dfa94988f00be0f1d98237340e048d69043e051
+  526.4s   [A] 22.43s event submitted 004b4c3e8b8d0dcf
+  527.4s   [A] 23.46s event settled stored — landed in block 4949; saved [indexer: calls ec67b12b8e90…:voteReveal] (23.34 s)
+  527.4s   [A] 23.46s voteReveal OK SucceedEntirely 23.42 s (guarded)
+  527.4s PASS  A reveal: stored:SucceedEntirely, local revealed vote=true
+  528.1s   [B] 0.03s ready B scope 9a03ec67d8063e8e
+  528.6s   [B] 0.53s event journal 53cd3135 (voteReveal)
+  550.4s   [wallet] 2026-12-20T20:29:25.839Z submitted 00e209c6ecce9e0654e740efdeab672228be7019ca5560cf2b789727247a4edd1c
+  550.4s   [B] 22.35s event submitted 009b941876da74fa
+  551.4s   [B] 23.38s event settled stored — landed in block 4953; saved [indexer: calls ec67b12b8e90…:voteReveal] (23.23 s)
+  551.4s   [B] 23.38s voteReveal OK SucceedEntirely 23.33 s (guarded)
+  551.4s PASS  B reveal: stored:SucceedEntirely, local revealed vote=true
+  552.1s   [C] 0.03s ready C scope 9a03ec67d8063e8e
+  552.6s   [C] 0.51s event journal d4534851 (voteReveal)
+  574.4s   [wallet] 2026-12-20T20:29:49.863Z submitted 0086747d6544b3e2ab250792cd06563a0cc140820f5391e4fad17ad721d727675a
+  574.4s   [C] 22.36s event submitted 00c37b66fa5b7974
+  575.5s   [C] 23.42s event settled stored — landed in block 4957; saved [indexer: calls ec67b12b8e90…:voteReveal] (23.28 s)
+  575.5s   [C] 23.42s voteReveal OK SucceedEntirely 23.38 s (guarded)
+  575.5s PASS  C reveal: stored:SucceedEntirely, local revealed vote=true
+  576.3s   [D] 0.03s ready D scope 9a03ec67d8063e8e
+  576.9s   [D] 0.65s event journal 3dfde972 (voteReveal)
+  603.8s   [wallet] 2026-12-20T20:30:19.207Z submitted 00cdf95efe4fe71051572e5bad5852d95915d73b672134b79908fbb3e57603683e
+  603.8s   [D] 27.52s event submitted 0060d3a92d2fdd1e
+  604.8s   [D] 28.57s event settled stored — landed in block 4962; saved [indexer: calls ec67b12b8e90…:voteReveal] (28.43 s)
+  604.8s   [D] 28.57s voteReveal OK SucceedEntirely 28.52 s (guarded)
+  604.8s PASS  D reveal: stored:SucceedEntirely, local revealed vote=false
+  605.5s   [E] 0.03s ready E scope 9a03ec67d8063e8e
+  605.7s   [E] 0.22s voteReveal ERR failed assert: Not in reveal phase or not committed
+  605.7s PASS  E reveal (control): "error:failed assert: Not in reveal phase or not committed"
+  605.7s PASS  org journal empty after reveal: {"entries":0,"unreadable":0}
+  606.4s   [A] 0.03s ready A scope 9a03ec67d8063e8e
+  606.4s PASS  A journal empty after reveal: {"entries":0,"unreadable":0}
+  607.0s   [B] 0.03s ready B scope 9a03ec67d8063e8e
+  607.0s PASS  B journal empty after reveal: {"entries":0,"unreadable":0}
+  607.7s   [C] 0.02s ready C scope 9a03ec67d8063e8e
+  607.7s PASS  C journal empty after reveal: {"entries":0,"unreadable":0}
+  608.3s   [D] 0.02s ready D scope 9a03ec67d8063e8e
+  608.3s PASS  D journal empty after reveal: {"entries":0,"unreadable":0}
+  608.8s   [E] 0.02s ready E scope 9a03ec67d8063e8e
+  608.9s PASS  E journal empty after reveal: {"entries":0,"unreadable":0}
+  608.9s PASS  tally: state=reveal yes=3 no=1 (expected yes=3 no=1: A, B, C yes; D no; E's yes lost)
+  609.4s contract ec67b12b8e90492ca123f452e96ad4531711afcc61ff28962152000930a12b65
+
+PASS  A guard, cut after submit (crash): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 4897; saved [indexer: calls ec67b12b8e90…:voteCommit]", local committed vote=true
+PASS  A second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 8 -> 8, journal {"entries":0,"unreadable":0}
+PASS  B guard, cut after submit (sigkill): journal after reopen [voteCommit:submitted], new call busy, reconcile "stored — landed in block 4903; saved [indexer: calls ec67b12b8e90…:voteCommit]", local committed vote=true
+PASS  B second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 9 -> 9, journal {"entries":0,"unreadable":0}
+PASS  C guard, cut before submit: reconcile "dropped — never handed to the node", vote again stored:SucceedEntirely, local committed vote=true
+PASS  C second reconcile: result [], local committed vote=true -> committed vote=true, wallet submits 10 -> 10, journal {"entries":0,"unreadable":0}
+PASS  D guard, no cut: stored:SucceedEntirely, local committed vote=false
+PASS  E plain SDK, cut after submit (control): local initial vote=null, commit again "error:failed assert: Already committed this round" -> vote lost
+PASS  A reveal: stored:SucceedEntirely, local revealed vote=true
+PASS  B reveal: stored:SucceedEntirely, local revealed vote=true
+PASS  C reveal: stored:SucceedEntirely, local revealed vote=true
+PASS  D reveal: stored:SucceedEntirely, local revealed vote=false
+PASS  E reveal (control): "error:failed assert: Not in reveal phase or not committed"
+PASS  org journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  A journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  B journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  C journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  D journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  E journal empty after reveal: {"entries":0,"unreadable":0}
+PASS  tally: state=reveal yes=3 no=1 (expected yes=3 no=1: A, B, C yes; D no; E's yes lost)
