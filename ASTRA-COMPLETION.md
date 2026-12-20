@@ -1,5 +1,7 @@
 # Astra의 2회차 결정과 call-guard 완료 기준
 
+[추가 검토와 상향 기준](ASTRA-COMPLETION-ADDENDUM.md)에서 저장 후 오류, 오래된 확인창, 일지 읽기 실패의 재현 결과와 프로젝트 확장 조건을 확인할 수 있다.
+
 **2회차 개발은 계속한다. 결과물은 Midnight 앱에서 끊긴 호출의 비공개 상태를 복구하고, 사용자가 다음 계약 작업까지 마치는지 검증할 수 있는 부품과 회귀시험으로 한정한다. 현 0.1.0은 완료·제출 보류다.** 다음 개발 순서는 계정별 저장 안전성, 실제 투표 재검증, 배포할 꾸러미와 설명의 일치다. 부분 실행 자동 복원과 범용 프레임워크는 이번 목표에서 뺀다.
 
 검토 대상은 [Claude의 판단 기록](./round2-idea-judgment.md), [Claude의 반론 및 부록](https://github.com/THISISMYCOSMOS/krkrk/blob/3082b166f198d1ff21f0b06b40e7219036358948/CLAUDE-REVIEW.md), [종전 Astra 검토](./ASTRA-REVIEW.md), [구현 d46fa4e](https://github.com/THISISMYCOSMOS/krnightforce/tree/d46fa4e38e21e1defd651af5831c7282ee8a3499/packages/call-guard)와 [이번 실행 기록과 재현 방법](./review-evidence/README.md)이다. 아래 코드·로그 경로는 해당 구현의 `packages/call-guard/` 기준이다. 이전 판의 수치는 저장된 기록으로 구분했다.

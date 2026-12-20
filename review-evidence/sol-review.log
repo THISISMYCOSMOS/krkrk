@@ -1,0 +1,4 @@
+EIO after list: {"first":[],"firstEvents":0,"entryPreserved":true,"statePreserved":true,"retry":"stored","finalState":{"votes":1},"entryRemoved":true}
+Stale confirmation: {"displayedEntry":"earlier-confirmation","currentEntry":"later-confirmation","action":"store","finalState":{"votes":6},"currentEntryRemoved":true}
+EIO during removal: {"callOutcome":"offline","firstState":{"votes":1},"entryPreserved":true,"retry":"stored","additionalSets":0,"finalState":{"votes":1},"submissions":1,"entryRemoved":true}
+EIO during release: {"callErrorCode":"EIO","settled":["stored"],"finalState":{"votes":1},"sets":1,"submissions":1,"entries":0}

@@ -1,0 +1,9 @@
+beforeRemove {"error":["CallNotStoredError","offline","call-guard: offline: not settled: remove EIO; the journal entry is kept, run reconcile()"],"state":1,"journal":1,"events":["offline"]}
+retry reconcile: [ 'stored' ] total 1 submissions 1
+retry same call: 2 submissions 2
+afterRemove {"error":["CallNotStoredError","offline","call-guard: offline: not settled: syncDir EIO; the journal entry is kept, run reconcile()"],"state":1,"journal":0,"events":["offline"]}
+retry reconcile: [] total 1 submissions 1
+retry same call: 2 submissions 2
+release {"error":["Error",null,"unlock EIO"],"state":1,"journal":0,"events":["stored"]}
+retry reconcile: [] total 1 submissions 1
+retry same call: 2 submissions 2
