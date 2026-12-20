@@ -1,0 +1,80 @@
+# A1: DAPP-SCAN A·B·H target lines found by an A·B·H rule in the same file. 2026-12-20T18:56:38.383Z node v22.23.5
+# file = same file (the A1 criterion); line = a finding inside the cited range ±3 (stricter, for information)
+
+FOUND file / FOUND line  [gap] capacity-exchange packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34-38 (B/A)
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:4 A-inmemory
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:5 A-inmemory
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34 B-export-not-implemented
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:37 B-export-not-implemented
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:59 B-export-not-implemented
+    packages/midnight-core/src/inMemoryPrivateStateProvider.ts:62 B-export-not-implemented
+FOUND file / FOUND line  [gap] example-bboard api/src/index.ts:69 (A)
+    api/src/index.ts:69 A-todo
+FOUND file / FOUND line  [gap] example-bboard bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226-229 (A)
+    bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226 A-inmemory
+    bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:229 A-inmemory
+    bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:229 H-no-tab-lock
+FOUND file / FOUND line  [gap] example-bboard bboard-ui/src/in-memory-private-state-provider.ts:147-160 (B)
+    bboard-ui/src/in-memory-private-state-provider.ts:36 A-inmemory
+    bboard-ui/src/in-memory-private-state-provider.ts:40 A-inmemory
+    bboard-ui/src/in-memory-private-state-provider.ts:147 B-own-backup
+FOUND file / FOUND line  [gap] blindcartel web/src/lib/BrowserBlindCartelManager.ts:48-76 (A/B)
+    web/src/lib/BrowserBlindCartelManager.ts:50 A-localstorage-secret
+    web/src/lib/BrowserBlindCartelManager.ts:63 A-localstorage-secret
+    web/src/lib/BrowserBlindCartelManager.ts:137 A-inmemory
+    web/src/lib/BrowserBlindCartelManager.ts:137 H-no-tab-lock
+FOUND file / FOUND line  [gap] blindcartel web/src/lib/BrowserBlindCartelManager.ts:137 (B/A)
+    web/src/lib/BrowserBlindCartelManager.ts:50 A-localstorage-secret
+    web/src/lib/BrowserBlindCartelManager.ts:63 A-localstorage-secret
+    web/src/lib/BrowserBlindCartelManager.ts:137 A-inmemory
+    web/src/lib/BrowserBlindCartelManager.ts:137 H-no-tab-lock
+FOUND file / FOUND line  [gap] blindcartel web/src/in-memory-private-state-provider.ts:77-100 (B/A)
+    web/src/in-memory-private-state-provider.ts:18 A-inmemory
+    web/src/in-memory-private-state-provider.ts:22 A-inmemory
+    web/src/in-memory-private-state-provider.ts:77 B-own-backup
+FOUND file / FOUND line  [gap] midnight-sealed-bid-marketplace frontend/src/lib/midnight.ts:84-86 (B)
+    frontend/src/lib/midnight.ts:53 A-inmemory
+    frontend/src/lib/midnight.ts:84 B-export-not-implemented
+    frontend/src/lib/midnight.ts:160 H-no-tab-lock
+FOUND file / FOUND line  [gap] midnight-sealed-bid-marketplace frontend/src/lib/contract.ts:110 (A/H)
+    frontend/src/lib/contract.ts:110 A-localstorage-secret
+FOUND file / FOUND line  [gap] midnight-sealed-bid-marketplace frontend/src/lib/secret.ts:14,22 (A/H)
+    frontend/src/lib/secret.ts:14 A-localstorage-secret
+    frontend/src/lib/secret.ts:22 A-localstorage-secret
+FOUND file / FOUND line  [gap] midnight-sealed-bid-marketplace frontend/src/app/create/page.tsx:114-120 (G/H)
+    frontend/src/app/create/page.tsx:118 H-localstorage-state
+FOUND file / FOUND line  [gap] midnight-sealed-bid-marketplace frontend/src/components/AuctionDashboard.tsx:76-106 (G/H)
+    frontend/src/components/AuctionDashboard.tsx:103 H-localstorage-state
+FOUND file / FOUND line  [gap] sotto ui/src/keys.ts:4-22 (B/A)
+    ui/src/keys.ts:12 A-localstorage-secret
+    ui/src/keys.ts:20 A-localstorage-secret
+FOUND file / FOUND line  [gap] sotto ui/src/App.tsx:531-535,633-647 (B/A)
+    ui/src/App.tsx:444 A-localstorage-secret
+    ui/src/App.tsx:635 B-own-backup
+FOUND file / FOUND line  [gap] sotto ui/src/chain.ts:84,132-134 (A)
+    ui/src/chain.ts:84 A-inmemory
+    ui/src/chain.ts:84 H-no-tab-lock
+FOUND file / FOUND line  [gap] sotto ui/src/App.tsx:435-446 (E/H)
+    ui/src/App.tsx:444 A-localstorage-secret
+    ui/src/App.tsx:635 B-own-backup
+FOUND file / FOUND line  [gap] midnight-seabattle battleship-ui/src/MyBattles.tsx:15,157 (G/H)
+    battleship-ui/src/MyBattles.tsx:15 H-offchain-index
+FOUND file / FOUND line  [gap] midnight-sea-battle-hackathon src/services/private-state-provider.ts:18-58 (A/B)
+    src/services/private-state-provider.ts:18 B-provider-no-export
+    src/services/private-state-provider.ts:27 A-localstorage-secret
+    src/services/private-state-provider.ts:31 A-localstorage-secret
+    src/services/private-state-provider.ts:40 A-localstorage-secret
+    src/services/private-state-provider.ts:45 A-localstorage-secret
+    src/services/private-state-provider.ts:49 A-localstorage-secret
+    src/services/private-state-provider.ts:58 A-localstorage-secret
+FOUND file / FOUND line  [gap] midnight-sea-battle-hackathon src/services/game-service.ts:64-66 (H/A)
+    src/services/game-service.ts:64 H-no-state-dead-end
+FOUND file / FOUND line  [positive] midnight-passport-sdk packages/adapter-browser/src/index.ts:27 (H)
+    packages/adapter-browser/src/index.ts:27 H-no-tab-lock (note)
+FOUND file / FOUND line  [positive] midnight-passport-sdk packages/adapter-waas/src/metadata.ts:47-48 (H)
+    packages/adapter-waas/src/metadata.ts:47 H-no-tab-lock (note)
+    packages/adapter-waas/src/metadata.ts:48 H-no-tab-lock (note)
+
+gap targets 19: same file 19/19 (100.0%), within range 19/19 (100.0%)
+positive targets (tab lock present, reported as a note): 2/2
+A1 PASS (needs >= 80% same file)

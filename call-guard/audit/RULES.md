@@ -1,0 +1,149 @@
+# `call-guard audit` 규칙
+
+`npx call-guard audit <폴더>`는 DApp 소스를 읽기만 해서 DAPP-SCAN(제품 계획 FINAL-PLAN의 증거표, 12개 저장소·48건)에서 손으로 찾은 패턴을 파일:줄로 알려 줘요.
+결과는 **확인할 곳**이에요. 취약점 판정이 아니에요. 줄 단위 정규식 점검이라 문맥을 모르고, 아래처럼 거짓 양성(맞지 않는데 나옴)과 거짓 음성(맞는데 안 나옴)이 있어요.
+
+- 읽기만 해요. 설치·빌드·실행을 하지 않고, 소스를 밖으로 보내지 않아요(audit 코드에 네트워크 호출 0건, `test/audit.unit.ts`가 검사).
+- 건너뛰는 폴더: `node_modules`, `.git`, `dist`, `build`, `out`, `coverage`, `.next`, `.turbo`, `.cache`, `managed`(컴파일된 계약), `target`, `.yarn`, `vendor`. 링크는 따라가지 않아요.
+- 시험 파일(`test/`, `tests/`, `__tests__/`, `e2e/`, `*.test.ts`, `*.spec.ts`)은 기본으로 빼요. `--include-tests`로 넣어요.
+- 못 읽는 파일, 1 MB가 넘는 파일, NUL 바이트가 있는 파일은 건너뛰고 **건너뛴 수와 이유**를 출력해요.
+- 기기에 비공개 상태를 두는 흔적(`privateStateId`, 직접 만든 저장소, 비공개 상태를 쓰는 증인, localStorage의 비밀, 인메모리 저장소)이 하나도 없으면 **필요 없음**이라고 말하고 [WHEN-NOT](../docs/WHEN-NOT.md)를 가리켜요.
+- 분류 문자는 DAPP-SCAN과 같아요: A 비공개 상태 휘발, B 백업·내보내기, C 호출 결과 미정, D 재시도, H 여러 탭·기기.
+
+아래 "실제 예"는 DAPP-SCAN 12개 저장소(고정 커밋)를 돌린 결과(`test/logs/audit-runs.txt`)에서 가져왔어요.
+
+## A-inmemory — 메모리에만 있는 비공개 상태 저장소 (A)
+
+**찾는 것:** `inMemoryPrivateStateProvider`(이름에 InMemory…PrivateStateProvider가 든 것)를 쓰거나 정의하는 줄(import 줄 제외). 직접 만든 저장소(`setSigningKey`와 `get`/`set` 메서드가 있음)가 localStorage·IndexedDB·level 없이 `new Map`을 쓰면 그 첫 줄.
+
+**실제 예:** example-bboard `bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226`, sotto `ui/src/chain.ts:84`.
+
+**거짓 양성 예:**
+- 시험·CLI 스크립트가 일부러 인메모리 저장소를 쓰는 곳. capacity-exchange `apps/coupler-cli/src/local/counter.ts`는 한 번 돌고 끝나는 로컬 CLI라 새로고침 유실이 문제가 아닐 수 있어요.
+- 비공개 상태를 주 비밀에서 매번 다시 만드는 앱(sotto처럼 호출 직전 `set()`으로 다시 넣음). 남길 것이 없으면 [WHEN-NOT](../docs/WHEN-NOT.md) 1번이에요.
+- 캐시용 `Map`을 둔 영속 저장소를 이 규칙이 저장소 본체로 착각할 수 있어요(저장소 파일에 `localStorage`/`indexedDB`/`level` 글자가 없을 때).
+
+**거짓 음성 예:** 이름에 InMemory가 없는 메모리 저장소(예: `const states = {}`에 담는 객체 저장소).
+
+## A-localstorage-secret — localStorage에 둔 비밀 (A)
+
+**찾는 것:** `localStorage`/`sessionStorage`의 `setItem`/`getItem` 줄 중 (1) 그 파일이 직접 만든 비공개 상태 저장소이거나, (2) 앞뒤 4줄 또는 파일 이름에 secret·private·credential·seed·mnemonic·signing·password·nonce·salt·sk·bid·member·witness 같은 낱말이 있는 곳. `localStorage.clear()`도 여기서 알려요(이 출처의 다른 값까지 지움).
+
+**실제 예:** blindcartel `web/src/lib/BrowserBlindCartelManager.ts:50`, midnight-sealed-bid-marketplace `frontend/src/lib/secret.ts:14`, midnight-sea-battle-hackathon `src/services/private-state-provider.ts:40`(`clear()`).
+
+**거짓 양성 예:**
+- 비밀이 아닌 식별자. midnight-passport-sdk `experiments/passkey-prf-linking/nightfi/src/App.tsx:76`은 WebAuthn 자격 증명 **id**(`CREDENTIAL_ID_KEY`)를 저장해요. 공개해도 되는 값이에요.
+- 근처에 낱말이 있을 뿐인 값. sotto `ui/src/App.tsx:444`는 보낸 메시지 원문인데, 같은 화면의 "member" 낱말 때문에 비밀로 분류돼요(DAPP-SCAN은 E/H로 적음).
+- 암호화한 값을 localStorage에 두는 곳. 이 규칙은 평문인지 모르고 알려요.
+
+**거짓 음성 예:** 키 이름과 값이 다른 파일의 상수로 감싸져 있고 근처에 낱말이 없는 곳(H-localstorage-state로 나옴). `idb-keyval` 같은 IndexedDB 래퍼에 평문으로 둔 비밀.
+
+## A-todo — 비공개 상태 저장에 대한 TODO (A)
+
+**찾는 것:** 주석에 `TODO`/`FIXME`/`XXX`와 "private state"(또는 `privateState`)가 함께 있는 줄.
+
+**실제 예:** example-bboard `api/src/index.ts:69` "TODO: Update BBoardAPI to use contract level private state storage."
+
+**거짓 양성 예:** 저장과 상관없는 TODO("TODO: rename privateState field").
+
+**거짓 음성 예:** 낱말이 다른 TODO("TODO: persist secrets").
+
+## B-export-not-implemented — 내보내기 'not implemented' (B)
+
+**찾는 것:** `exportPrivateStates`/`importPrivateStates`/`exportSigningKeys`/`importSigningKeys` 정의 줄부터 3줄 안에 `throw`와 "not implemented / unimplemented / not supported / unsupported / not available"이 함께 있는 곳.
+
+**실제 예:** capacity-exchange `packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34`, midnight-sealed-bid-marketplace `frontend/src/lib/midnight.ts:84`.
+
+**거짓 양성 예:** 다른 저장소로 위임하기 전의 자리 표시자인데, 실제 앱 경로에서는 그 저장소를 쓰지 않는 곳(죽은 코드).
+
+**거짓 음성 예:** 다른 문구로 던지는 곳. call-guard의 시험 shim `test/browser-devnet/idb-private-state.ts:26`은 `'not in test shim'`으로 던져서 이 규칙에 안 나와요. 내보내기가 실제로 안 되는 점은 같으니, 손으로 확인하세요.
+
+## B-own-backup — 직접 만든 백업·내보내기 (B)
+
+**찾는 것:** (1) 직접 만든 저장소 안에서 `exportPrivateStates`를 구현한 줄(던지지 않는 것). (2) backup·credential·secret·restore 낱말이 있는 파일에서, 앞뒤 3줄에 같은 낱말이나 key가 있는 `download(`·`URL.createObjectURL(`·`new Blob(` 줄.
+
+**실제 예:** example-bboard `bboard-ui/src/in-memory-private-state-provider.ts:147`, sotto `ui/src/App.tsx:635`(`sotto-credential.txt` 내려받기).
+
+**거짓 양성 예:**
+- 공식 형식 그대로 다른 영속 저장소에 위임하는 export(직접 만든 저장소가 공식 저장소를 감쌈).
+- 비밀이 아닌 파일 내려받기(예: "key" 낱말이 근처에 있는 CSV 내보내기).
+
+**거짓 음성 예:** 클립보드 복사·QR 코드로 만든 백업, 서버로 올리는 백업.
+
+## B-provider-no-export — 내보내기가 없는 저장소 (B)
+
+**찾는 것:** 직접 만든 저장소(`implements PrivateStateProvider`, 또는 `setSigningKey`와 `get`/`set` 메서드가 있는 객체) 파일에 `exportPrivateStates`가 아예 없는 경우, 클래스 줄 하나.
+
+**실제 예:** midnight-sea-battle-hackathon `src/services/private-state-provider.ts:18`.
+
+**거짓 양성 예:** 다른 저장소를 감싸는 래퍼가 옛 SDK 판에 맞춰 export를 안 적은 곳. midnight-seabattle `battleship-ui/src/components/privateStateProvider.ts:5`의 `WrappedPrivateStateProvider`는 로그를 남기는 래퍼예요. 감싼 저장소에 export가 있어도 래퍼가 내보내지 않으면 앱에서는 못 쓰니 확인할 가치는 있어요.
+
+**거짓 음성 예:** 메서드 이름을 다르게 지은 저장소(`backup()`).
+
+## C-call-no-journal — 일지·reconcile 없이 부르는 호출 (C)
+
+**찾는 것:** 폴더 어딘가에 `privateStateId`가 있고(비공개 상태를 쓰는 호출이 있음), call-guard import나 `.reconcile(` 호출이 없을 때 `submitCallTx(`·`.callTx.<회로>(` 줄.
+
+**실제 예:** example-bboard `api/src/index.ts:141`, shadowvault `src/deploy-and-serve.ts:101`, sotto `ui/src/chain.ts:134`.
+
+**거짓 양성 예:**
+- 비공개 상태를 바꾸지 않는 회로 호출(증인이 받은 상태를 그대로 돌려줌). 폴더 단위로만 `privateStateId`를 보니 회로마다 가르지 못해요. [WHEN-NOT](../docs/WHEN-NOT.md) 2번.
+- 다른 이름의 일지·복구 코드를 직접 짠 곳(`.reconcile(` 이름이 아니면 모름).
+- 배포 스크립트처럼 한 번 돌리고 사람이 결과를 보는 곳.
+
+**거짓 음성 예:** `privateStateId` 없이 `deployContract`의 `initialPrivateState`로만 상태를 넘기는 앱, `submitTx`를 직접 조립하는 앱.
+
+## D-own-retry — 직접 짠 재시도 (D)
+
+**찾는 것:** 이름에 retry·backoff가 든 함수 정의, rxjs `retry(`/`retryWhen(` 연산자, `attempt`·`retries`·`retryCount`·`tries`를 쓰는 `for`/`while` 루프.
+
+**실제 예:** midnight-seabattle `battleship-ui/src/components/retryWithBackoff.ts:3`, `battleship-api/src/index.ts:114`(rxjs `retry`).
+
+**거짓 양성 예:**
+- 거래 제출과 상관없는 대기·폴링. zip-midnight-mlh-202605-hack `src/deploy.ts:50`은 증명 서버가 떴는지 묻는 루프예요.
+- 지갑 승인 창 버그를 피하는 재시도. capacity-exchange `packages/midnight-core/src/extensionApprovalGuard.ts:114`는 "너무 빨리 온 거절"만 다시 묻는 것으로, 제출이 아니에요(DAPP-SCAN F/D).
+- S3 업로드 같은 체인 밖 재시도(capacity-exchange `packages/archive-tools/src/aws/s3-store.ts:93`).
+
+**거짓 음성 예:** `setTimeout`으로 자기 자신을 다시 부르는 재귀 재시도, 사용자에게 "Retry" 버튼만 보여 주는 화면.
+
+## H-no-tab-lock — 탭 잠금 없음 (H)
+
+**찾는 것:** 브라우저 파일(`.tsx`/`.jsx`, 또는 `window`·`document`·`import.meta.env`·`localStorage`·`navigator`를 씀)에서 `privateStateProvider:`/`= ` 값을 주는 줄(타입 표기 제외)인데, 폴더 어디에도 `navigator.locks`·`BroadcastChannel`이 없을 때. 잠금이 있으면 같은 줄과 잠금 줄을 **참고**로만 보여 줘요(`--notes`).
+
+**실제 예:** example-bboard `bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:229`. 참고: midnight-passport-sdk `packages/adapter-waas/src/metadata.ts:47`(12곳 중 유일한 탭 잠금).
+
+**거짓 양성 예:**
+- 저장소 자체가 잠금을 가진 경우(나중에 나올 vault처럼 패키지 안에서 Web Locks를 씀). 이 규칙은 폴더 안의 글자만 봐요.
+- 한 탭만 열 수 있게 다른 방식(서비스 워커, `storage` 이벤트)으로 막은 앱.
+
+**거짓 음성 예:** 브라우저 표식이 없는 공용 모듈에서 저장소를 만드는 앱.
+
+## H-localstorage-state — localStorage에만 있는 앱 상태 (H)
+
+**찾는 것:** 비밀 낱말이 근처에 없는 `localStorage.setItem`/`sessionStorage.setItem`(직접 만든 저장소 파일, 비밀 이름 파일은 A-localstorage-secret이 맡음).
+
+**실제 예:** midnight-sealed-bid-marketplace `frontend/src/app/create/page.tsx:118`(내 경매 목록), midnight-sea-battle-hackathon `src/services/store.ts:144`.
+
+**거짓 양성 예:** 화면 설정(테마, 튜토리얼 진행 — capacity-exchange `apps/demo/src/hooks/useTutorialState.ts:49`)처럼 다른 기기에 없어도 되는 값.
+
+**거짓 음성 예:** IndexedDB·쿠키에 둔 같은 종류의 상태.
+
+## H-no-state-dead-end — 이 기기에 상태가 없으면 막힘 (H)
+
+**찾는 것:** `privateStateProvider.get(…)`(또는 `.forContract(…).get(…)`) 뒤 4줄 안에 null/undefined 검사와 `throw`가 함께 있는 곳.
+
+**실제 예:** midnight-sea-battle-hackathon `src/services/game-service.ts:64` "No private state found, could not join contract".
+
+**거짓 양성 예:** 정말로 이 기기에서 시작한 사람만 할 수 있어야 하는 동작(배포자 전용). sereno `cli/src/api.ts:415`는 "먼저 배포하거나 참가하라"는 안내라 막힘이라기보다 순서 안내예요.
+
+**거짓 음성 예:** 오류 대신 빈 상태로 조용히 새로 시작하는 곳(이쪽이 더 위험할 수 있어요).
+
+## H-offchain-index — 체인 밖 공유 색인 (H)
+
+**찾는 것:** `firebase/firestore`, `firebase/database`, `@supabase/supabase-js` import 줄.
+
+**실제 예:** midnight-seabattle `battleship-ui/src/MyBattles.tsx:15`.
+
+**거짓 양성 예:** 체인 상태가 아닌 것(채팅, 프로필)을 Firebase에 두는 앱.
+
+**거짓 음성 예:** 자체 서버 API로 만든 색인.
