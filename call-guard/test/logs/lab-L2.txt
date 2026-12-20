@@ -1,0 +1,104 @@
+# node lab/cli.ts lab --out /tmp/lab-L2 (default: runner fake, all 18 scenes + baseline, subjects plain-sdk + call-guard) (2026-12-20T22:00:57Z, node v22.23.5)
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost
+    plain-sdk/move-stale-backup                          ok
+    plain-sdk/move-foreign-backup#scope                  ok
+    plain-sdk/move-foreign-backup#network                ok
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost
+    call-guard/move-stale-backup                         ok
+    call-guard/move-foreign-backup#scope                 ok
+    call-guard/move-foreign-backup#network               ok
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+
+plain-sdk: ok 12, lost 9; loses in: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch
+call-guard: ok 19, lost 2; loses in: device-store-wiped move-pending-export
+cells 42: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 9.6 s
+report: /tmp/lab-L2/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+wall 9.742 s
+exit 0
+
+# same, --runner all (block + kill + tab)
+cells 78: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 25.4 s
+report: /tmp/lab-L2all/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+wall 25.49 s
+exit 0
+
+# a wrong cell -> exit != 0: asserted subject call-guard~broken (plain SDK under that name, test/lab/fixtures/subjects.ts)
+cells 21: red 10, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 1; 0.6 s
+report: /tmp/lab-L2broken/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+exit 1

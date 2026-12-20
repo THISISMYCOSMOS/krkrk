@@ -1,0 +1,53 @@
+// lab hosts: where a device runs. The scene scripts (scenes.ts) only talk to a Host, so the same script runs a
+// device in this process (runners/fake.ts), in a child process that is SIGKILLed at the point (runners/node-kill.ts)
+// or in a Chromium tab that is closed at the point (runners/chromium.ts). The chain always lives here, in the lab.
+import type { FakeChain } from './fake-chain.ts';
+import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike } from './contract.ts';
+import type { Probe } from './proxy.ts';
+
+export interface DeviceSpec {
+  /** Storage id (same id = same device). */
+  storage: string;
+  cut?: { point: Point; method: Method };
+  /** Another account (scene 16#scope). */
+  scope?: string;
+}
+
+export interface Dev {
+  call(): Promise<{ ok: boolean; error?: string }>;
+  recover(): Promise<{ outcomes: string[] }>;
+  stateHash(): Promise<string | null>;
+  exportBackup?(): Promise<string>;
+  importBackup?(file: string): Promise<{ verdicts: string[] }>;
+  close(): Promise<void>;
+  /** Gone without close() (scene 13): in-process the device is abandoned, a child is SIGKILLed, a tab closed. */
+  kill(): Promise<void>;
+  probe(): Promise<Probe>;
+  endOutage(): Promise<void>;
+  readonly has: { exportBackup: boolean; importBackup: boolean };
+}
+
+/** What every host reads at open time (the cell's chain and contract change per cell). */
+export interface LabRun {
+  chain: FakeChain;
+  marker: string;
+  scope: string;
+  timing: { waitMs: number; pollMs: number; ttlMarginMs: number };
+  contract: { address: string; privateStateId: string; circuitId: string };
+  /** Folder for this run's device storages (Node hosts). */
+  root: string;
+}
+
+export interface Host {
+  readonly name: string;
+  readonly method: Method | 'none';
+  newStorage(tag: string): string;
+  open(spec: DeviceSpec): Promise<Dev>;
+  /** Wipe only the device's private-state store (scene 11). */
+  wipe(storage: string): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export function makeContext(o: { providers: LabProviders; storage: LabStorage; scope: string; marker: string; genesis: string; sdk: LabSdk; contract: LabRun['contract']; timing: LabRun['timing']; instrumentStore: (p: PrivateStateLike) => PrivateStateLike }): LabContext {
+  return { providers: o.providers, chain: 'fake', storage: o.storage, scope: o.scope, network: { networkId: 'lab-fake', genesis: o.genesis }, marker: o.marker, sdk: o.sdk, contract: o.contract, instrumentStore: o.instrumentStore, timing: o.timing };
+}

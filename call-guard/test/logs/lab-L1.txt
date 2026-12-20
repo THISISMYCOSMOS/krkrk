@@ -1,0 +1,124 @@
+# node lab/cli.ts lab --runner all --scenes cut-before-prove,cut-during-prove,cut-before-submit,cut-after-submit,cut-after-return,cut-before-store,cut-before-cleanup,indexer-cut,wallet-submit-error,device-two-tabs --out /tmp/lab-L1 (2026-12-20T22:00:21Z, node v22.23.5, HEAD 0fdcda5 + lab worktree changes)
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-before-prove@kill                      ok
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-during-prove@kill                      ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-before-submit@kill                     ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@kill                      lost
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-after-return@kill                      lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-store@kill                      lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/cut-before-cleanup@kill                    ok
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/indexer-cut@kill                           lost
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/wallet-submit-error@kill                   lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/device-two-tabs                            lost
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-before-prove@kill                     ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-during-prove@kill                     ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-before-submit@kill                    ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@kill                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-after-return@kill                     ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-store@kill                     ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/cut-before-cleanup@kill                   ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/indexer-cut@kill                          ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/wallet-submit-error@kill                  ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/device-two-tabs                           ok
+
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-before-prove@kill                      ok
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-during-prove@kill                      ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-before-submit@kill                     ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@kill                      lost
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-after-return@kill                      lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-store@kill                      lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/cut-before-cleanup@kill                    ok
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/indexer-cut@kill                           lost
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/wallet-submit-error@kill                   lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/device-two-tabs                            lost
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-before-prove@kill                     ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-during-prove@kill                     ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-before-submit@kill                    ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@kill                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-after-return@kill                     ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-store@kill                     ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/cut-before-cleanup@kill                   ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/indexer-cut@kill                          ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/wallet-submit-error@kill                  ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/device-two-tabs                           ok
+
+plain-sdk: ok 12, lost 16; loses in: cut-after-submit@block cut-after-submit@kill cut-after-submit@tab cut-after-return@block cut-after-return@kill cut-after-return@tab cut-before-store@block cut-before-store@kill cut-before-store@tab indexer-cut@block indexer-cut@kill indexer-cut@tab wallet-submit-error@block wallet-submit-error@kill wallet-submit-error@tab device-two-tabs
+call-guard: ok 28; loses in: -
+cells 56: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 23.5 s
+report: /tmp/lab-L1/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+
+real	0m23.647s
+user	0m18.402s
+sys	0m3.477s
+exit 0

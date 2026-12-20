@@ -1,0 +1,160 @@
+// call-guard lab: the loss tester. Runs subjects through the 18 scenes on a fake chain and writes the grid.
+//
+//   node lab/cli.ts [lab] [options]            (npx call-guard lab, once bin/call-guard.ts dispatches "lab" here)
+//     --runner fake|kill|tab|all   fake (default) = scenes 1–9 @block in-process; kill = @kill (child processes);
+//                                  tab = @tab (Chromium, needs Playwright: PLAYWRIGHT_PATH); all = the three
+//     --subjects a,b               built-in: plain-sdk, call-guard (default both)
+//     --subject-module <file>      also load subjects from a module (default export LabSubject or `subjects` record; in-process and kill runners)
+//     --scenes x,y                 scene names (and/or baseline); default all
+//     --runs N                     runs per cell (default 1)
+//     --out DIR                    report folder (default ./lab-report): report.json, report.html, runs.jsonl
+//     --mutants [M1,M3,...]        L4: run the grid on broken guards (copies of src/ with test/mutants.ts patches)
+//     --quiet                      only the summary line
+// Exit: 0 green; 1 a red or not-run cell (4.1.5) / a mutant without a red cell; 2 only unverified/incomplete cells
+// of an asserted subject (R-6); 3 a report file holds a secret (L6); 4 usage.
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stateHash } from '../src/index.ts';
+import { FakeChain, hex } from './engine/fake-chain.ts';
+import { runGrid } from './engine/grid.ts';
+import { hashTable } from './engine/scenes.ts';
+import { builtinSubjects, nodeGuardEnv, LAB_JOURNAL_PASSWORD } from './engine/reference/node.ts';
+import { callGuardSubject } from './engine/reference/call-guard.ts';
+import { LAB_MUTANTS, loadGuardCopy } from './engine/mutants.ts';
+import { InProcessHost } from './runners/fake.ts';
+import { NodeKillHost } from './runners/node-kill.ts';
+import { SCENES, type LabSubject, type Method } from './engine/contract.ts';
+import type { LabRun, Host } from './engine/host.ts';
+import type { CellRecord } from './engine/scenes.ts';
+import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.ts';
+import { renderHtml } from './report/html.ts';
+import { secretsOf, scanFiles, scanText } from './report/plaintext.ts';
+
+const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard] [--subject-module file] [--scenes a,b] [--runs N] [--out DIR] [--mutants [ids]] [--quiet]';
+const RUNNERS: Record<string, Method[]> = { fake: ['block'], kill: ['kill'], tab: ['tab'], all: ['block', 'kill', 'tab'] };
+
+export interface LabOptions { runner: string; subjects?: string[]; subjectModule?: string; scenes?: string[]; runs: number; out: string; mutants?: string[] | true; quiet: boolean }
+
+export function parseArgs(argv: string[]): LabOptions | string {
+  const a = argv[0] === 'lab' ? argv.slice(1) : argv.slice();
+  const o: LabOptions = { runner: 'fake', runs: 1, out: 'lab-report', quiet: false };
+  for (let i = 0; i < a.length; i++) {
+    const k = a[i]; const v = () => { const x = a[++i]; if (x === undefined || x.startsWith('--')) throw new Error(`${k} needs a value`); return x; };
+    try {
+      if (k === '--runner') { o.runner = v(); if (!RUNNERS[o.runner]) return `unknown runner ${o.runner}`; }
+      else if (k === '--subjects') o.subjects = v().split(',').map((s) => s.trim()).filter(Boolean);
+      else if (k === '--subject-module') o.subjectModule = path.resolve(v());
+      else if (k === '--scenes') o.scenes = v().split(',').map((s) => s.trim()).filter(Boolean);
+      else if (k === '--runs') { o.runs = Number(v()); if (!Number.isInteger(o.runs) || o.runs < 1) return '--runs must be a whole number >= 1'; }
+      else if (k === '--out') o.out = v();
+      else if (k === '--mutants') { const x = a[i + 1]; if (x && !x.startsWith('--')) { o.mutants = x.split(','); i++; } else o.mutants = true; }
+      else if (k === '--quiet') o.quiet = true;
+      else if (k === '--help' || k === '-h') return 'help';
+      else return `unknown option ${k}`;
+    } catch (e: any) { return e.message; }
+  }
+  for (const s of o.scenes ?? []) if (s !== 'baseline' && !SCENES.some((x) => x.name === s)) return `unknown scene ${s}`;
+  return o;
+}
+
+function newLab(root: string): LabRun {
+  return { chain: new FakeChain(), marker: `LAB-MARKER-${hex(12)}`, scope: 'lab-account-a', timing: { waitMs: 1500, pollMs: 2, ttlMarginMs: 120_000 }, contract: { address: `02${hex(32)}`, privateStateId: 'lab-ps', circuitId: 'increment' }, root };
+}
+
+async function hostFor(method: Method, subject: LabSubject, lab: LabRun, o: LabOptions): Promise<Host> {
+  if (method === 'block') return new InProcessHost(subject, lab);
+  if (method === 'kill') return new NodeKillHost(subject.name, lab, { subjectModule: o.subjectModule });
+  const { ChromiumHost } = await import('./runners/chromium.ts');
+  return ChromiumHost.start(subject.name, lab);
+}
+
+async function loadSubjects(o: LabOptions): Promise<LabSubject[]> {
+  const all: Record<string, LabSubject> = { ...builtinSubjects() };
+  if (o.subjectModule) {
+    const m = await import(pathToFileURL(o.subjectModule).href);
+    const list: LabSubject[] = m.default?.open ? [m.default] : Object.values(m.subjects ?? m).filter((s: any) => s?.open) as LabSubject[];
+    for (const s of list) all[s.name] = s;
+  }
+  const names = o.subjects ?? Object.keys(all);
+  return names.map((n) => { const s = all[n]; if (!s) throw new Error(`no subject ${n} (have: ${Object.keys(all).join(', ')})`); return s; });
+}
+
+function writeReport(r: LabReport, out: string, secrets: ReturnType<typeof secretsOf>, extraText = ''): number {
+  mkdirSync(out, { recursive: true });
+  const files = { json: path.join(out, 'report.json'), html: path.join(out, 'report.html'), jsonl: path.join(out, 'runs.jsonl') };
+  writeFileSync(files.jsonl, toJsonl(r.cells));
+  const scanned = [files.json, files.html, files.jsonl].map((f) => path.basename(f));
+  r.plaintext = { files: scanned, hits: 0 };
+  writeFileSync(files.json, JSON.stringify(r, null, 2) + '\n');
+  writeFileSync(files.html, renderHtml(r));
+  const hits = scanFiles(Object.values(files), secrets).filter((x) => x.hits.length);
+  const textHits = scanText(extraText, secrets);
+  r.plaintext.hits = hits.reduce((n, x) => n + x.hits.length, 0) + textHits.length;
+  writeFileSync(files.json, JSON.stringify(r, null, 2) + '\n');
+  for (const h of hits) console.error(`lab: PLAINTEXT ${path.basename(h.file)} holds: ${h.hits.join(', ')}`);
+  if (textHits.length) console.error(`lab: PLAINTEXT terminal output holds: ${textHits.join(', ')}`);
+  return r.plaintext.hits;
+}
+
+async function runMutants(o: LabOptions, ids: string[] | true): Promise<number> {
+  const chosen = LAB_MUTANTS.filter((m) => ids === true || ids.includes(m.id));
+  const root = mkdtempSync(path.join(tmpdir(), 'cg-lab-mut-'));
+  const lines: string[] = [];
+  const say = (s: string) => { lines.push(s); console.log(s); };
+  say(`call-guard lab L4: ${chosen.length} broken guards (patches of test/mutants.ts on a copy of src/, checkDecision call removed), runner fake, ${o.runs} run(s) per cell`);
+  let code = 0;
+  const one = async (label: string, m?: (typeof LAB_MUTANTS)[number]) => {
+    const copy = await loadGuardCopy(m);
+    try {
+      if (copy.error || !copy.mod) { say(`${label}: ERROR ${copy.error}`); return -1; }
+      const lab = newLab(path.join(root, label));
+      const subject = callGuardSubject(nodeGuardEnv(copy.mod, label), `call-guard~${label}`);
+      const cells = await runGrid({ subjects: [subject], methods: ['block'], scenes: o.scenes, runs: o.runs, lab, table: hashTable(lab.marker, copy.mod.stateHash), host: (mm, s) => hostFor(mm, s, lab, o) });
+      const red = cells.filter((c) => c.red);
+      say(`${label}${m ? ` ${m.name}` : ' (control: unmutated copy)'}${copy.variant ? ` (alt ${copy.variant})` : ''}: red ${red.length}/${cells.length}${red.length ? ` — ${red.map((c) => `${c.id.slice(c.subject.length + 1)} ${c.result}`).join(', ')}` : ''}`);
+      return red.length;
+    } finally { copy.dispose(); }
+  };
+  const control = await one('control');
+  if (control !== 0) { say('control copy is not green: a red cell below would mean nothing'); code = 1; }
+  let caught = 0;
+  for (const m of chosen) { const n = await one(m.id, m); if (n > 0) caught++; else code = 1; }
+  say(`RESULT L4: ${caught}/${chosen.length} broken guards give at least one red cell (need >= 5)${caught >= 5 && code === 0 ? '' : ' — NOT MET'}`);
+  if (caught < 5) code = 1;
+  mkdirSync(o.out, { recursive: true });
+  writeFileSync(path.join(o.out, 'mutants.txt'), lines.join('\n') + '\n');
+  rmSync(root, { recursive: true, force: true });
+  return code;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const o = parseArgs(argv);
+  if (typeof o === 'string') { if (o === 'help') { console.log(USAGE); return 0; } console.error(`call-guard lab: ${o}\n${USAGE}`); return 4; }
+  if (o.mutants) return runMutants(o, o.mutants);
+  const root = mkdtempSync(path.join(tmpdir(), 'cg-lab-'));
+  try {
+    const subjects = await loadSubjects(o);
+    const lab = newLab(root);
+    const methods = RUNNERS[o.runner];
+    const t0 = performance.now();
+    const cells: CellRecord[] = await runGrid({
+      subjects, methods, scenes: o.scenes, runs: o.runs, lab, table: hashTable(lab.marker, stateHash), host: (m, s) => hostFor(m, s, lab, o),
+      onCell: (c) => { if (!o.quiet) process.stdout.write(`${c.red ? 'RED ' : '    '}${c.id.padEnd(52)} ${c.result}${c.note ? `  (${c.note.slice(0, 120)})` : ''}\n`); },
+    });
+    const runners = [...new Set(methods.map((m) => ({ block: 'fake', kill: 'node-kill', tab: 'chromium' })[m]))];
+    const report = buildReport({ cells, subjects, runners, methods, runs: o.runs, durationMs: performance.now() - t0 });
+    const text = textGrid(report);
+    const secrets = secretsOf(lab.marker, stateHash, [{ name: 'journal-password', value: LAB_JOURNAL_PASSWORD }]);
+    const hits = writeReport(report, o.out, secrets, text);
+    console.log(o.quiet ? text.split('\n').at(-1) : `\n${text}`);
+    console.log(`report: ${path.join(o.out, 'report.html')} (json, runs.jsonl beside it); plaintext check: ${hits} hit(s) in ${report.plaintext!.files.length} files + terminal output`);
+    return hits ? 3 : report.summary.exitCode;
+  } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { console.error(`call-guard lab: ${e?.stack ?? e}`); process.exitCode = 4; });
+}
+export const LAB_CLI = fileURLToPath(import.meta.url);

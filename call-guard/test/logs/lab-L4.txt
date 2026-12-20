@@ -1,0 +1,12 @@
+# node lab/cli.ts lab --mutants --out /tmp/lab-L4 (2026-12-20T22:01:40Z, node v22.23.5)
+call-guard lab L4: 7 broken guards (patches of test/mutants.ts on a copy of src/, checkDecision call removed), runner fake, 1 run(s) per cell
+control (control: unmutated copy): red 0/21
+M1 TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림): red 6/21 — cut-after-submit@block lost, cut-after-return@block lost, indexer-cut@block lost, wallet-submit-error@block lost, ledger-era-mismatch lost, ledger-era-mismatch#unlanded wrong-verdict
+M3 덮어쓰기 (저장 상태가 바뀌었어도 conflict 없이 저장): red 1/21 — device-store-wiped wrong-verdict
+M4 답 없을 때 버리기 (체인 무응답 = dropped): red 6/21 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, cut-after-return@block lost, indexer-cut@block lost, network-restart wrong-verdict, ledger-era-mismatch lost
+M6 다른 망 버리기 (망 비교 없앰): red 1/21 — network-restart wrong-verdict
+M7 저장 전 삭제 (일지 지운 뒤 저장) (alt 2): red 2/21 — cut-before-store@block lost, cut-before-cleanup@block wrong-verdict
+M9 전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움): red 5/21 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, wallet-submit-error@block lost, network-restart wrong-verdict, ledger-era-mismatch lost
+X42 다른 원장 시대의 빈 답·FailEntirely로 삭제: red 1/21 — ledger-era-mismatch#unlanded wrong-verdict
+RESULT L4: 7/7 broken guards give at least one red cell (need >= 5)
+exit 0

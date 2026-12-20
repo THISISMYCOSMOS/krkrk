@@ -1,0 +1,9 @@
+# node test/lab/report.unit.ts (2026-12-20T22:03:59.170Z, node v22.23.5)
+ok report.json valid against schema.json (42 cells, 18 scenes); runs.jsonl 42 lines, each a valid cell; exit 0
+ok report.html: one page, no script / link / external resource (12601 bytes)
+ok loses in — plain-sdk: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch; call-guard (outside caps only): device-store-wiped move-pending-export
+ok plaintext scanner finds the marker as text, as hex and a state hash of a reachable count
+ok the marker is in the device private state on disk (so 0 hits in the report means it was kept out)
+ok a subject that writes the marker into its error text: plaintext hits 3, exit 3
+ok an asserted subject that loses (call-guard~broken = plain SDK): red 10 (call-guard~broken/cut-before-submit@block, call-guard~broken/cut-after-submit@block, call-guard~broken/cut-after-return@block, call-guard~broken/cut-before-store@block, …), exit 1
+ok usage errors: exit 4
