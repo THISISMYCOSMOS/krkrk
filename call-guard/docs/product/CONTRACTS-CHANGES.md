@@ -1,9 +1,81 @@
-# CONTRACTS 1판(`846b9a5`) → 2판 바뀐 것
+# CONTRACTS 바뀐 것
+
+- **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
+- 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
+
+표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 2판 → 3판
+
+### 필수 수정 대응
+
+| 검토 | 3판 조항 | 바뀐 것 |
+|---|---|---|
+| 필1 공식 가져오기 구현 불가 | 1.3 표 `.exportPrivateStates`·`.importPrivateStates`, 2.2.2 | 임시 저장소 없이 Level에 위임. 가져오기 = `…:all`(exclusive) 안 ① 색인된 키 1.2.5 ② 위임 ③ 색인된 키 `H` 전후 비교 → 같은 계보 세대 +1 ④ 새 id는 첫 접근 때 1.2.2(`list()`는 그때까지 못 봄). 2.2.2에 id 집합 확인법(임시 가져오기 `imported` = 지움 표시 아닌 `points` 수, id마다 `get ≠ null`) |
+| 필2 I26 거부로 유실 | 0.4, 1.3 표 `.set`, 2.3.1, 3.5, 5.4, `environment().opaqueKeys`, V-I8 | 거부 삭제. 범위 밖 값은 저장하고 `stateHash: 'opaque'`, 세대는 셈. 백업에서만 `skipped: 'outside-range'`. 판정에서 `'opaque'`는 어떤 값과도 다름 |
+| 필3 쓰기 순서 빈칸 넷 | 0.4 `H`, 1.2 `KeyMeta.next`·`ProvisionalMeta`, 1.2.1, 1.2.4, 1.2.5, 1.3.2 | ① `H(S)`(`'absent'`·`'opaque'`) 정의, 지움 표시 = `'absent'`, `set(null\|undefined)` = 지우기 ② `next = { meta: 완성된 다음 KeyMeta, via }`, 첫 쓰기는 임시 메타 ③ 풀기 세 갈래(둘 다 참이면 마저) ④ `importRecord`도 같은 순서 ⑤ 색인 → 메타(`next`) → 상태 → 확정, 색인 ⊇ 메타(V-I5) |
+| 필4 판정표 빈칸 넷 | 3.2.2, 3.5 첫 줄, 1.3.2 `'rollback'`, 3.3 표 6·3, 2.2.2, 2.3.3 | ① 판정 전 `vault.meta()`로 1.2.2·1.2.5 전체, `fresh` = 그 뒤에도 메타·상태 없음 ② 되돌리기 `ancestry = [기기 점, B 점, …B.ancestry]`, `root` 유지 ③ 지움 표시 `newer`는 `allowDelete` 없이 안 씀 ④ 실린 항목 검증 7조건, 내보내는 키 항목만, `points`에 없는 키 항목 → `busy` |
+| 필5 0.10과 실제 API | 0.10 표, 0.10.1, 1.3 `rebaseNetwork(seen)`, `VaultHeader.archived`, 1.6.3 | 행동별 표(`resolve`/`discard({ id })` 실물 모양과 본체 규칙/가져오기 선택/`rebaseNetwork { network, archivedBackupId }`). `archive()`가 `archived = { backupId, at, digest }`, 못 읽으면 쓴 것 0 offline |
+| 필6 `failed` 이중 착지 | 5.1(15줄), 5.1.1, 5.5 첫 두 줄, 5.2.1(U2 15장), 7절 | `failed` 줄·화면 삭제. `FailEntirely` = `pending.failed-until-ttl` → `dropped.failed`, `fastDrop`만 바로. 5.5는 `reconcile()`로 넘김(일지 없으면 `halted.unguarded-call`) |
+| 필7 Web Locks가 L4 못 닫음 | 1.0 (가), 1.3 `update()`, 1.3.1, 7절 V2, LAB 2.3·장면 12 | `update(addr, id, fn)` 추가. 1.0 (가) = 두 줄 일관성 + `update()`의 읽고-고치고-쓰기. V2 = 두 탭 `update()` 50회씩 → 100번 반영·세대 +100, 대조군은 L4대로 잃음. "`set`만 쓰는 앱 경주는 못 막음"을 README 한계로 |
+| 필8 서명 키 소금·임시 저장소 | 1.3.3, 1.3.4, 1.4.2, 0.1, 7절 | `'include'`면 초기화 때 `getSigningKey(META)`로 서명 키 하위 저장소 소금도 정함(끝 기준 0/10 추가). 임시 저장소 = `levelFactory`의 한 `MemoryLevel`(디스크 0, "다음 `createVault`가 치움" 삭제), `finally`에 `invalidateEncryptionCache()`. `memory-level` 의존성은 조정자 승인 |
+
+### 권고 대응
+
+| 검토 | 3판 | 처리 |
+|---|---|---|
+| 권1 `clear`·`clearAll` | 1.3 표 | 계약마다 Level `forContract().clear()` + 색인 키 지움 표시, `clearAll` = 색인의 계약 전부 |
+| 권2 잠금 순서 | 1.2.6, 3.2.2, 3.7, V-I17 | 여러 키 연산은 `…:all`(exclusive) 하나, vault 잠금을 쥔 채 guard 호출 0, 판정은 밖·비교는 `importRecord` 안 |
+| 권3 내보내기 읽는 순서 | 2.3.2, V-I13 | 일지 먼저, 그다음 메타·상태 |
+| 권4 `deviceSecret` | 1.5.1, 5.4 | base64url, 정책 거부면 다시 뽑음. 단 `validatePassword`는 Level의 공개 export가 아니라(설치본 `index.d.ts` 189–190행) 메모리 임시 공급자로 `get` 한 번 돌려 확인하는 방식으로 바꿈. `device-secret`이면 ui가 늘 표시 |
+| 권5 백업 비밀번호 | 1.5.2, 2.1.2, 2.2 `v: 2` | 같은 이유로 `validatePassword` 직접 호출 대신 봉인 전 임시 저장소 공식 내보내기(같은 비밀번호)가 정책을 통과해야 함. 안쪽 `v` = 겉 `v` 확인 |
+| 권6 0.7과 해시 | 0.7, 7절 | 해시는 앱 안 사건·오류에만, 지속 로그·보고서·`doctor` 묶음·원격 수집 0, `doctor --bundle` 세 칸 지움을 끝 기준에 |
+| 권7 읽기 전용에서 풀기 | 1.2.5 끝 | `foreign-network`에서도 1.2.5 허용 |
+| 권8 파일 전체 판정 모양 | 3.1 | `key` 없는 한 줄 |
+| 권9 `InvalidArgumentError` 출처 | 1.3 표 | `@midnightntwrk/midnight-js-protocol/errors` |
+| 권10 장면 수와 L7 | LAB 3.1 | 17·18은 L7 셈 밖, L7 문장은 조정자 몫 |
+| 권11 이동 모드 삭제 | 1.2 `VaultHeader.moving`·1.2.7·1.3 `markMoving`/`cancelMove`·2.3.4·`kind: 'move'`·3.3 표 3·3.6 삭제 | COMPLETION-CRITERIA-V2 자르는 순서 셋째와 맞음. 빈 기기 가져오기는 늘 `sourceMayContinue: true`. 장면 14 이름은 고정이라 유지 |
+| 권12 `private-outbox`·#1746 줄 | 5.4 아래 한 줄, 5.5.2 | 표에서 뺌. **#1746은 한 줄로 남김:** MASTER-PLAN C7이 "#1746의 두 오류, 있으면 받음"을 요구해서 완전 삭제는 계획과 어긋남 |
+| 권13 전원 차단 한계 | 1.0 README 한계 | V1 80/80 밖이라고 명시 |
+| 권14 공식 형식 가져오기 뒤끝 | 1.3 표 아래 | 기기마다 새 root → 나중 판정 `diverged` |
+
+### 열린 질문의 답 채택
+
+| 문 | 3판 |
+|---|---|
+| 1 키별 판정용 임시 Level | portable 전용 메모리 임시 저장소(1.3.4), vault 자체 내보내기·가져오기엔 안 씀 |
+| 2 META 주소·`next` 순서 | 6.0.0 확인 문구, V1 고정 시험(1.1.2), 순서는 필3 |
+| 3 `passphrase` 기본·지갑 서명 제외 | 1.5.1, 이유 셋 적음 |
+| 4 `failed` 화면 | 없음, U2 15장 |
+| 5 vault 값 범위 | 필2(`'opaque'`) |
+| 6 `beforeSubmit` | `src/`에 들어옴: `'submitting'` 지속 저장 뒤·`submitTx` 전 한 번(`open()`도), 기다리지 않는 사건(5.1.4) |
+| 7 크기 | 4절을 `LAB-CONTRACT.md`로 뗌(아래 크기) |
+
+### 그 밖
+
+| 2판 | 3판 | 바뀐 것 |
+|---|---|---|
+| 0.2 "합쳐지기 전엔 가짜로" | 0.2 | 0.1.1-rc1이 `src/`에 있어 실물로 시험. `discard` 실제 옵션 모양, `open(spec)`, `era` 더함 |
+| 6.1–6.4 요청 + 대안 | 6 | 넷 다 들어옴(B3 `beforeSubmit`·`chainTime`/`settlesAfter`, B9 `call-guard/seal`, B8 `era`/I37) + B7 `open(spec)`. 대안 문장(`portable/seal-compat.ts` 등) 삭제 |
+| 3.7 ① `journal.create(entry)` | 3.7 ① `guard.open({ …, id, prevHash, phase: 'submitted' })` | 공개 `open()`이 일지 항목을 guard 규칙(I3·I21·I26–I28·망·소유자)대로 씀. `open()`은 `era`를 guard 것으로 적으므로 실린 항목 `era` ≠ guard 시대면 3.3 표 3 `busy`(I37) |
+| 3.1 `ctx.journal` | 3.1 | 뺌(일지는 guard를 거쳐서만) |
+| 5.1 `pending` 남은 시간 "6.2" | 5.1 | `settlesAfter − chainTime` |
+| 4절 lab | `LAB-CONTRACT.md` | 떼어 냄. 장면 12 합격을 guard 경로에 맞게(겹친 호출 `busy`, 잃은 쓰기 0), 장면 18은 I37로 완전한 단정(6.4 대기 문장 삭제) |
+| — | **8절 새** | 암묵 불변 V-I1–V-I18 표(검토 6절, 형식 표기) |
+| 7절 V2 = 장면 12(세대 +50) | 7절 V2 = `update()` 100회 | **COMPLETION-CRITERIA-V2의 V2 문장("50회 → 세대 50")과 달라짐. 그 문서 갱신은 조정자 몫** |
+
+### 크기
+
+`CONTRACTS.md` 31,951 → 34,326바이트, `LAB-CONTRACT.md` 약 6 KB 새로. 검토의 어림(약 28 KB)은 8절(불변 표, 약 3.3 KB)을 넣기 전 값이고, 필수 수정 증가분도 어림보다 컸어요. 판정 규칙은 줄이지 않았어요(검토 문7 권고).
+
+---
+
+## 1판(`846b9a5`) → 2판
 
 작성: P1b, 2026-12-21. 입력: PROBE-W0(P0), FABLE-MIDNIGHT-QUEUE M1–M7(+Q4·Q7), FABLE-81654d1(C2 줄, I32 조임, 비공개 작업함 판정), 설치본 midnight-js 6.0.0·dapp-connector-api 4.1.0의 `.d.ts`.
 표기: "1판 조항 → 2판 조항: 무엇이, 왜". 그대로 둔 것은 맨 끝에.
 
-## 0. 공통 규칙
+### 0. 공통 규칙
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -15,7 +87,7 @@
 | — | **0.9 새** | 인덱서 id·커서 저장 금지, 기준점은 제네시스·높이·블록 해시뿐 | M7 |
 | — | **0.10 새** | 낡은 결정 금지: 모든 사람 행동(`drop` 포함, `discard`·`allowRollback`·`take`·`rebaseNetwork`)이 저장 해시를 비교하고 "지금도 사람이 정할 일"일 때만 진행 | FABLE-81654d1 3절 I32 조임 |
 
-## 1. vault
+### 1. vault
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -40,7 +112,7 @@
 | — | **1.5 새** | 비밀번호 출처: 필수 공급자, 출처 셋(`passphrase` 기본 권고, `device-secret` 도우미 = 기기 안 보호 0이라고 명시, `app`). 지갑 서명 파생은 이번 판 없음. 백업 비밀번호는 따로 | PROBE 6.3 "비밀번호가 진짜 문제" |
 | — | **1.6 새** | 망 기준점: 열 때 genesis 비교, 다르면 `foreign-network`(읽기만, 지우지 않음), `archive()`·`rebaseNetwork` | Q4, 0.5 |
 
-## 2. 백업 형식
+### 2. 백업 형식
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -52,7 +124,7 @@
 | 2.3.1 | 2.3.1 | 계약마다 임시 Level을 거쳐 공식 `exportPrivateStates` | M2 |
 | 2.3.3–2.3.5 | 2.3.3–2.3.5 | "공식에 없는 것이 이것과 기준점" 명시, `foreign-network`면 `archive`만(2.3.5 새) | M2, Q4 |
 
-## 3. 가져오기 판정표
+### 3. 가져오기 판정표
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -64,7 +136,7 @@
 | 3.6.1–3.6.4 | 3.6 | 한 문단으로 합침, vault 밖 쓰기(1.2.5)도 같은 한계에 넣음. `unknown`이 복제 흔적에만 남는 1판 결정은 그대로 | — |
 | 3.7.1–3.7.3 | 3.7 | 한 문단으로 합침, 내용 같음 | 크기 |
 
-## 4. lab
+### 4. lab
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -79,7 +151,7 @@
 | 4.2.1 | 4.2.1 | 주입 없는 기준 회차 `<대상>/baseline` 더함 | 4.2.2 |
 | — | **4.2.2 새** | 공통 상황 4개 → 장면 이름 대응(정상=baseline, 응답 유실=4·9, 노드 미도달=3, 저장 후 종료=7·13) | FABLE-81654d1 C2 줄 |
 
-## 5. ui
+### 5. ui
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -92,7 +164,7 @@
 | — | **5.4 새** | 이 기기의 비공개 상태(`vault-locked`·`present`·`absent`·`unreadable`·`recovering`·`foreign-network`), `absent`면 "원래 기기 또는 백업, 다시 투표·새 값 만들기 권하지 않음". **`private-outbox` 줄은 "나중(E5 뒤 재검토)"으로만** | FABLE-81654d1 C2 줄·5절, 1.5, 1.6 |
 | — | **5.5 새** | 공식 오류 입력: `TxFailedError`(code로), 커넥터 `InsufficientFunds`, `Ledger8UnconfirmedError`·`Ledger8NotStoredError`, #1746 오류 둘(미병합). `classifySubmissionFailure`는 대조만, F2 셋째 군 | M3, Q10 |
 
-## 6. src 요청
+### 6. src 요청
 
 | 1판 | 2판 | 바뀐 것 | 근거 |
 |---|---|---|---|
@@ -100,7 +172,7 @@
 | 6.3 봉인·코덱 공개(주인 S/조정자) | 6.3 | **B9로 갈래 S에 요청**하는 것으로 정함(P1 열린 질문 1의 답). 대안 사본은 `vault/`가 아니라 `portable/`에(vault는 이제 봉인을 안 씀), B9가 오면 사본 삭제 | 지시 3 |
 | — | **6.4 새** | 일지 항목에 ledger 시대(Q3 요청 (라)) + 대안 | 장면 18 |
 
-## 7. 끝 기준
+### 7. 끝 기준
 
 | 1판 | 2판 | 바뀐 것 |
 |---|---|---|
@@ -110,7 +182,7 @@
 | 5 U1 15줄·U2 15장 | U1 16 + 10 + 6 + 4, U2 16장 | 5절 |
 | — | 0.9·0.10 줄 새 | M7, I32 |
 
-## 그대로 둔 1판 결정
+### 그대로 둔 1판 결정
 
 - 판정 10종과 순서, 상태 관계 R 표, `unknown`을 복제 흔적(같은 계보·같은 세대·다른 해시, 16개 넘는 갈라짐)에만 남김.
 - 사용자 선택마다 `seen`(이제 0.10으로 모든 운영자 행동에 일반화).
