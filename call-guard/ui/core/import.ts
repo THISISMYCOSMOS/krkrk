@@ -1,0 +1,135 @@
+// 5.2 import flow and the verdict -> screen mapping. Pure. portable's inspectBackup/importBackup run as effects.
+import { fromOutcome } from './classify.ts';
+import { ACTIONS } from './table.ts';
+import type { CallState, Outcome, Role, Step } from './types.ts';
+
+export const IMPORT_STATES = ['import-idle', 'import-reading', 'import-review', 'import-applying', 'import-done', 'import-error'] as const;
+export type ImportState = typeof IMPORT_STATES[number];
+
+/** 3.3: the ten verdicts. */
+export const VERDICTS = ['unreadable', 'foreign', 'busy', 'same', 'fresh', 'newer', 'older', 'diverged', 'unknown', 'carried'] as const;
+export type Verdict = typeof VERDICTS[number];
+
+/** 5.2.1: what the user sees per verdict, six screens (busy and foreign share one). */
+export const IMPORT_SCREENS = ['ok', 'carried', 'older', 'choose', 'blocked', 'unreadable'] as const;
+export type ImportScreen = typeof IMPORT_SCREENS[number];
+
+export type ImportActionId =
+  | 'pick' | 'apply' | 'reset' | 'acknowledge' | 'keep-device' | 'reenter-password'
+  | 'allow-rollback' | 'take-device' | 'take-backup' | 'allow-delete';
+
+/** The device value a choice was made on (CONTRACTS 3.3.1 / FABLE must-fix 5: { generation, stateHash }). */
+export interface ImportSeen { generation: number; stateHash: string }
+
+/** One row of inspectBackup / importBackup (3.1), as far as the screen needs it. */
+export interface ImportRow {
+  key?: string; // absent for a whole-file unreadable / foreign line (FABLE recommendation 8)
+  verdict: Verdict;
+  device?: { generation: number; stateHash: string };
+  sourceMayContinue?: boolean;
+  /** FABLE must-fix 4-3: the backup holds a delete mark for a key that has state here: allowDelete needed. */
+  tombstone?: boolean;
+  /** carried: the guard's result for the carried entry (3.7). */
+  outcome?: { outcome: Outcome; storedHash?: string; entry?: { id?: string } };
+  /** foreign because of the network (restarted / other network) rather than the account. */
+  network?: boolean;
+}
+
+export type ImportChoice =
+  | { allowRollback: true; reason: string; seen: ImportSeen }
+  | { take: 'device' | 'backup'; seen: ImportSeen }
+  | { allowDelete: true; seen: ImportSeen };
+
+export interface ImportModel {
+  state: ImportState;
+  rows: readonly ImportRow[];
+  choices: Readonly<Record<string, ImportChoice>>;
+  reason?: string;
+  confirm?: { key: string; action: ImportActionId; seen: ImportSeen };
+}
+
+export type ImportInput =
+  | { type: 'inspected'; rows: readonly ImportRow[] }
+  | { type: 'inspectFailed'; error: unknown }
+  | { type: 'applied'; rows: readonly ImportRow[] }
+  | { type: 'applyFailed'; error: unknown }
+  | { type: 'user'; action: ImportActionId; role?: Role; key?: string; seen?: ImportSeen; reason?: string; confirm?: boolean };
+
+export type ImportEffect =
+  | { kind: 'inspect' }
+  | { kind: 'importBackup'; choices: Record<string, ImportChoice> }
+  | { kind: 'reconcile'; key: string }
+  | { kind: 'askPassword' };
+
+export interface RowView { screen: ImportScreen; user: readonly ImportActionId[]; operator: readonly ImportActionId[]; copyKey: string; callState?: CallState }
+
+/** 5.2 verdict -> screen -> actions. */
+export function rowView(r: ImportRow): RowView {
+  switch (r.verdict) {
+    case 'fresh': case 'newer': case 'same': {
+      const del = r.verdict === 'newer' && r.tombstone && r.device !== undefined;
+      return { screen: 'ok', user: del ? [] : ['acknowledge'], operator: del ? ['allow-delete'] : [], copyKey: del ? 'import.ok.delete' : r.sourceMayContinue ? 'import.ok.source-may-continue' : 'import.ok' };
+    }
+    case 'carried': {
+      const t = r.outcome ? fromOutcome(r.outcome) : { state: 'checking' as CallState };
+      return { screen: 'carried', user: ACTIONS[t.state].user.filter((a) => a === 'recheck') as never[], operator: [], copyKey: 'import.carried', callState: t.state };
+    }
+    case 'older': return { screen: 'older', user: ['keep-device'], operator: ['allow-rollback'], copyKey: 'import.older' };
+    case 'diverged': case 'unknown': return { screen: 'choose', user: [], operator: ['take-device', 'take-backup'], copyKey: `import.${r.verdict}` };
+    case 'busy': return { screen: 'blocked', user: ['acknowledge'], operator: [], copyKey: 'import.busy' };
+    case 'foreign': return { screen: 'blocked', user: [], operator: [], copyKey: r.network ? 'import.foreign.network' : 'import.foreign' };
+    case 'unreadable': return { screen: 'unreadable', user: ['reenter-password'], operator: [], copyKey: 'import.unreadable' };
+  }
+}
+
+export const initialImport = (): ImportModel => ({ state: 'import-idle', rows: [], choices: {} });
+const same = (m: ImportModel): Step<ImportModel, ImportEffect> => ({ model: m, effects: [] });
+const named = (e: unknown, n: string) => typeof e === 'object' && e !== null && (e as { name?: unknown }).name === n;
+const seenEq = (a?: ImportSeen, b?: ImportSeen) => !!a && !!b && a.generation === b.generation && a.stateHash === b.stateHash;
+const rowSeen = (r?: ImportRow): ImportSeen | undefined => (r?.device ? { generation: r.device.generation, stateHash: r.device.stateHash } : undefined);
+/** 5.2: calls are blocked while a backup is being written. */
+export const blocksCalls = (m: ImportModel) => m.state === 'import-applying';
+
+const CHOICE_ACTIONS: readonly ImportActionId[] = ['allow-rollback', 'take-device', 'take-backup', 'allow-delete'];
+
+export function stepImport(m: ImportModel, input: ImportInput): Step<ImportModel, ImportEffect> {
+  switch (input.type) {
+    case 'inspected': return m.state === 'import-reading' ? same({ state: 'import-review', rows: input.rows, choices: {} }) : same(m);
+    case 'inspectFailed':
+      return m.state === 'import-reading' ? same({ state: 'import-error', rows: [], choices: {}, reason: named(input.error, 'ImportOfflineError') ? 'offline' : 'generic' }) : same(m);
+    case 'applied': return m.state === 'import-applying' ? same({ state: 'import-done', rows: input.rows, choices: {} }) : same(m);
+    case 'applyFailed': {
+      if (m.state !== 'import-applying') return same(m);
+      // 0.10: the device changed after the choice was made: nothing was written; look again, choices are dropped.
+      if (named(input.error, 'StaleImportChoiceError')) return { model: { state: 'import-reading', rows: [], choices: {}, reason: 'stale' }, effects: [{ kind: 'inspect' }] };
+      return same({ state: 'import-error', rows: m.rows, choices: {}, reason: named(input.error, 'ImportOfflineError') ? 'offline' : 'generic' });
+    }
+    case 'user': {
+      const u = input; const role = u.role ?? 'user';
+      if (u.action === 'pick') return ['import-idle', 'import-done', 'import-error'].includes(m.state) ? { model: { state: 'import-reading', rows: [], choices: {} }, effects: [{ kind: 'inspect' }] } : same(m);
+      if (u.action === 'reset') return m.state === 'import-applying' || m.state === 'import-reading' ? same(m) : same(initialImport());
+      if (m.state !== 'import-review') return same(m);
+      if (u.action === 'apply') return { model: { ...m, state: 'import-applying', confirm: undefined }, effects: [{ kind: 'importBackup', choices: { ...m.choices } }] };
+      const row = m.rows.find((r) => r.key !== undefined && r.key === u.key);
+      if (!row) return same(m);
+      const view = rowView(row);
+      const allowed = view.user.includes(u.action) || (role === 'operator' && view.operator.includes(u.action));
+      if (!allowed) return same(m);
+      if (u.action === 'acknowledge') return row.verdict === 'busy' ? { model: m, effects: [{ kind: 'reconcile', key: row.key! }] } : same(m);
+      if (u.action === 'reenter-password') return { model: initialImport(), effects: [{ kind: 'askPassword' }] };
+      if (u.action === 'keep-device') { const { [row.key!]: _, ...rest } = m.choices; return same({ ...m, choices: rest }); }
+      if (!CHOICE_ACTIONS.includes(u.action)) return same(m);
+      // stale screen: the seen shown is not the row's current device value: nothing is chosen, read the file again
+      if (!seenEq(rowSeen(row), u.seen)) return { model: { state: 'import-reading', rows: [], choices: {}, reason: 'stale' }, effects: [{ kind: 'inspect' }] };
+      if (!u.confirm) return same({ ...m, confirm: { key: row.key!, action: u.action, seen: u.seen! } });
+      const c = m.confirm;
+      if (!c || c.key !== row.key || c.action !== u.action || !seenEq(c.seen, u.seen)) return same(m);
+      if (u.action === 'allow-rollback' && !u.reason) return same(m);
+      const seen = rowSeen(row)!;
+      const choice: ImportChoice = u.action === 'allow-rollback' ? { allowRollback: true, reason: u.reason!, seen }
+        : u.action === 'allow-delete' ? { allowDelete: true, seen }
+        : { take: u.action === 'take-device' ? 'device' : 'backup', seen };
+      return same({ ...m, choices: { ...m.choices, [row.key!]: choice }, confirm: undefined });
+    }
+  }
+}
