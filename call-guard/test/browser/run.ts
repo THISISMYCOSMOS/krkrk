@@ -1,5 +1,6 @@
 // B3: real Chromium, the browser journal under four ways a tab goes away, two tabs at once, two accounts in one
-// profile (I27), and reloads during recovery.
+// profile (I27), and reloads during recovery. A13: account switches (I28/I29: 9–12, 14) and stale decisions (I32: 13),
+// asserted on per-account stored values, per-account guard writes, the submitting account and journal counts.
 //   node test/browser/run.ts
 // A fake indexer (GraphQL) lands each submitted tx LANDING_MS after submit. The tab is cut right after the
 // "submitted" event, before the tx lands. Next start: reconcile() must store the new state (votes 0 -> 1).
@@ -18,13 +19,14 @@ const js = (await build({ entryPoints: [path.join(here, 'page.ts')], bundle: tru
 const LANDING_MS = 1500;
 let slowMs = 0, gqlHits = 0; // case 8: a slow indexer keeps reconcile() in flight while the tab is reloaded
 const landed = new Map<string, number>(); // id -> block height
+const subs: { id: string; account: string }[] = []; // every submit, with the account the submitter submitted as
 let height = 100;
 const GENESIS = 'ab'.repeat(32);
 const server = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><script type="module" src="/page.js"></script>'); }
   if (req.url === '/page.js') { res.setHeader('content-type', 'text/javascript'); return res.end(js); }
-  if (req.url === '/submit') { const { id } = JSON.parse(body); setTimeout(() => landed.set(id, ++height), LANDING_MS); return res.end('{}'); }
+  if (req.url === '/submit') { const { id, account } = JSON.parse(body); subs.push({ id, account: account ?? '' }); setTimeout(() => landed.set(id, ++height), LANDING_MS); return res.end('{}'); }
   if (req.url === '/graphql') {
     const { query, variables } = JSON.parse(body);
     gqlHits++; if (slowMs) await new Promise((r) => setTimeout(r, slowMs));
@@ -172,5 +174,175 @@ await trial('4 whole browser SIGKILL, same profile', async (b, _page) => {
   assert.equal(rec, 'stored'); assert.equal(votes, '1'); assert.equal(await page.evaluate(() => (window as any).cg.pending()), '');
   await stop(b, profile);
 }
+
+// ---- A13: accounts (I28/I29) and stale decisions (I32) ----
+// Assertions are on per-account stored values (votes), guard writes per account (init writes of an empty state are
+// counted apart), the account each tx was submitted as, and journal counts; never on the 'stored' string alone.
+const cg = (page: any, m: string, ...a: unknown[]) => page.evaluate(({ m, a }: any) => (window as any).cg[m](...a), { m, a });
+const onConsole = (page: any, re: RegExp) => new Promise<void>((r) => { const h = (msg: any) => { if (re.test(msg.text())) { page.off('console', h); r(); } }; page.on('console', h); });
+const landing = () => new Promise((r) => setTimeout(r, LANDING_MS + 300));
+const fresh = async () => { const profile = mkdtempSync(path.join(tmpdir(), 'cg-prof-')); return { profile, b: await startBrowser(profile) }; };
+const report = (line: string) => { console.log(line); results.push(line); };
+const gw = async (page: any, a: string | null) => (await cg(page, 'writes', a)).guard as number;
+
+// 9 same-account reconnect: A's tab closed right after submit, the app reconnects on A (pinned providers): stored once,
+// a second reconcile finds nothing, the next call stores again. Every tx submitted as A.
+{
+  const { profile, b } = await fresh(); const mark = subs.length;
+  const p1 = await openPage(b.ctx); await cg(p1, 'connect', 'A');
+  const sub = submitted(p1); cg(p1, 'call').catch(() => {}); await sub; await p1.close(); await landing();
+  const p2 = await openPage(b.ctx); await cg(p2, 'connect', 'A');
+  const pend = await cg(p2, 'pending'); const rec = await cg(p2, 'reconcile'); const a1 = await cg(p2, 'votes', 'A');
+  const rec2 = await cg(p2, 'reconcile'); const call = await cg(p2, 'call'); const a2 = await cg(p2, 'votes', 'A');
+  const w = await cg(p2, 'writes', 'A'); const left = await cg(p2, 'pendingCount'); const by = subs.slice(mark).map((x) => x.account);
+  report(`9 same-account reconnect: [${pend}] -> reconcile ${rec}, A ${a1} -> reconcile again '${rec2}' -> next call ${call}, A ${a2}; A writes init ${w.init} guard ${w.guard}; submitted as [${by}]; journal ${left}`);
+  assert.equal(pend, 'submitted@A'); assert.equal(rec, 'stored'); assert.equal(a1, '1'); assert.equal(rec2, ''); assert.equal(a2, '2');
+  assert.equal(w.init, 1); assert.equal(w.guard, 2); assert.equal(w.app, 0); assert.deepEqual(by, ['A', 'A']); assert.equal(left, 0);
+  await stop(b, profile);
+}
+
+// 10 (I29) an entry journaled WITHOUT scope (no account) is opened on account B: B's scoped guard leaves it alone
+// (foreign), writes nothing to B, and does not start a call beside it. A guard without scope on the store that made it
+// stores it once.
+{
+  const { profile, b } = await fresh(); const mark = subs.length;
+  const p1 = await openPage(b.ctx);                                   // unscoped guard, unscoped store
+  const sub = submitted(p1); cg(p1, 'call').catch(() => {}); await sub; await p1.close(); await landing();
+  const p2 = await openPage(b.ctx); await cg(p2, 'connect', 'B');
+  const pend = await cg(p2, 'pending'); const recB = await cg(p2, 'reconcile'); const vB = await cg(p2, 'votes', 'B'); const wB = await gw(p2, 'B');
+  const nB = await cg(p2, 'pendingCount'); const callB = await cg(p2, 'call'); const nSubs = subs.length - mark;
+  const vB1 = await cg(p2, 'votes', 'B'); const wB1 = await gw(p2, 'B');
+  const p3 = await openPage(b.ctx);                                   // the unscoped page again (no account)
+  const rec = await cg(p3, 'reconcile'); const v = await cg(p3, 'votes', null); const w0 = await gw(p3, null); const left = await cg(p3, 'pendingCount');
+  const rec2 = await cg(p3, 'reconcile'); const vB2 = await cg(p3, 'votes', 'B'); const wB2 = await gw(p3, 'B');
+  report(`10 unscoped entry opened on B: [${pend}] -> B reconcile ${recB}, B ${vB} (guard writes ${wB}), journal ${nB}; B call ${callB}, submits ${nSubs} -> unscoped guard reconcile ${rec}, unscoped ${v} (guard writes ${w0}), journal ${left}, again '${rec2}'; B ${vB2} (guard writes ${wB2})`);
+  assert.equal(pend, 'submitted'); assert.equal(recB, 'foreign'); assert.equal(vB, '0'); assert.equal(wB, 0); assert.equal(nB, 1);
+  assert.equal(callB, 'busy'); assert.equal(nSubs, 1); assert.equal(vB1, '0'); assert.equal(wB1, 0);
+  assert.equal(rec, 'stored'); assert.equal(v, '1'); assert.equal(w0, 1); assert.equal(left, 0); assert.equal(rec2, '');
+  assert.equal(vB2, '0'); assert.equal(wB2, 0);
+  await stop(b, profile);
+}
+
+// 11 (I28, pinned) A -> B in the same tab right after submit: the running call keeps its own (A-pinned) providers and
+// stores into A; B is untouched; journal empty.
+{
+  const { profile, b } = await fresh(); const mark = subs.length;
+  const p = await openPage(b.ctx); await cg(p, 'init', 'B'); await cg(p, 'connect', 'A');
+  const sub = submitted(p); const call = cg(p, 'call'); await sub;
+  await cg(p, 'connect', 'B');                                        // the app reconnects on B at once
+  const r = await call; const vA = await cg(p, 'votes', 'A'); const vB = await cg(p, 'votes', 'B');
+  const wA = await gw(p, 'A'); const wB = await gw(p, 'B'); const left = await cg(p, 'pendingCount'); const recB = await cg(p, 'reconcile');
+  const by = subs.slice(mark).map((x) => x.account);
+  report(`11 A->B right after submit (pinned providers): A's call ${r}; A ${vA} (guard writes ${wA}), B ${vB} (guard writes ${wB}); submitted as [${by}]; journal ${left}; B reconcile '${recB}'`);
+  assert.equal(r, 'stored:SucceedEntirely'); assert.equal(vA, '1'); assert.equal(wA, 1); assert.equal(vB, '0'); assert.equal(wB, 0);
+  assert.deepEqual(by, ['A']); assert.equal(left, 0); assert.equal(recB, '');
+  await stop(b, profile);
+}
+
+// 12 (I28, follow.ts) the same switch with providers that follow the wallet's current account.
+//   control: scope alone (no scopeNow) -> A's new state lands in B's store (A 0, B 1). This is the wrong result the
+//   pinned providers (11) and scopeNow avoid; it shows the test can see it.
+//   scopeNow -> foreign, nothing written to A or B, entry kept; back on A, reconcile stores it once.
+{
+  const { profile, b } = await fresh();
+  const p = await openPage(b.ctx); await cg(p, 'init', 'B'); await cg(p, 'follow', 'A', {});
+  const sub = submitted(p); const call = cg(p, 'call'); await sub; await cg(p, 'wallet', 'B');
+  const r = await call; const vA = await cg(p, 'votes', 'A'); const vB = await cg(p, 'votes', 'B'); const wA = await gw(p, 'A'); const wB = await gw(p, 'B');
+  const left = await cg(p, 'pendingCount');
+  report(`12 control, follow.ts without scopeNow, A->B after submit: ${r}; A ${vA} (guard writes ${wA}), B ${vB} (guard writes ${wB}); journal ${left}`);
+  assert.equal(r, 'stored:SucceedEntirely'); assert.equal(vA, '0'); assert.equal(wA, 0); assert.equal(vB, '1'); assert.equal(wB, 1); assert.equal(left, 0);
+  await stop(b, profile);
+}
+{
+  const { profile, b } = await fresh(); const mark = subs.length;
+  const p = await openPage(b.ctx); await cg(p, 'init', 'B'); await cg(p, 'follow', 'A', { scopeNow: true });
+  const sub = submitted(p); const call = cg(p, 'call'); await sub; await cg(p, 'wallet', 'B');
+  const r = await call; const vA = await cg(p, 'votes', 'A'); const vB = await cg(p, 'votes', 'B'); const wA = await gw(p, 'A'); const wB = await gw(p, 'B');
+  const pend = await cg(p, 'pending');
+  await cg(p, 'wallet', 'A');
+  const rec = await cg(p, 'reconcile'); const vA1 = await cg(p, 'votes', 'A'); const wA1 = await gw(p, 'A');
+  const rec2 = await cg(p, 'reconcile'); const vB1 = await cg(p, 'votes', 'B'); const wB1 = await gw(p, 'B'); const left = await cg(p, 'pendingCount');
+  const by = subs.slice(mark).map((x) => x.account);
+  report(`12 follow.ts + scopeNow, A->B after submit: ${r}; A ${vA} (guard writes ${wA}), B ${vB} (guard writes ${wB}), journal [${pend}] -> back on A reconcile ${rec}, A ${vA1} (guard writes ${wA1}), again '${rec2}'; B ${vB1} (guard writes ${wB1}); submitted as [${by}]; journal ${left}`);
+  assert.equal(r, 'notstored:foreign'); assert.equal(vA, '0'); assert.equal(wA, 0); assert.equal(vB, '0'); assert.equal(wB, 0); assert.equal(pend, 'submitted@A');
+  assert.equal(rec, 'stored'); assert.equal(vA1, '1'); assert.equal(wA1, 1); assert.equal(rec2, ''); assert.equal(vB1, '0'); assert.equal(wB1, 0);
+  assert.deepEqual(by, ['A']); assert.equal(left, 0);
+  await stop(b, profile);
+}
+
+// 13 (I32) stale decisions. seen = { id, storedHash } from the reconcile() result each tab showed.
+//   (a) tab 1 shows a conflict; tab 2 drops it and its next call conflicts again; tab 1's 'store' (and 'drop') ->
+//       StaleDecisionError: stored value, guard writes and journal unchanged. A fresh decision in tab 1 then works.
+//   (b) FABLE-81654d1 defect 1: while a conflict is shown, the stored state goes back to the call's starting value (a
+//       backup restore); the old dialog's 'drop' -> StaleDecisionError (it would discard a landed candidate), and so is a
+//       seen made up from the current values; reconcile() then stores the candidate.
+{
+  const { profile, b } = await fresh();
+  const p0 = await openPage(b.ctx); await cg(p0, 'connect', 'A');
+  const sub = submitted(p0); cg(p0, 'call').catch(() => {}); await sub; await p0.close();
+  const t2 = await openPage(b.ctx); await cg(t2, 'connect', 'A'); await cg(t2, 'setVotes', 'A', 99); await landing();
+  const t1 = await openPage(b.ctx); await cg(t1, 'connect', 'A');
+  const [s1] = await cg(t1, 'reconcileFull'); const [s2] = await cg(t2, 'reconcileFull');
+  assert.equal(s1.outcome, 'conflict'); assert.equal(s2.outcome, 'conflict'); assert.equal(s1.id, s2.id); assert.ok(s1.storedHash && s1.id);
+  const seen1 = { id: s1.id, storedHash: s1.storedHash };
+  const drop2 = await cg(t2, 'resolve', s2.key, 'drop', { id: s2.id, storedHash: s2.storedHash });
+  const vDrop = await cg(t2, 'votes', 'A'); const nDrop = await cg(t2, 'pendingCount');
+  const sub2 = submitted(t2); const call2 = cg(t2, 'call'); await sub2; await cg(t2, 'setVotes', 'A', 55);
+  const r2 = await call2;
+  const before = { v: await cg(t1, 'votes', 'A'), w: await cg(t1, 'writes', 'A'), n: await cg(t1, 'pendingCount') };
+  const store1 = await cg(t1, 'resolve', s1.key, 'store', seen1); const dropOld = await cg(t1, 'resolve', s1.key, 'drop', seen1);
+  const after = { v: await cg(t1, 'votes', 'A'), w: await cg(t1, 'writes', 'A'), n: await cg(t1, 'pendingCount') };
+  const [s3] = await cg(t1, 'reconcileFull');
+  const store3 = await cg(t1, 'resolve', s3.key, 'store', { id: s3.id, storedHash: s3.storedHash });
+  const v3 = await cg(t1, 'votes', 'A'); const n3 = await cg(t1, 'pendingCount');
+  report(`13a stale decision across tabs: both tabs show conflict (A 99) -> tab 2 drop ${drop2}, A ${vDrop}, journal ${nDrop} -> tab 2 next call ${r2} (A ${before.v}, journal ${before.n}) -> tab 1 old 'store' ${store1}, old 'drop' ${dropOld}: A ${after.v}, guard writes ${before.w.guard}->${after.w.guard}, journal ${after.n} -> tab 1 fresh ${s3.outcome} 'store' ${store3}: A ${v3}, journal ${n3}`);
+  assert.equal(drop2, 'ok:removed'); assert.equal(vDrop, '99'); assert.equal(nDrop, 0);
+  assert.equal(r2, 'notstored:conflict'); assert.equal(before.v, '55'); assert.equal(before.n, 1);
+  assert.equal(store1, 'stale'); assert.equal(dropOld, 'stale'); assert.deepEqual(after, before);
+  assert.equal(s3.outcome, 'conflict'); assert.notEqual(s3.id, s1.id); assert.equal(store3, 'ok:removed'); assert.equal(v3, '100'); assert.equal(n3, 0);
+  await stop(b, profile);
+}
+{
+  const { profile, b } = await fresh();
+  const p0 = await openPage(b.ctx); await cg(p0, 'connect', 'A');
+  const sub = submitted(p0); cg(p0, 'call').catch(() => {}); await sub; await p0.close();
+  const p = await openPage(b.ctx); await cg(p, 'connect', 'A'); await cg(p, 'setVotes', 'A', 99); await landing();
+  const [s] = await cg(p, 'reconcileFull'); assert.equal(s.outcome, 'conflict');
+  await cg(p, 'setVotes', 'A', 0);                                    // restored to the call's starting state meanwhile
+  const w0 = await gw(p, 'A');
+  const drop = await cg(p, 'resolve', s.key, 'drop', { id: s.id, storedHash: s.storedHash });
+  const made = await cg(p, 'resolve', s.key, 'drop', { id: s.id, storedHash: await cg(p, 'hashOf', 'A') });
+  const v0 = await cg(p, 'votes', 'A'); const n0 = await cg(p, 'pendingCount'); const w1 = await gw(p, 'A');
+  const rec = await cg(p, 'reconcile'); const v1 = await cg(p, 'votes', 'A'); const n1 = await cg(p, 'pendingCount');
+  report(`13b stale 'drop' after the stored state was restored (conflict shown at A 99, now A 0): old 'drop' ${drop}, made-up seen ${made}: A ${v0}, guard writes ${w0}->${w1}, journal ${n0} -> reconcile ${rec}, A ${v1}, journal ${n1}`);
+  assert.equal(drop, 'stale'); assert.equal(made, 'stale'); assert.equal(v0, '0'); assert.equal(n0, 1); assert.equal(w1, w0);
+  assert.equal(rec, 'stored'); assert.equal(v1, '1'); assert.equal(n1, 0);
+  await stop(b, profile);
+}
+
+// 14 (I28-1b) the wallet switches A -> B while the tx is being proved (before the wallet submits).
+//   follow.ts + scopeNow: not submitted (wasNotSent), no submit at all, nothing written to A or B, journal empty.
+//   pinned providers: submitted as A, stored into A, B untouched.
+//   control, A-pinned store but a submitter that follows the wallet, no scopeNow: built for A, submitted as B (the
+//   other account pays) and stored into A. This is what scopeNow / a pinned submitter prevents.
+const midProof = async (setup: (p: any) => Promise<void>) => {
+  const { profile, b } = await fresh(); const mark = subs.length;
+  const p = await openPage(b.ctx); await cg(p, 'init', 'B'); await setup(p); await cg(p, 'proveMs', 1500);
+  const proving = onConsole(p, /\[page\] proving/); const call = cg(p, 'call'); await proving; await cg(p, 'wallet', 'B');
+  const r = await call;
+  const out = { r, A: await cg(p, 'votes', 'A'), B: await cg(p, 'votes', 'B'), wA: await gw(p, 'A'), wB: await gw(p, 'B'), by: subs.slice(mark).map((x) => x.account), n: await cg(p, 'pendingCount') };
+  await stop(b, profile); return out;
+};
+{
+  const g = await midProof((p) => cg(p, 'follow', 'A', { scopeNow: true }));
+  const q = await midProof((p) => cg(p, 'connect', 'A'));
+  const c = await midProof((p) => cg(p, 'follow', 'A', { store: 'pinned', submitter: 'follow' }));
+  const fmt = (o: typeof g) => `${o.r}, A ${o.A} (guard writes ${o.wA}), B ${o.B} (guard writes ${o.wB}), submitted as [${o.by}], journal ${o.n}`;
+  report(`14 A->B while proving: follow.ts + scopeNow: ${fmt(g)} | pinned: ${fmt(q)} | control (pinned store, following submitter, no scopeNow): ${fmt(c)}`);
+  assert.equal(g.r, 'notsent'); assert.deepEqual(g.by, []); assert.equal(g.A, '0'); assert.equal(g.wA, 0); assert.equal(g.B, '0'); assert.equal(g.wB, 0); assert.equal(g.n, 0);
+  assert.equal(q.r, 'stored:SucceedEntirely'); assert.deepEqual(q.by, ['A']); assert.equal(q.A, '1'); assert.equal(q.wA, 1); assert.equal(q.B, '0'); assert.equal(q.wB, 0); assert.equal(q.n, 0);
+  assert.equal(c.r, 'stored:SucceedEntirely'); assert.deepEqual(c.by, ['B']); assert.equal(c.A, '1'); assert.equal(c.wA, 1); assert.equal(c.B, '0'); assert.equal(c.wB, 0); assert.equal(c.n, 0);
+}
 server.close();
-console.log(`ok browser: ${results.length} trials passed (Chromium ${chromium.executablePath().split('/').slice(-3, -2)})`);
+const cases = new Set(results.map((l) => /^\d+/.exec(l)![0])).size; // 12 and 13 report two lines each
+console.log(`ok browser: ${cases} trials passed (Chromium ${chromium.executablePath().split('/').slice(-3, -2)})`);

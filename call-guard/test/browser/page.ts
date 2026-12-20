@@ -1,42 +1,86 @@
 // Test page: the real browser entry (IndexedDB journal, Web Locks, indexer reader) with a fake SDK and a fake indexer
 // served by run.ts. Exposes window.cg for the test driver.
-import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError } from '../../src/browser.ts';
+import { createCallGuard, IndexedDbJournalStore, PendingCallError, CallNotStoredError, StaleDecisionError, wasNotSent, stateHash, type Seen } from '../../src/browser.ts';
+import { connectFollowing, type FollowOpts } from './follow.ts';
 
 const log = (...a: unknown[]) => console.log('[page]', ...a);
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
-// Private state store: localStorage (as simple as a DApp's own store; the journal is what is under test).
+// Private state stores: localStorage, one per account (as simple as a DApp's own store; the journal is what is under test).
 const enc = (v: any) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? { $b: String(x) } : x));
 const dec = (s: string | null) => (s === null ? null : JSON.parse(s, (_k, x) => (x && typeof x === 'object' && typeof x.$b === 'string' ? BigInt(x.$b) : x)));
-// I27 case: cg.account(name) switches to another account (its own private-state store, a guard with scope = name) over
-// the SAME journal (same IndexedDB name and password). Without it: no scope, one store (the other trials).
+// Accounts (I27/I28): `acct` is the wallet's CURRENT account (what the wallet shows now; undefined = no account, the
+// unscoped trials 1–6 and 8). connect(account) builds providers and a guard PINNED to one account: the store, the
+// submitter (wallet session) and scope all come from that one value and never read `acct` again. The store that
+// follows `acct` lives in follow.ts and is used only as a negative control. All accounts share the SAME journal
+// (same IndexedDB name and password).
 let acct: string | undefined;
-const psKey = (k: string) => 'ps:' + (acct ? acct + ':' : '') + k;
-const ps = { get: async (k: string) => dec(localStorage.getItem(psKey(k))), set: async (k: string, v: unknown) => localStorage.setItem(psKey(k), enc(v)) };
-const providers: any = {
-  privateStateProvider: { forContract: () => ps },
-  midnightProvider: { submitTx: async (f: any) => { const r = await fetch('/submit', { method: 'POST', body: JSON.stringify({ id: f.id, ttl: f.ttl }) }); if (!r.ok) throw new Error('submit failed'); return f.id; } },
+const psKey = (a: string | undefined, k: string) => 'ps:' + (a ? a + ':' : '') + k;
+// Write counters per account and kind, in localStorage so they are shared by tabs and survive reloads:
+//   init  = the page creating an empty state ({ votes: 0 }) for an account that had none (not a guard write)
+//   guard = a write through the providers' store (callTx, reconcile, resolve)
+//   app   = the test changing the stored state behind the guard's back (to make a conflict)
+type Kind = 'init' | 'guard' | 'app';
+const wKey = (kind: Kind, a: string | undefined) => `w:${kind}:${a ?? '-'}`;
+const bump = (kind: Kind, a: string | undefined) => localStorage.setItem(wKey(kind, a), String(Number(localStorage.getItem(wKey(kind, a)) ?? 0) + 1));
+const raw = {
+  get: (a: string | undefined, k: string) => dec(localStorage.getItem(psKey(a, k))),
+  set: (a: string | undefined, k: string, v: unknown, kind: Kind) => { bump(kind, a); localStorage.setItem(psKey(a, k), enc(v)); },
 };
+const storeFor = (a: string | undefined) => ({ get: async (k: string) => raw.get(a, k), set: async (k: string, v: unknown) => raw.set(a, k, v, 'guard') });
+// The submitter records which account it submitted as (run.ts keeps it per tx id): the chain's view of who paid.
+const submitter = (who: () => string | undefined) => ({
+  submitTx: async (f: any) => { const r = await fetch('/submit', { method: 'POST', body: JSON.stringify({ id: f.id, ttl: f.ttl, account: who() ?? '' }) }); if (!r.ok) throw new Error('submit failed'); return f.id; },
+});
+let proveMs = 0; // case 14: time spent "proving" inside submitTxAsync, before the wallet submits
 const sdk = {
-  createUnprovenCallTx: async (_p: any, o: any) => {
-    const cur = (await ps.get(o.privateStateId)) ?? { votes: 0n };
-    await new Promise((r) => setTimeout(r, 200)); // "proving"
+  createUnprovenCallTx: async (p: any, o: any) => {
+    const cur = (await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId)) ?? { votes: 0n };
+    await new Promise((r) => setTimeout(r, 200)); // "building"
     return { private: { nextPrivateState: { votes: cur.votes + 1n }, unprovenTx: { id: hex(), ttl: Date.now() + 10 * 60_000 } } };
   },
-  submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx),
+  submitTxAsync: async (p: any, o: any) => {
+    if (proveMs) { log('proving'); await new Promise((r) => setTimeout(r, proveMs)); }
+    return p.midnightProvider.submitTx(o.unprovenTx);
+  },
   inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
 };
-const make = (scope?: string) => createCallGuard(providers, {
+const guardOptions = () => ({
   journal: new IndexedDbJournalStore('cg-test', 'test-journal-password-1'), indexerUri: location.origin + '/graphql', sdk, waitMs: 60_000, pollMs: 200,
-  onEvent: (e) => log('event', e.kind, (e as any).outcome ?? '', (e as any).entry?.phase ?? ''), ...(scope ? { scope } : {}),
+  onEvent: (e: any) => log('event', e.kind, e.outcome ?? '', e.entry?.phase ?? ''),
 });
-let guard = make();
+export interface Deps { current: () => string | undefined; storeFor: typeof storeFor; submitter: typeof submitter; guardOptions: typeof guardOptions }
+const deps: Deps = { current: () => acct, storeFor, submitter, guardOptions };
+
+/** The connect bundle: one account -> scope, wallet session (submitter) and private-state store, together. */
+function connect(account?: string) {
+  const providers: any = { privateStateProvider: { forContract: () => storeFor(account) }, midnightProvider: submitter(() => account) };
+  const guard = createCallGuard(providers, { ...guardOptions(), ...(account ? { scope: account } : {}) });
+  return { providers, guard };
+}
+const init = (a: string | undefined) => { if (raw.get(a, 'vote') === null) raw.set(a, 'vote', { votes: 0n }, 'init'); };
+let guard = connect().guard;
+const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e instanceof CallNotStoredError ? 'notstored:' + e.outcome
+  : wasNotSent(e) ? 'notsent' : e instanceof StaleDecisionError ? 'stale' : 'error:' + (e as Error).message;
 (window as any).cg = {
-  init: async () => { if ((await ps.get('vote')) === null) await ps.set('vote', { votes: 0n }); },
-  account: async (name: string) => { acct = name; guard = make(name); if ((await ps.get('vote')) === null) await ps.set('vote', { votes: 0n }); },
-  votes: async () => String((await ps.get('vote'))?.votes),
-  call: async () => { try { const r = await guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; }
-    catch (e) { return e instanceof PendingCallError ? 'busy' : e instanceof CallNotStoredError ? 'notstored:' + e.outcome : 'error:' + (e as Error).message; } },
+  init: async (a: string | undefined = acct) => init(a),
+  /** The app reconnects on account `name`: pinned providers + guard for it (and an empty state if it has none). */
+  connect: async (name?: string) => { acct = name; guard = connect(name).guard; init(name); },
+  account: async (name: string) => { acct = name; guard = connect(name).guard; init(name); }, // case 7
+  /** Negative control (follow.ts): providers that follow the wallet's current account. */
+  follow: async (name: string, o: FollowOpts) => { acct = name; guard = connectFollowing(name, o, deps).guard; init(name); },
+  /** The wallet switches to `name`; the app has not reacted (guard and providers unchanged). */
+  wallet: async (name?: string) => { acct = name; },
+  proveMs: async (ms: number) => { proveMs = ms; },
+  votes: async (a: string | undefined = acct) => { const v = raw.get(a, 'vote'); return v === null ? 'none' : String(v.votes); },
+  setVotes: async (a: string | undefined, n: number) => raw.set(a, 'vote', { votes: BigInt(n) }, 'app'),
+  hashOf: async (a: string | undefined) => stateHash(raw.get(a, 'vote')),
+  writes: async (a: string | undefined) => ({ init: Number(localStorage.getItem(wKey('init', a)) ?? 0), guard: Number(localStorage.getItem(wKey('guard', a)) ?? 0), app: Number(localStorage.getItem(wKey('app', a)) ?? 0) }),
+  call: async () => { try { const r = await guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
   reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
+  /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
+  reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
+  resolve: async (key: string, action: 'store' | 'drop', seen: Seen) => { try { return 'ok:' + (await guard.resolve(key, action, seen)).journal; } catch (e) { return outcome(e); } },
   pending: async () => (await guard.pending()).entries.map((e) => e.phase + (e.scope ? '@' + e.scope : '')).join(','),
+  pendingCount: async () => (await guard.pending()).entries.length,
 };
 log('ready');
