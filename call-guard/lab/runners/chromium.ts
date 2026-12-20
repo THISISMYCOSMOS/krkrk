@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const OPS = new Set(['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era']);
 
 export async function bundlePage(): Promise<string> {
-  const r = await build({ entryPoints: [path.join(here, 'page.ts')], bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', external: ['@midnightntwrk/*'] });
+  const r = await build({ entryPoints: [path.join(here, `page${path.extname(fileURLToPath(import.meta.url))}`)], bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', external: ['@midnightntwrk/*'] });
   return r.outputFiles[0].text;
 }
 

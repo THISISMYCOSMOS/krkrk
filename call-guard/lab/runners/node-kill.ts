@@ -9,7 +9,8 @@ import { nodeStorage } from '../engine/kv-node.ts';
 import type { Dev, DeviceSpec, Host, LabRun } from '../engine/host.ts';
 import type { Probe } from '../engine/proxy.ts';
 
-const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'node-child.ts');
+// .ts from the source tree, .js from a built dist/ (same folder, same extension as this file)
+const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), `node-child${path.extname(fileURLToPath(import.meta.url))}`);
 const OPS = new Set(['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era']);
 
 export class NodeKillHost implements Host {
