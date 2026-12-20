@@ -16,6 +16,7 @@ import { CompiledContract } from '@midnightntwrk/midnight-js-protocol/v9/compact
 import { ContractState } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
 import { CostModel } from '@midnightntwrk/midnight-js-protocol/v9';
 import * as R from './contract/rolling/contract/index.js';
+import { browserBundle } from '../../support/browser.ts';
 import { idbPrivateStateProvider } from '../browser-devnet/idb-private-state.ts';
 
 const BUILD: Record<string, any> = await fetch('/build-info.json').then((r) => r.json(), () => ({})); // written by build.ts
@@ -239,11 +240,15 @@ function renderLog() {
 
 async function exportLog() {
   const s = await snapshot();
-  const out = { format: 'call-guard-lace-m6/1', exportedAt: new Date().toISOString(), userAgent: navigator.userAgent, build: BUILD, wallet: walletInfo, networkId, config, provingPath,
-    coinKey, snapshot: s, calls: calls(), log: readLog() };
+  // call-guard-support/1 (support/schema.ts), the same schema `doctor --bundle` writes. Page-only data goes under `extra`.
+  const p: any = guard ? await guard.pending().catch(() => ({ entries: [], unreadable: [] })) : { entries: [], unreadable: [] };
+  const { localSeq: _seq, ...snap } = s; // private-state content (even a counter) stays out of the file
+  const out = await browserBundle({ g: window, callGuardVersion: String(BUILD.callGuardVersion ?? '?'), build: BUILD.packageSha256 ? `sha256 ${BUILD.packageSha256} git ${BUILD.gitCommit ?? '?'}` : undefined,
+    networkId, indexer: config?.indexerUri ?? null, entries: p.entries ?? [], unreadable: p.unreadable ?? [], secrets: [JOURNAL_PASS],
+    extra: { wallet: walletInfo, config, provingPath, coinKey, snapshot: snap, calls: calls(), log: readLog(), buildInfo: BUILD } });
   const blob = new Blob([json(out)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lace-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-  mark('exported', { calls: out.calls.length });
+  mark('exported', { calls: (out.extra as any)?.calls?.length ?? 0 });
 }
 function clearLog() { if (confirm('기록을 지울까요? (일지·비공개 상태·계약 주소는 그대로)')) { for (const k of Object.keys(localStorage)) if (k.startsWith(LOG_PREFIX)) localStorage.removeItem(k); renderLog(); } }
 

@@ -1,0 +1,81 @@
+// C12 / A3: `doctor --bundle` (producer cli) and the Lace page's "export log" (producer browser) validate against ONE schema
+// (support/schema.ts = support/schema.json) and neither holds a password, key or plaintext state (marker strings, scanned as text).
+// node test/support.unit.ts
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FileJournalStore, keyOf } from '../src/journal.ts';
+import { SUPPORT_SCHEMA, validate, buildBundle, findSecrets, type VaultProbe } from '../support/schema.ts';
+import { collectBundle } from '../support/bundle.ts';
+import { browserBundle } from '../support/browser.ts';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const PW = 'correct horse battery';
+const M = ['PRIVATE-MARKER-7f3a', 'SK-MARKER-91bc', 'SEED-MARKER-55de', PW];
+let checks = 0; const ok = (c: unknown, m: string) => { assert.ok(c, m); checks++; };
+
+ok(JSON.stringify(SUPPORT_SCHEMA) === JSON.stringify(JSON.parse(readFileSync(path.join(here, '../support/schema.json'), 'utf8'))), 'schema.json is SUPPORT_SCHEMA (regenerate with the one-liner in support/README if this fails)');
+
+// --- journal with plaintext state in it
+const dir = mkdtempSync(path.join(tmpdir(), 'cg-support-'));
+const s = new FileJournalStore(dir, PW);
+const mk = (id: string, over: Record<string, unknown>) => ({ contractAddress: 'c0ffee'.repeat(10), circuitId: 'voteCommit', owner: { pid: 4242, host: 'h', run: 'r' }, prevHash: 'p', nextHash: 'n',
+  nextPrivateState: { secret: M[0], sk: M[1], seed: M[2], n: 5n }, createdAt: '2026-12-20T00:00:00.000Z', updatedAt: '2026-12-20T00:00:00.000Z', key: keyOf('c', id), privateStateId: id, id, ...over } as any);
+await s.create(mk('pend0001', { phase: 'submitted', txIds: ['11'.repeat(32)], ttl: new Date(Date.now() + 3600e3).toISOString(), network: 'aa'.repeat(32) }));
+await s.create(mk('bilt0001', { phase: 'built' }));
+await new FileJournalStore(dir, 'another password 123').create(mk('unrd0001', { phase: 'submitted', txIds: ['22'.repeat(32)] }));
+
+// --- A: CLI producer, no vault
+const cli = await collectBundle({ journalDir: dir, password: PW, now: new Date('2026-12-21T00:00:00Z') });
+ok(validate(cli).length === 0, `cli validates: ${validate(cli)}`);
+ok(cli.entries.length === 2 && (cli.unreadable as any[]).length === 1, 'cli: 2 pending EntryInfo + 1 unreadable');
+ok(!('vault' in cli), 'no vault section without a probe');
+ok(!JSON.stringify(cli).includes('nextPrivateState'), 'no nextPrivateState key');
+const cliText = JSON.stringify(cli);
+ok(findSecrets(cliText, M).length === 0, `cli plaintext scan 0 (${findSecrets(cliText, M)})`);
+ok((cli as any).environment.checks.some((c: any) => c.name === 'node'), 'cli: environment checks');
+
+// --- B: CLI producer, vault probe present (interface only; vault is built elsewhere)
+const probe: VaultProbe = { generations: async () => [{ id: 'rolling', generation: 7, lineage: 'L1', stateHash: 'ab'.repeat(32) }] };
+const withVault = await collectBundle({ journalDir: dir, password: PW, vault: probe });
+ok(validate(withVault).length === 0 && (withVault as any).vault.generations[0].generation === 7, 'vault section with generation numbers validates');
+const badVault = await collectBundle({ journalDir: dir, password: PW, vault: { generations: async () => { throw new Error('boom'); } } });
+ok(validate(badVault).length === 0 && (badVault as any).vault.present === true, 'unreadable vault is reported, not thrown');
+
+// --- C: browser producer (fake window; page data under extra, incl. forbidden keys and the page's journal password)
+const g = { isSecureContext: true, indexedDB: {}, crypto: { subtle: {} }, navigator: { userAgent: 'UA-test', locks: {}, storage: { persisted: async () => false, estimate: async () => ({ usage: 1, quota: 2 }) } } };
+const pageEntries = [...(await s.list()).entries].map((e) => ({ ...e })); // a full JournalEntry slipped in by mistake: allow-list drops the state
+const br = await browserBundle({ g, callGuardVersion: '0.1.1-rc1', build: 'sha256 x', networkId: 'preview', indexer: 'https://i/api', entries: pageEntries, secrets: M,
+  extra: { wallet: { rdns: 'io.lace.wallet' }, coinKey: 'pub', snapshot: { password: M[3], match: true }, log: [{ kind: 'x', sk: M[1], nested: { seed: M[2], ok: 1 } }], calls: [{ call: 'c1', big: 3n }] },
+  now: new Date('2026-12-21T00:00:00Z') });
+ok(validate(br).length === 0, `browser validates: ${validate(br)}`);
+const brText = JSON.stringify(br);
+ok(findSecrets(brText, M).length === 0, `browser plaintext scan 0 (${findSecrets(brText, M)})`);
+ok((br as any).redactions === 3 && brText.includes('"ok":1'), 'forbidden keys dropped (3), other data kept');
+ok((br as any).entries.length === 2 && !brText.includes('nextPrivateState'), 'browser: entries are EntryInfo');
+ok((br as any).environment.checks.find((c: any) => c.name === 'storage-persisted').status === 'warn', 'browser checks: storage not persisted -> warn');
+
+// --- same schema: same top-level keys, same validator, both ids
+ok(cli.format === br.format && cli.format === SUPPORT_SCHEMA.$id, 'one format id');
+ok(['version', 'network', 'entries', 'unreadable', 'environment'].every((k) => k in cli && k in br), 'both carry the same required sections');
+
+// --- negative: the validator and builder do refuse
+ok(validate({ ...cli, producer: 'x' }).length > 0, 'bad producer rejected');
+ok(validate({ ...cli, entries: [{ ...(cli.entries[0]), nextPrivateState: 1 }] }).some((e) => e.includes('nextPrivateState')), 'entry with nextPrivateState rejected by schema');
+ok(validate({ ...cli, password: PW }).length > 0, 'unknown top-level key rejected');
+assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [{ name: 'x', status: 'ok', detail: `leak ${M[0]}` }], secrets: M }), /forbidden string/); checks++;
+assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [{ name: 'x', status: 'meh' as any, detail: '' }] }), /does not match/); checks++;
+
+// --- end to end: the CLI script writes a file that validates and is clean
+const outFile = path.join(dir, 'bundle.json');
+const r = spawnSync(process.execPath, [path.join(here, '../support/cli.ts'), '--journal', dir, '--out', outFile], { env: { ...process.env, CALL_GUARD_PASSWORD: PW }, encoding: 'utf8' });
+ok(r.status === 0, `cli.ts exit ${r.status}: ${r.stderr}`);
+const file = readFileSync(outFile, 'utf8');
+ok(validate(JSON.parse(file)).length === 0 && findSecrets(file, M).length === 0, 'file from support/cli.ts validates, scan 0');
+const noPw = spawnSync(process.execPath, [path.join(here, '../support/cli.ts'), '--journal', dir], { env: { ...process.env, CALL_GUARD_PASSWORD: '' }, encoding: 'utf8' });
+ok(noPw.status === 2, 'no password -> usage, exit 2');
+
+console.log(`support.unit: ${checks} checks passed. A3: cli+browser validate against ${SUPPORT_SCHEMA.$id}; plaintext scan 0 over ${M.length} markers (cli ${cliText.length} B, browser ${brText.length} B)`);

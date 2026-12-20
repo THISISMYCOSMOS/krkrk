@@ -121,8 +121,8 @@ let tClose = 0;
 // ---- export ----
 { const dl = a.page.waitForEvent('download'); await a.page.click('#export'); const d = await dl; const f = path.join(tmpdir(), d.suggestedFilename()); await d.saveAs(f);
   const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-  const outsC = j.calls.map((c: any) => c.outcome);
-  check('export JSON', j.format === 'call-guard-lace-m6/1' && j.wallet.isLace === false && j.calls.length >= 12 && outsC.filter((o: string) => o === 'busy').length === 1 && outsC.includes('wallet-Rejected') && j.build.packageSha256?.length === 64, `${j.calls.length} calls [${outsC.join(',')}], wallet ${j.wallet.rdns}, package ${String(j.build.packageSha256).slice(0, 12)}…, snapshot chain ${j.snapshot.chainUses} = local ${j.snapshot.localSeq}`);
+  const outsC = j.extra.calls.map((c: any) => c.outcome);
+  check('export JSON', j.format === 'call-guard-support/1' && j.producer === 'browser' && j.extra.wallet.isLace === false && j.extra.calls.length >= 12 && outsC.filter((o: string) => o === 'busy').length === 1 && outsC.includes('wallet-Rejected') && j.extra.buildInfo.packageSha256?.length === 64, `${j.extra.calls.length} calls [${outsC.join(',')}], wallet ${j.extra.wallet.rdns}, package ${String(j.extra.buildInfo.packageSha256).slice(0, 12)}…, snapshot chain ${j.extra.snapshot.chainUses}, match ${j.extra.snapshot.match}`);
   fs.copyFileSync(f, path.join(tmpdir(), 'lace-pretest-export.json')); }
 
 const fin = await snap(a);
