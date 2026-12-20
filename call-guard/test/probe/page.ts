@@ -80,4 +80,6 @@ const timed = async <T>(f: () => Promise<T>) => { const t = performance.now(); c
     reopen: async (db: string) => { psp = levelPrivateStateProvider({ midnightDbName: db, privateStoragePasswordProvider: () => PASSWORD, accountId: 'acct-A' }); return db; },
   },
 };
+// Q1 hook (probe-Q1): lets q1-page.ts reach the live provider/guard without changing anything above.
+(window as any).__cgInternals = { get psp() { return psp; }, set psp(v: any) { psp = v; }, guard, ADDR, show, short, hex, rnd };
 log('ready', STORE, DB);
