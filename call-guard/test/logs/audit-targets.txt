@@ -1,27 +1,30 @@
-# A1 target lines for `call-guard audit` (lane P2's own list, until P0's PROBE-W0.md lands; coordinator reconciles).
-# Source: DAPP-SCAN.md evidence table, rows whose category column has A, B or H, 12 repos at pinned commits
-# (midnight-js issue rows excluded: no file). A cell that names two files is split into one target per file.
-# Two passport-sdk H rows are tab locks that ARE present (the only repo with one): they are not gaps, so they are
-# listed with `positive` and kept out of the denominator (19 = the count FINAL-PLAN A1 gives); reported separately.
-# Format: repo <TAB> file <TAB> lines <TAB> DAPP-SCAN categories <TAB> kind
-capacity-exchange	packages/midnight-core/src/inMemoryPrivateStateProvider.ts	34-38	B/A	gap
-example-bboard	api/src/index.ts	69	A	gap
-example-bboard	bboard-ui/src/contexts/BrowserDeployedBoardManager.ts	226-229	A	gap
-example-bboard	bboard-ui/src/in-memory-private-state-provider.ts	147-160	B	gap
-blindcartel	web/src/lib/BrowserBlindCartelManager.ts	48-76	A/B	gap
-blindcartel	web/src/lib/BrowserBlindCartelManager.ts	137	B/A	gap
-blindcartel	web/src/in-memory-private-state-provider.ts	77-100	B/A	gap
-midnight-sealed-bid-marketplace	frontend/src/lib/midnight.ts	84-86	B	gap
-midnight-sealed-bid-marketplace	frontend/src/lib/contract.ts	110	A/H	gap
-midnight-sealed-bid-marketplace	frontend/src/lib/secret.ts	14,22	A/H	gap
-midnight-sealed-bid-marketplace	frontend/src/app/create/page.tsx	114-120	G/H	gap
-midnight-sealed-bid-marketplace	frontend/src/components/AuctionDashboard.tsx	76-106	G/H	gap
-sotto	ui/src/keys.ts	4-22	B/A	gap
-sotto	ui/src/App.tsx	531-535,633-647	B/A	gap
-sotto	ui/src/chain.ts	84,132-134	A	gap
-sotto	ui/src/App.tsx	435-446	E/H	gap
-midnight-seabattle	battleship-ui/src/MyBattles.tsx	15,157	G/H	gap
-midnight-sea-battle-hackathon	src/services/private-state-provider.ts	18-58	A/B	gap
-midnight-sea-battle-hackathon	src/services/game-service.ts	64-66	H/A	gap
-midnight-passport-sdk	packages/adapter-browser/src/index.ts	27	H	positive
-midnight-passport-sdk	packages/adapter-waas/src/metadata.ts	47-48	H	positive
+# A1 target lines for `call-guard audit`: the 24 lines MASTER-PLAN C1 fixed in docs/product/PROBE-W0.md section 4
+# (each printed at its pinned commit by test/probe/audit-lines.sh). Replaces lane P2's own 19-row list (C3a).
+# A target is FOUND (A1 criterion) when an A·B·H rule reports a place in the same file; 'line' = a finding within ±3 lines.
+# kind: gap = a missing safeguard; positive = passport-sdk tab locks that ARE present (#1, #2): found if a note points at the file.
+# All 24 are in the denominator (FINAL-PLAN A1: 80% = 20 lines).
+# Format: repo <TAB> file <TAB> line <TAB> PROBE-W0 categories <TAB> kind <TAB> PROBE-W0 #
+midnight-passport-sdk	packages/adapter-browser/src/index.ts	27	H	positive	1
+midnight-passport-sdk	packages/adapter-waas/src/metadata.ts	48	H	positive	2
+capacity-exchange	packages/midnight-core/src/inMemoryPrivateStateProvider.ts	34	B	gap	3
+capacity-exchange	packages/midnight-core/src/inMemoryPrivateStateProvider.ts	37	B	gap	4
+capacity-exchange	packages/midnight-core/src/contractProviders.ts	40	A	gap	5
+example-bboard	bboard-ui/src/contexts/BrowserDeployedBoardManager.ts	226	A	gap	6
+example-bboard	bboard-ui/src/in-memory-private-state-provider.ts	147	B	gap	7
+example-bboard	bboard-ui/src/in-memory-private-state-provider.ts	159	B	gap	8
+blindcartel	web/src/lib/BrowserBlindCartelManager.ts	63	A/B	gap	9
+blindcartel	web/src/lib/BrowserBlindCartelManager.ts	137	A	gap	10
+blindcartel	web/src/in-memory-private-state-provider.ts	77	B	gap	11
+blindcartel	web/src/in-memory-private-state-provider.ts	88	B	gap	12
+midnight-sealed-bid-marketplace	frontend/src/lib/midnight.ts	84	B	gap	13
+midnight-sealed-bid-marketplace	frontend/src/lib/contract.ts	110	A/H	gap	14
+midnight-sealed-bid-marketplace	frontend/src/lib/secret.ts	14	A/H	gap	15
+midnight-sealed-bid-marketplace	frontend/src/app/create/page.tsx	118	H	gap	16
+midnight-sealed-bid-marketplace	frontend/src/components/AuctionDashboard.tsx	103	H	gap	17
+sotto	ui/src/keys.ts	20	A/B	gap	18
+sotto	ui/src/App.tsx	635	B	gap	19
+sotto	ui/src/chain.ts	84	A	gap	20
+sotto	ui/src/App.tsx	444	H	gap	21
+midnight-seabattle	battleship-ui/src/MyBattles.tsx	157	H	gap	22
+midnight-sea-battle-hackathon	src/services/private-state-provider.ts	27	A/B	gap	23
+midnight-sea-battle-hackathon	src/services/private-state-provider.ts	40	A	gap	24

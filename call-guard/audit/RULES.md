@@ -14,16 +14,30 @@
 
 ## A-inmemory — 메모리에만 있는 비공개 상태 저장소 (A)
 
-**찾는 것:** `inMemoryPrivateStateProvider`(이름에 InMemory…PrivateStateProvider가 든 것)를 쓰거나 정의하는 줄(import 줄 제외). 직접 만든 저장소(`setSigningKey`와 `get`/`set` 메서드가 있음)가 localStorage·IndexedDB·level 없이 `new Map`을 쓰면 그 첫 줄.
+**찾는 것:** `inMemoryPrivateStateProvider`(이름에 InMemory…PrivateStateProvider가 든 것)를 쓰거나 정의하는 줄(import 줄, 문자열 안의 이름 제외 — C3b에서 오류 문구 안의 이름이 잡혔어요). 직접 만든 Map 저장소는 [A-own-inmemory](#a-own-inmemory--공식-level-저장소-대신-직접-짠-인메모리-저장소-a)가 맡아요.
 
 **실제 예:** example-bboard `bboard-ui/src/contexts/BrowserDeployedBoardManager.ts:226`, sotto `ui/src/chain.ts:84`.
 
 **거짓 양성 예:**
 - 시험·CLI 스크립트가 일부러 인메모리 저장소를 쓰는 곳. capacity-exchange `apps/coupler-cli/src/local/counter.ts`는 한 번 돌고 끝나는 로컬 CLI라 새로고침 유실이 문제가 아닐 수 있어요.
 - 비공개 상태를 주 비밀에서 매번 다시 만드는 앱(sotto처럼 호출 직전 `set()`으로 다시 넣음). 남길 것이 없으면 [WHEN-NOT](../docs/WHEN-NOT.md) 1번이에요.
-- 캐시용 `Map`을 둔 영속 저장소를 이 규칙이 저장소 본체로 착각할 수 있어요(저장소 파일에 `localStorage`/`indexedDB`/`level` 글자가 없을 때).
+- 설정으로 고르는 템플릿의 죽은 가지. midnight-examples(mnkit 템플릿) `ui/src/midnight/providers.ts:214`는 `PRIVATE_STATE_STORAGE === "memory"`일 때만 도는데, battleship·private-party·shielded-chips는 `"persistent"`(공식 Level)예요(C3b, `test/logs/audit-outside-midnight-examples.txt`).
 
 **거짓 음성 예:** 이름에 InMemory가 없는 메모리 저장소(예: `const states = {}`에 담는 객체 저장소).
+
+## A-own-inmemory — 공식 Level 저장소 대신 직접 짠 인메모리 저장소 (A)
+
+C32(FABLE-MIDNIGHT-QUEUE M5 넷째). 예전 A-inmemory의 뒤쪽 절반을 떼어 낸 규칙이에요.
+
+**찾는 것:** 직접 만든 저장소(`setSigningKey`와 `get`/`set` 메서드가 있음)가 localStorage·IndexedDB·level 글자 없이 `new Map`을 쓰면 그 첫 줄. 권고는 공식 `levelPrivateStateProvider`(브라우저 IndexedDB·Node 모두, 암호화·내보내기 있음, PROBE-W0 2절 L1에서 Chromium 새로고침 뒤 남음) 또는 vault예요.
+
+**실제 예:** example-bboard `bboard-ui/src/in-memory-private-state-provider.ts:40`, sotto `ui/src/in-memory-private-state-provider.ts:27`, midnight-examples leaderboard `ui/src/in-memory-private-state-provider.ts:27`.
+
+**거짓 양성 예:**
+- 캐시용 `Map`을 둔 영속 저장소를 저장소 본체로 착각할 수 있어요(저장소 파일에 `localStorage`/`indexedDB`/`level` 글자가 없을 때).
+- 상태를 주 비밀에서 매번 다시 만드는 앱이라 메모리로 충분한 곳([WHEN-NOT](../docs/WHEN-NOT.md) 1번).
+
+**거짓 음성 예:** 템플릿처럼 같은 파일에 Level 저장소도 들어 있으면(`level` 글자) 메모리 쪽을 못 알아봐요. 객체(`{}`)에 담는 저장소.
 
 ## A-localstorage-secret — localStorage에 둔 비밀 (A)
 
@@ -48,9 +62,23 @@
 
 **거짓 음성 예:** 낱말이 다른 TODO("TODO: persist secrets").
 
+## A-join-overwrite — join이 저장된 비공개 상태를 덮어씀 (A)
+
+C32(M5 첫째, Q9 `joinOnce()`와 짝). 공식 가이드가 경고하는 실수예요: `findDeployedContract`에 `initialPrivateState`를 주면 저장소에 이미 있는 상태를 덮어써요.
+
+**찾는 것:** `findDeployedContract(` 호출의 인자(다음 8줄, `})`까지)에 `initialPrivateState`가 있는데, 앞 15줄과 인자 안 어디에도 저장된 상태를 먼저 보는 흔적(`privateStateProvider…get(`, `get…PrivateState(`·`read…PrivateState(`·`load…PrivateState(`, `joinOnce(`)이 없는 곳. 두 경우는 빼요: (1) 폴더 어디에도 비공개 상태를 받는 증인이 없을 때(`WitnessContext`, `({ privateState`, `privateState.x` 없음 — 상태가 바뀌지 않으니 덮어써도 잃을 것이 없음), (2) `privateStateId`를 join마다 새로 뽑을 때(`generate…(`·`random…(`·`uuid…(`).
+
+**실제 예:** blindcartel `api/src/index.ts:132`, midnight-examples leaderboard `api/index.ts:122`, zk-loan `ui/src/contexts/ZKLoanContext.tsx:546`. 조용한 예(먼저 get함): midnight-examples battleship `ui/src/midnight/battleship-api.ts:104-116`, midnight-sea-battle-hackathon `src/services/game-service.ts:64-68`.
+
+**거짓 양성 예:**
+- 확인을 다른 함수에서 하고 여기에는 결과만 넘기는 곳(호출한 쪽이 이미 get함). 15줄 밖은 못 봐요.
+- 넘기는 값이 늘 같은 상수이고 증인이 상태를 바꾸지 않는 곳. 증인 파일이 다른 폴더에 있으면 (1)로 못 거르고 알려요(midnight-examples calculator `ui/src/midnight/calculator-api.ts:54`, hello-world를 저장소 뿌리에서 돌릴 때).
+
+**거짓 음성 예:** `findDeployedContract`를 감싼 자체 함수(`joinContract(providers, { initialPrivateState })`)만 부르는 곳, 인자 객체를 미리 만들어 넘기는 곳(`findDeployedContract(providers, opts)`).
+
 ## B-export-not-implemented — 내보내기 'not implemented' (B)
 
-**찾는 것:** `exportPrivateStates`/`importPrivateStates`/`exportSigningKeys`/`importSigningKeys` 정의 줄부터 3줄 안에 `throw`와 "not implemented / unimplemented / not supported / unsupported / not available"이 함께 있는 곳.
+**찾는 것:** `exportPrivateStates`/`importPrivateStates`/`exportSigningKeys`/`importSigningKeys` 정의 줄부터 3줄 안에 `throw`와 "not implemented / unimplemented / not supported / unsupported / not available"이 함께 있는 곳. 권고 문구는 "공식 내보내기(`levelPrivateStateProvider`의 `exportPrivateStates`) 또는 vault"예요(C32).
 
 **실제 예:** capacity-exchange `packages/midnight-core/src/inMemoryPrivateStateProvider.ts:34`, midnight-sealed-bid-marketplace `frontend/src/lib/midnight.ts:84`.
 
@@ -80,18 +108,59 @@
 
 **거짓 음성 예:** 메서드 이름을 다르게 지은 저장소(`backup()`).
 
-## C-call-no-journal — 일지·reconcile 없이 부르는 호출 (C)
+## B-no-backup-path — 내보내기가 있는 저장소인데 백업 경로 없음 (B)
 
-**찾는 것:** 폴더 어딘가에 `privateStateId`가 있고(비공개 상태를 쓰는 호출이 있음), call-guard import나 `.reconcile(` 호출이 없을 때 `submitCallTx(`·`.callTx.<회로>(` 줄.
+C3b에서 놓친 것을 보고 더한 규칙이에요. 공식 Level 저장소를 쓰면 `exportPrivateStates`가 있는데, 앱 어디에서도 부르지 않으면 사용자가 백업할 길이 없어요(mnkit 템플릿 주석: "There is no recovery: clearing site data or forgetting the passphrase loses the private state for good").
 
-**실제 예:** example-bboard `api/src/index.ts:141`, shadowvault `src/deploy-and-serve.ts:101`, sotto `ui/src/chain.ts:134`.
+**찾는 것:** 폴더 어디에서도 `.exportPrivateStates(`를 부르지 않을 때, `levelPrivateStateProvider(` 호출 줄. 비공개 상태를 읽는 곳(증인이 `privateState`를 받거나 앱 코드가 `privateStateProvider…get(`)이 하나도 없으면 조용해요(잃을 것이 없음).
+
+**실제 예:** midnight-examples battleship·private-party·shielded-chips `ui/src/midnight/private-state.ts:64`, midnight-seabattle `battleship-ui/src/components/MidnightWallet.tsx:136`.
 
 **거짓 양성 예:**
-- 비공개 상태를 바꾸지 않는 회로 호출(증인이 받은 상태를 그대로 돌려줌). 폴더 단위로만 `privateStateId`를 보니 회로마다 가르지 못해요. [WHEN-NOT](../docs/WHEN-NOT.md) 2번.
+- 시험용 Node 하네스. midnight-examples 각 예제의 `src/providers.ts`는 `src/test/`만 쓰는데 시험 폴더 밖에 있어 잡혀요(비밀번호도 시험 상수).
+- 설정으로 고르는 템플릿에서 메모리 쪽을 고른 앱(calculator·token-transfers의 `private-state.ts:64`는 죽은 가지).
+- 상태를 주 비밀에서 다시 만들 수 있어 백업이 필요 없는 앱([WHEN-NOT](../docs/WHEN-NOT.md) 1번).
+
+**거짓 음성 예:** 공식이 아닌 영속 저장소(직접 짠 IndexedDB 저장소)에 백업이 없는 곳(B-provider-no-export가 일부를 맡아요). `exportPrivateStates`를 부르기는 하지만 화면에 버튼이 없어 사용자가 닿지 못하는 곳.
+
+## C-call-no-journal — 일지·reconcile 없이 부르는 호출 (C)
+
+**찾는 것:** 폴더 어딘가에 `privateStateId`가 있고(비공개 상태를 쓰는 호출이 있음), `privateState`를 받는 증인이 있고(C3b: 증인이 없으면 호출이 상태를 못 바꿔요 — midnight-examples private-party), call-guard import나 `.reconcile(` 호출이 없을 때 `submitCallTx(`·`.callTx.<회로>(` 줄.
+
+**실제 예:** example-bboard `api/src/index.ts:141`, sotto `ui/src/chain.ts:134`. (예전 예였던 shadowvault `src/deploy-and-serve.ts:101`은 증인이 없고 `initialPrivateState: {}`라 거짓 양성이었고, C3b 조정 뒤 조용해요.)
+
+**거짓 양성 예:**
+- 비공개 상태를 바꾸지 않는 회로 호출(증인이 받은 상태를 그대로 돌려줌). 폴더 단위로만 보니 회로마다 가르지 못해요. midnight-examples shielded-chips의 호출 10곳이 모두 이 경우였어요(증인이 읽기만 함). [WHEN-NOT](../docs/WHEN-NOT.md) 2번.
 - 다른 이름의 일지·복구 코드를 직접 짠 곳(`.reconcile(` 이름이 아니면 모름).
 - 배포 스크립트처럼 한 번 돌리고 사람이 결과를 보는 곳.
 
-**거짓 음성 예:** `privateStateId` 없이 `deployContract`의 `initialPrivateState`로만 상태를 넘기는 앱, `submitTx`를 직접 조립하는 앱.
+**거짓 음성 예:** `privateStateId` 없이 `deployContract`의 `initialPrivateState`로만 상태를 넘기는 앱, `submitTx`를 직접 조립하는 앱, 증인이 다른 폴더(계약 패키지)에 있어 그 폴더만 돌릴 때.
+
+## C-deploy-no-unload-guard — 배포 중 닫기 경고·복구 경로 없음 (C)
+
+C32(M5 둘째). 공식 가이드는 "배포가 끝날 때까지 페이지를 열어 두라"고만 해요. 배포 도중 탭을 닫으면 새 계약의 서명 키와 초기 비공개 상태가 저장되기 전이라 잃어요. 배포 일지는 0.2로 미뤘고(D-7), 지금은 닫기 경고(C10)가 있는지만 봐요.
+
+**찾는 것:** 폴더 어디에도 `beforeunload`가 없을 때, 브라우저 파일이거나 `.tsx`/`.jsx`가 있는 패키지(첫 폴더, `packages/`·`apps/`·`examples/` 아래면 그다음 폴더까지) 안의 파일에서 `deployContract(` 호출 줄. 배포를 직접 나눠 하는 파일(`submitDeployTx`·`createUnprovenDeployTx`)은 빼요.
+
+**실제 예:** midnight-seabattle `battleship-ui/src/components/MintButton.tsx:128`, midnight-sea-battle-hackathon `src/services/game-service.ts:38`, midnight-examples battleship `ui/src/midnight/battleship-api.ts:77`.
+
+**거짓 양성 예:**
+- 다른 방법으로 닫기를 막거나 알리는 앱(라우터의 이탈 확인, 화면을 덮는 "배포 중" 모달만 있는 곳은 닫기는 못 막지만 이 규칙이 구분하지 못해요).
+- 배포를 서버·스크립트에 맡기고 브라우저 패키지에는 시험용 호출만 남은 곳.
+
+**거짓 음성 예:** `deployContract`를 감싼 자체 함수, Node CLI 배포(프로세스가 죽어도 같은 문제지만 이 규칙은 브라우저만 봐요). `beforeunload`가 배포와 상관없는 곳(폼 저장 경고)에 있어도 조용해져요.
+
+## C-scoped-call — scope로 묶은 호출(call-guard 미지원) (C)
+
+C32(M5 셋째). `withContractScopedTransaction`(ledger 8·9 판 포함)은 여러 호출을 한 거래로 묶어요. call-guard의 일지는 (계약, 상태 id)마다 하나라 이 경로를 지원하지 않고, ledger 10 산출물은 scope에 못 들어가요(#1871). call-guard를 쓰는 폴더에서도 알려요.
+
+**찾는 것:** `withContractScopedTransaction(`, `withLedger8ContractScopedTransaction(`, `withLedger9ContractScopedTransaction(` 호출, 또는 `.bind(`·`.call(`·`.apply(`로 꺼내 쓰는 줄. import, 문자열 안, 형 선언(`withContractScopedTransaction?(`)은 빼요.
+
+**실제 예:** ODATANO/NIGHTGATE `src/shared/batch-call-scope.mts:97`(@76d9253, `contracts?.withContractScopedTransaction?.bind(contracts)`). DAPP-SCAN 12곳과 midnight-examples 12개에는 없어요.
+
+**거짓 양성 예:** 계약 하나·상태 id 하나만 바꾸는 scope(한 호출을 scope로 감싼 것). call-guard가 못 감싸는 것은 같지만 끊김 뒤 확인할 상태는 하나예요.
+
+**거짓 음성 예:** 이름을 바꿔 다시 내보낸 함수(`export const batch = withContractScopedTransaction`)를 부르는 곳.
 
 ## D-own-retry — 직접 짠 재시도 (D)
 
@@ -130,13 +199,13 @@
 
 ## H-no-state-dead-end — 이 기기에 상태가 없으면 막힘 (H)
 
-**찾는 것:** `privateStateProvider.get(…)`(또는 `.forContract(…).get(…)`) 뒤 4줄 안에 null/undefined 검사와 `throw`가 함께 있는 곳.
+**찾는 것:** `privateStateProvider.get(…)`(또는 `.forContract(…).get(…)`) 뒤 4줄 안에 null/undefined 검사와 `throw`가 함께 있는 곳. 이름에 PrivateState·Secret이 든 감싼 함수(`const base = await readPrivateState(…)`) 뒤 2줄 안에 `if (!base) throw`가 있는 곳도(C3b).
 
-**실제 예:** midnight-sea-battle-hackathon `src/services/game-service.ts:64` "No private state found, could not join contract".
+**실제 예:** midnight-sea-battle-hackathon `src/services/game-service.ts:64` "No private state found, could not join contract", midnight-examples shielded-chips `ui/src/midnight/shielded-chips-api.ts:394`(감싼 함수), `ui/src/components/shielded-chips-panel.tsx:143`(배포한 브라우저에만 있는 하우스 키).
 
 **거짓 양성 예:** 정말로 이 기기에서 시작한 사람만 할 수 있어야 하는 동작(배포자 전용). sereno `cli/src/api.ts:415`는 "먼저 배포하거나 참가하라"는 안내라 막힘이라기보다 순서 안내예요.
 
-**거짓 음성 예:** 오류 대신 빈 상태로 조용히 새로 시작하는 곳(이쪽이 더 위험할 수 있어요).
+**거짓 음성 예:** 오류 대신 빈 상태로 조용히 새로 시작하는 곳(이쪽이 더 위험할 수 있어요). midnight-examples battleship·private-party·shielded-chips의 join은 저장된 상태가 없으면 새 상태를 만들어요 — 공식 권고대로라 규칙으로 만들지 않았고, 다른 기기의 기존 참가자는 자리를 잃어요(C3b 놓침 3건).
 
 ## H-offchain-index — 체인 밖 공유 색인 (H)
 
