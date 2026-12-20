@@ -7,3 +7,6 @@ test/voting/voting.compact
 test/voting/witnesses.ts
 package-lock.json
 .preview-seed
+dist/
+node_modules/
+*.tgz

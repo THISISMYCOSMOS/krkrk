@@ -21,7 +21,7 @@ How it works, in one line: before proving, the new private state is written AES-
 Not published to npm yet. Build a tarball from the repository and install it. Building inside the repo creates `node_modules/` and `dist/` there (both git-ignored), so copy the package folder first if you want to keep the repo clean.
 
 ```sh
-cp -r /path/to/krnightforce/packages/call-guard /tmp/call-guard-build   # use the absolute path of your clone
+cp -r /path/to/krkrk/call-guard /tmp/call-guard-build   # use the absolute path of your clone
 cd /tmp/call-guard-build
 npm install                                   # build tools (tsc etc.); an npm audit warning here is harmless
 npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.0.tgz

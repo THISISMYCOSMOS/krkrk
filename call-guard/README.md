@@ -20,7 +20,7 @@ midnight-js #807(Durable Transactions)이 이 문제를 다루고 있고, call-g
 아직 npm에 공개하지 않았어요. 저장소에서 꾸러미 파일(tgz)을 만들어 설치해요. 저장소 폴더 안에서 빌드하면 `node_modules/`·`dist/`가 저장소에 생기니(둘 다 `.gitignore`에 있어 커밋되지는 않아요), 저장소를 깨끗하게 두려면 꾸러미 폴더를 임시 폴더에 복사해서 빌드해요.
 
 ```sh
-cp -r krnightforce/packages/call-guard /tmp/call-guard-build   # 저장소 안의 이 꾸러미 폴더를 복사(그 자리에서 해도 돼요)
+cp -r krkrk/call-guard /tmp/call-guard-build   # 저장소 안의 이 꾸러미 폴더를 복사(그 자리에서 해도 돼요)
 cd /tmp/call-guard-build
 npm install                                   # 빌드 도구(tsc 등) 설치
 npm pack --pack-destination /tmp              # prepack이 dist/를 빌드하고 /tmp/proof-kit-call-guard-0.1.0.tgz를 만듦
@@ -192,7 +192,7 @@ try {
 - 인덱서 주소: 시험에 쓴 값은 Preview `https://indexer.preview.midnight.network/api/v4/graphql`, 로컬 devnet(이 저장소의 `test/devnet/devnet.yml`, 인덱서 포트 8088) `http://localhost:8088/api/v4/graphql`이에요. DApp이 midnight-js `indexerPublicDataProvider`에 넘기는 http 주소(웹소켓 `…/ws`가 아닌 쪽)와 같은 값이에요. 다른 망의 주소는 그 망의 Midnight 안내에서 찾아요.
 - `compiledContract`: call-guard가 만드는 게 아니라 DApp이 이미 `submitCallTx`에 넘기던 값을 그대로 넘겨요. 시험에서는 compactc가 만든 계약 꾸러미로 `CompiledContract.make('Voting', Contract).pipe(CompiledContract.withWitnesses(witnesses), CompiledContract.withCompiledFileAssets(zk폴더))`(`@midnightntwrk/midnight-js-protocol/v9/compact-js`)를 썼어요. 만드는 법은 midnight-js·Compact 문서 몫이에요.
 
-투표 DApp(일반 midnight-js CLI, `submitCallTx`를 부르는 곳 하나)에 실제로 끼운 변경의 `git diff --stat`은 소스 파일 추가 15줄, 삭제 3줄이에요(import 1, guard 만들기 4, `reconcile()` 1, `submitCallTx` 줄과 그 결과를 찍던 줄 −2를 try/catch 8줄로: `PendingCallError`·`CallNotStoredError` 분기, 나머지는 `throw e`. 결과 모양이 `{ public: { status } }`에서 `{ txId, status, blockHeight }`로 바뀌어 결과 줄도 고쳐야 했어요. 권장값 `ttlSeconds` 3600→600 +1/−1). `ttlSeconds`를 그대로 두면 추가 14줄, 삭제 2줄이고, `package.json`은 의존성 1줄 추가예요. 화면 처리 코드와 일지 비밀번호를 고르고 보관하는 코드는 빼고 센 숫자예요. 줄별 diff는 꾸러미에는 없고 저장소의 [`packages/call-guard/test/logs/adopt-diff-F.txt`](https://github.com/THISISMYCOSMOS/krnightforce/blob/claude/project-thread-m2hx9r/packages/call-guard/test/logs/adopt-diff-F.txt)에 있어요. 어느 DApp에나 쓰는 짧은 꼴(손으로 센 추가 12줄, 삭제 1줄)은 [`test/pack/ADOPT.md`](https://github.com/THISISMYCOSMOS/krnightforce/blob/claude/project-thread-m2hx9r/packages/call-guard/test/pack/ADOPT.md)에 있어요.
+투표 DApp(일반 midnight-js CLI, `submitCallTx`를 부르는 곳 하나)에 실제로 끼운 변경의 `git diff --stat`은 소스 파일 추가 15줄, 삭제 3줄이에요(import 1, guard 만들기 4, `reconcile()` 1, `submitCallTx` 줄과 그 결과를 찍던 줄 −2를 try/catch 8줄로: `PendingCallError`·`CallNotStoredError` 분기, 나머지는 `throw e`. 결과 모양이 `{ public: { status } }`에서 `{ txId, status, blockHeight }`로 바뀌어 결과 줄도 고쳐야 했어요. 권장값 `ttlSeconds` 3600→600 +1/−1). `ttlSeconds`를 그대로 두면 추가 14줄, 삭제 2줄이고, `package.json`은 의존성 1줄 추가예요. 화면 처리 코드와 일지 비밀번호를 고르고 보관하는 코드는 빼고 센 숫자예요. 줄별 diff는 꾸러미에는 없고 저장소의 [`packages/call-guard/test/logs/adopt-diff-F.txt`](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/test/logs/adopt-diff-F.txt)에 있어요. 어느 DApp에나 쓰는 짧은 꼴(손으로 센 추가 12줄, 삭제 1줄)은 [`test/pack/ADOPT.md`](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/test/pack/ADOPT.md)에 있어요.
 
 ### 브라우저
 

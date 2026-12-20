@@ -48,7 +48,7 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 **27개 중 27개 통과**(0.1.0, 열린 것 0개): [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md), 기준 정의 [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
 
 ### 링크
-- 저장소: https://github.com/THISISMYCOSMOS/krnightforce/tree/claude/project-thread-m2hx9r/packages/call-guard
+- 저장소: https://github.com/thisismycosmos/krkrk/tree/claude/project-thread-m2hx9r/call-guard
 - 데모 영상: 프로젝트 파일의 `demo-0.1.0.mp4`. Recorded on a local devnet with a test wallet daemon (not Lace); deliberate cuts; captions only, no audio; page labels are in Korean. The caption "the tab dies at the same moment" means the same step (right after submit), not the same second (left 0:34, right 0:51). Some number-scene notes (pre-0.1.0 build, final tally yes 3 / no 1, submit → saved about 1 s) appear in Korean only.
 - 영문 README: [README.en.md](../README.en.md) · 한국어 README: [README.md](../README.md)
 
@@ -98,7 +98,7 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 **27 of 27 pass** (0.1.0, 0 open): [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md); definitions in [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
 
 ### Links
-- Repository: https://github.com/THISISMYCOSMOS/krnightforce/tree/claude/project-thread-m2hx9r/packages/call-guard
+- Repository: https://github.com/thisismycosmos/krkrk/tree/claude/project-thread-m2hx9r/call-guard
 - Demo video: `demo-0.1.0.mp4` in the project files. Recorded on a local devnet with a test wallet daemon (not Lace); deliberate cuts; captions only, no audio; page labels are in Korean. The caption "the tab dies at the same moment" means the same step (right after submit), not the same second (left 0:34, right 0:51). Some number-scene notes (pre-0.1.0 build, final tally yes 3 / no 1, submit → saved about 1 s) appear in Korean only.
 - English README: [README.en.md](../README.en.md) · Korean README: [README.md](../README.md)
 
