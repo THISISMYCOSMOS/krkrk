@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>call-guard · Lace 시험 (M6)</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #1b1b1f; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .muted { color: #666; font-size: 13px; }
+  #notlace { display: none; background: #b00020; color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 600; margin: 8px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button.primary { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+  button:disabled { opacity: .45; cursor: default; }
+  select { font: inherit; padding: 7px; }
+  #status { padding: 8px 12px; border-radius: 6px; background: #f2f2f5; min-height: 24px; }
+  #status.ok { background: #e6f4ea; } #status.warn { background: #fff4d6; } #status.bad { background: #fde7e9; }
+  #banner { display: none; font-size: 22px; font-weight: 700; padding: 18px; border-radius: 8px; margin: 12px 0; text-align: center; }
+  #banner.show { display: block; } #banner.warn { background: #ffd54f; } #banner.ok { background: #a5d6a7; }
+  .grid { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; margin: 12px 0; }
+  .grid div:nth-child(odd) { color: #555; }
+  pre { margin: 0; white-space: pre-wrap; font: 13px ui-monospace, monospace; }
+  .ok { color: #137333; font-weight: 600; } .bad { color: #b00020; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; } td, th { border: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+</style>
+</head>
+<body>
+<h1>call-guard · 실제 Lace 시험 (M6)</h1>
+<div class="muted" id="build"></div>
+<div id="notlace">이 지갑은 Lace가 아니에요. 이 기록은 Lace 시험으로 세지 않아요.</div>
+<div class="row">
+  <button class="act primary" id="connect" disabled>Lace 연결</button>
+  <button class="act" id="deploy" disabled>계약 배포 (처음 한 번)</button>
+  <label>지금 사례 <select id="case">
+    <option value="normal">1. 끊김 없는 호출</option>
+    <option value="tabclose">2. 승인 직후 탭 닫기</option>
+    <option value="reject">3a. Lace에서 거절</option>
+    <option value="abandon">3b. 승인 창 두고 탭 닫기</option>
+    <option value="twotab">4. 두 탭 동시</option>
+  </select></label>
+  <button class="act primary" id="call" disabled>호출 (use)</button>
+  <button class="act" id="callall" disabled>두 탭 동시 호출</button>
+</div>
+<div id="banner"></div>
+<div id="status"></div>
+<div class="grid">
+  <div>지갑</div><div id="wallet">-</div>
+  <div>계약 주소</div><div><pre id="addr">-</pre></div>
+  <div>일지 (call-guard)</div><div><pre id="journal">-</pre></div>
+  <div>체인 횟수 (uses)</div><div id="chain">-</div>
+  <div>기기 상태 (seq)</div><div id="local">-</div>
+  <div>체인 = 기기</div><div id="match">-</div>
+  <div>정리 기록</div><div><pre id="recs">-</pre></div>
+</div>
+<div class="row">
+  <button class="act" id="reconcile" disabled>일지 정리 (reconcile)</button>
+  <button class="act" id="refresh" disabled>새로 읽기</button>
+  <button class="primary" id="export" disabled>기록 내보내기 (JSON)</button>
+  <button id="clear" disabled>기록 지우기</button>
+</div>
+<table id="calls"></table>
+<script type="module" src="/loader.js"></script>
+</body>
+</html>

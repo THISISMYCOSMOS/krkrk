@@ -1,0 +1,157 @@
+NOT A LACE TEST: connector-shaped stub (testkit DAppConnectorWalletAdapter over local devnet), Chromium chromium, page test/lace/dist
+
+    0.7s   [tab1] connect-start
+    0.7s   [tab1] connected
+    0.7s   [tab1] reconcile []
+    0.8s wallet {"uuid":"5d6ee6ff-e7de-4cc2-9e4b-087de5474aa5","rdns":"test.call-guard.stub","name":"STUB connector (not Lace)","apiVersion":"4.1.0","isLace":false}; proving: wallet getProvingProvider; network undeployed
+    0.8s PASS  page marks the stub as not Lace: rdns test.call-guard.stub, "not Lace" banner visible
+    0.9s   [tab1] handoff deploy
+    3.4s   [tab1] approved deploy
+    3.4s   [tab1] submit-call deploy
+   19.3s   [tab1] submit-return deploy
+   20.4s   [tab1] deployed
+   20.4s deployed cd4b8d2e745218d8c2e006af94d370bdec0003125218a891f5a842584a3b0892
+   20.4s   [tab1] click 3e69d77b-1
+   20.5s   [tab1] journal 3e69d77b-1
+   45.0s   [tab1] handoff 3e69d77b-1
+   47.5s   [tab1] approved 3e69d77b-1
+   47.5s   [tab1] submit-call 3e69d77b-1
+   62.0s   [tab1] submit-return 3e69d77b-1
+   62.0s   [tab1] submitted 3e69d77b-1
+   63.1s   [tab1] settled 3e69d77b-1 -> stored
+   63.1s   [tab1] saved 3e69d77b-1 -> stored
+   63.1s   normal 1: stored approved->saved 15.6 s
+   63.1s   [tab1] click 3e69d77b-2
+   63.1s   [tab1] journal 3e69d77b-2
+   88.3s   [tab1] handoff 3e69d77b-2
+   90.6s   [tab1] approved 3e69d77b-2
+   90.7s   [tab1] submit-call 3e69d77b-2
+  110.0s   [tab1] submit-return 3e69d77b-2
+  110.0s   [tab1] submitted 3e69d77b-2
+  111.1s   [tab1] settled 3e69d77b-2 -> stored
+  111.1s   [tab1] saved 3e69d77b-2 -> stored
+  111.1s   normal 2: stored approved->saved 20.4 s
+  111.1s   [tab1] click 3e69d77b-3
+  111.2s   [tab1] journal 3e69d77b-3
+  136.1s   [tab1] handoff 3e69d77b-3
+  138.4s   [tab1] approved 3e69d77b-3
+  138.4s   [tab1] submit-call 3e69d77b-3
+  158.1s   [tab1] submit-return 3e69d77b-3
+  158.1s   [tab1] submitted 3e69d77b-3
+  159.1s   [tab1] settled 3e69d77b-3 -> stored
+  159.1s   [tab1] saved 3e69d77b-3 -> stored
+  159.1s   normal 3: stored approved->saved 20.7 s
+  159.1s   [tab1] click 3e69d77b-4
+  159.2s   [tab1] journal 3e69d77b-4
+  185.5s   [tab1] handoff 3e69d77b-4
+  187.8s   [tab1] approved 3e69d77b-4
+  187.8s   [tab1] submit-call 3e69d77b-4
+  206.1s   [tab1] submit-return 3e69d77b-4
+  206.1s   [tab1] submitted 3e69d77b-4
+  207.1s   [tab1] settled 3e69d77b-4 -> stored
+  207.1s   [tab1] saved 3e69d77b-4 -> stored
+  207.1s   normal 4: stored approved->saved 19.3 s
+  207.1s   [tab1] click 3e69d77b-5
+  207.2s   [tab1] journal 3e69d77b-5
+  236.9s   [tab1] handoff 3e69d77b-5
+  239.4s   [tab1] approved 3e69d77b-5
+  239.4s   [tab1] submit-call 3e69d77b-5
+  254.1s   [tab1] submit-return 3e69d77b-5
+  254.1s   [tab1] submitted 3e69d77b-5
+  255.1s   [tab1] settled 3e69d77b-5 -> stored
+  255.1s   [tab1] saved 3e69d77b-5 -> stored
+  255.1s   normal 5: stored approved->saved 15.7 s
+  255.1s PASS  1 normal x5 stored: stored 5/5, approved->saved 15.6, 20.4, 20.7, 19.3, 15.7 s, chain 5 = local 5, journal 0
+  255.2s   [tab1] click 3e69d77b-6
+  255.2s   [tab1] journal 3e69d77b-6
+  286.0s   [tab1] handoff 3e69d77b-6
+  288.5s   [tab1] approved 3e69d77b-6
+  288.5s   [tab1] submit-call 3e69d77b-6
+  288.8s   tabclose 1: tab closed after [click,journal,handoff,approved,submit-call]
+  292.2s   [tab1] connect-start
+  307.5s   [tab1] connected
+  307.6s   [tab1] settled -> stored
+  307.6s   [tab1] reconcile ["use/submitting->stored"]
+  307.7s   [tab1] click c7e30ae8-1
+  307.9s   [tab1] journal c7e30ae8-1
+  333.9s   [tab1] handoff c7e30ae8-1
+  336.1s   [tab1] approved c7e30ae8-1
+  336.2s   [tab1] submit-call c7e30ae8-1
+  336.5s   tabclose 2: tab closed after [click,journal,handoff,approved,submit-call]
+  340.0s   [tab1] connect-start
+  350.2s   [tab1] connected
+  350.3s   [tab1] settled -> stored
+  350.3s   [tab1] reconcile ["use/submitting->stored"]
+  350.4s   [tab1] click 7b175d29-1
+  350.6s   [tab1] journal 7b175d29-1
+  379.1s   [tab1] handoff 7b175d29-1
+  381.6s   [tab1] approved 7b175d29-1
+  381.6s   [tab1] submit-call 7b175d29-1
+  382.0s   tabclose 3: tab closed after [click,journal,handoff,approved,submit-call]
+  385.4s   [tab1] connect-start
+  398.2s   [tab1] connected
+  398.3s   [tab1] settled -> stored
+  398.3s   [tab1] reconcile ["use/submitting->stored"]
+  398.3s PASS  2 tab closed right after approval -> stored: 3/3: #1 closed after submit-call, reconcile [stored], chain 6=local 6; #2 closed after submit-call, reconcile [stored], chain 7=local 7; #3 closed after submit-call, reconcile [stored], chain 8=local 8
+  398.4s   [tab1] click aab92b4d-1
+  398.5s   [tab1] journal aab92b4d-1
+  424.2s   [tab1] handoff aab92b4d-1
+  425.2s   [tab1] wallet-error aab92b4d-1 ! [Rejected] User rejected the request (stub)
+  425.2s   [tab1] call-end aab92b4d-1 -> wallet-Rejected ! [MIDNIGHT_JS_C_PROVIDER_FAILED] balanceTx rejected the transaction (circuit 'use'). The provider's own failure is on `cause`, with its message redacted of anyth
+  425.2s PASS  3a reject -> released: outcome wallet-Rejected ([MIDNIGHT_JS_C_PROVIDER_FAILED] balanceTx rejected the transaction (circuit 'use), journal 0
+  425.3s   [tab1] click aab92b4d-2
+  425.3s   [tab1] journal aab92b4d-2
+  450.3s   [tab1] handoff aab92b4d-2
+  452.8s   [tab1] approved aab92b4d-2
+  452.8s   [tab1] submit-call aab92b4d-2
+  470.2s   [tab1] submit-return aab92b4d-2
+  470.2s   [tab1] submitted aab92b4d-2
+  471.2s   [tab1] settled aab92b4d-2 -> stored
+  471.2s   [tab1] saved aab92b4d-2 -> stored
+  471.2s PASS  3a next call after reject: stored
+  471.3s   [tab1] click aab92b4d-3
+  471.3s   [tab1] journal aab92b4d-3
+  495.2s   [tab1] handoff aab92b4d-3
+  495.8s   abandon: tab closed with the approval window open
+  496.2s   [tab1] connect-start
+  496.2s   [tab1] connected
+  496.3s   [tab1] settled -> dropped
+  496.3s   [tab1] reconcile ["use/built->dropped"]
+  496.4s   [tab1] click 2b3957f0-1
+  496.6s   [tab1] journal 2b3957f0-1
+  522.7s   [tab1] handoff 2b3957f0-1
+  525.0s   [tab1] approved 2b3957f0-1
+  525.1s   [tab1] submit-call 2b3957f0-1
+  542.2s   [tab1] submit-return 2b3957f0-1
+  542.2s   [tab1] submitted 2b3957f0-1
+  543.3s   [tab1] settled 2b3957f0-1 -> stored
+  543.3s   [tab1] saved 2b3957f0-1 -> stored
+  543.3s PASS  3b abandoned approval window -> dropped, next call works: reconcile [built->dropped], journal 0, next call stored 47 s after the close
+  543.7s   [tab2] connect-start
+  543.7s   [tab2] connected
+  543.7s   [tab2] reconcile []
+  543.8s   [tab1] click 2b3957f0-2
+  543.8s   [tab2] click 27d43b8d-1
+  543.8s   [tab2] call-end 27d43b8d-1 -> busy ! call-guard: another call or reconcile on this private state is running (this process, another process or another tab) ("use", journal e1a02bd6, phase reserved).
+  543.9s   [tab1] journal 2b3957f0-2
+  568.8s   [tab1] handoff 2b3957f0-2
+  571.2s   [tab1] approved 2b3957f0-2
+  571.3s   [tab1] submit-call 2b3957f0-2
+  590.2s   [tab1] submit-return 2b3957f0-2
+  590.2s   [tab1] submitted 2b3957f0-2
+  591.3s   [tab1] settled 2b3957f0-2 -> stored
+  591.3s   [tab1] saved 2b3957f0-2 -> stored
+  591.4s PASS  4 two tabs at once -> one passes: tab1 stored, tab2 busy; chain 11 = local 11
+  591.4s   [tab1] exported
+  591.4s PASS  export JSON: 14 calls [stored,stored,stored,stored,stored,(탭 닫힘: 승인 뒤),(탭 닫힘: 승인 뒤),(탭 닫힘: 승인 뒤),wallet-Rejected,stored,(탭 닫힘: 승인 전),stored,stored,busy], wallet test.call-guard.stub, package bf059bc568ec…, snapshot chain 11 = local 11
+  591.4s PASS  end: wrong saves 0, chain = device: chain 11, local 11, journal 0
+
+PASS  page marks the stub as not Lace: rdns test.call-guard.stub, "not Lace" banner visible
+PASS  1 normal x5 stored: stored 5/5, approved->saved 15.6, 20.4, 20.7, 19.3, 15.7 s, chain 5 = local 5, journal 0
+PASS  2 tab closed right after approval -> stored: 3/3: #1 closed after submit-call, reconcile [stored], chain 6=local 6; #2 closed after submit-call, reconcile [stored], chain 7=local 7; #3 closed after submit-call, reconcile [stored], chain 8=local 8
+PASS  3a reject -> released: outcome wallet-Rejected ([MIDNIGHT_JS_C_PROVIDER_FAILED] balanceTx rejected the transaction (circuit 'use), journal 0
+PASS  3a next call after reject: stored
+PASS  3b abandoned approval window -> dropped, next call works: reconcile [built->dropped], journal 0, next call stored 47 s after the close
+PASS  4 two tabs at once -> one passes: tab1 stored, tab2 busy; chain 11 = local 11
+PASS  export JSON: 14 calls [stored,stored,stored,stored,stored,(탭 닫힘: 승인 뒤),(탭 닫힘: 승인 뒤),(탭 닫힘: 승인 뒤),wallet-Rejected,stored,(탭 닫힘: 승인 전),stored,stored,busy], wallet test.call-guard.stub, package bf059bc568ec…, snapshot chain 11 = local 11
+PASS  end: wrong saves 0, chain = device: chain 11, local 11, journal 0

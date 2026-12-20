@@ -1,0 +1,16 @@
+{
+  "builtAt": "2026-12-20T18:24:59.433Z",
+  "callGuardVersion": "0.1.0",
+  "packageFile": "proof-kit-call-guard-0.1.0.tgz",
+  "packageSha256": "bf059bc568ec50936f780d91ee97ccd5f5a31b2f95196c69a14025553b1c5ce0",
+  "gitCommit": "2cbf238",
+  "gitDirty": false,
+  "contract": "test/rolling/rolling.compact (compactc 0.37.0)",
+  "deps": {
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-dapp-connector-proof-provider": "6.0.0",
+    "@midnightntwrk/dapp-connector-api": "4.1.0",
+    "@midnightntwrk/ledger-v9": "1.0.2",
+    "@midnight-ntwrk/compact-runtime": "0.22.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "//": "Used by esbuild in build.ts: the page imports the packed call-guard (npm pack output unpacked to .build/pkg).",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@call-guard/browser": [".build/pkg/package/dist/src/browser.js"] }
+  }
+}

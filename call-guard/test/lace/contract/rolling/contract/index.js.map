@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "",
+  "sources": ["test/rolling/rolling.compact", "compiler/standard-library.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAiBA;;;;;;;;;;;;;;;;;;;MAIA,AAAA,GAOC;;;;;;;;;;;;;;;;;;;;;;;OAAA;;;;GATA;EAFD;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;IAXA;;;;;;;;;yEAAgC;IAChC;;;;;;;;;yEAA4B;UAW1B,KAAM;;IAAN;;;;;;;2HAAA,KAAM;;yEAAA;;;;;;;GACP;ECnBD,AAAA,kBAAA;oEAAA;;;EDSA,AAAA,YAA+B;;0DAA/B,SAA+B;;;;;;;;;;;;;;GAAA;EAC/B,AAAA,aAA+B;;0DAA/B,UAA+B;;;;;;;;;;;;;;GAAA;EAC/B,AAAA,SAAqB;;0DAArB,MAAqB;;;;;;;;;;;;;;GAAA;EAErB,AAAA,IAEC,CAFS,IAAa,EAAE,KAAa;mCACS,IAAE;;yEAAE,KAAG;;GACrD;EAMD,AAAA,YAOC;UANO,IAAgB;UAChB,KAAkB;oDACf,IAAE,EAAE,KAAG;kEAAK;;;;;;;;;;;uIAAM;;UAC3B,KAAM,aAAc,IAAE;;;;;;+BAAG,KAAG;IAA5B;;;;;;;2HAAA,KAAM;;yEAAA;UACN,KAAI;IAAJ;;;;;;;;;;6FAAA,KAAI;;;;wEAAA;;;GAEL;;;;;;;;;;;;;;;;;;;;IAtBD;qCAAA;;;;;;;;;;;0GAAgC;KAAA;IAChC;qCAAA;;;;;;;;;;;0GAA4B;KAAA;;;;;;;;;;;;;;;;;;;;;;"
+}
