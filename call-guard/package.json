@@ -47,6 +47,10 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./seal": {
+      "types": "./dist/src/seal.d.ts",
+      "default": "./dist/src/seal.js"
+    },
     "./browser": {
       "types": "./dist/src/browser.d.ts",
       "default": "./dist/src/browser.js"

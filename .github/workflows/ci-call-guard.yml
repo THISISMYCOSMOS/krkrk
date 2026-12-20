@@ -64,7 +64,7 @@ jobs:
       - name: Require 12/12
         run: |
           grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
-          grep -F 'RESULT extra probes: 43/43 caught' "$RUNNER_TEMP/mutants.txt"
+          grep -F 'RESULT extra probes: 56/56 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -95,7 +95,7 @@ jobs:
           if-no-files-found: ignore
 
   browser:
-    name: Chromium (8 trials + plaintext)
+    name: Chromium (14 trials + plaintext)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
