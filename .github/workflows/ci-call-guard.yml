@@ -38,7 +38,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: call-guard/package-lock.json
-      - run: node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a<22||(a===22&&b<18)) { console.error('need node >=22.18, got '+process.version); process.exit(1) } console.log('node', process.version)"
+      - name: Node >= 22.18
+        run: |
+          node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a<22||(a===22&&b<18)) { console.error('need node >=22.18, got '+process.version); process.exit(1) } console.log('node', process.version)"
       - run: npm ci
       - name: Resolved midnight-js 6.x
         run: npm ls --depth=0 @midnightntwrk/midnight-js-contracts @midnightntwrk/midnight-js-types @midnight-ntwrk/compact-runtime
@@ -60,7 +62,8 @@ jobs:
       - run: npm ci
       - run: node test/mutants.ts --ref HEAD --log "$RUNNER_TEMP/mutants.txt"
       - name: Require 12/12
-        run: grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
+        run: |
+          grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
