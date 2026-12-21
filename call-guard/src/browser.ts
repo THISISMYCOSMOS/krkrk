@@ -12,7 +12,7 @@ export function createCallGuard(providers: any, opts: BrowserGuardOptions) {
 export { isNodeRejection, PendingCallError, CallNotStoredError, StaleDecisionError, NotSentError, wasNotSent, InvariantError, JournalValueError, assertJournalable, type GuardOptions, type GuardEvent, type DiscardOptions, type DiscardRecord, type Sdk, type JournalState, type WarningCode, type CallResult, type SettleResult, type ResolveRecord, type Seen, type ReconcileOptions, type WatchOptions, type Watch, type OpenSpec, type OpenRecord } from './guard.ts';
 export { decide, LEDGER_ERA, UNMARKED_ERA, eraOf, type Outcome, type ChainAnswer, type TxStatus, type Segment, type ContractCallInfo } from './core/decide.ts';
 export { indexerChain, type ChainReader } from './chain/indexer.ts';
-export { JournalUnreadableError, JournalOwnershipError, entryInfo, type EntryInfo, type JournalStore, type JournalEntry, type Liveness } from './core/types.ts';
+export { JournalUnreadableError, JournalOwnershipError, entryInfo, type EntryInfo, type JournalStore, type JournalEntry, type Liveness, type SettleReason } from './core/types.ts';
 export { keyOf, stateHash } from './core/hash.ts';
 export { IndexedDbJournalStore } from './journal/indexeddb.ts';
 export { MemoryJournalStore } from './journal/memory.ts';

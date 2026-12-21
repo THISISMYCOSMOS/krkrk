@@ -1,0 +1,272 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "call-guard-support/1",
+  "type": "object",
+  "required": [
+    "format",
+    "producer",
+    "exportedAt",
+    "version",
+    "network",
+    "entries",
+    "unreadable",
+    "environment"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "call-guard-support/1"
+    },
+    "producer": {
+      "enum": [
+        "cli",
+        "browser"
+      ]
+    },
+    "exportedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T"
+    },
+    "version": {
+      "type": "object",
+      "required": [
+        "callGuard"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "callGuard": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        },
+        "userAgent": {
+          "type": "string"
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "genesis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "networkId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "indexer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "id",
+          "contractAddress",
+          "privateStateId",
+          "circuitId",
+          "phase",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "contractAddress": {
+            "type": "string"
+          },
+          "privateStateId": {
+            "type": "string"
+          },
+          "circuitId": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "prevHash": {
+            "type": "string"
+          },
+          "nextHash": {
+            "type": "string"
+          },
+          "ttl": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "era": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "txIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pid": {
+                "type": "number"
+              },
+              "host": {
+                "type": "string"
+              },
+              "run": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "unreadable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "vault": {
+      "type": "object",
+      "required": [
+        "present",
+        "generations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "generations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "generation"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lineage": {
+                "type": "string"
+              },
+              "stateHash": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "checks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "status",
+              "detail"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "warn",
+                  "fail",
+                  "unknown"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "extra": {
+      "type": "object"
+    },
+    "redactions": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

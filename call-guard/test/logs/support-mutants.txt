@@ -1,0 +1,10 @@
+== mutation 1: entries bypass allow-list
+file:///home/user/wt/doctor/call-guard/support/schema.ts:126
+  const text = JSON.stringify(out);
+                    ^
+== mutation 2: redact keeps forbidden keys
+file:///home/user/wt/doctor/call-guard/support/schema.ts:128
+  if (hit.length) throw new Error(`support bundle holds ${hit.length} forbidden string(s); refusing to produce it`);
+                        ^
+== restored
+support.unit: 24 checks passed. A3: cli+browser validate against call-guard-support/1; plaintext scan 0 over 4 markers (cli 1857 B, browser 1826 B)
