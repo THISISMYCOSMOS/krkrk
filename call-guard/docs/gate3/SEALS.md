@@ -32,3 +32,8 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 
 ## 조사 앱 장면 (H13·H14, "나은 칸"에 안 셈, lab 재현·측정 전 고정 2026-12-21)
 - d512acb9d4d17cb1eeaea12d1c4c753db7cc50da68f8f5d1b220109a819a20ba  docs/gate3/BENCH-SURVEYED.md
+
+## 판 고정 (2026-12-21 23:47 UTC)
+- @proof-kit/call-guard 0.1.1-rc2 tgz 1cbcee7ef4cefb204bc20f474e0a3a5916a4a74769ecb8b6309292b1a20dd182 (사본 /mnt/project-files/call-guard-gate3-seals/pin/)
+- 고정 직전 시험: npm test·test:lab·test:portable·test:browser·test:vault-browser(V2 대조군 흔들림 1회, 다시 돌려 통과)·test:ui-react·pack smoke 모두 exit 0, 변이 12/12·88/88
+- 이 뒤 코어(src·vault·portable) 변경은 판을 새로 고정하기 전에는 측정에 쓰지 않아요

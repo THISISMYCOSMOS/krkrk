@@ -1,5 +1,7 @@
 # call-guard 단일 계획 (MASTER-PLAN)
 
+**판 고정 2026-12-21 23:47 UTC:** 0.1.1-rc2 tgz `1cbcee7ef4cefb204bc20f474e0a3a5916a4a74769ecb8b6309292b1a20dd182`(docs/gate3/SEALS.md). 다음은 T3(G3) 첫 측정이에요. 못 넘으면 뒤 측정 없이 주제 카드예요.
+
 작성: 조정자(Opus, 이 개발 스레드). 첫 판 2026-12-21 KST. 기준 커밋 `7133419`.
 둘째 판 2026-12-21: 첫 물결 결과, `FABLE-81654d1`(Astra 81654d1 판단, MASTER-PLAN `b4bc291` 기준), `FABLE-MIDNIGHT-QUEUE`(FINAL-PLAN 수정 M1–M7, 대기 줄 Q1–Q12), 탐침 PROBE-W0 결과를 넣음. 기준 커밋 `8f86f24`.
 상태 갱신 2026-12-20(D4 갈래, 셋째 물결을 합친 `0fdcda5` 기준): 2절 상태 칸, 3절 D-10–D-12, 4절 넷째 물결. 구조는 그대로예요.
