@@ -29,3 +29,6 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 - 통과선 (가)(나)(다)(라) 모두 예. 196/480회(capacity-exchange 120회 못 돌림: CES 서버 필요, 나머지 164회 예산 초과). B0 잘못 56/90, B1 잘못 65/106, 위험 구간 중앙값 21.75 s(15.74–29.62, n=192).
 
 ## G3 대조군 독립 적격 확인 (devnet): 정상 5/5, 대기 중 재시작(afterSend SIGKILL) 5/5. 기록 /home/user/krkrk-g3e/ELIGIBILITY.md
+
+## 조사 앱 장면 (H13·H14, "나은 칸"에 안 셈, lab 재현·측정 전 고정 2026-12-21)
+- d512acb9d4d17cb1eeaea12d1c4c753db7cc50da68f8f5d1b220109a819a20ba  docs/gate3/BENCH-SURVEYED.md
