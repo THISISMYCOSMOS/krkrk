@@ -1,0 +1,12 @@
+A: [31218 2026-12-21T12:13:10.782Z] joined (recover+join 266 ms)
+A: [31218 2026-12-21T12:13:10.805Z] ledger round=4 privateCounter=4 pending=none
+A: [31218 2026-12-21T12:13:30.836Z] SIGKILL at afterSend
+A: exit code: 137
+A: [31624 2026-12-21T12:13:35.029Z] exported bundle to /tmp/counter-bundle.json (21575 bytes)
+B: [31706 2026-12-21T12:13:39.444Z] imported: states={"imported":2,"skipped":0,"overwritten":0} signingKeys={"imported":1,"skipped":0,"overwritten":0}
+B: [31706 2026-12-21T12:13:39.482Z] ledger round=5 privateCounter=4 pending=sent
+B: {"level":30,"time":1797855223622,"pid":31927,"hostname":"vm","msg":"Recovered an earlier call: applied"}
+B: [31927 2026-12-21T12:13:43.768Z] joined (recover+join 291 ms)
+B: [31927 2026-12-21T12:13:43.789Z] ledger round=5 privateCounter=5 pending=none
+B: [31927 2026-12-21T12:14:02.537Z] increment final: tx 00404261539f623f3090ef123d35e55e9397eab0fb166879c168096a3dcb67103e block 227 status SucceedEntirely
+B: [31927 2026-12-21T12:14:02.546Z] ledger round=6 privateCounter=6 pending=none

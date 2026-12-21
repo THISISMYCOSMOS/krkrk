@@ -1,0 +1,4 @@
+[29922 2026-12-21T12:12:06.173Z] joined (recover+join 283 ms)
+[29922 2026-12-21T12:12:06.196Z] ledger round=2 privateCounter=2 pending=none
+[29922 2026-12-21T12:12:07.508Z] SIGKILL at beforeSend
+exit code: 137

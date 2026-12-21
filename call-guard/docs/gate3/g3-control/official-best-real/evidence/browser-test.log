@@ -1,0 +1,12 @@
+
+> durable-private-state@0.1.0 test:browser
+> node --experimental-strip-types --no-warnings test/browser/run.ts
+
+chrome Chrome/158.0.8127.88, Web Locks: true
+PASS normal call: privateCounter 0 -> 1, no pending record
+PASS reload during pending call: after reload state={"privateCounter":1} pending=sent; recover=applied; state={"privateCounter":2}
+PASS reload before send: recover resubmitted the same bytes: applied; state={"privateCounter":3}; blocks=3
+PASS browser killed right after submit: relaunched same profile, recover=applied; state={"privateCounter":4}
+PASS move to another profile mid-call: imported 2 entries (1088 bytes JSON), recover=applied, next call -> 6
+PASS two tabs at once: closed tab released its lock; first call recovered the step-5 call (->5), then both landed: 5 -> 7, no lost update
+browser: 6/6 passed; node submits=8, blocks=8

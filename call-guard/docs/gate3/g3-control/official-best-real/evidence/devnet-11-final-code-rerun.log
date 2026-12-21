@@ -1,0 +1,21 @@
+## normal increment (final library build)
+[6904 2026-12-21T12:20:28.230Z] joined (recover+join 282 ms)
+[6904 2026-12-21T12:20:28.256Z] ledger round=7 privateCounter=5 pending=none
+[6904 2026-12-21T12:20:44.134Z] increment final: tx 00561f82f40149f0618b5c449c3524e004bf56d1ddec9ef32e699dc17bc15ab73b block 294 status SucceedEntirely
+[6904 2026-12-21T12:20:44.143Z] ledger round=8 privateCounter=6 pending=none
+## cut connection: node accepted, reply lost
+[7223 2026-12-21T12:20:48.178Z] joined (recover+join 256 ms)
+[7223 2026-12-21T12:20:48.198Z] ledger round=8 privateCounter=6 pending=none
+[7223 2026-12-21T12:21:07.122Z] node accepted 00a255984587f16cdd83e7fc81100a2c08be664e8670e83356d007f7a9c6332d42; dropping the reply (ECONNRESET)
+[7223 2026-12-21T12:21:07.178Z] increment final: tx 006a9343544efebd54434e08cc7d4ebbb7e4d369a6905853068c76d05a332874a0 block 298 status SucceedEntirely
+[7223 2026-12-21T12:21:07.189Z] ledger round=9 privateCounter=7 pending=none
+## crash right after submit, then reload
+[7563 2026-12-21T12:21:11.225Z] joined (recover+join 255 ms)
+[7563 2026-12-21T12:21:11.246Z] ledger round=9 privateCounter=7 pending=none
+[7563 2026-12-21T12:21:31.141Z] SIGKILL at afterSend
+exit code: 137
+[7916 2026-12-21T12:21:35.040Z] pending record: phase=sent txIds=008fb0c8aa60dccf54d0d0762f527b5c6065a429e0358d610eb707b50e4c3ae6f2,00b797d246034869d5b3c55e613667f8e568fed403a25024bc64474e879317e1ec txBytes=7476 deadlineIn=697s next={"privateCounter":8}
+[7916 2026-12-21T12:21:35.077Z] ledger round=10 privateCounter=7 pending=sent
+{"level":30,"time":1797855698980,"pid":8017,"hostname":"vm","msg":"Recovered an earlier call: applied"}
+[8017 2026-12-21T12:21:39.122Z] joined (recover+join 281 ms)
+[8017 2026-12-21T12:21:39.145Z] ledger round=10 privateCounter=8 pending=none

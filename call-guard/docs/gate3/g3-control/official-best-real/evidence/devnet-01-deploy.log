@@ -1,0 +1,9 @@
+  ✓ Building wallet
+  Unshielded address: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s
+2026-12-21 12:10:09        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-21 12:10:09        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-21 12:10:09        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-21 12:10:09        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+  ✓ Syncing with network
+[27941 2026-12-21T12:10:31.984Z] deployed a9f0d3b2ec46c885e0f39e8c842f979ea6feb47138c1a662fe527b869824f6f7
+[27941 2026-12-21T12:10:32.019Z] ledger round=0 privateCounter=0 pending=none

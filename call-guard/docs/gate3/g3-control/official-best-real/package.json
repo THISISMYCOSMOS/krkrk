@@ -1,0 +1,55 @@
+{
+  "name": "durable-private-state",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep Midnight DApp private state across reload, crash after submit, and device moves, using only official midnight-js 6.x tools.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "node --experimental-strip-types --no-warnings --test --test-concurrency=1 test/*.test.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "pack:local": "npm run build && npm pack --pack-destination /tmp",
+    "test:browser": "node --experimental-strip-types --no-warnings test/browser/run.ts"
+  },
+  "peerDependencies": {
+    "@midnightntwrk/midnight-js-contracts": "^6.0.0",
+    "@midnightntwrk/midnight-js-protocol": "^6.0.0",
+    "@midnightntwrk/midnight-js-types": "^6.0.0"
+  },
+  "devDependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-level-private-state-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-protocol": "6.0.0",
+    "@midnightntwrk/midnight-js-types": "6.0.0",
+    "@midnightntwrk/midnight-js-utils": "6.0.0",
+    "@types/node": "^22.0.0",
+    "puppeteer-core": "^24.43.1",
+    "typescript": "^5.7.0",
+    "vite": "^6.4.6",
+    "vite-plugin-node-polyfills": "^0.24.0",
+    "vite-plugin-top-level-await": "^1.6.0",
+    "vite-plugin-wasm": "^3.6.0"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LIMITS.md"
+  ],
+  "overrides": {
+    "vite-plugin-top-level-await": {
+      "@swc/core": "1.15.47",
+      "uuid": "11.1.1"
+    }
+  }
+}

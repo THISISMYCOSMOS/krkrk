@@ -1,0 +1,7 @@
+  ✓ Building wallet
+  Unshielded address: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s
+  ✓ Syncing with network
+[28457 2026-12-21T12:10:40.422Z] joined (recover+join 302 ms)
+[28457 2026-12-21T12:10:40.453Z] ledger round=0 privateCounter=0 pending=none
+[28457 2026-12-21T12:11:02.433Z] increment final: tx 0089fe6d464da7852f3b30dbba28bbc2541ccc4a1052782382e7c6ce7c5f7f2973 block 197 status SucceedEntirely
+[28457 2026-12-21T12:11:02.443Z] ledger round=1 privateCounter=1 pending=none

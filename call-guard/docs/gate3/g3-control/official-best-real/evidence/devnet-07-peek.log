@@ -1,0 +1,2 @@
+[30022 2026-12-21T12:12:12.717Z] pending record: phase=sent txIds=002cd1fcbaa81596f11e344fed5c2aa41c64fb4d976d8806e8c8a9dd15eac24867,00f9b21c3e42819d477225cee30cf82e1d26e7f882d7f733284797b26047850d09 txBytes=7476 deadlineIn=714s next={"privateCounter":3}
+[30022 2026-12-21T12:12:12.781Z] ledger round=2 privateCounter=2 pending=sent

@@ -1,0 +1,7 @@
+  ✓ Building wallet
+  Unshielded address: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s
+  ✓ Syncing with network
+[28972 2026-12-21T12:11:13.434Z] joined (recover+join 294 ms)
+[28972 2026-12-21T12:11:13.455Z] ledger round=1 privateCounter=1 pending=none
+[28972 2026-12-21T12:11:30.769Z] SIGKILL at afterSend
+exit code: 137

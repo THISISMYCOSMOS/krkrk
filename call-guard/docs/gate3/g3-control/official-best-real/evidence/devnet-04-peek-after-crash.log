@@ -1,0 +1,5 @@
+  ✓ Building wallet
+  Unshielded address: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s
+  ✓ Syncing with network
+[29510 2026-12-21T12:11:43.922Z] pending record: phase=sent txIds=00314c904625f6790bccfce2dd01ea19413be68d1a684f75b01c16fbc1470e96d0,004cd699bead91a85f491bc50920fdf010ab42766939b9db590be6391ce8e34b84 txBytes=7476 deadlineIn=690s next={"privateCounter":2}
+[29510 2026-12-21T12:11:43.968Z] ledger round=2 privateCounter=1 pending=sent

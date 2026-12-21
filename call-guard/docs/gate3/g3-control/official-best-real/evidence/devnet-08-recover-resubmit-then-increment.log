@@ -1,0 +1,5 @@
+{"level":30,"time":1797855158486,"pid":30125,"hostname":"vm","msg":"Recovered an earlier call: applied"}
+[30125 2026-12-21T12:12:38.671Z] joined (recover+join 20632 ms)
+[30125 2026-12-21T12:12:38.706Z] ledger round=3 privateCounter=3 pending=none
+[30125 2026-12-21T12:12:55.868Z] increment final: tx 007010e7f63d362202d1f7933c8766d90484d284351267c2104b6d74852b471451 block 216 status SucceedEntirely
+[30125 2026-12-21T12:12:55.882Z] ledger round=4 privateCounter=4 pending=none

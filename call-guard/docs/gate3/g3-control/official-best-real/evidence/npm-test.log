@@ -1,0 +1,128 @@
+
+> durable-private-state@0.1.0 test
+> node --experimental-strip-types --no-warnings --test --test-concurrency=1 test/*.test.ts
+
+TAP version 13
+# Subtest: process SIGKILLed right after submitting: next process applies the state once the tx is final
+ok 1 - process SIGKILLed right after submitting: next process applies the state once the tx is final
+  ---
+  duration_ms: 776.556582
+  type: 'test'
+  ...
+# Subtest: process SIGKILLed after journaling but before the node got it: next process resubmits and applies
+ok 2 - process SIGKILLed after journaling but before the node got it: next process resubmits and applies
+  ---
+  duration_ms: 2338.403201
+  type: 'test'
+  ...
+# Subtest: process SIGKILLed while proving: next process discards, state unchanged
+ok 3 - process SIGKILLed while proving: next process discards, state unchanged
+  ---
+  duration_ms: 687.317355
+  type: 'test'
+  ...
+# Subtest: normal call: state advances, nothing left pending
+ok 4 - normal call: state advances, nothing left pending
+  ---
+  duration_ms: 189.387315
+  type: 'test'
+  ...
+# Subtest: page reload while the call waits for finalization: state is kept and applied after reload
+ok 5 - page reload while the call waits for finalization: state is kept and applied after reload
+  ---
+  duration_ms: 192.982401
+  type: 'test'
+  ...
+# Subtest: reload while still unmined: recover says pending, next call is refused, state untouched
+ok 6 - reload while still unmined: recover says pending, next call is refused, state untouched
+  ---
+  duration_ms: 1359.223345
+  type: 'test'
+  ...
+# Subtest: crash after journaling, before the node got it: recovery resubmits the same bytes
+ok 7 - crash after journaling, before the node got it: recovery resubmits the same bytes
+  ---
+  duration_ms: 493.300004
+  type: 'test'
+  ...
+# Subtest: crash while proving (before anything was sent): recovery discards, nothing changed
+ok 8 - crash while proving (before anything was sent): recovery discards, nothing changed
+  ---
+  duration_ms: 128.561091
+  type: 'test'
+  ...
+# Subtest: cut connection, reply lost after delivery: call still resolves, exactly one tx on chain
+ok 9 - cut connection, reply lost after delivery: call still resolves, exactly one tx on chain
+  ---
+  duration_ms: 156.858063
+  type: 'test'
+  ...
+# Subtest: cut connection before delivery: identical bytes are retried, applied once
+ok 10 - cut connection before delivery: identical bytes are retried, applied once
+  ---
+  duration_ms: 2377.386721
+  type: 'test'
+  ...
+# Subtest: sent but never included until past its TTL: expired, state unchanged, next call works
+ok 11 - sent but never included until past its TTL: expired, state unchanged, next call works
+  ---
+  duration_ms: 483.007293
+  type: 'test'
+  ...
+# Subtest: past the deadline but the indexer lags behind it: kept pending, never discarded
+ok 12 - past the deadline but the indexer lags behind it: kept pending, never discarded
+  ---
+  duration_ms: 459.613279
+  type: 'test'
+  ...
+# Subtest: chain records failure: official TxFailedError carries the next private state, store keeps the old one
+ok 13 - chain records failure: official TxFailedError carries the next private state, store keeps the old one
+  ---
+  duration_ms: 132.994084
+  type: 'test'
+  ...
+# Subtest: FailFallible with onFailFallible=apply stores the next state
+ok 14 - FailFallible with onFailFallible=apply stores the next state
+  ---
+  duration_ms: 140.781835
+  type: 'test'
+  ...
+# Subtest: two concurrent calls on one private state are serialized (no lost update)
+ok 15 - two concurrent calls on one private state are serialized (no lost update)
+  ---
+  duration_ms: 249.302858
+  type: 'test'
+  ...
+# Subtest: move to another device/profile, with a call in flight: export, import, recover there
+ok 16 - move to another device/profile, with a call in flight: export, import, recover there
+  ---
+  duration_ms: 997.091087
+  type: 'test'
+  ...
+# Subtest: wrong transfer password is refused
+ok 17 - wrong transfer password is refused
+  ---
+  duration_ms: 449.653805
+  type: 'test'
+  ...
+# Subtest: new device without import: regenerate from keys, then call
+ok 18 - new device without import: regenerate from keys, then call
+  ---
+  duration_ms: 149.157444
+  type: 'test'
+  ...
+# Subtest: crash between storing the new state and clearing the record: recovery is idempotent
+ok 19 - crash between storing the new state and clearing the record: recovery is idempotent
+  ---
+  duration_ms: 190.247854
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13006.817231
