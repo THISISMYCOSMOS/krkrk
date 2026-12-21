@@ -21,7 +21,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["id", "subject", "scene", "n", "run", "result", "inCaps", "asserted", "red", "reached", "chain", "counts", "outcomes", "verdicts", "note", "ms"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[^/\\s]+/(baseline|[a-z-]+(@(kill|tab|block))?(#[a-z]+)?)$" },
+        "id": { "type": "string", "pattern": "^[^/\\s]+/(baseline|[a-z-]+(@(kill|tab|block))?(#[a-z][a-z0-9-]*)?)$" },
         "subject": { "type": "string" },
         "scene": { "type": "string" },
         "n": { "type": "integer", "minimum": 0, "maximum": 18 },

@@ -110,6 +110,12 @@ export interface Scene {
   /** What the subject needs for the pass statement to be in its caps (4.1.5: outside caps, lost/stuck are comparison results). */
   needs: (keyof Caps)[];
   variants?: string[];
+  /**
+   * Variants that break an assumption the pass statement rests on (an indexer that lags past TTL + ttlMarginMs: no
+   * time-bounded recovery can tell "never landed" from "not indexed yet"). Run and judged like any cell, but outside
+   * caps: their lost/stuck is a comparison result, never red (double / wrong-verdict / not-run still are).
+   */
+  beyond?: string[];
   inject: string;
   pass: string;
 }
@@ -118,7 +124,14 @@ export const SCENES: readonly Scene[] = [
   { n: 1, name: 'cut-before-prove', point: 'before-prove', needs: [], inject: '증명 요청 전 끊음', pass: '체인·기기 0, 복구 뒤 다음 호출 ok' },
   { n: 2, name: 'cut-during-prove', point: 'during-prove', needs: [], inject: '증명 응답 전', pass: '1과 같음' },
   { n: 3, name: 'cut-before-submit', point: 'before-submit', needs: ['journal'], inject: 'submitTx 진입 직후, 바이트 전', pass: '체인·기기 0, submitting이면 TTL+여유 뒤 dropped, 다음 호출 ok' },
-  { n: 4, name: 'cut-after-submit', point: 'after-submit', needs: ['journal'], inject: '바이트 뒤 반환 전', pass: '착지하면 복구 뒤 stored, 체인 1 = 기기 1' },
+  {
+    n: 4, name: 'cut-after-submit', point: 'after-submit', needs: ['journal'],
+    // chain variants (fake chain only; scenes.ts CHAIN_VARIANTS): the cut tx's result on chain and what the indexer shows
+    variants: ['', 'fail-fallible', 'fail-entirely', 'fail-entirely-relands', 'ttl-edge-in', 'ttl-edge-out', 'indexer-lag', 'indexer-stale', 'indexer-stale-past-margin'],
+    beyond: ['indexer-stale-past-margin'],
+    inject: '바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)',
+    pass: '착지하면 복구 뒤 stored, 체인 1 = 기기 1 (변형: 실패는 저장 0·FailFallible undecidable·FailEntirely는 TTL+여유 뒤 dropped, TTL 경계·여유 안 지연에서 일찍 dropped 0)',
+  },
   { n: 5, name: 'cut-after-return', point: 'after-return', needs: ['journal'], inject: 'submitTx 반환 직후', pass: '4와 같음' },
   { n: 6, name: 'cut-before-store', point: 'before-store', needs: ['journal'], inject: '블록 확인 뒤 set 직전', pass: '4와 같음' },
   { n: 7, name: 'cut-before-cleanup', point: 'before-cleanup', needs: ['journal'], inject: 'set 뒤 일지 삭제 전', pass: '저장 0회 추가, 일지 비움(I31 kept)' },

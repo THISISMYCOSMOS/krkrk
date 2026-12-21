@@ -3,9 +3,11 @@
 //   node lab/cli.ts [lab] [options]            (npx call-guard lab, once bin/call-guard.ts dispatches "lab" here)
 //     --runner fake|kill|tab|all   fake (default) = scenes 1–9 @block in-process; kill = @kill (child processes);
 //                                  tab = @tab (Chromium, needs Playwright: PLAYWRIGHT_PATH); all = the three
-//     --subjects a,b               built-in: plain-sdk, call-guard (default both)
+//     --subjects a,b               built-in: plain-sdk, call-guard (default both); registered (lab/subjects): memory-sdk,
+//                                  journal-c, official-best, vault-guard-portable; every runner (fake, kill, tab) runs them
 //     --subject-module <file>      also load subjects from a module (default export LabSubject or `subjects` record; in-process and kill runners)
-//     --scenes x,y                 scene names (and/or baseline); default all
+//     --subject-page <file>        the browser binding of those subjects for --runner tab (same export shape, bundled into the tab page)
+//     --scenes x,y                 scene names (and/or baseline); name#variant for one variant, name# for none; default all
 //     --runs N                     runs per cell (default 1)
 //     --out DIR                    report folder (default ./lab-report): report.json, report.html, runs.jsonl
 //     --mutants [M1,M3,...]        L4: run the grid on broken guards (copies of src/ with test/mutants.ts patches)
@@ -22,6 +24,7 @@ import { runGrid } from './engine/grid.ts';
 import { hashTable } from './engine/scenes.ts';
 import { builtinSubjects, nodeGuardEnv, LAB_JOURNAL_PASSWORD } from './engine/reference/node.ts';
 import { callGuardSubject } from './engine/reference/call-guard.ts';
+import { LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './subjects/passwords.ts';
 import { LAB_MUTANTS, loadGuardCopy } from './engine/mutants.ts';
 import { InProcessHost } from './runners/fake.ts';
 import { NodeKillHost } from './runners/node-kill.ts';
@@ -32,10 +35,10 @@ import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.
 import { renderHtml } from './report/html.ts';
 import { secretsOf, scanFiles, scanText } from './report/plaintext.ts';
 
-const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard] [--subject-module file] [--scenes a,b] [--runs N] [--out DIR] [--mutants [ids]] [--quiet]';
+const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--quiet]';
 const RUNNERS: Record<string, Method[]> = { fake: ['block'], kill: ['kill'], tab: ['tab'], all: ['block', 'kill', 'tab'] };
 
-export interface LabOptions { runner: string; subjects?: string[]; subjectModule?: string; scenes?: string[]; runs: number; out: string; mutants?: string[] | true; quiet: boolean }
+export interface LabOptions { runner: string; subjects?: string[]; subjectModule?: string; subjectPage?: string; scenes?: string[]; runs: number; out: string; mutants?: string[] | true; quiet: boolean }
 
 export function parseArgs(argv: string[]): LabOptions | string {
   const a = argv[0] === 'lab' ? argv.slice(1) : argv.slice();
@@ -46,6 +49,7 @@ export function parseArgs(argv: string[]): LabOptions | string {
       if (k === '--runner') { o.runner = v(); if (!RUNNERS[o.runner]) return `unknown runner ${o.runner}`; }
       else if (k === '--subjects') o.subjects = v().split(',').map((s) => s.trim()).filter(Boolean);
       else if (k === '--subject-module') o.subjectModule = path.resolve(v());
+      else if (k === '--subject-page') o.subjectPage = path.resolve(v());
       else if (k === '--scenes') o.scenes = v().split(',').map((s) => s.trim()).filter(Boolean);
       else if (k === '--runs') { o.runs = Number(v()); if (!Number.isInteger(o.runs) || o.runs < 1) return '--runs must be a whole number >= 1'; }
       else if (k === '--out') o.out = v();
@@ -55,7 +59,12 @@ export function parseArgs(argv: string[]): LabOptions | string {
       else return `unknown option ${k}`;
     } catch (e: any) { return e.message; }
   }
-  for (const s of o.scenes ?? []) if (s !== 'baseline' && !SCENES.some((x) => x.name === s)) return `unknown scene ${s}`;
+  for (const s of o.scenes ?? []) {
+    if (s === 'baseline') continue;
+    const [n, v] = s.split('#'); const sc = SCENES.find((x) => x.name === n);
+    if (!sc) return `unknown scene ${s}`;
+    if (v !== undefined && !(sc.variants ?? ['']).includes(v)) return `unknown variant ${s} (have: ${(sc.variants ?? ['']).map((x) => `${n}#${x}`).join(', ')})`;
+  }
   return o;
 }
 
@@ -67,11 +76,13 @@ async function hostFor(method: Method, subject: LabSubject, lab: LabRun, o: LabO
   if (method === 'block') return new InProcessHost(subject, lab);
   if (method === 'kill') return new NodeKillHost(subject.name, lab, { subjectModule: o.subjectModule });
   const { ChromiumHost } = await import('./runners/chromium.ts');
-  return ChromiumHost.start(subject.name, lab);
+  return ChromiumHost.start(subject.name, lab, { subjectPage: o.subjectPage });
 }
 
 async function loadSubjects(o: LabOptions): Promise<LabSubject[]> {
   const all: Record<string, LabSubject> = { ...builtinSubjects() };
+  // the registered subjects (lab/subjects/index.ts) load only when asked for: they pull the official Level provider
+  if ((o.subjects ?? []).some((n) => !all[n])) Object.assign(all, (await import('./subjects/index.ts')).subjects);
   if (o.subjectModule) {
     const m = await import(pathToFileURL(o.subjectModule).href);
     const list: LabSubject[] = m.default?.open ? [m.default] : Object.values(m.subjects ?? m).filter((s: any) => s?.open) as LabSubject[];
@@ -146,7 +157,7 @@ export async function main(argv: string[]): Promise<number> {
     const runners = [...new Set(methods.map((m) => ({ block: 'fake', kill: 'node-kill', tab: 'chromium' })[m]))];
     const report = buildReport({ cells, subjects, runners, methods, runs: o.runs, durationMs: performance.now() - t0 });
     const text = textGrid(report);
-    const secrets = secretsOf(lab.marker, stateHash, [{ name: 'journal-password', value: LAB_JOURNAL_PASSWORD }]);
+    const secrets = secretsOf(lab.marker, stateHash, [{ name: 'journal-password', value: LAB_JOURNAL_PASSWORD }, { name: 'store-password', value: LAB_STORE_PASSWORD }, { name: 'backup-password', value: LAB_BACKUP_PASSWORD }]);
     const hits = writeReport(report, o.out, secrets, text);
     console.log(o.quiet ? text.split('\n').at(-1) : `\n${text}`);
     console.log(`report: ${path.join(o.out, 'report.html')} (json, runs.jsonl beside it); plaintext check: ${hits} hit(s) in ${report.plaintext!.files.length} files + terminal output`);

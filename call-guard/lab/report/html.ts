@@ -18,7 +18,9 @@ const MEANING: Record<CellResult, string> = {
 
 export function renderHtml(r: LabReport): string {
   const s = r.summary;
-  const cols = (sc: LabReport['scenes'][number]) => (sc.point ? r.methods.map((m) => `@${m}`) : (sc.variants?.length ? ['', ...sc.variants].filter((v, i, a) => a.indexOf(v) === i).map((v) => (v ? `#${v}` : '')) : ['']));
+  const vs = (sc: LabReport['scenes'][number]) => (sc.variants?.length ? ['', ...sc.variants].filter((v, i, a) => a.indexOf(v) === i).map((v) => (v ? `#${v}` : '')) : ['']);
+  // scenes 1–9: one column per method; a scene with chain variants gets one row per variant (cols of that row = methods)
+  const cols = (sc: LabReport['scenes'][number]) => (sc.point ? r.methods.map((m) => `@${m}`) : vs(sc));
   const byId = new Map<string, LabReport['cells']>();
   for (const c of r.cells) { const l = byId.get(c.id) ?? []; l.push(c); byId.set(c.id, l); }
   const cell = (id: string) => {
@@ -35,6 +37,14 @@ export function renderHtml(r: LabReport): string {
   const tables = r.subjects.map((sub) => {
     const rows = [`<tr><td>0</td><td>baseline</td><td>no injection</td>${cell(`${sub.name}/baseline`)}</tr>`];
     for (const sc of r.scenes) {
+      if (sc.point && sc.variants?.length) {
+        for (const v of vs(sc)) {
+          const cs = cols(sc).map((c) => cell(`${sub.name}/${sc.name}${c}${v}`));
+          if (v && !cs.some((x) => !x.includes('class="none"'))) continue; // a variant this run did not include
+          rows.push(`<tr><td>${sc.n}</td><td>${esc(sc.name + v)}</td><td>${v ? `variant ${esc(v.slice(1))}` : esc(sc.inject)}</td>${cs.join('')}</tr>`);
+        }
+        continue;
+      }
       const cs = cols(sc).map((c) => cell(`${sub.name}/${sc.name}${c}`));
       rows.push(`<tr><td>${sc.n}</td><td>${esc(sc.name)}</td><td>${esc(sc.inject)}</td>${cs.join('')}</tr>`);
     }

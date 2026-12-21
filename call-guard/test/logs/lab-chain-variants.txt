@@ -1,0 +1,608 @@
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-submit@block#fail-fallible       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely       ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-lag         lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale       lost  (early [] late [])
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-submit@block#fail-fallible      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely      lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-lag        lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale      lost  (early [] late [])
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-submit@block#fail-fallible       ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely       ok  (early [dropped] late []; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@block#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/cut-after-submit@block#ttl-edge-in         ok
+    journal-c/cut-after-submit@block#ttl-edge-out        ok
+    journal-c/cut-after-submit@block#indexer-lag         ok
+    journal-c/cut-after-submit@block#indexer-stale       ok
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-submit@block#fail-fallible   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely   ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@block#fail-entirely-relands lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-in     lost  (early [] late [])
+    official-best/cut-after-submit@block#ttl-edge-out    ok  (early [] late [])
+    official-best/cut-after-submit@block#indexer-lag     lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale   lost  (early [] late [])
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-submit@block#fail-fallible      ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@block#fail-entirely      ok  (1 call(s) recorded failed on chain)
+    call-guard/cut-after-submit@block#fail-entirely-relands ok
+    call-guard/cut-after-submit@block#ttl-edge-in        ok
+    call-guard/cut-after-submit@block#ttl-edge-out       ok
+    call-guard/cut-after-submit@block#indexer-lag        ok
+    call-guard/cut-after-submit@block#indexer-stale      ok
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok  (1 call(s) recorded failed on chain)
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost
+
+    plain-sdk/cut-after-submit@block                     lost 10/10
+    plain-sdk/cut-after-submit@block#fail-fallible       ok 10/10
+    plain-sdk/cut-after-submit@block#fail-entirely       ok 10/10
+    plain-sdk/cut-after-submit@block#fail-entirely-relands lost 10/10
+    plain-sdk/cut-after-submit@block#ttl-edge-in         lost 10/10
+    plain-sdk/cut-after-submit@block#ttl-edge-out        ok 10/10
+    plain-sdk/cut-after-submit@block#indexer-lag         lost 10/10
+    plain-sdk/cut-after-submit@block#indexer-stale       lost 10/10
+    plain-sdk/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+    memory-sdk/cut-after-submit@block                    lost 10/10
+    memory-sdk/cut-after-submit@block#fail-fallible      lost 10/10
+    memory-sdk/cut-after-submit@block#fail-entirely      lost 10/10
+    memory-sdk/cut-after-submit@block#fail-entirely-relands lost 10/10
+    memory-sdk/cut-after-submit@block#ttl-edge-in        lost 10/10
+    memory-sdk/cut-after-submit@block#ttl-edge-out       lost 10/10
+    memory-sdk/cut-after-submit@block#indexer-lag        lost 10/10
+    memory-sdk/cut-after-submit@block#indexer-stale      lost 10/10
+    memory-sdk/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+    journal-c/cut-after-submit@block                     ok 10/10
+    journal-c/cut-after-submit@block#fail-fallible       ok 10/10
+    journal-c/cut-after-submit@block#fail-entirely       ok 10/10
+    journal-c/cut-after-submit@block#fail-entirely-relands lost 10/10
+    journal-c/cut-after-submit@block#ttl-edge-in         ok 10/10
+    journal-c/cut-after-submit@block#ttl-edge-out        ok 10/10
+    journal-c/cut-after-submit@block#indexer-lag         ok 10/10
+    journal-c/cut-after-submit@block#indexer-stale       ok 10/10
+    journal-c/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+    official-best/cut-after-submit@block                 lost 10/10
+    official-best/cut-after-submit@block#fail-fallible   ok 10/10
+    official-best/cut-after-submit@block#fail-entirely   ok 10/10
+    official-best/cut-after-submit@block#fail-entirely-relands lost 10/10
+    official-best/cut-after-submit@block#ttl-edge-in     lost 10/10
+    official-best/cut-after-submit@block#ttl-edge-out    ok 10/10
+    official-best/cut-after-submit@block#indexer-lag     lost 10/10
+    official-best/cut-after-submit@block#indexer-stale   lost 10/10
+    official-best/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+    call-guard/cut-after-submit@block                    ok 10/10
+    call-guard/cut-after-submit@block#fail-fallible      ok 10/10
+    call-guard/cut-after-submit@block#fail-entirely      ok 10/10
+    call-guard/cut-after-submit@block#fail-entirely-relands ok 10/10
+    call-guard/cut-after-submit@block#ttl-edge-in        ok 10/10
+    call-guard/cut-after-submit@block#ttl-edge-out       ok 10/10
+    call-guard/cut-after-submit@block#indexer-lag        ok 10/10
+    call-guard/cut-after-submit@block#indexer-stale      ok 10/10
+    call-guard/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+    vault-guard-portable/cut-after-submit@block          ok 10/10
+    vault-guard-portable/cut-after-submit@block#fail-fallible ok 10/10
+    vault-guard-portable/cut-after-submit@block#fail-entirely ok 10/10
+    vault-guard-portable/cut-after-submit@block#fail-entirely-relands ok 10/10
+    vault-guard-portable/cut-after-submit@block#ttl-edge-in ok 10/10
+    vault-guard-portable/cut-after-submit@block#ttl-edge-out ok 10/10
+    vault-guard-portable/cut-after-submit@block#indexer-lag ok 10/10
+    vault-guard-portable/cut-after-submit@block#indexer-stale ok 10/10
+    vault-guard-portable/cut-after-submit@block#indexer-stale-past-margin lost 10/10
+
+plain-sdk: ok 30, lost 60; loses in: cut-after-submit@block cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin
+memory-sdk: lost 90; loses in: cut-after-submit@block cut-after-submit@block#fail-fallible cut-after-submit@block#fail-entirely cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#ttl-edge-out cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin
+journal-c: ok 70, lost 20; loses in: cut-after-submit@block#fail-entirely-relands cut-after-submit@block#indexer-stale-past-margin
+official-best: ok 30, lost 60; loses in: cut-after-submit@block cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin
+call-guard: ok 80, lost 10; loses in: cut-after-submit@block#indexer-stale-past-margin
+vault-guard-portable: ok 80, lost 10; loses in: cut-after-submit@block#indexer-stale-past-margin
+cells 540: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 101.0 s
+report: test/logs/lab-chain-variants/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+
+real	1m41.948s
+user	1m23.421s
+sys	0m2.070s

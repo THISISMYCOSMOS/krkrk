@@ -117,7 +117,7 @@ const cgWrong = cells.filter((c) => c.subject === 'call-guard' && c.result === '
 say(`  (c) call-guard wrong-verdict: ${cgWrong}`);
 say();
 say('## 6. L7 (6 subjects × scenes × 3 methods for 1–9 × 10 runs; LAB-CONTRACT 3.1: scenes 17·18 outside the L7 count)');
-const l7 = cells.filter((c) => c.n <= 16), x = cells.filter((c) => c.n >= 17);
+const l7 = cells.filter((c) => c.n <= 16 && !(c.n <= 9 && c.variant)), x = cells.filter((c) => c.n >= 17); // scene 4 chain variants: outside the L7 count (test/logs/lab-chain-variants*)
 const want16 = SCENES.filter((s) => s.n <= 16).reduce((a, s) => a + (s.point ? 3 : (s.variants ?? ['']).length), 0);
 say(`  L7 count (baseline + scenes 1–16): ${l7.length} cell runs; scene 17·18 (reported apart): ${x.length}`);
 say(`  per subject, scenes 1–16 cells × 10 wanted: ${want16 * 10} (+ baseline 10)`);

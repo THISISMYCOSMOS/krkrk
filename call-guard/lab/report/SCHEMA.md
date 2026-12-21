@@ -29,7 +29,7 @@
 
 | 필드 | 뜻 |
 |---|---|
-| `id` | `<대상>/<장면>@<방법>[#변형]`, 주입 없는 기준 회차는 `<대상>/baseline` |
+| `id` | `<대상>/<장면>@<방법>[#변형]`, 주입 없는 기준 회차는 `<대상>/baseline`. 변형 이름은 `[a-z][a-z0-9-]*`(장면 4의 체인 변형 `#fail-entirely-relands` 따위) |
 | `subject`, `scene`, `n`, `method?`, `variant?`, `run` | 칸 좌표, 회차는 1부터 |
 | `result` | `ok · lost · double · stuck · wrong-verdict · not-run · unverified · incomplete` |
 | `inCaps` | 장면의 `needs`를 대상 `caps`가 다 가짐. 밖이면 `lost`·`stuck`은 비교 결과 |

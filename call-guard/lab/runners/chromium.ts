@@ -1,21 +1,48 @@
 // lab Chromium runner (method 'tab'): each device is a tab (runners/page.ts) in the browser context of its storage
 // (same storage = same context = same IndexedDB and Web Locks). At the injection point the page calls labReached and
 // the lab closes the tab; the next open of the same storage is a new tab in that context.
+// The page binds every registered subject (lab/subjects/browser.ts: the six of LAB-CONTRACT 1.2) and those of a
+// --subject-page module; it is bundled once per process with the wasm loader of test/browser-devnet/build.ts (the
+// official Level provider and portable pull midnight-js packages whose wasm esbuild cannot load by itself).
 // Playwright comes from PLAYWRIGHT_PATH (e.g. /opt/node-tools/node_modules/playwright/index.js) or 'playwright'.
 import http from 'node:http';
+import { createReadStream, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import type { Dev, DeviceSpec, Host, LabRun } from '../engine/host.ts';
 import type { Probe } from '../engine/proxy.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const ext = path.extname(fileURLToPath(import.meta.url));
 const OPS = new Set(['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era']);
 
-export async function bundlePage(): Promise<string> {
-  const r = await build({ entryPoints: [path.join(here, `page${path.extname(fileURLToPath(import.meta.url))}`)], bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', external: ['@midnightntwrk/*'] });
-  return r.outputFiles[0].text;
+export interface PageBundle { js: string; loader: string; wasm: Map<string, string> }
+const bundles = new Map<string, Promise<PageBundle>>();
+/** The tab page: runners/page.ts + the optional --subject-page module (default export LabSubject or `subjects` record). Cached per process. */
+export function bundlePage(subjectPage?: string): Promise<PageBundle> {
+  const k = subjectPage ?? '';
+  let b = bundles.get(k);
+  if (!b) {
+    b = (async () => {
+      const { bundle } = await import('../../test/browser-devnet/build.ts');
+      const dir = mkdtempSync(path.join(tmpdir(), 'cg-lab-page-'));
+      try {
+        const entry = path.join(dir, 'entry.ts');
+        writeFileSync(entry, [
+          `import { startLabPage } from ${JSON.stringify(path.join(here, `page${ext}`))};`,
+          subjectPage ? `import * as extra from ${JSON.stringify(path.resolve(subjectPage))};` : 'const extra: any = {};',
+          'const m: any = extra;',
+          'startLabPage(m.subjects ?? (m.default?.open ? { [m.default.name]: m.default } : Object.fromEntries(Object.values(m).filter((s: any) => s?.open).map((s: any) => [s.name, s]))));',
+        ].join('\n'));
+        const r = await bundle(entry);
+        return { js: r.js, loader: r.loader, wasm: r.wasm };
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    })();
+    bundles.set(k, b);
+  }
+  return b;
 }
 
 export class ChromiumHost implements Host {
@@ -27,13 +54,17 @@ export class ChromiumHost implements Host {
   private contexts = new Map<string, any>();
   private constructor(subjectName: string, lab: LabRun) { this.subjectName = subjectName; this.lab = lab; }
 
-  static async start(subjectName: string, lab: LabRun): Promise<ChromiumHost> {
+  static async start(subjectName: string, lab: LabRun, o: { subjectPage?: string } = {}): Promise<ChromiumHost> {
     const h = new ChromiumHost(subjectName, lab);
     const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright');
-    const js = await bundlePage();
+    const b = await bundlePage(o.subjectPage);
     h.server = http.createServer((req, res) => {
-      if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><title>lab</title><script type="module" src="/page.js"></script>'); }
-      if (req.url === '/page.js') { res.setHeader('content-type', 'text/javascript'); return res.end(js); }
+      const u = new URL(req.url!, 'http://x'); res.setHeader('cache-control', 'no-store');
+      if (u.pathname === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><title>lab</title><script type="module" src="/loader.js"></script>'); }
+      if (u.pathname === '/loader.js') { res.setHeader('content-type', 'text/javascript'); return res.end(b.loader); }
+      if (u.pathname === '/page.js') { res.setHeader('content-type', 'text/javascript'); return res.end(b.js); }
+      const w = u.pathname.startsWith('/wasm/') ? b.wasm.get(u.pathname.slice(6)) : undefined;
+      if (w) { res.setHeader('content-type', 'application/wasm'); return createReadStream(w).pipe(res); }
       res.statusCode = 404; res.end();
     });
     await new Promise<void>((r) => h.server!.listen(0, '127.0.0.1', r));
@@ -61,6 +92,7 @@ export class ChromiumHost implements Host {
   private async page(storage: string) {
     const c = await this.context(storage);
     const page = await c.newPage();
+    page.on('pageerror', (e: Error) => { if (process.env.LAB_PAGE_ERRORS) console.error(`   [pageerror ${this.subjectName}] ${String(e.message).slice(0, 160)}`); });
     const ready = new Promise<void>((r) => page.on('console', (m: any) => { if (m.text().includes('[lab] ready')) r(); }));
     await page.goto(this.url); await ready;
     return { c, page };

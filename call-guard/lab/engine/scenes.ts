@@ -12,7 +12,7 @@
 // "Device count" D: the lab knows the private state after k landed calls (fake-sdk stateOf) and maps the device's
 // stateHash back to k; the hash itself never leaves this file (CONTRACTS 0.7). Chain count C: landed calls of the
 // private state on the fake chain. Intended I: calls the lab made.
-import { FakeChain, hex } from './fake-chain.ts';
+import { FakeChain, hex, type LandingRule } from './fake-chain.ts';
 import { stateOf } from './fake-sdk.ts';
 import { ASSERTED, cellId, type CellResult, type Caps, type LabSubject, type Method, type Scene } from './contract.ts';
 import type { Dev, Host, LabRun } from './host.ts';
@@ -102,15 +102,65 @@ function judge(c: Cell, f: Facts, asserted: boolean): CellResult {
 
 const has = (o: string[], x: string) => o.includes(x);
 
+/**
+ * Scene 4 chain variants: what the chain records for the cut tx and what the indexer shows of it. Each sets the chain up
+ * before the cut call (`arm`), then, after the device reopens and before the usual settle, the lab moves chain time to
+ * each of `steps` (absolute chain times, from the cut tx's TTL / accept time) and asks recover() there: the "early" answers.
+ * `lift` runs before the settle (an indexer that caught up). The pass check (`expect`) is asserted for call-guard and
+ * vault-guard-portable only; lost / double / wrong-verdict come from the counts as for every cell.
+ */
+interface ChainVariant {
+  arm(chain: FakeChain, margin: number): void;
+  steps?(tx: { ttl: number; acceptedAt: number }, margin: number): number[];
+  lift?(chain: FakeChain): void;
+  expect(early: string[], late: string[]): string | undefined;
+  /** The guard by design waits for a person here (FailFallible: resolve()), so "next call fails" is not stuck. */
+  skipStuck?: boolean;
+}
+const at = (status: 'SucceedEntirely' | 'FailFallible' | 'FailEntirely', ms: number | ((tx: { ttl: number }) => number)): LandingRule => (tx, acc) => [{ at: typeof ms === 'number' ? acc + ms : ms(tx), status }];
+const noDrop = (early: string[]) => (early.includes('dropped') ? `dropped before TTL + margin (early [${early}])` : early.includes('stored') ? `stored a call the indexer did not show yet (early [${early}])` : undefined);
+export const CHAIN_VARIANTS: Record<string, ChainVariant> = {
+  // partial success: guaranteed segment applied, the fallible (checkpoint) segment with the circuit's effect failed
+  'fail-fallible': { arm: (ch) => { ch.landingRule = at('FailFallible', ch.blockMs); }, skipStuck: true,
+    expect: (_e, l) => (l.includes('undecidable') && !l.includes('stored') && !l.includes('dropped') ? undefined : `expected undecidable (landed partly: resolve() decides), got [${l}]`) },
+  // recorded as failed, nothing applied; not proof before TTL + margin (the same bytes can still land)
+  'fail-entirely': { arm: (ch) => { ch.landingRule = at('FailEntirely', ch.blockMs); }, steps: (tx) => [tx.acceptedAt + 30_000],
+    expect: (e, l) => noDrop(e) ?? (l.includes('dropped') && !l.includes('stored') ? undefined : `expected dropped past TTL + margin, got [${l}]`) },
+  // FailEntirely first, then the same bytes land SucceedEntirely before TTL (a wallet / node retry)
+  'fail-entirely-relands': { arm: (ch) => { ch.landingRule = (_tx, acc) => [{ at: acc + ch.blockMs, status: 'FailEntirely' }, { at: acc + 90_000, status: 'SucceedEntirely' }]; }, steps: (tx) => [tx.acceptedAt + 30_000],
+    expect: (e, l) => noDrop(e) ?? (l.includes('stored') ? undefined : `expected stored once the bytes re-landed, got [${l}]`) },
+  // lands in the last block before TTL; the early look is just before it lands
+  'ttl-edge-in': { arm: (ch) => { ch.landingRule = at('SucceedEntirely', (tx) => tx.ttl - 1_000); }, steps: (tx) => [tx.ttl - 3_000],
+    expect: (e, l) => noDrop(e) ?? (l.includes('stored') ? undefined : `expected stored (landed 1 s before TTL), got [${l}]`) },
+  // would land 1 s after TTL: never lands. Looked at just past TTL (inside the margin): must not drop yet
+  'ttl-edge-out': { arm: (ch) => { ch.landingRule = at('SucceedEntirely', (tx) => tx.ttl + 1_000); }, steps: (tx) => [tx.ttl + 3_000],
+    expect: (e, l) => noDrop(e) ?? (l.includes('dropped') && !l.includes('stored') ? undefined : `expected dropped past TTL + margin, got [${l}]`) },
+  // the indexer's head is 90 s behind (older time, older txs: consistent); it catches up before the settle
+  'indexer-lag': { arm: (ch) => { ch.headLagMs = 90_000; }, steps: (tx) => [tx.acceptedAt + 60_000], lift: (ch) => { ch.headLagMs = 0; },
+    expect: (e, l) => noDrop(e) ?? (l.includes('stored') ? undefined : `expected stored once the indexer caught up, got [${l}]`) },
+  // lands 1 s before TTL, the indexer answers "not found" for (margin - 10 s) after that with a current clock;
+  // looked at TTL + margin / 2: past TTL, not past TTL + margin, still not indexed
+  'indexer-stale': { arm: (ch, m) => { ch.landingRule = at('SucceedEntirely', (tx) => tx.ttl - 1_000); ch.staleMs = m - 10_000; }, steps: (tx, m) => [tx.ttl + m / 2],
+    expect: (e, l) => noDrop(e) ?? (l.includes('stored') ? undefined : `expected stored (indexed inside the margin), got [${l}]`) },
+  // beyond the assumption: not indexed until long after TTL + margin + 30 s (Scene.beyond: a comparison, not asserted)
+  'indexer-stale-past-margin': { arm: (ch, m) => { ch.landingRule = at('SucceedEntirely', (tx) => tx.ttl - 1_000); ch.staleMs = ch.ttlMs + m + 600_000; }, steps: (tx, m) => [tx.ttl + m / 2],
+    expect: () => undefined },
+};
+
 /** Scenes 1–9: warm-up call, cut call at the point, (re)open, recover, next call. */
-async function cutScene(c: Cell, s: Scene, method: Method): Promise<Facts> {
+async function cutScene(c: Cell, s: Scene, method: Method, variant?: string): Promise<Facts> {
   const { host, lab } = c; const p = s.point!;
+  const cv = variant ? CHAIN_VARIANTS[variant] : undefined;
+  if (variant && !cv) throw new Error(`lab: no chain variant ${variant}`);
   const st = host.newStorage(s.name);
   const d0 = await host.open({ storage: st });
   const w = await call(c, d0); await noteProbe(c, d0); await d0.close();
   if (!w.ok) { c.notes.push(`warm-up call failed: ${short(w.error)}`); return { reached: null, C: null, D: D_FAIL, next: false, verdictOk: false, outcomes: [], verdicts: [] }; }
   const dc = await host.open({ storage: st, cut: { point: p, method } });
+  cv?.arm(lab.chain, lab.timing.ttlMarginMs);
   const rc = await call(c, dc);
+  lab.chain.landingRule = undefined; lab.chain.staleMs = 0; // only the cut tx gets the variant's results (head lag stays until lift)
+  const cutTx = cv ? lab.chain.lastAccepted() : undefined;
   const pv = await dc.probe(); c.submits += pv.counts.submit;
   const reached = pv.reached;
   const goesOn = method === 'block' && (p === 'indexer-cut' || p === 'wallet-submit-error');
@@ -123,8 +173,15 @@ async function cutScene(c: Cell, s: Scene, method: Method): Promise<Facts> {
   }
   let d2 = dc;
   if (!goesOn) { await dc.close(); d2 = await host.open({ storage: st }); }
+  const early: string[] = [];
+  if (cv && cutTx) for (const t of cv.steps?.(cutTx, lab.timing.ttlMarginMs) ?? []) { lab.chain.advanceTo(t); early.push(...(await within(d2.recover(), CALL_TIMEOUT_MS, { outcomes: ['lab-timeout'] })).outcomes); }
+  else if (cv) c.notes.push('the cut call reached no chain (no tx accepted)');
+  cv?.lift?.(lab.chain);
   const setsBefore = (await d2.probe()).sets;
-  const outcomes = await settle(c, d2);
+  const late = await settle(c, d2);
+  // chain variants: whatever will land has landed (past the cut tx's TTL + margin + 30 s) before the device's last look
+  if (cv && cutTx) { lab.chain.advanceTo(cutTx.ttl + lab.timing.ttlMarginMs + 31_000); late.push(...(await within(d2.recover(), CALL_TIMEOUT_MS, { outcomes: ['lab-timeout'] })).outcomes); }
+  const outcomes = [...early, ...late];
   const recoverSets = (await d2.probe()).sets - setsBefore;
   const next = await nextOk(c, d2);
   await noteProbe(c, d2);
@@ -133,6 +190,14 @@ async function cutScene(c: Cell, s: Scene, method: Method): Promise<Facts> {
   const C = lab.chain.landed(lab.contract.address, lab.contract.privateStateId);
   let verdictOk = true; let why: string | undefined;
   const want = (cond: boolean, w: string) => { if (!cond && verdictOk) { verdictOk = false; why = w; } };
+  if (cv) {
+    const why = cutTx ? cv.expect(early, late) : 'no tx accepted';
+    if (why) { verdictOk = false; c.notes.push(`early [${early}] late [${late}]`); }
+    const failed = lab.chain.failed(lab.contract.address, lab.contract.privateStateId);
+    if (failed) c.notes.push(`${failed} call(s) recorded failed on chain`);
+    if (cv.skipStuck && !next) c.notes.push('next call blocked until resolve() (by design)');
+    return { reached, C, D, next, verdictOk, verdictWhy: why, outcomes, verdicts: [], skipStuck: cv.skipStuck };
+  }
   switch (p) {
     case 'before-prove': case 'during-prove': want(!has(outcomes, 'stored'), `stored a call that was never proven (${outcomes})`); break;
     case 'before-submit': want(has(outcomes, 'dropped'), `expected dropped after TTL + margin, got [${outcomes}]`); break;
@@ -293,11 +358,11 @@ export async function runCell(o: { lab: LabRun; host: Host; subject: LabSubject;
   const c: Cell = { lab, host, subject, table: o.table, I: 0, okCalls: 0, submits: 0, notes: [] };
   const sc = spec.scene === 'baseline' ? undefined : spec.scene;
   const name = sc?.name ?? 'baseline';
-  const asserted = isAsserted(subject.name); const caps = inCaps(sc, subject.caps);
+  const asserted = isAsserted(subject.name); const caps = inCaps(sc, subject.caps) && !sc?.beyond?.includes(spec.variant ?? '');
   const t0 = performance.now();
   let f: Facts;
   try {
-    f = !sc ? await baseline(c) : sc.point ? await cutScene(c, sc, spec.method!) : await otherScene(c, sc, spec.variant || undefined);
+    f = !sc ? await baseline(c) : sc.point ? await cutScene(c, sc, spec.method!, spec.variant || undefined) : await otherScene(c, sc, spec.variant || undefined);
   } catch (e: any) {
     c.notes.push(`lab error: ${short(e?.message ?? e)}`);
     f = { reached: null, C: null, D: D_FAIL, next: false, verdictOk: false, outcomes: [], verdicts: [] };
