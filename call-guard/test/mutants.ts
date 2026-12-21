@@ -1,9 +1,9 @@
 // Mutation check (C-A3): apply each sabotage listed in docs/INVARIANTS.md ("무작위 시나리오" section) to a TEMPORARY
-// COPY of src/ + test/, run the test suite in the copy, and count how many are caught (some test fails).
+// COPY of src/ + test/ (+ portable/, which imports only src/), run the test suite in the copy, and count how many are caught (some test fails).
 // The real src/ is never touched.
 //
 //   node test/mutants.ts                 # copy the working tree
-//   node test/mutants.ts --ref HEAD      # copy src/ + test/ as committed at a git ref (reproducible while src/ is being edited)
+//   node test/mutants.ts --ref HEAD      # copy src/ + test/ (+ portable/) as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
 //   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
@@ -341,11 +341,14 @@ function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encodin
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-mutants-'));
   if (REF) {
-    // git archive of src/ and test/ at REF (paths relative to the package dir)
-    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test'], { cwd: PKG, maxBuffer: 1 << 30 });
+    // git archive of src/ and test/ at REF (paths relative to the package dir); portable/ too where REF has it
+    // (calltx.unit.ts 30 (d) runs the real portable importBackup; portable/ imports only ../src/)
+    const hasPortable = execFileSync('git', ['ls-tree', '--name-only', REF, '--', 'portable'], { cwd: PKG, encoding: 'utf8' }).trim() === 'portable';
+    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : [])], { cwd: PKG, maxBuffer: 1 << 30 });
     execFileSync('tar', ['-x', '--exclude=test/devnet', '--exclude=test/voting', '--exclude=test/logs', '-C', dir], { input: tar });
   } else {
     cpSync(join(PKG, 'src'), join(dir, 'src'), { recursive: true });
+    if (existsSync(join(PKG, 'portable'))) cpSync(join(PKG, 'portable'), join(dir, 'portable'), { recursive: true });
     cpSync(join(PKG, 'test'), join(dir, 'test'), { recursive: true, filter: (p) => !/\/test\/(devnet|voting|logs)(\/|$)|node_modules/.test(p) });
   }
   for (const f of ['package.json', 'tsconfig.core.json']) if (existsSync(join(PKG, f))) cpSync(join(PKG, f), join(dir, f));

@@ -5,6 +5,7 @@ import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredErr
 import { decode } from '../src/core/codec.ts';
 import { createGuardCore } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
+import { FakeNet, makeDevice, pendingCall, backupOf, doImport, rowOf, sk, A1 } from './portable.fixture.ts';
 
 const TTL = Date.parse('2026-12-19T13:00:00Z');
 let chainNow = new Date('2026-12-19T12:00:00Z');
@@ -927,4 +928,33 @@ const GMARGIN = 120_000;
   await until(() => w.journal.m.size === 0, 'stored by the watch'); assert.deepEqual(w.store.get('ps'), next);
   wa.stop();
   console.log("ok B1 watch woken by a PendingCallError without settled from inside the call (slot being written by another process): it looks again and stores that process's call");
+}
+// 30 (d). The real path of (b): portable importBackup itself (test/portable.fixture.ts: fake vault over the official Level
+//     store, real guard) on a device whose watch is idle. The import journals the carried call with open() and its one
+//     reconcile() shows it pending; the watch then asks by its own rules and stores the call when it lands. Without the
+//     wake-up (X69) the watch stays idle and the carried call waits for the next callTx, 'online' or restart.
+{
+  const net = new FakeNet();
+  const a = await makeDevice('A', net), b = await makeDevice('B', net);
+  const v30 = (n: number) => ({ votes: BigInt(n), tag: 'w30', bytes: new Uint8Array([n & 255, 1]) });
+  await a.vault.forContract(A1).set('s1', v30(1));
+  await doImport(b, (await backupOf(a)).file); // B holds A's point: the next import's base is 'same'
+  let lists = 0; const l0 = b.journal.list.bind(b.journal); b.journal.list = async () => { lists++; return l0(); };
+  const seen: SettleResult[][] = [];
+  const wb = b.guard.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
+  await until(() => seen.length >= 1, 'the first pass'); assert.deepEqual(seen[0], []);
+  const idle = lists; await sleep(80); assert.equal(lists, idle, 'an idle watch ran with nothing open');
+  const p = await pendingCall(a, A1, 's1', v30(5)); // A's call, submitted, not on chain yet
+  const k = sk(b, A1, 's1');
+  const row = rowOf(await doImport(b, (await backupOf(a)).file), k);
+  assert.deepEqual([row.verdict, row.base, row.outcome], ['carried', 'same', 'pending'], JSON.stringify(row));
+  const t0 = performance.now();
+  await until(() => seen.some((rs) => rs.some((r) => r.key === k && r.outcome === 'pending')), "the watch's own pass after importBackup", 2000);
+  const woke = Math.round(performance.now() - t0);
+  net.landed.set(p.tx, 'SucceedEntirely');
+  await until(() => seen.some((rs) => rs.some((r) => r.key === k && r.outcome === 'stored')), 'the watch stores the carried call', 3000);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v30(5));
+  assert.equal((await b.guard.pending()).entries.length, 0);
+  wb.stop();
+  console.log(`ok B1 watch woken by portable importBackup itself (carried call, base same, pending): its own pass ${woke} ms after the import, then it stores the call when it lands (device B ${v30(5).votes})`);
 }
