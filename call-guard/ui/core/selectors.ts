@@ -18,7 +18,7 @@ export interface CallView {
   countdown?: string;
   feeNote?: string;
   /** Two-step operator action waiting for its second click. */
-  confirming?: { action: 'resolve' | 'discard'; message: string; cancelLabel: string };
+  confirming?: { action: 'resolve' | 'discard'; message: string; cancelLabel: string; /** 'drop' over a landed call: the message says it landed and recommends 'store'. */ landed?: boolean; recommendLabel?: string };
 }
 
 export const copyKey = (m: CallModel) => (m.reason ? `${m.state}.${m.reason}` : m.state);
@@ -63,7 +63,9 @@ export function callView(m: CallModel, o: { role?: Role; lang?: Lang; nowMs?: nu
     if (r !== undefined) { v.remainingMs = r; v.countdown = r < 60_000 ? text(lang, 'countdown.soon') : text(lang, 'countdown.minutes', { n: Math.ceil(r / 60_000) }); }
   }
   if (row.visible.feeNote) v.feeNote = text(lang, 'fee-note');
-  if (m.confirm && role === 'operator') v.confirming = { action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') };
+  if (m.confirm && role === 'operator') v.confirming = m.confirm.landed
+    ? { action: m.confirm.action, message: text(lang, 'operator.confirm.drop-landed'), cancelLabel: text(lang, 'action.cancel'), landed: true, recommendLabel: text(lang, 'action.resolve.store') }
+    : { action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') };
   return v;
 }
 

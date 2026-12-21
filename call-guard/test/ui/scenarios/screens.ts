@@ -107,6 +107,12 @@ const scenarios: [string, (n: number) => Promise<void>][] = [
     await operator(p);
     await p.waitForSelector(`${R} > .cg-decision [data-action="resolve-store"]`);
     await shot(p, n, 'call-conflict');
+    // I32 (다): 'drop' over a landed call: the 2nd step says it landed, recommends 'store'; cancel changes nothing
+    await p.click(`${R} > .cg-decision [data-action="resolve-drop"]`);
+    await p.waitForSelector(`${R} > .cg-decision [data-action="resolve-store-instead"]`);
+    check(/이미 반영됐어요/.test(await p.locator(`${R} > .cg-decision .cg-decision-confirm`).innerText()), 'conflict drop: the confirmation says the call already landed');
+    await p.click(`${R} > .cg-decision [data-action="cancel"]`);
+    check(await copyKey(p) === 'needs-decision.conflict', 'conflict drop cancelled: still needs-decision');
     await p.click(`${R} > .cg-decision [data-action="resolve-store"]`);
     await p.click(`${R} > .cg-decision [data-action="confirm-resolve"]`);
     await idle(p); await waitCount(p, 'right-mine', 1);
@@ -288,6 +294,20 @@ const scenarios: [string, (n: number) => Promise<void>][] = [
     await b.click(`${R} [data-action="apply"]`); await b.waitForSelector(`${R} .cg-backup[data-state="import-done"]`);
     await waitCount(b, 'right-mine', 1);
     check(true, 'unreadable → 비밀번호 다시 입력 → ok → 가져오기 → device B 1');
+    await ctx.close();
+  }],
+  ['call-conflict-drop', async (n) => {
+    const ctx = await h.context(); const p = await h.open(ctx, 'demo'); await idle(p);
+    await pendingCall(p);
+    await press(p, 'other-write'); await waitCount(p, 'right-mine', 10);
+    await press(p, 'plus5');
+    await waitBanner(p, 'needs-decision', 15_000);
+    await operator(p);
+    await p.waitForSelector(`${R} > .cg-decision [data-action="resolve-drop"]`);
+    await p.click(`${R} > .cg-decision [data-action="resolve-drop"]`);
+    await p.click(`${R} > .cg-decision [data-action="confirm-resolve"]`);
+    await idle(p);
+    check(await count(p, 'right-mine') === 10, 'conflict → drop after the landed warning (allowLanded) → idle, the device keeps its current value');
     await ctx.close();
   }],
 ];

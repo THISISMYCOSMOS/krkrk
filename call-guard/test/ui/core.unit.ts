@@ -188,7 +188,25 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.equal(stepCall(fg, { type: 'user', action: 'discard', role: 'operator', seen: {} }).model.state, 'checking', 'foreign discard without the id is stale');
   const f1 = stepCall(fg, { type: 'user', action: 'discard', role: 'operator', seen: { id: 'A' } }).model;
   assert.deepEqual(stepCall(f1, { type: 'user', action: 'discard', role: 'operator', seen: { id: 'A' }, confirm: true }).effects, [{ kind: 'discard', key: K, opts: { id: 'A' } }]);
-  checks += 25; ok('seen: resolve/discard only with the held seen, two steps, operator only; stale screen -> checking + reconcile');
+  // I32 (다): 'drop' over a conflict (the call landed): step 1 flags it, the message says so and recommends 'store'; step 2 carries allowLanded
+  { const d1 = stepCall(nd, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop' });
+    assert.equal(d1.model.confirm?.landed, true);
+    const cv = callView(d1.model, { role: 'operator' }).confirming!;
+    assert.equal(cv.message, text('ko', 'operator.confirm.drop-landed')); assert.equal(cv.landed, true); assert.equal(cv.recommendLabel, text('ko', 'action.resolve.store'));
+    assert.match(text('ko', 'operator.confirm.drop-landed'), /이미 반영됐어요/); assert.match(text('en', 'operator.confirm.drop-landed'), /already went through/);
+    assert.deepEqual(stepCall(d1.model, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop', confirm: true }).effects,
+      [{ kind: 'resolve', key: K, action: 'drop', seen: { id: 'A', storedHash: H1 }, allowLanded: true }]);
+    // store / set on a conflict, and drop on undecidable (FailFallible): no flag, plain confirm
+    assert.equal(s1.model.confirm?.landed, undefined); assert.equal(callView(s1.model, { role: 'operator' }).confirming?.landed, undefined);
+    const und = stepCall(initialCall(K), { type: 'reconciled', results: [result('undecidable', 'A', { storedHash: H1 })] }).model;
+    const u1 = stepCall(und, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop' });
+    assert.equal(u1.model.confirm?.landed, undefined); assert.equal(callView(u1.model, { role: 'operator' }).confirming?.message, text('ko', 'operator.confirm'));
+    assert.deepEqual(stepCall(u1.model, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop', confirm: true }).effects, [{ kind: 'resolve', key: K, action: 'drop', seen: { id: 'A', storedHash: H1 } }]);
+    // a plain-confirm from step 1 of another kind cannot be turned into a landed drop (and the other way round)
+    const forged = { ...s1.model, confirm: { action: 'resolve' as const, choice: 'drop' as const, seen: { ...seen } } };
+    assert.deepEqual(stepCall(forged, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop', confirm: true }).effects, [], 'drop on a conflict needs the landed step 1');
+  }
+  ; ok('seen: resolve/discard only with the held seen, two steps, operator only; stale screen -> checking + reconcile');
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -355,7 +373,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
     'not-sent.insufficient-funds', 'not-sent.wallet-rejected', 'not-sent.coin-conflict', 'not-sent.value', 'dropped.failed', 'pending.failed-until-ttl',
     'locked.unreadable', 'halted.invariant', 'halted.deploy-unsettled', 'halted.unguarded-call',
     'operator.needs-decision.conflict', 'operator.needs-decision.undecidable', 'operator.needs-decision.fail-fallible', 'operator.needs-decision.not-stored',
-    'operator.needs-decision.unconfirmed', 'operator.locked', 'operator.foreign', 'operator.confirm', 'close-warning', 'close-warning.deploy', 'fee-note',
+    'operator.needs-decision.unconfirmed', 'operator.locked', 'operator.foreign', 'operator.confirm', 'operator.confirm.drop-landed', 'close-warning', 'close-warning.deploy', 'fee-note',
     'countdown.minutes', 'countdown.soon', 'import-error.offline', 'import-reading.stale']) used.add(k);
   for (const s of CALL_STATES) for (const a of [...ACTIONS[s].user, ...ACTIONS[s].operator]) used.add(a === 'resolve' ? 'action.resolve.store' : `action.${a}`);
   ['action.resolve.drop', 'action.resolve.set'].forEach((k) => used.add(k));

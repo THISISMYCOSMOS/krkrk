@@ -9,7 +9,7 @@ import {
 /** The part of a call-guard instance (createCallGuard) the screen needs. */
 export interface GuardPort {
   reconcile(): Promise<readonly SettleResult[]>;
-  resolve(key: string, action: ResolveChoice, seen: { id: string; storedHash: string }): Promise<unknown>;
+  resolve(key: string, action: ResolveChoice, seen: { id: string; storedHash: string }, opts?: { allowLanded?: true }): Promise<unknown>;
   discard(key: string, opts: { id?: string; reason?: string }): Promise<unknown>;
   watch?(o: { onChange?: (results: SettleResult[]) => void; onError?: (err: unknown) => void; minMs?: number; maxMs?: number; offlineMs?: number }): { stop(): void; check?(): Promise<readonly SettleResult[]> };
 }
@@ -104,7 +104,7 @@ export function createCallDriver(o: DriverOptions): CallDriver {
         return;
       case 'reconcile': runReconcile(); return;
       case 'resolve':
-        o.guard.resolve(e.key, e.action, e.seen).then(runReconcile, (error) => feed(e.key, { type: 'decisionFailed', error, at: now() }));
+        (e.allowLanded ? o.guard.resolve(e.key, e.action, e.seen, { allowLanded: true }) : o.guard.resolve(e.key, e.action, e.seen)).then(runReconcile, (error) => feed(e.key, { type: 'decisionFailed', error, at: now() }));
         return;
       case 'discard':
         o.guard.discard(e.key, e.opts).then(runReconcile, (error) => feed(e.key, { type: 'decisionFailed', error, at: now() }));
