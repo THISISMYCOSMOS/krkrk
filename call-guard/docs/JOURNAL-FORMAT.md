@@ -2,7 +2,7 @@
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-본 커밋: B 묶음 `3d364e0`(판 번호는 아직 0.1.1-rc1). 이 커밋에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드).
+본 커밋: B 묶음 `3d364e0`(판 번호는 아직 0.1.1-rc1). 이 커밋에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -30,7 +30,7 @@
 | `ttl` | `string?` | submitting | 거래 TTL(ISO 시각). 거래 안 intent들의 TTL 중 가장 이른 값이에요. **체인 시간**이 이 값 + 여유(`ttlMarginMs`, 기본 120초)를 넘어야 "못 찾음"을 "안 들어감"으로 봐요. TTL 없는 거래는 보내지 않아요. |
 | `network` | `string?` | reserved | 호출한 망의 제네시스 해시(`chain.genesis()`). 지금 망과 다르면 `foreign`으로 두고 지우지 않아요. |
 | `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터 `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
-| `era` | `string?` | reserved | 이 호출을 만든 원장 시대(B8). guard가 쓰는 SDK의 `Sdk.era`이고, 없으면 `'v9'`(`LEDGER_ERA`)예요. `callTx`와 `open()`이 새 항목마다 적어요. 0.1.1-rc1 이전 항목에는 없고, 없으면 `'v9'`로 읽어요(`UNMARKED_ERA`, `eraOf`; 그 판들은 ledger-v9 거래만 만들고 읽었어요). 한 번 적으면 바뀌지 않아요(I13). guard의 시대와 다르면 빈 답이나 `FailEntirely`로 지우지 않고 `undecidable`로 남겨요(I37, `docs/INVARIANTS.md`). 착지는 그대로 저장해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
+| `era` | `string?` | reserved | 이 호출을 만든 원장 시대(B8). guard가 쓰는 SDK의 `Sdk.era`이고, 없으면 `'v9'`(`LEDGER_ERA`)예요. `callTx`와 `open()`이 새 항목마다 적어요(G 고침: `open({ era })`로 준 값이 있으면 그 값, 옮겨 온 항목의 시대를 지켜요. guard의 시대는 guard를 만들 때 한 번 정해요, I46). 0.1.1-rc1 이전 항목에는 없고, 없으면 `'v9'`로 읽어요(`UNMARKED_ERA`, `eraOf`; 그 판들은 ledger-v9 거래만 만들고 읽었어요). 한 번 적으면 바뀌지 않아요(I13). guard의 시대와 다르면 빈 답이나 `FailEntirely`로 지우지 않고 `undecidable`로 남겨요(I37, `docs/INVARIANTS.md`). 착지는 그대로 저장해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -57,7 +57,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `submitting` | 거래 번호와 TTL을 적고 노드에 넘기는 중. 도착했을 수도 있음 | `txIds`, `ttl` | 체인만 정함 |
 | `submitted` | 노드가 받음 | (노드 번호를 `txIds`에 더할 수 있음) | 체인만 정함 |
 
-`open(spec)`(B7)으로 만든 항목은 `reserved`·`built`를 거치지 않고 `submitting`(기본) 또는 `submitted`로 바로 적혀요. 그때 `prevHash`·`nextHash`·`nextPrivateState`·`txIds`·`ttl`이 한 번에 채워져요. 자리 규칙(I6)과 제출 전 확인(I3, I4, I21)은 `callTx`와 같아요.
+`open(spec)`(B7)으로 만든 항목은 `reserved`·`built`를 거치지 않고 `submitting`(기본) 또는 `submitted`로 바로 적혀요. 그때 `prevHash`·`nextHash`·`nextPrivateState`·`txIds`·`ttl`이 한 번에 채워져요. 자리 규칙(I6)과 제출 전 확인(I3, I4, I21)은 `callTx`와 같아요. G 고침(I42): `ttl`은 2001-09-09 뒤 밀리초 시각이어야 해요(그 전이면 아무것도 적지 않음). `submitted`로 적을 때 `prevHash`는 호출자가 준 값(`prevHash` 또는 `prevPrivateState`의 해시)이고, 지금 저장값으로 채우지 않아요. 같은 `id`의 항목이 이미 있으면 단계·모든 `txIds`·`ttl`·`nextHash`·`era`·`network`·(준) `prevHash`가 같을 때만 다시 쓰지 않아요. 돌려주기 직전 다시 읽은 항목을 `checkOpened`가 봐요.
 
 다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음(I12, I13). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
 

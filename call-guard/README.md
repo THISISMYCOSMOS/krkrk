@@ -236,7 +236,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 |---|---|---|---|
 | 값 `{ txId, status: 'SucceedEntirely', blockHeight, journal, cleanup, result, private, public }` | 체인에 완전히 들어갔고 새 상태를 저장함. `result`는 회로의 반환값, `private`은 `{ result, nextPrivateState }`(저장한 상태의 사본), `public`은 SDK가 빌드에서 준 공개 호출 정보(예: `nextContractState`)에 체인의 `txId`·`status`·`blockHeight`를 더한 것(B2) | 지움(`journal`이 `kept`면 다음 `reconcile()`이 지움, `unknown`이면 지워졌는지 확인 못 함, I31) | 새 상태 |
 | `PendingCallError` | 보내지 않음(`wasNotSent` 참). 같은 (계약, 비공개 상태)에 다른 호출·정리가 진행 중이거나, 앞선 호출이 아직 정리되지 않음. `callTx`는 자리에 남은 앞 호출을 먼저 한 번 정리해 보고(B1, 아래), 그래도 자리가 비지 않을 때만 이 오류예요. `e.settled`에 그 정리 결과(`reconcile()` 결과와 같은 모양, `conflict`·`undecidable`이면 `storedHash`)가 있어요. 잠금이 바빴으면 `settled`가 없어요 | 앞 호출의 것: 정리 결과대로. 이 호출의 것: 만들지 않음 | 앞 호출이 착지했으면 그 상태가 저장될 수 있음. 이 호출은 그대로 |
-| `CallNotStoredError` | 노드에 넘긴 뒤 저장하지 못함(`wasNotSent` 거짓: 새 요청을 권하지 말고 `reconcile()`). `outcome`은 `pending`·`offline`·`dropped`·`undecidable`·`conflict`·`foreign`·`busy` 중 하나(아래 결과 9종), `retryAfterMs`는 `pending`일 때 다시 볼 때까지의 시간, `storedHash`는 `conflict`·`undecidable`일 때 판정에 쓴 저장값(`resolve`에 넘김), `cleanup`은 실패한 정리 단계 | `e.journal`이 말함: 보통 `kept`, `dropped`는 `removed` | 그대로 |
+| `CallNotStoredError` | 노드에 넘긴 뒤 저장하지 못함(`wasNotSent` 거짓: 새 요청을 권하지 말고 `reconcile()`). `outcome`은 `pending`·`offline`·`dropped`·`undecidable`·`conflict`·`foreign`·`busy` 중 하나(아래 결과 9종), `retryAfterMs`는 `pending`일 때 다시 볼 때까지의 시간, `storedHash`는 `conflict`·`undecidable`일 때 판정에 쓴 저장값(`resolve`에 넘김), `cleanup`은 실패한 정리 단계, `reason`은 이유를 기계가 읽는 꼴(아래 "`reason` 칸") | `e.journal`이 말함: 보통 `kept`, `dropped`는 `removed` | 그대로 |
 | `CoinConflictError` | Node에서 `coinCheck: true`일 때, 같은 지갑의 다른 진행 중 거래와 같은 코인을 써서 보내지 않음(`wasNotSent` 참) | 지움 | 그대로 |
 | `JournalUnreadableError` | 이 상태의 일지 항목을 복호화하지 못함(비밀번호 틀림, 파일 손상). 고치거나 `discard()`할 때까지 이 상태의 호출이 막혀요(`wasNotSent` 참) | 그대로 | 그대로 |
 | `JournalValueError` | 저장된 상태나 새 상태에 일지가 정확히 되살리지 못하는 값(`Map`·`Set`·`Date`·클래스 인스턴스 등)이 있어 **보내지 않음**(I26). `e.path`가 자리(예: `nextPrivateState.votes`), `e.kind`가 종류. 상태를 평범한 객체·배열로 바꾸세요(위 전제 셋째) | 지움 | 그대로 |
@@ -262,16 +262,16 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 
 ### 사건과 나머지 API
 
-- 오류와 사건(`onEvent`: `journal`, `beforeSubmit`, `submitted`, `settled`, `resolved`, `warning`)에는 `EntryInfo`가 붙어요(`warning`은 키와 `code: 'hold-release-failed'`만). `settled`에는 `journal` 칸, `conflict`·`undecidable`이면 `storedHash`도 있어요. 일지 항목에서 새 비공개 상태(평문)를 뺀 고정 사본이에요. `scope`(있으면)도 들어 있어요. 화면에서 지금 계정의 항목만 보이려면 `entry.scope === myScope`로 걸러요.
+- 오류와 사건(`onEvent`: `journal`, `beforeSubmit`, `submitted`, `settled`, `resolved`, `warning`)에는 `EntryInfo`가 붙어요(`warning`은 키와 `code`(`'hold-release-failed'` 또는 `'invariant'`)만). `settled`에는 `journal` 칸, `conflict`·`undecidable`이면 `storedHash`, 이유가 있으면 `reason`도 있어요. 일지 항목에서 새 비공개 상태(평문)를 뺀 고정 사본이에요. `scope`(있으면)도 들어 있어요. 화면에서 지금 계정의 항목만 보이려면 `entry.scope === myScope`로 걸러요.
 - 옵션 `scope?: string`(기본 없음): 이 guard의 계정. 항목에 적고 일지 키에 섞어요. 항목의 `scope`가 다르면 `foreign`(저장·삭제 안 함), `resolve()`·`discard()`는 거부. 다른 계정의 항목은 `discard(key, { force: true, reason, allowOtherScope: true })`로만 지울 수 있고(0.1.0-rc5부터; `force`만으로는 거부), 그때는 다른 망 항목·손상된 항목 규칙 그대로예요. 빈 문자열은 오류. `scope` 없이 적힌 항목도 `scope` 있는 guard에게는 `foreign`이에요(I29, 0.1.1).
 - 옵션 `scopeNow?: () => string | Promise<string>`(기본 없음, `scope`가 있어야 함): 저장소·지갑이 **지금** 가리키는 계정. 주면 `callTx`는 시작할 때와 제출 직전에 지금 계정이 `scope`인지 보고, 아니면 보내지 않아요(`NotSentError`). `reconcile`·`resolve`는 저장소를 읽고 쓰기 직전에 보고, 다른 계정이면 읽기·쓰기 없이 `foreign`(항목 남김), 함수가 던지면 `offline`이에요. 쓰는 도중 바뀌면 `InvariantError('I28')`이고 항목은 남아요. providers를 계정마다 새로 만들면 필요 없어요.
-- `guard.reconcile()`: 일지의 항목마다 `{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash? }`를 담은 배열을 돌려줘요(`unreadable`이면 `entry` 없음). 결과 값은 아래 9종이에요. `storedHash`는 `conflict`·`undecidable`일 때만 있고 `resolve`에 넘겨요. **`[]`는 지금 열린 항목이 없다는 뜻일 뿐, 방금 한 작업이 됐다는 증거가 아니에요**(I33).
+- `guard.reconcile()`: 일지의 항목마다 `{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash?, chainTime?, settlesAfter?, reason? }`를 담은 배열을 돌려줘요(`unreadable`이면 `entry` 없음). 결과 값은 아래 9종이에요. `storedHash`는 `conflict`·`undecidable`일 때만 있고 `resolve`에 넘겨요. **`[]`는 지금 열린 항목이 없다는 뜻일 뿐, 방금 한 작업이 됐다는 증거가 아니에요**(I33).
 - `guard.pending()`: 지금 일지에 있는 항목 `{ entries: EntryInfo[], unreadable: { key, error }[] }`(읽기만 함).
 - `guard.resolve(key, 'store' | 'drop' | { set }, seen)`: `conflict`·`undecidable`을 개발자가 정해요. `seen = { id: r.entry.id, storedHash: r.storedHash }`는 화면에 보여 준 그 결과(`reconcile()` 결과나 `CallNotStoredError`)에서 가져와요. **세 행동 모두 둘 다 필수예요**(`drop`도: "지금 저장된 값을 둔다"는 결정이라 그 값이 바뀌면 낡은 결정이에요, I32). 잠금 안에서 항목 id와 저장값을 다시 보고, 체인이 착지를 보여 주는지, 지금도 사람이 정할 일(`conflict`·`undecidable`)인지 다시 판정해요. 하나라도 어긋나면 아무것도 바꾸지 않고 `StaleDecisionError`(`e.current.storedHash`에 지금 값)를 던져요. 지금은 `reconcile()`이 스스로 정리할 수 있는 호출이면(예: 저장값이 호출 전 값으로 돌아감) 메시지가 "reconcile() settles it by itself"예요. 그러면 `reconcile()`을 다시 하고 새 결과로 화면을 다시 그려요. `{ set }`의 값도 값 범위(I26) 밖이면 아무것도 하기 전에 `JournalValueError`. 돌려주는 기록에도 `journal` 칸이 있어요.
   - **`undecidable`(FailFallible)에서 정하는 법:** call-guard는 거래 전체의 상태로만 판정해요. 이 호출의 효과가 체인에 들어갔는지는 판정하지 않아요. `'store'`는 호출 전체가 실행됐다고 가정한 후보(일지의 새 비공개 상태)를 그대로 저장해요. 그러니 계약의 공개 상태에서 이 호출의 효과를 확인한 뒤에만 `'store'`를 쓰고, 효과가 없음을 확인했으면 `'drop'`을 써요. 어느 쪽인지 확인할 수 없으면 정하지 말고 그대로 두세요(일지와 잠금이 남아요). 실제로도 생겨요: 체크포인트 없는 투표 계약의 같은 인스턴스에 `voteCommit` 두 개를 동시에 넣자 늦게 들어간 쪽이 `FailFallible`이 됐고 call-guard는 `undecidable`로 일지를 남겼어요(로컬 devnet, `test/logs/demo-run.txt:12-17`. 원인은 따로 증명하지 않았어요).
   - 인덱서가 주면 `detail` 끝에 `[indexer: segments 0 ok, 1 failed; calls 0200ab…:vote]`처럼 구간 성공 여부와 호출한 진입점이 붙어요. 읽기 전용 참고 정보이고 call-guard의 판정은 바꾸지 않아요(`FailFallible`은 여전히 `undecidable`): 이 호출의 효과는 계약의 공개 상태에서 확인하세요. 실제 인덱서(로컬 devnet 4.4.101, Preview)는 시험한 `SUCCESS` 거래마다 `segments: null`을 줘서, **구간 목록이 실제로 채워져 나온 것은 아직 본 적이 없어요**(`PARTIAL_SUCCESS`에서 나오는지도 확인 못 함; 호출 진입점 `calls`는 둘 다에서 나옴). 이 칸들이 스키마에 없는 옛 인덱서에서는 조회 자체가 오류로 끝나 판정이 늘 `offline`이에요(안전한 쪽으로 닫힘, 저장·삭제 안 함). 직접 만든 `ChainReader`가 깨진 꼴을 주면 그 부분은 빼고 보여 줘요(판정·알림은 그대로).
-- `guard.discard(key)`: 읽을 수 없는(`unreadable`) 항목만 지워요. 읽히는 항목은 보여 준 항목의 id가 있어야 해요: `guard.discard(key, { id: r.entry.id })`는 다른 망(`foreign`) 항목을 지워요. id가 다르거나 없으면 `StaleDecisionError`예요(I32). 다른 계정(`scope`)의 항목은 거부해요(다른 망 것이어도). 그 계정이 없어졌을 때만 `discard(key, { id, force: true, reason, allowOtherScope: true })`로 가고, 그때도 다른 망 항목이나 체인으로 영영 정할 수 없는 손상된 항목만 지워요(아래 "계정 이전 절차"의 마지막 수단).
-- `guard.discard(key, { id, force: true, reason })`: 파일 손상이나 다른 작성자 때문에 거래 번호·TTL이 빠지거나 깨져서 체인으로는 영원히 정할 수 없는 항목을 사람이 지우는 탈출구예요. `reason`(비지 않은 문자열)이 꼭 있어야 하고, 체인이 정할 수 있는 항목이나 체인이 착지를 보여 주는 항목은 거부해요. 지우면 `resolved` 사건과 같은 기록(`DiscardRecord`)을 돌려줘요. `doctor`가 이런 항목마다 `stuck:` 줄로 이 명령을 안내해요.
+- `guard.discard(key)`: 읽을 수 없는(`unreadable`) 항목만 지워요. 읽히는 항목은 보여 준 항목의 id가 있어야 해요: `guard.discard(key, { id: r.entry.id })`는 다른 망(`foreign`) 항목을 지워요. id가 다르거나 없으면 `StaleDecisionError`예요(I32). `discard`는 저장소를 읽지도 쓰지도 않아서 `{ id }`만 필수예요. 선택으로 `{ id, storedHash: r.storedHash }`를 주면 잠금 안에서 지금 저장값과 비교해, 그 사이 바뀌었으면 `StaleDecisionError`(아무것도 안 바뀜)예요(G 고침). 다른 계정(`scope`)의 항목은 거부해요(다른 망 것이어도). 그 계정이 없어졌을 때만 `discard(key, { id, force: true, reason, allowOtherScope: true })`로 가고, 그때도 다른 망 항목이나 체인으로 영영 정할 수 없는 손상된 항목만 지워요(아래 "계정 이전 절차"의 마지막 수단).
+- `guard.discard(key, { id, force: true, reason })`: 파일 손상이나 다른 작성자 때문에 거래 번호·TTL이 빠지거나 깨져서 체인으로는 영원히 정할 수 없는 항목을 사람이 지우는 탈출구예요. `reason`(비지 않은 문자열)이 꼭 있어야 하고, 체인이 정할 수 있는 항목이나 체인이 착지를 보여 주는 항목은 거부해요. 다른 원장 시대의 멀쩡한 항목(아래 `era`)도 이 길로 나가지만, 체인 시간이 TTL + 여유를 넘고 착지가 안 보일 때만이에요(I38). 그 전에는 "can still land"로 거부해요. 지우면 `resolved` 사건과 같은 기록(`DiscardRecord`)을 돌려줘요. `doctor`가 이런 항목마다 `stuck:` 줄로 이 명령을 안내해요.
 - **`discard`와 `force` discard는 되돌릴 수 없어요.** 항목에 들어 있던 새 비공개 상태(예: 투표 비밀, 새 잔액 비밀)가 함께 영구히 사라져요. 그 호출이 이미 체인에 들어갔다면, 기기에는 옛 상태가 남아 이 상태로 하는 다음 호출이 계속 실패할 수 있어요. 최종 사용자에게 맡길 때는 이 결과를 그대로 적은 확인창을 거쳐요.
 - 기다림 상한: SDK는 블록까지 무한정 기다리지만 `callTx`는 `waitMs`(기본 120초) 뒤 `CallNotStoredError('pending')`를 던지고 일지를 지켜요.
 - 내보내는 오류 판별: `wasNotSent(e)`, `NotSentError`(그 부모 클래스), `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`.
@@ -282,23 +282,53 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이고, 시험은 가짜 SDK의 `npm test`(B1–B9 단위, 모델, 변이 X36–X48)뿐이에요. 실제 devnet·Preview·Chromium에서는 아직 돌리지 않았어요.
 
 - **`callTx`가 남은 앞 호출을 먼저 정리해요(B1).** 같은 비공개 상태의 자리에 앞 호출의 항목이 남아 있으면, `callTx`는 그 항목을 `reconcile()`과 **똑같이** 한 번 정리해요: 같은 잠금 안, 같은 판정표, 같은 실행 중 검사, `settled` 사건 하나. `stored`·`dropped`로 정리되고 항목이 남지 않았으면(`journal`이 `kept`가 아니면) 자리를 잡고 새 호출을 이어가요(앞 호출이 착지했으면 그 상태 위에서 새 호출을 만들어요). 아니면(`pending`·`offline`·`conflict`·`undecidable`·`busy` 등, 또는 정리했지만 항목이 남음) `PendingCallError`이고, `e.settled`가 그 정리 결과예요. `conflict`·`undecidable`이면 `e.settled.entry.id`와 `e.settled.storedHash`를 `resolve()`에 넘길 수 있어요. 죽은 주인의 예약도 이제 `settled` 사건을 내고 지워요. 그래서 시작 때 `reconcile()`을 빼먹어도 잃지는 않지만, 시작 때 `reconcile()`은 그대로 권해요(다른 비공개 상태의 항목은 `callTx`가 보지 않아요). `open()`도 같은 자리 규칙이에요.
-- **`reconcile({ deadlineMs, signal })`(B1).** 앱 시작을 붙잡지 않으려면 마감(밀리초)이나 `AbortSignal`을 줘요. 그때까지 보지 못한 항목은 `offline`(`detail`이 `not looked at: …`, 읽기·쓰기 없음, 항목 남김)이고, 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`)예요. 그 정리는 잠금 안에서 끝까지 가서, 끝날 때 자기 `settled` 사건을 내요. 일지 목록 자체를 마감 안에 못 읽으면 던져요(아무것도 정리 안 함). `deadlineMs`는 0 이상의 유한한 수여야 해요.
-- **`guard.watch(opts)`(B1).** `reconcile()`을 알아서 다시 불러요. 판정은 따로 하지 않아요. `pending`은 `retryAfterMs` 뒤, `offline`·`busy`·항목이 남은 정리는 `offlineMs`(기본 15초) 뒤, 사람 몫(`conflict`·`undecidable`·`foreign`·`unreadable`)은 `maxMs`(기본 60초) 뒤에 다시 봐요. 모든 간격은 [`minMs`(기본 1초), `maxMs`] 안이에요. 열린 항목이 없으면 쉬다가, `callTx`가 항목을 남기면(`CallNotStoredError`, `settled` 있는 `PendingCallError`) 깨어나요. 브라우저에서는 `online`·`visibilitychange`에도 깨어나요(`target`으로 바꿀 수 있음). 옵션: `onChange(results)`(결과의 키·id·결과·`journal`이 바뀔 때만, 첫 회는 늘), `onError(err)`(던진 회차, `offlineMs` 뒤 다시), `deadlineMs`(회차마다 `reconcile`에 넘김, 기본 20초), `signal`. 돌려주는 `{ stop(), check() }`로 멈추거나 바로 한 번 돌려요.
+- **`reconcile({ deadlineMs, signal })`(B1).** 앱 시작을 붙잡지 않으려면 마감(밀리초)이나 `AbortSignal`을 줘요. 그때까지 보지 못한 항목은 `offline`(`detail`이 `not looked at: …`, `reason: 'not-looked-at'`, 읽기·쓰기 없음)이고 `journal`은 `'unknown'`이에요(G 고침, I40: 안 봤으니 남았다고 말하지 않아요. 그 사이 다른 탭이 정리했을 수 있어요). 그리고 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`)예요. 그 정리는 잠금 안에서 끝까지 가서, 끝날 때 자기 `settled` 사건을 내요. 일지 목록 자체를 마감 안에 못 읽으면 던져요(아무것도 정리 안 함). `deadlineMs`는 0 이상의 유한한 수여야 해요.
+- **`guard.watch(opts)`(B1).** `reconcile()`을 알아서 다시 불러요. 판정은 따로 하지 않아요. `pending`은 `retryAfterMs` 뒤, `offline`·`busy`·항목이 남은 정리는 `offlineMs`(기본 15초) 뒤, 사람 몫(`conflict`·`undecidable`·`foreign`·`unreadable`)은 `maxMs`(기본 60초) 뒤에 다시 봐요. 모든 간격은 [`minMs`(기본 1초), `maxMs`] 안이에요. 열린 항목이 없으면 쉬다가, `callTx`가 항목을 남기면(`CallNotStoredError`, `settled` 있는 `PendingCallError`) 깨어나요. 브라우저에서는 `online`·`visibilitychange`에도 깨어나요(`target`으로 바꿀 수 있음). 옵션: `onChange(results)`(결과의 키·id·결과·`journal`이 바뀔 때만, 첫 회는 늘), `onError(err)`(던진 회차, `offlineMs` 뒤 다시. `InvariantError`면 그 회차 결과 `err.results`가 먼저 `onChange`로 가요. 기한 뒤 백그라운드 정리의 `InvariantError`도 여기로 와요), `deadlineMs`(회차마다 `reconcile`에 넘김, 기본 20초), `signal`. 돌려주는 `{ stop(), check() }`로 멈추거나 바로 한 번 돌려요.
   ```ts
   const w = guard.watch({ onChange: (rs) => render(rs) }); // 앱 시작 때 한 번. 화면은 rs의 outcome으로 그려요
   // 끝낼 때: w.stop()
   ```
-- **`guard.wrap(deployed, { privateStateId })`(B2).** `findDeployedContract`·`deployContract`가 돌려준 핸들을 그대로 감싸요. `wrapped.callTx.vote(a, b)`가 `guard.callTx({ compiledContract, contractAddress, privateStateId, circuitId: 'vote', args: [a, b] })`를 불러요. 돌려주는 값은 `CallResult`이고, `result`·`private`·`public`은 SDK `submitCallTx`가 주던 것 중 call-guard가 아는 부분이에요(`txHash`·식별자·구간 지도·거래 자체는 없어요). `privateStateId`는 핸들에 없어서 `findDeployedContract`에 준 값을 다시 줘요. 거래 문맥(여러 호출을 한 거래로)을 넘기면 아무것도 보내지 않고 `NotSentError`예요.
+- **`guard.wrap(deployed, { privateStateId })`(B2).** `findDeployedContract`·`deployContract`가 돌려준 핸들을 그대로 감싸요. `wrapped.callTx.vote(a, b)`가 `guard.callTx({ compiledContract, contractAddress, privateStateId, circuitId: 'vote', args: [a, b] })`를 불러요. 돌려주는 값은 `CallResult`이고, `result`·`private`·`public`은 SDK `submitCallTx`가 주던 것 중 call-guard가 아는 부분이에요(`txHash`·식별자·구간 지도·거래 자체는 없어요). `privateStateId`는 핸들에 없어서 `findDeployedContract`에 준 값을 다시 줘요. 거래 문맥(여러 호출을 한 거래로)을 넘기면 아무것도 보내지 않고 `NotSentError`예요. 핸들의 `era`가 guard의 원장 시대와 다르면(예: v8 핸들) `wrap()`이 바로 거부해요(I43). `wrap`은 핸들의 함수를 부르지 않아서 `findDeployedContract({ circuitIds })`의 "확인 안 한 회로 거부"가 보이지 않아요. 같은 `circuitIds`를 `wrap(deployed, { privateStateId, circuitIds })`에 주면 그 밖의 회로는 `NotSentError`예요.
   ```ts
   const voting = guard.wrap(await findDeployedContract(providers, { contractAddress, compiledContract, privateStateId }), { privateStateId });
   const r = await voting.callTx.vote(choice); // r.result, r.private.nextPrivateState, r.public.txId
   ```
 - **`beforeSubmit` 사건(B3).** 항목이 `submitting`(거래 번호와 TTL)으로 지속 저장되고 다시 읽어 확인된 뒤, 바이트가 노드의 `submitTx`로 가기 직전에 나가요. 호출마다 한 번이고, call-guard는 처리기를 기다리지 않아요(처리기가 제출을 붙잡을 수 없어요). 이름과 자리는 midnight-js #1746의 `beforeSubmit` 갈고리와 같아요. `open()`이 `submitting`으로 적을 때도 나가요(그때는 "이제 앱이 보낸다"는 뜻).
 - **`chainTime`·`settlesAfter`(B3).** `CallNotStoredError`와 `reconcile()` 결과(`SettleResult`)에 붙어요. `chainTime`은 판정에 쓴 체인 답의 체인 시간(ISO), `settlesAfter`는 그 뒤로는 체인에 안 보이는 거래가 들어갈 수 없는 체인 시간(항목 TTL + `ttlMarginMs`, ISO)이에요. 둘을 서로 비교하세요. 기기 시계와 비교하지 않아요. 모르면(체인 답 없음, TTL 없음) 빠져요. "남은 시간 약 N분" 화면에 써요.
-- **`guard.open(spec)`(B7).** `callTx` 밖에서 보내는 호출(SDK `beforeSubmit` 갈고리, 다른 기기에서 가져온 항목)을 `callTx`가 자기 호출을 적듯 일지에 적어요. `spec = { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState, prevPrivateState? | prevHash?, phase?, id? }`. `txIds`는 완성된 거래의 식별자 전부(16진수, 앞의 `0x`는 뗌), `ttl`은 `Date`·밀리초·ISO, `phase`는 `'submitting'`(기본: 이제 보냄) 또는 `'submitted'`(이미 보낸 가져온 항목)예요. 바탕 상태를 안 주면 지금 저장값을 읽어 `prevHash`로 써요. 자리 규칙은 `callTx`와 같아요(앞 호출 정리, `PendingCallError`). 같은 `id`가 이미 자리에 있으면 아무것도 쓰지 않고 `opened: false`예요. 돌려주는 값은 `{ key, entry, opened }`. **`open()`이 던지면 그 거래를 보내지 마세요**(모든 오류가 `wasNotSent` 참). 적힌 항목은 `reconcile()`이 `callTx`의 것처럼 정리해요.
-- **원장 시대(`era`, B8).** 새 항목마다 guard의 SDK가 읽는 원장 시대를 적어요(기본 `'v9'`, `Sdk.era`). 이 칸이 없는 옛 항목은 `'v9'`로 읽어요. guard의 시대와 다른 제출된 항목은, 빈 답이나 `FailEntirely`가 TTL + 여유를 넘어도 `dropped`로 지우지 않고 `undecidable`로 남겨요(I37). 다른 시대의 코드가 읽은 "없음"은 "안 들어감"의 증거가 아니라서예요. 착지는 그대로 저장해요. 그런 항목은 체인이 착지를 보이지 않는 동안 `discard(key, { id, force: true, reason })`로 꺼내요. **SDK의 원장 시대를 올릴 때는 먼저 옛 SDK로 `reconcile()`해서 일지를 비우세요**("앱을 올릴 때"와 같은 순서).
+- **`guard.open(spec)`(B7).** `callTx` 밖에서 보내는 호출(SDK `beforeSubmit` 갈고리, 다른 기기에서 가져온 항목)을 `callTx`가 자기 호출을 적듯 일지에 적어요. `spec = { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState, prevPrivateState? | prevHash?, phase?, id?, era? }`. `txIds`는 완성된 거래의 식별자 전부(16진수, 앞의 `0x`는 뗌), `ttl`은 `Date`·**밀리초**·ISO, `phase`는 `'submitting'`(기본: 이제 보냄) 또는 `'submitted'`(이미 보낸 가져온 항목), `era`는 가져온 항목의 원장 시대(`EntryInfo.era`, 기본 이 guard의 것)예요. 규칙(G 고침, I42):
+  - **TTL은 밀리초 시각이에요.** 어떤 꼴이든 2001-09-09 전(epoch ms < 1e12)이면 거부해요(아무것도 안 적음). 초를 밀리초로 읽은 값(1970년)으로 보고, 곱해서 짐작하지 않아요. 초가 있으면 `new Date(seconds * 1000)`으로 넘겨요.
+  - **`phase: 'submitted'`는 `prevHash`나 `prevPrivateState`가 꼭 있어야 해요.** 없으면 거부해요(지금 저장값을 바탕으로 쓰면 더 새 저장값을 옛 후보로 덮을 수 있어서, I2). `'submitting'`에서 바탕을 안 주면 지금 저장값을 읽어 `prevHash`로 써요(SDK와 같음).
+  - **같은 `id`는 같은 내용일 때만 "같은 호출"이에요.** 자리의 항목이 같은 `id`이고 단계·모든 거래 번호·TTL·후보 해시·era·망·(주었으면) 바탕 해시까지 같으면 아무것도 쓰지 않고 `opened: false`예요. 하나라도 다르면 다른 호출로 보고 `callTx`와 같은 자리 규칙(앞 호출 정리, 아직 열려 있으면 `PendingCallError`)으로 가요.
+  - 돌려주는 값은 `{ key, entry, opened }`. **`open()`이 던지면 그 거래를 보내지 마세요**(`InvariantError` 말고는 모든 오류가 `wasNotSent` 참). 적힌 항목은 `reconcile()`이 `callTx`의 것처럼 정리해요.
+- **원장 시대(`era`, B8).** 새 항목마다 guard의 SDK가 읽는 원장 시대를 적어요(기본 `'v9'`, `Sdk.era`). 이 칸이 없는 옛 항목은 `'v9'`로 읽어요. guard의 시대와 다른 제출된 항목은, 빈 답이나 `FailEntirely`가 TTL + 여유를 넘어도 `dropped`로 지우지 않고 `undecidable`로 남겨요(I37). 다른 시대의 코드가 읽은 "없음"은 "안 들어감"의 증거가 아니라서예요. 착지는 그대로 저장해요. 그런 항목은 체인이 착지를 보이지 않는 동안 `discard(key, { id, force: true, reason })`로 꺼내요. **SDK의 원장 시대를 올릴 때는 먼저 옛 SDK로 `reconcile()`해서 일지를 비우세요**("앱을 올릴 때"와 같은 순서). G 고침부터 그 `force`는 체인 시간이 TTL + 여유를 넘은 뒤에만 돼요(I38). 그 전에는 아직 착지할 수 있어서 거부하고, 착지하면 `reconcile()`이 저장해요. guard의 원장 시대는 guard를 만들 때 `sdk.era`(없으면 `'v9'`)로 한 번 정해요. 만든 뒤 바꾸면 보이지 않으니 새 guard를 만들어요(I46).
 - **`@proof-kit/call-guard/seal`(B9).** 일지의 봉투와 코덱을 그대로 내보내요: `seal`, `unseal`, `deriveKey`, `newSalt`, `PBKDF2_ITERATIONS`, `encode`, `decode`. 일지 저장소가 쓰는 함수와 같아서, 여기서 봉한 상자는 같은 키로 파일·IndexedDB 일지가 열어요. 다른 꾸러미가 같은 바이트를 써야 할 때(백업 상자 등) 써요. 형식은 [docs/JOURNAL-FORMAT.md](docs/JOURNAL-FORMAT.md) 5절이에요.
 - 새로 내보내는 형: `ReconcileOptions`, `WatchOptions`, `Watch`, `OpenSpec`, `OpenRecord`, 값 `LEDGER_ERA`·`UNMARKED_ERA`·`eraOf`(두 진입점 모두).
+
+### Fable 검토 G 고침: `open()` 규칙, `force`의 때, `reason` 칸
+
+[docs/FABLE-REVIEW-G.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/FABLE-REVIEW-G.md)의 필수 4건과 코드 쪽 권장을 고쳤어요(`39b1e63`·`ada94e7`, 판 번호는 아직 0.1.1-rc1). 바뀐 동작은 위 각 항목에도 적었어요. 조건은 [docs/INVARIANTS.md](docs/INVARIANTS.md) I38–I46이에요. 시험은 가짜 SDK의 `npm test`(ok 325줄, not ok 0줄, `e1bf292`)뿐이고, model 30000개와 변이 전체 다시 돌리기는 아직이에요.
+
+- **`open()`(I42):** TTL은 밀리초 시각, 2001-09-09 전이면 거부. `phase: 'submitted'`는 `prevHash`·`prevPrivateState` 중 하나가 필수. 같은 `id`는 같은 내용일 때만 `opened: false`, 아니면 다른 호출. `era`로 가져온 항목의 원장 시대를 그대로 적어요.
+- **다른 원장 시대 항목의 `force` discard(I38):** 체인 시간이 TTL + 여유를 넘고 착지가 안 보일 때만. 그 항목이 자리를 막으면 `PendingCallError`가 `resolve()`가 아니라 `discard(key, { id, force: true, reason })`를 안내해요.
+- **`reconcile({ deadlineMs, signal })`(I40):** 안 본 항목은 `journal: 'unknown'`, `reason: 'not-looked-at'`. 기한 뒤 백그라운드 정리에서 난 `InvariantError`는 `warning` 사건(`code: 'invariant'`)과 `watch`의 `onError`로 나가요. 앞에서 난 `InvariantError`는 모든 항목을 본 뒤 던지고 `err.results`에 그 회차 결과를 실어요.
+- **`callTx`:** 저장이 끝난 뒤에는 던지지 않아요(후보가 `undefined`여도, I44). SDK가 한 호출 안에서 `submitTx`를 두 번 부르면 둘째는 거부해요(노드에 한 번, `beforeSubmit` 한 번, I45). 이 실행 자신이 남긴 제출 전 항목은 `maxBuildMs`를 기다리지 않고 바로 지워요(`reason: 'never-sent'`).
+- **`wrap()`(I43):** 다른 원장 시대의 핸들은 거부, `circuitIds`를 주면 그 밖의 회로는 `NotSentError`.
+- **`discard(key, { id, storedHash? })`:** `storedHash`는 선택. 주면 지금 저장값과 비교해요(I32).
+
+**`reason` 칸(`SettleReason`).** `SettleResult`, `CallNotStoredError`, `settled` 사건에 붙어요. 같은 이름의 결과를 화면이 `detail`을 읽지 않고 가를 수 있게 한 기계용 값이에요. `detail`은 사람용 글이라 문구가 바뀔 수 있어요. 결과의 뜻이 하나뿐인 곳(`stored`·`conflict`·`busy`·`foreign`·`unreadable`, 체인·저장소가 답하지 않은 `offline`)에는 없어요.
+
+| `reason` | 결과 | 뜻 |
+|---|---|---|
+| `fail-entirely-until-ttl` | `pending` | 체인이 `FailEntirely`로 적었지만, 같은 바이트가 TTL + 여유(`settlesAfter`)까지 아직 착지할 수 있어요. 아직 최종 실패가 아니에요(새 요청 금지, `wasNotSent` 거짓) |
+| `not-on-chain` | `pending` | 거래 번호가 아직 체인에 없고, 체인 시간이 TTL + 여유 전이에요 |
+| `fail-entirely` | `dropped` | `FailEntirely`이고 TTL + 여유가 지났어요(또는 `fastDrop`). 끝, 바뀐 것 없음 |
+| `expired` | `dropped` | 번호가 체인에 없고 TTL + 여유가 지났어요. 이제 들어갈 수 없어요 |
+| `never-sent` | `dropped` | 제출 전 항목이고 그 호출이 끝났어요. 노드에 넘긴 것이 없어요 |
+| `fail-fallible` | `undecidable` | 일부만 성공(`FailFallible`). `resolve()`로 정해요 |
+| `cross-era` | `undecidable` | 버릴 자리지만 다른 원장 시대의 답이에요(I37). 확실하면 `force` discard(바로 이때 허용, I38) |
+| `no-tx-ids-or-ttl` | `undecidable` | 거래 번호나 읽히는 TTL 없이 제출된 손상된 항목(I21). `force` discard |
+| `not-looked-at` | `offline` | `reconcile({ deadlineMs, signal })`이 이 항목 전에 멈췄어요. 읽기·쓰기 없음(`journal: 'unknown'`). 다시 `reconcile()` |
+| `invariant` | `offline` | 실행 중 검사(`InvariantError`)가 이 항목의 정리를 멈췄어요. `warning` 사건(`code: 'invariant'`)으로도 나가요. 알려 주세요 |
 
 ### doctor
 
@@ -378,6 +408,34 @@ call-guard는 같은 인자의 두 번째 `callTx`를 **새 작업**으로 봐�
 
 **공식이 흡수하면 그걸 쓰세요.**
 
+## 다른 면들
+
+call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요. **셋 다 아직 npm 꾸러미에 들어 있지 않고**(`package.json`의 `files`는 `dist`와 문서뿐), 저장소에서 `node`로 직접 돌려요.
+
+### flow: 오류 분류와 안전한 다시 하기
+
+- call-guard 위에 얹는 작은 층(`flow/`)이에요. 오류·결과를 다시 해도 됨 / 기다림 / 사람이 정함 / 끝 넷으로 가르고, 다시 보내기는 언제나 `guard.callTx`로 가요. 자세한 표와 API는 [flow/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/flow/README.md)예요.
+- 다시 보내는 것은 call-guard가 "안 보냄"(`wasNotSent`)이라 하거나 체인으로 `dropped`를 증명했을 때뿐이에요. 의도에는 비공개 상태 대신 그 해시만 적어요(일지의 `prevHash`와 같은 종류).
+- 시험(가짜 체인, `test/logs/flow-F1F2.txt`): 끊는 지점 9개 × 10회에서 flow는 90/90 체인 반영 = 기기 반영, 이중 반영 0이에요. 같은 격자에서 단순 백오프 재시도는 6개 지점 60칸에서 이중 반영됐어요.
+- **정직한 상태:** 이중 반영을 막는 힘은 주로 `guard.callTx`의 자리 정리(B1)에서 와요. flow가 "안 보냄"을 거짓으로 믿게 해도(격자 확인 M1) guard를 거치는 한 0칸이었고, guard를 우회하면(M2) 20칸이 이중 반영됐어요. 실제 devnet·Lace로는 안 돌렸어요.
+
+### support: `doctor --bundle`
+
+- 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 `support/browser.ts`의 `browserBundle()`이에요. 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
+- 일지를 읽기 전용으로 열고 `EntryInfo`(새 비공개 상태 없음)만 담아요. 비밀번호는 길이 등급만 적어요.
+- 시험(`test/logs/support-unit.txt`): 24개 검사, 두 생산자 모두 스키마 통과, 표식 4개로 찾은 평문 0건.
+- **정직한 상태:** `npx call-guard doctor --bundle`로는 아직 연결되지 않았어요(bin 연결은 조정자 몫). Lace 시험 페이지의 내보내기를 새 꼴로 바꿨지만 실제 브라우저로는 안 돌렸어요.
+
+### audit: DApp 소스에서 확인할 곳 찾기
+
+- `node audit/cli.ts <폴더> [--json] [--include-tests] [--notes]`는 소스를 읽기만 하고, DAPP-SCAN(12개 저장소)에서 손으로 찾은 패턴을 파일:줄로 알려 줘요. 규칙과 거짓 양성·음성 예는 [audit/RULES.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/audit/RULES.md)예요.
+- 결과는 **확인할 곳**이지 취약점 판정이 아니에요. 줄 단위 정규식 점검이라 문맥을 몰라요. 네트워크 호출은 0건이에요.
+- **정직한 상태:** DAPP-SCAN 밖 앱 3개(midnight-examples)에서 정밀도는 13.6%(조정 전), 조정 뒤 31.3%(15/48)예요. 조정 뒤 숫자는 그 앱들을 보며 맞춘 것이라 낙관적이에요. 조정 중 안 본 투표 예제에서는 5곳을 알렸고 맞은 것은 0곳이었어요(`test/logs/audit-outside-midnight-examples.txt`). 이것도 아직 `npx call-guard audit`로 연결되지 않았어요.
+
+### vault, portable, lab
+
+준비 중이에요.
+
 ## 한계
 
 1. **사람이 실제로 겪은 기록은 0건이에요.** 모든 근거는 일부러 끊은 시험이에요. 호출당 실제 유실 빈도는 몰라요.
@@ -398,6 +456,7 @@ call-guard는 같은 인자의 두 번째 `callTx`를 **새 작업**으로 봐�
 16. **멈춘 프로세스의 지원 범위**(I34). 같은 파일 일지 폴더를 쓰는 다른 프로세스가 있을 때, `holdStaleMs`(기본 30분)보다 오래 멈췄다 깨어난 프로세스는 비공개 상태 저장과 일지 삭제 직전에 잠금을 다시 보고, 잃었으면 쓰지 않아요(0.1.1). 그 확인과 쓰기 사이의 밀리초 창에 멈췄다 깨어나는 경우는 지원 범위 밖이에요. 판정 뒤 저장 전에 멈추는 실제 두 프로세스 시험은 아직 안 했어요(MASTER-PLAN A15).
 17. **제출 직전 계정 확인 뒤의 창**(I28-1b). `scopeNow`를 주면 제출 직전에 지금 계정을 한 번 더 봐요. 그 확인과 지갑이 실제로 서명·제출하는 사이에 계정이 바뀌면, A의 호출이 B의 제출자로 나갈 수 있어요(A에 한 번 저장, B가 수수료를 냄). 이 창은 지갑 몫이고, Lace가 승인 창에서 어느 계정으로 서명하는지는 확인하지 않았어요.
 18. **형식 번호 없이 앱을 올리면 남는 틈**(I36). 형식 번호가 없고, `reconcile()` 전에 이전했고, 이전 뒤 바이트가 같은 값이면 옛 단위의 후보가 저장돼요("앱을 올릴 때").
+19. **Node `worker_threads`는 지원 범위 밖이에요.** 한 프로세스의 두 워커가 같은 파일 일지를 쓰면 서로를 "같은 pid, 다른 실행 = 죽은 주인"으로 봐서 살아 있는 워커의 잠금을 깰 수 있어요. I34가 제출·저장 직전에 막지만 시험하지 않았어요. 워커마다 다른 비공개 상태를 쓰거나, guard는 한 스레드에서만 쓰세요.
 
 불변 조건 문서(docs/INVARIANTS.md)에 적힌 남은 틈, 전부:
 
@@ -436,8 +495,8 @@ call-guard는 같은 인자의 두 번째 `callTx`를 **새 작업**으로 봐�
 
 | 시험 | 환경 | 결과 | 기록 |
 |---|---|---|---|
-| `npm test` | 가짜 SDK·체인, 판정·예외 경로·일지·불변 조건(속성·모델) | **B 묶음(`0fdcda5`): ok 247줄, not ok 0줄**(B1–B9 단위, I37 속성, 모델의 B 단계 포함; 로그 파일은 저장소에 아직 없음). **0.1.1-rc1(`bd2afb7`): ok 216줄, not ok 0줄**(I28–I36 시험, 저장소 계약 72경우, P-intent 포함; 커밋 `f34127f` 기록으로 `FC_RUNS=30000`에서 위반 0. 이 판의 로그 파일은 저장소에 아직 없어요). 앞선 판: ok 139줄, not ok 0줄(0.1.0-rc5; 값 범위 I26·rc1 항목 `resolve`·`hold` 확인·계정 범위 I27·올림 검사 닫힌 실패 시험 포함). 모델 단독 30000개(`FC_RUNS=30000 FC_ONLY=model`, 옛 항목 + `scope` guard 고정 시나리오 2개 포함) 통과 | `test/logs/npm-test-F5.txt`(앞선 판 `test/logs/npm-test-F4b.txt`, ok 135) |
-| 망가뜨리기 (`npm run test:mutants`) | 불변 조건 문서가 적은 망가뜨리기 12가지를 코드 사본에 하나씩 넣고 시험을 돌림 | B 묶음: CI가 이름 붙은 12/12, 덤 56/56을 요구하고 병합 커밋 `0fdcda5` 메시지가 56/56을 적어요(X36–X48 포함; 로그는 저장소에 없음). **0.1.1-rc1(`--ref HEAD`, `bd2afb7`): 이름 붙은 12/12, 덤 43/43을 시험이 잡음**(X22–X35, X30a–X30i 포함; 로그는 저장소에 아직 없음). 앞선 판: 12/12를 시험이 잡음 (덤 21/21, 값 범위 검사를 뺀 X14·X15, rc3 고침을 되돌린 X16·X17, 계정 범위 검사를 뺀 X18, rc5 고침을 되돌린 X19·X20·X21 포함) | `test/logs/mutants-F5.txt` |
+| `npm test` | 가짜 SDK·체인, 판정·예외 경로·일지·불변 조건(속성·모델) | **G 고침 + 다섯째 물결 1부(`e1bf292`): ok 325줄, not ok 0줄**(필수 1–4 재현 시험, `reason` 속성, I38–I46 모델 검사, support·audit·ui·flow 시험 포함; 문서 갈래가 다시 돌림, 로그 파일은 저장소에 없음; `FC_RUNS=30000`은 아직 안 돌림). **B 묶음(`0fdcda5`): ok 247줄, not ok 0줄**(B1–B9 단위, I37 속성, 모델의 B 단계 포함; 로그 파일은 저장소에 아직 없음). **0.1.1-rc1(`bd2afb7`): ok 216줄, not ok 0줄**(I28–I36 시험, 저장소 계약 72경우, P-intent 포함; 커밋 `f34127f` 기록으로 `FC_RUNS=30000`에서 위반 0. 이 판의 로그 파일은 저장소에 아직 없어요). 앞선 판: ok 139줄, not ok 0줄(0.1.0-rc5; 값 범위 I26·rc1 항목 `resolve`·`hold` 확인·계정 범위 I27·올림 검사 닫힌 실패 시험 포함). 모델 단독 30000개(`FC_RUNS=30000 FC_ONLY=model`, 옛 항목 + `scope` guard 고정 시나리오 2개 포함) 통과 | `test/logs/npm-test-F5.txt`(앞선 판 `test/logs/npm-test-F4b.txt`, ok 135) |
+| 망가뜨리기 (`npm run test:mutants`) | 불변 조건 문서가 적은 망가뜨리기 12가지를 코드 사본에 하나씩 넣고 시험을 돌림 | G 고침: 덤 X49–X65 17개를 더해 덤이 73개예요. **변이 전체는 아직 다시 안 돌렸어요**(조정자 몫. CI는 아직 `56/56` 줄을 찾아요). B 묶음: CI가 이름 붙은 12/12, 덤 56/56을 요구하고 병합 커밋 `0fdcda5` 메시지가 56/56을 적어요(X36–X48 포함; 로그는 저장소에 없음). **0.1.1-rc1(`--ref HEAD`, `bd2afb7`): 이름 붙은 12/12, 덤 43/43을 시험이 잡음**(X22–X35, X30a–X30i 포함; 로그는 저장소에 아직 없음). 앞선 판: 12/12를 시험이 잡음 (덤 21/21, 값 범위 검사를 뺀 X14·X15, rc3 고침을 되돌린 X16·X17, 계정 범위 검사를 뺀 X18, rc5 고침을 되돌린 X19·X20·X21 포함) | `test/logs/mutants-F5.txt` |
 | 두 OS 프로세스, 같은 파일 일지 | 실제 프로세스 2개, 같은 일지 폴더·저장소, 가짜 체인. (1) 동시 `callTx` (2) 동시 `reconcile` (3) 한쪽 `callTx` 중 다른 쪽 `reconcile` | 3경우 × 씨앗 7개 모두 50/50: 착지한 상태 덮어쓰기 0, 남의 새 일지 지움 0, 착지한 거래 버림 0 | `test/logs/twoproc-fixed.txt`, `test/logs/twoproc-fixed2.txt`, `test/logs/twoproc-F.txt`, `test/logs/twoproc-F2.txt`(0.1.0-rc2), `test/logs/twoproc-F3.txt`(0.1.0-rc3), `test/logs/twoproc-F4.txt`(0.1.0-rc4), `test/logs/twoproc-F5.txt`(0.1.0-rc5) |
 | 실제 Chromium 종료 4종 + 두 탭 (`npm run test:browser`) | Chromium 1243, 가짜 체인 | 8/8: 정상 닫기·새로고침·렌더러 크래시·브라우저 강제 종료 모두 `stored`, 두 탭 동시 호출은 하나만 통과, 다른 탭 호출 중 `reconcile`은 `busy`, 한 프로필의 두 계정(`scope`)은 서로 `foreign`(7), 제출 뒤 새로고침과 `reconcile` 도중 새로고침 3번도 `stored`(8) | `test/logs/browser-B3-F5.txt` |
 | 브라우저 일지 평문 (`npm run test:browser-plaintext`) | Chromium 1243, 표식 문자열을 담은 비공개 상태로 제출 단계까지 | IndexedDB·프로필 파일 전체에서 표식 0건(살아 있을 때, 강제 종료 뒤, 다시 연 뒤). 암호화를 끈 대조 실행은 찾힘 | `test/logs/browser-plaintext-F5.txt` |
@@ -491,6 +550,7 @@ call-guard를 보지 않은 개발자 역할 둘(Sonnet, 서로 독립)이 짠 �
 
 ## 변경 기록
 
+- **Fable 검토 G 고침 (2026-12-20, `39b1e63`·`ada94e7`, 판 번호는 아직 0.1.1-rc1):** 필수 4건: `open({ id })`은 같은 내용일 때만 같은 호출, `open({ phase: 'submitted' })`은 바탕이 필수, 다른 원장 시대 항목의 `force`는 TTL + 여유 뒤에만(I38), 기한에 걸려 안 본 항목은 `journal: 'unknown'`(I40). 권장: `open()`의 TTL < 1e12 거부, `OpenSpec.era`, `stored` 뒤 던지지 않음(I44), `wrap()`이 다른 era 핸들 거부·`circuitIds`(I43), guard의 era는 만들 때 한 번(I46), 백그라운드 `InvariantError`는 `warning`(`invariant`) + `watch` `onError`, 앞의 것은 `err.results`, `PendingCallError` 안내가 `force` discard를 가리킴, `DiscardOptions.storedHash`(선택), 한 호출의 둘째 `submitTx` 거부(I45), 이 실행 자신의 제출 전 잔여물은 바로 지움(I20). 새로 `reason`(`SettleReason`) 칸과 형. 변이 X49–X65. 위 "G 고침" 절.
 - **B 묶음 (2026-12-20, `3d364e0`·`7254dbe`, 판 번호는 아직 0.1.1-rc1):** 기존 API는 그대로이고 더하기만 했어요. `callTx`·`open()`이 자리에 남은 앞 호출을 `reconcile()`처럼 먼저 정리해요(`PendingCallError.settled`). `reconcile({ deadlineMs, signal })`, `guard.watch()`, `guard.wrap(deployed, { privateStateId })`(성공 값에 `result`·`private`·`public`), `beforeSubmit` 사건, `CallNotStoredError`·`reconcile()` 결과의 `chainTime`·`settlesAfter`, `guard.open(spec)`, 일지 항목의 `era`(I37: 다른 원장 시대의 답으로는 버리지 않음; I13: 시대는 바뀌지 않음), `@proof-kit/call-guard/seal` 하위 경로. 죽은 주인의 예약을 넘겨받을 때 `settled` 사건이 나가요. 변이 X36–X48. 위 "0.1.1 B 묶음" 절.
 - **0.1.1-rc1 (2026-12-20, Astra `4fbb9c4`·`8229cb2`·`81654d1` 검토 반영, 판단은 `docs/CODEX-ASTRA-TRIAGE-2.md`):** **API가 바뀌었어요.** `resolve(key, action, seen)`의 `seen = { id, storedHash }`가 필수예요(세 행동 모두, `drop`도). 잠금 안에서 다시 판정해서, 지금은 `reconcile()`이 정할 호출이면 `StaleDecisionError`예요(I32). 읽히는 항목의 `discard`는 `{ id }`가 필수예요. 새로: `wasNotSent(e)`·`NotSentError`(노드에 가기 전 오류만 표식, I35), `scopeNow` 옵션(I28, 제출 직전 확인 I28-1b 포함), 성공 값과 결과의 `journal` 칸(`removed`·`kept`·`unknown`, I31)과 `cleanup`(I30), `CallNotStoredError.storedHash`, `warning` 사건. 바뀐 동작: `scope` 없이 적힌 항목은 `scope` 있는 guard에게 `foreign`(I29). 저장 뒤 일지 삭제만 실패해도 `stored`(예전에는 `offline`, I31). 잠금을 잃은 프로세스는 더 쓰지 않음(I34). 잠금 안 재조회 실패는 "없음"이 아니라 `offline`(I33 가). 일지 저장소는 항목 id를 확인하지 못하면 바꾸지 않음(I33 나). 문서: 새 절 "같은 요청을 두 번 보내면", "앱을 올릴 때"(I36), "계정 이전 절차", 한계 16–18.
 - **0.1.0 (2026-12-20):** 이름만 고정. 코드는 0.1.0-rc5와 같아요(`src/` 차이 0줄). 문서: 한계 15(인덱서 `detail` 상한 없음, F5 권장 2·3), Preview rc4 기록의 시험 장치 출처(`docs/CRITERIA-EVIDENCE.md` C-V3).
