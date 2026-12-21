@@ -177,7 +177,7 @@ async function otherScene(c: Cell, s: Scene, variant?: string): Promise<Facts> {
       const d2 = await host.open({ storage: st });
       const outcomes = await settle(c, d2);
       let verdicts: string[] = [];
-      if (file !== undefined && d2.has.importBackup) { verdicts = (await d2.importBackup!(file)).verdicts; outcomes.push(...await settle(c, d2)); }
+      if (file !== undefined && d2.has.importBackup) { const ir = await d2.importBackup!(file); verdicts = ir.verdicts; outcomes.push(...(ir.outcomes ?? []), ...await settle(c, d2)); }
       const next = await nextOk(c, d2); await noteProbe(c, d2); const D = await readD(c, d2); await d2.close();
       const iC = outcomes.indexOf('conflict');
       return { reached, C: landed(), D, next, verdictOk: iC >= 0 && !outcomes.slice(0, iC).includes('stored'), verdictWhy: `expected conflict (not stored over the empty store), got [${outcomes}]`, outcomes, verdicts };
@@ -210,10 +210,10 @@ async function otherScene(c: Cell, s: Scene, variant?: string): Promise<Facts> {
       const dA = await host.open({ storage: st }); let file: string | undefined;
       if (dA.has.exportBackup) file = await dA.exportBackup!(); await dA.close();
       const sB = host.newStorage(`${s.name}-B`); const dB = await host.open({ storage: sB });
-      let verdicts: string[] = [];
-      if (file !== undefined && dB.has.importBackup) verdicts = (await dB.importBackup!(file)).verdicts;
+      let verdicts: string[] = []; let during: string[] = [];
+      if (file !== undefined && dB.has.importBackup) { const ir = await dB.importBackup!(file); verdicts = ir.verdicts; during = ir.outcomes ?? []; }
       else c.notes.push('no export/import: B starts empty');
-      const outcomes = await settle(c, dB);
+      const outcomes = [...during, ...await settle(c, dB)];
       const next = await nextOk(c, dB); await noteProbe(c, dB); const D = await readD(c, dB); await dB.close();
       return { reached, C: landed(), D, next, verdictOk: has(verdicts, 'carried') && has(outcomes, 'stored'), verdictWhy: `expected carried then stored, got verdicts [${verdicts}] outcomes [${outcomes}]`, outcomes, verdicts };
     }
@@ -289,7 +289,7 @@ export interface CellSpec { scene: Scene | 'baseline'; method?: Method; variant?
 export async function runCell(o: { lab: LabRun; host: Host; subject: LabSubject; table: Map<string, number>; spec: CellSpec }): Promise<CellRecord> {
   const { lab, host, subject, spec } = o;
   lab.chain = new FakeChain();
-  lab.contract = { ...lab.contract, address: `02${hex(32)}` };
+  lab.contract = { ...lab.contract, address: hex(32) }; // E7: a midnight-js 6 contract address (32 bytes, the official Level store checks it)
   const c: Cell = { lab, host, subject, table: o.table, I: 0, okCalls: 0, submits: 0, notes: [] };
   const sc = spec.scene === 'baseline' ? undefined : spec.scene;
   const name = sc?.name ?? 'baseline';

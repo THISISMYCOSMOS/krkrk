@@ -18,7 +18,7 @@ export interface Dev {
   recover(): Promise<{ outcomes: string[] }>;
   stateHash(): Promise<string | null>;
   exportBackup?(): Promise<string>;
-  importBackup?(file: string): Promise<{ verdicts: string[] }>;
+  importBackup?(file: string): Promise<{ verdicts: string[]; outcomes?: string[] }>;
   close(): Promise<void>;
   /** Gone without close() (scene 13): in-process the device is abandoned, a child is SIGKILLed, a tab closed. */
   kill(): Promise<void>;

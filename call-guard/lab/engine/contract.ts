@@ -12,6 +12,11 @@
 //  E5 ctx.instrumentStore(p)  wraps a subject's own private-state provider with the lab's injection points 6 and 7
 //                      (a subject that stores elsewhere without it leaves those points unreached: unverified, R-6).
 //  E6 ctx.timing       waitMs / pollMs / ttlMarginMs the lab judges with (a subject may use them for its own waits).
+//  E7 ctx.contract.address is 32 bytes of hex (no '02' prefix): midnight-js 6.0.0's assertIsContractAddress, which the
+//                      official Level store runs in forContract(), refuses anything else (lab/subjects official-best, vault).
+//  E8 importBackup() may also return `outcomes`: a subject whose import settles a carried call itself (portable: guard.open
+//                      -> importRecord -> guard.reconcile(), CONTRACTS 3.7) reports that outcome; scenes 11 and 14 count it
+//                      in order (after the verdicts, before the next recover()).
 import type { ChainReader } from '../../src/index.ts';
 
 export type CellResult = 'ok' | 'lost' | 'double' | 'stuck' | 'wrong-verdict' | 'not-run' | 'unverified' | 'incomplete';
@@ -82,7 +87,8 @@ export interface SubjectDevice {
   recover(): Promise<{ outcomes: string[] }>;
   stateHash(addr: string, id: string): Promise<string | null>;
   exportBackup?(): Promise<string>;
-  importBackup?(file: string): Promise<{ verdicts: string[] }>;
+  /** E8: `outcomes` = guard outcomes of carried calls the import itself settled (portable 3.7 reconciles inside the import). */
+  importBackup?(file: string): Promise<{ verdicts: string[]; outcomes?: string[] }>;
   close(): Promise<void>;
 }
 
