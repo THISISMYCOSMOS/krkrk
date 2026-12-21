@@ -1,6 +1,6 @@
-# 확장 묶음 계약 (CONTRACTS, MASTER-PLAN C2) — 3판
+# 확장 묶음 계약 (CONTRACTS, MASTER-PLAN C2) — 3판 + 3.1 메모
 
-1판 `846b9a5`, 2판 P1b, 3판 P1c(`FABLE-REVIEW-CONTRACTS.md` 반영). 근거: PROBE-W0·Q1, FABLE-MIDNIGHT-QUEUE M1–M7·Q4·Q7, FABLE-81654d1, 설치본 midnight-js 6.0.0·`dapp-connector-api` 4.1.0. lab은 `LAB-CONTRACT.md`, 바뀐 것은 `CONTRACTS-CHANGES.md`. 코드와 다르면 고치지 말고 조정자에게 보고해요.
+1판 `846b9a5`, 2판 P1b, 3판 P1c(`FABLE-REVIEW-CONTRACTS.md` 반영). 3.1 메모(9절)는 다섯째 물결 구현(vault `df353a1`, portable `2eee838…b19bf3d`)이 정한 것을 적어요. 본문 표와 다르면 9절이 구현과 맞아요. 근거: PROBE-W0·Q1, FABLE-MIDNIGHT-QUEUE M1–M7·Q4·Q7, FABLE-81654d1, 설치본 midnight-js 6.0.0·`dapp-connector-api` 4.1.0. lab은 `LAB-CONTRACT.md`, 바뀐 것은 `CONTRACTS-CHANGES.md`. 코드와 다르면 고치지 말고 조정자에게 보고해요.
 
 ## 0. 공통 규칙
 
@@ -155,7 +155,7 @@ interface BackupPayload {
 |---|---|---|---|
 | 1 | `unreadable` | 2.1.2·2.2.2 위반(파일 전체) | 아무것도 안 바꿈 |
 | 2 | `foreign` | genesis 다름, `networkId ≠ ctx.networkId`, 또는 `source.scope ≠ vault.scope`(파일 전체) | 거부, 바뀐 것 0. 망 차이면 "다른(재시작 전) 망의 백업" |
-| 3 | `busy` | 기기 일지에 그 키의 항목(읽을 수 없는 것 포함, 단 `id`가 실린 항목과 같으면 아님: 3.7), vault `foreign-network`, 실린 항목의 `eraOf` ≠ guard 시대(I37), 또는 `points`에 없는 키의 실린 항목 | 거부. 먼저 `reconcile()`(또는 `archive()`) |
+| 3 | `busy` | 기기 일지에 그 키의 항목(읽을 수 없는 것 포함, 단 같은 id이고 같은 호출이면 아님(I42 ①): 3.7), vault `foreign-network`, 실린 항목의 `eraOf` ≠ guard 시대(I37), 또는 `points`에 없는 키의 실린 항목 | 거부. 먼저 `reconcile()`(또는 `archive()`) |
 | 4 | `same` | R = same | 상태는 안 씀 |
 | 5 | `fresh` | R = fresh | `importRecord(…, null, 'copy')` |
 | 6 | `newer` | R = newer | `importRecord(…, expect, 'copy')`. 단 `B.tombstone`이고 기기 상태가 있으면 `choices[key] = { allowDelete: true, seen }` 없이는 안 씀(`detail`에 표시) |
@@ -302,3 +302,19 @@ interface BackupPayload {
 | V-I16 | 비밀 안 나감 | 상태 평문·서명 키·비밀번호·유도 키가 사건·오류·로그·보고서·`doctor` 묶음·잠금 이름·겉 봉투에 0건. 임시 저장소는 메모리, 끝나면 캐시 비움 |
 | V-I17 | 잠금 순서 | guard 키 → `…:all` → `…:<키>` → `…:index`, 역순 0. vault 잠금을 쥔 채 guard 호출 0 |
 | V-I18 | 저장 금지 값 | 저장물에 인덱서 id·커서·`startIndex` 0(0.9), 판정에 기기 시계 0(0.8) |
+
+## 9. 3.1 메모 (구현이 정한 것, 다섯째 물결)
+
+본문을 다시 쓰지 않고 구현과 다른 곳만 적어요. 근거는 각 갈래의 보고와 코드예요.
+
+### 9.1 vault (C5, `df353a1`)
+
+9.1.1 **`archive(opts)`.** 1.3의 `archive(): Promise<string>` 대신 `archive({ password, includeSigningKeys?, journal? })`예요. `password`는 백업 비밀번호(1.5.2, 저장소 비밀번호와 따로, 매번 받음). `journal`은 앱이 `archive()` **전에** 읽은 대기 일지 항목이고(2.3.2 일지 먼저), 보관되는 키의 `submitting`·`submitted` 항목만 실려요(`vault/vault.ts` `ArchiveOptions`).
+9.1.2 **`archive()`는 `'opaque'` 키를 건너뛰어요.** 범위 밖(I26 밖) 값을 가진 키는 싣지 않고 `warning` 사건(`code: 'archive-skipped'`, 건너뛴 개수)을 내요. 0.4(백업·판정은 I26 안)와 같은 규칙이에요.
+9.1.3 **1.3.3에 없는 선택 셋.** `locks?`(Web Locks 대신 쓸 잠금. Node에는 `navigator.locks`가 없어 `memoryLocks()`, 한 프로세스만), `passwordSource?`(`environment()`가 보여 줄 비밀번호 출처, `deviceSecret()`은 알아서 알아봄), `onEvent?`(사건 받기, 처리기가 던져도 쓰기는 안 깨짐).
+9.1.4 **제네시스는 열 때, `network()`, 그리고 `unchecked`일 때 다음 쓰기 전에만 다시 읽어요.** 열린 vault가 쓰기마다 읽지 않아요. 망이 바뀐 것은 `network()`나 다음 열기에서 보여요(vault/README 한계 6).
+
+### 9.2 portable (C6, `2eee838…b19bf3d`)
+
+9.2.1 **서명 키 지움 표시 점을 받아들여요.** 지운 서명 키는 산 키 옆에 지움 표시 점(`stateHash: 'absent'`)으로 실리고(`vault.archive()`가 쓰는 꼴), 가져오기는 이 점을 3.3 표(3.3.3)로 판정해요. 지우는 쪽은 `allowDelete` + `seen`이 있어야 해요(`test/logs/portable-P1-verdicts.txt` 마지막 줄).
+9.2.2 **서명 키 멤버가 없는 vault면 가져오기가 쓰기 전에 던져요.** 백업에 서명 키가 실렸는데 vault가 `signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`(1.3 밖)를 주지 않으면 아무것도 쓰기 전에 오류예요. 지금 vault(`df353a1`)는 이 셋이 없어서, 서명 키가 든 백업은 파일로는 열리지만(2.2.2) 가져오기는 쓰기 전에 멈춰요(`test/logs/portable-realvault.txt` 6·7번). 멤버를 더하는 일은 VAULT3예요.

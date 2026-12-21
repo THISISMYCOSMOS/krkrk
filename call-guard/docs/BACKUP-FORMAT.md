@@ -1,6 +1,6 @@
 # 백업 파일 형식 (`.cgbackup`, v2)
 
-P5의 "형식 문서 한 장" 초안이에요. 자리는 `docs/BACKUP-FORMAT.md`(조정자가 옮김). 규칙의 원본은 `docs/product/CONTRACTS.md` 2·3절이고, 다르면 CONTRACTS가 맞아요. 코드는 `portable/format.ts`(모양)·`portable/inner.ts`(봉인·안쪽 검사)예요.
+P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이리 옮김). 규칙의 원본은 `docs/product/CONTRACTS.md` 2·3절이고, 다르면 CONTRACTS가 맞아요. 코드는 `portable/format.ts`(모양)·`portable/inner.ts`(봉인·안쪽 검사)예요.
 
 ## 1. 한 줄 요약
 

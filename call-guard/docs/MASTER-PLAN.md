@@ -4,6 +4,7 @@
 둘째 판 2026-12-21: 첫 물결 결과, `FABLE-81654d1`(Astra 81654d1 판단, MASTER-PLAN `b4bc291` 기준), `FABLE-MIDNIGHT-QUEUE`(FINAL-PLAN 수정 M1–M7, 대기 줄 Q1–Q12), 탐침 PROBE-W0 결과를 넣음. 기준 커밋 `8f86f24`.
 상태 갱신 2026-12-20(D4 갈래, 셋째 물결을 합친 `0fdcda5` 기준): 2절 상태 칸, 3절 D-10–D-12, 4절 넷째 물결. 구조는 그대로예요.
 상태 갱신 2026-12-21(D5 갈래, 다섯째 물결 1부를 합친 `e1bf292` 기준): 2절 상태 칸(E2·C2·C5–C10·C12·C17), 3절 D-13, 4절 다섯째 물결. 구조는 그대로예요.
+상태 갱신 2026-12-21(D6 갈래, 다섯째 물결을 합친 `dfe54ef` 기준): 2절 상태 칸(C5·C6·C17·C23·E2 끝남, A15·A16·C11·C13·C26 진행), 3절 D-14, 4절 여섯째 물결, 6절 완료 기준 재설정 줄. 구조는 그대로예요.
 이 문서가 call-guard 남은 일의 **유일한 목록**이에요. 다른 문서(CRITERIA-V2-REVIEW, FABLE-4fbb9c4, FABLE-8229cb2, FABLE-81654d1, FABLE-MIDNIGHT-QUEUE, FAQ, FINAL-PLAN, WORK-TRACKS)는 근거이고, 번호와 순서는 여기 것을 따라요. 옛 번호는 7절 대응표에만 남겨요.
 
 ## 0. 규칙
@@ -59,8 +60,8 @@ C 확장 묶음 (src 안 건드림, 지금부터 병렬) ───────�
 | A12 | README·README.en·ADOPT의 API 줄(`seen`, `journal:'kept'`, `wasNotSent`, `scopeNow`, 계정 이전 절차, "두 번 보내면 두 번 쌓임", 앱 올릴 때). **조임:** "계정 이전 절차"에 네 문장(옛 위치의 저장소로 `scope` 없는 guard를 만듦 / 구판·신판 동시 실행 안 함 / 새 위치로 옮겼으면 읽기 검증 뒤 전환 / 확인 불가·읽기 실패면 원본을 두고 중단), 강제 삭제는 번호 절차 밖 "마지막 수단" 문단. "앱을 올릴 때"에 I36 ①③. 연결 예제를 계정 하나로 scope·지갑·제출자·저장소를 함께 만드는 함수 하나로 | D | A9 | R D | W4 추가 목록 + 81654d1 4절 A12 줄 반영, 예제가 실제 API로 돌아감(pack smoke) | 끝남(b7c22ae, c4ba687, c3586d3) |
 | A13 | Chromium 9–13(옛 W2): 계정 고정 `make(scope)`, `follow.ts` 음성 대조, 13번 오래된 결정. **조임:** 시험 페이지가 제출자 계정을 기록하고 단정에 씀(`page.ts:38` `account()`의 0 써넣기를 분리), 초기화 쓰기와 복구 쓰기를 따로 셈, **14번** 증명 중 전환(I28-1b), 연결 예제 묶음 사용 | BR: `test/browser/**` | A2, A6(조임 포함) | R BR(Opus) | 14/14, 단정은 계정별 값·제출자 계정·일지 수 | 끝남(7cedc22; Chromium 14/14, `test/logs/browser-A13.txt`) |
 | A14 | devnet 투표 E2E 보강(옛 W3): `fetch-voting.sh mkdir -p`, 꾸러미 import 모드, `scope`, 두 번째 reconcile 빈 결과, 로그 머리에 커밋·sha256. **조임:** 저장소·일지 이름에 계정을 넣음(`page.ts:46,54`의 `device`만으로 안 고름), 연결 예제 묶음 사용 | BR2: `test/browser-devnet/**`, `test/fetch-voting.sh`, `test/pack/build.mjs` | 장치는 지금, 실행은 D0 | R BR2(Opus) | 장치 커밋, 0.1.0 tgz로 A–E 사전 실행 1회 | 장치 끝남(bcec2a7; 사전 실행 20/20). D0 실행은 아직 |
-| A15 | 멈춘 프로세스 실제 시험(I34, 새 불변 조건 없음): A가 판정 뒤 `ps.set` 앞에서 SIGSTOP, `holdStaleMs`(시험용 짧은 값) 지남, B가 같은 키를 정리하고 새 호출까지 저장, A를 SIGCONT | J: `test/twoproc/repro-resume.ts` | A7, A10 | R J · C Fable | A의 추가 쓰기 0·삭제 0, B의 값과 새 항목 유지, B의 `.hold` 내용 그대로. 멈춘 지점이 `held()` 재확인 **뒤**(저장소 쓰기 안)인 변형은 통과로 세지 않고 "지원 범위 밖 잔여 창"으로 그대로 적음 | 대기 |
-| A16 | 올림 시험표(I36): 옛 판이 남긴 항목 둘(미저장 / 저장 후 미삭제) × 새 판 셋(호환 / 형식 바뀜·정리 먼저 / 형식 바뀜·이전 먼저) | J: `test/upgrade.unit.ts`(`src/` 변경 0, 공개 진입점만) | A9 | R J · C Fable | 호환: 추가 저장 1·0회, 후속 호출 성공. 정리 먼저: 추가 저장 1·0회 뒤 이전 1회, 후속 호출 성공, 값이 새 단위. 이전 먼저(형식 번호 있음): 쓰기·삭제·제출 0, `conflict`, `resolve(…, seen)`로 풀림. 일지 이름을 바꾼 판: 시작 함수가 옛 일지를 찾아 멈춤 | 대기 |
+| A15 | 멈춘 프로세스 실제 시험(I34, 새 불변 조건 없음): A가 판정 뒤 `ps.set` 앞에서 SIGSTOP, `holdStaleMs`(시험용 짧은 값) 지남, B가 같은 키를 정리하고 새 호출까지 저장, A를 SIGCONT | J: `test/twoproc/repro-resume.ts` | A7, A10 | R J · C Fable | A의 추가 쓰기 0·삭제 0, B의 값과 새 항목 유지, B의 `.hold` 내용 그대로. 멈춘 지점이 `held()` 재확인 **뒤**(저장소 쓰기 안)인 변형은 통과로 세지 않고 "지원 범위 밖 잔여 창"으로 그대로 적음 | 진행 (S5) |
+| A16 | 올림 시험표(I36): 옛 판이 남긴 항목 둘(미저장 / 저장 후 미삭제) × 새 판 셋(호환 / 형식 바뀜·정리 먼저 / 형식 바뀜·이전 먼저) | J: `test/upgrade.unit.ts`(`src/` 변경 0, 공개 진입점만) | A9 | R J · C Fable | 호환: 추가 저장 1·0회, 후속 호출 성공. 정리 먼저: 추가 저장 1·0회 뒤 이전 1회, 후속 호출 성공, 값이 새 단위. 이전 먼저(형식 번호 있음): 쓰기·삭제·제출 0, `conflict`, `resolve(…, seen)`로 풀림. 일지 이름을 바꾼 판: 시작 함수가 옛 일지를 찾아 멈춤 | 진행 (S5) |
 
 ¹ S 묶음 파일 = `src/**`(단 `src/journal/**` 제외), `test/settle.unit.ts`, `test/calltx.unit.ts`, `test/invariants.prop.ts`, `test/mutants.ts`, `test/journalable.unit.ts`, `test/hash.unit.ts`, `test/doctor.unit.ts`.
 ² A1–A8 커밋(S 갈래, 여덟 항목을 여섯 커밋에): `b253bd9`, `43ccd86`, `5e6dae5`, `7ee4802`, `ed044d0`, `3dabf98`.
@@ -94,29 +95,29 @@ C 확장 묶음 (src 안 건드림, 지금부터 병렬) ───────�
 | C3a | audit A1 다시 돌림: 분모를 C1이 확정한 **24줄**(PROBE-W0 4절)로. P2 실행은 19줄 기준이었음 | P2 | C1, C3 | R P2(Sonnet 실행) · C Fable | 24줄 기준 수치 보고. 합격선은 FINAL-PLAN A1 그대로(80% = 20줄), 결과 보고 낮추지 않음 | 끝남(752c141, 24/24) |
 | C3b | audit 과적합 확인: DAPP-SCAN 밖 DApp 1–2개(예: midnight-examples 고정 커밋)에 규칙 그대로 실행, 규칙 고치기 전 결과 먼저 기록 | P2: `test/logs/audit-outside-*` | C3 | R P2(Sonnet 실행, Opus 해석) | 대상별 찾음·놓침·거짓 양성 표. C27의 audit 실행과 겹치면 하나로 | 끝남(0dfcffb/d92ba13: 밖 정밀도 13.6%→31.3%, 재현율 27%→73%, 같은 앱으로 맞춤; 맞추지 않은 voting 0/5) |
 | C4 | 명세 초안(옛 W11a): 판정표·가져오기 MUST/SHOULD, BACKUP-FORMAT 뼈대(**봉투와 곁다리만**, M2) | P3: `docs/spec/**` | C2 | R P3(Opus) | 조항 번호 | 대기 |
-| C5 | vault(옛 W2). **M1:** 기본은 **공식 Level 저장소를 감쌈**. 자체 IndexedDB 저장소는 C20(Q1)이 "못 감싼다"를 로그로 보일 때만. `PrivateStateProvider` 멤버 전부(내보내기·가져오기·서명 키 계열 포함)를 채우고, 더하는 것은 Web Locks 쓰기 직렬화, 첫 쓰기 소금 경합 막기, 세대 번호·계보, 망 기준점(C23), `environment()`뿐. 새 암호 설계 금지 | `vault/**`, `test/vault.*` | C2, C20, B9(또는 대안) | R Opus | V1–V4. 탐침 빈틈 두 개를 같은 장면으로 다시 돌려 둘 다 막힘(두 탭 동시 쓰기 유실·첫 쓰기 경합 재현이 vault에서 0; 숫자는 C2 개정에서 Fable 검토로 확정) | 진행 (VAULT2) |
-| C6 | portable(옛 W3). **M2:** 백업 파일 = 봉투: (가) 공식 `PrivateStateExport` 그대로 (나) 선택 공식 `SigningKeyExport`(기본 꺼짐) (다) 곁다리: 대기 일지 항목 + 기준점(제네시스, 체인 시간, 세대, 계보, 상태 해시). 가져오기는 판정표를 먼저 돌리고 쓰기는 공식 `importPrivateStates`에 판정에 맞는 `conflictStrategy`로 맡김 | `portable/**`, `test/portable.*` | C2, C20 | R Opus | P1, P3–P6 | 진행 (PORTABLE2) |
+| C5 | vault(옛 W2). **M1:** 기본은 **공식 Level 저장소를 감쌈**. 자체 IndexedDB 저장소는 C20(Q1)이 "못 감싼다"를 로그로 보일 때만. `PrivateStateProvider` 멤버 전부(내보내기·가져오기·서명 키 계열 포함)를 채우고, 더하는 것은 Web Locks 쓰기 직렬화, 첫 쓰기 소금 경합 막기, 세대 번호·계보, 망 기준점(C23), `environment()`뿐. 새 암호 설계 금지 | `vault/**`, `test/vault.*` | C2, C20, B9(또는 대안) | R Opus | V1–V4. 탐침 빈틈 두 개를 같은 장면으로 다시 돌려 둘 다 막힘(두 탭 동시 쓰기 유실·첫 쓰기 경합 재현이 vault에서 0; 숫자는 C2 개정에서 Fable 검토로 확정) | 끝남 (`df353a1`: V1 80/80, V2 3/3회 100·세대 +100(대조군 3회 중 2회 잃음), 소금 경주 상태·서명 키 각 0/10, V3 표식 0, V4 14/14, Q4 20/20; 서명 키 멤버 셋과 archive 거르기는 VAULT3, V5는 C15) |
+| C6 | portable(옛 W3). **M2:** 백업 파일 = 봉투: (가) 공식 `PrivateStateExport` 그대로 (나) 선택 공식 `SigningKeyExport`(기본 꺼짐) (다) 곁다리: 대기 일지 항목 + 기준점(제네시스, 체인 시간, 세대, 계보, 상태 해시). 가져오기는 판정표를 먼저 돌리고 쓰기는 공식 `importPrivateStates`에 판정에 맞는 `conflictStrategy`로 맡김 | `portable/**`, `test/portable.*` | C2, C20 | R Opus | P1, P3–P6 | 끝남 (`2eee838`…`b19bf3d`: P1 20/20, P3 20/20, P4 같은 프로세스 87곳 + SIGKILL 15/15 잃음 0, P5 표식 0, P6 이름 5/5 + 덤 31/31, 진짜 vault 위 7/7; 형식 문서 `docs/BACKUP-FORMAT.md`) |
 | C7 | flow(옛 W4). **M3:** 입력을 공식 오류 면에 맞춤: `TxFailedError`(6.0.0부터 상태 동봉), `Ledger8UnconfirmedError`·`Ledger8NotStoredError`, 커넥터 4.1.0 `InsufficientFunds`(→ "사람이 정함"), #1746의 두 오류(`Ledger9PrivateStatesNotStoredError`·`Ledger9SubmittedTxUnconfirmedError`, 있으면 받음). 훅 이름은 `beforeSubmit` 그대로. F2 대조에 세 번째 군 "공식 오류에서 상태를 받아 바로 저장하고 다시 보냄" | `flow/**`, `test/flow.*` | C2, **B2** | R Opus | F1–F4(F2는 세 군) | 끝남 (`d01ffba`·`a3e1a91`: F1 90/90, F2 단순 재시도 이중 반영 60칸, F3 28줄, F4 src 0줄) |
 | C8 | lab 엔진·실행기(옛 W5). 장면 **18개**(C2 개정) | `lab/engine/**`, `lab/runners/**`, `test/lab/**` | C2 | R Opus | L1, L2, L4 | 끝남 (`6db5819`·`5b3e69d`: L1 56칸 red 0, L2 9.6초, L4 7/7, L6 평문 0) |
 | C9 | lab 보고서(옛 W6). **M4:** L7 문장을 "인메모리 군은 전부 분실, **공식 최선 군은 어느 장면에서 잃는지 그대로 보고**"로 | `lab/report/**` | C2 | R Sonnet | L6, 바뀐 L7 | 끝남 (`6db5819`·`5b3e69d`: L1 56칸 red 0, L2 9.6초, L4 7/7, L6 평문 0) |
 | C10 | ui 상태 기계(옛 W7). 더함: C2 ⑥ 세 갈래 상태와 안내 문구, 배포 중 닫기 경고(D-7), 문구 표에 "대기 중에는 지갑의 수수료 예약도 TTL까지 묶일 수 있어요" 한 줄 | `ui/core/**`, `test/ui/core.*` | C2 | R Opus | U1 | 끝남 (`1df9b98`: U1 35줄, 검사 778, prop 3000열) |
-| C11 | ui React + 시연 화면(옛 W8) | `ui/react/**`, `playground/**` | C10, C5, C6 | R Sonnet·Opus | U2–U4 | 대기 |
+| C11 | ui React + 시연 화면(옛 W8) | `ui/react/**`, `playground/**` | C10, C5, C6 | R Sonnet·Opus | U2–U4 | 진행 (UIREACT) |
 | C12 | doctor 묶음(옛 W9b) | `support/**`, `test/support.*` | C2 | R Sonnet | A3 | 끝남 (`ed710e9`: A3 스키마 공유, 평문 0; Lace 페이지 내보내기는 바꿨고 브라우저 실행은 안 함) |
-| C13 | lab 대상 어댑터 다섯(일반 SDK, 직접 일지 C, 인메모리, call-guard, vault+guard+portable). 여섯째 "공식 최선"은 C26. **"직접 일지 C" 조건:** 제출 전에 모든 거래 ID·후보·이전 값·TTL을 기록하고, 체인 확인·만료 판정·이미 저장된 값 확인까지 함. `test/logs/3arm-RESULT.md`의 옛 C를 그대로 쓰지 않음 | `lab/subjects/**` | C8, C5, C6, C7 | R Opus | 어댑터가 가짜 체인에서 **18장면** 1회씩 돎, 직접 일지 C가 위 조건을 다 갖춤(Fable 확인) | 대기 |
+| C13 | lab 대상 어댑터 다섯(일반 SDK, 직접 일지 C, 인메모리, call-guard, vault+guard+portable). 여섯째 "공식 최선"은 C26. **"직접 일지 C" 조건:** 제출 전에 모든 거래 ID·후보·이전 값·TTL을 기록하고, 체인 확인·만료 판정·이미 저장된 값 확인까지 함. `test/logs/3arm-RESULT.md`의 옛 C를 그대로 쓰지 않음 | `lab/subjects/**` | C8, C5, C6, C7 | R Opus | 어댑터가 가짜 체인에서 **18장면** 1회씩 돎, 직접 일지 C가 위 조건을 다 갖춤(Fable 확인) | 진행 (LABGRID; 장면 17 "망이 새로 시작됨" 포함, C23) |
 | C14 | DApp 상태 타입 조사(FAQ F1, 1시간) | P0 | 없음 | R P0 | DESIGN 6개 DApp의 비공개 상태 타입 표 → B5 판단 | 끝남(1e523a9). 3/6이 I26(`Map`·`Buffer`) → B5 |
 | C15 | 두 번째 실제 DApp(M4, 누적형·코어 수정 0·맥락 없는 통합자) + 제3자 끼우기(옛 W13, V5). **제3자 대상 바뀜:** bboard-ui는 보관됐고 6.0으로 빌드 안 됨(C1) → **midnight-examples battleship**(같은 고정판). UI 빌드는 아직 안 돌림(막힘), 첫 단계에서 빌드 확인. **후보 사전 확인 셋:** SDK 6에서 빌드됨 / 같은 요청 두 번이 두 번 쌓임 / 호출이 비공개 상태를 바꾸고 다음 호출이 그 값에 기대는 회로가 있음. Mate-Sol `defa-privacy-midnight`는 셋째에서 탈락 | `test/thirdparty/**` | B2, 0.1.1 tgz, C15a | R Opus 새 맥락 | M4 조건(8229cb2 5절 조임) + V5 + 사전 확인 셋 기록 | 대기 |
 | C15a | 원 투표 앱(8e85260, SDK 4·ledger-v8, 작업 공간 4개)의 **guard 없는 SDK 6 기준선**. 제3자 코드라 커밋하지 않고 받는 스크립트와 패치로 둠. 정상 투표·공개·집계가 되는 출발 커밋 기록 | C15 주인: `test/thirdparty/voting/**` | 없음(지금 병렬 가능) | R Opus | 기준선에서 `api`로 투표·공개·집계 1회, `frontend` 빌드와 화면 1회. `frontend`가 SDK 6으로 안 올라가면 이유를 적고 `api` 범위로 한정(이때 D0b는 "브라우저 독립 설치 미검증", 통과로 안 셈) | 대기 |
 | C16 | 문서 작은 것(FAQ F5·F6·F7 축소·F10·F11·6c·6d) | D | A12 | R D | FAQ 7절 4번 | 진행 · 문서 부분 끝남(b7c22ae), F11·6c·6d 남음 |
-| C17 | 묶기(옛 W12): exports·files·bin 하위 명령·CI 확장(옛 W6 추가: 계약 시험, 변이 X22–X35, 새 묶음 시험). 더함: B9 하위 경로 export, C22의 midnight-js `next`·rc 꼬리표 단위 시험 CI 줄(실패 허용, 결과만 보고) | 조정자 → W12 | 각 갈래 `cli.ts` | R 조정자 | tgz 새 폴더 설치에서 진입점 전부 import, CI 초록 | 진행 (PKG) |
+| C17 | 묶기(옛 W12): exports·files·bin 하위 명령·CI 확장(옛 W6 추가: 계약 시험, 변이 X22–X35, 새 묶음 시험). 더함: B9 하위 경로 export, C22의 midnight-js `next`·rc 꼬리표 단위 시험 CI 줄(실패 허용, 결과만 보고) | 조정자 → W12 | 각 갈래 `cli.ts` | R 조정자 | tgz 새 폴더 설치에서 진입점 전부 import, CI 초록 | 끝남 (`af90f9b`: 명령 하나 doctor·doctor --bundle·audit·lab, 꾸러미 smoke 진입점 8개; `dfe54ef`: `./vault`·`./portable` 묶기, `memory-level` 실행 의존성, Level 저장소 선택 동료 의존성 D-14) |
 | C18 | CI 첫 판(M5) | 조정자 | — | — | 5작업 초록(run 50659606630, 2cbf238) | **끝남** |
 | C19 | Lace 준비(M6 준비): 시험 페이지, 점검표, 시험 지갑으로 9/9 | `test/lace/**`, `docs/LACE-CHECKLIST.md` | — | — | 커밋 7133419. Lace 실제 시험은 D6 | **끝남** |
 | C20 | **Q1(P0, 안 자름)** 공식 저장소·내보내기 실측: (5) midnight-js 6.0.0 `PrivateStateProvider` 형 정의 멤버 목록을 4.1.0 참조와 대조 (6) 공식 Level 저장소에서 내보내기 → 새 프로필 가져오기, 대기 중 호출이 있을 때 내보낸 파일에 그 호출이 실리는지 (7) scope로 묶은 호출을 `callTx`에 넣으면 무슨 일이 나는지(WHEN-NOT에 적을 근거). 새로고침·두 탭은 C1에서 답함 | P0b: `test/logs/probe-W0-*.txt`, `docs/product/PROBE-W0.md` | C1 | R P0b(Sonnet 실행, Opus 해석) | 세 질문에 로그와 함께 답. (6)으로 M1을 "감싼다 / 못 감싼다(이유)" 중 하나로 확정. 못 돌린 질문은 "못 돌림, 이유" | 끝남(6b6c36c, C20/Q1) |
 | C21 | **Q2(P1)** `beforeSubmit` 처리기 공장(`journalBeforeSubmit(guard)`)과 공식 오류 입구(`adoptFromError(err)`). #1746의 형은 한 파일에 PR 커밋과 함께 옮겨 적음. **#1746은 외부 기여자의 draft(포크 가지, 검토자 없음, 11/25 뒤 활동 없음)예요. "공식이 흡수한다"고 주장하지 않아요** | `adapters/before-submit/**`, `test/adapters.*`, `test/logs/adapters-*` | B7(오기 전엔 가짜 guard), C2 | R Opus | (a) #1746 서명의 가짜 scope로 단위 시험: 처리기가 던지면 제출 0회 (b) B7이 오면 끊는 지점 9개 × 10회에서 `callTx` 경로와 결과 일치, 틀린 판정 0 (c) 안 오면 (a)까지 + "요청 대기" 보고 (d) `src/` 변경 0줄 | 대기 |
 | C22 | **Q3(P1)** ledger 10 대비: 닿는 곳 목록(파일:줄), 요청서(B8), midnight-js `next`·rc 꼬리표 단위 시험 CI 줄(C17이 넣음) | `docs/product/LEDGER10.md` | 없음. CI는 C17 | R Sonnet(목록·실행), Opus(요청서) | 줄마다 "ledger 10에서 바뀜/안 바뀜/모름". 미리 도는 시험 1회 이상, 결과(초록·빨강·설치 불가)가 로그에 | 대기 |
-| C23 | **Q4(P1, 안 자름)** 망 기준점: vault 레코드에 제네시스 해시, 열 때 지금 망과 다르면 `foreign-network`. 읽기 되고 쓰기 막고 **지우지 않음**. `archive()`로 옛 망 상태 따로 보관. lab 장면 "망이 새로 시작됨" | `vault/**`(C5 끝 기준 뒤), `lab/subjects/**`의 장면 하나(C13) | C2 필드, C5 | R Opus | 가짜 체인 제네시스를 바꾼 뒤 20/20: 상태 해시 불변, 쓰기 거부, 대기 일지 `foreign`. 변이 1개(망 검사 빼기)에서 시험이 빨개짐 | 대기 |
+| C23 | **Q4(P1, 안 자름)** 망 기준점: vault 레코드에 제네시스 해시, 열 때 지금 망과 다르면 `foreign-network`. 읽기 되고 쓰기 막고 **지우지 않음**. `archive()`로 옛 망 상태 따로 보관. lab 장면 "망이 새로 시작됨" | `vault/**`(C5 끝 기준 뒤), `lab/subjects/**`의 장면 하나(C13) | C2 필드, C5 | R Opus | 가짜 체인 제네시스를 바꾼 뒤 20/20: 상태 해시 불변, 쓰기 거부, 대기 일지 `foreign`. 변이 1개(망 검사 빼기)에서 시험이 빨개짐 | vault 쪽 끝남 (`df353a1`: `test/logs/vault-q4.txt` Q4 20/20 + 변이 "망 검사 빼기" 20/20 빨강). lab 장면 17 "망이 새로 시작됨"은 C13으로 |
 | C24 | **Q5(P1)** (가) `doctor --bundle`에 인덱서 `identifierVersion`(없으면 1)과 `stateAt.protocolVersion` 기록 (나) 본체 쿼리 필드가 Preview·devnet 스키마에 있는지 읽기 전용 검사 | `support/**`(C12 뒤), `test/indexer-schema.ts`, `test/logs/indexer-schema.txt` | (가) C12, (나) 없음 | R Sonnet | (나)가 `transactions(offset.identifier)`, `block(offset.height)`, `transactionResult.status/segments`, `contractActions.address/entryPoint` 5개를 찾고 deprecated 여부 기록. 초당 1회 이하, 거래 0건 | 대기 |
 | C25 | **Q6(P1)** lab 실제 체인 실행기를 testkit-js `LocalTestEnvironment` 위에. 탐침: wallet-cli `serve` 헤드리스 커넥터로 브라우저 장면이 팝업 없이 도는지 | `lab/runners/testkit/**`, `lab/runners/connector/**`, `test/logs/lab-connector-*` | C8 | R Opus(실행기), Sonnet(탐침·반복) | testkit 위에서 끊는 지점 9개가 칸당 3회 이상. 커넥터 탐침은 "됨: 장면 3개 통과" 또는 "안 됨: 이유". 됐을 때만 문서에 "커넥터 경로에서 시험, Lace 미시험" | 대기 |
-| C26 | **Q7(P1, 안 자름)** "공식 최선" 대상 어댑터(M4: 공식 Level 저장소 + 일반 SDK + 공식 내보내기·가져오기)와 18장면 격자 | `lab/subjects/official-best/**`, `test/logs/lab-*` | C13, C20 | R Opus(어댑터), Sonnet(반복) | 대상 6개 × 18장면 × 10회 원자료 커밋. 공식 최선 군이 지킨 장면과 잃은 장면을 README 표에 그대로 | 대기 |
+| C26 | **Q7(P1, 안 자름)** "공식 최선" 대상 어댑터(M4: 공식 Level 저장소 + 일반 SDK + 공식 내보내기·가져오기)와 18장면 격자 | `lab/subjects/official-best/**`, `test/logs/lab-*` | C13, C20 | R Opus(어댑터), Sonnet(반복) | 대상 6개 × 18장면 × 10회 원자료 커밋. 공식 최선 군이 지킨 장면과 잃은 장면을 README 표에 그대로 | 진행 (LABGRID) |
 | C27 | **Q8(P1)** midnight-examples 고정 커밋 12개 예제에 audit, 한 곳(비공개 상태 있는 예제, 1순위 voting 또는 private-party)에 vault + guard 끼움. 템플릿 변경안은 patch와 설명 **초안까지**(D-8) | `test/thirdparty/mn-examples/**`, `test/logs/thirdparty-*`, `docs/outbound/mnkit-template.md` | C3, C5, C17 tgz | R Sonnet(실행), Opus(끼우기) | 12개 결과 표(규칙별 건수, 건너뛴 파일 수). 끼우는 diff 15줄 이하, 그 예제의 `test:sim` 그대로 통과. 못 하면 "미통과, 이유". 보내지 않음 | 대기 |
 | C28 | **Q9(P1)** `joinOnce()`: 저장된 상태가 있으면 `initialPrivateState`를 넘기지 않음. audit 규칙은 C32 첫째 | `vault/join.ts`, `audit/rules/join-overwrite.*`, 시험 | C5, C3 | R Sonnet | 상태가 있는 채로 join 20회 뒤 상태 해시 불변. 대조(도우미 없이)는 덮어써짐. audit가 대조 코드에서 그 줄을 찾음 | 대기 |
 | C29 | **Q10(P2)** 지갑 `classifySubmissionFailure`와 call-guard `decide`를 같은 끊김 격자에 돌려 어긋나는 칸 표(대조로만, 버리는 근거로 안 씀) | `lab/subjects/wallet-classify/**`, `docs/product/CLASSIFY-DIFF.md` | C13, 지갑 SDK 2.0.1 설치 | R Opus · C Fable 1회(다른 칸이 있을 때) | 칸마다 "같음/다름(둘의 근거)". 반환 분류 이름은 형 정의에서 옮겨 적음 | 대기 |
@@ -147,7 +148,7 @@ C 확장 묶음 (src 안 건드림, 지금부터 병렬) ───────�
 | ID | 할 일 | 의존 | RACI | 끝 기준 | 상태 |
 |---|---|---|---|---|---|
 | E1 | 2단 기준 문서 `docs/COMPLETION-CRITERIA-V2.md`(옛 W5): 1단 = Astra 5-1–5-4 + 5-5(I30–I35), 2단 = 필수 30(M1·M3·M4 조임) + 확장 묶음 ①③④ 끝 기준. 주장 범위 규칙. CRITERIA-V2의 "안쪽은 낮지 않다" 정정. `CODEX-ASTRA-TRIAGE-2.md`. **조임:** 1단에 **5-6 독립 설치**(D0b, D-6), 5-5에 I32 조임·I28-1b·I36·A15 포함. 증거 폴더 형식 `test/logs/release/<tgz sha256 앞 12자>/`(`manifest.json`: 앱·후보 커밋, tgz sha256, 환경, 명령 / `adoption.md`: 시작·종료 시각, 도움·개입, 파일별 `git diff --numstat`, 새 파일·잠금 파일 따로 / `runs.jsonl` / 비밀 뺀 실행 로그). R-6 | D | R D · C Fable | 합격선 숫자가 D 전에 적힘 | 끝남(2fb6218) · 조임 끝남(23adcf0: R-8, 5-6 독립 설치, L7 대상 6 × 18장면) |
-| E2 | Fable 코드 검토 0.1.1(A·B 묶음, B7–B9 포함) | B2 | R Fable · A 조정자 | 필수 0 | 끝남 (FABLE-REVIEW-G `0848ea5`, 필수 4 고침 `39b1e63`·`ada94e7`; model 30000개와 변이 전체 다시 돌리기는 조정자 대기) |
+| E2 | Fable 코드 검토 0.1.1(A·B 묶음, B7–B9 포함) | B2 | R Fable · A 조정자 | 필수 0 | 끝남 (FABLE-REVIEW-G `0848ea5`, 필수 4 고침 `39b1e63`·`ada94e7`; 다시 돌리기도 끝남 `934b23a`: model 30000개 위반 0, 변이 이름 12/12 + 덤 73/73. 조정자 기록이고 로그 파일은 저장소에 없음; CI가 73/73을 요구) |
 | E3 | 개발 종료 관문 판정 | E2, D0, D0b | R Fable(독립) | 5-1–5-6 통과 → "#807 참고 구현과 시험" 주장 가능 | 대기 |
 | E4 | 확장 묶음 Fable 검토(C2 계약 1회, 묶음 끝 1회씩) | 각 묶음 | R Fable | 묶음별 필수 0 | 대기(C2 개정 뒤 첫 검토) |
 | E5 | 제출 관문 판정 | D1–D6, E4 | R Fable(독립 채점) | 필수 통과 수 보고, 미통과는 그대로 미통과 | 대기 |
@@ -168,25 +169,24 @@ C 확장 묶음 (src 안 건드림, 지금부터 병렬) ───────�
 - **D-11** vault 준비(staging)에 메모리 수준 devDependency 하나를 승인해요.
 - **D-12** ui의 `failed` 화면을 뺐어요(Fable 필수 6, `docs/product/FABLE-REVIEW-CONTRACTS.md`).
 - **D-13** flow의 의도(`IntentStore`)는 비공개 상태 대신 그 **해시**를 적어요(시작 때 저장 상태의 해시, 일지의 `prevHash`와 같은 종류). CONTRACTS 0.7과 맞는다고 판단했어요: 일지가 이미 `prevHash`를 지속 저장하고 있어서, 의도의 해시는 새로운 종류의 값을 밖에 두지 않아요. 평문 비공개 상태는 의도에 없어요. **E4에서 Fable에게 확인받을 항목으로 올려 둬요.**
+- **D-14** 공식 Level 저장소(`@midnightntwrk/midnight-js-level-private-state-provider`)는 **선택 동료 의존성**(`peerDependenciesMeta.optional`)이고, `memory-level` 3.x는 **실행 의존성**이에요(D-11의 devDependency를 올림). 이유: `.` 진입점만 쓰는 앱은 Level 저장소가 필요 없고, `./vault`·`./portable`을 쓰는 앱만 직접 설치해요. vault의 임시 저장소(`archive()`, `deviceSecret()`)와 portable의 가져오기 검사는 실행 때 `memory-level`을 써요.
 - **#1746 표현 규칙:** #1746은 외부 기여자(`solarpunk1618`, 포크 가지)의 draft이고 11/25 뒤 활동·검토가 없어요. "공식이 흡수한다/만들고 있다"고 쓰지 않고 "외부 기여 draft가 같은 자리에 훅을 제안했다"로 써요.
 
-## 4. 지금 도는 갈래 (다섯째 물결)
+## 4. 지금 도는 갈래 (여섯째 물결)
 
-넷째 물결(FR E2 Fable 검토 G, D4 B 묶음 문서, P1c C2 고침, LAB C8·C9, UI C10)과 다섯째 물결 1부(S G 고침, FLOW C7, DOCTOR C12, `e1bf292`로 합침)는 끝났어요. 커밋은 2절 상태 칸.
+다섯째 물결(VAULT2 C5, PORTABLE2 C6, PKG C17, D5 문서)은 `dfe54ef`로 합쳤어요. G 고침 다시 돌리기(model 30000개 위반 0, 변이 12/12 + 73/73)는 `934b23a`에서 끝났고, CI도 73/73을 찾아요. 커밋은 2절 상태 칸.
 
 | 갈래 | 맡은 ID | 모델 | worktree |
 |---|---|---|---|
-| VAULT2 | C5 | — | `/home/user/wt/vault` |
-| PORTABLE2 | C6 | — | `/home/user/wt/portable` |
-| PKG | C17 | — | `/home/user/wt/pkg` |
-| D5 | G 고침 문서(INVARIANTS I38–I46·X49–X65, README·README.en, DECISIONS, JOURNAL-FORMAT, DESIGN), "다른 면들" 절, 이 문서 상태 칸 | Opus | `/home/user/wt/d5` |
-
-조정자 몫으로 남은 것: G 고침의 model 30000개와 변이 전체(X49–X65 포함) 다시 돌리기, CI의 `extra probes: 56/56` 줄을 새 수(73)로 고치기, `doctor --bundle`·`audit`를 bin에 잇기(C17과 함께).
+| LABGRID | C13 + C26 (대상 어댑터 다섯 + "공식 최선", 장면 17 "망이 새로 시작됨" 포함) | — | — |
+| UIREACT | C11 (ui React + 시연 화면) | — | — |
+| VAULT3 | C5 남은 것: 서명 키 멤버 셋(`signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`), `archive()` 거르기 | — | — |
+| S5 | A15, A16 | — | — |
+| D6 | 문서·계획 장부: README·README.en "다른 면들", CONTRACTS 3.1 메모, BACKUP-FORMAT 옮김, 이 문서 상태 칸 | Opus | `/home/user/wt/d6` |
 
 다음 물결 후보(4절 끝난 뒤):
-- **E2 필수 0 뒤:** 판 고정 → D0, D0b(C15a 먼저).
-- **C2 고침 채택 뒤:** C4, C5(→C23, C28), C6, C12(→C24), C13, C21, C22.
-- **J:** A10 조임, A15, A16. **S:** B5, B6. **C16** 나머지(F11·6c·6d).
+- **판 고정 → D0, D0b**(C15a 먼저).
+- **C4, C12(→C24), C21, C22, C28.** **S:** B5, B6. **J:** A10 조임. **C16** 나머지(F11·6c·6d).
 
 ## 5. RACI 약어와 사람·스레드
 
@@ -207,6 +207,7 @@ C 확장 묶음 (src 안 건드림, 지금부터 병렬) ───────�
 | 12/21 | midnightntwrk 저장소 읽기 접근을 세션에 열지(PR 본문·형 정의 원문) | FABLE-MIDNIGHT-QUEUE 5절 3번 | **사용자** 결정. 안 열면 C20·C21은 npm 패키지 형 정의로 대신 |
 | 12/21 | 같은 지갑 호출 직렬화 큐 | FABLE-MIDNIGHT-QUEUE 2.2 보류 | S가 본체 `InflightRegistry`·`CoinConflictError`와 겹치는지 먼저 답함(A9 뒤) |
 | 12/21 | 보류: scope로 묶은 여러 계약 호출 지원(C20 (7)에서 지금 동작만 확인, WHEN-NOT에 적음), DUST·코인 묶임 진단(C10 문구 한 줄만), midday-sdk·Passport·1AM·Kuira | FABLE-MIDNIGHT-QUEUE 2.2 | 이번 회차 안 함 |
+| 12/21 | 완료 기준 재설정 | 사용자 | 별도 스레드가 맡음, 승인된 기준이 오면 반영 |
 | — | 감시 스레드의 다음 GPT 커밋 판단 | /mnt/project-files/krkrk-watch/ | 도착하면 한 줄 추가 |
 
 ## 7. 옛 번호 대응표

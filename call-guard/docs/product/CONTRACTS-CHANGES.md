@@ -1,9 +1,22 @@
 # CONTRACTS 바뀐 것
 
+- **3판 → 3.1 메모**(다섯째 물결 구현 뒤, D6): 바로 아래 절.
 - **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3판 → 3.1 메모
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 3.3 3줄 `busy` | "단 `id`가 실린 항목과 같으면 아님" → "단 같은 id이고 같은 호출이면 아님(I42 ①)". 같은 id라도 내용이 다르면 다른 호출이라 `busy` | I42, 갈래 보고 |
+| 9.1.1 새 | `archive(opts)` = `{ password, includeSigningKeys?, journal? }` | vault 보고 이탈 1 |
+| 9.1.2 새 | `archive()`가 `'opaque'` 키를 건너뛰고 `archive-skipped` 경고 | vault 보고 이탈 2 |
+| 9.1.3 새 | `createVault`의 선택 `locks`·`passwordSource`·`onEvent` | vault 보고 이탈 3 |
+| 9.1.4 새 | 제네시스 다시 읽기는 열 때·`network()`·`unchecked`일 때만 | vault 보고 이탈 4 |
+| 9.2.1 새 | 서명 키 지움 표시 점 받아들임 | portable 보고 |
+| 9.2.2 새 | 서명 키 멤버 없는 vault면 가져오기가 쓰기 전에 던짐 | portable 보고 |
 
 ## 2판 → 3판
 
