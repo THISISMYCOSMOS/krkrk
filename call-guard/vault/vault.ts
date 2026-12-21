@@ -20,7 +20,7 @@ import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { entryFault } from '../portable/format.ts';
-import { VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError } from './errors.ts';
+import { VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry } from './types.ts';
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
@@ -50,11 +50,29 @@ export interface ArchiveOptions {
   journal?: JournalEntry[];
 }
 
+/** N1 open(): the app's own comparison of the stored state with what the chain shows (the vault never reads the chain for it). */
+export interface OpenOptions<PS> {
+  /** E.g. the public key derived from the stored secret = the owner the contract's ledger holds. false -> VaultStateMismatchError. Runs after the key lock is released; a throw is passed on as is. */
+  check?: (state: PS) => boolean | Promise<boolean>;
+}
+export interface UpdateOptions {
+  /** N1: refuse a missing (or removed) key with VaultStateMissingError before fn runs, instead of passing null. Default false (0.1 behaviour). */
+  mustExist?: boolean;
+}
+
 export interface Vault extends SigningKeyMembers {
   readonly vaultId: string; readonly scope: string;
   forContract(contractAddress: string): ContractPrivateStates<string, unknown>;
   clearAll(): Promise<void>;
-  update<PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>): Promise<PS>;
+  /**
+   * N1: the stored state of a key that must exist. Nothing stored (or removed) -> VaultStateMissingError, nothing written,
+   * never a new state. `check` (optional): the app's comparison with the chain; false -> VaultStateMismatchError.
+   */
+  open<PS>(contractAddress: string, privateStateId: string, o?: OpenOptions<PS>): Promise<PS>;
+  /** N1: store the first state of a key (a new participant / a deploy the app names). A state already stored -> VaultStateExistsError, nothing written. */
+  create<PS>(contractAddress: string, privateStateId: string, initial: PS): Promise<PS>;
+  /** Read-modify-write under the key lock. A missing key gives fn(null) (open-or-create, kept for 0.1); `{ mustExist: true }` refuses it (N1). */
+  update<PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>, o?: UpdateOptions): Promise<PS>;
   meta(contractAddress: string, privateStateId: string): Promise<(KeyMeta & { key: string }) | null>;
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   adopt(keys: KeyRef[]): Promise<void>;
@@ -413,12 +431,35 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       });
     },
     ...signing,
-    update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>) => {
+    // N1 (FINDINGS 2026-12-22 H1–H4): opening and creating are two calls. open() never makes a state, create() never
+    // writes over one; the read and the decision happen under the same key lock as every vault write (1.2.6).
+    open: async <PS>(contractAddress: string, privateStateId: string, o?: OpenOptions<PS>): Promise<PS> => {
+      if (o?.check !== undefined && typeof o.check !== 'function') throw new InvalidArgumentError('call-guard vault: open() check must be a function');
+      const slot = stateSlot(addrOf(contractAddress), privateStateId);
+      const { meta, state } = await withKey(slot, () => settle(slot));
+      if (state === null || state === undefined) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
+      if (o?.check && (await o.check(state as PS)) !== true) throw new VaultStateMismatchError(slot.key, meta?.generation ?? 0);
+      return state as PS;
+    },
+    create: async <PS>(contractAddress: string, privateStateId: string, initial: PS): Promise<PS> => {
+      if (initial === null || initial === undefined) throw new InvalidArgumentError('call-guard vault: create() needs a state (null / undefined would be a removal)');
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       await beforeWrite();
       return withKey(slot, async () => {
         await assertWritable();
         const { meta, state } = await settle(slot);
+        if (state !== null && state !== undefined) throw new VaultStateExistsError(slot.key, meta?.generation ?? 0);
+        await writeSettled(slot, meta, nextOf(meta, H(initial)), 'write', initial);   // after a removal: the same lineage, +1
+        return initial;
+      });
+    },
+    update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>, o?: UpdateOptions) => {
+      const slot = stateSlot(addrOf(contractAddress), privateStateId);
+      await beforeWrite();
+      return withKey(slot, async () => {
+        await assertWritable();
+        const { meta, state } = await settle(slot);
+        if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
         const next = await fn((state ?? null) as PS | null);          // fn throws -> nothing written
         await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next);
         return next;

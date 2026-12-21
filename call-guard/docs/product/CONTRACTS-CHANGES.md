@@ -1,11 +1,20 @@
 # CONTRACTS 바뀐 것
 
+- **3.2.1 → 3.3 메모**(N1, 사용자 승인 기획 추가안, 출처 FINDINGS 2026-12-22 H1–H4): 바로 아래 절.
 - **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 바로 아래 절.
 - **3판 → 3.1 메모**(다섯째 물결 구현 뒤, D6): 바로 아래 절.
 - **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3.2.1 → 3.3 메모 (N1: 조용한 새 비밀 막기)
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 1.3 `interface Vault` | `open(addr, id, { check? })`·`create(addr, id, initial)` 추가, `update`에 네째 인자 `{ mustExist? }` | `vault/vault.ts`, `vault/errors.ts`(`VaultStateMissingError`·`VaultStateExistsError`·`VaultStateMismatchError`) |
+| 1.3.7 새 | 열기는 없으면 오류(만들지 않음), 만들기는 있으면 오류(덮어쓰지 않음), 체인 비교는 앱이 `check`를 줄 때만, `update` 기본은 0.1 그대로(호환), 공식 멤버 그대로 | lab 장면 28 재현(`test/logs/n1-repro.txt`: 공식 예제식 join은 vault 위에서도 80/80칸 오류 없이 새 비밀) → 고친 뒤(`test/logs/n1-fix.txt`), `test/logs/vault-open.txt` |
+| 편입 규칙 | ① `findDeployedContract`·`initialPrivateState`·PrivateStateProvider ② 6.0.0이 오류 없이 저장(5253행) ③ lab 재현(장면 28) ④ 실행 중 `open`이 멈춤 | 사용자 승인 편입 규칙 넷 |
 
 ## 3.2 → 3.2.1 메모 (DOCFIX)
 

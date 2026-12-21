@@ -22,7 +22,7 @@ import { exportBackup, importBackup, fromVault, type AnchorReader } from '../../
 import type { LabContext, LabStorage, LabSubject } from '../engine/contract.ts';
 import { personSettles } from '../engine/reference/call-guard.ts';
 import { kvLevelFactory, levelName, LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './level-kv.ts';
-import { officialJoin } from '../engine/reference/join.ts';
+import { newSecretState } from '../engine/reference/join.ts';
 
 export interface VaultGuardEnv {
   createCallGuard(providers: any, opts: any): any;
@@ -63,8 +63,10 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
         waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs,
       });
       const port = P.fromVault(vault); const anchor = labAnchor(ctx);
+      let attached = true; // scenes without a join (1–26) call at once, as before
       return {
         async call(circuit, args) {
+          if (!attached) return { ok: false, error: 'not attached: the join was refused (E13)' };
           try { await guard.callTx({ contractAddress: address, privateStateId, circuitId: circuit, args }); return { ok: true }; }
           catch (e: any) { return { ok: false, error: `${e?.name ?? 'Error'}${e?.outcome ? `(${e.outcome})` : ''}: ${String(e?.message ?? e).slice(0, 120)}` }; }
         },
@@ -83,8 +85,20 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
           return { actions };
         },
         async labSetState(s) { await view.set(privateStateId, s); }, // E12: another program writes the vault's view
-        // E13 (scene 28): the vault (df6f00f) has no open/create, so the app joins the official examples' way over the vault's view
-        join: () => officialJoin(sdk, p, view, address, privateStateId),
+        // E13 (scene 28, N1): open the stored state (nothing stored -> VaultStateMissingError, nothing written) or, when a
+        // person chose "new participant", create it; then find WITHOUT initialPrivateState (6.0.0 reads what the vault holds).
+        // A refused join leaves the app unattached: no call until a join succeeds (the real SDK has no contract handle then).
+        async join(o) {
+          try {
+            if (o?.create) await vault.create(address, privateStateId, newSecretState()); else await vault.open(address, privateStateId);
+            await sdk.findDeployedContract!(p, { contractAddress: address, privateStateId });
+            attached = true; return { ok: true };
+          } catch (e: any) {
+            attached = false;
+            const word = e?.code === 'CALL_GUARD_VAULT_STATE_MISSING' ? 'state-missing' : e?.code === 'CALL_GUARD_VAULT_STATE_MISMATCH' ? 'state-mismatch' : e?.code === 'CALL_GUARD_VAULT_STATE_EXISTS' ? 'state-exists' : 'join-refused';
+            return { ok: false, word, error: `${e?.name ?? 'Error'}: ${String(e?.message ?? e).slice(0, 120)}` };
+          }
+        },
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
         async exportBackup() { return (await P.exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
         async importBackup(file) {

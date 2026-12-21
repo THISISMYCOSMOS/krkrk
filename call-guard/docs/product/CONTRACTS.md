@@ -75,7 +75,9 @@ interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   /
 ```ts
 interface Vault {                                   // 공식 밖 추가 면
   readonly vaultId: string; readonly scope: string;
-  update<PS>(addr, id, fn: (cur: PS | null) => PS | Promise<PS>): Promise<PS>;  // 키 잠금 안: 읽기 → fn → 1.2.4
+  update<PS>(addr, id, fn: (cur: PS | null) => PS | Promise<PS>, o?: { mustExist?: boolean }): Promise<PS>;  // 키 잠금 안: 읽기 → fn → 1.2.4 (mustExist: 1.3.7)
+  open<PS>(addr, id, o?: { check?: (s: PS) => boolean | Promise<boolean> }): Promise<PS>;   // 1.3.7 (N1): 없으면 오류, 만들지 않음
+  create<PS>(addr, id, initial: PS): Promise<PS>;                                        // 1.3.7 (N1): 있으면 오류, 덮어쓰지 않음
   meta(addr, id): Promise<(KeyMeta & { key: string }) | null>;                   // 1.2.2·1.2.5를 돌린 뒤
   list(): Promise<{ entries: Array<{ key; contractAddress; privateStateId }>; unreadable: string[] }>;
   adopt(keys: Array<{ contractAddress; privateStateId }>): Promise<void>;
@@ -102,6 +104,14 @@ interface Vault {                                   // 공식 밖 추가 면
 1.3.3 `createVault({ name, accountId, password, networkId, indexerUri | chain, signingKeys?, signingKeyDelegate?, levelFactory? })`. `name` = Level `midnightDbName`, `accountId` = Level `accountId`(지갑 coin public key, 바꾸지 않음) = `scope`. Web Locks·IndexedDB·WebCrypto가 없으면 생성 오류, `persist()` 거부는 `environment()`로만. **소금 경주(L3):** `…:all`(exclusive) 안에서 `cg~canary`가 없으면 써서 상태 하위 저장소의 소금을 정하고, `signingKeys: 'include'`면 `getSigningKey(META)`를 한 번 불러 서명 키 하위 저장소의 소금도 정해요(읽기만으로 Level이 소금 메타를 씀). `cg~vault`까지 읽거나 만든 뒤 돌려줘요. vault 밖 코드의 경주는 못 막아요.
 1.3.4 **임시 저장소(portable 전용, vault 자신의 내보내기·가져오기에는 안 씀):** `levelPrivateStateProvider({ levelFactory: () => 한 MemoryLevel 인스턴스, midnightDbName: 'call-guard-stage', accountId, privateStoragePasswordProvider: 백업 비밀번호 })`. 메모리에만 있어 디스크에 남는 것 0. `finally`에서 그 공급자의 `invalidateEncryptionCache()`를 꼭 부르고 MemoryLevel을 닫아요(Level은 유도 키를 모듈 전역 캐시에 둠). 공식 내보내기·가져오기가 계약 단위라 키를 고르려고 둬요.
 1.3.5 guard와 쓸 때 vault `scope` = guard `scope` = `accountId`, `scopeNow = () => vault.scope`(I27·I28). 저장소를 잃고 일지가 남으면 `conflict`(I2), 5.3.
+
+1.3.7 **열기와 만들기(N1, 출처 FINDINGS 2026-12-22 H1–H4).** 저장된 비밀이 없는 기기가 공식 예제처럼 `existing ?? fresh`를 `initialPrivateState`로 넘기면 6.0.0은 그것을 그대로 저장해(`dist/index.js` 5253행) 오류 없이 새 비밀로 시작해요. vault는 여는 것과 만드는 것을 두 호출로 나눠요.
+  - `open(addr, id, { check? })`: 키 잠금 안에서 1.2.2·1.2.5 뒤 상태를 읽어요. 없음(메타 없음·지움 표시) → `VaultStateMissingError`(`code: 'CALL_GUARD_VAULT_STATE_MISSING'`, `key`, `tombstone`, `generation`), 쓴 것 0(1.2.5의 메타 정리 말고). **새 상태를 만들지 않아요.** `check`(선택)가 있으면 잠금을 놓은 뒤 저장된 상태로 부르고 `true`가 아니면 `VaultStateMismatchError`(`CALL_GUARD_VAULT_STATE_MISMATCH`, 쓴 것·지운 것 0), 던지면 그 오류 그대로. 체인 공개 값과의 비교는 **앱이 비교 함수를 줄 때만**이고 vault가 그 때문에 체인을 읽지는 않아요. 읽기라 `foreign-network`에서도 돼요. `check`가 함수가 아니면 `InvalidArgumentError`.
+  - `create(addr, id, initial)`: 키 잠금 안에서 1.2.2·1.2.5 뒤 상태가 있으면(vault 밖에서 메타 없이 쓰인 것 포함) `VaultStateExistsError`(`CALL_GUARD_VAULT_STATE_EXISTS`, `key`, `generation`), 쓴 것 0. 없으면 1.2.4(`via: 'write'`): 메타가 없으면 1.2.2의 새 계보·세대 1, 지움 표시면 같은 계보 +1. `initial`이 `null`·`undefined`면 `InvalidArgumentError`, 쓴 것 0. 쓰기라 1.6.2를 따라요. 같은 키 잠금이라 두 탭이 동시에 만들면 하나만 들어가요.
+  - `update(addr, id, fn, { mustExist: true })`: 없는 키(지움 표시 포함)를 `fn` 전에 `VaultStateMissingError`로 거부. 옵션이 없으면 0.1 그대로 `fn(null)`(열기-또는-만들기, 호환을 위해 둠, join에는 쓰지 않음).
+  - 공식 멤버는 그대로(`get` 없음 = `null`, `set`은 언제나 씀: 배포·호출 저장의 길). join = `open`(실패면 사람에게: 원래 기기·백업, 5.4 `absent`) 또는 사람이 "새 참가자"를 고른 뒤 `create`, 그다음 `findDeployedContract`를 `initialPrivateState` **없이**(6.0.0이 저장된 값을 읽음). `initialPrivateState`를 넘긴 find의 덮어쓰기는 vault가 보통 쓰기와 가리지 못해요(README 한계 10, 정적으로는 audit `A-join-overwrite`·`A-silent-fresh`).
+  - 세 오류의 글·칸에 상태 0(V-I16). ui 5.4에서 `VaultStateMissingError`는 `absent` 줄이에요. `VaultStateMismatchError`에 맞는 5.4 줄은 아직 없어요(U1 줄 수 그대로, ui 갈래 몫).
+  - 끝 기준: `test/vault.open.ts` 14/14 + 변이 넷 모두 빨강, `test/vault.prop.ts`의 `open`·`create` 단계, lab 장면 28(`test/logs/n1-fix.txt`).
 
 ### 1.4 서명 키 (선택, 기본 꺼짐)
 

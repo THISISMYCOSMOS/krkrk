@@ -1,4 +1,4 @@
-# node test/vault.unit.ts — 2026-12-21T09:36:34Z, node v22.23.5, wt-vault3 on dfe54ef + working tree
+# node test/vault.unit.ts — 2026-12-21T22:01:53Z, node v22.23.5, wt-n1 on bd5d65d + working tree (N1)
 PASS V1 pin: official Level 6.0.0 accepts META (32 zero bytes) as a contract address; vault rows live there
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "first set (no meta yet)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "overwrite set": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
@@ -8,6 +8,9 @@ PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "set(null) = r
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "same value again": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "opaque value (Map)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 5 writes of "clear() (two keys)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "create() on a new key (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "create() after remove (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "update({ mustExist }) (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "importRecord copy onto a key": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I2: 10 completed writes = +10, a same-value write = +1, remove = +1, outside writes = +1 per detection, generation never goes down
 PASS V-I3: a copied foreign point is split on the next local write (own lineage, ancestry keeps it, root kept); an outside write on a foreign lineage splits too; rollback starts a new own lineage with device+backup ancestry
@@ -38,5 +41,5 @@ PASS 1.6: offline at open -> unchecked, writes allowed; the next write reads the
 PASS createVault refuses a bad config before writing anything; environment() reports locks, signing mode, password source
 PASS changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused
 PASS clear(): tombstones this contract's indexed keys, removes its other Level states too, leaves other contracts
-ok vault unit: 38 passed
+ok vault unit: 41 passed
 # exit 0

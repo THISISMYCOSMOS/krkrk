@@ -2,7 +2,9 @@
 // bare official provider, clears, export/import round trips and cuts before a random write (process death, then a
 // restart). After every step, against a model: V-I1 (raw meta row settled, H(S) = stateHash), V-I2 (generation =
 // model: +1 per finished write, +0/+1 per cut write as S shows, +1 per detected outside write), V-I4 (meta rows never
-// disappear), V-I5 (index ⊇ meta rows), V-I7 (bare Level reads what the vault reads).
+// disappear), V-I5 (index ⊇ meta rows), V-I7 (bare Level reads what the vault reads). N1: open() gives the stored value or
+// VaultStateMissingError (never a value, never a write), create() stores only where nothing is stored (else
+// VaultStateExistsError and nothing written), against the same model.
 //   node test/vault.prop.ts            (FC_RUNS=n to change the number of runs, default 100)
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
@@ -19,7 +21,9 @@ type Op =
   | { t: 'outside'; k: number; n: number | null }
   | { t: 'clear'; c: number }
   | { t: 'roundtrip'; c: number }
-  | { t: 'cut'; inner: { t: 'set' | 'remove' | 'update'; k: number; n: number }; at: number };
+  | { t: 'cut'; inner: { t: 'set' | 'remove' | 'update'; k: number; n: number }; at: number }
+  | { t: 'open'; k: number; tab: number }
+  | { t: 'create'; k: number; tab: number; n: number };
 
 const opArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ t: fc.constant('set' as const), k: fc.nat(2), tab: fc.nat(1), n: fc.nat(5) }) },
@@ -29,6 +33,8 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ t: fc.constant('clear' as const), c: fc.nat(1) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('roundtrip' as const), c: fc.nat(1) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('cut' as const), inner: fc.record({ t: fc.constantFrom('set' as const, 'remove' as const, 'update' as const), k: fc.nat(2), n: fc.nat(5) }), at: fc.nat(4) }) },
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('open' as const), k: fc.nat(2), tab: fc.nat(1) }) },
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('create' as const), k: fc.nat(2), tab: fc.nat(1), n: fc.nat(5) }) },
 );
 
 const val = (n: number | null) => (n === null ? null : { n: BigInt(n) });
@@ -56,6 +62,16 @@ async function run(ops: Op[]) {
       touched(op.k); const next = { n: (current(op.k)?.n ?? 0n) + 1n };
       await tabs[op.tab].update(ref(op.k)[0], ref(op.k)[1], (c: any) => ({ n: (c?.n ?? 0n) + 1n }));
       const m = model.get(op.k)!; m.value = next; m.gen += 1; m.vaultSaw = H(next);
+    } else if (op.t === 'open') {
+      const [a, id] = ref(op.k); touched(op.k); seen.opens++;
+      const r = await tabs[op.tab].open(a, id).then((x) => ({ x }), (err) => ({ err }));
+      if (current(op.k) === null) assert.ok('err' in r && (r.err as any)?.code === 'CALL_GUARD_VAULT_STATE_MISSING', `N1: open of an empty key ${op.k} -> VaultStateMissingError`);
+      else assert.ok('x' in r && H(r.x) === H(current(op.k)), `N1: open of key ${op.k} -> the stored value`);
+    } else if (op.t === 'create') {
+      const [a, id] = ref(op.k); seen.creates++;
+      const r = await tabs[op.tab].create(a, id, val(op.n)).then(() => null, (err) => err);
+      if (current(op.k) === null) { assert.equal(r, null, `N1: create on an empty key ${op.k} stores`); wrote(op.k, val(op.n)); }
+      else { assert.equal((r as any)?.code, 'CALL_GUARD_VAULT_STATE_EXISTS', `N1: create over a stored key ${op.k} -> VaultStateExistsError`); touched(op.k); seen.createsRefused++; }
     } else if (op.t === 'outside') {
       const [a, id] = ref(op.k); seen.outside++;
       if (op.n === null) await bare(e).forContract(a).remove(id); else await bare(e).forContract(a).set(id, val(op.n));
@@ -122,8 +138,8 @@ async function run(ops: Op[]) {
 }
 
 const runs = Number(process.env.FC_RUNS ?? 100);
-let steps = 0; const seen = { cutsThatCut: 0, cutsCompleted: 0, outside: 0, clears: 0, roundtrips: 0 };
-await check(`property: ${runs} random runs of up to 12 steps (2 tabs, outside writes, clears, export/import round trips, cuts before a random write) keep V-I1, V-I2, V-I4, V-I5, V-I7`, async () => {
+let steps = 0; const seen = { cutsThatCut: 0, cutsCompleted: 0, outside: 0, clears: 0, roundtrips: 0, opens: 0, creates: 0, createsRefused: 0 };
+await check(`property: ${runs} random runs of up to 12 steps (2 tabs, outside writes, clears, export/import round trips, cuts before a random write, N1 open / create) keep V-I1, V-I2, V-I4, V-I5, V-I7 and open / create against the model`, async () => {
   await fc.assert(fc.asyncProperty(fc.array(opArb, { minLength: 1, maxLength: 12 }), async (ops) => { steps += ops.length; await run(ops); }), { numRuns: runs, seed: Number(process.env.FC_SEED ?? 20261220) });
   console.log(`  ${steps} steps checked: ${JSON.stringify(seen)}`);
 });

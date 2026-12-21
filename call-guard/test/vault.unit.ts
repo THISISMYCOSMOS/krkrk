@@ -51,6 +51,9 @@ const ops: Op[] = [
   { name: 'same value again', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', { n: 1n }), id: 'k', before: { n: 1n }, after: { n: 1n } },
   { name: 'opaque value (Map)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', new Map([[1, 'x']])), id: 'k', before: { n: 1n }, after: new Map([[1, 'x']]) },
   { name: 'clear() (two keys)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); await v.forContract(ADDR_A).set('j', { n: 9n }); }, run: (v) => v.forContract(ADDR_A).clear(), id: 'k', before: { n: 1n }, after: null },
+  { name: 'create() on a new key (N1)', pre: async () => {}, run: (v) => v.create(ADDR_A, 'k', { n: 1n }), id: 'k', before: null, after: { n: 1n } },
+  { name: 'create() after remove (N1)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); await v.forContract(ADDR_A).remove('k'); }, run: (v) => v.create(ADDR_A, 'k', { n: 2n }), id: 'k', before: null, after: { n: 2n } },
+  { name: 'update({ mustExist }) (N1)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.update(ADDR_A, 'k', (c: any) => ({ n: c.n + 1n }), { mustExist: true }), id: 'k', before: { n: 1n }, after: { n: 2n } },
   { name: 'importRecord copy onto a key', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: async (v) => { const m = (await v.meta(ADDR_A, 'k'))!; await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 5n }, { v: 2, root: m.root, lineage: 'other.l1', generation: 7, ancestry: [], stateHash: H({ n: 5n }) }, { generation: m.generation, stateHash: m.stateHash }, 'copy'); }, id: 'k', before: { n: 1n }, after: { n: 5n } },
 ];
 for (const op of ops) {

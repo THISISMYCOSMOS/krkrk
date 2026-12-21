@@ -8,7 +8,10 @@
 //     examples' way (`existing ?? fresh` as initialPrivateState). Expected for every subject at df6f00f: the join returns
 //     with no error, the device then holds a state that matches no landed count (a new secret: word `silent-fresh`),
 //     the counts verdict is `lost`; #new-participant (nobody has called yet) is ok.
-//   node test/lab/n1-join.ts [--runs N] [--log test/logs/n1-repro.txt]
+//  4. N1-2 (after the vault change): vault-guard-portable joins with vault.open / vault.create and find without
+//     initialPrivateState: the join is refused (state-missing, nothing written), the lab as the person brings the
+//     original device's backup (#other-device, #store-wiped) or chooses create (#new-participant), then ok; 0 red.
+//   node test/lab/n1-join.ts [--runs N] [--log test/logs/n1-fix.txt]   (test/logs/n1-repro.txt: the same file at bd5d65d, before the fix)
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,10 +65,18 @@ assert.equal(version, '6.0.0');
 // ---- 3. scene 28
 const SUBJECTS = ['plain-sdk', 'official-best', 'call-guard', 'vault-guard-portable'];
 const VARIANTS = ['other-device', 'store-wiped', 'new-participant'];
-/** What each subject must show at df6f00f (no vault open/create yet: vault-guard-portable joins the official examples' way too). */
-const EXPECT: Record<string, Record<string, { result: string; word: string }>> = Object.fromEntries(SUBJECTS.map((s) => [s, {
-  'other-device': { result: 'lost', word: 'silent-fresh' }, 'store-wiped': { result: 'lost', word: 'silent-fresh' }, 'new-participant': { result: 'ok', word: 'joined-new' },
-}]));
+/** What each subject must show. The three that join the official examples' way: the repro. vault-guard-portable (N1-2:
+ * vault open / create, join without initialPrivateState): the join is refused with nothing written, the person brings
+ * the backup (or, as a new participant, chooses create), then ok: one intervention per cell. */
+const OFFICIAL = { 'other-device': { result: 'lost', word: 'silent-fresh' }, 'store-wiped': { result: 'lost', word: 'silent-fresh' }, 'new-participant': { result: 'ok', word: 'joined-new' } };
+const EXPECT: Record<string, Record<string, { result: string; word: string; actions?: string; device?: number }>> = {
+  'plain-sdk': OFFICIAL, 'official-best': OFFICIAL, 'call-guard': OFFICIAL,
+  'vault-guard-portable': {
+    'other-device': { result: 'ok', word: 'state-missing', actions: 'import-backup', device: 3 },
+    'store-wiped': { result: 'ok', word: 'state-missing', actions: 'import-backup', device: 3 },
+    'new-participant': { result: 'ok', word: 'state-missing', actions: 'create-new', device: 1 },
+  },
+};
 const tmp = mkdtempSync(path.join(tmpdir(), 'cg-n1-'));
 try {
   const log = console.log; const lines: string[] = []; console.log = (...a: unknown[]) => { lines.push(a.join(' ')); };
@@ -86,9 +97,19 @@ try {
     say(line);
     assert.ok(cs.every((c: any) => c.result === want.result), `${s} #${v}: ${want.result} in every run (${res})`);
     assert.ok(w.every((x: string) => x === want.word), `${s} #${v}: first join word ${want.word} in every run (${w})`);
+    if (want.actions) {
+      assert.ok(cs.every((c: any) => c.human.actions.join(' ') === want.actions && c.interventions === 1 && !c.red && c.counts.device === want.device && c.counts.chain === want.device), `${s} #${v}: person ${want.actions} once, then chain = device = ${want.device}, not red`);
+      assert.ok(cs.every((c: any) => c.outcomes.at(-1) === 'joined'), `${s} #${v}: the join after the person goes through`);
+    }
   }
   const silent = rep.cells.filter((c: any) => c.outcomes[0] === 'silent-fresh');
-  say(`RESULT repro: silent fresh secret (join returned with no error, device state after it matches no landed count while the chain holds the participant's calls) in ${silent.length}/${rep.cells.filter((c: any) => c.variant !== 'new-participant').length} cells of #other-device and #store-wiped, every subject; each such cell lost (chain 3, device 1)`);
+  const officialCells = rep.cells.filter((c: any) => c.subject !== 'vault-guard-portable' && c.variant !== 'new-participant');
+  const vg = rep.cells.filter((c: any) => c.subject === 'vault-guard-portable');
+  say(`RESULT fix (vault open / create + guard): vault-guard-portable ok ${vg.filter((c: any) => c.result === 'ok').length}/${vg.length}, silent fresh 0/${vg.length}, join refused with nothing written then the person's one action (${[...new Set(vg.flatMap((c: any) => c.human.actions))].join(' / ')}) in ${vg.filter((c: any) => c.interventions === 1).length}/${vg.length}, red ${vg.filter((c: any) => c.red).length}`);
+  assert.equal(vg.filter((c: any) => c.outcomes[0] === 'silent-fresh').length, 0);
+  assert.equal(code, 0, 'no red cell: lab exit 0');
+  say(`RESULT repro: silent fresh secret (join returned with no error, device state after it matches no landed count while the chain holds the participant's calls) in ${silent.length}/${officialCells.length} cells of #other-device and #store-wiped for the three subjects that join the official examples' way (plain-sdk, official-best, call-guard); each such cell lost (chain 3, device 1)`);
+  assert.equal(silent.length, officialCells.length);
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const lg = arg('--log');
 if (lg) { mkdirSync(path.dirname(lg), { recursive: true }); writeFileSync(lg, out.join('\n') + '\n'); }

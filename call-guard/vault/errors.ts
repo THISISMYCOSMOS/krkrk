@@ -42,3 +42,33 @@ export class VaultStaleDecisionError extends StaleDecisionError {
     this.name = 'VaultStaleDecisionError';
   }
 }
+/**
+ * N1 (FINDINGS 2026-12-22 H1–H4): open() found nothing stored for the key (never written on this device, its store wiped,
+ * or removed: `tombstone`). Nothing was written. Never answered by making a new state: a new participant calls create().
+ */
+export class VaultStateMissingError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_STATE_MISSING';
+  key: string; tombstone: boolean; generation: number | null;
+  constructor(key: string, tombstone: boolean, generation: number | null) {
+    super(`call-guard vault: nothing is stored for this contract and private state id on this device${tombstone ? ' (it was removed)' : ''}; nothing was written. Bring the state from the original device or a backup; call create() only for a new participant.`);
+    this.name = 'VaultStateMissingError'; this.key = key; this.tombstone = tombstone; this.generation = generation;
+  }
+}
+/** N1: create() found a state already stored for the key. Nothing was written: open() it instead. */
+export class VaultStateExistsError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_STATE_EXISTS';
+  key: string; generation: number;
+  constructor(key: string, generation: number) {
+    super('call-guard vault: a private state is already stored for this contract and private state id; nothing was written. Use open() to read it.');
+    this.name = 'VaultStateExistsError'; this.key = key; this.generation = generation;
+  }
+}
+/** N1: open({ check }) — the app's own comparison with what the chain shows returned false. Nothing was written or deleted. */
+export class VaultStateMismatchError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_STATE_MISMATCH';
+  key: string; generation: number;
+  constructor(key: string, generation: number) {
+    super('call-guard vault: the stored private state does not match what the chain shows (the app\'s check() returned false); nothing was written or deleted.');
+    this.name = 'VaultStateMismatchError'; this.key = key; this.generation = generation;
+  }
+}

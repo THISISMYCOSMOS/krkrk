@@ -1,0 +1,19 @@
+# N1 repro (lab scene 28 join-fresh-secret), 2026-12-21T22:02:35.910Z, node v22.23.5, 10 run(s) per cell
+ok pin: midnight-js-contracts 6.0.0 dist/index.js setOrGetInitialPrivateState at line 5218: line 5253 `await privateStates.set(privateStateId, options.initialPrivateState);` right under `if (hasInitialPrivateState(options)) {` (no read first); line 5258 throws PrivateStateNotFoundError when it is absent and nothing is stored
+ok fake find = 6.0.0: absent + nothing stored -> PrivateStateNotFoundError; present -> stored as is (also over a stored state, no error); absent + stored -> the stored state; initial without id -> IncompleteFindContractPrivateStateConfig
+lab exit 0, 120 cells, plaintext hits 0
+subject / variant: result, first join word (n of runs), chain / device counts, interventions, person actions, red
+plain-sdk             #other-device     lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+plain-sdk             #store-wiped      lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+plain-sdk             #new-participant  ok 10/10; joined-new 10/10; chain 1 device 1; interventions 0; actions -; red 0
+official-best         #other-device     lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+official-best         #store-wiped      lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+official-best         #new-participant  ok 10/10; joined-new 10/10; chain 1 device 1; interventions 0; actions -; red 0
+call-guard            #other-device     lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+call-guard            #store-wiped      lost 10/10; silent-fresh 10/10; chain 3 device 1; interventions 0; actions -; red 0
+call-guard            #new-participant  ok 10/10; joined-new 10/10; chain 1 device 1; interventions 0; actions -; red 0
+vault-guard-portable  #other-device     ok 10/10; state-missing 10/10; chain 3 device 3; interventions 10; actions import-backup; red 0
+vault-guard-portable  #store-wiped      ok 10/10; state-missing 10/10; chain 3 device 3; interventions 10; actions import-backup; red 0
+vault-guard-portable  #new-participant  ok 10/10; state-missing 10/10; chain 1 device 1; interventions 10; actions create-new; red 0
+RESULT fix (vault open / create + guard): vault-guard-portable ok 30/30, silent fresh 0/30, join refused with nothing written then the person's one action (import-backup / create-new) in 30/30, red 0
+RESULT repro: silent fresh secret (join returned with no error, device state after it matches no landed count while the chain holds the participant's calls) in 60/60 cells of #other-device and #store-wiped for the three subjects that join the official examples' way (plain-sdk, official-best, call-guard); each such cell lost (chain 3, device 1)

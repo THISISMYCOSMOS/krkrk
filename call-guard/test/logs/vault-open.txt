@@ -1,0 +1,21 @@
+# vault open / create (N1, CONTRACTS 1.3.7), 2026-12-21T22:00:03.572Z, node v22.23.5
+PASS #1 open: never-written key -> VaultStateMissingError (tombstone false, generation null), 0 db writes, get still null
+PASS #2 open: removed key -> VaultStateMissingError (tombstone true, generation 2), the tombstone kept
+PASS #3 open: stored key -> the state, generation unchanged, 0 db writes
+PASS #4 open({ check }): true -> the state; false -> VaultStateMismatchError, 0 writes, state unchanged; a throw passes on as is; a non-function -> InvalidArgumentError
+PASS #5 open({ check }): check runs after the key lock is released (it may read the vault, even the same key)
+PASS #6 create: never-written key -> stored, generation 1, own lineage, indexed, raw meta settled (V-I1), bare Level reads it (V-I7)
+PASS #7 create: stored key -> VaultStateExistsError (generation), 0 writes, the state unchanged (also for the same value)
+PASS #8 create: after remove -> stored, generation 3, the same root; create(null | undefined) -> InvalidArgumentError, 0 writes
+PASS #9 create: two tabs create the same key at once, 20 rounds -> exactly one ok, the other VaultStateExistsError; the winner's value, generation 1
+PASS #10 foreign network: open reads; create -> VaultForeignNetworkError, not one raw row changed
+PASS #11 update({ mustExist: true }): missing -> VaultStateMissingError, fn not called, 0 writes; stored -> updated (+1); no option -> fn(null) as in 0.1
+PASS #12 V-I16: the three errors carry no state (message, fields, JSON); the key is the guard key (0.3)
+PASS #13 N1 path: the official examples' `get() ?? fresh` over a vault silently gives a new secret; open() refuses on the same empty device
+PASS #14 create cut before each of its writes: after a restart S ∈ {absent, initial}, meta settled; open gives initial or VaultStateMissingError, a second create gives VaultStateExistsError or stores
+PASS shipped vault: 14/14 checks
+PASS mutant "open이 없음을 숨김 (null을 돌려줌)": red 6/14 (#1 #2 #4 #12 #13 #14)
+PASS mutant "create가 있는 상태를 덮어씀": red 4/14 (#7 #9 #12 #14)
+PASS mutant "check 결과를 무시": red 2/14 (#4 #12)
+PASS mutant "update mustExist 무시": red 1/14 (#11)
+PASS mutants caught 4/4
