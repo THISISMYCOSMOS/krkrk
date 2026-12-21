@@ -214,6 +214,7 @@ FINAL-PLAN 3절의 문장을 그대로 옮겼어요. V2 한 줄만 CONTRACTS 3�
 
 - L1~L6. 1차안 5.2절 ① 그대로(90초 안 격자, 대상 셋 칸당 10회, 망가뜨린 guard 5종에서 빨간 칸, 가상 사용자가 어댑터 50줄 이하로 붙임, 평문 0).
 - L7. **(고침, CONTRACTS 4절에 맞춤)** 가짜 체인 lab에서 대상 6(`plain-sdk`, `memory-sdk`(bboard-ui 모양), `journal-c`, `official-best`, `call-guard`, `vault-guard-portable`) × 18장면(장면 1–9는 끊는 방법 `@kill`·`@tab`·`@block` 셋), 칸당 10회. `memory-sdk`는 기기·이동 장면 전부 분실, `official-best`는 어느 장면에서 잃는지 그대로 보고(그 군이 지킨 장면은 vault 이득으로 안 셈, M4), `call-guard`·`vault-guard-portable`은 틀린 판정 0. `not-run`이 하나라도 있으면 미통과. 원자료(jsonl) 커밋. 실제 망(devnet) 부분 격자는 L7이 아니라 D3의 24칸(M3: 2앱 × 3구현 × 4상황) 그대로예요. 옛 문장("인메모리 + 일반 SDK"와 "vault + call-guard + portable" 둘, 16장면 × 10회)은 장면 17·18과 대상 넷이 더해지기 전 것이에요(FABLE-REVIEW-CONTRACTS 권고 10).
+  - **메모(2026-12-21, 기준 숫자는 안 바꿈):** "`memory-sdk`는 기기·이동 장면 전부 분실"은 장면 15·16(`move-stale-backup`, `move-foreign-backup`)에서 사실이 아니에요. 둘 다 10/10 `ok`(`test/logs/lab-grid-summary.txt` 6절); 나머지 기기·이동 장면(10–14)은 매 회 분실. 이 문장을 어떻게 고칠지는 독립 검토(`docs/FABLE-JUDGE-GRID.md`, 진행 중) 뒤에 정해요.
   - 장면 18(`ledger-era-mismatch`)의 합격(결정 D-10, MASTER-PLAN B8): `call-guard`·`vault-guard-portable`의 결과 ∈ {`stored`, `pending`, `undecidable`}, 시대 차이만으로 `dropped`·삭제 **0**(I37, 시대를 넘은 버림 없음).
 - L8. 격자가 곧 적합성 표: `docs/spec/`의 MUST 조항마다 칸 id가 1개 이상 대응(1차안 ⑦의 P2를 여기로).
 
@@ -222,6 +223,7 @@ L1–L6을 하나씩 세려고 1차안(프로젝트 파일 `FABLE-PLAN.md` 5.2�
 - L1. 끊는 지점 9개(증명 전, 증명 중, 지갑에 넘기기 직전, 넘긴 뒤 반환 전, 반환 직후, 저장 직전, 저장 직후·일지 삭제 전, 제출 뒤 인덱서 끊김, 지갑 제출 오류)와 동시 호출 1종. 끊는 방법 3종(프로세스 강제 종료, Chromium 탭 종료, provider 차단).
 - L2. `npx call-guard lab`(가짜 체인) 한 명령이 90초 안에 격자를 내고, 틀린 칸이 있으면 종료 코드가 0이 아님.
 - L3. 대상 셋(일반 SDK, 직접 일지 C 33줄, call-guard)을 같은 어댑터 인터페이스로 돌려 칸당 10회 이상. 결과가 README 3군 표의 결론을 재현: 일반 SDK는 넘긴 뒤 칸 전부 분실, C는 "노드에 안 감" 칸에서 풀리지 않는 잠김, call-guard는 틀린 판정 0. 장치와 원자료(jsonl)를 커밋.
+  - **메모(2026-12-21, 기준 숫자는 안 바꿈):** "C는 노드에 안 감 칸에서 풀리지 않는 잠김"은 격자의 강한 C(`lab/subjects/journal-c.ts`, C13)로는 재현되지 않았어요. 그 칸(`cut-before-submit` @kill·@tab·@block)에서 강한 C는 10/10 `ok`로, call-guard처럼 TTL + 여유 뒤 버려요(`test/logs/lab-grid-summary.txt` 5절 (b)). 이 문장이 맞는지의 판단은 독립 검토(`docs/FABLE-JUDGE-GRID.md`, 진행 중)가 나올 때까지 보류해요.
 - L4. 시험기가 거짓 초록을 내지 않음: `test/mutants.ts`의 망가뜨리기 중 판정에 닿는 5개 이상을 넣은 guard를 대상으로 돌리면 각각 빨간 칸이 1개 이상.
 - L5. 새 맥락의 가상 사용자가 시험기 문서만 받고, call-guard를 쓰지 않는 구현에 어댑터 50줄 이하로 붙여 격자를 냄(도움 0).
 - L6. 보고서는 JSON(스키마 문서 있음)과 HTML 한 장. 표식 문자열을 담은 비공개 상태로 돌려도 보고서에 평문 0건.
