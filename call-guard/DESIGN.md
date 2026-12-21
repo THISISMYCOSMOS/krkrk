@@ -133,6 +133,14 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 
 아래는 판마다 바뀐 것이에요. 위 본문이 지금 판의 설명이고, 여기 적힌 옛 동작(한 요청 읽기, `O_EXCL` 만들기 등)은 지금 판에 없어요.
 
+### Fable 검토 G 고침 (2026-12-20, `39b1e63`·`ada94e7`, 판 번호는 아직 0.1.1-rc1)
+
+- 필수 4건: `open({ id })`은 같은 내용일 때만 같은 호출(I42 ①), `open({ phase: 'submitted' })`은 바탕 필수(I42 ③), 다른 원장 시대 항목의 `force`는 TTL + 여유 뒤에만(I38), 기한에 걸려 안 본 항목은 `journal: 'unknown'`(I40).
+- 권장(코드): `open()` TTL < 1e12 거부, `OpenSpec.era`, `stored` 뒤 던지지 않음(I44), `wrap()`의 era·`circuitIds`(I43), guard의 era는 만들 때 한 번(I46), 백그라운드 `InvariantError`는 `warning`(`invariant`)·`watch` `onError`, `DiscardOptions.storedHash`(선택), 둘째 `submitTx` 거부(I45), 이 실행 자신의 제출 전 잔여물은 바로 지움(I20).
+- `reason`(`SettleReason`): 같은 이름의 결과를 화면이 가를 수 있게(ui 갈래 요청, CONTRACTS 5.1). 판정표 줄은 그대로이고 줄마다 `reason`이 정해졌어요(`docs/DECISIONS.md`).
+- 새 조건 I38–I46, runtime `checkForce`·`checkOpened`, 변이 X49–X65. `npm test` ok 325줄(`e1bf292`). model 30000개와 변이 전체는 아직 다시 안 돌렸어요.
+- Node `worker_threads`는 지원 범위 밖으로 적었어요(README 한계 19).
+
 ### B 묶음 (2026-12-20, `3d364e0`·`7254dbe`, 판 번호는 아직 0.1.1-rc1)
 
 - B1 스스로 정리: `callTx`·`open()`이 자리에 남은 앞 호출을 `reconcile()`처럼 한 번 정리해요(`PendingCallError.settled`). 죽은 주인의 예약도 `settled` 사건을 내요(I22). 자리 잡기에도 I34(잠금을 잃으면 만들지 않음). `reconcile({ deadlineMs, signal })`(보지 못한 항목 `offline`, 정리 중이던 항목 `busy` + 늦은 `settled` 사건, I23), `watch()`.
