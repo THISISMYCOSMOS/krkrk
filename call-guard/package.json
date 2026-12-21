@@ -18,13 +18,16 @@
     "build": "node test/pack/build.mjs",
     "prepack": "node test/pack/build.mjs",
     "lab": "node lab/cli.ts lab",
-    "test:lab": "node test/lab/injection.unit.ts && node test/lab/report.unit.ts && tsc -p lab/tsconfig.json",
+    "test:lab": "node test/lab/injection.unit.ts && node test/lab/report.unit.ts && node test/lab/subjects.unit.ts && tsc -p lab/tsconfig.json",
     "test:flow": "node test/flow.grid.ts --runs 10 --log test/logs/flow-F1F2.txt",
     "test:pack": "node test/pack/smoke.mjs",
     "check:entry": "node test/pack/entry-graph.check.ts",
     "test:vault-browser": "node test/vault.browser.ts && node test/vault.v4.ts",
     "test:portable": "node test/portable.verdicts.ts && node test/portable.export.ts && node test/portable.stale.ts && node test/portable.plaintext.ts && node test/portable.kill.ts && node test/portable.crash.ts && node test/portable.realvault.ts && tsc -p portable/tsconfig.json",
-    "test:portable-mutants": "node test/portable.mutants.ts --ref HEAD --log test/logs/portable-P6-mutants.txt"
+    "test:portable-mutants": "node test/portable.mutants.ts --ref HEAD --log test/logs/portable-P6-mutants.txt",
+    "test:ui-react": "node test/ui/scenarios/screens.ts && node test/ui/scenarios/vote.ts && node test/ui/scenarios/demo.ts && tsc -p ui/react/tsconfig.json && tsc -p playground/tsconfig.json",
+    "test:resume": "node test/twoproc/repro-resume.ts",
+    "test:upgrade": "node test/upgrade.unit.ts"
   },
   "engines": {
     "node": ">=22.18"
@@ -44,10 +47,14 @@
     "@midnightntwrk/midnight-js-types": "^6.0.0",
     "@midnightntwrk/midnight-js-utils": "^6.0.0",
     "@midnightntwrk/testkit-js": "^6.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^5.0.1",
     "pino": "^10.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "ws": "*"
   },
@@ -100,7 +107,9 @@
     "lab/README.md",
     "lab/report/SCHEMA.md",
     "lab/report/schema.json",
-    "support/schema.json"
+    "support/schema.json",
+    "docs/BACKUP-FORMAT.md",
+    "vault/README.md"
   ],
   "dependencies": {
     "memory-level": "^3.1.0"
