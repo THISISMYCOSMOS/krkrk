@@ -18,3 +18,7 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 ## LAB4 시험대·검사기 (TEST-DESIGN 2.1–2.2, 측정 전 고정 2026-12-21T16:27Z)
 - lab/judge/check.ts f0554d1e3b272ff3a4c31a6270b2e338369bf69696c737f7b8d0bf4327e22ab2 (검사기: runs.jsonl만 읽음, node:fs·path·url만 가져옴)
 - docs/gate3/BENCH.md 1829670d907732e63adacda583aee296b3d770cb09e2af57edd22480e31e75fd (격자 bench/1, 씨앗 bc2bdca9f48591ad70233c0ab5df0f36, 146칸)
+
+## 남이 쓴 장면 (P3, T5·T3 출처, 격리 세션 2026-12-21, 원본 /home/user/iso-scenes·iso-ctrl)
+- 6b6295724af2c7f23eb2c28986aac04dcc1af6867b95d3e838529d2b7d4c3e04  BENCH-OTHERS.md
+- 74241a9e6d18edeccfb1c2ea44118a629f5b85a34585b77e7eec8ea1c79a4d84  BENCH-CONTROL-SIDE.md
