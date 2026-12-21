@@ -1,0 +1,10 @@
+# node test/portable.export.ts — 2026-12-21T07:40:58Z, commit 54e7e35 (wt-portable), node v22.23.5
+ok   2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried (863 ms)
+ok   2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) (1524 ms)
+ok   2.3.4: a vault on another network makes only an archive, under the recorded network (1125 ms)
+ok   2.2.1 / 1.5.2: offline -> ExportOfflineError; a weak backup password -> BackupExportError; chosen keys (975 ms)
+ok   tombstones: a deleted key travels as a point with a null export; the payload names the network and the account (813 ms)
+ok   CONTRACTS 7 interop: the inner export is an official PrivateStateExport the bare official Level store imports (1195 ms)
+
+portable export: 6/6 passed
+# exit 0

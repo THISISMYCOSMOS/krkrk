@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
-import { FakeNet, test, finish, A1, PW, BPW, NETWORK_ID, H } from './portable.fixture.ts';
+import { FakeNet, test, finish, A1, A2, PW, BPW, NETWORK_ID, H } from './portable.fixture.ts';
 import { createCallGuard, MemoryJournalStore, keyOf } from './portable.src.ts';
 import { fromVault, exportBackup, inspectBackup, importBackup, type ImportContext, type ImportChoice, type ImportReport } from '../portable/index.ts';
+import { openFile, verifyContents } from '../portable/inner.ts';
 
 const VAULT = new URL('../vault/index.ts', import.meta.url);
 if (!existsSync(fileURLToPath(VAULT))) {
@@ -151,6 +152,23 @@ test('real vault: signing keys are not in the CONTRACTS 1.3 surface (no signingK
   for (const m of ['signingKeyMeta', 'listSigningKeys', 'importSigningKeyRecord']) assert.equal(typeof a.vault[m], 'undefined', `${m} appeared: wire it in vault-port.ts`);
   await assert.rejects(backup(a, { includeSigningKeys: true }), /listSigningKeys/);
   assert.ok((await backup(a)).file, 'without signing keys the export works');
+});
+
+test('real vault: archive() with signing keys and a removed one opens as a backup (2.2.2); judging signing keys needs the missing members', async () => {
+  const net = new FakeNet();
+  const db = new MemoryLevel<string, string>();
+  const chain = { observe: (t: string[]) => net.observe(t), genesis: () => net.genesis(), anchor: async () => { const r = await net.read(); return { height: r.height, blockHash: r.blockHash, chainTime: r.chainTime }; } };
+  const a = await mod.createVault({ name: `pv-sk-${seq++}`, accountId: ACCT, password: () => PW, networkId: NETWORK_ID, chain, locks: mod.memoryLocks(), levelFactory: () => db, signingKeys: 'include' });
+  await a.forContract(A1).set('s1', v(1));
+  await a.setSigningKey(A1, { tag: 'schnorr', value: '11'.repeat(32) });
+  await a.setSigningKey(A2, { tag: 'schnorr', value: '22'.repeat(32) });
+  await a.removeSigningKey(A2);
+  const file = await a.archive({ password: BPW, includeSigningKeys: true });
+  const p = await verifyContents(await openFile(file, BPW), BPW);
+  assert.equal(p.signing.size, 2); assert.equal(p.signing.get(A2), null, 'the removed key is a tombstone point');
+  const b = await device(net, 'B');
+  await assert.rejects(inspectBackup(file, ctx(b)), /signing-key points/, 'refused before anything is written');
+  assert.equal(await b.vault.forContract(A1).get('s1'), null);
 });
 
 await finish('portable over the real vault');
