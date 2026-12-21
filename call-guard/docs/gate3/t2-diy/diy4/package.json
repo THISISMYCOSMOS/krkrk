@@ -1,0 +1,27 @@
+{
+  "name": "midnight-private-state-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "node --experimental-strip-types --test --test-reporter=spec test/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-level-private-state-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-types": "6.0.0"
+  },
+  "devDependencies": {
+    "@midnight-ntwrk/compact-runtime": "^0.22.0",
+    "@midnightntwrk/midnight-js-indexer-public-data-provider": "^6.0.0",
+    "@midnightntwrk/midnight-js-protocol": "^6.0.0",
+    "@midnightntwrk/testkit-js": "^6.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

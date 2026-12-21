@@ -1,0 +1,104 @@
+
+> persist-ps@0.1.0 test
+> node --test test/*.test.ts
+
+TAP version 13
+# child: killed at submitted
+# Subtest: normal call stores the next private state and clears the journal
+ok 1 - normal call stores the next private state and clears the journal
+  ---
+  duration_ms: 176.660182
+  type: 'test'
+  ...
+#   recover -> committed SucceedEntirely
+# child: killed at submitting
+# Subtest: page killed at "submitted" while the tx is pending: the next page recovers (committed)
+ok 2 - page killed at "submitted" while the tx is pending: the next page recovers (committed)
+  ---
+  duration_ms: 3089.431797
+  type: 'test'
+  ...
+#   recover -> discarded expired-unseen
+# child: killed at prepared
+# Subtest: page killed at "submitting" while the tx is pending: the next page recovers (discarded)
+ok 3 - page killed at "submitting" while the tx is pending: the next page recovers (discarded)
+  ---
+  duration_ms: 3139.187955
+  type: 'test'
+  ...
+#   recover -> discarded never-submitted
+# Subtest: page killed at "prepared" while the tx is pending: the next page recovers (discarded)
+ok 4 - page killed at "prepared" while the tx is pending: the next page recovers (discarded)
+  ---
+  duration_ms: 798.883
+  type: 'test'
+  ...
+# Subtest: the next call after a reload settles the pending one first (no lost update)
+ok 5 - the next call after a reload settles the pending one first (no lost update)
+  ---
+  duration_ms: 1921.831861
+  type: 'test'
+  ...
+# Subtest: cut connection to the indexer while waiting: retried, state stored
+ok 6 - cut connection to the indexer while waiting: retried, state stored
+  ---
+  duration_ms: 2630.068931
+  type: 'test'
+  ...
+# Subtest: node accepted the tx but the answer was lost: found by its pre-recorded id
+ok 7 - node accepted the tx but the answer was lost: found by its pre-recorded id
+  ---
+  duration_ms: 128.275523
+  type: 'test'
+  ...
+# Subtest: lost answer and the tx is still not visible: PendingCallError, then recover() commits
+ok 8 - lost answer and the tx is still not visible: PendingCallError, then recover() commits
+  ---
+  duration_ms: 1507.399352
+  type: 'test'
+  ...
+# Subtest: FailEntirely: TxFailedError carries the private state, store keeps the old one
+ok 9 - FailEntirely: TxFailedError carries the private state, store keeps the old one
+  ---
+  duration_ms: 140.304723
+  type: 'test'
+  ...
+# Subtest: FailFallible: onFailFallible decides; keepFromTxFailedError helper
+ok 10 - FailFallible: onFailFallible decides; keepFromTxFailedError helper
+  ---
+  duration_ms: 250.707903
+  type: 'test'
+  ...
+# Subtest: tx never included: given up after ttl + grace, old state kept
+ok 11 - tx never included: given up after ttl + grace, old state kept
+  ---
+  duration_ms: 2636.580304
+  type: 'test'
+  ...
+# Subtest: concurrent calls in one page are serialized (no lost update)
+ok 12 - concurrent calls in one page are serialized (no lost update)
+  ---
+  duration_ms: 520.570219
+  type: 'test'
+  ...
+# Subtest: move to another device mid-call: export (with journal) -> import -> recover commits
+ok 13 - move to another device mid-call: export (with journal) -> import -> recover commits
+  ---
+  duration_ms: 1680.921477
+  type: 'test'
+  ...
+# Subtest: ensure() regenerates a missing state (e.g. from keys) once
+ok 14 - ensure() regenerates a missing state (e.g. from keys) once
+  ---
+  duration_ms: 118.191543
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19358.363668

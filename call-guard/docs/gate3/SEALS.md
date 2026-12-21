@@ -1,1 +1,16 @@
 G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 2026-12-21
+
+## G1 옮긴 앱 이식 diff (P5 라, 2026-12-21 조정자 고정, 파일은 저장소 밖 /mnt/project-files/call-guard-gate3-seals/probe-diffs/)
+- 94d0ec0528809d3526019c714efa826fea3576bdbd3fc3343bc74a918cc54f82  blindcartel-port.diff
+- 38f2dce9511d97b1824060a50b8cef0c1473a610b0d06686d4ceb02fbf9ac369  capacity-exchange-port.diff
+- 6d14cbcbba9fcaa829ad23cb904af2ca5958f2db4a4132b82010e4487e8362d7  marketplace-port.diff
+- 3f3c1d28a250b3b74cf308a5c6e2f548261244a3b6a02998fbb3f8a3f910bf26  seabattle-port-partial.diff
+- 4a9fd2c5a2c61a315763c3cd7c9a366c6aa131c7756b81d8b3af8bd247261e76  sotto-port.diff
+
+## T2 직접 구현 5개 (G3-TASK.md b1fa5abc 글자 그대로, 경로만 다름; 2026-12-21 14:59–15:44 UTC, 1–3 Opus, 4–5 Sonnet)
+- diy1 e7e69bc9b3c1d6d475266ab042ae9f4dc7e6e69ff1cd8f42b15da06c5bea3990
+- diy2 9a4828c35682ff788a26fd463a20bcee3e8a3c827d9b610555fcebd9f8c9929c
+- diy3 578a64b66edf6a16e93891d1e9a6a2091eb954b5195abf05fc992146c3c20cda
+- diy4 5e155f63f4f2cfb40d8886cb273bc3cf5294a0b4dc4cfe4f957d45064a19c5e4
+- diy5 4d2878c03a7d3636de9a54155d8376d16071b0613801324291b2599b692316ae
+- G3-TASK.md b1fa5abca4f3ba6f5371f3af39a188889296ff10a1a3a9f28533f4cba8ac6bb4

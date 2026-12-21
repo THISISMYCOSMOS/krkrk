@@ -1,0 +1,29 @@
+stores: /tmp/counter-durable-IYTsDc/deviceA/level | /tmp/counter-durable-IYTsDc/deviceB/level
+[deploy] exit=0 signal=null 23.7s
+   RESULT {"step":"deploy","contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"0","privateCounter":0}
+[inc] exit=0 signal=null 23.8s
+   RESULT {"step":"inc","txId":"004f794a0213091619ad0e603e4b6283c177c83a2ed7b5e727db3e0a1e110ff823","recovered":false,"contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"1","privateCounter":1}
+PASS normal call: private counter 1, ledger +1
+[crash-inc] exit=null signal=SIGKILL 22.9s
+   RESULT {"step":"crash-inc","submitted":"0018025d44dde224a6437ea839e08c6edaebd638e226aca318deb07eb0bc619b47"}
+PASS crash right after submit: process was killed after the node accepted the tx
+[show] exit=0 signal=null 5.9s
+   RESULT {"step":"show","recoveredOnOpen":"applied","journalAfterOpen":null,"contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"2","privateCounter":2}
+PASS reload: recovered the next private state (2) and journal is gone
+PASS reload: ledger counter moved too (tx did land)
+[cut-inc] exit=0 signal=null 24.6s
+   RESULT {"step":"cut-inc","txId":"00b5b4a359f9a9975e31a1afef73e16bd48ca0773428779c182425097bc8d5353b","recovered":true,"contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"3","privateCounter":3}
+PASS cut connection while waiting: call settled by recovery, private counter 3
+[export] exit=0 signal=null 34.3s
+   RESULT {"step":"export","file":"/tmp/counter-durable-IYTsDc/backup.json","contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"3","privateCounter":3}
+[import] exit=0 signal=null 33.9s
+   RESULT {"step":"import","recover":"clean","contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"3","privateCounter":3}
+PASS device move: new profile reads private counter 3 after import
+[inc] exit=0 signal=null 22.5s
+   RESULT {"step":"inc","txId":"00206a8c12b496ff7712228966663bc174501f5a79c288662a0e97db3ad7d00e3a","recovered":false,"contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"4","privateCounter":4}
+PASS device move: next call on new profile builds on it (4)
+[crash-plain] exit=null signal=SIGKILL 22.9s
+   RESULT {"step":"crash-plain","submitted":"0074e913d306b0bbee3b252b1df45a4df80d8c1d0144a6b235280ecc8b9bd51256"}
+[show] exit=0 signal=null 4.8s
+   RESULT {"step":"show","recoveredOnOpen":"clean","journalAfterOpen":null,"contractAddress":"043d98dc5ed7eb4773f2184c8460d977bf473f27ad3172ec2abfbf139b5ba386","counterValue":"5","privateCounter":4}
+CONTROL without library: ledger=5 private=4 (ledger moved, private state LOST the increment)

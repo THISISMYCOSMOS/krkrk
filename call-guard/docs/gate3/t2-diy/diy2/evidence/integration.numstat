@@ -1,0 +1,23 @@
+5	10	contract/package.json
+5	1	contract/src/counter.compact
+15	1	contract/src/index.ts
+21	19	contract/src/test/counter-simulator.ts
+9	11	contract/src/test/counter.test.ts
+11	1	contract/src/witnesses.ts
+2	2	contract/tsconfig.json
+6	7	counter-cli/package.json
+136	562	counter-cli/src/api.ts
+29	9	counter-cli/src/cli.ts
+1	14	counter-cli/src/common-types.ts
+24	22	counter-cli/src/config.ts
+3	7	counter-cli/src/standalone.ts
+0	196	counter-cli/src/test/commons.ts
+0	64	counter-cli/src/test/counter.api.test.ts
+3	2	counter-cli/tsconfig.json
+0	47	counter-cli/vitest.config.ts
+0	20	counter-cli/vitest.setup.ts
+2602	2976	package-lock.json
+22	25	package.json
+161	0	/dev/null => counter-cli/src/test/durable-devnet.ts
+565	0	/dev/null => counter-cli/src/wallet.ts
+example-counter base commit: 273f083ab36a52407f16ec9a9796d902226e05d6 (Fri Aug 14 11:33:52 2026 -0400)

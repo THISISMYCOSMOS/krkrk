@@ -1,0 +1,91 @@
+== S2 crash right after node accepted the tx (SIGKILL)
+node accepted tx 0046cb835115e21f3983c6e57887a274d36da57344d1b80aab7374e25de9430206
+!! SIGKILL (right after the node accepted the tx)
+exit=137
+-- fresh process after the kill:
+[15:20:01.233] [32mINFO[39m (600): [36mRecovered interrupted call 9721b8b7-8568-4061-9b71-8079e16ac6cd: committed[39m
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=none
+exit=0
+== S3 crash after the call was journaled+proved but before the node got the tx
+!! SIGKILL (before the node got the tx)
+exit=137
+-- fresh process:
+[15:21:12.102] [33mWARN[39m (1175): [36mCall ac34eb20-d8e5-4c68-bafe-07d72e75509f still has no known outcome; new calls are held until it settles[39m
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=submitting
+exit=0
+== S4 cut connection: node accepted, indexer unreachable (call throws, outcome unknown)
+exit=1
+-- fresh process:
+[15:21:54.394] [33mWARN[39m (2196): [36mCall ac34eb20-d8e5-4c68-bafe-07d72e75509f still has no known outcome; new calls are held until it settles[39m
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=submitting
+exit=0
+-- S3b: stuck 'submitting' entry (never sent) is held; manual verdict after checking the node:
+[15:23:06.409] [33mWARN[39m (3202): [36mCall ac34eb20-d8e5-4c68-bafe-07d72e75509f still has no known outcome; new calls are held until it settles[39m
+forced discard of ac34eb20-d8e5-4c68-bafe-07d72e75509f
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=none
+exit=0
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=none
+exit=0
+== S4 cut connection: node accepted tx, indexer unreachable
+node accepted tx 0059a0800759de389d51e74651370e6c8161080fffbcb809c5c76d727f4e51c51b
+call threw InDoubtError: call c427a34d-a8c4-4d52-a28c-6293b251d3b5 (increment) is in doubt: could not reach the indexer
+RESULT public.round=2 private.privateCounter=2 journal.seq=2 pending=submitted
+exit=0
+-- fresh process (indexer reachable again):
+[15:25:15.475] [32mINFO[39m (5838): [36mRecovered interrupted call c427a34d-a8c4-4d52-a28c-6293b251d3b5: committed[39m
+RESULT public.round=3 private.privateCounter=3 journal.seq=3 pending=none
+exit=0
+== S3c crash before node got tx, short tx ttl (60s): held at first, abandoned automatically after ttl
+!! SIGKILL (before the node got the tx)
+exit=137
+-- immediately:
+[15:26:13.169] [33mWARN[39m (6859): [36mCall 31908b5b-e67d-425f-90a1-90a49a45531a still has no known outcome; new calls are held until it settles[39m
+RESULT public.round=3 private.privateCounter=3 journal.seq=3 pending=submitting
+exit=0
+(sleeping 70s)
+-- after ttl:
+[15:28:05.407] [32mINFO[39m (8136): [36mRecovered interrupted call 31908b5b-e67d-425f-90a1-90a49a45531a: abandoned[39m
+RESULT public.round=3 private.privateCounter=3 journal.seq=3 pending=none
+exit=0
+== S5 device/profile move: export from A, import into empty B, continue on B
+exported bundle to /tmp/diy5run/bundle-A.json (1418 bytes)
+RESULT public.round=3 private.privateCounter=3 journal.seq=3 pending=none
+exit=0
+-- device B before import (empty profile):
+RESULT public.round=3 private.privateCounter=0 journal.seq=0 pending=none
+exit=0
+-- import into B:
+imported: {"imported":1,"skipped":0,"overwritten":1} recovered=[]
+RESULT public.round=3 private.privateCounter=3 journal.seq=3 pending=none
+exit=0
+-- call on B:
+node accepted tx 00fcc1ed66365a8fd84ac3f04d3d7ac3e0c9be05446dad25ae637f5636b2253f58
+call finished
+RESULT public.round=4 private.privateCounter=4 journal.seq=4 pending=none
+exit=0
+-- B reloaded:
+RESULT public.round=4 private.privateCounter=4 journal.seq=4 pending=none
+exit=0
+-- stale bundle (seq 3) into B (seq 4) must be refused:
+            throw new StaleBundleError(local, incoming);
+StaleBundleError: refusing to import: local store is at seq 4, bundle only at 0
+exit=1
+== S5b stale-bundle guard (after fix), A is at seq 3, B at seq 4
+exported bundle to /tmp/diy5run/bundle-B.json (1426 bytes)
+RESULT public.round=4 private.privateCounter=4 journal.seq=4 pending=none
+exit=0
+-- newer bundle (B, seq 4) into A: accepted
+imported: {"imported":0,"skipped":0,"overwritten":2} recovered=[]
+RESULT public.round=4 private.privateCounter=4 journal.seq=4 pending=none
+exit=0
+-- older bundle (seq 3) into A (now seq 4)... should be accepted only if seq>=local; seq3<4 -> refused:
+StaleBundleError: refusing to import: local store is at seq 4, bundle only at 3
+exit=1
+== FINAL re-run with final library build: crash right after node accepted the tx
+node accepted tx 00ceba948ced33ec6ed5e60ef259d5c237a771a9a4d5a23050fb6bbf818db63357
+!! SIGKILL (right after the node accepted the tx)
+exit=137
+-- fresh process:
+[15:38:47.702] [32mINFO[39m (21257): [36mRecovered interrupted call 3809479a-db8a-49db-a084-86990a6bf375: committed[39m
+RESULT public.round=5 private.privateCounter=5 journal.seq=5 pending=none
+exit=0

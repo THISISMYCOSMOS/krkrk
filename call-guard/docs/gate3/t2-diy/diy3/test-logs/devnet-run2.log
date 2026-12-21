@@ -1,0 +1,23 @@
+ RUN  v4.1.12 /home/user/diy3/example-counter/counter-cli
+--- step deploy (exit 0, signal null)
+RESULT deployed address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=0 privateCounter=0
+RESULT after-normal-call address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=1 privateCounter=1
+--- step pending (exit null, signal SIGKILL)
+RESULT before-call address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=1 privateCounter=1
+KILLING at journal phase "submitted"
+--- step reload (exit 0, signal null)
+RESULT after-reload-recovery address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=2 privateCounter=2
+RESULT after-next-call address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=3 privateCounter=3
+--- step export (exit 0, signal null)
+RESULT exported to /tmp/counter-db-hCA3hp/bundle.json
+--- step import (exit 0, signal null)
+RESULT after-import(none) address=d279bda0f5b3325f5c4ddfb42320d5dbe873b8a527173b7d4b49b500dc5c8075 round=3 privateCounter=3
+ ✓ src/test/counter.api.test.ts (3 tests) 154867ms
+     ✓ normal call: private state stored  46725ms
+     ✓ page killed right after submit, then reload: pending call recovered  66838ms
+     ✓ move to another device: export, import into an empty store  41301ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:29:56
+   Duration  155.12s (transform 44ms, setup 74ms, import 23ms, tests 154.87s, environment 0ms)
+JUNIT report written to /home/user/diy3/example-counter/counter-cli/reports/report.xml

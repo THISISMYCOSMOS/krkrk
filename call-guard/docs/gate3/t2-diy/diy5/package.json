@@ -1,0 +1,42 @@
+{
+  "name": "durable-private-state",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Journaled, crash-safe private state for midnight-js 6.x contract calls",
+  "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./engine": {
+      "types": "./dist/engine.d.ts",
+      "default": "./dist/engine.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-types": "6.0.0"
+  },
+  "dependencies": {
+    "memory-level": "^3.0.0"
+  },
+  "devDependencies": {
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-level-private-state-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-types": "6.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3"
+  },
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ]
+}

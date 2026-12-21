@@ -1,0 +1,2376 @@
+diff --git a/contract/package.json b/contract/package.json
+index 0558087..770133f 100644
+--- a/contract/package.json
++++ b/contract/package.json
+@@ -4,19 +4,14 @@
+   "license": "Apache-2.0",
+   "private": true,
+   "type": "module",
+-  "main": "dist/index.js",
+-  "module": "dist/index.js",
+-  "types": "./dist/index.d.ts",
++  "main": "src/index.ts",
++  "module": "src/index.ts",
++  "types": "src/index.ts",
+   "exports": {
+-    ".": {
+-      "types": "./dist/index.d.ts",
+-      "require": "./dist/index.js",
+-      "import": "./dist/index.js",
+-      "default": "./dist/index.js"
+-    }
++    ".": "./src/index.ts"
+   },
+   "scripts": {
+-    "compact": "compact compile src/counter.compact src/managed/counter",
++    "compact": "compactc src/counter.compact src/managed/counter",
+     "test": "vitest run",
+     "test:compile": "npm run compact && vitest run",
+     "build": "rm -rf dist && tsc --project tsconfig.build.json && cp -Rf ./src/managed ./dist/managed && cp ./src/counter.compact ./dist",
+diff --git a/contract/src/counter.compact b/contract/src/counter.compact
+index db0254e..896323d 100644
+--- a/contract/src/counter.compact
++++ b/contract/src/counter.compact
+@@ -13,14 +13,18 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-pragma language_version >= 0.20;
++pragma language_version 0.29;
+ 
+ import CompactStandardLibrary;
+ 
+ // public state
+ export ledger round: Counter;
+ 
++// private state: how many increments this user has made (kept off-chain)
++witness bumpPrivateCounter(): Uint<64>;
++
+ // transition function changing public state
+ export circuit increment(): [] {
++  const _mine = bumpPrivateCounter();
+   round.increment(1);
+ }
+diff --git a/contract/src/index.ts b/contract/src/index.ts
+index 23dd267..2e56cf9 100644
+--- a/contract/src/index.ts
++++ b/contract/src/index.ts
+@@ -14,4 +14,18 @@
+ // limitations under the License.
+ 
+ export * as Counter from "./managed/counter/contract/index.js";
+-export * from "./witnesses";
++export { ledger, Contract, type Ledger } from "./managed/counter/contract/index.js";
++export * from "./witnesses.js";
++
++import path from "node:path";
++import { CompiledContract } from "@midnightntwrk/midnight-js-protocol/v9/compact-js";
++import { Contract } from "./managed/counter/contract/index.js";
++import { witnesses } from "./witnesses.js";
++
++export const zkConfigPath = path.resolve(new URL(import.meta.url).pathname, "..", "managed", "counter");
++
++// The compiled counter with its witnesses and ZK assets (midnight-js 6.x form).
++export const CompiledCounterContract = CompiledContract.make("counter", Contract).pipe(
++  CompiledContract.withWitnesses(witnesses),
++  CompiledContract.withCompiledFileAssets(zkConfigPath),
++);
+diff --git a/contract/src/test/counter-simulator.ts b/contract/src/test/counter-simulator.ts
+index 19ae7bb..1139673 100644
+--- a/contract/src/test/counter-simulator.ts
++++ b/contract/src/test/counter-simulator.ts
+@@ -32,36 +32,38 @@ export class CounterSimulator {
+   readonly contract: Contract<CounterPrivateState>;
+   circuitContext: CircuitContext<CounterPrivateState>;
+ 
+-  constructor() {
+-    this.contract = new Contract<CounterPrivateState>(witnesses);
+-    const {
+-      currentPrivateState,
+-      currentContractState,
+-      currentZswapLocalState
+-    } = this.contract.initialState(
++  private constructor(contract: Contract<CounterPrivateState>, circuitContext: CircuitContext<CounterPrivateState>) {
++    this.contract = contract;
++    this.circuitContext = circuitContext;
++  }
++
++  static async create(): Promise<CounterSimulator> {
++    const contract = new Contract<CounterPrivateState>(witnesses);
++    const { currentPrivateState, currentContractState } = await contract.initialState(
+       createConstructorContext({ privateCounter: 0 }, "0".repeat(64))
+     );
+-    this.circuitContext = createCircuitContext(
+-      sampleContractAddress(),
+-      currentZswapLocalState,
+-      currentContractState,
+-      currentPrivateState
+-    );
++    return new CounterSimulator(contract, createCircuitContext({
++      circuitId: "increment",
++      contractAddress: sampleContractAddress(),
++      coinPublicKeyOrZswapState: "0".repeat(64),
++      contractState: currentContractState.data,
++      privateState: currentPrivateState
++    }));
+   }
+ 
+   public getLedger(): Ledger {
+-    return ledger(this.circuitContext.currentQueryContext.state);
++    return ledger(this.circuitContext.callContext.currentQueryContext.state);
+   }
+ 
+   public getPrivateState(): CounterPrivateState {
+-    return this.circuitContext.currentPrivateState;
++    return this.circuitContext.callContext.currentPrivateState!;
+   }
+ 
+-  public increment(): Ledger {
++  public async increment(): Promise<Ledger> {
+     // Update the current context to be the result of executing the circuit.
+-    this.circuitContext = this.contract.impureCircuits.increment(
++    this.circuitContext = (await this.contract.impureCircuits.increment(
+       this.circuitContext
+-    ).context;
+-    return ledger(this.circuitContext.currentQueryContext.state);
++    )).context;
++    return ledger(this.circuitContext.callContext.currentQueryContext.state);
+   }
+ }
+diff --git a/contract/src/test/counter.test.ts b/contract/src/test/counter.test.ts
+index f8f3e92..dfa536c 100644
+--- a/contract/src/test/counter.test.ts
++++ b/contract/src/test/counter.test.ts
+@@ -14,31 +14,29 @@
+ // limitations under the License.
+ 
+ import { CounterSimulator } from "./counter-simulator.js";
+-import { setNetworkId } from "@midnight-ntwrk/midnight-js-network-id";
+ import { describe, it, expect } from "vitest";
+ 
+-setNetworkId("undeployed");
+ 
+ describe("Counter smart contract", () => {
+-  it("generates initial ledger state deterministically", () => {
+-    const simulator0 = new CounterSimulator();
+-    const simulator1 = new CounterSimulator();
++  it("generates initial ledger state deterministically", async () => {
++    const simulator0 = await CounterSimulator.create();
++    const simulator1 = await CounterSimulator.create();
+     expect(simulator0.getLedger()).toEqual(simulator1.getLedger());
+   });
+ 
+-  it("properly initializes ledger state and private state", () => {
+-    const simulator = new CounterSimulator();
++  it("properly initializes ledger state and private state", async () => {
++    const simulator = await CounterSimulator.create();
+     const initialLedgerState = simulator.getLedger();
+     expect(initialLedgerState.round).toEqual(0n);
+     const initialPrivateState = simulator.getPrivateState();
+     expect(initialPrivateState).toEqual({ privateCounter: 0 });
+   });
+ 
+-  it("increments the counter correctly", () => {
+-    const simulator = new CounterSimulator();
+-    const nextLedgerState = simulator.increment();
++  it("increments the counter correctly", async () => {
++    const simulator = await CounterSimulator.create();
++    const nextLedgerState = await simulator.increment();
+     expect(nextLedgerState.round).toEqual(1n);
+     const nextPrivateState = simulator.getPrivateState();
+-    expect(nextPrivateState).toEqual({ privateCounter: 0 });
++    expect(nextPrivateState).toEqual({ privateCounter: 1 });
+   });
+ });
+diff --git a/contract/src/witnesses.ts b/contract/src/witnesses.ts
+index f688d14..baece48 100644
+--- a/contract/src/witnesses.ts
++++ b/contract/src/witnesses.ts
+@@ -18,4 +18,14 @@ export type CounterPrivateState = {
+   privateCounter: number;
+ };
+ 
+-export const witnesses = {};
++import type { WitnessContext } from '@midnight-ntwrk/compact-runtime';
++import type { Ledger } from './managed/counter/contract/index.js';
++
++// Each increment also bumps the caller's private counter. The new private state only
++// exists off-chain, so losing it after a submitted call loses the user's own count.
++export const witnesses = {
++  bumpPrivateCounter: ({ privateState }: WitnessContext<Ledger, CounterPrivateState>): [CounterPrivateState, bigint] => {
++    const next = { privateCounter: privateState.privateCounter + 1 };
++    return [next, BigInt(next.privateCounter)];
++  },
++};
+diff --git a/contract/tsconfig.json b/contract/tsconfig.json
+index 84ede6f..a0762ae 100644
+--- a/contract/tsconfig.json
++++ b/contract/tsconfig.json
+@@ -22,8 +22,8 @@
+     "lib": ["ESNext"],
+     "target": "ES2022",
+     "module": "ESNext",
+-    "moduleResolution": "node",
+-    "ignoreDeprecations": "6.0",
++    "moduleResolution": "Bundler",
++    
+     "allowJs": true,
+     "forceConsistentCasingInFileNames": true,
+     "noImplicitAny": true,
+diff --git a/counter-cli/package.json b/counter-cli/package.json
+index 3bdf959..2c29752 100644
+--- a/counter-cli/package.json
++++ b/counter-cli/package.json
+@@ -5,17 +5,16 @@
+   "private": true,
+   "type": "module",
+   "scripts": {
+-    "standalone": "docker compose -f standalone.yml pull && node --no-warnings --experimental-specifier-resolution=node --loader ts-node/esm src/standalone.ts",
+-    "test-api": "docker compose -f standalone.yml pull && DEBUG='testcontainers' vitest run",
++    "standalone": "tsx src/standalone.ts",
+     "build": "rm -rf dist && tsc --project tsconfig.build.json",
+     "lint": "eslint src",
+     "typecheck": "tsc -p tsconfig.json --noEmit",
+-    "preview": "node --no-warnings --experimental-specifier-resolution=node --loader ts-node/esm src/preview.ts",
+-    "preview-ps": "docker compose -f proof-server.yml pull && node --no-warnings --experimental-specifier-resolution=node --loader ts-node/esm src/preview-start-proof-server.ts",
+-    "preprod": "node --no-warnings --experimental-specifier-resolution=node --loader ts-node/esm src/preprod.ts",
+-    "preprod-ps": "docker compose -f proof-server.yml pull && node --no-warnings --experimental-specifier-resolution=node --loader ts-node/esm src/preprod-start-proof-server.ts"
++    "preview": "tsx src/preview.ts",
++    "preprod": "tsx src/preprod.ts",
++    "devnet-check": "tsx src/test/durable-devnet.ts"
+   },
+   "dependencies": {
+-    "@midnight-ntwrk/counter-contract": "*"
++    "@midnight-ntwrk/counter-contract": "*",
++    "@diy/durable-private-state": "file:../../official-best-real"
+   }
+ }
+diff --git a/counter-cli/src/api.ts b/counter-cli/src/api.ts
+index 4b044d7..f0cfdc5 100644
+--- a/counter-cli/src/api.ts
++++ b/counter-cli/src/api.ts
+@@ -13,609 +13,183 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+-import { type ContractAddress } from '@midnight-ntwrk/compact-runtime';
+-import { Counter, type CounterPrivateState, witnesses } from '@midnight-ntwrk/counter-contract';
+-import * as ledger from '@midnight-ntwrk/ledger-v8';
+-import { unshieldedToken } from '@midnight-ntwrk/ledger-v8';
+-import { deployContract, findDeployedContract } from '@midnight-ntwrk/midnight-js/contracts';
+-import { httpClientProofProvider } from '@midnight-ntwrk/midnight-js-http-client-proof-provider';
+-import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
+-import { NodeZkConfigProvider } from '@midnight-ntwrk/midnight-js-node-zk-config-provider';
+-import { type FinalizedTxData, type MidnightProvider, type WalletProvider } from '@midnight-ntwrk/midnight-js/types';
+-import { WalletFacade } from '@midnight-ntwrk/wallet-sdk-facade';
+-import { DustWallet } from '@midnight-ntwrk/wallet-sdk-dust-wallet';
+-import { HDWallet, Roles, generateRandomSeed } from '@midnight-ntwrk/wallet-sdk-hd';
+-import { ShieldedWallet } from '@midnight-ntwrk/wallet-sdk-shielded';
++// midnight-js 6.x version of the counter API. Every circuit call goes through
++// durablePrivateState (../../../official-best-real), which journals the next
++// private state before the transaction is sent and settles it from the chain
++// after a reload, a dropped connection or a crash.
++
++import { CompiledCounterContract, ledger, type CounterPrivateState } from '@midnight-ntwrk/counter-contract';
+ import {
+-  createKeystore,
+-  InMemoryTransactionHistoryStorage,
+-  PublicKey,
+-  UnshieldedWallet,
+-  type UnshieldedKeystore,
+-} from '@midnight-ntwrk/wallet-sdk-unshielded-wallet';
++  createUnprovenCallTx,
++  deployContract,
++  findDeployedContract,
++  submitTx,
++} from '@midnightntwrk/midnight-js-contracts';
++import { httpClientProofProvider } from '@midnightntwrk/midnight-js-http-client-proof-provider';
++import { indexerPublicDataProvider } from '@midnightntwrk/midnight-js-indexer-public-data-provider';
++import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
++import { NodeZkConfigProvider } from '@midnightntwrk/midnight-js-node-zk-config-provider';
++import { Transaction } from '@midnightntwrk/midnight-js-protocol/v9';
++import { ContractState } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
++import type { ContractStateRead, MidnightProviders } from '@midnightntwrk/midnight-js-types';
++import type { EnvironmentConfiguration } from '@midnightntwrk/testkit-js';
++import { durablePrivateState, type DurablePrivateState } from '@diy/durable-private-state';
+ import { type Logger } from 'pino';
+ import * as Rx from 'rxjs';
++import { Buffer } from 'node:buffer';
+ import { WebSocket } from 'ws';
+-import {
+-  type CounterCircuits,
+-  type CounterContract,
+-  CounterPrivateStateId,
+-  type CounterProviders,
+-  type DeployedCounterContract,
+-} from './common-types';
+-import { type Config, contractConfig } from './config';
+-import { levelPrivateStateProvider } from '@midnight-ntwrk/midnight-js-level-private-state-provider';
+-import { assertIsContractAddress, toHex } from '@midnight-ntwrk/midnight-js/utils';
+-import { getNetworkId } from '@midnight-ntwrk/midnight-js/network-id';
+-import { CompiledContract } from '@midnight-ntwrk/compact-js';
+-import { Buffer } from 'buffer';
+-import {
+-  MidnightBech32m,
+-  ShieldedAddress,
+-  ShieldedCoinPublicKey,
+-  ShieldedEncryptionPublicKey,
+-} from '@midnight-ntwrk/wallet-sdk-address-format';
+-
+-let logger: Logger;
++import { type Config, contractConfig } from './config.js';
++import { buildWalletFromSeed, syncWallet, type MidnightWalletProvider } from './wallet.js';
+ 
+ // Required for GraphQL subscriptions (wallet sync) to work in Node.js
+ // @ts-expect-error: It's needed to enable WebSocket usage through apollo
+ globalThis.WebSocket = WebSocket;
+ 
+-// Pre-compile the counter contract with ZK circuit assets
+-const counterCompiledContract = CompiledContract.make('counter', Counter.Contract).pipe(
+-  CompiledContract.withVacantWitnesses,
+-  CompiledContract.withCompiledFileAssets(contractConfig.zkConfigPath),
+-);
++let logger: Logger;
++export const setLogger = (l: Logger) => (logger = l);
+ 
++export const CounterPrivateStateId = 'counterPrivateState';
++export type CounterProviders = MidnightProviders<any, typeof CounterPrivateStateId, CounterPrivateState>;
+ export interface WalletContext {
+-  wallet: WalletFacade;
+-  shieldedSecretKeys: ledger.ZswapSecretKeys;
+-  dustSecretKey: ledger.DustSecretKey;
+-  unshieldedKeystore: UnshieldedKeystore;
++  wallet: MidnightWalletProvider;
+ }
++export interface CounterHandle {
++  contractAddress: string;
++  durable: DurablePrivateState<CounterPrivateState>;
++  /** What recover() found when this handle was opened. */
++  recoveredOnOpen: string;
++}
++
++export const withStatus = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
++  logger?.info(`${label}...`);
++  const r = await fn();
++  logger?.info(`${label}: done`);
++  return r;
++};
++
++export const envOf = (config: Config): EnvironmentConfiguration => ({
++  walletNetworkId: config.networkId,
++  networkId: config.networkId,
++  indexer: config.indexer,
++  indexerWS: config.indexerWS,
++  node: config.node,
++  nodeWS: config.nodeWS,
++  faucet: '',
++  proofServer: config.proofServer,
++});
+ 
+-export const getCounterLedgerState = async (
+-  providers: CounterProviders,
+-  contractAddress: ContractAddress,
+-): Promise<bigint | null> => {
+-  assertIsContractAddress(contractAddress);
+-  logger.info('Checking contract ledger state...');
+-  const state = await providers.publicDataProvider
+-    .queryContractState(contractAddress)
+-    .then((contractState) => (contractState != null ? Counter.ledger(contractState.data).round : null));
+-  logger.info(`Ledger state: ${state}`);
+-  return state;
++export const buildWalletAndWaitForFunds = async (config: Config, seed: string): Promise<WalletContext> => {
++  const wallet = await buildWalletFromSeed(logger, envOf(config), seed);
++  await wallet.start(false);
++  await syncWallet(logger, wallet.wallet, 600_000);
++  return { wallet };
+ };
+ 
+-export const counterContractInstance: CounterContract = new Counter.Contract(witnesses);
++export const configureProviders = async (ctx: WalletContext, config: Config): Promise<CounterProviders> => {
++  const zkConfigProvider = new NodeZkConfigProvider<any>(contractConfig.zkConfigPath);
++  return {
++    // Official Level provider; the store name/location are stable so state survives restarts.
++    privateStateProvider: levelPrivateStateProvider({
++      midnightDbName: config.privateStateDb,
++      privateStateStoreName: contractConfig.privateStateStoreName,
++      privateStoragePasswordProvider: () => config.privateStatePassword,
++      accountId: ctx.wallet.getCoinPublicKey(),
++    }),
++    publicDataProvider: indexerPublicDataProvider(config.indexer, config.indexerWS),
++    zkConfigProvider,
++    proofProvider: httpClientProofProvider(config.proofServer, zkConfigProvider),
++    walletProvider: ctx.wallet,
++    midnightProvider: ctx.wallet,
++    config: { networkId: config.networkId, ttlSeconds: config.txTtlSeconds },
++  } as CounterProviders;
++};
+ 
+-export const joinContract = async (
+-  providers: CounterProviders,
+-  contractAddress: string,
+-): Promise<DeployedCounterContract> => {
+-  const counterContract = await findDeployedContract(providers, {
++/** The durable wrapper for this contract's private state; settles anything left pending first. */
++export const openCounter = async (providers: CounterProviders, contractAddress: string): Promise<CounterHandle> => {
++  const durable = durablePrivateState<CounterPrivateState>({
++    providers,
++    compiledContract: CompiledCounterContract,
+     contractAddress,
+-    compiledContract: counterCompiledContract,
+-    privateStateId: 'counterPrivateState',
+-    initialPrivateState: { privateCounter: 0 },
++    privateStateId: CounterPrivateStateId,
++    deps: { createUnprovenCallTx: createUnprovenCallTx as any, submitTx: submitTx as any },
++    identifiersOf: (tx: any) => tx.deserialize({ v9: Transaction }).identifiers(),
++    retry: { attempts: 3, delayMs: 2_000 },
++    log: (event, detail) => logger?.info({ durable: event, ...detail }, `durable-ps ${event}`),
+   });
+-  logger.info(`Joined contract at address: ${counterContract.deployTxData.public.contractAddress}`);
+-  return counterContract;
++  const out = await durable.recover();
++  if (out.status !== 'clean') logger?.info(`Recovered pending call on start: ${out.status}`);
++  return { contractAddress, durable, recoveredOnOpen: out.status };
+ };
+ 
+-export const deploy = async (
+-  providers: CounterProviders,
+-  privateState: CounterPrivateState,
+-): Promise<DeployedCounterContract> => {
++export const deploy = async (providers: CounterProviders, privateState: CounterPrivateState): Promise<CounterHandle> => {
+   logger.info('Deploying counter contract...');
+-  const counterContract = await deployContract(providers, {
+-    compiledContract: counterCompiledContract,
+-    privateStateId: 'counterPrivateState',
++  const deployed = await deployContract(providers as any, {
++    compiledContract: CompiledCounterContract,
++    privateStateId: CounterPrivateStateId,
+     initialPrivateState: privateState,
+-  });
+-  logger.info(`Deployed contract at address: ${counterContract.deployTxData.public.contractAddress}`);
+-  return counterContract;
+-};
+-
+-export const increment = async (counterContract: DeployedCounterContract): Promise<FinalizedTxData> => {
+-  logger.info('Incrementing...');
+-  const finalizedTxData = await counterContract.callTx.increment();
+-  logger.info(`Transaction ${finalizedTxData.public.txId} added in block ${finalizedTxData.public.blockHeight}`);
+-  return finalizedTxData.public;
+-};
+-
+-export const displayCounterValue = async (
+-  providers: CounterProviders,
+-  counterContract: DeployedCounterContract,
+-): Promise<{ counterValue: bigint | null; contractAddress: string }> => {
+-  const contractAddress = counterContract.deployTxData.public.contractAddress;
+-  const counterValue = await getCounterLedgerState(providers, contractAddress);
+-  if (counterValue === null) {
+-    logger.info(`There is no counter contract deployed at ${contractAddress}.`);
+-  } else {
+-    logger.info(`Current counter value: ${Number(counterValue)}`);
+-  }
+-  return { contractAddress, counterValue };
++  } as any);
++  const contractAddress = (deployed as any).deployTxData.public.contractAddress as string;
++  logger.info(`Deployed contract at address: ${contractAddress}`);
++  return openCounter(providers, contractAddress);
+ };
+ 
+-/**
+- * Sign all unshielded offers in a transaction's intents, using the correct
+- * proof marker for Intent.deserialize. This works around a bug in the wallet
+- * SDK where signRecipe hardcodes 'pre-proof', which fails for proven
+- * (UnboundTransaction) intents that contain 'proof' data.
+- */
+-const signTransactionIntents = (
+-  tx: { intents?: Map<number, any> },
+-  signFn: (payload: Uint8Array) => ledger.Signature,
+-  proofMarker: 'proof' | 'pre-proof',
+-): void => {
+-  if (!tx.intents || tx.intents.size === 0) return;
+-
+-  for (const segment of tx.intents.keys()) {
+-    const intent = tx.intents.get(segment);
+-    if (!intent) continue;
+-
+-    // Clone the intent with the correct proof marker.
+-    // The wallet SDK bug hardcodes 'pre-proof' here, which fails for
+-    // proven (UnboundTransaction) intents that use 'proof'.
+-    const cloned = ledger.Intent.deserialize<ledger.SignatureEnabled, ledger.Proofish, ledger.PreBinding>(
+-      'signature',
+-      proofMarker,
+-      'pre-binding',
+-      intent.serialize(),
+-    );
+-
+-    const sigData = cloned.signatureData(segment);
+-    const signature = signFn(sigData);
+-
+-    if (cloned.fallibleUnshieldedOffer) {
+-      const sigs = cloned.fallibleUnshieldedOffer.inputs.map(
+-        (_: ledger.UtxoSpend, i: number) => cloned.fallibleUnshieldedOffer!.signatures.at(i) ?? signature,
+-      );
+-      cloned.fallibleUnshieldedOffer = cloned.fallibleUnshieldedOffer.addSignatures(sigs);
+-    }
+-
+-    if (cloned.guaranteedUnshieldedOffer) {
+-      const sigs = cloned.guaranteedUnshieldedOffer.inputs.map(
+-        (_: ledger.UtxoSpend, i: number) => cloned.guaranteedUnshieldedOffer!.signatures.at(i) ?? signature,
+-      );
+-      cloned.guaranteedUnshieldedOffer = cloned.guaranteedUnshieldedOffer.addSignatures(sigs);
+-    }
+-
+-    tx.intents.set(segment, cloned);
+-  }
+-};
+-
+-/**
+- * Create the unified WalletProvider & MidnightProvider for midnight-js.
+- * This bridges the wallet-sdk-facade to the midnight-js contract API by
+- * implementing balance, sign, finalize, and submit operations.
+- */
+-export const createWalletAndMidnightProvider = async (
+-  ctx: WalletContext,
+-): Promise<WalletProvider & MidnightProvider> => {
+-  const state = await Rx.firstValueFrom(ctx.wallet.state().pipe(Rx.filter((s) => s.isSynced)));
+-  return {
+-    getCoinPublicKey() {
+-      return state.shielded.coinPublicKey.toHexString();
+-    },
+-    getEncryptionPublicKey() {
+-      return state.shielded.encryptionPublicKey.toHexString();
+-    },
+-    async balanceTx(tx, ttl?) {
+-      const recipe = await ctx.wallet.balanceUnboundTransaction(
+-        tx,
+-        { shieldedSecretKeys: ctx.shieldedSecretKeys, dustSecretKey: ctx.dustSecretKey },
+-        { ttl: ttl ?? new Date(Date.now() + 30 * 60 * 1000) },
+-      );
+-
+-      // Work around wallet SDK bug: signRecipe uses hardcoded 'pre-proof'
+-      // marker when cloning intents, but proven (UnboundTransaction) intents
+-      // have 'proof' data, causing "Failed to clone intent". We sign manually
+-      // with the correct proof markers.
+-      const signFn = (payload: Uint8Array) => ctx.unshieldedKeystore.signData(payload);
+-      signTransactionIntents(recipe.baseTransaction, signFn, 'proof');
+-      if (recipe.balancingTransaction) {
+-        signTransactionIntents(recipe.balancingTransaction, signFn, 'pre-proof');
+-      }
+-
+-      return ctx.wallet.finalizeRecipe(recipe);
+-    },
+-    submitTx(tx) {
+-      return ctx.wallet.submitTransaction(tx) as any;
+-    },
+-  };
++export const joinContract = async (providers: CounterProviders, contractAddress: string): Promise<CounterHandle> => {
++  // On a new device, importBackup() first; otherwise the joining state starts at 0.
++  await findDeployedContract(providers as any, {
++    contractAddress,
++    compiledContract: CompiledCounterContract,
++    privateStateId: CounterPrivateStateId,
++    initialPrivateState: { privateCounter: 0 },
++  } as any);
++  logger.info(`Joined contract at address: ${contractAddress}`);
++  return openCounter(providers, contractAddress);
+ };
+ 
+-/** Wait until the wallet has fully synced with the network. Returns the synced state. */
+-export const waitForSync = (wallet: WalletFacade) =>
+-  Rx.firstValueFrom(
+-    wallet.state().pipe(
+-      Rx.throttleTime(5_000),
+-      Rx.filter((state) => state.isSynced),
+-    ),
+-  );
+-
+-/** Wait until the wallet has a non-zero unshielded balance. Returns the balance. */
+-export const waitForFunds = (wallet: WalletFacade): Promise<bigint> =>
+-  Rx.firstValueFrom(
+-    wallet.state().pipe(
+-      Rx.throttleTime(10_000),
+-      Rx.filter((state) => state.isSynced),
+-      Rx.map((s) => s.unshielded.balances[unshieldedToken().raw] ?? 0n),
+-      Rx.filter((balance) => balance > 0n),
+-    ),
++/** The only circuit call of the app; it always goes through the durable wrapper. */
++export const increment = async (counter: CounterHandle) => {
++  logger.info('Incrementing...');
++  const r = await counter.durable.call('increment');
++  logger.info(
++    `Transaction ${r.txId} added in block ${r.record.blockHeight}; private counter now ${r.privateState.privateCounter}`,
+   );
+-
+-const buildShieldedConfig = ({ indexer, indexerWS, node, proofServer }: Config) => ({
+-  networkId: getNetworkId(),
+-  indexerClientConnection: {
+-    indexerHttpUrl: indexer,
+-    indexerWsUrl: indexerWS,
+-  },
+-  provingServerUrl: new URL(proofServer),
+-  relayURL: new URL(node.replace(/^http/, 'ws')),
+-});
+-
+-const buildUnshieldedConfig = ({ indexer, indexerWS }: Config) => ({
+-  networkId: getNetworkId(),
+-  indexerClientConnection: {
+-    indexerHttpUrl: indexer,
+-    indexerWsUrl: indexerWS,
+-  },
+-  txHistoryStorage: new InMemoryTransactionHistoryStorage(),
+-});
+-
+-const buildDustConfig = ({ indexer, indexerWS, node, proofServer }: Config) => ({
+-  networkId: getNetworkId(),
+-  costParameters: {
+-    additionalFeeOverhead: 300_000_000_000_000n,
+-    feeBlocksMargin: 5,
+-  },
+-  indexerClientConnection: {
+-    indexerHttpUrl: indexer,
+-    indexerWsUrl: indexerWS,
+-  },
+-  provingServerUrl: new URL(proofServer),
+-  relayURL: new URL(node.replace(/^http/, 'ws')),
+-});
+-
+-/**
+- * Derive HD wallet keys for all three roles (Zswap, NightExternal, Dust)
+- * from a hex-encoded seed using BIP-44 style derivation at account 0, index 0.
+- */
+-const deriveKeysFromSeed = (seed: string) => {
+-  const hdWallet = HDWallet.fromSeed(Buffer.from(seed, 'hex'));
+-  if (hdWallet.type !== 'seedOk') {
+-    throw new Error('Failed to initialize HDWallet from seed');
+-  }
+-
+-  const derivationResult = hdWallet.hdWallet
+-    .selectAccount(0)
+-    .selectRoles([Roles.Zswap, Roles.NightExternal, Roles.Dust])
+-    .deriveKeysAt(0);
+-
+-  if (derivationResult.type !== 'keysDerived') {
+-    throw new Error('Failed to derive keys');
+-  }
+-
+-  hdWallet.hdWallet.clear();
+-  return derivationResult.keys;
+-};
+-
+-/**
+- * Formats a token balance for display (e.g. 1000000000 -> "1,000,000,000").
+- */
+-const formatBalance = (balance: bigint): string => balance.toLocaleString();
+-
+-/**
+- * Runs an async operation with an animated spinner on the console.
+- * Shows ⠋⠙⠹... while running, then ✓ on success or ✗ on failure.
+- */
+-export const withStatus = async <T>(message: string, fn: () => Promise<T>): Promise<T> => {
+-  const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+-  let i = 0;
+-  const interval = setInterval(() => {
+-    process.stdout.write(`\r  ${frames[i++ % frames.length]} ${message}`);
+-  }, 80);
+-  try {
+-    const result = await fn();
+-    clearInterval(interval);
+-    process.stdout.write(`\r  ✓ ${message}\n`);
+-    return result;
+-  } catch (e) {
+-    clearInterval(interval);
+-    process.stdout.write(`\r  ✗ ${message}\n`);
+-    throw e;
+-  }
++  return r;
+ };
+ 
+-/**
+- * Register unshielded NIGHT UTXOs for dust generation.
+- *
+- * On Preprod/Preview, NIGHT tokens generate DUST over time, but only after
+- * the UTXOs have been explicitly designated for dust generation via an on-chain
+- * transaction. DUST is the non-transferable fee token used by the Midnight network.
+- */
+-const registerForDustGeneration = async (
+-  wallet: WalletFacade,
+-  unshieldedKeystore: UnshieldedKeystore,
+-): Promise<void> => {
+-  const state = await Rx.firstValueFrom(wallet.state().pipe(Rx.filter((s) => s.isSynced)));
+-
+-  // Check if dust is already available (e.g. from a previous designation)
+-  if (state.dust.availableCoins.length > 0) {
+-    const dustBal = state.dust.balance(new Date());
+-    console.log(`  ✓ Dust tokens already available (${formatBalance(dustBal)} DUST)`);
+-    return;
+-  }
+-
+-  // Only register coins that haven't been designated yet
+-  const nightUtxos = state.unshielded.availableCoins.filter(
+-    (coin: any) => coin.meta?.registeredForDustGeneration !== true,
+-  );
+-  if (nightUtxos.length === 0) {
+-    // All coins already registered — just wait for dust to generate
+-    await withStatus('Waiting for dust tokens to generate', () =>
+-      Rx.firstValueFrom(
+-        wallet.state().pipe(
+-          Rx.throttleTime(5_000),
+-          Rx.filter((s) => s.isSynced),
+-          Rx.filter((s) => s.dust.balance(new Date()) > 0n),
+-        ),
+-      ),
+-    );
+-    return;
+-  }
+-
+-  await withStatus(`Registering ${nightUtxos.length} NIGHT UTXO(s) for dust generation`, async () => {
+-    const recipe = await wallet.registerNightUtxosForDustGeneration(
+-      nightUtxos,
+-      unshieldedKeystore.getPublicKey(),
+-      (payload) => unshieldedKeystore.signData(payload),
+-    );
+-    const finalized = await wallet.finalizeRecipe(recipe);
+-    await wallet.submitTransaction(finalized);
+-  });
+-
+-  // Wait for dust to actually generate (balance > 0), not just for coins to appear
+-  await withStatus('Waiting for dust tokens to generate', () =>
+-    Rx.firstValueFrom(
+-      wallet.state().pipe(
+-        Rx.throttleTime(5_000),
+-        Rx.filter((s) => s.isSynced),
+-        Rx.filter((s) => s.dust.balance(new Date()) > 0n),
+-      ),
+-    ),
+-  );
++export const ledgerState = (read: ContractStateRead | null) => {
++  if (read === null) return null;
++  return ledger(read.contractState.deserialize({ v9: ContractState }).data);
+ };
+ 
+-/**
+- * Prints a formatted wallet summary to the console, showing all three
+- * wallet types (Shielded, Unshielded, Dust) with their addresses and balances.
+- */
+-const printWalletSummary = (state: any, unshieldedKeystore: UnshieldedKeystore) => {
+-  const networkId = getNetworkId();
+-  const unshieldedBalance = state.unshielded.balances[unshieldedToken().raw] ?? 0n;
++export const getCounterLedgerState = async (providers: CounterProviders, contractAddress: string) =>
++  ledgerState(await providers.publicDataProvider.queryContractState(contractAddress))?.round ?? null;
+ 
+-  // Build the bech32m shielded address from coin + encryption public keys
+-  const coinPubKey = ShieldedCoinPublicKey.fromHexString(state.shielded.coinPublicKey.toHexString());
+-  const encPubKey = ShieldedEncryptionPublicKey.fromHexString(state.shielded.encryptionPublicKey.toHexString());
+-  const shieldedAddress = MidnightBech32m.encode(networkId, new ShieldedAddress(coinPubKey, encPubKey)).toString();
+-
+-  const DIV = '──────────────────────────────────────────────────────────────';
+-
+-  console.log(`
+-${DIV}
+-  Wallet Overview                            Network: ${networkId}
+-${DIV}
+-
+-  Shielded (ZSwap)
+-  └─ Address: ${shieldedAddress}
+-
+-  Unshielded
+-  ├─ Address: ${unshieldedKeystore.getBech32Address()}
+-  └─ Balance: ${formatBalance(unshieldedBalance)} tNight
+-
+-  Dust
+-  └─ Address: ${MidnightBech32m.encode(networkId, state.dust.address).toString()}
+-
+-${DIV}`);
++export const displayCounterValue = async (providers: CounterProviders, counter: CounterHandle) => {
++  const counterValue = await getCounterLedgerState(providers, counter.contractAddress);
++  const ps = await counter.durable.get();
++  logger.info(`Current counter value: ${counterValue}; my private counter: ${ps?.privateCounter}`);
++  return { contractAddress: counter.contractAddress, counterValue, privateCounter: ps?.privateCounter ?? null };
+ };
+ 
+-/**
+- * Build (or restore) a wallet from a hex seed, then wait for the wallet
+- * to sync and receive funds before returning.
+- *
+- * Steps:
+- *   1. Derive HD keys (Zswap, NightExternal, Dust) from the seed
+- *   2. Create the three sub-wallets (Shielded, Unshielded, Dust)
+- *   3. Start the WalletFacade and wait for sync
+- *   4. Display a wallet summary with all addresses
+- *   5. If balance is zero, wait for incoming funds (e.g. from faucet)
+- */
+-export const buildWalletAndWaitForFunds = async (config: Config, seed: string): Promise<WalletContext> => {
+-  console.log('');
+-
+-  // Derive HD keys and initialize the three sub-wallets
+-  const { wallet, shieldedSecretKeys, dustSecretKey, unshieldedKeystore } = await withStatus(
+-    'Building wallet',
+-    async () => {
+-      const keys = deriveKeysFromSeed(seed);
+-      const shieldedSecretKeys = ledger.ZswapSecretKeys.fromSeed(keys[Roles.Zswap]);
+-      const dustSecretKey = ledger.DustSecretKey.fromSeed(keys[Roles.Dust]);
+-      const unshieldedKeystore = createKeystore(keys[Roles.NightExternal], getNetworkId());
+-
+-      // WalletFacade is initialized via a static factory that takes a unified
+-      // configuration object and per-wallet factory functions for each sub-wallet
+-      // (shielded, unshielded, dust). The three config builders are spread into
+-      // one object to satisfy the unified configuration shape.
+-      const walletConfig = {
+-        ...buildShieldedConfig(config),
+-        ...buildUnshieldedConfig(config),
+-        ...buildDustConfig(config),
+-      };
+-      const wallet = await WalletFacade.init({
+-        configuration: walletConfig,
+-        shielded: (cfg) => ShieldedWallet(cfg).startWithSecretKeys(shieldedSecretKeys),
+-        unshielded: (cfg) => UnshieldedWallet(cfg).startWithPublicKey(PublicKey.fromKeyStore(unshieldedKeystore)),
+-        dust: (cfg) =>
+-          DustWallet(cfg).startWithSecretKey(dustSecretKey, ledger.LedgerParameters.initialParameters().dust),
+-      });
+-      await wallet.start(shieldedSecretKeys, dustSecretKey);
+-
+-      return { wallet, shieldedSecretKeys, dustSecretKey, unshieldedKeystore };
+-    },
+-  );
+-
+-  // Show unshielded address immediately so user can fund via faucet while syncing
+-  const networkId = getNetworkId();
+-  const DIV = '──────────────────────────────────────────────────────────────';
+-  console.log(`
+-${DIV}
+-  Wallet Overview                            Network: ${networkId}
+-${DIV}
+-  Unshielded Address (send tNight here):
+-  ${unshieldedKeystore.getBech32Address()}
++export const exportBackup = (counter: CounterHandle, password: string) => counter.durable.exportBackup(password);
++export const importBackup = (counter: CounterHandle, data: unknown, password: string) =>
++  counter.durable.importBackup(data, password);
+ 
+-  Fund your wallet with tNight from the Preprod faucet:
+-  https://faucet.preprod.midnight.network/
+-${DIV}
+-`);
+-
+-  // Wait for the wallet to sync with the network
+-  const syncedState = await withStatus('Syncing with network', () => waitForSync(wallet));
+-
+-  // Display the full wallet summary with all addresses and balances
+-  printWalletSummary(syncedState, unshieldedKeystore);
+-
+-  // Check if wallet has funds; if not, wait for incoming tokens
+-  const balance = syncedState.unshielded.balances[unshieldedToken().raw] ?? 0n;
+-  if (balance === 0n) {
+-    const fundedBalance = await withStatus('Waiting for incoming tokens', () => waitForFunds(wallet));
+-    console.log(`    Balance: ${formatBalance(fundedBalance)} tNight\n`);
+-  }
+-
+-  // Register NIGHT UTXOs for dust generation (required for tx fees on Preprod/Preview)
+-  await registerForDustGeneration(wallet, unshieldedKeystore);
+-
+-  return { wallet, shieldedSecretKeys, dustSecretKey, unshieldedKeystore };
+-};
+-
+-/**
+- * Create a fresh wallet with a randomly generated seed. The seed is displayed
+- * once so the user can save it — it will not be shown again.
+- */
+ export const buildFreshWallet = async (config: Config): Promise<WalletContext> => {
+-  const seed = toHex(Buffer.from(generateRandomSeed()));
+-  const DIV = '──────────────────────────────────────────────────────────────';
+-  console.log(`
+-${DIV}
+-  New Wallet Seed — save this before continuing
+-${DIV}
+-  ${seed}
+-${DIV}
+-`);
+-  return await buildWalletAndWaitForFunds(config, seed);
+-};
+-
+-/**
+- * Configure all midnight-js providers needed for contract deployment and interaction.
+- * This wires together the wallet, proof server, indexer, and private state storage.
+- */
+-export const configureProviders = async (ctx: WalletContext, config: Config) => {
+-  const walletAndMidnightProvider = await createWalletAndMidnightProvider(ctx);
+-  const zkConfigProvider = new NodeZkConfigProvider<CounterCircuits>(contractConfig.zkConfigPath);
+-  // accountId and privateStoragePasswordProvider are required by levelPrivateStateProvider.
+-  // The coin public key is encoded as base64 for the password — base64 output covers all
+-  // four character classes and avoids repeated-character runs found in raw hex strings.
+-  const accountId = walletAndMidnightProvider.getCoinPublicKey();
+-  const storagePassword = `${Buffer.from(accountId, 'hex').toString('base64')}!`;
+-  return {
+-    privateStateProvider: levelPrivateStateProvider<typeof CounterPrivateStateId>({
+-      privateStateStoreName: contractConfig.privateStateStoreName,
+-      accountId,
+-      privateStoragePasswordProvider: () => storagePassword,
+-    }),
+-    publicDataProvider: indexerPublicDataProvider(config.indexer, config.indexerWS),
+-    zkConfigProvider,
+-    proofProvider: httpClientProofProvider(config.proofServer, zkConfigProvider),
+-    walletProvider: walletAndMidnightProvider,
+-    midnightProvider: walletAndMidnightProvider,
+-  };
++  const seed = Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString('hex');
++  console.log(`\n  New wallet seed — save this before continuing:\n  ${seed}\n`);
++  return buildWalletAndWaitForFunds(config, seed);
+ };
+ 
+-/**
+- * Get the current DUST balance from the wallet state.
+- */
+-export const getDustBalance = async (
+-  wallet: WalletFacade,
+-): Promise<{ available: bigint; pending: bigint; availableCoins: number; pendingCoins: number }> => {
+-  const state = await Rx.firstValueFrom(wallet.state().pipe(Rx.filter((s) => s.isSynced)));
+-  const available = state.dust.balance(new Date());
+-  const availableCoins = state.dust.availableCoins.length;
+-  const pendingCoins = state.dust.pendingCoins.length;
+-  // Sum pending coin initial values for a rough pending balance
+-  const pending = state.dust.pendingCoins.reduce((sum, c) => sum + c.initialValue, 0n);
+-  return { available, pending, availableCoins, pendingCoins };
++export const getDustBalance = async (wallet: MidnightWalletProvider) => {
++  const state = await Rx.firstValueFrom(wallet.wallet.state().pipe(Rx.filter((s) => s.isSynced)));
++  return { available: state.dust.balance(new Date()), availableCoins: state.dust.availableCoins.length };
+ };
+ 
+-/**
+- * Monitor DUST balance with a live-updating display.
+- * Prints a status line every 5 seconds showing balance, coins, and status.
+- * Resolves when the user presses Enter (via the provided signal).
+- */
+-export const monitorDustBalance = async (wallet: WalletFacade, stopSignal: Promise<void>): Promise<void> => {
+-  let stopped = false;
+-  void stopSignal.then(() => {
+-    stopped = true;
+-  });
+-
+-  const sub = wallet
++export const monitorDustBalance = async (wallet: MidnightWalletProvider, stopSignal: Promise<void>) => {
++  const sub = wallet.wallet
+     .state()
+-    .pipe(
+-      Rx.throttleTime(5_000),
+-      Rx.filter((s) => s.isSynced),
+-    )
+-    .subscribe((state) => {
+-      if (stopped) return;
+-
+-      const now = new Date();
+-      const available = state.dust.balance(now);
+-      const availableCoins = state.dust.availableCoins.length;
+-      const pendingCoins = state.dust.pendingCoins.length;
+-
+-      const registeredNight = state.unshielded.availableCoins.filter(
+-        (coin: any) => coin.meta?.registeredForDustGeneration === true,
+-      ).length;
+-      const totalNight = state.unshielded.availableCoins.length;
+-
+-      let status = '';
+-      if (pendingCoins > 0 && availableCoins === 0) {
+-        status = '⚠ locked by pending tx';
+-      } else if (available > 0n) {
+-        status = '✓ ready to deploy';
+-      } else if (availableCoins > 0) {
+-        status = 'accruing...';
+-      } else if (registeredNight > 0) {
+-        status = 'waiting for generation...';
+-      } else {
+-        status = 'no NIGHT registered';
+-      }
+-
+-      const time = now.toLocaleTimeString();
+-      console.log(
+-        `  [${time}] DUST: ${formatBalance(available)} (${availableCoins} coins, ${pendingCoins} pending) | NIGHT: ${totalNight} UTXOs, ${registeredNight} registered | ${status}`,
+-      );
+-    });
+-
++    .pipe(Rx.throttleTime(5_000), Rx.filter((s) => s.isSynced))
++    .subscribe((s) => console.log(`  DUST: ${s.dust.balance(new Date()).toLocaleString()} (${s.dust.availableCoins.length} coins)`));
+   await stopSignal;
+   sub.unsubscribe();
+ };
+-
+-export function setLogger(_logger: Logger) {
+-  logger = _logger;
+-}
+diff --git a/counter-cli/src/cli.ts b/counter-cli/src/cli.ts
+index 72435fa..9b99bb9 100644
+--- a/counter-cli/src/cli.ts
++++ b/counter-cli/src/cli.ts
+@@ -13,14 +13,16 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-import { type WalletContext } from './api';
++import { type WalletContext } from './api.js';
+ import { stdin as input, stdout as output } from 'node:process';
+ import { createInterface, type Interface } from 'node:readline/promises';
+ import { type Logger } from 'pino';
+-import { type StartedDockerComposeEnvironment, type DockerComposeEnvironment } from 'testcontainers';
+-import { type CounterProviders, type DeployedCounterContract } from './common-types';
+-import { type Config, StandaloneConfig } from './config';
+-import * as api from './api';
++// testcontainers is no longer a dependency; the devnet is started with docker compose beforehand.
++type StartedDockerComposeEnvironment = { getContainer(n: string): { getFirstMappedPort(): number }; down(): Promise<unknown> };
++type DockerComposeEnvironment = { up(): Promise<StartedDockerComposeEnvironment> };
++import { type CounterProviders, type DeployedCounterContract } from './common-types.js';
++import { type Config, StandaloneConfig } from './config.js';
++import * as api from './api.js';
+ 
+ let logger: Logger;
+ 
+@@ -28,7 +30,7 @@ let logger: Logger;
+  * This seed gives access to tokens minted in the genesis block of a local development node.
+  * Only used in standalone networks to build a wallet with initial funds.
+  */
+-const GENESIS_MINT_WALLET_SEED = '0000000000000000000000000000000000000000000000000000000000000001';
++const GENESIS_MINT_WALLET_SEED = process.env['COUNTER_SEED'] ?? '0000000000000000000000000000000000000000000000000000000000000001';
+ 
+ // ─── Display Helpers ────────────────────────────────────────────────────────
+ 
+@@ -75,7 +77,9 @@ ${DIVIDER}
+ ${DIVIDER}
+   [1] Increment counter
+   [2] Display current counter value
+-  [3] Exit
++  [3] Export private state backup (move to another device)
++  [4] Import private state backup
++  [5] Exit
+ ${'─'.repeat(62)}
+ > `;
+ 
+@@ -161,7 +165,7 @@ const deployOrJoin = async (
+           const contract = await api.withStatus('Deploying counter contract', () =>
+             api.deploy(providers, { privateCounter: 0 }),
+           );
+-          console.log(`  Contract deployed at: ${contract.deployTxData.public.contractAddress}\n`);
++          console.log(`  Contract deployed at: ${contract.contractAddress}\n`);
+           return contract;
+         } catch (e) {
+           const msg = e instanceof Error ? e.message : String(e);
+@@ -230,7 +234,23 @@ const mainLoop = async (providers: CounterProviders, walletCtx: api.WalletContex
+       case '2':
+         await api.displayCounterValue(providers, counterContract);
+         break;
+-      case '3':
++      case '3': {
++        const file = await rli.question('Backup file path: ');
++        const password = await rli.question('Backup password (16+ chars): ');
++        const data = await api.exportBackup(counterContract, password);
++        (await import('node:fs')).writeFileSync(file.trim(), JSON.stringify(data));
++        console.log(`  Saved ${file.trim()}\n`);
++        break;
++      }
++      case '4': {
++        const file = await rli.question('Backup file path: ');
++        const password = await rli.question('Backup password: ');
++        const data = JSON.parse((await import('node:fs')).readFileSync(file.trim(), 'utf8'));
++        const r = await api.importBackup(counterContract, data, password);
++        console.log(`  Imported; pending call: ${r.status}\n`);
++        break;
++      }
++      case '5':
+         return;
+       default:
+         console.log(`  Invalid choice: ${choice}`);
+diff --git a/counter-cli/src/common-types.ts b/counter-cli/src/common-types.ts
+index d6ea548..481f8b1 100644
+--- a/counter-cli/src/common-types.ts
++++ b/counter-cli/src/common-types.ts
+@@ -13,17 +13,4 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-import { Counter, type CounterPrivateState } from '@midnight-ntwrk/counter-contract';
+-import type { MidnightProviders } from '@midnight-ntwrk/midnight-js/types';
+-import type { DeployedContract, FoundContract } from '@midnight-ntwrk/midnight-js/contracts';
+-import type { ProvableCircuitId } from '@midnight-ntwrk/compact-js';
+-
+-export type CounterCircuits = ProvableCircuitId<Counter.Contract<CounterPrivateState>>;
+-
+-export const CounterPrivateStateId = 'counterPrivateState';
+-
+-export type CounterProviders = MidnightProviders<CounterCircuits, typeof CounterPrivateStateId, CounterPrivateState>;
+-
+-export type CounterContract = Counter.Contract<CounterPrivateState>;
+-
+-export type DeployedCounterContract = DeployedContract<CounterContract> | FoundContract<CounterContract>;
++export { CounterPrivateStateId, type CounterProviders, type CounterHandle as DeployedCounterContract } from './api.js';
+diff --git a/counter-cli/src/config.ts b/counter-cli/src/config.ts
+index b971be7..07fcd82 100644
+--- a/counter-cli/src/config.ts
++++ b/counter-cli/src/config.ts
+@@ -14,7 +14,6 @@
+ // limitations under the License.
+ 
+ import path from 'node:path';
+-import { setNetworkId } from '@midnight-ntwrk/midnight-js/network-id';
+ export const currentDir = path.resolve(new URL(import.meta.url).pathname, '..');
+ 
+ export const contractConfig = {
+@@ -24,41 +23,44 @@ export const contractConfig = {
+ 
+ export interface Config {
+   readonly logDir: string;
++  readonly networkId: string;
+   readonly indexer: string;
+   readonly indexerWS: string;
+   readonly node: string;
++  readonly nodeWS: string;
+   readonly proofServer: string;
++  /** Where the official Level private state provider keeps its database. */
++  readonly privateStateDb: string;
++  readonly privateStatePassword: string;
++  /** TTL of every built transaction; also bounds how long a pending call can stay undecided. */
++  readonly txTtlSeconds: number;
+ }
+ 
++const env = (k: string, d: string) => process.env[k] ?? d;
++
+ export class StandaloneConfig implements Config {
+   logDir = path.resolve(currentDir, '..', 'logs', 'standalone', `${new Date().toISOString()}.log`);
+-  indexer = 'http://127.0.0.1:8088/api/v3/graphql';
+-  indexerWS = 'ws://127.0.0.1:8088/api/v3/graphql/ws';
++  networkId = 'undeployed';
++  indexer = 'http://127.0.0.1:8088/api/v4/graphql';
++  indexerWS = 'ws://127.0.0.1:8088/api/v4/graphql/ws';
+   node = 'http://127.0.0.1:9944';
+-  proofServer = 'http://127.0.0.1:6300';
+-  constructor() {
+-    setNetworkId('undeployed');
+-  }
++  nodeWS = 'ws://127.0.0.1:9944';
++  proofServer = env('MIDNIGHT_PROOF_SERVER', 'http://127.0.0.1:6300');
++  privateStateDb = env('COUNTER_PS_DB', path.resolve(currentDir, '..', '.private-state', 'midnight-level-db'));
++  privateStatePassword = env('COUNTER_PS_PASSWORD', 'Counter-Example-Pw#2026');
++  txTtlSeconds = Number(env('COUNTER_TX_TTL_SECONDS', '600'));
+ }
+ 
+-export class PreviewConfig implements Config {
++export class PreviewConfig extends StandaloneConfig {
+   logDir = path.resolve(currentDir, '..', 'logs', 'preview', `${new Date().toISOString()}.log`);
+-  indexer = 'https://indexer.preview.midnight.network/api/v3/graphql';
+-  indexerWS = 'wss://indexer.preview.midnight.network/api/v3/graphql/ws';
++  networkId = 'preview';
++  indexer = 'https://indexer.preview.midnight.network/api/v4/graphql';
++  indexerWS = 'wss://indexer.preview.midnight.network/api/v4/graphql/ws';
+   node = 'https://rpc.preview.midnight.network';
+-  proofServer = 'http://127.0.0.1:6300';
+-  constructor() {
+-    setNetworkId('preview');
+-  }
++  nodeWS = 'wss://rpc.preview.midnight.network';
+ }
+ 
+-export class PreprodConfig implements Config {
++export class PreprodConfig extends PreviewConfig {
+   logDir = path.resolve(currentDir, '..', 'logs', 'preprod', `${new Date().toISOString()}.log`);
+-  indexer = 'https://indexer.preprod.midnight.network/api/v3/graphql';
+-  indexerWS = 'wss://indexer.preprod.midnight.network/api/v3/graphql/ws';
+-  node = 'https://rpc.preprod.midnight.network';
+-  proofServer = 'http://127.0.0.1:6300';
+-  constructor() {
+-    setNetworkId('preprod');
+-  }
++  networkId = 'preprod';
+ }
+diff --git a/counter-cli/src/standalone.ts b/counter-cli/src/standalone.ts
+index d3469cf..59a9333 100644
+--- a/counter-cli/src/standalone.ts
++++ b/counter-cli/src/standalone.ts
+@@ -14,14 +14,10 @@
+ // limitations under the License.
+ 
+ import { createLogger } from './logger-utils.js';
+-import path from 'node:path';
+ import { run } from './cli.js';
+-import { DockerComposeEnvironment, Wait } from 'testcontainers';
+-import { currentDir, StandaloneConfig } from './config.js';
++import { StandaloneConfig } from './config.js';
+ 
++// Expects a local devnet (node :9944, indexer :8088, proof server :6300) already running.
+ const config = new StandaloneConfig();
+-const dockerEnv = new DockerComposeEnvironment(path.resolve(currentDir, '..'), 'standalone.yml')
+-  .withWaitStrategy('counter-proof-server', Wait.forLogMessage('Actix runtime found; starting in Actix runtime', 1))
+-  .withWaitStrategy('counter-indexer', Wait.forLogMessage(/starting indexing/, 1));
+ const logger = await createLogger(config.logDir);
+-await run(config, logger, dockerEnv);
++await run(config, logger);
+diff --git a/counter-cli/src/test/commons.ts b/counter-cli/src/test/commons.ts
+deleted file mode 100644
+index ef94d3d..0000000
+--- a/counter-cli/src/test/commons.ts
++++ /dev/null
+@@ -1,196 +0,0 @@
+-// This file is part of midnightntwrk/example-counter.
+-// Copyright (C) Midnight Foundation
+-// SPDX-License-Identifier: Apache-2.0
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// You may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
+-//
+-// http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
+-
+-import { type Config, StandaloneConfig, currentDir, PreviewConfig, PreprodConfig } from '../config';
+-import {
+-  DockerComposeEnvironment,
+-  GenericContainer,
+-  type StartedDockerComposeEnvironment,
+-  type StartedTestContainer,
+-  Wait,
+-} from 'testcontainers';
+-import path from 'path';
+-import * as api from '../api';
+-import * as Rx from 'rxjs';
+-import { unshieldedToken } from '@midnight-ntwrk/ledger-v8';
+-import type { Logger } from 'pino';
+-import type { WalletContext } from '../api';
+-import { expect } from 'vitest';
+-
+-const GENESIS_MINT_WALLET_SEED = '0000000000000000000000000000000000000000000000000000000000000001';
+-
+-export interface TestConfiguration {
+-  seed: string;
+-  entrypoint: string;
+-  dappConfig: Config;
+-  psMode: string;
+-  cacheFileName: string;
+-}
+-
+-export class LocalTestConfig implements TestConfiguration {
+-  seed = GENESIS_MINT_WALLET_SEED;
+-  entrypoint = 'dist/standalone.js';
+-  psMode = 'undeployed';
+-  cacheFileName = '';
+-  dappConfig = new StandaloneConfig();
+-}
+-
+-export function parseArgs(required: string[]): TestConfiguration {
+-  let entry = '';
+-  if (required.includes('entry')) {
+-    if (process.env.TEST_ENTRYPOINT !== undefined) {
+-      entry = process.env.TEST_ENTRYPOINT;
+-    } else {
+-      throw new Error('TEST_ENTRYPOINT environment variable is not defined.');
+-    }
+-  }
+-
+-  let seed = '';
+-  if (required.includes('seed')) {
+-    if (process.env.TEST_WALLET_SEED !== undefined) {
+-      seed = process.env.TEST_WALLET_SEED;
+-    } else {
+-      throw new Error('TEST_WALLET_SEED environment variable is not defined.');
+-    }
+-  }
+-
+-  let cfg: Config = new PreviewConfig();
+-  let env = '';
+-  let psMode = 'undeployed';
+-  let cacheFileName = '';
+-  if (required.includes('env')) {
+-    if (process.env.TEST_ENV !== undefined) {
+-      env = process.env.TEST_ENV;
+-    } else {
+-      throw new Error('TEST_ENV environment variable is not defined.');
+-    }
+-    switch (env) {
+-      case 'preview':
+-        cfg = new PreviewConfig();
+-        psMode = 'preview';
+-        cacheFileName = `${seed.substring(0, 7)}-${psMode}.state`;
+-        break;
+-      case 'preprod':
+-        cfg = new PreprodConfig();
+-        psMode = 'preprod';
+-        cacheFileName = `${seed.substring(0, 7)}-${psMode}.state`;
+-        break;
+-      default:
+-        throw new Error(`Unknown env value=${env}`);
+-    }
+-  }
+-
+-  return {
+-    seed,
+-    entrypoint: entry,
+-    dappConfig: cfg,
+-    psMode,
+-    cacheFileName,
+-  };
+-}
+-
+-export class TestEnvironment {
+-  private readonly logger: Logger;
+-  private env: StartedDockerComposeEnvironment | undefined;
+-  private dockerEnv: DockerComposeEnvironment | undefined;
+-  private container: StartedTestContainer | undefined;
+-  private walletCtx: WalletContext | undefined;
+-  private testConfig: TestConfiguration;
+-
+-  constructor(logger: Logger) {
+-    this.logger = logger;
+-    this.testConfig = new LocalTestConfig();
+-  }
+-
+-  start = async (): Promise<TestConfiguration> => {
+-    if (process.env.RUN_ENV_TESTS === 'true') {
+-      this.testConfig = parseArgs(['seed', 'env']);
+-      this.logger.info(`Test wallet seed: ${this.testConfig.seed}`);
+-      this.logger.info('Proof server starting...');
+-      this.container = await TestEnvironment.getProofServerContainer(this.testConfig.psMode);
+-      this.testConfig.dappConfig = {
+-        ...this.testConfig.dappConfig,
+-        proofServer: `http://${this.container.getHost()}:${this.container.getMappedPort(6300).toString()}`,
+-      };
+-    } else {
+-      this.testConfig = new LocalTestConfig();
+-      this.logger.info('Test containers starting...');
+-      const composeFile = process.env.COMPOSE_FILE ?? 'standalone.yml';
+-      this.logger.info(`Using compose file: ${composeFile}`);
+-      this.dockerEnv = new DockerComposeEnvironment(path.resolve(currentDir, '..'), composeFile)
+-        .withWaitStrategy(
+-          'counter-proof-server',
+-          Wait.forLogMessage('Actix runtime found; starting in Actix runtime', 1),
+-        )
+-        .withWaitStrategy('counter-indexer', Wait.forLogMessage(/starting indexing/, 1));
+-      this.env = await this.dockerEnv.up();
+-
+-      this.testConfig.dappConfig = {
+-        ...this.testConfig.dappConfig,
+-        indexer: TestEnvironment.mapContainerPort(this.env, this.testConfig.dappConfig.indexer, 'counter-indexer'),
+-        indexerWS: TestEnvironment.mapContainerPort(this.env, this.testConfig.dappConfig.indexerWS, 'counter-indexer'),
+-        node: TestEnvironment.mapContainerPort(this.env, this.testConfig.dappConfig.node, 'counter-node'),
+-        proofServer: TestEnvironment.mapContainerPort(
+-          this.env,
+-          this.testConfig.dappConfig.proofServer,
+-          'counter-proof-server',
+-        ),
+-      };
+-    }
+-    this.logger.info(`Configuration:${JSON.stringify(this.testConfig)}`);
+-    this.logger.info('Test containers started');
+-    return this.testConfig;
+-  };
+-
+-  static mapContainerPort = (env: StartedDockerComposeEnvironment, url: string, containerName: string) => {
+-    const mappedUrl = new URL(url);
+-    const container = env.getContainer(containerName);
+-
+-    mappedUrl.port = String(container.getFirstMappedPort());
+-
+-    return mappedUrl.toString().replace(/\/+$/, '');
+-  };
+-
+-  static getProofServerContainer = async (_env: string) =>
+-    await new GenericContainer('midnightntwrk/proof-server:latest')
+-      .withExposedPorts(6300)
+-      .withCommand(['midnight-proof-server -v'])
+-      .withEnvironment({ RUST_BACKTRACE: 'full' })
+-      .withWaitStrategy(Wait.forLogMessage('Actix runtime found; starting in Actix runtime', 1))
+-      .start();
+-
+-  shutdown = async () => {
+-    if (this.walletCtx !== undefined) {
+-      await this.walletCtx.wallet.stop();
+-    }
+-    if (this.env !== undefined) {
+-      this.logger.info('Test containers closing');
+-      await this.env.down();
+-    }
+-    if (this.container !== undefined) {
+-      this.logger.info('Test container closing');
+-      await this.container.stop();
+-    }
+-  };
+-
+-  getWallet = async () => {
+-    this.logger.info('Setting up wallet');
+-    this.walletCtx = await api.buildWalletAndWaitForFunds(this.testConfig.dappConfig, this.testConfig.seed);
+-    expect(this.walletCtx).not.toBeNull();
+-    const state = await Rx.firstValueFrom(this.walletCtx.wallet.state());
+-    expect(state.unshielded.balances[unshieldedToken().raw] ?? 0n).toBeGreaterThan(0n);
+-    return this.walletCtx;
+-  };
+-}
+diff --git a/counter-cli/src/test/counter.api.test.ts b/counter-cli/src/test/counter.api.test.ts
+deleted file mode 100644
+index b6649c6..0000000
+--- a/counter-cli/src/test/counter.api.test.ts
++++ /dev/null
+@@ -1,64 +0,0 @@
+-// This file is part of midnightntwrk/example-counter.
+-// Copyright (C) Midnight Foundation
+-// SPDX-License-Identifier: Apache-2.0
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// You may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
+-//
+-// http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
+-
+-import { type WalletContext } from '../api';
+-import path from 'path';
+-import * as api from '../api';
+-import { type CounterProviders } from '../common-types';
+-import { currentDir } from '../config';
+-import { createLogger } from '../logger-utils';
+-import { TestEnvironment } from './commons';
+-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+-
+-const logDir = path.resolve(currentDir, '..', 'logs', 'tests', `${new Date().toISOString()}.log`);
+-const logger = await createLogger(logDir);
+-
+-describe('API', () => {
+-  let testEnvironment: TestEnvironment;
+-  let walletCtx: WalletContext;
+-  let providers: CounterProviders;
+-
+-  beforeAll(
+-    async () => {
+-      api.setLogger(logger);
+-      testEnvironment = new TestEnvironment(logger);
+-      const testConfiguration = await testEnvironment.start();
+-      walletCtx = await testEnvironment.getWallet();
+-      providers = await api.configureProviders(walletCtx, testConfiguration.dappConfig);
+-    },
+-    1000 * 60 * 45,
+-  );
+-
+-  afterAll(async () => {
+-    await testEnvironment.shutdown();
+-  });
+-
+-  it('should deploy the contract and increment the counter [@slow]', async () => {
+-    const counterContract = await api.deploy(providers, { privateCounter: 0 });
+-    expect(counterContract).not.toBeNull();
+-
+-    const counter = await api.displayCounterValue(providers, counterContract);
+-    expect(counter.counterValue).toEqual(BigInt(0));
+-
+-    await new Promise((resolve) => setTimeout(resolve, 2000));
+-    const response = await api.increment(counterContract);
+-    expect(response.txHash).toMatch(/[0-9a-f]{64}/);
+-    expect(response.blockHeight).toBeGreaterThan(BigInt(0));
+-
+-    const counterAfter = await api.displayCounterValue(providers, counterContract);
+-    expect(counterAfter.counterValue).toEqual(BigInt(1));
+-    expect(counterAfter.contractAddress).toEqual(counter.contractAddress);
+-  });
+-});
+diff --git a/counter-cli/tsconfig.json b/counter-cli/tsconfig.json
+index c3047bb..cca5ead 100644
+--- a/counter-cli/tsconfig.json
++++ b/counter-cli/tsconfig.json
+@@ -1,14 +1,15 @@
+ {
+   "include": ["src/**/*.ts"],
+   "compilerOptions": {
+-    "rootDir": "src",
++    
+     "outDir": "dist",
+     "declaration": true,
+     "lib": ["ESNext"],
+     "target": "ES2022",
+     "module": "ESNext",
+     "moduleResolution": "Bundler",
+-    "ignoreDeprecations": "6.0",
++    "allowImportingTsExtensions": true,
++    "noEmit": true,
+     "allowJs": true,
+     "forceConsistentCasingInFileNames": true,
+     "noImplicitAny": true,
+diff --git a/counter-cli/vitest.config.ts b/counter-cli/vitest.config.ts
+deleted file mode 100644
+index 2070bf1..0000000
+--- a/counter-cli/vitest.config.ts
++++ /dev/null
+@@ -1,47 +0,0 @@
+-// This file is part of midnightntwrk/example-counter.
+-// Copyright (C) Midnight Foundation
+-// SPDX-License-Identifier: Apache-2.0
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// You may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
+-//
+-// http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
+-
+-import { defineConfig } from 'vitest/config';
+-
+-export default defineConfig({
+-  mode: 'node',
+-  test: {
+-    setupFiles: ['./vitest.setup.ts'],
+-    testTimeout: 1000 * 60 * 45,
+-    deps: {
+-      interopDefault: true,
+-    },
+-    globals: true,
+-    environment: 'node',
+-    include: ['**/*.test.ts'],
+-    exclude: ['node_modules'],
+-    root: '.',
+-    coverage: {
+-      provider: 'v8',
+-      reporter: ['text', 'json', 'html'],
+-      thresholds: {
+-        branches: 50,
+-        functions: 73,
+-        lines: 72,
+-        statements: -269,
+-      },
+-    },
+-    reporters: ['default', ['junit', { outputFile: 'reports/report.xml' }]],
+-  },
+-  resolve: {
+-    extensions: ['.ts', '.js'],
+-    conditions: ['import', 'node', 'default'],
+-  },
+-});
+diff --git a/counter-cli/vitest.setup.ts b/counter-cli/vitest.setup.ts
+deleted file mode 100644
+index 946b89f..0000000
+--- a/counter-cli/vitest.setup.ts
++++ /dev/null
+@@ -1,20 +0,0 @@
+-// This file is part of midnightntwrk/example-counter.
+-// Copyright (C) Midnight Foundation
+-// SPDX-License-Identifier: Apache-2.0
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// You may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
+-//
+-// http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
+-
+-import protobuf from 'protobufjs';
+-import Long from 'long';
+-
+-protobuf.util.Long = Long;
+-protobuf.configure();
+diff --git a/package.json b/package.json
+index c9294c1..4652525 100644
+--- a/package.json
++++ b/package.json
+@@ -8,38 +8,35 @@
+     "contract"
+   ],
+   "devDependencies": {
+-    "@eslint/js": "^9.39.2",
+-    "@types/node": "^25.5.0",
++    "@types/node": "^22.0.0",
+     "@types/ws": "^8.18.1",
+-    "@typescript-eslint/eslint-plugin": "^8.58.1",
+-    "@typescript-eslint/parser": "^8.58.1",
+-    "eslint": "^10.0.3",
+-    "eslint-config-prettier": "^10.1.8",
+-    "eslint-plugin-prettier": "^5.5.5",
+-    "testcontainers": "^12.0.1",
+-    "ts-node": "^10.9.2",
+-    "typescript": "^6.0.2",
+-    "vitest": "^4.1.0"
++    "typescript": "^5.7.0",
++    "tsx": "^4.19.0",
++    "vitest": "5.1.2"
+   },
+   "dependencies": {
+-    "@midnight-ntwrk/compact-runtime": "0.15.0",
+-    "@midnight-ntwrk/ledger-v8": "^8.0.0",
+-    "@midnight-ntwrk/midnight-js": "^4.0.4",
+-    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "^4.0.4",
+-    "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "^4.0.4",
+-    "@midnight-ntwrk/midnight-js-level-private-state-provider": "^4.0.4",
+-    "@midnight-ntwrk/midnight-js-node-zk-config-provider": "^4.0.4",
+-    "@midnight-ntwrk/wallet-sdk-address-format": "^3.0.0",
+-    "@midnight-ntwrk/wallet-sdk-dust-wallet": "^3.0.0",
+-    "@midnight-ntwrk/wallet-sdk-facade": "^3.0.0",
+-    "@midnight-ntwrk/wallet-sdk-hd": "^3.0.0",
+-    "@midnight-ntwrk/wallet-sdk-shielded": "^2.0.0",
+-    "@midnight-ntwrk/wallet-sdk-unshielded-wallet": "^2.0.0",
++    "@midnight-ntwrk/compact-runtime": "0.22.0",
++    "@midnightntwrk/midnight-js-contracts": "6.0.0",
++    "@midnightntwrk/midnight-js-http-client-proof-provider": "6.0.0",
++    "@midnightntwrk/midnight-js-indexer-public-data-provider": "6.0.0",
++    "@midnightntwrk/midnight-js-level-private-state-provider": "6.0.0",
++    "@midnightntwrk/midnight-js-node-zk-config-provider": "6.0.0",
++    "@midnightntwrk/midnight-js-protocol": "6.0.0",
++    "@midnightntwrk/midnight-js-types": "6.0.0",
++    "@midnightntwrk/midnight-js-utils": "6.0.0",
++    "@midnightntwrk/testkit-js": "6.0.0",
++    "@midnightntwrk/wallet-sdk": "2.0.1",
++    "@midnightntwrk/wallet-sdk-address-format": "4.0.1",
++    "axios": "^1.15.0",
+     "pino": "^10.3.1",
+     "pino-pretty": "^13.1.3",
++    "rxjs": "^7.8.2",
+     "ws": "^8.20.1"
+   },
+   "overrides": {
+-    "smoldot": "npm:@aspect-build/empty@0.0.0"
++    "@midnightntwrk/wallet-sdk": "2.0.1",
++    "@midnightntwrk/ledger-v9": "1.0.2",
++    "@midnightntwrk/onchain-runtime-v4": "4.0.2",
++    "@midnightntwrk/zkir-v3": "3.2.1"
+   }
+ }
+diff --git a/counter-cli/src/test/durable-devnet.ts b/counter-cli/src/test/durable-devnet.ts
+new file mode 100644
+index 0000000..14c5cd8
+--- /dev/null
++++ b/counter-cli/src/test/durable-devnet.ts
+@@ -0,0 +1,161 @@
++// Devnet self-check for durable private state in the counter app.
++//
++//   tsx src/test/durable-devnet.ts all          # orchestrates the steps below in separate processes
++//   tsx src/test/durable-devnet.ts <step> ...   # one step in this process
++//
++// Each step is its own OS process, like a page load: it builds the wallet, opens the
++// official Level store (COUNTER_PS_DB), runs recover() via openCounter, then acts.
++
++import { spawnSync } from 'node:child_process';
++import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import path from 'node:path';
++import pino from 'pino';
++import * as api from '../api.js';
++import { StandaloneConfig } from '../config.js';
++import { LOCAL_SEEDS } from '../wallet.js';
++
++const SEED = process.env['COUNTER_SEED'] ?? LOCAL_SEEDS.CHARLIE;
++const out = (o: Record<string, unknown>) => console.log('RESULT ' + JSON.stringify(o, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
++
++async function step(name: string, args: string[]) {
++  const logger = pino({ level: process.env['LOG_LEVEL'] ?? 'warn' });
++  api.setLogger(logger);
++  const config = new StandaloneConfig();
++  const { wallet } = await api.buildWalletAndWaitForFunds(config, SEED);
++  let providers = await api.configureProviders({ wallet }, config);
++
++  if (name === 'crash-inc' || name === 'crash-plain') {
++    // Kill -9 this process right after the node accepted the transaction.
++    providers = {
++      ...providers,
++      midnightProvider: {
++        supportedEras: wallet.supportedEras,
++        submitTx: async (tx: any) => {
++          const id = await wallet.submitTx(tx);
++          out({ step: name, submitted: id });
++          process.kill(process.pid, 'SIGKILL');
++          return id;
++        },
++      },
++    } as any;
++  }
++  if (name === 'cut-inc') {
++    // The first wait for the tx loses its connection, as a dropped socket would.
++    const pdp = providers.publicDataProvider;
++    let first = true;
++    providers = {
++      ...providers,
++      publicDataProvider: Object.assign(Object.create(pdp), {
++        watchForTxData: (id: any, o: any) => {
++          if (first) {
++            first = false;
++            return Promise.reject(new Error('simulated: websocket closed (1006)'));
++          }
++          return pdp.watchForTxData(id, o);
++        },
++      }),
++    } as any;
++  }
++
++  try {
++    if (name === 'deploy') {
++      const c = await api.deploy(providers, { privateCounter: 0 });
++      out({ step: name, ...(await api.displayCounterValue(providers, c)) });
++      return;
++    }
++    const address = args[0]!;
++    if (name === 'plain-inc' || name === 'crash-plain') {
++      // Official path without the library, for comparison/debugging.
++      const { submitCallTx } = await import('@midnightntwrk/midnight-js-contracts');
++      const { CompiledCounterContract } = await import('@midnight-ntwrk/counter-contract');
++      const r: any = await submitCallTx(providers as any, { compiledContract: CompiledCounterContract, contractAddress: address, privateStateId: api.CounterPrivateStateId, circuitId: 'increment', args: [] } as any);
++      out({ step: name, txId: r.public.txId, status: r.public.status });
++      return;
++    }
++    if (name === 'abandon') {
++      const { durablePrivateState } = await import('@diy/durable-private-state');
++      const d = durablePrivateState<any>({ providers, compiledContract: null, contractAddress: address, privateStateId: api.CounterPrivateStateId, deps: {} as any, identifiersOf: () => [] });
++      out({ step: name, journal: await d.pending() });
++      await d.abandonPending();
++      return;
++    }
++    const c = await api.openCounter(providers, address); // runs recover()
++    const pending = await c.durable.pending();
++    if (name === 'inc' || name === 'crash-inc' || name === 'cut-inc') {
++      const r = await api.increment(c);
++      out({ step: name, txId: r.txId, recovered: r.recovered, ...(await api.displayCounterValue(providers, c)) });
++    } else if (name === 'show') {
++      out({ step: name, recoveredOnOpen: c.recoveredOnOpen, journalAfterOpen: pending, ...(await api.displayCounterValue(providers, c)) });
++    } else if (name === 'export') {
++      const data = await api.exportBackup(c, 'Device-Move-Pw#2026x');
++      writeFileSync(args[1]!, JSON.stringify(data));
++      out({ step: name, file: args[1], ...(await api.displayCounterValue(providers, c)) });
++    } else if (name === 'import') {
++      const r = await api.importBackup(c, JSON.parse(readFileSync(args[1]!, 'utf8')), 'Device-Move-Pw#2026x');
++      out({ step: name, recover: r.status, ...(await api.displayCounterValue(providers, c)) });
++    }
++  } finally {
++    await wallet.stop().catch(() => undefined);
++  }
++}
++
++function child(stepName: string, args: string[], db: string) {
++  const t0 = Date.now();
++  const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1]!, stepName, ...args], {
++    env: { ...process.env, COUNTER_PS_DB: db },
++    encoding: 'utf8',
++    timeout: 900_000,
++  });
++  const lines = (r.stdout ?? '').split('\n').filter((l) => l.startsWith('RESULT '));
++  const results = lines.map((l) => JSON.parse(l.slice(7)));
++  console.log(`[${stepName}] exit=${r.status} signal=${r.signal} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
++  for (const l of lines) console.log('   ' + l);
++  if (r.status !== 0 && r.signal !== 'SIGKILL') console.log((r.stderr ?? '').split('\n').slice(-30).join('\n'));
++  return results;
++}
++
++function check(label: string, ok: boolean) {
++  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`);
++  if (!ok) process.exitCode = 1;
++}
++
++async function all() {
++  const root = mkdtempSync(path.join(tmpdir(), 'counter-durable-'));
++  const dbA = path.join(root, 'deviceA', 'level');
++  const dbB = path.join(root, 'deviceB', 'level');
++  console.log(`stores: ${dbA} | ${dbB}`);
++  const [d] = child('deploy', [], dbA);
++  const addr = d.contractAddress as string;
++  const base = Number(d.counterValue);
++
++  const [n] = child('inc', [addr], dbA);
++  check('normal call: private counter 1, ledger +1', n?.privateCounter === 1 && Number(n.counterValue) === base + 1);
++
++  const crash = child('crash-inc', [addr], dbA);
++  check('crash right after submit: process was killed after the node accepted the tx', crash.length === 1 && !!crash[0].submitted);
++
++  const [s] = child('show', [addr], dbA); // the "reload"
++  check('reload: recovered the next private state (2) and journal is gone', s?.privateCounter === 2 && s.journalAfterOpen === null);
++  check('reload: ledger counter moved too (tx did land)', Number(s?.counterValue) === base + 2);
++
++  const [c] = child('cut-inc', [addr], dbA);
++  check('cut connection while waiting: call settled by recovery, private counter 3', c?.privateCounter === 3 && c.recovered === true);
++
++  const file = path.join(root, 'backup.json');
++  child('export', [addr, file], dbA);
++  const [im] = child('import', [addr, file], dbB);
++  check('device move: new profile reads private counter 3 after import', im?.privateCounter === 3);
++  const [b] = child('inc', [addr], dbB);
++  check('device move: next call on new profile builds on it (4)', b?.privateCounter === 4 && Number(b.counterValue) === base + 4);
++
++  // Control: the same crash on the official submitCallTx path without the library.
++  child('crash-plain', [addr], dbB);
++  const [p] = child('show', [addr], dbB);
++  console.log(`CONTROL without library: ledger=${p?.counterValue} private=${p?.privateCounter} (ledger moved, private state ${p?.privateCounter === 4 ? 'LOST the increment' : 'kept it'})`);
++}
++
++const [cmd, ...rest] = process.argv.slice(2);
++if (cmd === 'all') await all();
++else await step(cmd!, rest);
++process.exit(process.exitCode ?? 0);
+diff --git a/counter-cli/src/wallet.ts b/counter-cli/src/wallet.ts
+new file mode 100644
+index 0000000..0676b9d
+--- /dev/null
++++ b/counter-cli/src/wallet.ts
+@@ -0,0 +1,565 @@
++// Copied unchanged from midnightntwrk/midnight-examples@1cfc18eb examples/hello-world/src/wallet.ts
++// (official 6.x test wallet built on testkit-js + wallet-sdk).
++// The test wallet, built from the published Midnight SDK packages only:
++// @midnightntwrk/testkit-js supplies the wallet provider and sync helper, and
++// @midnightntwrk/wallet-sdk the wallet itself.
++//
++// A new wallet's first sync takes seconds on a local devnet and about 6 minutes
++// on preprod, where it skips the Ledger 8 DUST history. Remote runs still set a
++// long MIDNIGHT_SYNC_TIMEOUT_MS (see the test suite).
++
++import { createHash, randomBytes } from 'node:crypto';
++import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { unshieldedToken } from '@midnightntwrk/midnight-js-protocol/v9';
++import {
++  DEFAULT_DUST_OPTIONS,
++  type EnvironmentConfiguration,
++  FluentWalletBuilder,
++  MidnightWalletProvider,
++  logger as testkitLogger,
++  syncWallet as testkitSyncWallet,
++} from '@midnightntwrk/testkit-js';
++import {
++  DustWallet,
++  type FacadeState,
++  InMemoryTransactionHistoryStorage,
++  mergeWalletEntries,
++  ShieldedWallet,
++  type UnshieldedKeystore,
++  UnshieldedWallet,
++  WalletEntrySchema,
++  WalletFacade,
++} from '@midnightntwrk/wallet-sdk';
++import type { Logger } from 'pino';
++import * as Rx from 'rxjs';
++
++export { MidnightWalletProvider };
++
++// testkit logs through its own module-level logger. At info it prints the
++// wallet's indexer and relay URLs, which carry the Blockfrost project_id, and
++// two lines per sync update. Keep only its warnings and errors.
++testkitLogger.level = 'warn';
++
++/** The secret a wallet is built from: a hex seed or a BIP-39 mnemonic. */
++export type WalletSecret = { kind: 'seed'; value: string } | { kind: 'mnemonic'; value: string };
++
++/**
++ * Build an un-started wallet provider. Call `start(false)` on it: the `false`
++ * skips testkit's own faucet funding step, which the suites replace with
++ * `waitForFunding` below.
++ */
++export async function buildWallet(
++  logger: Logger,
++  env: EnvironmentConfiguration,
++  secret: WalletSecret,
++): Promise<MidnightWalletProvider> {
++  const builder = FluentWalletBuilder.forEnvironment(env);
++  const provider = await buildProvider(
++    logger,
++    env,
++    secret.kind === 'mnemonic' ? builder.withMnemonic(secret.value) : builder.withSeed(secret.value),
++  );
++  logger.info(`Wallet built from ${secret.kind}.`);
++  return provider;
++}
++
++/** Wait until the wallet has caught up with the chain. `timeout` caps the gap between updates. */
++export async function syncWallet(logger: Logger, wallet: WalletFacade, timeout = 300_000): Promise<FacadeState> {
++  logger.info('Syncing wallet...');
++  const state = await testkitSyncWallet(wallet, 0, timeout);
++  logger.info('Wallet synced.');
++  await saveWalletState(logger, wallet);
++  return state;
++}
++
++// ---------------------------------------------------------------------------
++// Saved wallet state (remote networks)
++// ---------------------------------------------------------------------------
++// On a long-lived network a sync from genesis takes minutes per wallet, and
++// every suite builds its wallets afresh. So after each sync the three
++// sub-wallets' state is saved to the gitignored repo-root .wallet-state/,
++// keyed by network ID and a hash of the master seed, and the next build of the
++// same wallet restores it and syncs only the gap. The local devnet is skipped:
++// it starts from a new genesis each time. MIDNIGHT_WALLET_STATE=off turns this
++// off.
++//
++// Each save is stamped with the indexer's host and its tip (height and block
++// hash), and a restore checks the stamp first. A network reset can keep the
++// genesis hash (Preview's on 6 November 2026 did), so without the check a state
++// from the old chain would be restored onto the new one. And indexers number
++// events differently (Blockfrost's preprod ids run 22 behind the official
++// indexer's), so a state from another indexer would resume from the wrong
++// cursors. If the check fails, the wallet syncs from genesis and the next save
++// replaces the file. A version 1 file (from before stamping) is restored as
++// before and gets its stamp on the next save.
++
++const STATE_DIR = fileURLToPath(new URL('../../../.wallet-state/', import.meta.url));
++const stateFiles = new WeakMap<WalletFacade, { file: string; indexer: string }>();
++
++type SubWalletStates = { shielded: string; unshielded: string; dust: string };
++/** Where a state was synced: the indexer's host (never its URL, which can carry a token) and a block on its chain. */
++type ChainStamp = { indexer: string; height: number; blockHash: string };
++type SavedWalletState = ({ version: 1 } | { version: 2; chain: ChainStamp }) & SubWalletStates;
++
++/** POST a GraphQL query to the indexer; undefined if it can't be reached. */
++async function indexerQuery<T>(indexerHttpUrl: string, query: string): Promise<T | undefined> {
++  try {
++    const res = await fetch(indexerHttpUrl, {
++      method: 'POST',
++      headers: { 'content-type': 'application/json' },
++      body: JSON.stringify({ query }),
++      signal: AbortSignal.timeout(30_000),
++    });
++    return res.ok ? ((await res.json()) as { data?: T }).data : undefined;
++  } catch {
++    return undefined;
++  }
++}
++
++/** A stamp for the indexer's current tip, or undefined if it can't be read. */
++async function readChainStamp(indexerHttpUrl: string): Promise<ChainStamp | undefined> {
++  const data = await indexerQuery<{ block?: { height?: number; hash?: string } | null }>(
++    indexerHttpUrl,
++    '{ block { height hash } }',
++  );
++  const height = data?.block?.height;
++  const blockHash = data?.block?.hash;
++  if (typeof height !== 'number' || height <= 0 || typeof blockHash !== 'string') return undefined;
++  return { indexer: new URL(indexerHttpUrl).host, height, blockHash };
++}
++
++/** Null when `stamp` is from this indexer and its block is still on the chain, else why not. */
++async function checkChainStamp(indexerHttpUrl: string, stamp: ChainStamp): Promise<string | null> {
++  const host = new URL(indexerHttpUrl).host;
++  if (stamp.indexer !== host) return `it was synced against ${stamp.indexer}, not ${host}`;
++  const data = await indexerQuery<{ block?: { hash?: string } | null }>(
++    indexerHttpUrl,
++    `{ block(offset: { height: ${Math.trunc(stamp.height)} }) { hash } }`,
++  );
++  const hash = data?.block?.hash;
++  if (typeof hash !== 'string') return `the indexer has no block ${stamp.height} or can't be reached (was the network reset?)`;
++  if (hash !== stamp.blockHash) return `block ${stamp.height} is ${hash}, not ${stamp.blockHash} (was the network reset?)`;
++  return null;
++}
++
++function stateFileFor(networkId: string, masterSeed: string): string | undefined {
++  if (networkId === 'undeployed' || process.env['MIDNIGHT_WALLET_STATE'] === 'off') return undefined;
++  const id = createHash('sha256').update(masterSeed).digest('hex').slice(0, 16);
++  return join(STATE_DIR, `${networkId}-${id}.json`);
++}
++
++/**
++ * Turn on the Wallet SDK's `skipLedgerV8DustHistory` for the DUST wallet the
++ * builder makes. On a chain that crossed the Ledger 9 fork in place (preprod,
++ * Preview, Mainnet), the fork emptied all DUST state and re-emitted live
++ * DUST as Ledger 9 events, so a fresh wallet can start at the fork instead of
++ * replaying every Ledger 8 DUST event from genesis: the slow part of a first
++ * sync. Only fresh starts read it (a restore resumes from its saved cursor),
++ * and on a chain that never crossed the fork it changes nothing. The cost is
++ * the wallet's Ledger 8 DUST transaction history, which the examples don't use.
++ * testkit's builder keeps its wallet configuration private, so it is set there.
++ */
++function skipLedgerV8DustHistory(builder: FluentWalletBuilder): void {
++  (builder as unknown as { config: { skipLedgerV8DustHistory?: boolean } }).config.skipLedgerV8DustHistory = true;
++}
++
++/** The three sub-wallets restored from a snapshot, configured as testkit's WalletFactory configures new ones. */
++async function restoreFacade(builder: FluentWalletBuilder, saved: SavedWalletState): Promise<WalletFacade> {
++  // testkit keeps the builder's wallet configuration private and does not
++  // export the function that derives it; reuse it so a restored wallet is
++  // configured exactly like a new one.
++  const config = (builder as unknown as { config: Parameters<typeof ShieldedWallet>[0] }).config;
++  const shielded = ShieldedWallet(config).restore(saved.shielded);
++  const unshielded = UnshieldedWallet({
++    ...config,
++    txHistoryStorage: new InMemoryTransactionHistoryStorage(WalletEntrySchema, mergeWalletEntries),
++  } as Parameters<typeof UnshieldedWallet>[0]).restore(saved.unshielded);
++  const dust = DustWallet({
++    ...config,
++    costParameters: {
++      ledgerParams: DEFAULT_DUST_OPTIONS.ledgerParams,
++      additionalFeeOverhead: DEFAULT_DUST_OPTIONS.additionalFeeOverhead,
++      feeBlocksMargin: DEFAULT_DUST_OPTIONS.feeBlocksMargin,
++    },
++  } as Parameters<typeof DustWallet>[0]).restore(saved.dust);
++  return WalletFacade.init({
++    configuration: config as Parameters<typeof WalletFacade.init>[0]['configuration'],
++    shielded: () => shielded,
++    unshielded: () => unshielded,
++    dust: () => dust,
++  });
++}
++
++async function buildProvider(
++  logger: Logger,
++  env: EnvironmentConfiguration,
++  builder: FluentWalletBuilder,
++): Promise<MidnightWalletProvider> {
++  skipLedgerV8DustHistory(builder);
++  const { wallet: fresh, seeds, keystore } = await builder.buildWithoutStarting();
++  const file = stateFileFor(env.networkId, seeds.masterSeed);
++  let wallet = fresh;
++  if (file && existsSync(file)) {
++    try {
++      const saved = JSON.parse(readFileSync(file, 'utf8')) as SavedWalletState;
++      const mismatch = saved.version === 2 ? await checkChainStamp(env.indexer, saved.chain) : null;
++      if (mismatch) {
++        logger.warn(`Not restoring ${file}: ${mismatch}. Syncing from genesis.`);
++      } else {
++        wallet = await restoreFacade(builder, saved);
++        logger.info(
++          saved.version === 2
++            ? `Restored wallet state from ${file} (chain check passed at block ${saved.chain.height}).`
++            : `Restored wallet state from ${file} (no chain stamp yet; it gets one on the next save).`,
++        );
++      }
++    } catch (error) {
++      logger.warn(`Could not restore ${file} (${String(error)}); syncing from genesis.`);
++    }
++  }
++  if (file) stateFiles.set(wallet, { file, indexer: env.indexer });
++  return MidnightWalletProvider.withWallet(logger, env, wallet, seeds, keystore);
++}
++
++/**
++ * Build an un-started wallet provider from a hex master seed, restoring saved
++ * state when there is some. Use it in place of `MidnightWalletProvider.build`,
++ * which also logs the seed.
++ */
++export async function buildWalletFromSeed(
++  logger: Logger,
++  env: EnvironmentConfiguration,
++  seed: string,
++): Promise<MidnightWalletProvider> {
++  return buildProvider(logger, env, FluentWalletBuilder.forEnvironment(env).withSeed(seed));
++}
++
++/** Save the wallet's state for the next build of the same wallet (no-op on the local devnet). */
++export async function saveWalletState(logger: Logger, wallet: WalletFacade): Promise<void> {
++  const target = stateFiles.get(wallet);
++  if (!target) return;
++  const { file } = target;
++  const chain = await readChainStamp(target.indexer);
++  if (!chain) {
++    // An unstamped save could never be checked, so keep the previous file.
++    logger.warn(`Could not read the chain tip from the indexer; not saving wallet state to ${file}.`);
++    return;
++  }
++  const saved: SavedWalletState = {
++    version: 2,
++    chain,
++    shielded: await wallet.shielded.serializeState(),
++    unshielded: await wallet.unshielded.serializeState(),
++    dust: await wallet.dust.serializeState(),
++  };
++  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
++  writeFileSync(`${file}.tmp`, JSON.stringify(saved), { mode: 0o600 });
++  renameSync(`${file}.tmp`, file);
++  logger.info(`Saved wallet state to ${file}.`);
++}
++
++// ---------------------------------------------------------------------------
++// Which wallet a run uses
++// ---------------------------------------------------------------------------
++
++/** Genesis-funded seeds on the local `undeployed` devnet. */
++export const LOCAL_SEEDS = {
++  ALICE: '0000000000000000000000000000000000000000000000000000000000000001',
++  BOB: '0000000000000000000000000000000000000000000000000000000000000002',
++  CHARLIE: '0000000000000000000000000000000000000000000000000000000000000003',
++  DAVE: '000000000000000000000000000000000000000000000000000000000000000d',
++} as const;
++
++export type Role = keyof typeof LOCAL_SEEDS;
++
++/**
++ * The wallet for `role` on `network`: a genesis seed on `local`, otherwise
++ * `MIDNIGHT_<NETWORK>_<ROLE>_SEED` or `_MNEMONIC` from the repo-root
++ * `.env.<network>` that vitest loads. Returns null when neither is set.
++ */
++export function resolveWallet(network: string, role: Role = 'ALICE'): WalletSecret | null {
++  if (network === 'local') return { kind: 'seed', value: LOCAL_SEEDS[role] };
++  const prefix = `MIDNIGHT_${network.toUpperCase()}_${role}`;
++  const mnemonic = process.env[`${prefix}_MNEMONIC`]?.trim().replace(/\s+/g, ' ');
++  const seed = process.env[`${prefix}_SEED`]?.trim();
++  if (mnemonic && seed) throw new Error(`Set only one of ${prefix}_MNEMONIC or ${prefix}_SEED.`);
++  if (mnemonic) return { kind: 'mnemonic', value: mnemonic };
++  if (seed) {
++    if (!/^[0-9a-fA-F]+$/.test(seed) || seed.length % 2 !== 0) {
++      throw new Error(`${prefix}_SEED must be a hex string of even length (no 0x prefix).`);
++    }
++    return { kind: 'seed', value: seed };
++  }
++  return null;
++}
++
++/**
++ * A throwaway wallet saved in `dir/<networkId>.json` (gitignored), created on
++ * first use. For runs with no wallet in the root `.env.<network>`.
++ */
++export function getOrCreateTestWallet(dir: string, networkId: string): { seed: string; isNew: boolean } {
++  const file = join(dir, `${networkId}.json`);
++  if (existsSync(file)) {
++    return { seed: (JSON.parse(readFileSync(file, 'utf8')) as { seed: string }).seed, isNew: false };
++  }
++  const seed = randomBytes(32).toString('hex');
++  mkdirSync(dirname(file), { recursive: true });
++  writeFileSync(file, `${JSON.stringify({ seed, createdAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
++  return { seed, isNew: true };
++}
++
++// ---------------------------------------------------------------------------
++// Funding gate for remote runs
++// ---------------------------------------------------------------------------
++//
++// "Synced" is not "funded": a wallet that was never funded is at chain tip
++// with no coins. This waits for NIGHT from the faucet, registers it for DUST
++// generation, and waits for spendable DUST.
++//
++// testkit's waitForFunds does the same, but it re-syncs with a fixed 90 s
++// timeout after the faucet transfer. Indexers back their progress updates off
++// to ~4 min on an idle subscription, so that check can time out although the
++// NIGHT has arrived. The DUST wait below is the readiness check instead.
++
++/** How long to wait for a human to visit the faucet, and for DUST to accrue. */
++const FUND_TIMEOUT_MS = Number(process.env['MIDNIGHT_FUND_TIMEOUT_MS'] ?? 30 * 60_000);
++
++const hasNight = (s: FacadeState) => Object.values(s.unshielded.balances).some((v) => v > 0n);
++
++/** The indexer's latest block time, or undefined while it can't be read. */
++async function latestBlockTime(indexerHttpUrl: string, timeoutMs: number): Promise<Date | undefined> {
++  try {
++    const res = await fetch(indexerHttpUrl, {
++      method: 'POST',
++      headers: { 'content-type': 'application/json' },
++      body: JSON.stringify({ query: '{ block { timestamp } }' }),
++      signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
++    });
++    const body = (await res.json()) as { data?: { block?: { timestamp?: number } } };
++    const ts = body.data?.block?.timestamp;
++    return typeof ts === 'number' ? new Date(ts) : undefined;
++  } catch {
++    return undefined;
++  }
++}
++
++/** 1 DUST is 10^15 Specks (SPECKS_PER_DUST in the ledger). */
++const SPECKS_PER_DUST = 10n ** 15n;
++
++/**
++ * The DUST a wallet must hold before a suite transacts: enough to pay for a
++ * deploy. MIDNIGHT_MIN_DUST overrides it, in DUST (default 60).
++ */
++const MIN_DUST_SPECKS = BigInt(
++  Math.round(Number(process.env['MIDNIGHT_MIN_DUST'] ?? '60') * 1e6),
++) * (SPECKS_PER_DUST / 10n ** 6n);
++
++function formatDust(specks: bigint): string {
++  return `${specks / SPECKS_PER_DUST}.${(specks % SPECKS_PER_DUST).toString().padStart(15, '0').slice(0, 6)}`;
++}
++
++/**
++ * Wait until the wallet holds at least `minCoins` spendable DUST coin(s).
++ *
++ * With `indexerHttpUrl`, also wait until the DUST is worth at least
++ * MIN_DUST_SPECKS at the latest block's time, which is when the wallet values
++ * it while balancing. DUST accrues after registration, so a freshly registered
++ * wallet holds a coin worth almost nothing, too little to pay for a deploy
++ * ("could not balance dust"). On a fresh local devnet the DUST exists from
++ * genesis but is worth 0 until the first block after genesis.
++ */
++export async function waitForDust(
++  logger: Logger,
++  wallet: WalletFacade,
++  minCoins = 1,
++  timeoutMs = 180_000,
++  indexerHttpUrl?: string,
++): Promise<void> {
++  const deadline = Date.now() + timeoutMs;
++  logger.info(`Waiting for >=${minCoins} spendable DUST coin(s) (timeout ${timeoutMs}ms)...`);
++  const state = await Rx.firstValueFrom(
++    wallet.state().pipe(
++      Rx.filter((s: FacadeState) => s.dust.availableCoins.length >= minCoins),
++      Rx.take(1),
++      Rx.timeout({
++        each: timeoutMs,
++        with: () => Rx.throwError(() => new Error(`No spendable DUST coin within ${timeoutMs}ms`)),
++      }),
++    ),
++  );
++  if (indexerHttpUrl) {
++    logger.info(`Waiting for >=${formatDust(MIN_DUST_SPECKS)} DUST at the latest block...`);
++    let latest = state;
++    let lastLogged = 0;
++    for (;;) {
++      const blockTime = await latestBlockTime(indexerHttpUrl, Math.min(10_000, deadline - Date.now()));
++      const balance = blockTime ? latest.dust.balance(blockTime) : 0n;
++      if (balance >= MIN_DUST_SPECKS) break;
++      if (Date.now() > deadline) {
++        throw new Error(
++          `DUST at ${formatDust(balance)}, below ${formatDust(MIN_DUST_SPECKS)}, after ${timeoutMs}ms`,
++        );
++      }
++      if (Date.now() - lastLogged >= 60_000) {
++        logger.info(`  DUST ${formatDust(balance)} / ${formatDust(MIN_DUST_SPECKS)}`);
++        lastLogged = Date.now();
++      }
++      await new Promise((r) => setTimeout(r, 5_000));
++      latest = await Rx.firstValueFrom(wallet.state());
++    }
++  }
++  logger.info('DUST ready.');
++}
++
++export interface FundingOptions {
++  /**
++   * Register the wallet's NIGHT for DUST generation (default true). Pass false
++   * for a wallet that must hold NIGHT but no DUST, such as a sponsored user.
++   */
++  registerDust?: boolean;
++  /** Names the wallet in log lines. */
++  label?: string;
++}
++
++/** How often, and how long to wait, when retrying DUST registration after a protocol-version mismatch. */
++const DUST_REGISTRATION_RETRY_ATTEMPTS = 10;
++const DUST_REGISTRATION_RETRY_DELAY_MS = 2_000;
++
++const PROTOCOL_VERSION_MISMATCH_TAG =
++  '@midnightntwrk/wallet-sdk-abstractions/WalletTransaction/ProtocolVersionMismatchError';
++
++function isProtocolVersionMismatchError(err: unknown): boolean {
++  // The SDK's error carries `_tag` set to exactly this string (checked on
++  // wallet-sdk-abstractions 3.0.0); the `name`/class-name checks add nothing.
++  return (
++    err != null &&
++    typeof err === 'object' &&
++    (err as { _tag?: unknown })._tag === PROTOCOL_VERSION_MISMATCH_TAG
++  );
++}
++
++/**
++ * Wallet SDK 2.0.0 can throw ProtocolVersionMismatchError on a
++ * `registerNightUtxosForDustGeneration` call made while the facade is still
++ * crossing a protocol boundary (midnight-examples#93). `waitForFunding`
++ * waits for the facade to settle before registering, but a crossing can
++ * still land between that read and this call — so retry over a few blocks
++ * as a backstop.
++ */
++async function registerNightUtxosForDustGenerationRetrying<T>(
++  logger: Logger,
++  label: string,
++  register: () => Promise<T>,
++): Promise<T> {
++  let lastError: unknown;
++  for (let attempt = 1; attempt <= DUST_REGISTRATION_RETRY_ATTEMPTS; attempt += 1) {
++    try {
++      return await register();
++    } catch (err) {
++      lastError = err;
++      if (!isProtocolVersionMismatchError(err) || attempt === DUST_REGISTRATION_RETRY_ATTEMPTS) {
++        throw err;
++      }
++      logger.warn(
++        `${label}: DUST registration hit ProtocolVersionMismatchError (attempt ${attempt}/${DUST_REGISTRATION_RETRY_ATTEMPTS}); retrying in ${DUST_REGISTRATION_RETRY_DELAY_MS}ms`,
++      );
++      await new Promise((resolve) => {
++        setTimeout(resolve, DUST_REGISTRATION_RETRY_DELAY_MS);
++      });
++    }
++  }
++  throw lastError;
++}
++
++/**
++ * Hold until the wallet can pay for transactions on a remote network. Returns
++ * at once when it already can, so only a new wallet sees the faucet prompt.
++ */
++export async function waitForFunding(
++  logger: Logger,
++  wallet: WalletFacade,
++  keystore: UnshieldedKeystore,
++  env: EnvironmentConfiguration,
++  { registerDust = true, label = 'wallet' }: FundingOptions = {},
++): Promise<void> {
++  const address = String(keystore.getBech32Address());
++  const current = await Rx.firstValueFrom(
++    wallet.state().pipe(
++      Rx.timeout({ each: 30_000, with: () => Rx.of(null) }),
++      Rx.catchError(() => Rx.of(null)),
++    ),
++  );
++  if (current === null || !hasNight(current)) {
++    logger.info(`Fund ${label} with tNIGHT at ${env.faucet}; the run continues once it arrives.`);
++    logger.info(`  address: ${address}`);
++    if (!registerDust) logger.info('  This wallet must NOT have DUST delegated: send tNIGHT only.');
++    await Rx.firstValueFrom(
++      wallet.state().pipe(
++        Rx.filter(hasNight),
++        Rx.take(1),
++        Rx.timeout({
++          each: FUND_TIMEOUT_MS,
++          with: () => Rx.throwError(() => new Error(`No NIGHT at ${address} within ${FUND_TIMEOUT_MS}ms`)),
++        }),
++      ),
++    );
++  }
++
++  if (!registerDust) {
++    logger.info(`${label}: NIGHT present; not registering it for DUST, by design.`);
++    return;
++  }
++
++  // Registration needs the facade settled on one side of a protocol
++  // boundary: the first state emission can land mid-crossing, while the
++  // facade is still bound to the version the laggard wallets are on, and
++  // registration then fails with ProtocolVersionMismatchError
++  // (midnight-examples#93). testkit's syncWallet waits for the same
++  // `protocol._tag === 'Settled'` reading; the retry below stays as a
++  // backstop for a crossing that lands between this read and the call.
++  // Bounded overall (`first`, not `each`): the state keeps emitting while the
++  // wallets cross, so a per-emission timeout would never fire on a stall.
++  let lastProtocol: FacadeState['protocol'] | undefined;
++  const state = await Rx.firstValueFrom(
++    wallet.state().pipe(
++      Rx.tap((s: FacadeState) => {
++        lastProtocol = s.protocol;
++      }),
++      Rx.filter((s: FacadeState) => s.protocol._tag === 'Settled'),
++      Rx.timeout({
++        first: FUND_TIMEOUT_MS,
++        with: () =>
++          Rx.throwError(() => {
++            const p = lastProtocol;
++            const behind = p?._tag === 'Crossing' ? ` (${p.behind.join(', ')} behind)` : '';
++            return new Error(
++              `${label}: wallets still crossing a protocol boundary after ${FUND_TIMEOUT_MS}ms${behind}`,
++            );
++          }),
++      }),
++    ),
++  );
++  const night = unshieldedToken().raw;
++  const unregistered = state.unshielded.availableCoins.filter(
++    (coin) => coin.utxo.type === night && !coin.meta.registeredForDustGeneration,
++  );
++  if (state.dust.balance(new Date()) === 0n && unregistered.length > 0) {
++    logger.info(`${label}: registering ${unregistered.length} NIGHT UTXO(s) for DUST generation...`);
++    const recipe = await registerNightUtxosForDustGenerationRetrying(
++      logger,
++      label,
++      () =>
++        wallet.registerNightUtxosForDustGeneration(
++          unregistered,
++          keystore.getPublicKey(),
++          async (payload) => keystore.signData(payload),
++        ),
++    );
++    const txId = await wallet.submitTransaction(await wallet.finalizeRecipe(recipe));
++    logger.info(`${label}: DUST registration submitted (${txId}).`);
++  }
++  await waitForDust(logger, wallet, 1, FUND_TIMEOUT_MS, env.indexer);
++  logger.info(`${label}: funded and ready.`);
++}

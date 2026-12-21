@@ -1,0 +1,9 @@
+1 normal call -> state                         {"n":1}
+2 after plain reload -> state                  {"n":1}
+3 reload during pending call, state (stale)    {"n":1}
+4 after reload: journal                        {"seq":1,"pending":{"phase":"submitting","txIds":["tx-2b5f16f8-6103-4b27-8034-747645813ffa"]},"chain":["tx-8176eae0-ba04-4890-bcab-853aef197c67","tx-2b5f16f8-6103-4b27-8034-747645813ffa"]}
+4 after reload: state before recover           {"n":1}
+5 recover() outcome                            ["committed"]
+5 state after recover                          {"n":2}
+6 next call -> state                           {"n":3}
+BROWSER OK: state n=3 == 3 txs on the (fake) chain

@@ -1,0 +1,42 @@
+[deploy profileA] exit=0
+E2E[deploy/profileA] deployed 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4
+E2E[deploy/profileA] ledger round=0 privateCounter=0 journal=none
+[call profileA] exit=0
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[call/profileA] ledger round=0 privateCounter=0 journal=none
+  log: durable-state: applied
+E2E[call/profileA] normal call: status=applied txId=000dad3636ddc59e20d664896dc4d00a5dde4937afc4eb3e2f7aba5cf1e11165f0
+E2E[call/profileA] ledger round=1 privateCounter=1 journal=none
+[crash-after-submit profileA] exit=137
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[crash-after-submit/profileA] ledger round=1 privateCounter=1 journal=none
+E2E[crash-after-submit/profileA] SIGKILL self at submitted (node accepted, txId journaled)
+[reload profileA] exit=0
+  log: durable-state: applied
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: applied
+E2E[reload/profileA] ledger round=2 privateCounter=2 journal=none
+[crash-before-node profileA] exit=137
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[crash-before-node/profileA] ledger round=2 privateCounter=2 journal=none
+E2E[crash-before-node/profileA] SIGKILL self at submitting (tx journaled, not yet sent to node)
+[reload profileA] exit=0
+  log: durable-state: resubmitted
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: pending
+E2E[reload/profileA] ledger round=3 privateCounter=2 journal=submitting
+[call profileA] exit=1
+  log: durable-state: applied
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: applied
+E2E[call/profileA] ledger round=3 privateCounter=3 journal=none
+  log: durable-state: rejected-by-node
+[export profileA] exit=0
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[export/profileA] ledger round=3 privateCounter=3 journal=none
+E2E[export/profileA] exported backup (1130 bytes, signingKeys=true)
+[import profileB] exit=0
+E2E[import/profileB] before import: state=null
+E2E[import/profileB] import + recover: clean
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[import/profileB] ledger round=3 privateCounter=3 journal=none
+  log: durable-state: applied
+E2E[import/profileB] call on new device: status=applied
+E2E[import/profileB] ledger round=4 privateCounter=4 journal=none

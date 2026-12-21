@@ -1,0 +1,17 @@
+ok 1 - normal call commits private state and journal seq
+ok 2 - reload while call is pending: tx landed -> recovered and committed exactly once
+ok 3 - reload while proving (node never asked): entry discarded, state untouched, next call works
+ok 4 - cut connection after send: in doubt, further calls refused, later recovery commits
+ok 5 - tx not visible yet stays in doubt; after ttl+margin it is abandoned and state is kept
+ok 6 - FailFallible: TxFailedError carries the state, store unchanged, entry parked and adoptable
+ok 7 - FailEntirely: nothing applied
+ok 8 - retry: proof/balance failures before submit are retried; state is not double-applied
+ok 9 - crash between state write and journal clear is replayed idempotently
+ok 10 - regenerate: empty store gets state rebuilt from keys
+ok 11 - device move: export/import carries state and the pending entry; stale bundle refused
+ok 12 - concurrent calls on one contract are serialized
+ok 13 - attachPrivateState does not clobber an existing state (findDeployedContract would)
+ok 14 - forceResolve: user verdict settles a stuck call
+# tests 14
+# pass 14
+# fail 0

@@ -1,0 +1,23 @@
+[crash-before-node profileA] exit=137
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[crash-before-node/profileA] ledger round=4 privateCounter=3 journal=none
+E2E[crash-before-node/profileA] SIGKILL self at submitting (tx journaled, not yet sent to node)
+[call profileA] exit=1
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: pending
+E2E[call/profileA] ledger round=4 privateCounter=3 journal=submitting
+[reload profileA] exit=0
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: pending
+E2E[reload/profileA] ledger round=4 privateCounter=3 journal=submitting
+[call profileA] exit=1
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: pending
+E2E[call/profileA] ledger round=4 privateCounter=3 journal=submitting
+[reload profileA] exit=0
+  log: durable-state: expired
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: expired
+E2E[reload/profileA] ledger round=4 privateCounter=3 journal=none
+[call profileA] exit=0
+  log: Joined contract at 0dbc69fce6dd1a679475b839d3161ef437dd3cbbdbdfa7df671a16490e4ddca4; recovery: clean
+E2E[call/profileA] ledger round=4 privateCounter=3 journal=none
+  log: durable-state: applied
+E2E[call/profileA] normal call: status=applied txId=0023e3b7e64fc5a324e7d604e27c2e0a98fab17839951fb66dfd4d7bde7355ec6f
+E2E[call/profileA] ledger round=5 privateCounter=4 journal=none

@@ -1,0 +1,13 @@
+5	1	contract/src/counter.compact
+21	19	contract/src/test/counter-simulator.ts
+9	11	contract/src/test/counter.test.ts
+11	1	contract/src/witnesses.ts
+111	495	counter-cli/src/api.ts
+26	25	counter-cli/src/cli.ts
+3	3	counter-cli/src/common-types.ts
+10	16	counter-cli/src/config.ts
+0	196	counter-cli/src/test/commons.ts
+45	57	counter-cli/src/test/counter.api.test.ts
+55	0	counter-cli/src/test/durable-scenario.ts
+3051	1906	package-lock.json
+16	14	package.json
