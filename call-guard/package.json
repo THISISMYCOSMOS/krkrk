@@ -10,7 +10,7 @@
     "call-guard": "dist/bin/call-guard.js"
   },
   "scripts": {
-    "test": "node test/hash.unit.ts && node test/journalable.unit.ts && node test/settle.unit.ts && node test/journal.unit.ts && node test/journal-xproc.unit.ts && node test/twoproc/repro-empty-create.ts && node test/twoproc/repro-stale-remove.ts && node test/idb.unit.ts && node test/journal-contract.unit.ts && node test/calltx.unit.ts && node test/invariants.prop.ts && node test/doctor.unit.ts && node test/support.unit.ts && node test/browser-bundle.check.ts && node test/audit.unit.ts && node test/ui/core.unit.ts && node test/ui/core.prop.ts && node test/ui/core.guard.ts && tsc -p ui/core/tsconfig.json && node test/flow.table.ts && node test/flow.run.ts && tsc -p flow/tsconfig.json && tsc -p tsconfig.core.json",
+    "test": "node test/hash.unit.ts && node test/journalable.unit.ts && node test/settle.unit.ts && node test/journal.unit.ts && node test/journal-xproc.unit.ts && node test/twoproc/repro-empty-create.ts && node test/twoproc/repro-stale-remove.ts && node test/idb.unit.ts && node test/journal-contract.unit.ts && node test/calltx.unit.ts && node test/invariants.prop.ts && node test/doctor.unit.ts && node test/support.unit.ts && node test/browser-bundle.check.ts && node test/pack/entry-graph.check.ts && node test/audit.unit.ts && node test/ui/core.unit.ts && node test/ui/core.prop.ts && node test/ui/core.guard.ts && tsc -p ui/core/tsconfig.json && node test/flow.table.ts && node test/flow.run.ts && tsc -p flow/tsconfig.json && tsc -p tsconfig.core.json",
     "test:browser": "node test/browser/run.ts",
     "test:browser-plaintext": "node test/browser/plaintext.ts",
     "test:twoproc": "node test/twoproc/twoproc.ts",
@@ -19,7 +19,9 @@
     "prepack": "node test/pack/build.mjs",
     "lab": "node lab/cli.ts lab",
     "test:lab": "node test/lab/injection.unit.ts && node test/lab/report.unit.ts && tsc -p lab/tsconfig.json",
-    "test:flow": "node test/flow.grid.ts --runs 10 --log test/logs/flow-F1F2.txt"
+    "test:flow": "node test/flow.grid.ts --runs 10 --log test/logs/flow-F1F2.txt",
+    "test:pack": "node test/pack/smoke.mjs",
+    "check:entry": "node test/pack/entry-graph.check.ts"
   },
   "engines": {
     "node": ">=22.18"
@@ -46,6 +48,7 @@
     "typescript": "^5.9.3",
     "ws": "*"
   },
+  "//exports": "'./vault' and './portable' are added by the coordinator when vault/** and portable/** land (also add them to test/pack/tsconfig.build.json include and to ENTRIES in test/pack/smoke.mjs).",
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
@@ -59,6 +62,18 @@
       "types": "./dist/src/browser.d.ts",
       "default": "./dist/src/browser.js"
     },
+    "./flow": {
+      "types": "./dist/flow/index.d.ts",
+      "default": "./dist/flow/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/core/index.d.ts",
+      "default": "./dist/ui/core/index.js"
+    },
+    "./support/schema": {
+      "types": "./dist/support/schema.d.ts",
+      "default": "./dist/support/schema.js"
+    },
     "./package.json": "./package.json"
   },
   "types": "dist/src/index.d.ts",
@@ -70,6 +85,11 @@
     "docs/INVARIANTS.md",
     "docs/DECISIONS.md",
     "docs/JOURNAL-FORMAT.md",
-    "docs/WHEN-NOT.md"
+    "docs/WHEN-NOT.md",
+    "audit/RULES.md",
+    "lab/README.md",
+    "lab/report/SCHEMA.md",
+    "lab/report/schema.json",
+    "support/schema.json"
   ]
 }

@@ -47,7 +47,7 @@ jobs:
       - run: npm test
 
   mutants:
-    name: mutants (12 named + extra probes)
+    name: mutants (12 named + 64 extra probes)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,16 +60,62 @@ jobs:
           cache: npm
           cache-dependency-path: call-guard/package-lock.json
       - run: npm ci
+      - name: Check every patch site is found
+        run: node test/mutants.ts --check-sites
       - run: node test/mutants.ts --ref HEAD --log "$RUNNER_TEMP/mutants.txt"
-      - name: Require 12/12
+      - name: Require 12/12 and 64/64
+        # 64 = the X entries in test/mutants.ts MUTATIONS (X1-X65 without X30): `node test/mutants.ts --check-sites | grep -c '^X[0-9]*: ok'`.
+        # Adding or removing an X probe means changing this number in the same commit.
         run: |
           grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
-          grep -F 'RESULT extra probes: 56/56 caught' "$RUNNER_TEMP/mutants.txt"
+          grep -F 'RESULT extra probes: 64/64 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mutants-log
           path: ${{ runner.temp }}/mutants.txt
+          if-no-files-found: ignore
+
+  lab:
+    name: lab (injection + report units, lab tsc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: npm run test:lab
+      - name: lab grid (fake runner, 1 run per cell)
+        run: node bin/call-guard.ts lab --runs 1 --out "$RUNNER_TEMP/lab-report" --quiet
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-report
+          path: ${{ runner.temp }}/lab-report
+          if-no-files-found: ignore
+
+  flow:
+    name: flow grid (F1/F2, 10 runs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: npm run test:flow
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-log
+          path: call-guard/test/logs/flow-F1F2.txt
           if-no-files-found: ignore
 
   twoproc:
@@ -118,7 +164,7 @@ jobs:
       - run: node test/browser/plaintext.ts
 
   pack:
-    name: pack + install smoke
+    name: pack + install smoke (entries, import graph, npx call-guard audit/lab/doctor)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -129,4 +175,5 @@ jobs:
           cache: npm
           cache-dependency-path: call-guard/package-lock.json
       - run: npm ci
+      - run: node test/pack/entry-graph.check.ts
       - run: node test/pack/smoke.mjs
