@@ -285,7 +285,7 @@ const gw = async (page: any, a: string | null) => (await cg(page, 'writes', a)).
   const [s1] = await cg(t1, 'reconcileFull'); const [s2] = await cg(t2, 'reconcileFull');
   assert.equal(s1.outcome, 'conflict'); assert.equal(s2.outcome, 'conflict'); assert.equal(s1.id, s2.id); assert.ok(s1.storedHash && s1.id);
   const seen1 = { id: s1.id, storedHash: s1.storedHash };
-  const drop2 = await cg(t2, 'resolve', s2.key, 'drop', { id: s2.id, storedHash: s2.storedHash });
+  const drop2 = await cg(t2, 'resolve', s2.key, 'drop', { id: s2.id, storedHash: s2.storedHash }, { allowLanded: true });
   const vDrop = await cg(t2, 'votes', 'A'); const nDrop = await cg(t2, 'pendingCount');
   const sub2 = submitted(t2); const call2 = cg(t2, 'call'); await sub2; await cg(t2, 'setVotes', 'A', 55);
   const r2 = await call2;

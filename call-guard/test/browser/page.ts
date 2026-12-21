@@ -79,7 +79,7 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
   /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
-  resolve: async (key: string, action: 'store' | 'drop', seen: Seen) => { try { return 'ok:' + (await guard.resolve(key, action, seen)).journal; } catch (e) { return outcome(e); } },
+  resolve: async (key: string, action: 'store' | 'drop', seen: Seen, opts?: { allowLanded?: boolean }) => { try { return 'ok:' + (await guard.resolve(key, action, seen, opts)).journal; } catch (e) { return outcome(e); } },
   pending: async () => (await guard.pending()).entries.map((e) => e.phase + (e.scope ? '@' + e.scope : '')).join(','),
   pendingCount: async () => (await guard.pending()).entries.length,
 };

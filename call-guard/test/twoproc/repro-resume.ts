@@ -204,7 +204,7 @@ async function child() {
         try { out = { kind: 'results', results: (await g.reconcile()).map(brief) }; } catch (e) { out = errOf(e); }
       } else if (m.op === 'resolve') {
         if (m.arm === 'before-held') ctl.armOnGet = true;
-        try { out = { kind: 'resolved', rec: await g.resolve(m.key, m.action, m.seen) }; } catch (e) { out = errOf(e); }
+        try { out = { kind: 'resolved', rec: await g.resolve(m.key, m.action, m.seen, m.opts) }; } catch (e) { out = errOf(e); }
       } else if (m.op === 'poke') { await store0.set(m.psId, m.value); out = { ok: true }; }
       else if (m.op === 'measure') {
         measuring = true; samples.length = 0; ctl.behaviour = 'now';
@@ -342,7 +342,7 @@ async function parent() {
         } else {
           if (v === 'resolve-before-held') {
             if (bFirst?.outcome !== 'conflict') bad.push(`B should see the conflict, got ${bFirst?.outcome}`);
-            else { const rr = await ask('B', { op: 'resolve', key, action: 'drop', seen: { id: bFirst.id, storedHash: bFirst.storedHash } }); if (rr.kind !== 'resolved') bad.push(`B resolve drop: ${JSON.stringify(rr).slice(0, 120)}`); }
+            else { const rr = await ask('B', { op: 'resolve', key, action: 'drop', seen: { id: bFirst.id, storedHash: bFirst.storedHash }, opts: { allowLanded: true } }); if (rr.kind !== 'resolved') bad.push(`B resolve drop: ${JSON.stringify(rr).slice(0, 120)}`); }
           } else if (bFirst?.outcome !== 'stored') bad.push(`B should store A's landed call e1, got ${bFirst?.outcome}: ${bFirst?.detail?.slice(0, 100)}`);
           const b2 = await ask('B', { op: 'call', psId, behaviour: 'now' });
           if (b2.kind !== 'stored') bad.push(`B's new call should be stored, got ${JSON.stringify(b2).slice(0, 120)}`);

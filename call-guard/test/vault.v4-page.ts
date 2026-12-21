@@ -68,7 +68,7 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   call: async () => { try { const r = await guard.callTx({ contractAddress: ADDR, privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
   reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
-  resolve: async (key: string, action: 'store' | 'drop', seen: Seen) => { try { return 'ok:' + (await guard.resolve(key, action, seen)).journal; } catch (e) { return outcome(e); } },
+  resolve: async (key: string, action: 'store' | 'drop', seen: Seen, opts?: { allowLanded?: boolean }) => { try { return 'ok:' + (await guard.resolve(key, action, seen, opts)).journal; } catch (e) { return outcome(e); } },
   pending: async () => (await guard.pending()).entries.map((e) => e.phase + (e.scope ? '@' + e.scope : '')).join(','),
   pendingCount: async () => (await guard.pending()).entries.length,
   /** vault view of an account's key (V-I1 after the trial): generation and whether meta and state agree. */
