@@ -1,0 +1,27 @@
+U3 vote page (C11): 2026-12-21T09:37:05.423Z
+   0.2s diff plain.tsx -> guarded.tsx: +7 -5
+   0.2s    -import { providers, sdk, contract, myVotes, chainVotes } from './env.ts';
+   0.2s    +import { providers, sdk, contract, myVotes, chainVotes, ACCOUNT } from './env.ts';
+   0.2s    +import { createCallGuard, IndexedDbJournalStore, keyOf } from '../../src/browser.ts';
+   0.2s    +import { useCallGuard, StatusBanner, useCloseWarning, createGuardEvents } from '../../ui/react/index.ts';
+   0.2s    +const events = createGuardEvents(), guard = createCallGuard(providers, { journal: new IndexedDbJournalStore('vote-journal', 'vote-journal-word-7q'), chain: providers.indexer, sdk, scope: ACCOUNT, onEvent: events.emit });
+   0.2s    -  const [status, setStatus] = useState('');
+   0.2s    +  const cg = useCallGuard({ guard, key: keyOf(contract.contractAddress, contract.privateStateId, ACCOUNT), call: () => guard.callTx(contract), events: events.subscribe });
+   0.2s    +  useCloseWarning(cg.models);
+   0.2s    -  const vote = () => { setStatus('Sending…'); sdk.submitCallTx(providers, contract).then(() => setStatus('Done.'), (e) => setStatus(String(e.message))); };
+   0.2s    -      <button type="button" data-action="vote" onClick={vote}>Vote yes</button>
+   0.2s    -      <p data-part="status">{status}</p>
+   0.2s    +      <StatusBanner view={cg.view} onAction={(id) => cg.act(id)} />
+   0.2s PASS the diff is at most 12 lines (12: +7 -5)
+   0.2s -- vote-plain
+   2.4s PASS vote-plain: closing while waiting does not ask (no warning in the plain page)
+  22.8s PASS vote-plain (comparison): reopened, the chain has the vote (1) and the device lost it (0)
+  22.8s -- vote-guarded
+  25.1s PASS vote-guarded: closing while waiting asks first (close warning)
+  26.0s PASS vote-guarded: reopened, the call settled: device 1 = chain 1, screen done
+  26.0s -- vanilla
+  28.2s PASS vanilla: closing while waiting asks first (close warning)
+  29.1s PASS vanilla: reopened, the call settled: device 1 = chain 1, screen done
+  29.1s PASS no request left localhost (0 refused)
+  29.1s PASS no uncaught page error (0)
+  29.1s OK: 9 passed, 0 failed
