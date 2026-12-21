@@ -45,10 +45,10 @@ export const ROWS: readonly Row[] = [
   { row: 'halted.deploy-unsettled', verdict: 'human', input: 'Ledger8UnconfirmedError `MIDNIGHT_JS_C_LEDGER8_UNCONFIRMED`, Ledger8NotStoredError `MIDNIGHT_JS_C_LEDGER8_NOT_STORED`', action: `${STOP}: 다시 배포 금지` },
   { row: 'halted.invariant', verdict: 'human', input: 'InvariantError', action: `${STOP}: doctor --bundle` },
   { row: 'checking.unknown', verdict: 'wait', input: '그 밖의 오류(표시 없는 InsufficientFunds 포함): 노드에 갔을 수 있음', action: WAIT },
-  // flow's own rows (resume: the journal holds nothing for the key)
-  { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 항목 없음 + 저장된 상태가 의도 시작 때와 같음', action: SEND },
-  { row: 'done.no-entry', verdict: 'done', input: '일지에 항목 없음 + 저장된 상태가 의도 시작 때와 다름', action: '의도 지움, 끝' },
-  { row: 'needs-decision.not-comparable', verdict: 'human', input: '저장된 상태가 I26 밖(해시로 비교 불가)', action: STOP },
+  // flow's own rows (the journal holds nothing for the key; not-comparable: call() start)
+  { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 항목 없음 + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: \'no\'`)', action: SEND },
+  { row: 'needs-decision.no-entry', verdict: 'human', input: '일지에 항목 없음 + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: \'maybe\'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든', action: `${STOP}: 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call()` },
+  { row: 'needs-decision.not-comparable', verdict: 'human', input: 'call() 시작 때 저장된 상태가 I26 밖(해시로 비교 불가)', action: STOP },
 ];
 
 /** Fallbacks when ui/core gives a state with a reason flow has no row for (the state's own verdict). */

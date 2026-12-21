@@ -12,7 +12,7 @@
 // No I/O. Only types from call-guard's public entry.
 import { fromError, fromOutcome, type Target } from '../ui/core/classify.ts';
 import { RETRY_STATES, type CallState } from '../ui/core/types.ts';
-import type { SettleResult, Outcome } from '../src/index.ts';
+import type { SettleResult, Outcome } from '../src/browser.ts';
 import { ROWS, STATE_VERDICTS } from './table.ts';
 
 export type Verdict = 'done' | 'retry' | 'wait' | 'human';

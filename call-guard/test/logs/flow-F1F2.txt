@@ -1,5 +1,4 @@
-# node test/flow.grid.ts --runs 10 --log test/logs/flow-F1F2.txt  (base 9e5d0b2 + flow lane, v22.23.5)
-flow grid (F1/F2) 2026-12-20T22:19:13.301Z  runs/cell=10  method=block  chain=lab FakeChain  21841 ms
+flow grid (F1/F2) 2026-12-21T13:36:44.947Z  runs/cell=10  method=block  chain=lab FakeChain  22189 ms
 judged after chain time passed every TTL + margin. ok: L=D and L<=1; double: L>1; lost: D<L; ahead: D>L; unverified: point not reached (R-6)
 
 arm                  row                    ok/dbl/lost/ahead/unv  fulfilled  sends  sample

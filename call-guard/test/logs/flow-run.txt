@@ -5,12 +5,20 @@ ok  pending: never sends again; waits, reconciles, stored -> done
 ok  wait budget: offline x4 -> status wait after 3 waits, one send
 ok  dropped from reconcile -> send again through callTx
 ok  conflict -> human, intent marked; resume() does not send even when no entry is left
-ok  retry(key) after a person: may send, only under I35 (no entry + state unchanged)
+ok  retry(key) after a person: may send, only under I35 (no entry + flow saw its last send not sent)
 ok  resume after restart: entry stored by reconcile -> done, 0 sends
-ok  resume after restart: no entry, state moved -> done (killed between store and intent delete), 0 sends
+ok  resume after restart: no entry, state moved, send unanswered (killed between store and intent delete) -> human, 0 sends (a moved state is no evidence, f5)
 ok  one intent per key: a second call() while one is open -> open, nothing sent
 ok  concurrent call() on one key: serialized (never two drives of one key at once)
 ok  state outside I26 at start: human, nothing sent
 ok  key: lower-cased address, scope mixed in (same as guard)
+ok  f1: cut inside callTx, the app's own reconcile() already stored and removed the entry, circuit kept the state -> resume does not send (human no-entry)
+ok  f1: same cut, the state moved (e.g. by another tab) -> not "done" either: done only when flow saw its own call settle
+ok  f1: evidence kept across a restart: not-sent seen by flow -> resume with no entry sends again
+ok  f1: dropped seen by flow (its own reconcile row) -> after a restart with no entry, sends again
+ok  f5: two tabs, own intent stores: B refused (PendingCallError, not sent), state moved by A -> B is not "done"; B sends its own call
+ok  f5: B refused, then its reconcile() lists A's entry (journaled before B began) as stored -> that is A's, not B's
+ok  own entry stored by flow's reconcile (journaled after the send began) -> done, 0 more sends
+ok  f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)
 
-flow.run: 13 cases
+flow.run: 21 cases

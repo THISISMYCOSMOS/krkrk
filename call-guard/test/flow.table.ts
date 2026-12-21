@@ -69,8 +69,9 @@ for (const [row, name, f] of cases) {
   lines.push(`ok  ${row.padEnd(30)} ${d.verdict.padEnd(6)} ${name}`);
 }
 
-// The flow-only rows come from resume() with no journal entry: drive them through createFlow with a stub guard.
-async function noEntryRow(state: unknown, start: unknown): Promise<string> {
+// The flow-only rows: resume() with no journal entry (by what flow recorded of its last send), and call() on a state
+// outside I26. Driven through createFlow with a stub guard.
+async function noEntryRow(state: unknown, start: unknown, sent: 'maybe' | 'no' | undefined): Promise<string> {
   const stepRows: string[] = [];
   const intents = new MemoryIntentStore();
   const flow = createFlow({
@@ -79,14 +80,27 @@ async function noEntryRow(state: unknown, start: unknown): Promise<string> {
     onStep: (s) => { if (s.kind === 'decision' && s.from === 'no-entry') stepRows.push(s.decision.row); },
   });
   const key = flow.keyFor('c1', 'ps');
-  await intents.set(key, { key, contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment', startHash: stateHash(start), createdAt: 'x' });
+  await intents.set(key, { key, contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment', startHash: stateHash(start), createdAt: 'x', ...(sent ? { sent } : {}) });
   await flow.resume(key);
   return stepRows[0];
 }
-for (const [row, state, start] of [['not-sent.no-entry', { n: 1n }, { n: 1n }], ['done.no-entry', { n: 2n }, { n: 1n }], ['needs-decision.not-comparable', { m: new Map() }, { n: 1n }]] as const) {
-  const got = await noEntryRow(state, start);
-  assert.equal(got, row); seen.add(row); pass++;
-  lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} resume() with no journal entry`);
+// the stored state is no evidence either way (adversarial E2E f1 / f5): only `sent` decides
+for (const [row, state, start, sent, how] of [
+  ['not-sent.no-entry', { n: 1n }, { n: 1n }, 'no', "resume(), no entry, sent 'no' (flow saw not-sent), state same"],
+  ['not-sent.no-entry', { n: 2n }, { n: 1n }, 'no', "resume(), no entry, sent 'no', state moved (another tab's call)"],
+  ['needs-decision.no-entry', { n: 1n }, { n: 1n }, 'maybe', "resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)"],
+  ['needs-decision.no-entry', { n: 2n }, { n: 1n }, 'maybe', "resume(), no entry, sent 'maybe', state moved (f5: maybe not this call)"],
+  ['needs-decision.no-entry', { n: 1n }, { n: 1n }, undefined, 'resume(), no entry, intent of an older flow (no sent field)'],
+] as const) {
+  const got = await noEntryRow(state, start, sent);
+  assert.equal(got, row, how); seen.add(row); pass++;
+  lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} ${how}`);
+}
+{
+  const r = await createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => [] }, readState: async () => ({ m: new Map() }) }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
+  const row = 'needs-decision.not-comparable';
+  assert.equal(r.decision?.row, row); assert.equal(r.sends, 0); seen.add(row); pass++;
+  lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} call() on a stored state outside I26`);
 }
 
 // every row walked; the 9 outcomes all covered

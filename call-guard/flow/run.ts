@@ -7,15 +7,24 @@
 //   human -> stops; the app shows it and a person decides (resolve / discard / top-up / switch account).
 //
 // The intent: one per private state (key), written to an IntentStore before the first send and removed once done.
-// After a restart, resume(key) asks reconcile() first. When the journal no longer holds an entry for the key, the
-// stored private state answers it: moved away from the state the intent started on -> done (the guard stores a call's
-// next state only once it landed, one open call per private state); still the same -> nothing of it landed or can land
-// (the guard removes an entry only when stored, proven dropped, or never handed over) -> retry. An operator's
-// discard({ force }) is the one way around that; flow never calls it.
+// Before every callTx the intent is marked sent: 'maybe'; flow marks it sent: 'no' only on positive evidence that the
+// send did not reach the chain and cannot land: callTx threw what the guard marks "not sent" (wasNotSent, I35;
+// PendingCallError included), or the guard proved it `dropped` (CallNotStoredError, or a reconcile() row of this
+// intent's entry). After a restart, resume(key) asks reconcile() first; a row of this intent's entry answers it. An
+// entry journaled before the intent was written is another call's (another tab with its own intent store, f5).
+// When the journal no longer holds an entry for the key, flow cannot tell by itself what happened to a 'maybe' send:
+// another reconcile()/watch() may have stored it (a circuit that keeps the private state leaves no trace in it,
+// adversarial E2E f1) or a call of another tab may have moved the state (f5). So:
+//   sent 'no'    -> nothing of it is on the chain -> retry (not-sent.no-entry);
+//   sent 'maybe' -> a person decides (needs-decision.no-entry); flow neither sends nor says done.
+// 'done' comes only from what flow saw itself: callTx's value or a `stored` row of this intent's entry.
+// An operator's discard({ force }) is the one way around the guard; flow never calls it.
 //
 // It stores no indexer id or cursor (CONTRACTS 0.9), no private state, only its hash (as the journal's prevHash).
-import { keyOf, stateHash, assertJournalable } from '../src/index.ts';
-import type { CallResult, SettleResult } from '../src/index.ts';
+// Imports only call-guard's ./browser public entry (no node: modules), so './flow' bundles for the browser too; the
+// functions used are the same ones '.' exports.
+import { keyOf, stateHash, assertJournalable, wasNotSent } from '../src/browser.ts';
+import type { CallResult, SettleResult } from '../src/browser.ts';
 import { classifyError, classifyResult, type Decision } from './classify.ts';
 
 /** What flow needs from a call-guard (createCallGuard / browser createCallGuard): public members only. */
@@ -28,10 +37,18 @@ export interface Intent {
   key: string;
   contractAddress: string; privateStateId: string; circuitId: string;
   args?: unknown;
-  /** H(stored private state) when the intent began: 'absent' for none (CONTRACTS 0.4). */
+  /**
+   * H(stored private state) when the intent began: 'absent' for none (CONTRACTS 0.4). For the person deciding only:
+   * an unchanged (or changed) state is no evidence of whether the call landed (adversarial E2E f1 / f5).
+   */
   startHash: string;
   /** A person was asked (human verdict): resume() no longer sends by itself; retry(key) or abandon(key). */
   human?: boolean;
+  /**
+   * The last send: 'maybe' from just before callTx until flow sees an answer; 'no' once flow saw positive evidence
+   * that it did not reach the chain (wasNotSent / proven dropped). Absent (an intent of an older flow) = 'maybe'.
+   */
+  sent?: 'maybe' | 'no';
   createdAt: string;
 }
 /** Where intents survive a restart (the app's durable store). Values must round-trip `args` exactly. */
@@ -116,24 +133,32 @@ export function createFlow(o: FlowOptions) {
 
   const keyFor = (contractAddress: string, privateStateId: string) => keyOf(contractAddress.toLowerCase(), privateStateId, o.scope);
 
-  /** The journal holds nothing for the key: the stored state says whether the intent landed (see head comment). */
-  async function noEntry(it: Intent): Promise<Decision> {
-    let h: string | null;
-    try { h = hashOf(await o.readState(it.contractAddress, it.privateStateId)); }
-    catch { return { verdict: 'wait', row: 'offline', state: 'offline' }; }
-    if (h === null) return { verdict: 'human', row: 'needs-decision.not-comparable', state: 'needs-decision', reason: 'not-comparable' };
-    if (h !== it.startHash) return { verdict: 'done', row: 'done.no-entry', state: 'done', reason: 'no-entry' };
-    return { verdict: 'retry', row: 'not-sent.no-entry', state: 'not-sent', reason: 'no-entry' };
+  /**
+   * The journal holds nothing for the key. Neither the empty journal nor the stored state is evidence (see head
+   * comment): only what flow recorded of its own last send is.
+   */
+  function noEntry(it: Intent): Decision {
+    if (it.sent === 'no') return { verdict: 'retry', row: 'not-sent.no-entry', state: 'not-sent', reason: 'no-entry' };
+    return { verdict: 'human', row: 'needs-decision.no-entry', state: 'needs-decision', reason: 'no-entry' };
   }
 
-  async function check(it: Intent): Promise<Decision> {
+  /** A reconcile() row is this intent's unless its entry was journaled before the intent was written (another call's). */
+  function ofThisIntent(r: SettleResult, it: Intent): boolean {
+    const made = Date.parse(r.entry?.createdAt ?? ''), began = Date.parse(it.createdAt);
+    return !(Number.isFinite(made) && Number.isFinite(began) && made < began);
+  }
+
+  async function check(it: Intent): Promise<{ d: Decision; mine: boolean }> {
     let rows: SettleResult[];
     try { rows = await guard.reconcile({ deadlineMs: maxWait }); }
-    catch (e) { return classifyError(e); } // InvariantError -> halted; the journal did not list -> wait
-    const mine = rows.find((r) => r.key === it.key);
-    const d = mine ? classifyResult(mine) : await noEntry(it);
-    step({ kind: 'decision', key: it.key, from: mine ? 'reconcile' : 'no-entry', decision: d });
-    return d;
+    catch (e) { return { d: classifyError(e), mine: false }; } // InvariantError -> halted; the journal did not list -> wait
+    const row = rows.find((r) => r.key === it.key);
+    // another call's entry that is now gone (stored / dropped) says nothing of this intent: as if there were none
+    const other = row !== undefined && !ofThisIntent(row, it);
+    const gone = other && (row.outcome === 'stored' || row.outcome === 'dropped');
+    const d = row && !gone ? classifyResult(row) : noEntry(it);
+    step({ kind: 'decision', key: it.key, from: row && !gone ? 'reconcile' : 'no-entry', decision: d });
+    return { d, mine: row !== undefined && !other };
   }
 
   async function drive(it: Intent, first: 'send' | 'check', allowSend: boolean): Promise<FlowResult> {
@@ -143,8 +168,11 @@ export function createFlow(o: FlowOptions) {
     let last: Decision | undefined;
     for (;;) {
       let d: Decision;
+      let missed: boolean; // positive evidence: this send did not reach the chain and cannot land
       if (mode === 'send') {
         sends++;
+        // durable before the bytes may leave: a cut from here on reads 'maybe' (call() wrote it already)
+        if (it.sent !== 'maybe') { it = { ...it, sent: 'maybe' }; await intents.set(it.key, it); }
         step({ kind: 'send', key: it.key, n: sends });
         try {
           const result = await guard.callTx({ contractAddress: it.contractAddress.toLowerCase(), privateStateId: it.privateStateId, circuitId: it.circuitId, ...(it.args !== undefined ? { args: it.args } : {}) });
@@ -152,9 +180,15 @@ export function createFlow(o: FlowOptions) {
           return { status: 'done', key: it.key, result, sends };
         } catch (e) {
           d = classifyError(e);
+          missed = wasNotSent(e) || d.state === 'dropped';
           step({ kind: 'decision', key: it.key, from: 'callTx', decision: d });
         }
-      } else d = await check(it);
+      } else {
+        const c = await check(it);
+        d = c.d;
+        missed = c.mine && d.state === 'dropped';
+      }
+      if (missed && it.sent !== 'no') { it = { ...it, sent: 'no' }; await intents.set(it.key, it); }
       last = d;
       switch (d.verdict) {
         case 'done': await intents.delete(it.key); return { status: 'done', key: it.key, decision: d, sends };
@@ -184,7 +218,7 @@ export function createFlow(o: FlowOptions) {
         if (await intents.get(key)) return { status: 'open', key, sends: 0 } satisfies FlowResult;
         const h = hashOf(await o.readState(options.contractAddress, options.privateStateId)); // throws: nothing written or sent
         if (h === null) return { status: 'human', key, sends: 0, decision: { verdict: 'human', row: 'needs-decision.not-comparable', state: 'needs-decision', reason: 'not-comparable' } } satisfies FlowResult;
-        const it: Intent = { key, contractAddress: options.contractAddress, privateStateId: options.privateStateId, circuitId: options.circuitId, startHash: h, createdAt: new Date().toISOString(), ...(options.args !== undefined ? { args: options.args } : {}) };
+        const it: Intent = { key, contractAddress: options.contractAddress, privateStateId: options.privateStateId, circuitId: options.circuitId, startHash: h, sent: 'maybe', createdAt: new Date().toISOString(), ...(options.args !== undefined ? { args: options.args } : {}) };
         await intents.set(key, it);
         return drive(it, 'send', true);
       });
