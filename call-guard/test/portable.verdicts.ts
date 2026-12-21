@@ -458,6 +458,45 @@ test('10 / 3.3.2: a carried call under older or diverged is not journaled; take 
   assert.equal(r4.carriedEntry, 'not-written');
 });
 
+test('10 / 7 (E2E f1): a carried backup replayed after the state went A -> B -> A is older, not carried (no silent rollback)', async () => {
+  // A: s1 = v(1); call 1 (v1 -> v2) in flight when the backup is taken; it lands; call 2 (v2 -> v1) lands.
+  // The device holds v(1) again, two generations past the backup's point: hashes equal, history not.
+  const { net, a, b } = await pair();
+  const c1 = await pendingCall(a, A1, 's1', v(2));
+  const f1 = (await backupOf(a)).file;
+  assert.equal((await openPayload(f1)).journal.length, 1, 'the backup carries call 1');
+  net.landed.set(c1.tx, 'SucceedEntirely');
+  await a.guard.reconcile();
+  const c2 = await pendingCall(a, A1, 's1', v(1));
+  net.landed.set(c2.tx, 'SucceedEntirely');
+  await a.guard.reconcile();
+  assert.deepEqual(await a.vault.forContract(A1).get('s1'), v(1));
+  assert.equal((await a.guard.pending()).entries.length, 0);
+  const ka = sk(a, A1, 's1');
+  for (const inspectOnly of [true, false]) {
+    const r = rowOf(await row(a, f1, { key: ka, verdict: 'older', changed: false, inspectOnly }), ka);
+    assert.equal(r.needs, 'allowRollback'); assert.equal(r.carriedEntry, 'not-written'); assert.equal(r.base, undefined);
+    if (!inspectOnly) assert.equal(r.outcome, 'refused');
+  }
+  assert.deepEqual(await a.vault.forContract(A1).get('s1'), v(1), 'call 2\'s state stands');
+  assert.equal((await a.guard.pending()).entries.length, 0, 'call 1 is not journaled again');
+  // a second device that took the backup (carried, landed -> v(2)) and then ran call 2 itself: also older
+  const kb = sk(b, A1, 's1');
+  assert.equal(rowOf(await doImport(b, f1), kb).outcome, 'stored');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+  const c3 = await pendingCall(b, A1, 's1', v(1));
+  net.landed.set(c3.tx, 'SucceedEntirely');
+  await b.guard.reconcile();
+  const rb = rowOf(await row(b, f1, { key: kb, verdict: 'older', changed: false }), kb);
+  assert.equal(rb.needs, 'allowRollback'); assert.equal(rb.carriedEntry, 'not-written');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  // allowRollback answers it: the backup's own state goes back in, the old call is still not journaled (3.3.2)
+  const rr = rowOf(await row(a, f1, { key: ka, verdict: 'older', changed: true, choices: { [ka]: { allowRollback: true, reason: 'test', seen: rowOf(await inspect(a, f1), ka).seen! } } }), ka);
+  assert.equal(rr.carriedEntry, 'not-written');
+  assert.deepEqual(await a.vault.forContract(A1).get('s1'), v(1));
+  assert.equal((await a.guard.pending()).entries.length, 0);
+});
+
 // ---------------------------------------------------------------- the network is read, never assumed
 test('3.2.1 / 0.10.1: the network cannot be read -> ImportOfflineError, nothing changed; opaque device state is never same', async () => {
   const { net, a, b } = await pair();

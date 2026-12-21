@@ -1,12 +1,13 @@
 // inspectBackup / importBackup (CONTRACTS 3): verdicts first, writes only through vault.importRecord (compare, then
 // write, V-I10) and, for a carried call, the public guard.open() first and one guard.reconcile() at the end (3.7).
 //   order per key: 1 unreadable, 2 foreign (whole file) -> 3 busy -> relation R (3.5) -> 10 carried if R is same /
-//   fresh / newer and an entry is carried, else R itself.
+//   fresh / newer and an entry is carried, else R itself. A carried entry on R = same whose point is behind the
+//   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10.
 import { keyOf, eraOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
 import { H, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openFile, verifyContents, type Contents } from './inner.ts';
 import { anchorOf, type AnchorReader } from './anchor.ts';
-import { relation, type Relation } from './relation.ts';
+import { relation, position, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError } from './errors.ts';
 import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
 
@@ -135,7 +136,10 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   };
   const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target']) => {
     const d = await vault.meta(slot); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
-    const r = relation(d, b);
+    const r0 = relation(d, b);
+    // 3.3 row 10 needs the backup's point not behind the device: equal hashes after A -> B -> A would replay a settled
+    // call and roll the device back without allowRollback (E2E f1). Such a carried point is older (row 7).
+    const r: Relation = entry && r0 === 'same' && d && position(d, b) === 'older' ? 'older' : r0;
     const busy = busyWhy(slot.key, pair, entry);
     const verdict: Verdict = busy ? 'busy' : entry && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy ?? SAY[r] };

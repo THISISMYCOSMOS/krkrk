@@ -44,7 +44,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
-`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이라도 백업 점이 기기의 계보·세대보다 뒤면(3.5 표에서 해시 줄을 뺀 위치가 `older`, 상태가 A→B→A로 돌아온 경우) `carried`가 아니라 `older`예요(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀). 해시가 같아도 그 호출은 이미 정해졌을 수 있어서, 다시 열면 `allowRollback` 없이 B로 되돌아가요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
 
 ## 6. 호환
 
