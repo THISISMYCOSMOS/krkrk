@@ -24,6 +24,7 @@ export interface ProjectFacts {
   privateStateRead: boolean;   // a witness or app code reads the stored private state (else losing it loses nothing)
   callsExport: boolean;        // some code calls .exportPrivateStates( (B-no-backup-path)
   browserRoots: Set<string>;   // package roots that hold a .tsx/.jsx file (C-deploy-no-unload-guard)
+  emptyStateMakers?: Set<string>; // names defined as `() => ({})` / `return {}`: a "new" state that holds nothing (A-silent-fresh)
 }
 
 export interface Rule {
@@ -316,7 +317,26 @@ const READ_WRAPPED = /(?:const|let|var)\s+(\w+)\b[^=]*=\s*await\s+[\w.]*?(?:get|
 // Secret|Key call or name, `new XState(`, or randomness (randomBytes, getRandomValues, randomUUID, random…()), or fresh()
 const FRESH = /\b(?:create|new|init|initial|fresh|make|empty|default|gen(?:erate)?)\w*(?:PrivateState|State|Secret|Key)\w*\b|\bnew\s+\w*(?:PrivateState|State|Secret)\w*\s*\(|\brandom\w*\s*\(|\bgetRandomValues\s*\(|\brandomUUID\s*\(|\bfresh\s*\(/i;
 const RANDOM = /\brandom\w*\s*\(|\bgetRandomValues\s*\(|\brandomUUID\s*\(/i;
-const makesNew = (rhs: string) => FRESH.test(rhs) && !/\bthrow\b/.test(rhs) && !(/\bderive\w*\s*\(/i.test(rhs) && !RANDOM.test(rhs));
+const makesNew = (rhs: string, empty?: Set<string>) => {
+  if (!FRESH.test(rhs) || /\bthrow\b/.test(rhs)) return false;
+  if (/\bderive\w*\s*\(/i.test(rhs) && !RANDOM.test(rhs)) return false; // derived again from a seed: the same secret
+  const call = /^\s*(?:[\w$]+\.)*([\w$]+)\s*\(\s*\)\s*$/.exec(rhs);
+  if (call && empty?.has(call[1])) return false; // a maker defined as `() => ({})`: a new state that holds nothing loses nothing
+  return true;
+};
+/** The line where the if statement starting on line k ends: its block's closing brace, or its single statement's `;`. */
+const branchEnd = (code: string[], k: number) => {
+  let depth = 0, opened = false;
+  const from = code[k].search(/\bif\s*\(/);
+  for (let j = k; j < Math.min(code.length, k + 40); j++) {
+    const t = j === k ? code[j].slice(from) : code[j];
+    for (const ch of t) {
+      if (ch === '{') { depth++; opened = true; } else if (ch === '}') { depth--; if (opened && depth === 0) return j; }
+    }
+    if (!opened && /;\s*$/.test(t)) return j;
+  }
+  return -1;
+};
 /** The text from `from` on line i to the end of the statement (the first `;`), at most 5 lines. */
 const rhsOf = (code: string[], i: number, from: number) => {
   const t = [code[i].slice(from), ...code.slice(i + 1, i + 5)].join('\n');
@@ -326,7 +346,11 @@ const rhsOf = (code: string[], i: number, from: number) => {
 const silentFresh: Rule = {
   id: 'A-silent-fresh', category: 'A', title: '저장된 비공개 상태가 없으면 조용히 새로 만듦',
   run(f, p) {
-    if (!p.witnessReadsPrivateState) return []; // no witness reads private state: a new one loses nothing
+    // nothing (witness or app code) reads the stored private state: a new one loses nothing. Not the witness-only gate
+    // of A-join-overwrite: an app can keep its secret in private state and pass it to circuits as an argument.
+    if (!p.privateStateRead) return [];
+    const empty = p.emptyStateMakers;
+    const isNew = (rhs: string) => makesNew(rhs, empty);
     const out: Finding[] = [];
     const seen = new Set<number>();
     const add = (i: number) => {
@@ -339,7 +363,7 @@ const silentFresh: Rule = {
       const l = code[i];
       // inline: (await provider.get(k)) ?? fresh
       const inl = /\.\s*get\s*\([^)]*\)\s*\)?\s*(\?\?=?|\|\|)/.exec(l);
-      if (inl && STORE_GET.test(l.slice(0, inl.index + inl[0].length)) && makesNew(rhsOf(code, i, inl.index + inl[0].length))) add(i);
+      if (inl && STORE_GET.test(l.slice(0, inl.index + inl[0].length)) && isNew(rhsOf(code, i, inl.index + inl[0].length))) add(i);
       // a store read into a variable v, then within the next 12 lines a fallback for a missing v that makes a new state
       const m = READ_INTO.exec(l);
       const w = READ_WRAPPED.exec(l);
@@ -353,10 +377,10 @@ const silentFresh: Rule = {
         const t = code[k].slice(from);
         // v ?? fresh, v || fresh, v ??= fresh
         const fb = new RegExp(`\\b${v}\\s*(\\?\\?=?|\\|\\|)`).exec(t);
-        if (fb && makesNew(rhsOf(code, k, from + fb.index + fb[0].length))) { add(k); continue; }
+        if (fb && isNew(rhsOf(code, k, from + fb.index + fb[0].length))) { add(k); continue; }
         // v ? v : fresh, v === null ? fresh : v, !v ? fresh : v
         const tern = new RegExp(`(?:${missing}|\\b${v}\\b(?:\\s*(?:!==?|!=)\\s*(?:null|undefined))?)\\s*\\)?\\s*\\?(?![?.])`).exec(t);
-        if (tern && makesNew(rhsOf(code, k, from + tern.index + tern[0].length))) { add(k); continue; }
+        if (tern && isNew(rhsOf(code, k, from + tern.index + tern[0].length))) { add(k); continue; }
         if (k === i) continue;
         // if (!v) v = fresh / if (v === null) { v = fresh … } / if (!v) return fresh (a throw on the way does not clear it:
         // `if (!v) { if (strict) throw …; return fresh() }` still starts fresh when not strict)
@@ -364,21 +388,26 @@ const silentFresh: Rule = {
           for (let j = k; j < Math.min(code.length, k + 3); j++) {
             const u = j === k ? code[j].slice(code[j].indexOf(')') + 1) : code[j];
             const as = new RegExp(`(?:\\b${v}\\s*=(?![=>])|\\breturn\\b)`).exec(u);
-            if (as && makesNew(rhsOf(code, j, (j === k ? code[j].indexOf(')') + 1 : 0) + as.index + as[0].length))) { add(j); break; }
+            if (as && isNew(rhsOf(code, j, (j === k ? code[j].indexOf(')') + 1 : 0) + as.index + as[0].length))) { add(j); break; }
           }
         }
-        // if (v !== null) return find(…); return find({ … initialPrivateState: fresh() }) — the fresh branch is the
-        // missing case. Look in the next 10 lines, stop at a throw; a deployContract call (a new contract) is quiet.
+        // if (v !== null) return find(…); return find({ … initialPrivateState: fresh() }) — the code after the present
+        // branch is the missing case. Skip the branch (its block or its one statement), then look at the next 12 lines
+        // up to the end of the enclosing block (code after a plain throw there never runs; a throw under an if does not
+        // end the missing case). A deployContract call (a new contract) is quiet.
         if (new RegExp(`\\bif\\s*\\(\\s*(?:${present})`).test(code[k])) {
-          for (let j = k + 1; j < Math.min(code.length, k + 11); j++) {
-            if (/\bthrow\b/.test(code[j])) break;
+          const end = branchEnd(code, k);
+          let depth = 0;
+          for (let j = end + 1; end >= 0 && j < Math.min(code.length, end + 13); j++) {
             const ip = /\binitialPrivateState\s*:/.exec(code[j]);
-            if (ip && makesNew(rhsOf(code, j, ip.index + ip[0].length).split(/,\s*\n|\n\s*\}/)[0])) {
-              const opener = code.slice(Math.max(k, j - 6), j + 1).join('\n');
+            if (ip && isNew(rhsOf(code, j, ip.index + ip[0].length).split(/,\s*\n|\n\s*\}/)[0])) {
+              const opener = code.slice(end + 1, j + 1).join('\n');
               if (!/(?<![\w.])deployContract\s*\(/.test(opener)) { add(j); break; }
             }
             const as = new RegExp(`\\b${v}\\s*=(?![=>])`).exec(code[j]);
-            if (as && makesNew(rhsOf(code, j, as.index + as[0].length))) { add(j); break; }
+            if (as && isNew(rhsOf(code, j, as.index + as[0].length))) { add(j); break; }
+            for (const ch of code[j]) depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
+            if (depth < 0) break; // the enclosing function or block closed
           }
         }
       }
@@ -437,8 +466,11 @@ export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOv
 export function gatherFacts(files: SourceFile[]): ProjectFacts {
   let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false, hasUnloadWarning = false, witnessReadsPrivateState = false, callsExport = false, appReadsPrivateState = false;
   const browserRoots = new Set<string>();
+  const emptyStateMakers = new Set<string>();
   for (const f of files) {
     const t = f.code.join('\n');
+    for (const m of t.matchAll(/(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?\(\s*\)\s*(?::\s*[\w<>.\[\]| ]+)?=>\s*\(\s*\{\s*\}\s*\)/g)) emptyStateMakers.add(m[1]);
+    for (const m of t.matchAll(/function\s+(\w+)\s*\(\s*\)[^{]*\{\s*return\s*\{\s*\}\s*;?\s*\}/g)) emptyStateMakers.add(m[1]);
     if (/\bbeforeunload\b|\bonbeforeunload\b/.test(t)) hasUnloadWarning = true;
     if (/\bWitnessContext\b|\(\s*\{\s*privateState\b|\bprivateState\s*\.\s*\w+/.test(t)) witnessReadsPrivateState = true;
     if (/\.(tsx|jsx)$/.test(f.rel)) browserRoots.add(packageRoot(f.rel));
@@ -448,7 +480,7 @@ export function gatherFacts(files: SourceFile[]): ProjectFacts {
     if (/from\s+['"]@proof-kit\/call-guard|from\s+['"][^'"]*call-guard[^'"]*['"]|\.reconcile\s*\(/.test(t)) usesCallGuard = true;
     if (/\bprivateStateId\b/.test(t)) usesPrivateStateId = true;
   }
-  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, privateStateRead: witnessReadsPrivateState || appReadsPrivateState, callsExport, browserRoots };
+  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, privateStateRead: witnessReadsPrivateState || appReadsPrivateState, callsExport, browserRoots, emptyStateMakers };
 }
 
 /** Signs that the folder keeps private state on the device at all (for the "필요 없음" verdict). */

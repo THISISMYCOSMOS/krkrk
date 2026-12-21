@@ -1,4 +1,4 @@
-# A4: audit over all 12 DAPP-SCAN repos in one pass (limit 60 s). 2026-12-20T20:54:42.251Z node v22.23.5
+# A4: audit over all 12 DAPP-SCAN repos in one pass (limit 60 s). 2026-12-21T22:23:24.768Z node v22.23.5
 sereno pinned 630fcba checked-out 630fcba ok
 midnight-passport-sdk pinned 9435319 checked-out 9435319 ok
 capacity-exchange pinned 9876662 checked-out 9876662 ok
@@ -12,18 +12,18 @@ midnight-sea-battle-hackathon pinned 3fb6e41 checked-out 3fb6e41 ok
 shadowvault pinned a021cc9 checked-out a021cc9 ok
 zip-midnight-mlh-202605-hack pinned fb284f9 checked-out fb284f9 ok
 
-sereno: files 19, skipped 0, places 6, notes 0, 36 ms
-midnight-passport-sdk: files 216, skipped 0, places 12, notes 3, 122 ms
+sereno: files 19, skipped 0, places 7, notes 0, 42 ms
+midnight-passport-sdk: files 216, skipped 0, places 12, notes 3, 130 ms
 capacity-exchange: files 451, skipped 0, places 25, notes 0, 172 ms
-example-bboard: files 41, skipped 0, places 10, notes 0, 12 ms
-example-counter: files 18, skipped 0, places 0, notes 0, 6 ms
-blindcartel: files 52, skipped 0, places 18, notes 0, 22 ms
-midnight-sealed-bid-marketplace: files 37, skipped 0, places 8, notes 0, 17 ms
-sotto: files 24, skipped 0, places 14, notes 0, 11 ms
-midnight-seabattle: files 63, skipped 0, places 16, notes 0, 20 ms
-midnight-sea-battle-hackathon: files 31, skipped 0, places 11, notes 0, 6 ms
-shadowvault: files 9, skipped 0, places 0, notes 0, 5 ms
+example-bboard: files 41, skipped 0, places 11, notes 0, 12 ms
+example-counter: files 18, skipped 0, places 0, notes 0, 5 ms
+blindcartel: files 52, skipped 0, places 18, notes 0, 20 ms
+midnight-sealed-bid-marketplace: files 37, skipped 0, places 8, notes 0, 15 ms
+sotto: files 24, skipped 0, places 14, notes 0, 15 ms
+midnight-seabattle: files 63, skipped 0, places 18, notes 0, 22 ms
+midnight-sea-battle-hackathon: files 31, skipped 0, places 12, notes 0, 6 ms
+shadowvault: files 9, skipped 0, places 0, notes 0, 3 ms
 zip-midnight-mlh-202605-hack: files 19, skipped 0, places 4, notes 0, 13 ms
 
-total 0.44 s for 12 repos, files 980, skipped 0
+total 0.46 s for 12 repos, files 980, skipped 0
 A4 PASS

@@ -1,0 +1,47 @@
+## UNTUNED: A-silent-fresh as frozen in c98dab7, recorded before any change
+# rules: call-guard c98dab7; target: midnight-examples @1cfc18e; 2026-12-21T22:20:26.438Z node v22.23.5
+calculator: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+hello-world: A-silent-fresh 0   (witnessReadsPrivateState false, privateStateRead false)
+leaderboard: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+private-bid: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+private-party: A-silent-fresh 0   (witnessReadsPrivateState false, privateStateRead true)
+private-tip-jar: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+silent-auction: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+token-transfers: A-silent-fresh 0   (witnessReadsPrivateState false, privateStateRead true)
+voting: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+zk-loan: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+
+## TUNED (after reading the UNTUNED misses above; these 10 apps are now in-sample for A-silent-fresh)
+# rules: call-guard c98dab7 + working tree; target: midnight-examples @1cfc18e; 2026-12-21T22:23:04.581Z node v22.23.5
+calculator: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+hello-world: A-silent-fresh 0   (witnessReadsPrivateState false, privateStateRead false)
+leaderboard: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+private-bid: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+private-party: A-silent-fresh 1  ui/src/midnight/private-party-api.ts:135   (witnessReadsPrivateState false, privateStateRead true)
+private-tip-jar: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+silent-auction: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+token-transfers: A-silent-fresh 0   (witnessReadsPrivateState false, privateStateRead true)
+voting: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+zk-loan: A-silent-fresh 0   (witnessReadsPrivateState true, privateStateRead true)
+
+## Manual review (read by hand after the UNTUNED record: each app's join and private-state read code, found by grep for
+## findDeployedContract, privateStateProvider…get(, initialPrivateState, randomBytes / getRandomValues; tests skipped).
+## battleship and shielded-chips (judged G1 apps) were not opened or scanned.
+private-party ui/src/midnight/private-party-api.ts:123-135  UNTUNED miss, TUNED found (135). The stored state is checked,
+  else the join gets a new random secret (newPrivateState, getRandomValues). The secret goes to circuits as an argument
+  (ui/src/components/private-party-panel.tsx:140-152, ps.secret), not through a witness, so the frozen witness-only gate
+  hid it; the fresh value is 11 lines after the if, past the frozen 10-line window.
+token-transfers ui/src/midnight/token-transfers-api.ts:67-79  same shape, quiet in both and right to be: the new state is
+  createInitialPrivateState = () => ({}) (ui/src/midnight/contract.ts:36), nothing to lose. UNTUNED was quiet only by
+  the witness gate; TUNED is quiet by the empty-maker exclusion.
+leaderboard ui/src/contexts/BrowserLeaderboardManager.ts:77-85  a silent new secret, but in localStorage (stored ? it :
+  getRandomValues + setItem): not the private-state store, outside this rule; A-localstorage-secret reports 78 and 83.
+zk-loan ui/src/contexts/ZKLoanContext.tsx:221-232, 546-551  a new random secret per page load by design ("intentional
+  for the demo"), joined with initialPrivateState and no store read: A-join-overwrite's shape (it reports 546).
+calculator, hello-world, leaderboard api/index.ts: initialPrivateState with no store read (A-join-overwrite's shape).
+private-bid, private-tip-jar, silent-auction, voting: no store read or findDeployedContract in app code.
+UNTUNED: 0 places, 1 miss (private-party): recall 0/1. TUNED: 1 place, 1 true, 0 misses, but in-sample (tuned on it).
+Tuning changed three mechanisms, no names: the gate (privateStateRead: a witness or app code reads the stored state),
+the present-branch scan (skip the branch's block, then up to 12 lines to the end of the enclosing block, instead of 10
+lines from the if), and an empty-state exclusion (a maker defined as `() => ({})` in the folder).
+The 12 DAPP-SCAN repos: the same 5 places before and after tuning (the source rows H1-H4), see audit-runs.txt.

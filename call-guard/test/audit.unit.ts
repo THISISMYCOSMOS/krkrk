@@ -159,6 +159,7 @@ await ok('A-silent-fresh: store read then ?? / if-missing / ternary / present-br
     'p8.ts': `const s = await vault.get(addr, 'ps');\nconst ps = s ?? newSecretState();\n`,
     'p9.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) return makeInitialState(crypto.getRandomValues(new Uint8Array(32)));\n`,
     'p11.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) {\n  if (strict) throw new Error('no state');\n  return fresh();\n}\n`,
+    'p12.ts': `const s = await providers.privateStateProvider.get(k);\nif (s !== null) return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\nif (!ready) throw new Error('not ready');\nreturn findDeployedContract(providers, {\n  contractAddress: a,\n  privateStateId: 'ps',\n  initialPrivateState: fresh(),\n});\n`,
     'p10.ts': `const stored = await providers.privateStateProvider.get('ps');\nif (stored) {\n  return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\n}\nreturn findDeployedContract(providers, {\n  contractAddress: a,\n  privateStateId: 'ps',\n  initialPrivateState: createAppPrivateState(randomBytes(32)),\n});\n`,
   };
   const quiet: Record<string, string> = {
@@ -172,17 +173,25 @@ await ok('A-silent-fresh: store read then ?? / if-missing / ternary / present-br
     'q8.ts': `// const s = await providers.privateStateProvider.get(k); s ?? createX(randomBytes(32))\nlog('existing ?? createAppPrivateState(randomBytes(32))');\n`,
     'q9.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) return null;\nif (!s) { s = await importBackup(file); }\nconst t = other ?? createKey(randomBytes(32));\n`,
     'q11.ts': `export async function join(providers: P, a: string) {\n  const s = await providers.privateStateProvider.get(k);\n  if (s !== null) return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\n  throw new Error('no state here: import a backup');\n}\nexport const first = (providers: P, b: string) => findDeployedContract(providers, {\n  contractAddress: b,\n  privateStateId: 'ps',\n  initialPrivateState: fresh(),\n});\n`,
+    'q12.ts': `export async function find(providers: P, a: string) {\n  const s = await providers.privateStateProvider.get(k);\n  if (s !== null) return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\n  return null;\n}\nexport const first = (providers: P, b: string) => findDeployedContract(providers, {\n  contractAddress: b,\n  privateStateId: 'ps',\n  initialPrivateState: fresh(),\n});\n`,
     'q10.ts': `const s = await providers.privateStateProvider.get(k);\nconst label = s ? 'joined' : 'new';\nif (s) {\n  render(s);\n}\nconst other = createKey(randomBytes(32));\n`,
     'test/p1.test.ts': pos['p1.ts'],
   };
   const d = project({ 'w.ts': WITNESS, ...pos, ...quiet });
   const got = places(d, 'A-silent-fresh').map((f) => `${f.file}:${f.line}`).sort();
-  assert.deepEqual(got, ['p1.ts:3', 'p10.ts:8', 'p11.ts:4', 'p2.ts:3', 'p3.ts:5', 'p4.ts:3', 'p5.ts:1', 'p6.ts:7', 'p7.ts:2', 'p8.ts:2', 'p9.ts:2']);
+  assert.deepEqual(got, ['p1.ts:3', 'p10.ts:8', 'p11.ts:4', 'p12.ts:7', 'p2.ts:3', 'p3.ts:5', 'p4.ts:3', 'p5.ts:1', 'p6.ts:7', 'p7.ts:2', 'p8.ts:2', 'p9.ts:2']);
   const [f] = places(d, 'A-silent-fresh');
   assert.equal(f.category, 'A');
   assert.match(f.message, /오류 없이 새 상태/);
   assert.match(f.message, /open\(\) \/ create\(\)/);
-  assert.equal(places(project({ ...pos, 'w.ts': `export const witnesses = {};\n` }), 'A-silent-fresh').length, 0, 'no witness reads private state: nothing to lose');
+  // the gate is "something reads the stored state" (witness or app code), not A-join-overwrite's witness-only gate: an app
+  // can keep its secret in private state and pass it to circuits as an argument (outside run, test/logs/audit-n1-outside.txt)
+  const argSecret = `export async function join(providers: P, address: string, initial: () => PS = newPrivateState) {\n  const stored = await providers.privateStateProvider.forContract(address).get(ID);\n  if (stored !== null) {\n    return findDeployedContract(providers, {\n      compiledContract: C,\n      contractAddress: address,\n      privateStateId: ID,\n    });\n  }\n  return findDeployedContract(providers, {\n    compiledContract: C,\n    contractAddress: address,\n    privateStateId: ID,\n    initialPrivateState: initialPrivateState(),\n  });\n}\n`;
+  const panel = `export const rsvp = (c: C, ps: PS) => c.callTx.rsvp(ps.secret);\n`;
+  assert.deepEqual(places(project({ 'w.ts': `export const witnesses = {};\n`, 'api.ts': argSecret, 'panel.tsx': panel }), 'A-silent-fresh').map((f) => `${f.file}:${f.line}`), ['api.ts:14'], 'no witness, secret passed as a circuit argument; fresh value 12 lines after the if, past the present block');
+  const emptyMaker = `export const createInitialPrivateState = (): S => ({});\n`;
+  assert.equal(places(project({ 'w.ts': WITNESS, 'contract.ts': emptyMaker, 'api.ts': argSecret.replace('initialPrivateState()', 'createInitialPrivateState()') }), 'A-silent-fresh').length, 0, 'a new state that holds nothing loses nothing');
+  assert.equal(places(project({ 'w.ts': `export const witnesses = {};\n`, 'g.ts': `const s = await providers.get(k);\nreturn s ?? createAppPrivateState(randomBytes(32));\n` }), 'A-silent-fresh').length, 0, 'nothing in the folder reads the stored state: nothing to lose');
   assert.equal(places(project({ 'w.ts': WITNESS, 'p3.ts': pos['p3.ts'] }), 'A-join-overwrite').length, 0, 'H4 form: get() first, so A-join-overwrite stays quiet and A-silent-fresh is the one that sees it');
 });
 

@@ -84,19 +84,23 @@ N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H
 
 - `v ?? 새것`, `v || 새것`, `v ??= 새것`, 한 줄로 쓴 `(await ….get(k)) ?? 새것`
 - `v ? v : 새것`, `v === null ? 새것 : v`
-- `if (!v) v = 새것`, `if (v === null) { v = 새것 … }`, `if (!v) return 새것`(3줄 안, `throw`가 먼저 나오면 빼요)
-- `if (v !== null) return find(…)` 뒤 10줄 안의 `initialPrivateState: 새것`(뺐다가 뒤집은 공식 join 모양)
+- `if (!v) v = 새것`, `if (v === null) { v = 새것 … }`, `if (!v) return 새것`(if부터 3줄 안. 사이에 `if (strict) throw …` 같은 조건부 throw가 있어도 알려요: strict가 아니면 새로 시작하니까요)
+- `if (v !== null) return find(…)` / `if (v) { … }` 다음, 그 가지(블록 또는 한 문장)를 건너뛴 뒤 12줄 안·감싼 블록이 끝나기 전의 `initialPrivateState: 새것`이나 `v = 새것`(뺐다가 뒤집은 공식 join 모양)
 
-"새것"은 앱의 이름이 아니라 만드는 방식으로 봐요: `create|new|init|initial|fresh|make|empty|default|gen(erate)` 뒤에 `PrivateState|State|Secret|Key`가 붙은 호출·이름, `new …State(`, 난수(`random…(`, `getRandomValues(`, `randomUUID(`), `fresh(`. 빼는 것: 폴더에 비공개 상태를 받는 증인이 없을 때(A-join-overwrite (1)과 같음), 대체값이 상수·`null`·오류일 때, 난수 없이 `derive…(`로 씨앗에서 다시 만들 때(같은 비밀이 돌아옴), 새 계약을 만드는 `deployContract(`의 인자일 때.
+"새것"은 앱의 이름이 아니라 만드는 방식으로 봐요: `create|new|init|initial|fresh|make|empty|default|gen(erate)` 뒤에 `PrivateState|State|Secret|Key`가 붙은 호출·이름, `new …State(`, 난수(`random…(`, `getRandomValues(`, `randomUUID(`), `fresh(`. 빼는 것: 폴더 어디에서도 저장된 상태를 읽지 않을 때(증인도, 앱 코드의 `privateStateProvider…get(`도 없음 — 잃을 것이 없음), 대체값이 상수·`null`·오류일 때, 폴더 안에서 `() => ({})`처럼 빈 상태를 돌려주게 정의된 함수를 부를 때(빈 상태는 잃을 것이 없음), 난수 없이 `derive…(`로 씨앗에서 다시 만들 때(같은 비밀이 돌아옴), 새 계약을 만드는 `deployContract(`의 인자일 때. 문은 A-join-overwrite의 "증인이 상태를 받는가"가 아니에요: 앱이 비밀을 비공개 상태에 두고 회로에 인자로 넘기면 증인 없이도 잃어요(아래 밖 실행).
 
 **근거 행(FINDINGS, 규칙을 만든 곳):** example-bboard `api/src/index.ts:237-238`(H1), midnight-seabattle `battleship-api/src/index.ts:293-296`·`324-326`(H2), midnight-sea-battle-hackathon `src/services/game-service.ts:201-210`(H3), sereno `cli/src/api.ts:463-468`(H4, `findDeployedContract` 인자 안의 `existing ?? …` — 앞에서 get하므로 A-join-overwrite는 조용해요).
+
+**실제 예(DAPP-SCAN 12개, 규칙을 굳힌 뒤 돌림):** 5곳이고 모두 위 근거 행이에요 — sereno `cli/src/api.ts:468`, example-bboard `api/src/index.ts:238`, midnight-seabattle `battleship-api/src/index.ts:295`·`326`, midnight-sea-battle-hackathon `src/services/game-service.ts:204`. 나머지 8개 저장소는 0곳(`test/logs/audit-runs.txt`). 규칙을 만든 줄을 다시 찾은 것이라 일반화 증거가 아니에요.
+
+**밖 실행(`test/logs/audit-n1-outside.txt`):** midnight-examples @1cfc18e의 심사 대상이 아닌 10개 앱(battleship·shielded-chips는 열지도 돌리지도 않음). 굳힌 규칙(c98dab7)은 0곳, 손으로 읽어 찾은 놓침 1곳(private-party `ui/src/midnight/private-party-api.ts:123-135`, 비밀을 회로 인자로 넘겨 증인 문에 가림·if에서 11줄 뒤라 10줄 창 밖) — 재현율 0/1. 그 뒤 문·가지 건너뛰기·빈 상태 제외 세 가지를 고쳐 1곳 찾음, 1곳 맞음. 고친 뒤 숫자는 그 앱들을 보며 맞춘 것이라 낙관적이에요. 같은 모양의 token-transfers `:67-79`는 새 상태가 `({})`라 조용한 것이 맞아요.
 
 **거짓 양성 예:**
 - 정말 새 참가자만 이 길로 오는 곳(배포한 같은 함수 안에서 방금 만든 계약에 처음 들어갈 때). 그래도 "새 참가자"를 따로 밝히는 길(`create()`)이 더 안전해요.
 - 값이 캐시처럼 다른 기기에 없어도 되는 것인데 저장소 이름(`provider…get`)을 쓰는 곳.
 - 씨앗에서 다시 만드는데 이름에 derive가 없는 곳(`createState(fromSeed(seed))`): 이름으로 새것이라 보고 알려요.
 
-**거짓 음성 예:** 읽기와 대체가 다른 함수에 있거나 12줄 밖에 있는 곳, 저장소를 다른 이름으로 받아 부르는 곳(`const store = providers.privateStateProvider; … store.get(…)`), 상태가 없으면 새 계약을 배포하는 쪽으로 빠지는 곳(`if (s) join … else deployContract(…새것)` — 돌아온 참가자는 자리 대신 새 계약을 얻어요). 앞에서 get하지 않고 `findDeployedContract`에 `initialPrivateState`를 주는 곳은 A-join-overwrite가 맡아요.
+**거짓 음성 예:** 비공개 상태 저장소가 아닌 곳에 둔 비밀이 없을 때 새로 뽑는 곳(midnight-examples leaderboard `ui/src/contexts/BrowserLeaderboardManager.ts:77-85`, localStorage — A-localstorage-secret이 알려요), 상태 id를 다른 저장소(localStorage 매핑)에서 찾다가 없으면 새 id를 뽑는 곳(midnight-seabattle `battleship-ui/src/contexts/BrowserDeployedGameManager.ts:120-126`, H2·H11 — 새 id 칸은 비어 있으니 결과는 같은 조용한 새 시작), 대체값을 미리 변수에 만들어 두고 넘기는 곳(`const ps = make(); … initialPrivateState: ps`), 읽기와 대체가 다른 함수에 있거나 12줄 밖에 있는 곳, 저장소를 다른 이름으로 받아 부르는 곳(`const store = providers.privateStateProvider; … store.get(…)`), 상태가 없으면 새 계약을 배포하는 쪽으로 빠지는 곳(`if (s) join … else deployContract(…새것)` — 돌아온 참가자는 자리 대신 새 계약을 얻어요). 앞에서 get하지 않고 `findDeployedContract`에 `initialPrivateState`를 주는 곳은 A-join-overwrite가 맡아요.
 
 ## B-export-not-implemented — 내보내기 'not implemented' (B)
 

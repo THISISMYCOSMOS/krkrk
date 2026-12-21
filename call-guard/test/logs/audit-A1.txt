@@ -1,4 +1,4 @@
-# A1: DAPP-SCAN A·B·H target lines found by an A·B·H rule in the same file. 2026-12-20T20:54:42.251Z node v22.23.5
+# A1: DAPP-SCAN A·B·H target lines found by an A·B·H rule in the same file. 2026-12-21T22:23:24.768Z node v22.23.5
 # file = same file (the A1 criterion); line = a finding inside the cited range ±3 (stricter, for information)
 
 FOUND file / FOUND line  [positive] midnight-passport-sdk packages/adapter-browser/src/index.ts:27 (H)
