@@ -1,0 +1,10 @@
+# A16 upgrade table against mutated copies of this checkout 2026-12-21T09:34:41.626636Z
+# each: src/ + test/ copied to a temp folder, the patch applied (and the checkDecision call removed, as test/mutants.ts does), node test/upgrade.unit.ts with the 0.1.0 code read from this checkout's git (UPGRADE_GIT_DIR)
+# M3, X22, X42: the same patches as test/mutants.ts; E0: a one-off probe (not in test/mutants.ts)
+
+M3 (I2 덮어쓰기): exit 1 -> CAUGHT; last passing row before the failure: A16-U2; AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: (upgrade.unit.ts:223)
+X22 (I29 옛 otherScope): exit 1 -> CAUGHT; last passing row before the failure: A16-L1; AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: (upgrade.unit.ts:327)
+E0 (일회성 탐침: 표식 없는 항목을 v9로 읽지 않음): exit 1 -> CAUGHT; last passing row before the failure: -; AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: (upgrade.unit.ts:147)
+X42 (I37 시대 넘은 빈 답으로 삭제): exit 1 -> CAUGHT; last passing row before the failure: A16-E1; AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: (upgrade.unit.ts:370)
+
+RESULT: 4/4 caught

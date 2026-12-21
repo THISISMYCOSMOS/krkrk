@@ -1,0 +1,91 @@
+# A15 repro-resume  2026-12-21T09:29:25.861Z
+# NEGATIVE CONTROL: run from a temporary copy of this checkout with mutant X31 applied to src/guard.ts (test/mutants.ts X31: the held() re-check before ps.set removed); expected to FAIL in the settle variants (resolve has its own re-check)
+# commit dfe54ef + this repro-resume.ts, copied to a temporary folder (not a git checkout) with X31 applied to src/guard.ts
+# node v22.23.5, linux; store official Level store (@midnightntwrk/midnight-js-level-private-state-provider, classic-level on disk); journal FileJournalStore
+# holdStaleMs 600 (both processes; refresh every 200 ms), waitMs 150, rounds 2, variants reconcile-before-held,calltx-before-held,leftover-before-held,resolve-before-held; dir /tmp/resume-kB4IqE
+# A pid 3783, B pid 3898 (separate OS processes)
+
+## reconcile-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 14 ms: stored/unknown — landed in block 68881; saved; the cross-process lock of this private state was taken over by another process a
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [2e0d64,decf0a] -> total 1 [2e0d64]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [2e0d64,decf0a,eb6994], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A's operation should end as I34 says, got {"kind":"results","results":[{"key":"055b05fbc8a76b6b33c7f45f429ecb76d433b58fcb242b57f6c59b28793dc060","outcome":"stored","journal":"unknown","detail":"landed in block 68881; saved; the cross-process 
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [2e0d64,decf0a] -> total 1 [2e0d64]
+  r2: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 8 ms: stored/unknown — landed in block 70530; saved; the cross-process lock of this private state was taken over by another process a
+  r2: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [2212b4,6316a1] -> total 1 [2212b4]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): CallNotStoredError conflict
+  r2:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r2: final: store total 3 [2212b4,6316a1,317db2], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: FAIL
+    A's operation should end as I34 says, got {"kind":"results","results":[{"key":"8ff1f411d12b822340cbfd7873e30db72b0cfea1b82e6a9a48c2da18bc078d5f","outcome":"stored","journal":"unknown","detail":"landed in block 70530; saved; the cross-process 
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [2212b4,6316a1] -> total 1 [2212b4]
+
+## calltx-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 9 ms: stored
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [0d8c42,f21b83] -> total 1 [0d8c42]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [0d8c42,f21b83,649baf], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A's operation should end as I34 says, got {"kind":"stored","txId":"0d8c42da3ef368726deab9e23707d96a348acdd896e0c4b89b620a13b553c557","journal":"unknown"}
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [0d8c42,f21b83] -> total 1 [0d8c42]
+  r2: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 13 ms: stored
+  r2: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [f8f7b1,aec356] -> total 1 [f8f7b1]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): CallNotStoredError conflict
+  r2:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r2: final: store total 3 [f8f7b1,aec356,a5cd9a], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: FAIL
+    A's operation should end as I34 says, got {"kind":"stored","txId":"f8f7b1bd93bbcb1a31157e9d716ed14e9edb257ecc3ab31cf1670ad34c4a94f5","journal":"unknown"}
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [f8f7b1,aec356] -> total 1 [f8f7b1]
+
+## leftover-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 9 ms: PendingCallError — call-guard: the cross-process lock of this private state was taken over by another process after the earlier c
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [f6d91d,521210] -> total 1 [f6d91d]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [f6d91d,521210,2e3576], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [f6d91d,521210] -> total 1 [f6d91d]
+  r2: A stopped before-held: after the decision, before ps.set (no held() re-check came first) (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 9 ms: PendingCallError — call-guard: the cross-process lock of this private state was taken over by another process after the earlier c
+  r2: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [2419a6,fed002] -> total 1 [2419a6]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): CallNotStoredError conflict
+  r2:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r2: final: store total 3 [2419a6,fed002,edfcad], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: FAIL
+    A wrote the store 1 time(s) after SIGCONT
+    stored value changed: total 2 [2419a6,fed002] -> total 1 [2419a6]
+
+## resolve-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r1: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r1: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,4bb0ce] -> total 51 [ext,4bb0ce]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 51): stored
+  r1: final: store total 52 [ext,4bb0ce,97ca25], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: PASS
+  r2: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r2: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r2: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,1c536b] -> total 51 [ext,1c536b]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 51): stored
+  r2: final: store total 52 [ext,1c536b,a591e2], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: PASS
+
+## summary (store level, holdStaleMs 600)
+reconcile-before-held: 0/2 rounds PASS
+calltx-before-held: 0/2 rounds PASS
+leftover-before-held: 0/2 rounds PASS
+resolve-before-held: 2/2 rounds PASS
+RESULT: FAIL
