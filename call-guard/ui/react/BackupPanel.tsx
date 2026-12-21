@@ -2,8 +2,8 @@
 // import reducer (stepImport + importView), one row per key on the six verdict screens of 5.2.1. Choices that cannot
 // be undone (allowRollback, take, allowDelete) are operator-only and two-step, carrying the device value shown (0.10).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { importView, type ImportActionId, type ImportChoice, type Lang, type Role } from '../core/index.ts';
-import { createImportDriver, type PortableRow } from './import-driver.ts';
+import { importView, type ImportActionId, type ImportChoice, type Lang, type PortableRow, type Role } from '../core/index.ts';
+import { createImportDriver } from './import-driver.ts';
 import { t } from './copy.ts';
 
 export interface BackupPort {
@@ -43,9 +43,6 @@ export function BackupPanel(p: { port: BackupPort; lang?: Lang; role?: Role; onA
   };
   const pick = () => { if (file) driver.send({ type: 'user', action: 'pick' }); };
   const rowAct = (key: string | undefined, action: ImportActionId, seen: { generation: number; stateHash: string } | undefined, confirm = false) => {
-    // A whole-file "unreadable" row has no key, and ui/core's reenter-password looks the row up by key: close the review
-    // and ask for the password again with ui/core's own inputs (reset, then pick once it is typed). Named in the report.
-    if (key === undefined && action === 'reenter-password') { driver.send({ type: 'user', action: 'reset' }); setPw(''); pwInput.current?.focus(); return; }
     driver.send({ type: 'user', action, key, role, seen, confirm, reason: action === 'allow-rollback' ? reason : undefined });
   };
   const deviceSeen = (key?: string) => model.rows.find((r) => r.key !== undefined && r.key === key)?.device;
@@ -80,10 +77,11 @@ export function BackupPanel(p: { port: BackupPort; lang?: Lang; role?: Role; onA
                   {view.state === 'import-review' && role === 'operator' && r.actions.some((a) => a.id === 'allow-rollback') ? (
                     <label>{t(lang, 'label.rollback-reason')} <input data-field="rollback-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
                   ) : null}
-                  {confirming ? (
+                  {confirming && view.confirming ? (
                     <div className="cg-backup-confirm">
                       <p>{t(lang, 'operator.confirm')}</p>
                       <button type="button" data-action={`confirm-${confirming.action}`} onClick={() => rowAct(r.key, confirming.action, confirming.seen, true)}>{t(lang, 'action.confirm')}</button>
+                      <button type="button" data-action="cancel" onClick={() => driver.send({ type: 'user', action: 'cancel' })}>{view.confirming.cancelLabel}</button>
                     </div>
                   ) : null}
                   {r.choice ? <p data-part="choice">{'take' in r.choice ? t(lang, `action.take-${r.choice.take}`) : 'allowRollback' in r.choice ? t(lang, 'action.allow-rollback') : t(lang, 'action.allow-delete')}</p> : null}

@@ -29,7 +29,9 @@ export type Role = 'user' | 'operator';
 export type CallActionId =
   | 'call' | 'retry' | 'confirm' | 'recheck'
   | 'resolve' | 'discard'
-  | 'reenter-password' | 'switch-account' | 'doctor-bundle';
+  | 'reenter-password' | 'switch-account' | 'doctor-bundle'
+  /** Back out of the first click of a two-step action (never in ACTIONS: it is always allowed while a confirmation is pending). */
+  | 'cancel';
 
 /** What the person deciding saw (I32 / CONTRACTS 0.10). resolve needs both; discard needs the id (none for an unreadable entry). */
 export interface SeenView { id?: string; storedHash?: string }

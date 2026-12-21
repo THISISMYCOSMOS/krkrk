@@ -16,7 +16,9 @@ export type ImportScreen = typeof IMPORT_SCREENS[number];
 
 export type ImportActionId =
   | 'pick' | 'apply' | 'reset' | 'acknowledge' | 'keep-device' | 'reenter-password'
-  | 'allow-rollback' | 'take-device' | 'take-backup' | 'allow-delete';
+  | 'allow-rollback' | 'take-device' | 'take-backup' | 'allow-delete'
+  /** Back out of the first click of a two-step choice. */
+  | 'cancel';
 
 /** The device value a choice was made on (CONTRACTS 3.3.1 / FABLE must-fix 5: { generation, stateHash }). */
 export interface ImportSeen { generation: number; stateHash: string }
@@ -109,8 +111,12 @@ export function stepImport(m: ImportModel, input: ImportInput): Step<ImportModel
       if (u.action === 'pick') return ['import-idle', 'import-done', 'import-error'].includes(m.state) ? { model: { state: 'import-reading', rows: [], choices: {} }, effects: [{ kind: 'inspect' }] } : same(m);
       if (u.action === 'reset') return m.state === 'import-applying' || m.state === 'import-reading' ? same(m) : same(initialImport());
       if (m.state !== 'import-review') return same(m);
+      if (u.action === 'cancel') return m.confirm ? same({ ...m, confirm: undefined }) : same(m);
       if (u.action === 'apply') return { model: { ...m, state: 'import-applying', confirm: undefined }, effects: [{ kind: 'importBackup', choices: { ...m.choices } }] };
-      const row = m.rows.find((r) => r.key !== undefined && r.key === u.key);
+      // A whole-file row (unreadable) has no key: only that row's own password action may address it without one.
+      const row = u.key === undefined
+        ? (u.action === 'reenter-password' ? m.rows.find((r) => r.key === undefined && r.verdict === 'unreadable') : undefined)
+        : m.rows.find((r) => r.key === u.key);
       if (!row) return same(m);
       const view = rowView(row);
       const allowed = view.user.includes(u.action) || (role === 'operator' && view.operator.includes(u.action));

@@ -100,6 +100,7 @@ const stale = (m: CallModel): Step<CallModel, CallEffect> => apply(m, { state: '
 
 function onUser(m: CallModel, u: CallInput & { type: 'user' }): Step<CallModel, CallEffect> {
   const role = u.role ?? 'user';
+  if (u.action === 'cancel') return m.confirm ? same({ ...m, confirm: undefined }) : same(m);
   if (!actionAllowed(m, u.action, role)) return same(m);
   switch (u.action) {
     case 'call': case 'retry':

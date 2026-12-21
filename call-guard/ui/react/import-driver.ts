@@ -1,36 +1,8 @@
 // The glue between ui/core's import reducer (stepImport) and call-guard/portable's inspectBackup / importBackup.
-// Framework-free, like driver.ts. Also maps a portable report row onto the row shape ui/core reads (fromPortableRow).
+// Framework-free, like driver.ts. The portable row -> ui/core row mapping (fromPortableRow) lives in ui/core.
 import {
-  stepImport, initialImport, OUTCOMES, type ImportEffect, type ImportInput, type ImportModel, type ImportRow, type ImportChoice, type Outcome,
+  stepImport, initialImport, fromPortableRow, type ImportEffect, type ImportInput, type ImportModel, type ImportChoice, type PortableRow,
 } from '../core/index.ts';
-
-/** The fields of a call-guard/portable ImportRow (portable/import.ts) this screen reads. Structural: no import of portable. */
-export interface PortableRow {
-  key?: string;
-  verdict: ImportRow['verdict'];
-  seen?: { generation: number; stateHash: string } | null;
-  device?: { generation: number; stateHash: string } | null;
-  outcome?: string;
-  needs?: 'allowDelete' | 'allowRollback' | 'take';
-  sourceMayContinue?: true;
-  detail: string;
-}
-
-/**
- * portable row -> ui/core row. `network` (a whole-file foreign verdict caused by the network, not the account) is read
- * from portable's developer `detail`, the only place portable says it (named in the C11 report as a request: a field).
- */
-export function fromPortableRow(r: PortableRow): ImportRow {
-  const out: ImportRow = { verdict: r.verdict };
-  if (r.key !== undefined) out.key = r.key;
-  const d = r.seen ?? r.device;
-  if (d) out.device = { generation: d.generation, stateHash: d.stateHash };
-  if (r.sourceMayContinue) out.sourceMayContinue = true;
-  if (r.needs === 'allowDelete') out.tombstone = true;
-  if (r.verdict === 'carried' && typeof r.outcome === 'string' && (OUTCOMES as readonly string[]).includes(r.outcome)) out.outcome = { outcome: r.outcome as Outcome };
-  if (r.verdict === 'foreign' && /network/i.test(r.detail)) out.network = true;
-  return out;
-}
 
 /** What the backup panel runs (the app binds file + password + vault + guard + chain). */
 export interface ImportPort {

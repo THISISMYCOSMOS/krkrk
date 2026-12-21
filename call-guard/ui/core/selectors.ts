@@ -18,7 +18,7 @@ export interface CallView {
   countdown?: string;
   feeNote?: string;
   /** Two-step operator action waiting for its second click. */
-  confirming?: { action: 'resolve' | 'discard'; message: string };
+  confirming?: { action: 'resolve' | 'discard'; message: string; cancelLabel: string };
 }
 
 export const copyKey = (m: CallModel) => (m.reason ? `${m.state}.${m.reason}` : m.state);
@@ -63,7 +63,7 @@ export function callView(m: CallModel, o: { role?: Role; lang?: Lang; nowMs?: nu
     if (r !== undefined) { v.remainingMs = r; v.countdown = r < 60_000 ? text(lang, 'countdown.soon') : text(lang, 'countdown.minutes', { n: Math.ceil(r / 60_000) }); }
   }
   if (row.visible.feeNote) v.feeNote = text(lang, 'fee-note');
-  if (m.confirm && role === 'operator') v.confirming = { action: m.confirm.action, message: text(lang, 'operator.confirm') };
+  if (m.confirm && role === 'operator') v.confirming = { action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') };
   return v;
 }
 
@@ -87,6 +87,8 @@ export function importView(m: ImportModel, o: { role?: Role; lang?: Lang } = {})
     state: m.state,
     message: text(lang, m.reason ? `${m.state}.${m.reason}` : m.state),
     blocksCalls: m.state === 'import-applying',
+    /** The two-step choice waiting for its second click (operator only). */
+    confirming: role === 'operator' && m.confirm ? { key: m.confirm.key, action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') } : undefined,
     rows: m.rows.map((r) => {
       const rv = rowView(r);
       return { key: r.key, verdict: r.verdict, screen: rv.screen, message: text(lang, rv.copyKey), callState: rv.callState,
