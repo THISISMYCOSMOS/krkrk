@@ -184,7 +184,7 @@ async function child() {
     // one operation at a time per round: nothing armed by an earlier operation carries over
     Object.assign(ctl, { armOnGet: false, stopNextLost: false, stopInSet: false, stopInLockedOpen: false, lockedOpenArmed: false, stopInRemove: false, armAfterSubmit: false, pause: null });
     try {
-      if (m.op === 'me') out = { pid: process.pid, ...nodeLiveness().me() };
+      if (m.op === 'me') out = nodeLiveness().me();
       else if (m.op === 'call') {
         ctl.behaviour = m.behaviour ?? 'now';
         if (m.arm === 'after-submit') ctl.armAfterSubmit = true;
