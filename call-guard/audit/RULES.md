@@ -76,6 +76,28 @@ C32(M5 첫째, Q9 `joinOnce()`와 짝). 공식 가이드가 경고하는 실수�
 
 **거짓 음성 예:** `findDeployedContract`를 감싼 자체 함수(`joinContract(providers, { initialPrivateState })`)만 부르는 곳, 인자 객체를 미리 만들어 넘기는 곳(`findDeployedContract(providers, opts)`).
 
+## A-silent-fresh — 저장된 비공개 상태가 없으면 조용히 새로 만듦 (A)
+
+N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H-no-state-dead-end의 거짓 음성 예에 "공식 권고대로라 규칙으로 만들지 않았다"고 적고 뺐던 것을 뒤집었어요. 저장소에 상태가 없을 때 오류 없이 새 상태(새 비밀)로 시작하면, 다른 기기·지운 저장소·바뀐 저장소 비밀번호로 돌아온 기존 참가자는 체인에 올린 약속과 손에 든 비밀이 갈라진 채 아무 말 없이 이어 가요. lab 장면 28 `join-fresh-secret`(골라야만 돎)이 공식 방식 대상에서 이 일을 재현해요(`test/logs/n1-repro.txt`). 런타임 짝은 vault `open()`·`create()`예요([CONTRACTS 1.3.7](../docs/product/CONTRACTS.md)).
+
+**찾는 것:** 저장소 읽기(`privateStateProvider…get(`, `providers.get(`, `privateStates.get(`, `forContract(…).get(`, `vault.get(`, 또는 `get|read|load…PrivateState(` 감싼 함수)의 값을 변수 `v`에 받은 뒤 12줄 안에서, 그 값이 없을 때 새 상태를 만드는 곳:
+
+- `v ?? 새것`, `v || 새것`, `v ??= 새것`, 한 줄로 쓴 `(await ….get(k)) ?? 새것`
+- `v ? v : 새것`, `v === null ? 새것 : v`
+- `if (!v) v = 새것`, `if (v === null) { v = 새것 … }`, `if (!v) return 새것`(3줄 안, `throw`가 먼저 나오면 빼요)
+- `if (v !== null) return find(…)` 뒤 10줄 안의 `initialPrivateState: 새것`(뺐다가 뒤집은 공식 join 모양)
+
+"새것"은 앱의 이름이 아니라 만드는 방식으로 봐요: `create|new|init|initial|fresh|make|empty|default|gen(erate)` 뒤에 `PrivateState|State|Secret|Key`가 붙은 호출·이름, `new …State(`, 난수(`random…(`, `getRandomValues(`, `randomUUID(`), `fresh(`. 빼는 것: 폴더에 비공개 상태를 받는 증인이 없을 때(A-join-overwrite (1)과 같음), 대체값이 상수·`null`·오류일 때, 난수 없이 `derive…(`로 씨앗에서 다시 만들 때(같은 비밀이 돌아옴), 새 계약을 만드는 `deployContract(`의 인자일 때.
+
+**근거 행(FINDINGS, 규칙을 만든 곳):** example-bboard `api/src/index.ts:237-238`(H1), midnight-seabattle `battleship-api/src/index.ts:293-296`·`324-326`(H2), midnight-sea-battle-hackathon `src/services/game-service.ts:201-210`(H3), sereno `cli/src/api.ts:463-468`(H4, `findDeployedContract` 인자 안의 `existing ?? …` — 앞에서 get하므로 A-join-overwrite는 조용해요).
+
+**거짓 양성 예:**
+- 정말 새 참가자만 이 길로 오는 곳(배포한 같은 함수 안에서 방금 만든 계약에 처음 들어갈 때). 그래도 "새 참가자"를 따로 밝히는 길(`create()`)이 더 안전해요.
+- 값이 캐시처럼 다른 기기에 없어도 되는 것인데 저장소 이름(`provider…get`)을 쓰는 곳.
+- 씨앗에서 다시 만드는데 이름에 derive가 없는 곳(`createState(fromSeed(seed))`): 이름으로 새것이라 보고 알려요.
+
+**거짓 음성 예:** 읽기와 대체가 다른 함수에 있거나 12줄 밖에 있는 곳, 저장소를 다른 이름으로 받아 부르는 곳(`const store = providers.privateStateProvider; … store.get(…)`), 상태가 없으면 새 계약을 배포하는 쪽으로 빠지는 곳(`if (s) join … else deployContract(…새것)` — 돌아온 참가자는 자리 대신 새 계약을 얻어요). 앞에서 get하지 않고 `findDeployedContract`에 `initialPrivateState`를 주는 곳은 A-join-overwrite가 맡아요.
+
 ## B-export-not-implemented — 내보내기 'not implemented' (B)
 
 **찾는 것:** `exportPrivateStates`/`importPrivateStates`/`exportSigningKeys`/`importSigningKeys` 정의 줄부터 3줄 안에 `throw`와 "not implemented / unimplemented / not supported / unsupported / not available"이 함께 있는 곳. 권고 문구는 "공식 내보내기(`levelPrivateStateProvider`의 `exportPrivateStates`) 또는 vault"예요(C32).
@@ -205,7 +227,7 @@ C32(M5 셋째). `withContractScopedTransaction`(ledger 8·9 판 포함)은 여�
 
 **거짓 양성 예:** 정말로 이 기기에서 시작한 사람만 할 수 있어야 하는 동작(배포자 전용). sereno `cli/src/api.ts:415`는 "먼저 배포하거나 참가하라"는 안내라 막힘이라기보다 순서 안내예요.
 
-**거짓 음성 예:** 오류 대신 빈 상태로 조용히 새로 시작하는 곳(이쪽이 더 위험할 수 있어요). midnight-examples battleship·private-party·shielded-chips의 join은 저장된 상태가 없으면 새 상태를 만들어요 — 공식 권고대로라 규칙으로 만들지 않았고, 다른 기기의 기존 참가자는 자리를 잃어요(C3b 놓침 3건).
+**거짓 음성 예:** 오류 대신 빈 상태로 조용히 새로 시작하는 곳(이쪽이 더 위험할 수 있어요)은 이 규칙이 보지 않고 **A-silent-fresh**가 맡아요. midnight-examples battleship·private-party·shielded-chips의 join은 저장된 상태가 없으면 새 상태를 만들어요 — C3b 때는 공식 권고대로라 규칙으로 만들지 않았는데(놓침 3건), N1에서 사용자 승인으로 뒤집어 A-silent-fresh로 옮겼어요. 다른 기기의 기존 참가자는 자리를 잃어요. midnight-examples는 이번에 다시 돌리지 않았어요(심사 대상 앱이 들어 있어 격리).
 
 ## H-offchain-index — 체인 밖 공유 색인 (H)
 

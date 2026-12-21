@@ -301,6 +301,92 @@ const joinOverwrite: Rule = {
   },
 };
 
+// N1 (FINDINGS 2026-12-22 H1–H4; reverses the RULES.md H-no-state-dead-end note that left this out as "the official
+// way"): a value is read from the private-state store and, when it is absent, a NEW state is made in its place with
+// no error — `existing ?? createXPrivateState(randomBytes(32))`, `existing ?? { secretKey: randomBytes(32), … }`,
+// `if (!s) s = freshState()`, `s ? s : fresh()`, or `if (s !== null) return find(…); return find({ initialPrivateState:
+// fresh() })`. On another device, after a wiped store or a changed store password, a returning participant silently
+// starts with a new secret. Found by the mechanism (a store read, then a fallback / if-missing branch whose value makes
+// a new state or draws randomness), never by an app's names. Quiet when the fallback throws, keeps a constant, or
+// derives the state again from a seed (`deriveX(seed)` with no randomness: the same secret comes back).
+const STORE_GET = /(?:\b[pP]rivateState\w*|\bproviders?\b|\bprovider\w*|\bprivateStates\b|\bvault\b|\bforContract\s*\([^)]*\))[\w$.?!\s]*\.\s*get\s*\(/;
+const READ_INTO = /(?:const|let|var)\s+(\w+)\b[^=]*=\s*(?:await\s+)?\(?\s*(?:await\s+)?(.*)$/;
+const READ_WRAPPED = /(?:const|let|var)\s+(\w+)\b[^=]*=\s*await\s+[\w.]*?(?:get|read|load)\w*PrivateState\w*\s*\(/;
+// a value that makes a new state or a new secret: a create / new / init / fresh / empty / default … PrivateState|State|
+// Secret|Key call or name, `new XState(`, or randomness (randomBytes, getRandomValues, randomUUID, random…()), or fresh()
+const FRESH = /\b(?:create|new|init|initial|fresh|make|empty|default|gen(?:erate)?)\w*(?:PrivateState|State|Secret|Key)\w*\b|\bnew\s+\w*(?:PrivateState|State|Secret)\w*\s*\(|\brandom\w*\s*\(|\bgetRandomValues\s*\(|\brandomUUID\s*\(|\bfresh\s*\(/i;
+const RANDOM = /\brandom\w*\s*\(|\bgetRandomValues\s*\(|\brandomUUID\s*\(/i;
+const makesNew = (rhs: string) => FRESH.test(rhs) && !/\bthrow\b/.test(rhs) && !(/\bderive\w*\s*\(/i.test(rhs) && !RANDOM.test(rhs));
+/** The text from `from` on line i to the end of the statement (the first `;`), at most 5 lines. */
+const rhsOf = (code: string[], i: number, from: number) => {
+  const t = [code[i].slice(from), ...code.slice(i + 1, i + 5)].join('\n');
+  const semi = t.indexOf(';');
+  return semi >= 0 ? t.slice(0, semi) : t;
+};
+const silentFresh: Rule = {
+  id: 'A-silent-fresh', category: 'A', title: '저장된 비공개 상태가 없으면 조용히 새로 만듦',
+  run(f, p) {
+    if (!p.witnessReadsPrivateState) return []; // no witness reads private state: a new one loses nothing
+    const out: Finding[] = [];
+    const seen = new Set<number>();
+    const add = (i: number) => {
+      if (seen.has(i)) return;
+      seen.add(i);
+      out.push(at(f, this, i, '저장된 비공개 상태가 없으면 오류 없이 새 상태(새 비밀)를 만들어요. 다른 기기·지운 저장소·바뀐 저장소 비밀번호에서 기존 참가자가 이 길로 들어오면 체인에 올린 약속과 손에 든 비밀이 소리 없이 갈라져요. 없을 때 멈추고 사람에게 묻는지(원래 기기·백업 가져오기, 또는 새 참가자임을 따로 밝히기. 예: vault open() / create()) 확인하세요.'));
+    };
+    const code = f.code.map(stripStrings);
+    for (let i = 0; i < code.length; i++) {
+      const l = code[i];
+      // inline: (await provider.get(k)) ?? fresh
+      const inl = /\.\s*get\s*\([^)]*\)\s*\)?\s*(\?\?=?|\|\|)/.exec(l);
+      if (inl && STORE_GET.test(l.slice(0, inl.index + inl[0].length)) && makesNew(rhsOf(code, i, inl.index + inl[0].length))) add(i);
+      // a store read into a variable v, then within the next 12 lines a fallback for a missing v that makes a new state
+      const m = READ_INTO.exec(l);
+      const w = READ_WRAPPED.exec(l);
+      const v = w ? w[1] : m && STORE_GET.test(m[2]) ? m[1] : null;
+      if (!v) continue;
+      const missing = `!\\s*${v}\\b|\\b${v}\\s*(?:===?|==)\\s*(?:null|undefined)\\b`;
+      const present = `\\b${v}\\s*(?:!==?|!=)\\s*(?:null|undefined)\\b|\\b${v}\\s*\\)`;
+      const eq = l.indexOf('=');
+      for (let k = i; k < Math.min(code.length, i + 13); k++) {
+        const from = k === i ? eq + 1 : 0;
+        const t = code[k].slice(from);
+        // v ?? fresh, v || fresh, v ??= fresh
+        const fb = new RegExp(`\\b${v}\\s*(\\?\\?=?|\\|\\|)`).exec(t);
+        if (fb && makesNew(rhsOf(code, k, from + fb.index + fb[0].length))) { add(k); continue; }
+        // v ? v : fresh, v === null ? fresh : v, !v ? fresh : v
+        const tern = new RegExp(`(?:${missing}|\\b${v}\\b(?:\\s*(?:!==?|!=)\\s*(?:null|undefined))?)\\s*\\)?\\s*\\?(?![?.])`).exec(t);
+        if (tern && makesNew(rhsOf(code, k, from + tern.index + tern[0].length))) { add(k); continue; }
+        if (k === i) continue;
+        // if (!v) v = fresh / if (v === null) { v = fresh … } / if (!v) return fresh (a throw on the way does not clear it:
+        // `if (!v) { if (strict) throw …; return fresh() }` still starts fresh when not strict)
+        if (new RegExp(`\\bif\\s*\\(\\s*(?:${missing})`).test(code[k])) {
+          for (let j = k; j < Math.min(code.length, k + 3); j++) {
+            const u = j === k ? code[j].slice(code[j].indexOf(')') + 1) : code[j];
+            const as = new RegExp(`(?:\\b${v}\\s*=(?![=>])|\\breturn\\b)`).exec(u);
+            if (as && makesNew(rhsOf(code, j, (j === k ? code[j].indexOf(')') + 1 : 0) + as.index + as[0].length))) { add(j); break; }
+          }
+        }
+        // if (v !== null) return find(…); return find({ … initialPrivateState: fresh() }) — the fresh branch is the
+        // missing case. Look in the next 10 lines, stop at a throw; a deployContract call (a new contract) is quiet.
+        if (new RegExp(`\\bif\\s*\\(\\s*(?:${present})`).test(code[k])) {
+          for (let j = k + 1; j < Math.min(code.length, k + 11); j++) {
+            if (/\bthrow\b/.test(code[j])) break;
+            const ip = /\binitialPrivateState\s*:/.exec(code[j]);
+            if (ip && makesNew(rhsOf(code, j, ip.index + ip[0].length).split(/,\s*\n|\n\s*\}/)[0])) {
+              const opener = code.slice(Math.max(k, j - 6), j + 1).join('\n');
+              if (!/(?<![\w.])deployContract\s*\(/.test(opener)) { add(j); break; }
+            }
+            const as = new RegExp(`\\b${v}\\s*=(?![=>])`).exec(code[j]);
+            if (as && makesNew(rhsOf(code, j, as.index + as[0].length))) { add(j); break; }
+          }
+        }
+      }
+    }
+    return out;
+  },
+};
+
 // M5-2: a browser deploy with no close warning and no recovery path. Closing the page mid-deploy loses the new
 // contract's signing key and initial private state (the official guide only says "keep the page open").
 const deployNoGuard: Rule = {
@@ -345,7 +431,7 @@ const ownInMemory: Rule = {
   },
 };
 
-export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOverwrite, exportNotImpl, ownExport, noExport, noBackupPath, unjournaled, deployNoGuard, scopedCall, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
+export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOverwrite, silentFresh, exportNotImpl, ownExport, noExport, noBackupPath, unjournaled, deployNoGuard, scopedCall, ownRetry, noTabLock, lsLocal, deadEnd, offChainIndex];
 
 /** Project-wide facts; computed over every readable file before the rules run. */
 export function gatherFacts(files: SourceFile[]): ProjectFacts {

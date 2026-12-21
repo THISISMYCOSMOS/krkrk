@@ -141,6 +141,51 @@ await ok('A-join-overwrite: initialPrivateState with no look at the store; quiet
   assert.equal(places(project({ 'join.ts': join, 'w.ts': `export const witnesses = {};\n` }), 'A-join-overwrite').length, 0, 'no witness reads private state: nothing to lose');
 });
 
+// ---- N1 (FINDINGS 2026-12-22 H1–H4): a missing stored state silently replaced by a new one ----
+await ok('A-silent-fresh: store read then ?? / if-missing / ternary / present-branch makes a new state; near misses stay quiet', () => {
+  const pos: Record<string, string> = {
+    // H1 form: return the stored state or a new one with a new random secret
+    'p1.ts': `export async function ps(providers: P) {\n  const existingPrivateState = await providers.privateStateProvider.get(KEY);\n  return existingPrivateState ?? createAppPrivateState(utils.randomBytes(32));\n}\n`,
+    // H3 form: the fallback object literal draws randomness over several lines
+    'p2.ts': `const existing = await this.providers.privateStateProvider.get(id);\nconst ps =\n  existing ??\n  ({\n    localSecretKey: randomBytes(32),\n    round: 0n,\n  } as PS);\n`,
+    // H4 form: the fallback is the initialPrivateState given to findDeployedContract
+    'p3.ts': `const existing = await providers.privateStateProvider.get(ID);\nreturn findDeployedContract(providers, {\n  contractAddress: addr,\n  privateStateId: ID,\n  initialPrivateState: existing ?? createAppPrivateState(randomBytes32()),\n});\n`,
+    // H2 form: if missing, assign a new state (and store it)
+    'p4.ts': `let state = await privateStateProvider.get('initial');\nif (state === null) {\n  state = this.createPrivateState(utils.randomBytes(32));\n  await privateStateProvider.set('initial', state);\n}\n`,
+    'p5.ts': `const s = (await providers.privateStateProvider.get(k)) ?? fresh();\n`,
+    // the reversed RULES.md exclusion: if a state is stored join plainly, else join with a new one
+    'p6.ts': `export async function join(providers: P, addr: string) {\n  const stored = await providers.privateStateProvider.forContract(addr).get('ps');\n  if (stored !== null) return findDeployedContract(providers, { contractAddress: addr, privateStateId: 'ps' });\n  return findDeployedContract(providers, {\n    contractAddress: addr,\n    privateStateId: 'ps',\n    initialPrivateState: fresh(),\n  });\n}\n`,
+    'p7.ts': `const s = await providers.privateStateProvider.get(k);\nconst ps = s ? s : newSecretState();\n`,
+    'p8.ts': `const s = await vault.get(addr, 'ps');\nconst ps = s ?? newSecretState();\n`,
+    'p9.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) return makeInitialState(crypto.getRandomValues(new Uint8Array(32)));\n`,
+    'p11.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) {\n  if (strict) throw new Error('no state');\n  return fresh();\n}\n`,
+    'p10.ts': `const stored = await providers.privateStateProvider.get('ps');\nif (stored) {\n  return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\n}\nreturn findDeployedContract(providers, {\n  contractAddress: a,\n  privateStateId: 'ps',\n  initialPrivateState: createAppPrivateState(randomBytes(32)),\n});\n`,
+  };
+  const quiet: Record<string, string> = {
+    'q1.ts': `const s = await providers.privateStateProvider.get(k);\nconst ps = s ?? missing('no state');\nif (s === null) throw new Error('No private state found');\n`,
+    'q2.ts': `const hit = sessions.get(id) ?? createSessionKey(randomBytes(16));\nconst w = walletProviders.get(name) ?? createDefaultKey();\n`,
+    'q3.ts': `const s = await providers.privateStateProvider.get(k);\nreturn s ?? null;\n`,
+    'q4.ts': `export const d = (providers: P) => deployContract(providers, { privateStateId: 'ps', initialPrivateState: createAppPrivateState(randomBytes(32)) });\n`,
+    'q5.ts': `const s = await providers.privateStateProvider.get(k);\nif (s !== null) return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\nreturn deployContract(providers, {\n  privateStateId: 'ps',\n  initialPrivateState: fresh(),\n});\n`,
+    'q6.ts': `const s = await providers.privateStateProvider.get(k);\nreturn s ?? createAppPrivateState(deriveSecret(wallet.seed));\n`,
+    'q7.ts': `const s = await vault.open(addr, 'ps');\nawait vault.create(addr, 'ps', newSecretState());\n`,
+    'q8.ts': `// const s = await providers.privateStateProvider.get(k); s ?? createX(randomBytes(32))\nlog('existing ?? createAppPrivateState(randomBytes(32))');\n`,
+    'q9.ts': `let s = await providers.privateStateProvider.get(k);\nif (!s) return null;\nif (!s) { s = await importBackup(file); }\nconst t = other ?? createKey(randomBytes(32));\n`,
+    'q11.ts': `export async function join(providers: P, a: string) {\n  const s = await providers.privateStateProvider.get(k);\n  if (s !== null) return findDeployedContract(providers, { contractAddress: a, privateStateId: 'ps' });\n  throw new Error('no state here: import a backup');\n}\nexport const first = (providers: P, b: string) => findDeployedContract(providers, {\n  contractAddress: b,\n  privateStateId: 'ps',\n  initialPrivateState: fresh(),\n});\n`,
+    'q10.ts': `const s = await providers.privateStateProvider.get(k);\nconst label = s ? 'joined' : 'new';\nif (s) {\n  render(s);\n}\nconst other = createKey(randomBytes(32));\n`,
+    'test/p1.test.ts': pos['p1.ts'],
+  };
+  const d = project({ 'w.ts': WITNESS, ...pos, ...quiet });
+  const got = places(d, 'A-silent-fresh').map((f) => `${f.file}:${f.line}`).sort();
+  assert.deepEqual(got, ['p1.ts:3', 'p10.ts:8', 'p11.ts:4', 'p2.ts:3', 'p3.ts:5', 'p4.ts:3', 'p5.ts:1', 'p6.ts:7', 'p7.ts:2', 'p8.ts:2', 'p9.ts:2']);
+  const [f] = places(d, 'A-silent-fresh');
+  assert.equal(f.category, 'A');
+  assert.match(f.message, /오류 없이 새 상태/);
+  assert.match(f.message, /open\(\) \/ create\(\)/);
+  assert.equal(places(project({ ...pos, 'w.ts': `export const witnesses = {};\n` }), 'A-silent-fresh').length, 0, 'no witness reads private state: nothing to lose');
+  assert.equal(places(project({ 'w.ts': WITNESS, 'p3.ts': pos['p3.ts'] }), 'A-join-overwrite').length, 0, 'H4 form: get() first, so A-join-overwrite stays quiet and A-silent-fresh is the one that sees it');
+});
+
 await ok('C-deploy-no-unload-guard: browser deploy without beforeunload; quiet with a warning, in a CLI package, or a split deploy', () => {
   const api = `import { deployContract } from '@midnightntwrk/midnight-js-contracts';\nexport const deploy = (p: P) => deployContract(p, { compiledContract: C, privateStateId: 'ps', initialPrivateState: s });\n`;
   const d = project({ 'ui/src/api.ts': api, 'ui/src/App.tsx': `export const App = () => null;\n`, 'cli/src/api.ts': api });
