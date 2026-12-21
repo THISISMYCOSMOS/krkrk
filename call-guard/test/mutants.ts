@@ -1,9 +1,9 @@
 // Mutation check (C-A3): apply each sabotage listed in docs/INVARIANTS.md ("무작위 시나리오" section) to a TEMPORARY
-// COPY of src/ + test/, run the test suite in the copy, and count how many are caught (some test fails).
+// COPY of src/ + test/ (+ portable/, which imports only src/), run the test suite in the copy, and count how many are caught (some test fails).
 // The real src/ is never touched.
 //
 //   node test/mutants.ts                 # copy the working tree
-//   node test/mutants.ts --ref HEAD      # copy src/ + test/ as committed at a git ref (reproducible while src/ is being edited)
+//   node test/mutants.ts --ref HEAD      # copy src/ + test/ (+ portable/) as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
 //   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X65 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X69 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -317,6 +317,18 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "    if (x.reason === 'cross-era' || x.reason === 'no-tx-ids-or-ttl') return", to: "    if (false) return" }] },
   { id: 'X65', name: 'reconcile이 InvariantError로 끝나면 watch가 다른 결과를 onChange에 안 줌', inv: 'B1/I40', patches: [
     { file: G, from: '            if (rs) { told = ', to: '            if (false) { told = ' }] },
+  // A16 / ui React lane (2026-12-21): a 'drop' over a landed call needs the person's allowLanded (I32 다, I36); an idle
+  // watch is woken by a busy PendingCallError and by a reconcile() the app calls itself (B1).
+  { id: 'X66', name: "resolve('drop')가 착지한(SucceedEntirely) 호출의 후보를 allowLanded 없이 지움 (A16-U3b: 이전한 시작값을 두고 착지한 호출 1회분을 잃음)", inv: 'I32/I36', patches: [
+    { file: G, from: '    if (droppedLanded && !allowLanded) throw new Error(', to: '    if (false) throw new Error(' },
+    { file: 'src/core/invariants.ts', from: "  invariant(action !== 'drop' || status !== 'SucceedEntirely' || allowLanded === true, 'I32',", to: "  invariant(true, 'I32'," }],
+    note: 'runtime checkLandedDrop도 같이 뺌' },
+  { id: 'X67', name: '잠금이 바빠 거절된 callTx(settled 없는 PendingCallError)가 watch를 깨우지 않음 (다른 탭이 남긴 항목을 아무도 안 봄)', inv: 'B1/I41', patches: [
+    { file: G, from: "      poke('busy'); // B1: the holder may leave an entry behind", to: '      // B1: the holder may leave an entry behind' }] },
+  { id: 'X68', name: '호출 안에서 난 settled 없는 PendingCallError(자리를 다른 프로세스가 쓰는 중)가 watch를 깨우지 않음', inv: 'B1/I41', patches: [
+    { file: G, from: "      if (err instanceof PendingCallError) poke(err.settled ? (err.settled.retryAfterMs ?? 0) : 'busy');", to: '      if (err instanceof PendingCallError && err.settled) poke(err.settled.retryAfterMs ?? 0);' }] },
+  { id: 'X69', name: '앱이 직접 부른 reconcile()(portable importBackup)의 열린 결과가 쉬는 watch를 깨우지 않음', inv: 'B1/I41', patches: [
+    { file: G, from: '      saw(out, from);\n', to: '' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -329,11 +341,14 @@ function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encodin
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-mutants-'));
   if (REF) {
-    // git archive of src/ and test/ at REF (paths relative to the package dir)
-    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test'], { cwd: PKG, maxBuffer: 1 << 30 });
+    // git archive of src/ and test/ at REF (paths relative to the package dir); portable/ too where REF has it
+    // (calltx.unit.ts 30 (d) runs the real portable importBackup; portable/ imports only ../src/)
+    const hasPortable = execFileSync('git', ['ls-tree', '--name-only', REF, '--', 'portable'], { cwd: PKG, encoding: 'utf8' }).trim() === 'portable';
+    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : [])], { cwd: PKG, maxBuffer: 1 << 30 });
     execFileSync('tar', ['-x', '--exclude=test/devnet', '--exclude=test/voting', '--exclude=test/logs', '-C', dir], { input: tar });
   } else {
     cpSync(join(PKG, 'src'), join(dir, 'src'), { recursive: true });
+    if (existsSync(join(PKG, 'portable'))) cpSync(join(PKG, 'portable'), join(dir, 'portable'), { recursive: true });
     cpSync(join(PKG, 'test'), join(dir, 'test'), { recursive: true, filter: (p) => !/\/test\/(devnet|voting|logs)(\/|$)|node_modules/.test(p) });
   }
   for (const f of ['package.json', 'tsconfig.core.json']) if (existsSync(join(PKG, f))) cpSync(join(PKG, f), join(dir, f));

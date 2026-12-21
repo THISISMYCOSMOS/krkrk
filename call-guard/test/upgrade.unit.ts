@@ -226,19 +226,34 @@ async function main() {
       // a follow-up call is not sent while the old call is a person's decision (B1 settles the slot first: conflict)
       const pe: any = await app.call(L.psId).catch((e) => e);
       assert.ok(pe instanceof PendingCallError && wasNotSent(pe), 'follow-up call refused, not sent'); assert.equal(app.f.n.submits, 0); assert.equal(app.f.n.sets, 1);
-      // resolve(…, seen) settles it; the old value comes back in v1 and the start function migrates it again
-      const rec = await app.g.resolve(L.key, action, { id: r.entry!.id, storedHash: r.storedHash! });
-      assert.equal(rec.journal, 'removed');
+      const seen = { id: r.entry!.id, storedHash: r.storedHash! };
+      // I32 (다): the chain shows the old call landed, so 'drop' (keep the migrated state) is refused without allowLanded:
+      // over an unsaved entry the migrated state is the call's STARTING state and the landed call would be lost (the
+      // earlier README advice gave v2 4000 here instead of 5000). Nothing written, removed or sent.
+      let how = '';
+      if (action === 'drop') {
+        const [sets0, rm0] = [app.f.n.sets, app.j.removes];
+        const re: any = await app.g.resolve(L.key, 'drop', seen).catch((e) => e);
+        assert.ok(re instanceof Error && /chain shows this call landed \(SucceedEntirely\).*resolve\(key, 'store', seen\), then migrate again/.test(re.message), `drop refused: ${re}`);
+        assert.deepEqual([app.f.n.sets - sets0, app.j.removes - rm0, app.f.n.submits], [0, 0, 0]); assert.equal((await app.g.pending()).entries[0]?.id, L.entry.id);
+        how = "resolve('drop') 거부(allowLanded 없음, 쓰기·삭제 0) → ";
+      }
+      // the way out: over an unsaved entry resolve('store'): the old-format candidate is stored and the start function
+      // migrates it again; over a saved-not-removed one the migrated state already holds the call, so 'drop' with the
+      // person's allowLanded keeps it (resolve('store') + migrating again gives the same)
+      const way = action === 'store' || kind === '미저장' ? 'store' : 'drop';
+      const rec = way === 'store' ? await app.g.resolve(L.key, 'store', seen) : await app.g.resolve(L.key, 'drop', seen, { allowLanded: true });
+      assert.equal(rec.journal, 'removed'); assert.equal(rec.droppedLanded, way === 'drop' ? true : undefined);
       const again = await startApp(app, L.psId);
       assert.equal(again.stopped, null);
       await app.call(L.psId);
       const fin = val(L.ps());
-      const right = action === 'store' || kind === '저장 후 미삭제';
-      assert.equal(fin, right ? 'v2 5000' : 'v2 4000');
+      assert.equal(fin, 'v2 5000', 'the landed old call is in the value, in the new unit');
+      how += way === 'store' ? "resolve('store') → 옛 v1 후보 저장 → 시작 함수가 다시 이전" : "resolve('drop', seen, { allowLanded: true }) → 항목만 지움(이전한 값에 옛 호출이 이미 있음)";
       row(`A16-${tag}3${action === 'store' ? 'a' : 'b'}`, kind, `형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('${action}', seen)`,
-        `conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①)`,
-        `conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('${action}') → ${action === 'store' ? '옛 v1 후보 저장 → 시작 함수가 다시 이전' : '항목만 지움'} → 값 ${fin}${right ? '' : ' — 착지한 옛 호출 1회분이 빠짐(체인에는 있음)'}`,
-        right ? 'I36 ①, I2' : 'README "앱을 올릴 때"의 drop 안내: 미저장 항목에는 맞지 않음');
+        action === 'store' ? 'conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①)' : "conflict, 쓰기·삭제·제출 0; drop은 allowLanded 없이 거부(착지한 호출을 잃지 않음) (I32 다, I36 ①)",
+        `conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); ${how} → 값 ${fin}`,
+        action === 'store' ? 'I36 ①, I2' : kind === '미저장' ? 'I32 다, I36 ① (예전 drop 안내는 여기서 v2 4000)' : 'I32 다, I36 ①');
     }
   }
   // I36 남은 틈 (README 한계 18): no format number, wrong order, and the migration leaves the bytes the same (the new

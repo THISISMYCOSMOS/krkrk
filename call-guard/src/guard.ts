@@ -11,7 +11,7 @@ import { NotSentError, wasNotSent } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
 import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader } from './chain/indexer.ts';
-import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkForce, checkOpened, normTxId, stuckReason } from './core/invariants.ts';
+import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
 export { NotSentError, wasNotSent } from './core/errors.ts';
@@ -44,7 +44,7 @@ export type GuardEvent =
   | { kind: 'beforeSubmit'; entry: EntryInfo }
   | { kind: 'submitted'; entry: EntryInfo }
   | { kind: 'settled'; entry: EntryInfo | { key: string }; outcome: Outcome; detail: string; ms: number; windowMs?: number; journal: JournalState; storedHash?: string; reason?: SettleReason }
-  | { kind: 'resolved'; key: string; action: string; entry?: EntryInfo; detail?: string; journal?: JournalState }
+  | { kind: 'resolved'; key: string; action: string; entry?: EntryInfo; detail?: string; journal?: JournalState; droppedLanded?: true }
   | { kind: 'warning'; key: string; code: WarningCode; detail: string };
 
 /**
@@ -55,6 +55,16 @@ export type GuardEvent =
  * chain answer) is computed again under its lock; DiscardOptions.storedHash is optional and compared when given.
  */
 export interface Seen { id: string; storedHash?: string }
+/**
+ * I32 (다) / I36: resolve(key, 'drop', seen, { allowLanded: true }). 'drop' keeps the stored state and removes the entry
+ * with its candidate. When the chain shows the call landed (SucceedEntirely: every conflict), the device then holds no
+ * trace of that landed call unless the stored state already has it (saved, then changed). call-guard cannot tell which,
+ * so such a 'drop' is refused (nothing changed) unless allowLanded is true: the person states that the stored state shown
+ * already holds this call, or accepts losing its private state. A stored state that is the call's starting state in
+ * another format (the app migrated before the old entry settled) is not that: resolve(key, 'store', seen) and migrate
+ * again. Not needed for FailFallible (undecidable), where the call's effect may not be on chain. Only for 'drop'.
+ */
+export interface ResolveOptions { allowLanded?: boolean }
 /** discard(key, { force: true, reason }): the human escape for an entry the chain can never settle (I21). */
 export interface DiscardOptions {
   /** I32: the id of the entry that was shown. Required for a readable entry; without it only an unreadable entry is removed. */
@@ -160,8 +170,12 @@ export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal }
 /**
  * B1: guard.watch(): reconcile() again by itself. After each pass: a pending entry is asked again at its retryAfterMs,
  * offline / busy ones after offlineMs, a person's ones (conflict, undecidable, foreign, unreadable) after maxMs; with
- * no entry left it waits until callTx leaves one (CallNotStoredError / PendingCallError) or the browser comes back
- * online / visible. Every delay is kept within [minMs, maxMs]. It only calls reconcile(): no decision of its own.
+ * no entry left it waits until callTx leaves one (CallNotStoredError, PendingCallError with `settled`: by its result) or
+ * is refused because another call, reconcile or process holds the private state (PendingCallError without `settled`:
+ * after offlineMs), until a reconcile() the app calls itself shows an entry still open (portable importBackup's: by the
+ * same rules as after a pass), or the browser comes back online / visible. Every delay is kept within [minMs, maxMs]: no
+ * wake-up asks sooner than minMs from now, and wake-ups only ever move the next pass earlier, so repeated ones (an app
+ * retrying callTx) still give one pass per delay. It only calls reconcile(): no decision of its own.
  */
 export interface WatchOptions {
   /** Called after a pass whenever the results (key, entry id, outcome, journal) differ from the last ones told; the first pass always. */
@@ -218,8 +232,11 @@ export interface OpenSpec {
   era?: string;
 }
 export interface OpenRecord { key: string; entry: EntryInfo; opened: boolean }
-/** What resolve() did; the same record is emitted as a 'resolved' event. */
-export interface ResolveRecord { key: string; action: 'store' | 'drop' | 'set'; entry: EntryInfo; journal: JournalState }
+/**
+ * What resolve() did; the same record is emitted as a 'resolved' event. droppedLanded (I32 다): present (true) when a
+ * 'drop' on allowLanded removed the candidate of a call the chain showed landed (SucceedEntirely).
+ */
+export interface ResolveRecord { key: string; action: 'store' | 'drop' | 'set'; entry: EntryInfo; journal: JournalState; droppedLanded?: true }
 export interface Conflict { other: { label: string; pid: number }; zswap: string[]; dust: string[] }
 /** Side check registry (Node: InflightRegistry). */
 export interface CoinRegistry {
@@ -660,12 +677,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let r: CallResult | typeof BUSY;
     try { r = await withLock(key, (held) => callTxLocked(options, key, held, cleanup, sent), cleanup); }
     catch (err) {
-      // B1: an entry left in the journal is watch()'s to ask again
+      // B1: an entry left in the journal is watch()'s to ask again. A PendingCallError without `settled` (another call,
+      // reconcile or process holds this private state, or its slot is being written): look again after offlineMs.
       if (err instanceof CallNotStoredError && err.journal !== 'removed') poke(err.retryAfterMs ?? 0);
-      if (err instanceof PendingCallError && err.settled) poke(err.settled.retryAfterMs ?? 0);
+      if (err instanceof PendingCallError) poke(err.settled ? (err.settled.retryAfterMs ?? 0) : 'busy');
       throw sent.handed ? err : notSent(err);
     }
     if (r === BUSY) {
+      poke('busy'); // B1: the holder may leave an entry behind (another tab or process): watch() looks again after offlineMs
       // I33: the one journal read whose failure is read as "none": it only names the other call in the message.
       const other = await journal.get(key).catch(() => null);
       throw new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
@@ -835,7 +854,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * the journal itself does not list its entries in time (nothing settled), and, after every entry was tried, an
    * InvariantError of one entry (I23), carrying the pass's results in err.results.
    */
-  async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> {
+  async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> { return reconcileFor(o, null); }
+  /** from: the watch whose own pass this is (it schedules itself); every other running watch is told the results (B1). */
+  async function reconcileFor(o: ReconcileOptions, from: Watcher | null): Promise<SettleResult[]> {
     const stop = stopper(o);
     try {
       const listed = await Promise.race([journal.list(), stop.at.then(() => null)]);
@@ -880,15 +901,21 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const x = resultOf(e, r, performance.now() - t);
         emit(settledEvent(x)); out.push(x);
       }
+      // B1: a reconcile() the app calls itself (portable importBackup's, a start-up one) can leave entries open while a
+      // watch is idle: every other running watch looks again when its own rules say (never sooner than minMs).
+      saw(out, from);
       if (broken) { if (broken instanceof InvariantError) broken.results = out; throw broken; }
       return out;
     } finally { stop.done(); }
   }
 
-  // B1: watch(): every running watch, poked when callTx leaves an entry behind (ms: when it may be asked again), and told
-  // of an InvariantError of a settle that went on in the background (I40).
-  const watchers = new Set<{ poke: (ms: number) => void; fail: (err: unknown) => void }>();
-  const poke = (ms: number) => { for (const w of watchers) { try { w.poke(ms); } catch { /* a watch never breaks a call */ } } };
+  // B1: watch(): every running watch, poked when callTx leaves an entry behind (ms: when it may be asked again; 'busy': the
+  // private state is held by another call, reconcile or process, so after offlineMs), told the results of a reconcile()
+  // it did not run itself (saw), and told of an InvariantError of a settle that went on in the background (I40).
+  type Watcher = { poke: (ms: number | 'busy') => void; saw: (rs: SettleResult[]) => void; fail: (err: unknown) => void };
+  const watchers = new Set<Watcher>();
+  const poke = (ms: number | 'busy') => { for (const w of watchers) { try { w.poke(ms); } catch { /* a watch never breaks a call */ } } };
+  const saw = (rs: SettleResult[], from: Watcher | null) => { for (const w of watchers) { if (w === from) continue; try { w.saw(rs); } catch { /* as above */ } } };
   const fail = (err: unknown) => { for (const w of watchers) { try { w.fail(err); } catch { /* as above */ } } };
   const OPEN_TO_PERSON = new Set<Outcome>(['conflict', 'undecidable', 'foreign', 'unreadable']);
   function watch(o: WatchOptions = {}): Watch {
@@ -923,7 +950,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (running) { again = true; return running; }
       running = (async () => {
         try {
-          const rs = await reconcile({ deadlineMs, signal: ctl.signal });
+          const rs = await reconcileFor({ deadlineMs, signal: ctl.signal }, me);
           if (stopped) return rs;
           const sig = JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal]).sort());
           if (sig !== told) { told = sig; try { o.onChange?.(rs); } catch { /* the app's handler must not stop the watch */ } }
@@ -944,7 +971,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       })();
       return running;
     }
-    const me = { poke: (ms: number) => schedule(clamp(ms)), fail: (err: unknown) => { if (!stopped) { try { o.onError?.(err); } catch { /* as above */ } } } };
+    const me: Watcher = {
+      poke: (ms) => schedule(clamp(ms === 'busy' ? offlineMs : ms)),
+      // another reconcile()'s results: asked again by the same rules as after a pass of this watch (nothing open: nothing)
+      saw: (rs) => { const next = nextDelay(rs); if (next !== undefined) schedule(next); },
+      fail: (err) => { if (!stopped) { try { o.onError?.(err); } catch { /* as above */ } } },
+    };
     const now = () => schedule(0);
     const visible = () => { if ((globalThis as { document?: { visibilityState?: string } }).document?.visibilityState !== 'hidden') schedule(0); };
     const target = o.target ?? (globalThis as WatchOptions['target']);
@@ -971,17 +1003,22 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * CallNotStoredError, for every action ('drop' keeps exactly that stored state). Another entry, another stored state, or
    * a call that is no longer a person's decision (decide() on what the chain and the store show now is not conflict /
    * undecidable: reconcile() settles it) -> StaleDecisionError, nothing changed.
+   * I32 (다) / I36: 'drop' of a call the chain shows landed (SucceedEntirely) needs opts.allowLanded (ResolveOptions);
+   * without it: refused, nothing changed.
    */
-  async function resolve(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen): Promise<ResolveRecord> {
+  async function resolve(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, opts?: ResolveOptions): Promise<ResolveRecord> {
     if (typeof action === 'object') assertJournalable(action?.set, 'resolve({ set })'); // I26: before anything is read or written
     const name = typeof action === 'string' ? `'${action}'` : '{ set }';
     if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id, storedHash } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);
     if (typeof seen.storedHash !== 'string' || !seen.storedHash) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen.storedHash (the stored state the decision was made on, from the same result; 'drop' too, it keeps that state) (I32); nothing is changed`);
-    const r = await withLock(key, (held) => resolveLocked(key, action, seen, held));
+    if (opts !== undefined && (typeof opts !== 'object' || opts === null)) throw new Error(`call-guard: resolve(key, ${name}, seen, opts) takes opts = { allowLanded: true } or nothing; nothing is changed`);
+    if (opts?.allowLanded !== undefined && opts.allowLanded !== true && opts.allowLanded !== false) throw new Error(`call-guard: resolve(key, ${name}, seen, { allowLanded }) must be true or false; nothing is changed`);
+    if (opts?.allowLanded === true && action !== 'drop') throw new Error(`call-guard: resolve(key, ${name}, seen, { allowLanded: true }) is only for 'drop' (it keeps the stored state over a landed call); nothing is changed`);
+    const r = await withLock(key, (held) => resolveLocked(key, action, seen, held, opts?.allowLanded === true));
     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
     return r;
   }
-  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, held: () => boolean): Promise<ResolveRecord> {
+  async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, held: () => boolean, allowLanded: boolean): Promise<ResolveRecord> {
     const e = await journal.get(key);
     if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen, { id: e?.id }, e ? `the journal entry of this private state is another call now (${String(e.id).slice(0, 8)}, shown: ${seen.id.slice(0, 8)})` : 'the journal entry that was shown is gone');
     if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; resolve() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
@@ -1001,7 +1038,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // else (stored / already saved) is reconcile()'s to carry out; a seen made up from the current values does not pass.
     const d = decide(e, { pre: false, chain: c, storedHash: now, scope, era: eraNow() }, margin, fastDrop);
     if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, `this call is not a person's decision now: reconcile() settles it by itself (${d.outcome}: ${d.detail.slice(0, 80)})`);
+    // I32 (다) / I36 (A16-U3b): 'drop' over a call the chain shows landed (SucceedEntirely: every conflict) leaves the device
+    // without that call unless the stored state already holds it (saved, then changed). call-guard cannot tell which: a
+    // state migrated before the old entry settled is the call's STARTING state in the new format ('drop' loses the call,
+    // 'store' and migrating again keeps it). So only on the person's explicit word (allowLanded); otherwise nothing changes.
+    const droppedLanded = action === 'drop' && s === 'SucceedEntirely';
+    if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (README "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
     checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
+    checkLandedDrop(typeof action === 'string' ? action : 'set', s, allowLanded);
     if (action !== 'drop') {
       const value = action === 'store' ? e.nextPrivateState : action.set;
       // Compared with the hash of the value just written, not e.nextHash: an rc1 entry carries an rc1-style (key order)
@@ -1023,8 +1067,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (lost && action === 'drop') throw new Error(`call-guard: ${LOST}; resolve('drop') removed nothing (I34). Nothing is changed: run reconcile() and decide again`);
     // I31: the decision is carried out; a failed remove only sets `journal` (the next reconcile() finds it already saved).
     const rm = lost ? await leftToHolder(e) : await removeEntry(e);
-    const rec: ResolveRecord = { key, action: typeof action === 'string' ? action : 'set', entry: entryInfo(e), journal: rm.journal };
-    emit({ kind: 'resolved', ...rec, ...(rm.note ? { detail: rm.note.slice(2) } : {}) });
+    const rec: ResolveRecord = { key, action: typeof action === 'string' ? action : 'set', entry: entryInfo(e), journal: rm.journal, ...(droppedLanded ? { droppedLanded: true as const } : {}) };
+    const said = [droppedLanded ? 'dropped on allowLanded: the chain shows this call landed (SucceedEntirely); the stored state shown is kept, the candidate is gone' : '', rm.note ? rm.note.slice(2) : ''].filter(Boolean).join('; ');
+    emit({ kind: 'resolved', ...rec, ...(said ? { detail: said } : {}) });
     return rec;
   }
 

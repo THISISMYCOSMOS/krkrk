@@ -430,7 +430,8 @@ if (!modelOnly) {
         assert.ok(await j.get(e.key), 'refused force changed the journal');
         assert.equal(JSON.stringify([...st]), before, 'refused force changed private state');
         if (after) assert.ok(!stuck || landedTx, `force refused a stuck entry: ${(r as any).err?.message}`);
-        if (after) await g.resolve(e.key, 'drop', { id: e.id, storedHash: stateHash(st.get(e.privateStateId)) }); // the other way out: landed (stuck with a hex id, or conflict / undecidable)
+        // the other way out: landed (stuck with a hex id, or conflict / undecidable); the drainer accepts losing a landed candidate (I32 다)
+        if (after) await g.resolve(e.key, 'drop', { id: e.id, storedHash: stateHash(st.get(e.privateStateId)) }, { allowLanded: true });
       }
     };
     for (const [i, e] of (await j.list()).entries.entries()) if (shapes[i]?.early) await forceOnce(e, false);
@@ -559,7 +560,7 @@ const stepA = fc.oneof(
   { weight: 3, arbitrary: fc.record({ t: fc.constant('race' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null })) }) },
   // I32: the person decides on what a reconcile() result or CallNotStoredError showed EARLIER (other steps ran since:
   // 'shown'), or on what is current right now ('fresh')
-  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh'), cut: fc.option(loseA, { nil: null, freq: 4 }) }) },
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('resolve' as const), ps: fc.constantFrom('a', 'b'), action: fc.constantFrom('store', 'drop', 'set'), seen: fc.constantFrom('shown', 'shown', 'fresh'), allow: fc.boolean(), cut: fc.option(loseA, { nil: null, freq: 4 }) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
@@ -1162,8 +1163,10 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
       // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
       const autoNow = !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && e.network === W.genesis && (hNow === e.prevHash || hNow === e.nextHash);
+      // I32 (다): the person's explicit word for keeping the stored state over a landed call ('drop' only)
+      const allow = s.action === 'drop' && s.allow === true;
       W.inResolve = true;
-      const r = await op(() => P.guard.resolve(key, action, sn), s.cut ?? null);
+      const r = await op(() => P.guard.resolve(key, action, sn, allow ? { allowLanded: true } : undefined), s.cut ?? null);
       W.inResolve = false;
       if (!r.e && !landedNow) bad(`I11 resolve accepted while the chain shows no landing (${tx?.fate}, visible ${tx && visible(tx)})`);
       // I32: accepted only on the entry and (store / set) the stored state the person saw
@@ -1171,6 +1174,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (!r.e && autoNow) bad(`I32 resolve(${s.action}) accepted on a call reconcile() settles by itself (stored ${hNow === e!.prevHash ? "is its starting state" : 'is its candidate'})`);
       // FABLE-81654d1: a landed call's candidate that is gone after the person's decision was a person's decision then
       if (!r.e && tx && landed(tx) && s.action !== 'store' && hNow === e!.prevHash && !W.down && e!.network === W.genesis && validTtl(e!.ttl)) bad(`I32 resolve(${s.action}) discarded landed candidate ${tx.tag} although reconcile() would store it`);
+      // I32 (다) / I36 (A16-U3b): a 'drop' the guard took over a call the chain shows landed (SucceedEntirely, and never
+      // FailFallible: what the guard read is part of what a caught-up indexer shows) had the person's allowLanded
+      if (!r.e && s.action === 'drop' && !allow && tx && seen(tx, 'SucceedEntirely') && !seen(tx, 'FailFallible')) bad(`I32 (다) resolve('drop') removed landed candidate ${tx.tag} without allowLanded`);
+      const landedRefusal = r.e instanceof Error && !(r.e instanceof StaleDecisionError) && /chain shows this call landed \(SucceedEntirely\)/.test(r.e.message);
+      if (landedRefusal) {
+        count('resolve:drop refused (landed, no allowLanded)');
+        if (s.action !== 'drop' || allow) bad(`I32 (다) refused ${s.action}${allow ? ' with allowLanded' : ''} as a landed drop`);
+        if ((await rawGet(key))?.id !== e?.id) bad('I32 (다) a refused landed drop changed the journal');
+      }
       if (r.e instanceof StaleDecisionError) { count(autoNow && matches ? 'resolve:stale (reconcile settles it)' : 'resolve:stale'); if (matches && !autoNow) bad('I32 StaleDecisionError although the entry and the stored state shown are current'); await staleChangedNothing('resolve', before, evFrom); }
       if (!r.e && s.seen === 'shown') count(`resolve:${s.action} on an earlier result`);
       if (!r.e && e) { W.human.add(tx?.tag ?? ''); for (const t of ancestry(cur.tag)) W.human.add(t); }
@@ -1321,8 +1333,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const id = e.id; const storedHash = stateHash(W.stores.get(e.scope ?? 'A')!.get(e.privateStateId)); // the drainer is shown each entry and its stored state (I32)
       const crossEra = eraOf(e) !== W.era && (e.phase === 'submitting' || e.phase === 'submitted'); // I37: force is its way out
       const way = e.network && e.network !== W.genesis ? () => g.discard(e.key, { id })
-        : stuckReason(e) !== null || crossEra ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id, storedHash }); throw err; })
-        : () => g.resolve(e.key, 'drop', { id, storedHash });
+        : stuckReason(e) !== null || crossEra ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); throw err; })
+        : () => g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); // the drainer accepts losing a landed candidate (I32 다)
       if (tag) W.human.add(tag);
       const r = await op(way as () => Promise<unknown>); done();
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
@@ -1391,8 +1403,8 @@ const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
 // dialog was shown; 'store' / { set } must be refused, the fresh reconcile's result then goes through.
 const crashedCall = { ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 } };
 const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
-  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
-    crashedCall, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' },
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true },
+    crashedCall, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true },
     { t: 'discard', ps: 'a', seen: 'shown' }, { t: 'reconcile', cut: null }], false, false],
   [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 7 },
     { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }], false, false],
@@ -1405,10 +1417,15 @@ const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 // unreadable one. A switch while proving (store following the wallet + scopeNow, and stores bound to their account).
 const partialCrashed = { ...crashedCall, fate: 'partial' };
 const A9_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
-  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'restore', ps: 'a' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }, { t: 'reconcile', cut: null }], false, false],
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'restore', ps: 'a' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true }, { t: 'reconcile', cut: null }], false, false],
   [false, [partialCrashed, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 3 }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }], false, false],
-  [false, [crashedCall, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh' }, { t: 'resolve', ps: 'a', action: 'set', seen: 'fresh' }, { t: 'reconcile', cut: null }], false, false],
-  [false, [crashedCall, { t: 'corrupt', ps: 'a', on: true }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh' }, { t: 'corrupt', ps: 'a', on: false }, { t: 'reconcile', cut: null }], false, false],
+  [false, [crashedCall, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh', allow: true }, { t: 'resolve', ps: 'a', action: 'set', seen: 'fresh' }, { t: 'reconcile', cut: null }], false, false],
+  [false, [crashedCall, { t: 'corrupt', ps: 'a', on: true }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh', allow: true }, { t: 'corrupt', ps: 'a', on: false }, { t: 'reconcile', cut: null }], false, false],
+  // I32 (다) / I36 (A16-U3b): a landed call over an outside write (an early migration): conflict. 'drop' without allowLanded
+  // is refused (nothing changed); 'store' on the same result goes through; then a 'drop' with allowLanded on a new conflict.
+  [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: false },
+    { t: 'resolve', ps: 'a', action: 'store', seen: 'shown' }, crashedCall, { t: 'external', ps: 'a', delta: 2 }, { t: 'reconcile', cut: null },
+    { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: false }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true }, { t: 'reconcile', cut: null }], false, false],
   [false, [crashedCall, { t: 'corrupt', ps: 'a', on: true }, { t: 'discard', ps: 'a', seen: 'none' }, { ...landedCall, landSec: 0 }], false, false],
   [false, [crashedCall, { t: 'eio', ps: 'a', on: true }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'discard', ps: 'a', seen: 'none' }, { t: 'eio', ps: 'a', on: false }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...landedCall, landSec: 0, sw: { point: 'prove', nth: 1 } }, { t: 'reconcile', cut: null }, { t: 'account' }, { ...landedCall, landSec: 0 }, { t: 'reconcile', cut: null }], true, false],

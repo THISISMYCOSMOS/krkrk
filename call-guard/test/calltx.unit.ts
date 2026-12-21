@@ -5,6 +5,7 @@ import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredErr
 import { decode } from '../src/core/codec.ts';
 import { createGuardCore } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
+import { FakeNet, makeDevice, pendingCall, backupOf, doImport, rowOf, sk, A1 } from './portable.fixture.ts';
 
 const TTL = Date.parse('2026-12-19T13:00:00Z');
 let chainNow = new Date('2026-12-19T12:00:00Z');
@@ -426,7 +427,9 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
     const pe: any = await gg.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', args: [1] }).then(() => null, (e) => e);
     assert.ok(pe instanceof PendingCallError && pe.settled?.outcome === 'conflict', String(pe)); assert.match(pe.message, /decide it with resolve\(\)/);
     assert.equal(pe.settled.storedHash, stateHash(store.get('ps'))); assert.deepEqual([c.subs, c.sets, store.get('ps').total], [0, 0, t0]);
-    await gg.resolve(KEY, 'drop', { id: pe.settled.entry.id, storedHash: pe.settled.storedHash });
+    // I32 (다): the chain shows it landed, so keeping the other write ('drop') needs the person's explicit allowLanded
+    await assert.rejects(gg.resolve(KEY, 'drop', { id: pe.settled.entry.id, storedHash: pe.settled.storedHash }), /allowLanded/); assert.equal(jj.m.size, 1);
+    await gg.resolve(KEY, 'drop', { id: pe.settled.entry.id, storedHash: pe.settled.storedHash }, { allowLanded: true });
     const res = await gg.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', args: [1] });
     assert.equal(res.status, 'SucceedEntirely'); assert.deepEqual([store.get('ps').total, jj.m.size], [t0 + 1n, 0]);
     console.log('ok B1 leftover landed over a changed state: conflict, nothing written; error.settled { entry.id, storedHash } goes to resolve(); then calls go on');
@@ -654,7 +657,7 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   assert.deepEqual([r2.opened, r2.entry.id, r2.entry.phase], [true, 'carried-1', 'submitted']); assert.deepEqual(evs.map((e) => e.kind), ['journal']);
   chain.set('ab0003', { status: 'SucceedEntirely', blockHeight: 81 });
   const rr2 = await go.reconcile(); assert.equal(rr2[0].outcome, 'conflict'); assert.deepEqual(store.get('ps'), cur, 'I2: saved over a state it was not built on');
-  await go.resolve(KEY, 'drop', { id: 'carried-1', storedHash: rr2[0].storedHash! });
+  await go.resolve(KEY, 'drop', { id: 'carried-1', storedHash: rr2[0].storedHash! }, { allowLanded: true });
   // without prevHash / prevPrivateState: the stored state now
   const r3 = await go.open({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', txIds: ['ab0004'], ttl: TTL, nextPrivateState: { total: cur.total + 1n } });
   assert.equal((await jo.get(KEY))!.prevHash, stateHash(cur)); chainNow = new Date(TTL + MARGIN + 1000);
@@ -673,7 +676,7 @@ function worldG() {
     midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); if (w.land) chain.set(f.id, { status: 'SucceedEntirely', blockHeight: 7 }); return f.id; } },
   };
   w.sdk = {
-    createUnprovenCallTx: async (_p: any, o: any) => { const cur = store.get(o.privateStateId) ?? { total: 0n };
+    createUnprovenCallTx: async (_p: any, o: any) => { if (w.buildGate) await w.buildGate; const cur = store.get(o.privateStateId) ?? { total: 0n };
       return { private: { nextPrivateState: w.nextOf ? w.nextOf(cur) : { total: cur.total + 1n }, result: 'r', unprovenTx: { id: `ee${++w.n}`, ttl: GT } }, public: {} }; },
     submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx),
     inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
@@ -846,4 +849,112 @@ const GMARGIN = 120_000;
   const [ub2] = await gg.reconcile();
   assert.equal((await gg.discard(kb, { id: ub2.entry!.id, force: true, reason: 'x', storedHash: ub2.storedHash }))?.action, 'force-discard');
   console.log("ok FABLE-G rec 6: background InvariantError -> 'warning' (invariant) + settled reason 'invariant' + watch onError; foreground -> thrown with err.results, watch onChange then onError; discard({ storedHash }) compared (StaleDecisionError when it changed)");
+}
+// 30. B1 watch wake-ups (ui React lane): an idle watch (nothing open at its last pass) must look again when (a) callTx is
+//     refused with a PendingCallError WITHOUT `settled` because another call holds the private state (busy: another tab
+//     or process; its entry may be left behind with nobody else watching), after offlineMs; and (b) a reconcile() the app
+//     calls itself (portable importBackup: open() then reconcile()) shows an entry still open, by the same rules as after a
+//     pass. Neither wakes it sooner than minMs, and repeated wake-ups give one pass per delay (no busy loop).
+{
+  const w = worldG(); w.store.set('ps', { total: 0n }); w.land = false;
+  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { lists++; return l0(); };
+  const gA = w.guard(); const gB = w.guard(); // two tabs over one journal and one store (one in-process lock per key)
+  const seen: SettleResult[][] = [];
+  const wa = gA.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
+  await until(() => seen.length >= 1, 'the first pass'); assert.deepEqual(seen[0], []);
+  const idle = lists; await sleep(80); assert.equal(lists, idle, 'an idle watch ran with nothing open');
+  // (a) tab B's call holds the key while it builds; tab A's call is refused: busy, nothing settled
+  let openBuild!: () => void; w.buildGate = new Promise<void>((r) => { openBuild = r; });
+  const pb = gB.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).then(() => null, (e) => e);
+  await until(() => w.journal.m.size === 1, "B's reservation");
+  const pe: any = await gA.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).then(() => null, (e) => e);
+  assert.ok(pe instanceof PendingCallError && wasNotSent(pe) && pe.settled === undefined, `busy refusal without settled: ${pe}`);
+  const t0 = performance.now(); await until(() => lists > idle, 'the pass after the busy refusal', 2000);
+  assert.ok(performance.now() - t0 >= 30, `woken sooner than offlineMs (${Math.round(performance.now() - t0)} ms)`);
+  // no busy loop: tab A keeps retrying while B holds the key; one pass per offlineMs at most
+  const h0 = lists; const tH = performance.now(); let tries = 0;
+  while (performance.now() - tH < 200) { await gA.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).catch(() => {}); tries++; await sleep(2); }
+  const passes = lists - h0; const bound = Math.ceil((performance.now() - tH) / 40) + 2;
+  assert.ok(tries >= 20 && passes <= bound, `${passes} passes for ${tries} busy refusals in ${Math.round(performance.now() - tH)} ms (bound ${bound})`);
+  // B goes on: submitted, not on chain within its waitMs -> pending. Tab B has no watch; tab A's watch settles it.
+  w.buildGate = undefined; openBuild();
+  const eb: any = await pb; assert.ok(eb instanceof CallNotStoredError && eb.outcome === 'pending', String(eb));
+  await until(() => seen.some((rs) => rs.some((r) => r.outcome === 'pending')), "tab A's watch sees B's pending entry");
+  w.chain.set(w.sent.at(-1), { status: 'SucceedEntirely', blockHeight: 9 });
+  await until(() => seen.at(-1)?.[0]?.outcome === 'stored', "tab A's watch stores B's landing");
+  assert.deepEqual([w.store.get('ps').total, w.journal.m.size], [1n, 0]);
+  console.log(`ok B1 watch woken by a busy PendingCallError (no settled): first pass after >= offlineMs, ${passes} passes for ${tries} busy refusals in 200 ms (no busy loop); it then stores the other tab's call, which nobody else watched`);
+  // (b) a reconcile() the app calls itself: portable importBackup journals a carried call with open(), then reconcile()
+  const idle2 = lists; await sleep(80); assert.equal(lists, idle2, 'idle again');
+  const before = { total: 1n };
+  const op = await gA.open({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x', txIds: ['cc30'], ttl: w.TTL, nextPrivateState: { total: 2n }, prevPrivateState: before, phase: 'submitted', id: 'carried-30' });
+  assert.equal(op.opened, true);
+  const rs = await gA.reconcile(); assert.deepEqual(rs.map((r) => [r.entry?.id, r.outcome]), [['carried-30', 'pending']]);
+  const after = lists; const t1 = performance.now();
+  await until(() => lists > after, 'the pass after the outside reconcile', 2000);
+  assert.ok(performance.now() - t1 >= 3, 'woken sooner than minMs');
+  // the app keeps calling reconcile() itself: the watch still asks at its own pace (pending: within [minMs, maxMs])
+  const h1 = lists; const tR = performance.now(); let outside = 0;
+  while (performance.now() - tR < 150) { await gA.reconcile(); outside++; await sleep(3); }
+  // a pending entry is asked again at clamp(retryAfterMs) = maxMs (400 ms) here, whoever told the watch: not once per outside call
+  const own = lists - h1 - outside; assert.ok(outside >= 20 && own >= 0 && own <= Math.ceil((performance.now() - tR) / 400) + 1, `${own} own passes beside ${outside} outside reconciles`);
+  w.chain.set('cc30', { status: 'SucceedEntirely', blockHeight: 10 });
+  await until(() => w.journal.m.size === 0, 'the carried call settled by the watch'); assert.deepEqual(w.store.get('ps'), { total: 2n });
+  // an outside reconcile with nothing open (or only settled-and-removed entries) wakes nothing
+  const idle3 = lists; await gA.reconcile(); await sleep(60); assert.equal(lists, idle3 + 1, 'an empty outside reconcile woke the watch');
+  wa.stop();
+  console.log(`ok B1 watch woken by a reconcile() the app called itself (open() + reconcile(), as portable importBackup): it asks again by its own rules (${own} own passes beside ${outside} outside reconciles in 150 ms) and settles the carried call; an empty one wakes nothing`);
+}
+// 30 (c). The same for a PendingCallError without `settled` thrown inside the call (its slot is being written by another
+//     process: create() refused, the entry not readable yet): the watch looks again after offlineMs and finds the entry.
+{
+  const w = worldG(); w.store.set('ps', { total: 0n });
+  let writing = false; const c0 = w.journal.create.bind(w.journal), g0 = w.journal.get.bind(w.journal);
+  w.journal.create = async (e: any) => (writing ? false : c0(e)); w.journal.get = async (k: string) => (writing ? null : g0(k));
+  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { lists++; return l0(); };
+  const gA = w.guard(); const seen: SettleResult[][] = [];
+  const wa = gA.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
+  await until(() => seen.length >= 1, 'the first pass'); const idle = lists; await sleep(60); assert.equal(lists, idle, 'idle');
+  writing = true;
+  const pe: any = await gA.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x' }).then(() => null, (e) => e);
+  assert.ok(pe instanceof PendingCallError && wasNotSent(pe) && pe.settled === undefined && /being written by another process/.test(pe.message), String(pe));
+  // the other process's entry becomes readable: a call of its own, submitted, not on chain yet
+  const prev = w.store.get('ps'); const next = { total: 5n };
+  assert.equal(await c0({ key: keyOf('c1', 'ps'), id: 'other-proc', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'x', phase: 'submitted', owner: { pid: 2 ** 22 + 9, host: hostname(), run: 'gone' }, prevHash: stateHash(prev), nextHash: stateHash(next), nextPrivateState: next, txIds: ['dd30'], ttl: new Date(w.TTL).toISOString(), network: 'g1', createdAt: 'x', updatedAt: new Date().toISOString() } as any), true);
+  writing = false;
+  await until(() => lists > idle, 'the pass after the refusal', 2000);
+  await until(() => seen.some((rs) => rs.some((r) => r.entry?.id === 'other-proc' && r.outcome === 'pending')), "the other process's entry, pending");
+  w.chain.set('dd30', { status: 'SucceedEntirely', blockHeight: 11 });
+  await until(() => w.journal.m.size === 0, 'stored by the watch'); assert.deepEqual(w.store.get('ps'), next);
+  wa.stop();
+  console.log("ok B1 watch woken by a PendingCallError without settled from inside the call (slot being written by another process): it looks again and stores that process's call");
+}
+// 30 (d). The real path of (b): portable importBackup itself (test/portable.fixture.ts: fake vault over the official Level
+//     store, real guard) on a device whose watch is idle. The import journals the carried call with open() and its one
+//     reconcile() shows it pending; the watch then asks by its own rules and stores the call when it lands. Without the
+//     wake-up (X69) the watch stays idle and the carried call waits for the next callTx, 'online' or restart.
+{
+  const net = new FakeNet();
+  const a = await makeDevice('A', net), b = await makeDevice('B', net);
+  const v30 = (n: number) => ({ votes: BigInt(n), tag: 'w30', bytes: new Uint8Array([n & 255, 1]) });
+  await a.vault.forContract(A1).set('s1', v30(1));
+  await doImport(b, (await backupOf(a)).file); // B holds A's point: the next import's base is 'same'
+  let lists = 0; const l0 = b.journal.list.bind(b.journal); b.journal.list = async () => { lists++; return l0(); };
+  const seen: SettleResult[][] = [];
+  const wb = b.guard.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
+  await until(() => seen.length >= 1, 'the first pass'); assert.deepEqual(seen[0], []);
+  const idle = lists; await sleep(80); assert.equal(lists, idle, 'an idle watch ran with nothing open');
+  const p = await pendingCall(a, A1, 's1', v30(5)); // A's call, submitted, not on chain yet
+  const k = sk(b, A1, 's1');
+  const row = rowOf(await doImport(b, (await backupOf(a)).file), k);
+  assert.deepEqual([row.verdict, row.base, row.outcome], ['carried', 'same', 'pending'], JSON.stringify(row));
+  const t0 = performance.now();
+  await until(() => seen.some((rs) => rs.some((r) => r.key === k && r.outcome === 'pending')), "the watch's own pass after importBackup", 2000);
+  const woke = Math.round(performance.now() - t0);
+  net.landed.set(p.tx, 'SucceedEntirely');
+  await until(() => seen.some((rs) => rs.some((r) => r.key === k && r.outcome === 'stored')), 'the watch stores the carried call', 3000);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v30(5));
+  assert.equal((await b.guard.pending()).entries.length, 0);
+  wb.stop();
+  console.log(`ok B1 watch woken by portable importBackup itself (carried call, base same, pending): its own pass ${woke} ms after the import, then it stores the call when it lands (device B ${v30(5).votes})`);
 }

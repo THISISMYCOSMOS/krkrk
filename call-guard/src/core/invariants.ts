@@ -135,6 +135,16 @@ export function checkSeen(e: Pick<JournalEntry, 'id' | 'prevHash' | 'nextHash' |
 }
 
 /**
+ * I32 (다) / I36: resolve('drop') keeps the stored state and removes the entry with its candidate. Over a call the chain
+ * shows landed (SucceedEntirely) only on the person's explicit word (ResolveOptions.allowLanded): the stored state shown may
+ * be the call's starting state in another format (migrated before the entry settled), which does not hold the call.
+ * Checked next to checkSeen, before anything is removed.
+ */
+export function checkLandedDrop(action: string, status: string | undefined, allowLanded: boolean) {
+  invariant(action !== 'drop' || status !== 'SucceedEntirely' || allowLanded === true, 'I32', "drop over a call the chain shows landed (SucceedEntirely) without allowLanded: the stored state shown may not hold it");
+}
+
+/**
  * I38 (FABLE-REVIEW-G must-fix 3): discard(key, { force }) of an entry stuckReason() does not name (the I37 way out for an
  * entry written for another ledger era) only where decide() says undecidable (cross-era) right now: a sent entry of another
  * era than the guard's, an explicit chain answer from its network that does not show it landed, and chain time past its

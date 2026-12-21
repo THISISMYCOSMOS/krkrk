@@ -203,13 +203,20 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.deepEqual([sets - s0, removes - r0, evs.length - e0], [0, 0, 0], `${what}: writes, removes, events`);
     assert.equal((await j8.get(k8))?.id, id, `${what}: journal`); assert.deepEqual(st.get('s'), stored, `${what}: store`);
   };
+  // I32 (다): a refusal that is not about staleness (the person's word is missing): nothing written, removed or sent either
+  const refusedLanded = async (what: string, f: () => Promise<unknown>, id: string, stored: unknown) => {
+    const [s0, r0, e0] = [sets, removes, evs.length];
+    await assert.rejects(f(), (e: any) => !(e instanceof StaleDecisionError) && /chain shows this call landed \(SucceedEntirely\).*nothing is changed \(I32\).*resolve\(key, 'store', seen\), then migrate again.*\{ allowLanded: true \}/.test(e.message), what);
+    assert.deepEqual([sets - s0, removes - r0, evs.length - e0], [0, 0, 0], `${what}: writes, removes, events`);
+    assert.equal((await j8.get(k8))?.id, id, `${what}: journal`); assert.deepEqual(st.get('s'), stored, `${what}: store`);
+  };
   // Sol: tab 1 shows a conflict for e1 (stored 5, the call began from 1 and made 6). Tab 2 drops e1, stores 9 and starts
   // e2 (pending). Tab 1's old dialog presses 'store': before 0.1.1 it wrote 6 over 9 and deleted e2's entry.
   st.set('s', { v: 5n }); await put8('e1', { v: 1n }, { v: 6n }, 'tx-e1'); landed['tx-e1'] = 'SucceedEntirely';
   const d1 = await show(); assert.equal(d1.outcome, 'conflict'); assert.equal(d1.storedHash, stateHash({ v: 5n }));
   assert.equal(evs.find((e) => e.kind === 'settled' && e.entry.id === 'e1')?.storedHash, stateHash({ v: 5n }), "the 'settled' event carries storedHash too");
   const seen1 = { id: d1.entry!.id, storedHash: d1.storedHash! };
-  await g8.resolve(k8, 'drop', seen1); st.set('s', { v: 9n }); await put8('e2', { v: 9n }, { v: 10n }, 'tx-e2');
+  await g8.resolve(k8, 'drop', seen1, { allowLanded: true }); st.set('s', { v: 9n }); await put8('e2', { v: 9n }, { v: 10n }, 'tx-e2');
   await nothing("old dialog 'store' after another call took the slot", () => g8.resolve(k8, 'store', seen1), 'e2', { v: 9n });
   await nothing("old dialog { set }", () => g8.resolve(k8, { set: { v: 66n } }, seen1), 'e2', { v: 9n });
   await nothing("old dialog 'drop'", () => g8.resolve(k8, 'drop', seen1), 'e2', { v: 9n });
@@ -270,18 +277,30 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   assert.equal((await g8.discard(k8))?.action, 'discard'); assert.equal(j8.m.has(k8), false);
   console.log('ok I32 discard: old id refused, readable entry without id refused (also one shown unreadable that is readable now), id shown but unreadable now refused; discard(key) removes an unreadable one, discard(key, { id }) the shown one');
   // FABLE 4-2: the app migrates its stored state to another shape while an entry is open. (가) pending entry, then it lands:
-  // conflict, nothing written. (나) saved but not removed, then migrated: conflict; resolve('drop', seen) clears the journal, store kept.
+  // conflict, nothing written. The migrated state is the call's STARTING state in the new shape: 'drop' would keep it and
+  // lose the landed call (A16-U3b), so it is refused without allowLanded (I32 다); 'store' puts the old-shape candidate
+  // back and the app migrates again: the call is in. (나) saved but not removed, then migrated: the migrated state holds the
+  // call; 'drop' needs allowLanded too (call-guard cannot tell (가) from (나)), and with it clears the journal, store kept.
+  const migrate42 = (x: any) => (x && 'v' in x ? { votes: x.v, schema: 2 } : x);
   {
     st.set('s', { v: 1n }); await put8('m1', { v: 1n }, { v: 2n }, 'tx-m1');
     assert.equal((await show()).outcome, 'pending');
-    st.set('s', { votes: 1n, schema: 2 }); landed['tx-m1'] = 'SucceedEntirely'; const s0 = sets;
+    st.set('s', migrate42(st.get('s'))); landed['tx-m1'] = 'SucceedEntirely'; const s0 = sets;
     const r = await show(); assert.equal(r.outcome, 'conflict'); assert.equal(sets, s0); assert.deepEqual(st.get('s'), { votes: 1n, schema: 2 }); assert.equal((await j8.get(k8))?.id, 'm1');
-    await g8.resolve(k8, 'drop', { id: r.entry!.id, storedHash: r.storedHash! });
+    await refusedLanded("(가) 'drop' over the migrated starting state", () => g8.resolve(k8, 'drop', { id: r.entry!.id, storedHash: r.storedHash! }), 'm1', { votes: 1n, schema: 2 });
+    const rec = await g8.resolve(k8, 'store', { id: r.entry!.id, storedHash: r.storedHash! }); assert.deepEqual([rec.action, rec.journal, rec.droppedLanded], ['store', 'removed', undefined]);
+    assert.deepEqual(st.get('s'), { v: 2n }); st.set('s', migrate42(st.get('s'))); assert.deepEqual(st.get('s'), { votes: 2n, schema: 2 }, 'the landed call is in the migrated state');
+    const s1 = sets;
     st.set('s', { v: 2n }); await put8('m2', { v: 1n }, { v: 2n }, 'tx-m2'); landed['tx-m2'] = 'SucceedEntirely'; // saved, the remove was cut
-    st.set('s', { votes: 2n, schema: 2 });
-    const r2 = await show(); assert.equal(r2.outcome, 'conflict'); assert.equal(sets, s0); assert.equal(r2.storedHash, stateHash({ votes: 2n, schema: 2 }));
-    await g8.resolve(k8, 'drop', { id: r2.entry!.id, storedHash: r2.storedHash! }); assert.equal((await j8.list()).entries.length, 0); assert.deepEqual(st.get('s'), { votes: 2n, schema: 2 }); assert.equal(sets, s0);
-    console.log('ok 4-2 migration while an entry is open: pending then landed -> conflict, 0 writes; saved-not-removed then migrated -> conflict, resolve(drop, seen) -> journal 0, store as migrated');
+    st.set('s', migrate42(st.get('s')));
+    const r2 = await show(); assert.equal(r2.outcome, 'conflict'); assert.equal(sets, s1); assert.equal(r2.storedHash, stateHash({ votes: 2n, schema: 2 }));
+    await refusedLanded("(나) 'drop' without allowLanded", () => g8.resolve(k8, 'drop', { id: r2.entry!.id, storedHash: r2.storedHash! }), 'm2', { votes: 2n, schema: 2 });
+    const e0 = evs.length;
+    const rec2 = await g8.resolve(k8, 'drop', { id: r2.entry!.id, storedHash: r2.storedHash! }, { allowLanded: true });
+    assert.deepEqual([rec2.action, rec2.journal, rec2.droppedLanded], ['drop', 'removed', true]);
+    const ev: any = evs.slice(e0).find((x) => x.kind === 'resolved'); assert.equal(ev?.droppedLanded, true); assert.match(ev?.detail ?? '', /dropped on allowLanded: the chain shows this call landed \(SucceedEntirely\)/);
+    assert.equal((await j8.list()).entries.length, 0); assert.deepEqual(st.get('s'), { votes: 2n, schema: 2 }); assert.equal(sets, s1);
+    console.log("ok 4-2 migration while an entry is open: pending then landed -> conflict, 0 writes; 'drop' refused (I32 다, nothing changed), 'store' + migrate again -> the call is in; saved-not-removed then migrated -> conflict, 'drop' refused without allowLanded, with it -> journal 0, store as migrated, record and event say droppedLanded");
   }
   // FABLE-81654d1 stale drop (repro, turned around): the call began from 3 and made 4; the stored state was 99, so a
   // conflict was shown. While the dialog is open the stored state goes back to 3 (a backup restored, the app's repair).
@@ -317,7 +336,9 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   // settled (the wrong order). (a) No format number in the state and the migration leaves the same bytes (3 in the old
   // unit and in the new one): the old candidate is stored, in the old unit (the remaining gap the premise closes).
   // (b) A format number in the state: a migration always changes the hash, so the old candidate is a conflict: 0 writes,
-  // 0 removes; resolve(drop, seen) clears the journal and keeps the migrated state.
+  // 0 removes. The migrated state is the call's starting state (3): resolve('drop', seen), the earlier advice, kept it and
+  // lost the landed call (A16-U3b, 4000 instead of 5000), and is refused now (I32 다). resolve('store', seen) puts the
+  // old-format candidate (4) back, the journal is empty, and the start function migrates again: { fmt: 2, total: 4 }.
   {
     st.set('s', { total: 3n }); await put8('mig-a', { total: 3n }, { total: 4n }, 'tx-mig-a'); landed['tx-mig-a'] = 'SucceedEntirely';
     st.set('s', { total: 3n }); // migrated, same bytes
@@ -325,8 +346,34 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     st.set('s', { fmt: 1, total: 3n }); await put8('mig-b', { fmt: 1, total: 3n }, { fmt: 1, total: 4n }, 'tx-mig-b'); landed['tx-mig-b'] = 'SucceedEntirely';
     st.set('s', { fmt: 2, total: 3n }); // migrated: the format number changes the hash
     const [s1, r1] = [sets, removes]; const rb = await show(); assert.equal(rb.outcome, 'conflict'); assert.deepEqual([sets - s1, removes - r1], [0, 0]); assert.equal(rb.storedHash, stateHash({ fmt: 2, total: 3n }));
-    await g8.resolve(k8, 'drop', { id: rb.entry!.id, storedHash: rb.storedHash! }); assert.equal(await j8.get(k8), null); assert.deepEqual(st.get('s'), { fmt: 2, total: 3n }); assert.equal(sets, s1);
-    console.log('ok I36 migrated before the old entry settled: without a format number and same bytes -> the old-unit candidate is stored (the gap); with a format number -> conflict, 0 writes, 0 removes; resolve(drop, seen) -> journal 0, migrated state kept');
+    const seenB = { id: rb.entry!.id, storedHash: rb.storedHash! };
+    await refusedLanded("I36 'drop' over the migrated starting state", () => g8.resolve(k8, 'drop', seenB), 'mig-b', { fmt: 2, total: 3n });
+    const recB = await g8.resolve(k8, 'store', seenB); assert.deepEqual([recB.action, recB.journal], ['store', 'removed']);
+    assert.equal(await j8.get(k8), null); assert.deepEqual(st.get('s'), { fmt: 1, total: 4n }); assert.equal(sets, s1 + 1);
+    const startMigrate = (x: any) => (x?.fmt === 1 ? { fmt: 2, total: x.total } : x); // the start function: journal empty now, so it migrates
+    st.set('s', startMigrate(st.get('s'))); assert.deepEqual(st.get('s'), { fmt: 2, total: 4n }, 'the landed old call is in the migrated state');
+    console.log("ok I36 migrated before the old entry settled: without a format number and same bytes -> the old-unit candidate is stored (the gap); with a format number -> conflict, 0 writes, 0 removes; resolve('drop', seen) refused (it would keep 3 and lose the landed call, A16-U3b), nothing changed; resolve('store', seen) -> 4 in the old format, journal 0; migrated again -> { fmt: 2, total: 4 }");
+  }
+  // I32 (다) the opt-in itself: only for 'drop' and only a boolean (refused before the lock: nothing read); not needed over
+  // FailFallible (undecidable: the call's effect may not be on chain), and then the record does not say droppedLanded.
+  {
+    st.set('s', { total: 7n }); await put8('opt', { total: 1n }, { total: 2n }, 'tx-opt'); landed['tx-opt'] = 'SucceedEntirely';
+    const ro = await show(); assert.equal(ro.outcome, 'conflict'); const so = { id: ro.entry!.id, storedHash: ro.storedHash! };
+    const [s0, r0, e0] = [sets, removes, evs.length];
+    await assert.rejects(g8.resolve(k8, 'store', so, { allowLanded: true }), /allowLanded: true \}\) is only for 'drop'/);
+    await assert.rejects(g8.resolve(k8, { set: { total: 9n } }, so, { allowLanded: true }), /is only for 'drop'/);
+    await assert.rejects(g8.resolve(k8, 'drop', so, { allowLanded: 'yes' } as any), /allowLanded \}\) must be true or false/);
+    await assert.rejects(g8.resolve(k8, 'drop', so, null as any), /takes opts = \{ allowLanded: true \} or nothing/);
+    await refusedLanded("'drop' with allowLanded: false", () => g8.resolve(k8, 'drop', so, { allowLanded: false }), 'opt', { total: 7n });
+    assert.deepEqual([sets - s0, removes - r0, evs.length - e0], [0, 0, 0]); assert.equal((await j8.get(k8))?.id, 'opt');
+    assert.equal((await g8.resolve(k8, 'drop', so, { allowLanded: true })).droppedLanded, true); assert.equal(await j8.get(k8), null);
+    st.set('s', { total: 7n }); await put8('opt-ff', { total: 1n }, { total: 2n }, 'tx-opt-ff'); landed['tx-opt-ff'] = 'FailFallible';
+    const rf = await show(); assert.equal(rf.outcome, 'undecidable');
+    const recF = await g8.resolve(k8, 'drop', { id: rf.entry!.id, storedHash: rf.storedHash! }); assert.deepEqual([recF.action, recF.journal, recF.droppedLanded], ['drop', 'removed', undefined]);
+    st.set('s', { total: 7n }); await put8('opt-ff2', { total: 1n }, { total: 2n }, 'tx-opt-ff2'); landed['tx-opt-ff2'] = 'FailFallible';
+    const rf2 = await show(); assert.equal((await g8.resolve(k8, 'drop', { id: rf2.entry!.id, storedHash: rf2.storedHash! }, { allowLanded: true })).droppedLanded, undefined);
+    assert.deepEqual(st.get('s'), { total: 7n }); assert.equal(await j8.get(k8), null);
+    console.log("ok I32 (다) allowLanded: refused for 'store' / { set }, a non-boolean, a null opts (before anything is read); allowLanded: false is as none; with true the landed conflict goes (droppedLanded); FailFallible 'drop' needs no opt-in (record without droppedLanded)");
   }
 }
 // I32 on callTx: a conflict while the call waits carries storedHash on the CallNotStoredError, and resolve() takes it.
