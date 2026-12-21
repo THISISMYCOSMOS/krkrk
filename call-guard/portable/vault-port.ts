@@ -35,8 +35,12 @@ export interface VaultPort {
   readonly vaultId: string;
   readonly scope: string;
   list(): Promise<{ entries: Array<{ key: string; contractAddress: string; privateStateId: string }>; unreadable: string[] }>;
-  /** After 1.2.2 / 1.2.5 under the key lock: null only when neither meta nor state exists. */
-  meta(slot: Slot): Promise<PortMeta | null>;
+  /**
+   * After 1.2.2 / 1.2.5 under the key lock: null only when neither meta nor state exists. `key`, when the vault gives
+   * it, is the journal key of the slot the vault read: import refuses a state row whose key differs (N3, a port that
+   * reads another contract's slot).
+   */
+  meta(slot: Slot): Promise<(PortMeta & { key?: string }) | null>;
   read(slot: Slot): Promise<unknown>;
   /** Throws PortRaceError (nothing written) when (generation, H(S)) is not `expect` under the key lock. */
   importRecord(slot: Slot, state: unknown, point: PortMeta, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
@@ -61,10 +65,12 @@ export interface Vault13 {
   importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
 }
 
-const pick = (m: PortMeta | null): PortMeta | null => m === null ? null : ({
+const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
   ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map((p) => ({ lineage: p.lineage, generation: p.generation })),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}),
+  // N3: the key of the slot the vault read (state slots: keyOf(address, id, scope)); the signing slot's key is the vault's own
+  ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),
 });
 /** KeyMeta (1.2) from a carried point: v 2, the point as is, updatedAt (display only, 0.8). */
 const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), updatedAt: new Date().toISOString() });
@@ -78,9 +84,9 @@ export function fromVault(v: Vault13): VaultPort {
     get scope() { return v.scope; },
     list: () => v.list(),
     async meta(slot) {
-      if (slot.kind === 'state') return pick(await v.meta(slot.contractAddress, slot.privateStateId));
+      if (slot.kind === 'state') return pick(await v.meta(slot.contractAddress, slot.privateStateId), true);
       if (!v.signingKeyMeta) throw noSigning('signing-key points');
-      return pick(await v.signingKeyMeta(slot.contractAddress));
+      return pick(await v.signingKeyMeta(slot.contractAddress), false);
     },
     async read(slot) {
       if (slot.kind === 'state') return v.forContract(slot.contractAddress).get(slot.privateStateId);

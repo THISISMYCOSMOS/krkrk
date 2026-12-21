@@ -3,12 +3,16 @@
 //   order per key: 1 unreadable, 2 foreign (whole file) -> 3 busy -> relation R (3.5) -> 10 carried if R is same /
 //   fresh / newer and an entry is carried, else R itself. A carried entry on R = same whose point is behind the
 //   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10.
+// N3 (FINDINGS H8): a row is foreign for its key when its contract is not one the app imports into (ctx.contracts) or
+// when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
+// keys it decides to write: every device value is read again before the first write, keys the device holds are written
+// before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { keyOf, eraOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
-import { H, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openFile, verifyContents, type Contents } from './inner.ts';
 import { anchorOf, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
-import { ImportOfflineError, StaleImportChoiceError } from './errors.ts';
+import { ImportOfflineError, StaleImportChoiceError, PortRaceError } from './errors.ts';
 import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown' | 'carried';
@@ -28,6 +32,11 @@ export interface ImportContext {
   guard: GuardLike;
   /** The network the app runs on: a file of another networkId is foreign. */
   networkId: string;
+  /**
+   * N3: the contract addresses this import may write (the app's target slots). A backup row of any other contract is
+   * foreign for that key and nothing is written there. Absent: every row goes to its own contract's slot.
+   */
+  contracts?: readonly string[];
   indexerUri?: string;
   anchor?: AnchorReader;
   /** The ledger era the guard's SDK reads (Sdk.era; default LEDGER_ERA). A carried call of another era is busy (I37). */
@@ -56,7 +65,11 @@ export interface ImportRow {
   seen?: Expect | null;
   /** True only when exactly this key changed (state + meta, or its journal entry), else nothing changed (3.3.4). */
   changed: boolean;
-  /** importBackup: 'written' | 'refused' | 'kept-device' | 'race' | 'error', or the guard outcome of a carried call. */
+  /**
+   * importBackup: 'written' | 'refused' | 'kept-device' | 'race' | 'error', or the guard outcome of a carried call; N3
+   * (all or nothing): 'not-written' (another key failed first), 'undone' (written, then put back because another key
+   * failed), 'undo-failed' (written and could not be put back).
+   */
   outcome?: string;
   needs?: 'allowDelete' | 'allowRollback' | 'take';
   carriedEntry?: 'written' | 'resumed' | 'not-written';
@@ -64,9 +77,17 @@ export interface ImportRow {
   verify?: { device?: unknown; backup?: unknown };
   detail: string;
 }
-export interface ImportReport { backupId?: string; kind?: 'backup' | 'archive'; createdAt?: string; anchor?: Anchor; network?: NetworkIdentity; rows: ImportRow[] }
+export interface ImportReport {
+  backupId?: string; kind?: 'backup' | 'archive'; createdAt?: string; anchor?: Anchor; network?: NetworkIdentity; rows: ImportRow[];
+  /**
+   * importBackup only (N3): 'all' = every key the import decided to write was written (none to write counts);
+   * 'none' = nothing of the backup stayed (a whole-file verdict, or a failure and every written key put back);
+   * 'partial' = a failure left keys written (an undo failed, or a carried call was journaled before the failure).
+   */
+  applied?: 'all' | 'none' | 'partial';
+}
 
-interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: PortMeta | null; state: unknown; entry?: JournalEntry }
+interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
 const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0, 40);
@@ -95,6 +116,13 @@ function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, head: Omit
 
 async function judge(text: unknown, ctx: ImportContext): Promise<{ report: ImportReport; plans: Plan[] }> {
   if (!ctx || typeof ctx.password !== 'string' || !ctx.vault || !ctx.guard || typeof ctx.networkId !== 'string') throw new Error('call-guard portable: import needs { password, vault, guard, networkId, indexerUri | anchor }');
+  // N3 (가): the target contracts, as contract addresses (lower case, no 0x); anything else is the app's mistake
+  let allowed: Set<string> | null = null;
+  if (ctx.contracts !== undefined) {
+    const list = Array.isArray(ctx.contracts) ? ctx.contracts.map((a) => typeof a === 'string' ? a.toLowerCase().replace(/^0x/, '') : '') : null;
+    if (!list || list.some((a) => !ADDRESS.test(a))) throw new Error('call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
+    allowed = new Set(list);
+  }
   let p: BackupPayload, c: Contents;
   try { p = await openFile(text, ctx.password); c = await verifyContents(p, ctx.password); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message); throw err; }
@@ -136,6 +164,11 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   };
   const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target']) => {
     const d = await vault.meta(slot); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
+    // N3 (가), 3.3 row 2 per key: the slot is the backup's own contract slot, and one the app imports into
+    const other = allowed && !allowed.has(slot.contractAddress) ? 'a backup of another contract than the ones this app imports into (ctx.contracts): not imported'
+      : slot.kind === 'state' && d && typeof d.key === 'string' && d.key !== slot.key ? 'the vault answered for another slot than the backup\'s contract and id (a port bound to one contract?): not imported'
+      : null;
+    if (other) { plans.push({ row: { key: slot.key, target, verdict: 'foreign', device: null, backup: view(b), seen: null, changed: false, detail: other }, slot, b, d: null, state }); return; }
     const r0 = relation(d, b);
     // 3.3 row 10 needs the backup's point not behind the device: equal hashes after A -> B -> A would replay a settled
     // call and roll the device back without allowRollback (E2E f1). Such a carried point is older (row 7).
@@ -189,7 +222,7 @@ const answers = (ch: ImportChoice, row: ImportRow) =>
 export async function importBackup(text: unknown, ctx: ImportContext, choices: Record<string, ImportChoice> = {}): Promise<ImportReport> {
   const { report, plans } = await judge(text, ctx);
   const emit = (r: ImportRow) => { try { ctx.onImport?.({ backupId: report.backupId, key: r.key, verdict: r.verdict, changed: r.changed, detail: r.detail }); } catch { /* the app's handler */ } };
-  if (!plans.length && report.rows.length && report.rows[0].key === undefined) { report.rows.forEach(emit); return report; }
+  if (!plans.length && report.rows.length && report.rows[0].key === undefined) { report.applied = 'none'; report.rows.forEach(emit); return report; }
 
   // 0.10: every choice is checked against the device value and verdict judged just now, before anything is written
   const byKey = new Map(plans.map((x) => [x.row.key!, x]));
@@ -203,12 +236,63 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     if (!x.d || x.d.generation !== ch.seen.generation || x.d.stateHash !== ch.seen.stateHash) throw new StaleImportChoiceError(key, 'the device value changed');
   }
 
+  // What each row does, decided before anything is written (refusals take their outcome here).
+  type Todo = { x: Plan; act: 'copy' | 'rollback' | 'carry'; expect: Expect | null; writeState: boolean };
+  const todo: Todo[] = [];
+  for (const x of plans) {
+    const ch = choices?.[x.row.key!];
+    switch (x.row.verdict) {
+      case 'fresh': todo.push({ x, act: 'copy', expect: null, writeState: true }); break;
+      case 'newer':
+        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; break; }
+        todo.push({ x, act: 'copy', expect: expectOf(x.d), writeState: true }); break;
+      case 'carried':
+        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; x.row.carriedEntry = 'not-written'; break; }
+        todo.push({ x, act: 'carry', expect: expectOf(x.d), writeState: x.row.base !== 'same' }); break;
+      case 'older':
+        if (!ch) { x.row.outcome = 'refused'; break; }
+        todo.push({ x, act: 'rollback', expect: ch.seen, writeState: true }); break;
+      case 'diverged': case 'unknown':
+        if (!ch) { x.row.outcome = 'refused'; break; }
+        if ('take' in ch && ch.take === 'device') { x.row.outcome = 'kept-device'; break; }
+        todo.push({ x, act: x.entry ? 'carry' : 'copy', expect: ch.seen, writeState: true }); break;
+      default: break; // foreign, busy, same: nothing
+    }
+  }
+  const NOT_WRITTEN = '; not written: another key of this import could not be written (all or nothing)';
+  const skip = (t: Todo) => { t.x.row.outcome = 'not-written'; t.x.row.detail += NOT_WRITTEN; if (t.act === 'carry') t.x.row.carriedEntry = 'not-written'; };
+
+  // N3 (나) before the first write: every device value read again (meta, and the state itself for the put-back)
+  const prev = new Map<Plan, unknown>();
+  let failed: Plan | null = null;
+  for (const t of todo) {
+    const x = t.x;
+    try {
+      const m = await ctx.vault.meta(x.slot);
+      let same = m === null ? x.d === null : x.d !== null && m.generation === x.d.generation && m.lineage === x.d.lineage && m.stateHash === x.d.stateHash;
+      if (same && x.d && !x.d.tombstone && x.d.stateHash !== 'absent') {
+        const st = await ctx.vault.read(x.slot);
+        same = H(st) === x.d.stateHash;
+        prev.set(x, st);
+      } else prev.set(x, null);
+      if (!same) { x.row.outcome = 'race'; x.row.detail += '; the device changed after the verdict: nothing written, inspect again'; failed = x; break; }
+    } catch (err) { x.row.outcome = 'error'; x.row.detail += `; the device value could not be read again (${nameOf(err)}): nothing written`; failed = x; break; }
+  }
+  if (failed) {
+    for (const t of todo) if (t.x !== failed) skip(t);
+    report.applied = 'none';
+    report.rows.forEach(emit);
+    return report;
+  }
+
   const carried: Plan[] = [];
+  const done: Plan[] = [];
   const write = async (x: Plan, expect: Expect | null, mode: 'copy' | 'rollback') => {
     try { await ctx.vault.importRecord(x.slot, x.state, x.b, expect, mode); x.row.changed = true; x.row.outcome ??= 'written'; return true; }
     catch (err) {
       x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error';
       x.row.detail += x.row.outcome === 'race' ? '; the device changed meanwhile: nothing written, inspect again' : `; the write failed (${nameOf(err)}): nothing written for this key`;
+      failed ??= x;
       return false;
     }
   };
@@ -219,35 +303,42 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     const e = x.entry!;
     let rec: { opened: boolean };
     try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e) }); }
-    catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; return; }
+    catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; failed ??= x; return; }
     x.row.carriedEntry = rec.opened ? 'written' : 'resumed';
     if (rec.opened) x.row.changed = true;
     carried.push(x);
     if (writeState) await write(x, expect, 'copy');
   };
-  for (const x of plans) {
-    const ch = choices?.[x.row.key!];
-    switch (x.row.verdict) {
-      case 'fresh': await write(x, null, 'copy'); break;
-      case 'newer':
-        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; break; }
-        await write(x, expectOf(x.d), 'copy'); break;
-      case 'carried':
-        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; x.row.carriedEntry = 'not-written'; break; }
-        await carry(x, expectOf(x.d), x.row.base !== 'same'); break;
-      case 'older':
-        if (!ch) { x.row.outcome = 'refused'; break; }
-        await write(x, ch.seen, 'rollback');
-        if (x.row.changed) x.row.detail += '; rolled back on an operator\'s choice: the chain may be ahead of this state';
-        break;
-      case 'diverged': case 'unknown':
-        if (!ch) { x.row.outcome = 'refused'; break; }
-        if ('take' in ch && ch.take === 'device') { x.row.outcome = 'kept-device'; break; }
-        if (x.entry) await carry(x, ch.seen, true); else await write(x, ch.seen, 'copy');
-        break;
-      default: break; // busy, same: nothing
+  // N3 (나): keys the device holds first (they go back exactly), fresh keys next, carried calls last (a journaled call
+  // cannot be taken back through the guard's public surface); the first failure stops the rest
+  const rank = (t: Todo) => t.act === 'carry' ? 2 : t.x.d === null ? 1 : 0;
+  for (const t of [...todo].sort((p, q) => rank(p) - rank(q))) {
+    if (failed) { skip(t); continue; }
+    const x = t.x;
+    if (t.act === 'carry') { await carry(x, t.expect, t.writeState); continue; }
+    if (await write(x, t.expect, t.act)) {
+      done.push(x);
+      if (t.act === 'rollback') x.row.detail += '; rolled back on an operator\'s choice: the chain may be ahead of this state';
     }
   }
+  // N3 (나): put back what this import wrote, newest first, each only while it still holds the backup's value
+  let stays = false;
+  if (failed) {
+    for (const x of done.reverse()) {
+      try {
+        const now = await ctx.vault.meta(x.slot);
+        if (!now || now.stateHash !== x.b.stateHash) throw new PortRaceError('the key changed after this import wrote it');
+        // a fresh key goes back to no state: a tombstone point on a lineage of this vault, after the backup's point
+        const back: PortMeta = x.d ? { root: x.d.root, lineage: x.d.lineage, generation: x.d.generation, ancestry: x.d.ancestry, stateHash: x.d.stateHash, ...(x.d.tombstone ? { tombstone: true as const } : {}) }
+          : { root: x.b.root, lineage: `${ctx.vault.vaultId}.${globalThis.crypto.randomUUID()}`, generation: x.b.generation + 1, ancestry: [{ lineage: x.b.lineage, generation: x.b.generation }, ...x.b.ancestry].slice(0, 16), stateHash: 'absent', tombstone: true };
+        await ctx.vault.importRecord(x.slot, x.d ? prev.get(x) ?? null : null, back, { generation: now.generation, stateHash: now.stateHash }, 'copy');
+        x.row.outcome = 'undone';
+        x.row.changed = !x.d;
+        x.row.detail += x.d ? '; put back to the device value (all or nothing: another key failed)' : '; put back to no state (all or nothing: another key failed): a tombstone point stays, so this backup shows this key as older next time';
+      } catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be put back (${nameOf(err)}): the backup value stays for this key`; stays = true; }
+    }
+  }
+  if (carried.length && failed) stays = true; // a journaled call stays and is settled from the chain (3.7)
   if (carried.length) {
     const rs = await ctx.guard.reconcile();
     for (const x of carried) {
@@ -255,6 +346,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       if (r) x.row.outcome = r.outcome; else x.row.outcome ??= 'not-settled';
     }
   }
+  report.applied = !failed ? 'all' : stays ? 'partial' : 'none';
   report.rows.forEach(emit);
   return report;
 }

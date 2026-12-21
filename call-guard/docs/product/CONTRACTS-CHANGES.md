@@ -1,6 +1,7 @@
 # CONTRACTS 바뀐 것
 
 - **3.2.1 → 3.3 메모**(N1, 사용자 승인 기획 추가안, 출처 FINDINGS 2026-12-22 H1–H4): 바로 아래 절.
+- **3.2.1 → 3.2.2 메모**(N3, FINDINGS H8): 바로 아래 절.
 - **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 바로 아래 절.
 - **3판 → 3.1 메모**(다섯째 물결 구현 뒤, D6): 바로 아래 절.
 - **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
@@ -15,6 +16,18 @@
 | 1.3 `interface Vault` | `open(addr, id, { check? })`·`create(addr, id, initial)` 추가, `update`에 네째 인자 `{ mustExist? }` | `vault/vault.ts`, `vault/errors.ts`(`VaultStateMissingError`·`VaultStateExistsError`·`VaultStateMismatchError`) |
 | 1.3.7 새 | 열기는 없으면 오류(만들지 않음), 만들기는 있으면 오류(덮어쓰지 않음), 체인 비교는 앱이 `check`를 줄 때만, `update` 기본은 0.1 그대로(호환), 공식 멤버 그대로 | lab 장면 28 재현(`test/logs/n1-repro.txt`: 공식 예제식 join은 vault 위에서도 80/80칸 오류 없이 새 비밀) → 고친 뒤(`test/logs/n1-fix.txt`), `test/logs/vault-open.txt` |
 | 편입 규칙 | ① `findDeployedContract`·`initialPrivateState`·PrivateStateProvider ② 6.0.0이 오류 없이 저장(5253행) ③ lab 재현(장면 28) ④ 실행 중 `open`이 멈춤 | 사용자 승인 편입 규칙 넷 |
+
+## 3.2.1 → 3.2.2 메모 (N3, FINDINGS H8)
+
+출처: `call-guard-hidden-errors-2026-12-22/FINDINGS.md` H8(example-bboard 가져오기가 백업의 계약 주소를 무시하고 지금 칸에 쓰고, 충돌하면 중간에 멈춰 일부만 씀) → N3(고쳐서 채택). 남의 백업 형식(`Uint8Array`가 객체로 바뀐 것)을 고쳐 들이는 일은 범위 밖이에요.
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 3.1 `ctx` | `contracts?`(앱이 가져올 계약 주소, 대상 칸) 더함. 주소 꼴이 아니면 판정 전에 던짐 | `portable/import.ts` `judge` |
+| 3.3 2줄 | `foreign`에 "그 키만" 조건 둘: `ctx.contracts` 밖의 계약, vault 메타의 `key` ≠ `keyOf(백업 주소, id, scope)` | `judgeOne`, `portable/vault-port.ts` `pick`(상태 메타의 `key`를 넘김) |
+| 3.3.5 새 | 대상 칸 규칙과 한계(빈 칸은 port 검사가 볼 것이 없음) | `test/portable.verdicts.ts` N3 (가) 두 시험 |
+| 3.3.6 새 | 전부 아니면 전무: 쓰기 전 다시 읽기, 순서(기기 키 → 새 키 → 실린 호출), 첫 실패에서 멈추고 쓴 키 되돌리기, `outcome` 셋(`not-written`·`undone`·`undo-failed`), 보고서 `applied` | `importBackup`, `test/portable.verdicts.ts` N3 (나) 세 시험, `test/portable.realvault.ts` N3 |
+| 시험 3.7 두 개 | "`guard.open` 뒤에 끊김" 준비를 s1만 담은 백업으로 바꿈. 실린 호출이 이제 마지막이라, 모든 키를 막는 `importRecord`는 s2에서 먼저 멈춰 일지가 안 생겨요. 판정과 단정은 그대로예요 | `test/portable.verdicts.ts` 3 busy 두 시험 |
 
 ## 3.2 → 3.2.1 메모 (DOCFIX)
 

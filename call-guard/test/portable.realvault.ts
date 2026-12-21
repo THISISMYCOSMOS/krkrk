@@ -126,6 +126,39 @@ test('real vault: a write between the verdict and importRecord -> VaultRaceError
   assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(9));
 });
 
+test('real vault (N3, FINDINGS H8): a second write that fails puts the first key back exactly (meta and state); a fresh key goes back to no state; ctx.contracts and the meta key hold', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A'), b = await device(net, 'B');
+  for (const [id, n] of [['s1', 1], ['s2', 2], ['s3', 3]] as const) await a.vault.forContract(A1).set(id, v(n));
+  await importBackup((await backup(a)).file, ctx(b));
+  for (const [id, n] of [['s1', 11], ['s2', 12], ['s3', 13]] as const) await a.vault.forContract(A1).set(id, v(n));
+  const f2 = (await backup(a)).file;
+  const read = async (d: Dev) => Promise.all(['s1', 's2', 's3'].map(async (id) => { const m = await d.vault.meta(A1, id); return [m.root, m.lineage, m.generation, m.stateHash, m.ancestry, H(await d.vault.forContract(A1).get(id))]; }));
+  const before = await read(b);
+  let n = 0;
+  const failing = { ...b.port, importRecord: async (...x: Parameters<typeof b.port.importRecord>) => { if (++n === 2) throw new Error('disk full'); return b.port.importRecord(...x); } };
+  const rep = await importBackup(f2, ctx(b, { vault: failing }));
+  assert.deepEqual(['s1', 's2', 's3'].map((id) => rowOf(rep, k(id)).outcome), ['undone', 'error', 'not-written']);
+  assert.equal(rep.applied, 'none');
+  assert.deepEqual(await read(b), before, 'every point and state as before');
+  assert.equal((await importBackup(f2, ctx(b))).applied, 'all');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(11));
+  // fresh keys on another device: the written one goes back to no state (a tombstone of this vault's lineage)
+  const c = await device(net, 'C');
+  let m = 0;
+  const failing2 = { ...c.port, importRecord: async (...x: Parameters<typeof c.port.importRecord>) => { if (++m === 2) throw new Error('disk full'); return c.port.importRecord(...x); } };
+  const rep2 = await importBackup(f2, ctx(c, { vault: failing2 }));
+  assert.equal(rowOf(rep2, k('s1')).outcome, 'undone'); assert.equal(rep2.applied, 'none');
+  assert.equal(await c.vault.forContract(A1).get('s1'), null);
+  const t = await c.vault.meta(A1, 's1');
+  assert.ok(t.tombstone && t.lineage.startsWith(`${c.vault.vaultId}.`), 'a tombstone point on a lineage of this vault');
+  assert.equal(rowOf(await inspectBackup(f2, ctx(c)), k('s1')).verdict, 'older', 'as the detail says: the backup is behind the tombstone');
+  // the real vault's meta names its slot: a row of another contract and the bound-port check
+  assert.equal(await c.vault.meta(A1, 's2'), null, 's2 was never written on C');
+  assert.equal(rowOf(await inspectBackup(f2, ctx(b, { contracts: [A2] })), k('s1')).verdict, 'foreign');
+  assert.equal((await b.port.meta({ kind: 'state', key: k('s1'), contractAddress: A1, privateStateId: 's1' }))?.key, k('s1'));
+});
+
 test('real vault: vault.archive() is a backup file portable reads (one format); foreign network refused, archive kept', async () => {
   const net = new FakeNet();
   const a = await device(net, 'A'), b = await device(net, 'B');
