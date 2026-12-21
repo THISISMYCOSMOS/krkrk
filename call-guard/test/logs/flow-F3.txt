@@ -38,8 +38,11 @@ ok  checking.unknown               wait   InsufficientFunds NOT marked not sent
 ok  checking.unknown               wait   Rejected NOT marked not sent
 ok  checking.after-fail            wait   TxFailedError of a deploy (ui: any TX_FAILED but call+FailFallible)
 ok  checking.unknown               wait   thrown primitive
-ok  not-sent.no-entry              retry  resume() with no journal entry
-ok  done.no-entry                  done   resume() with no journal entry
-ok  needs-decision.not-comparable  human  resume() with no journal entry
+ok  not-sent.no-entry              retry  resume(), no entry, sent 'no' (flow saw not-sent), state same
+ok  not-sent.no-entry              retry  resume(), no entry, sent 'no', state moved (another tab's call)
+ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
+ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state moved (f5: maybe not this call)
+ok  needs-decision.no-entry        human  resume(), no entry, intent of an older flow (no sent field)
+ok  needs-decision.not-comparable  human  call() on a stored state outside I26
 
-F3: 28 rows in flow/table.ts = flow/README.md; 42 inputs, every row walked (28/28); 9 outcomes covered; retry only on not-sent/dropped (I35)
+F3: 28 rows in flow/table.ts = flow/README.md; 45 inputs, every row walked (28/28); 9 outcomes covered; retry only on not-sent/dropped (I35)
