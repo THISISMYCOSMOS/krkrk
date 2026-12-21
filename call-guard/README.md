@@ -5,11 +5,11 @@
 Midnight DApp의 계약 호출 한 번이 **증명 → 제출 → 블록 → 비공개 상태 저장**까지 끝까지 가도록 지키는 midnight-js 6 래퍼예요.
 Proof Kit이 "계약을 제대로 짰나"를 본다면, call-guard는 "그 호출이 체인과 기기에 똑같이 남았나"를 봐요.
 
-설계: [DESIGN.md](DESIGN.md) · 불변 조건: [docs/INVARIANTS.md](docs/INVARIANTS.md) · 쓰지 말아야 할 때: [docs/WHEN-NOT.md](docs/WHEN-NOT.md)
+설계: [DESIGN.md](DESIGN.md) · 불변 조건: [docs/INVARIANTS.md](docs/INVARIANTS.md) · 쓰지 말아야 할 때: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) · 무엇을 주장하고 무엇을 주장하지 않나: ["남는 것과 그 한계"](#남는-것과-그-한계), ["주장하지 않는 것"](#주장하지-않는-것)
 
 ## 왜
 
-midnight-js `submitTx`는 거래가 블록에 들어간 걸 확인한 **뒤에야** 새 비공개 상태를 저장해요. 그 사이에 탭이 닫히거나 프로세스가 죽거나 연결이 끊기면, 거래는 체인에 들어갔는데 기기엔 옛 상태가 남아요. 그 뒤 같은 상태로 하는 호출은 계속 실패해요. 투표 DApp이라면 표가 사라져요(SDK 문서에도 "Private state updates are NOT stored"라고 적혀 있어요).
+midnight-js `submitTx`는 거래가 블록에 들어간 걸 확인한 **뒤에야** 새 비공개 상태를 저장해요. 그 사이에 탭이 닫히거나 프로세스가 죽거나 연결이 끊기면, 거래는 체인에 들어갔는데 기기엔 옛 상태가 남아요. 그 뒤 같은 상태로 하는 호출은 계속 실패해요. 투표 DApp이라면 표가 사라져요(SDK 문서에도 "Private state updates are NOT stored"라고 적혀 있어요). 일반 SDK 대조 기록은 `test/logs/devnet-F5.txt`(로컬 devnet)와 `test/logs/lab-grid-summary.txt` 5절 (a)(가짜 체인, 넘긴 뒤 끊김 15/15칸 분실)예요.
 
 이 틈은 짧지 않아요. Preview에서 증명·잔액 맞추기가 끝나 거래를 지갑에 넘긴 뒤 저장까지 중앙값 약 21.5초가 걸렸어요(끊김 없는 5회, testkit 지갑). 대부분은 지갑 제출 호출이 돌아오기를 기다린 시간이고, 제출이 돌아온 뒤 저장까지는 약 0.4초였어요. 노드가 거래를 받은 시각은 기록하지 않았어요. 사람이 그 사이에 탭을 닫을 수 있는 시간이에요(정의와 정정은 한계 4).
 
@@ -442,21 +442,22 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - `@proof-kit/call-guard/vault`의 `createVault({ name, accountId, password, networkId, indexerUri, signingKeyDelegate })`는 공식 `levelPrivateStateProvider`(6.0.0)를 감싼 `PrivateStateProvider`를 돌려줘요. 암호화·계정 분리·비밀번호 교체는 **Level 것 그대로**이고 새 암호는 없어요. vault를 빼도 같은 이름·계정·비밀번호의 맨 Level이 앱 상태를 다 읽어요.
 - 더하는 것: 쓰기마다 메타 표시로 끊긴 쓰기를 다음 접근에서 풀기, `update(addr, id, fn)`(Web Locks 안에서 읽고-고치고-쓰기, 두 탭이 동시에 써도 안 잃음), 처음 열 때 소금 경주 막기, 키마다 세대·계보(백업 판정용), 망 기준점(제네시스가 바뀌면 `foreign-network`: 읽기만, 쓰기 거부, **아무것도 안 지움**), `environment()`.
 - guard와는 `privateStateProvider: vault`, `scope: vault.scope`로 묶어요. 쓰는 법과 한계 8개 전부: [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
-- 시험(실제 Chromium 1243, `test/logs/vault-*.txt`): V1 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료 × 20 = **80/80** 상태·서명 키 같음. V2 두 탭 `update()` 50회씩 → **3/3회** 100 반영·세대 +100(감싸지 않은 대조군은 3회 중 2회 쓰기를 잃음: 22개, 34개). 소금 경주 상태·서명 키 각 **0/10**(대조군 10/10). V3 프로필 파일 전체 표식 **0건**(대조군은 찾힘). V4 본체 브라우저 시험이 vault 위에서 8종 8/8, 전체 **14/14**. 망 바뀜 Q4 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`).
-- **정직한 상태:** 가짜 체인 + 실제 Chromium이에요. 실제 devnet·Lace로는 안 돌렸고, 제3자 앱에 끼우기(V5, bboard)는 아직이에요. 서명 키 멤버 셋(`signingKeyMeta` 등)이 없어서 서명 키가 든 백업은 가져오지 못해요(다음 물결 VAULT3).
+- 시험(실제 Chromium 1243, `test/logs/vault-*.txt`): V1 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료 × 20 = **80/80** 상태·서명 키 같음. V2 두 탭 `update()` 50회씩 → **3/3회** 100 반영·세대 +100(감싸지 않은 대조군은 3회 모두 쓰기를 잃음: 7개, 18개, 14개, `test/logs/vault-browser-v2.txt`). 소금 경주 상태·서명 키 각 **0/10**(대조군 10/10). V3 프로필 파일 전체 표식 **0건**(대조군은 찾힘). V4 본체 브라우저 시험이 vault 위에서 8종 8/8, 전체 **14/14**. 망 바뀜 Q4 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`).
+- **정직한 상태:** 가짜 체인 + 실제 Chromium이에요. 실제 devnet·Lace로는 안 돌렸고, 제3자 앱에 끼우기(V5, bboard)는 아직이에요. 서명 키 멤버 셋(`signingKeyMeta` 등)은 VAULT3(`ac0ff11`)에서 더했어요. 서명 키가 든 백업의 내보내기·가져오기는 Node + memory-level의 진짜 vault 위에서만 시험했어요(`test/logs/portable-realvault.txt`).
 
 ### portable: 백업 내보내기·가져오기
 
 - `@proof-kit/call-guard/portable`의 `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })`가 `.cgbackup` 파일(글자)을 만들고, `inspectBackup(file, ctx)`이 키마다 판정만, `importBackup(file, ctx, choices?)`가 쓰기까지 해요. 안은 공식 `PrivateStateExport`, 겉은 `call-guard/seal` 봉투라 새 암호가 없어요. 대기 중인 호출의 일지 항목도 실려서 가져온 기기가 체인에 물어 마저 정해요.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.
 - 형식 문서: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md). 규칙 원본: `docs/product/CONTRACTS.md` 2·3절.
-- 시험(`test/logs/portable-*.txt`): P1 판정표 **20/20**(줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **31/31**을 시험이 잡음. 진짜 vault 위 7/7(`test/logs/portable-realvault.txt`).
+- 시험(`test/logs/portable-*.txt`): P1 판정표 **20/20**(줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **31/31**을 시험이 잡음. 진짜 vault 위 11/11(서명 키 포함, `test/logs/portable-realvault.txt`).
 - **정직한 상태:** Node + memory-level에서만 돌렸어요(브라우저 가져오기·실제 망 없음). 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older`가 틀릴 수 있어요(vault 한계 8). 기기 이동 모드는 없어요.
 
 ### lab: 손실 시험기
 
 - `npx call-guard lab`(저장소에서는 `node lab/cli.ts lab`)이 대상(DApp 구현)을 장면 18개에 돌려 "체인에 착지한 호출을 기기가 잃는지"를 격자로 보여 줘요. 결과는 `report.json`·`report.html`·`runs.jsonl`. `--runner all`은 자식 프로세스 SIGKILL과 Chromium 탭 닫기까지, `--subject-module`로 내 대상을 붙여요. 자세한 것: [lab/README.md](lab/README.md).
 - **정직한 상태:** 가짜 체인만이에요(devnet·testkit 실행기는 아직). `@tab` 실행기는 내장 대상 둘만 돌려요.
+- 격자 결과(강한 직접 일지 C가 39칸 중 38칸에서 call-guard와 같음)와 그 뜻은 아래 "직접 짠 일지와의 비교"에 있어요. 390/390 같은 통과 수는 자기 명세 적합 시험이고, 비교 우위가 아니에요.
 
 ### 명령 하나: `npx call-guard`
 
@@ -543,12 +544,22 @@ npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]          
 | Preview 공개망 끊김 | 자체 계약, testkit 지갑, 무작위 시점 끊김 | 일반 SDK 끊김 12/12 분실, call-guard 13/13 복구, 잘못 저장 0 (0.1.0 이전 판, 변경 기록 참고). 0.1.0-rc1(cd83ca5) 재시험: 15회 중 끊김 13회, stored 11·dropped 2(노드에 안 간 거래, TTL 120초 뒤 약 4~5분), 잘못 저장 0·착지한 거래 버림 0·덮어쓰기 0, 체인 사용 횟수와 기기 상태 15/15 일치. 인덱서 없이 먼저 복구 시도 13회는 모두 offline(일지·상태 그대로). rc4(97965a6) 재시험: 끊김 12회, stored 10·dropped 2, 잘못 저장·착지한 거래 버림·덮어쓰기·FailFallible 0, 15/15 일치(rc5는 decide·인덱서 조회가 rc4와 같음) | `test/logs/preview-RESULT.md`, `test/logs/v010/RESULT.md`, `test/logs/v010/RESULT-rc4.md` |
 | 꾸러미 설치 smoke (`node test/pack/smoke.mjs`) | `npm pack` tgz를 새 폴더에 설치, README.en.md의 "Try it without the SDK" 예시를 그대로 돌림 | 0.1.1-rc1: 끊김 → `stored`(votes 1) → 정상 호출(votes 2, `journal: 'removed'`) | 손으로 돌림(로그 파일 없음), CI의 같은 작업 |
 | 기존 DApp에 끼우는 변경 | `npm pack` 꾸러미를 투표 DApp(일반 SDK)에 설치, 실제 `git diff --stat`, 로컬 devnet 호출 | 소스 추가 15줄, 삭제 3줄(`package.json` +1). 끼운 뒤 호출 3회 모두 `SucceedEntirely`, 저장됨 | `test/logs/adopt-diff-F.txt`; 0.1.0-rc5 꾸러미로 다시 `test/logs/adopt-F5.txt`(앞선 `adopt-F4.txt`, `adopt-F3.txt`) |
+| 직접 짠 일지와의 비교(lab 격자) | 가짜 체인, 대상 6개, 칸마다 10회. 강한 직접 일지 C(`lab/subjects/journal-c.ts`)와 call-guard | 39칸 중 38칸 같음. 갈린 칸은 지금까지 둘: `device-two-tabs`(C 분실), 체인 변형 `fail-entirely-relands`(C 분실, call-guard `stored`). 비교 우위의 근거가 아니에요(아래 "직접 짠 일지와의 비교") | `test/logs/lab-grid-summary.txt`, `test/logs/lab-chain-variants-summary.txt` |
 
-### 직접 짠 일지와의 비교 (Preview, 2026-12-20)
+### 직접 짠 일지와의 비교
 
-call-guard를 보지 않은 개발자 역할 둘(Sonnet, 서로 독립)이 짠 직접 일지 A·B, call-guard의 핵심 요령 하나(보내기 직전에 거래 바이트에서 번호를 계산해 적기)만 아는 33줄 일지 C(Opus), call-guard를 같은 망·같은 계약에서 끊어 봤어요. **call-guard 쪽은 0.1.0-rc1이 아니라 그 이전 판에 조회 시간 제한만 더한 판으로 돌렸어요**(어느 판인지는 변경 기록). 0.1.0-rc1의 판정 수정은 TTL 경계에서만 차이가 나고, 이번 회차에는 TTL 경계에 걸린 회차가 없었어요. 끊긴 회차만 세요.
+비교는 두 번 했어요. 둘 다 "call-guard 없이는 못 지킨다"를 보이지 않아요. 보인 것은 "어디서 적고 언제 버리나"를 모르면 잃는다는 것, 그리고 그 규칙을 알면 직접 짠 일지도 거의 같은 결과를 낸다는 것이에요.
 
-| 예외 칸 | 직접 일지 A | 직접 일지 B | 직접 일지 C (요령 앎) | call-guard (0.1.0 이전 판) |
+#### Preview 3군 비교 (실제 공개망, 2026-12-20)
+
+무엇을 견줬는지 먼저 적어요.
+
+- **call-guard 쪽은 0.0.2 계열이에요.** 0.0.2에 조회 시간 제한만 더한 판이에요. 0.1.0도 0.1.1-rc1도 아니에요(`test/logs/3arm-RESULT.md` "조건").
+- **직접 일지 A·B**는 call-guard를 보지 않은 개발자 역할 둘(Sonnet, 서로 독립)이 짰어요. 둘 다 거래 번호를 지갑 제출이 돌아온 **뒤에** 적었어요.
+- **직접 일지 C는 짧은 판이에요.** 33줄이고, 요령 하나(보내기 직전에 거래 바이트에서 번호를 계산해 적기)만 알아요. 버리는 규칙이 없어요. 아래 lab 격자의 강한 C와 다른 것이에요.
+- 칸당 1~4회이고, 끊긴 회차만 세요.
+
+| 예외 칸 | 직접 일지 A | 직접 일지 B | 직접 일지 C (짧은 판) | call-guard (0.0.2 계열) |
 |---|---|---|---|---|
 | 증명 중 끊김 | 1/1 정상 | 1/1 정상 | 1/1 정상 | 1/1 정상 |
 | 지갑에 넘긴 뒤, 제출이 돌아오기 전 끊김 | **3/3 분실** | **3/3 분실** | 2/2 복구 | 3/3 복구 |
@@ -559,24 +570,46 @@ call-guard를 보지 않은 개발자 역할 둘(Sonnet, 서로 독립)이 짠 �
 | 두 프로세스 동시 호출 | 무효 | 유효 1: 상태는 맞음, 한쪽 증명 낭비 후 지갑이 거절 | 안 돌림 | 2/2: 둘째 호출을 증명 전에 거절 |
 
 - 일반 SDK는 넘긴 뒤·무작위·인덱서 끊김 칸에서 8/8 분실이었어요.
-- A·B를 합치면 지갑에 넘긴 뒤 끊긴 12번 중 12번 분실, call-guard는 같은 칸 7번 중 7번 복구예요. 둘 다 거래 번호를 제출이 **돌아온 뒤에** 적었는데, 지갑 제출은 확정까지 기다렸다 돌아와서(19.5~26.5초, n=4) 그 사이에 끊기면 일지에 번호가 없었어요.
-- C는 끊김 칸을 모두 되살렸지만, 거래가 노드에 끝내 안 간 칸에서 일지가 영원히 남아 다음 호출을 계속 막았어요. call-guard는 체인 시간이 TTL + 여유를 넘을 때만 버려서 몇 분 뒤 풀려요. 요령을 아는 개발자라면 40줄 안팎으로 따라올 수 있는 차이예요.
-- 한계: 칸당 1~4회라 큰 차이(12/12 대 7/7)만 믿을 만해요. 부분 성공(FailFallible)과 동시 호출 칸은 Preview에서 제대로 재현하지 못했어요(동시 호출 4회는 Node LevelDB 잠금 때문에 무효). 직접 일지는 모델이 개발자 역할로 쓴 것이고, 실제 브라우저·Lace가 아니라 프로세스 강제 종료와 provider 차단으로 끊었어요.
-- 완료 기준(V절)의 예외 칸으로 다시 적으면 아래와 같아요. 칸은 "틀린 판정 수 / 끊긴 시도 수"이고, 틀린 판정은 상태 분실·잘못 저장·풀리지 않는 막힘이에요. 위 표와 같은 회차예요.
+- 재서 나온 것: A·B를 합치면 지갑에 넘긴 뒤 끊긴 12번 중 12번 분실이에요. 같은 칸에서 call-guard(0.0.2 계열)는 7번 중 7번 복구했어요. 지갑 제출은 확정까지 기다렸다 돌아와서(19.5~26.5초, n=4), 돌아온 뒤에 적으면 그 사이 끊김에서 번호가 없어요.
+- 이것이 뜻하는 것: "적는 때"를 모르면 잃어요. call-guard라는 코드가 꼭 있어야 한다는 뜻은 아니에요. 요령 하나만 안 33줄 C도 같은 칸 4번을 모두 되살렸어요.
+- C가 진 칸(거래가 노드에 안 감)은 짧은 C에 버리는 규칙이 없어서예요. 버리는 규칙을 넣은 강한 C로는 이 차이가 재현되지 않았어요(아래 격자).
+- 한계: 칸당 1~4회라 큰 차이(12/12 대 7/7)만 믿을 만해요. 부분 성공(FailFallible)과 동시 호출 칸은 Preview에서 제대로 재현하지 못했어요(동시 호출 4회는 Node LevelDB 잠금 때문에 무효). 저장 직후 죽음 칸은 Preview에서 노려 끊지 않았어요. 직접 일지는 모델이 개발자 역할로 쓴 것이고, 실제 브라우저·Lace가 아니라 프로세스 강제 종료와 provider 차단으로 끊었어요. 부분 성공은 이 비교 밖에서 로컬 devnet에서 1회 관측했어요(call-guard는 `undecidable`로 일지 보존, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함).
+- 기록: `test/logs/3arm-RESULT.md`(결과 문서의 사본. 회차 기록 `preview-3arm-run1~4.jsonl`과 직접 일지 코드는 저장소 밖).
 
-| 예외 칸 | 직접 일지 A·B | 직접 일지 C (요령 앎) | call-guard (0.1.0 이전 판) | 근거 칸 (위 표) |
-|---|---|---|---|---|
-| 지갑에 넘긴 뒤 끊김(넘긴 뒤 + 무작위) | **12 / 12** | 0 / 4 | 0 / 7 | 둘째·셋째 줄 |
-| 대기 거래를 성급히 실패로 봄 | 0 / 4 | 0 / 2 | 0 / 2 | 인덱서 끊김 뒤 포기 |
-| 두 탭(두 프로세스) | A 무효, B 0 / 1(한쪽 증명 낭비) | 안 돌림 | 0 / 2 | 두 프로세스 동시 호출 |
-| TTL을 모름(거래가 노드에 안 감) | A 0 / 1(일지 없음), B 안 돌림 | **2 / 2**(7분 넘게 막힘) | 0 / 2 | 넘기다 끊김 |
-| 저장 직후 죽음 | 재현 못 함 | 재현 못 함 | 재현 못 함 | 이 칸을 노린 끊김을 Preview에서 돌리지 않음(단위·모델 시험만) |
-| 부분 성공(FailFallible) | 재현 못 함 | 재현 못 함 | 재현 못 함 | Preview에서 일부만 들어가는 거래를 만들지 못함. 이 비교 밖에서는 로컬 devnet에서 1회 관측(체크포인트 없는 투표 계약, 같은 인스턴스에 동시 `voteCommit`; call-guard는 `undecidable`로 일지 보존, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함) |
-| 인덱서 멈춤 | 틀림 없음(일지 지킴), 회차 수 기록 없음 | 같음 | 같음(`offline`) | 인덱서가 안 닿을 때 복구 시도 |
+#### lab 격자: 강한 직접 일지 C (가짜 체인, 2026-12-21)
 
-- 기록: `test/logs/3arm-RESULT.md`(3군 비교 결과 문서의 사본. 회차 기록 `preview-3arm-run1~4.jsonl`과 직접 일지 코드는 저장소 밖).
+- 강한 C는 `lab/subjects/journal-c.ts`예요. 버리는 규칙, 이미 저장됐는지 확인, 쓰기 전 비교를 짧은 C에 더했어요. 논리는 약 34줄이고 보통 서식으로 풀면 60줄 안팎이에요. 체인 읽기, 값 저장 코덱, 거래 번호 뽑기는 lab이 주는 call-guard 코드를 써요(`docs/FABLE-JUDGE-GRID.md` 1.2).
+- **결과: 강한 C는 39칸 중 38칸에서 call-guard와 같았어요.** 예외 칸으로 세면 19칸 중 18칸이에요(둘 다 정상 16, 둘 다 분실 2). 칸마다 10회예요(`test/logs/lab-grid-summary.txt` 4절).
+- 옛 문장 "C는 노드에 안 간 칸에서 풀리지 않게 잠긴다"는 강한 C로 재현되지 않았어요. 그 칸(`cut-before-submit` 세 방법)에서 강한 C는 10/10 정상이고, call-guard처럼 TTL + 여유 뒤에 버려요(같은 파일 5절 (b)).
+- **지금까지 갈린 칸은 둘이에요.**
+  - `device-two-tabs`: 강한 C 10/10 분실, call-guard 10/10 정상(`test/logs/lab-grid-summary.txt` 4절). 다만 진짜 두 탭이 아니라 한 프로세스 안의 기기 둘이에요. C에 잠금 몇 줄(브라우저는 `navigator.locks`)을 더하면 닫힐 칸이에요. 가짜 체인이 같은 이전 상태에서 만든 두 거래를 둘 다 착지시키니, 누적형 앱에서만 분실이에요(`docs/FABLE-JUDGE-GRID.md` 1.1).
+  - `fail-entirely-relands`: 강한 C 10/10 분실, call-guard 10/10 `stored`(`test/logs/lab-chain-variants-summary.txt`). C는 첫 `FailEntirely`에서 바로 버리는데, 같은 바이트가 90초 뒤 착지해요. call-guard는 TTL + 여유까지 기다려요. 이 장면의 전제(FailEntirely 뒤 같은 바이트가 다시 착지할 수 있음)는 저장소 안의 주석에 기대고, 원장 명세로 확인하지 않았어요(`docs/FABLE-JUDGE-GRID.md` 5절). 실제 망에서는 돌리지 않았어요.
+- 같은 결과지만 행동이 다른 칸도 있어요. `fail-fallible`에서 강한 C는 버리고, call-guard는 `undecidable`로 남겨 사람이 `resolve()`할 때까지 다음 호출을 막아요(`test/logs/lab-chain-variants-summary.txt` notes). 이건 이득으로 세지 않아요. 안전 쪽으로 기운 선택이고, 값은 사람 개입 1회예요.
+- 이 격자는 가짜 체인뿐이에요. 지연·복제본·재편·계약 상태 검사가 없어서 call-guard가 값을 할 수 있는 곳 상당수를 밟지 않아요. 판정(M3: C가 틀린 칸 2개 이상)은 devnet에서 내야 하고, 아직 안 했어요.
 
-다시 돌리는 법:
+### 남는 것과 그 한계
+
+위 두 비교를 놓고 남는 주장이에요. 각 줄은 측정한 결과로만 받쳐요.
+
+1. **규칙 목록과, 그 목록이 맞다는 시험.** 넘기기 전에 적기, 모든 거래 번호, 체인 시간 + 여유, 실패는 "없음"이 아님, 쓰기 전 비교, 계정·망을 열쇠와 판정에 넣기, 잠금이에요(`docs/DECISIONS.md`, `docs/INVARIANTS.md`). 근거: 요령을 모른 A·B는 12/12 잃었고(`test/logs/3arm-RESULT.md`), 규칙을 안 강한 C는 38/39칸에서 같았어요(`test/logs/lab-grid-summary.txt`). 한계: 목록이 빠짐없다는 증명은 없어요. 갈린 칸 둘은 가짜 체인에서만 봤어요.
+2. **그 목록의 시험된 구현.** 망가뜨리기(`test/logs/mutants-F5.txt`), 모델 30,000회 위반 0(`test/logs/npm-test-F5.txt:153`), 로컬 devnet 브라우저 11/11(`test/logs/browser-devnet-F.txt`)·Node 5/5(`test/logs/devnet-F5.txt`). 직접 짠 일지는 이 시험을 갖고 있지 않아요. 직접 짜도 돼요. 그러면 같은 시험을 다시 해야 해요. 한계: devnet·Preview 기록은 0.1.0 이전 판이에요(한계 3).
+3. **체인 읽기 순서(`indexerChain`).** 시간을 먼저 읽고, 그다음 번호를 찾고, 명시적인 빈 답만 "없음"으로 봐요. 실제 인덱서 전제는 Preview 8/8, 로컬 devnet 8/8로 확인했어요(`test/logs/indexer-live-F5.txt`, `test/logs/indexer-live-devnet-F5.txt`). 한계: 이 순서를 안 지킨 직접 읽기가 실제로 잃는다는 것은 아직 재지 않았어요. 그래서 "이 순서가 값을 한다"는 가설이에요.
+4. **lab 자체.** 내 일지가 어느 칸에서 틀리는지 재는 도구예요(위 "lab: 손실 시험기"). 한계: 가짜 체인뿐이고, 장면과 합격 문장은 call-guard 쪽 명세로 썼어요.
+5. **vault·portable.** 격자에서 강한 C와 call-guard가 **함께 잃은** 두 칸(`device-store-wiped`, `move-pending-export`)을 vault + portable 대상이 10/10씩 지켰어요. 공식 내보내기·가져오기(`official-best`)는 `move-pending-export`에서 잃었어요(`test/logs/lab-grid-summary.txt` 3·4절). 한계: 가짜 체인의 2칸 × 10회이고, 장면을 자기 명세로 썼어요. vault·portable의 다른 시험은 위 "vault"·"portable" 절과 한계 20–23에 있어요.
+
+`flow`·`audit`·`support`에 대해서는 이 격자가 아무것도 말해 주지 않아요.
+
+### 주장하지 않는 것
+
+- **"직접 짠 일지로는 이 결과를 못 낸다"고 하지 않아요.** 강한 C가 39칸 중 38칸에서 같았어요(`test/logs/lab-grid-summary.txt` 4절).
+- **"C는 한 칸에서 영원히 잠긴다"고 하지 않아요.** 짧은 33줄 C의 결과였고, 강한 C로는 재현되지 않았어요(같은 파일 5절 (b), `docs/COMPLETION-CRITERIA-V2.md` L3 메모).
+- **"call-guard 없이는 잃는다"를 일반 문장으로 쓰지 않아요.** 참인 문장은 둘이에요. midnight-js 6.0.x의 `submitCallTx`만 쓰면 넘긴 뒤 끊김에서 잃어요(가짜 체인 15/15칸, `test/logs/lab-grid-summary.txt` 5절 (a)). 요령을 모르고 짠 일지 둘은 12/12 잃었어요(`test/logs/3arm-RESULT.md`).
+- **390/390을 비교 우위로 쓰지 않아요.** 격자 장면의 합격 문장은 call-guard 쪽 명세로 썼어요. 그래서 그 숫자는 자기 명세 적합 시험이에요. 장면 17·18은 call-guard의 "다음 호출 막힘"을 재지 않아요(`docs/FABLE-JUDGE-GRID.md` 4절 A1·A2).
+- **코드 양을 가치로 쓰지 않아요.** call-guard 코드가 강한 C보다 훨씬 길어도, 결과가 갈린 칸은 지금까지 둘뿐이에요(위 격자).
+- **보수적인 답을 이득으로 세지 않아요.** `FailFallible` 뒤의 `undecidable`, 다른 원장 시대 항목의 `undecidable`(I37)은 안전 쪽으로 기운 선택이고, 값은 사람 개입이에요.
+- **Preview 약 21.5초를 지갑 제출이 돌아온 때부터 잰 값으로 쓰지 않아요.** 잰 구간은 "지갑에 넘긴 뒤 → 저장"이고, 끊김 없는 5회의 중앙값이에요. 지갑 제출이 돌아온 뒤 저장까지는 약 0.4초예요(한계 4).
+
+### 다시 돌리는 법
 - 로컬 devnet: `docker compose -f test/devnet/devnet.yml up -d`. 프록시 뒤라면 `-f test/devnet/devnet.override.yml`도 붙이고 CA 묶음을 `test/devnet/certs/`에 복사해요(안 하면 증명 서버가 srs.midnight.network에서 UnknownIssuer로 멈춤). 투표 DApp은 `COMPACTC=... test/fetch-voting.sh`로 받아 컴파일해요(라이선스가 없어 저장소에 넣지 않음).
 - Node devnet: 장치 폴더마다 `node test/vote.ts ...`
 - 브라우저 devnet: `COMMIT_S=480 node test/browser-devnet/run.ts`

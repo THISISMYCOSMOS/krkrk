@@ -23,7 +23,7 @@ const vault = await createVault({
 });
 const providers = { ...rest, privateStateProvider: vault };
 const guard = createCallGuard(providers, { ..., scope: vault.scope, scopeNow: () => vault.scope });
-await vault.update(addr, 'state', (cur) => next(cur));  // 두 탭이 동시에 써도 잃지 않음
+await vault.update(addr, 'state', (cur) => next(cur));  // 두 탭이 동시에 써도 잃지 않음(V2, Chromium 3/3회)
 ```
 
 ## 한계 (번호를 붙여 숨기지 않아요)
@@ -52,3 +52,21 @@ await vault.update(addr, 'state', (cur) => next(cur));  // 두 탭이 동시에 
 브라우저 시험은 `PLAYWRIGHT_PATH=/opt/node-tools/node_modules/playwright/index.js`가 필요해요.
 
 `vault/stage.ts`(임시 저장소, 1.3.4)가 `memory-level`을 실행 때 써요(`archive()`, `deviceSecret()`). vault를 꾸러미에 넣으면 `memory-level` 3.x가 실행 의존성이어야 해요(0.1, 조정자 승인).
+
+## 근거와 주장하지 않는 것
+
+잰 것:
+
+- V1 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료 각 20회, 80/80 상태·서명 키 같음(`test/logs/vault-browser-v1.txt`).
+- V2 두 탭 `update()` 50회씩, 3/3회 100 반영·세대 +100. 감싸지 않은 맨 Level 대조군은 3회 모두 쓰기를 잃었어요(7개, 18개, 14개, `test/logs/vault-browser-v2.txt`).
+- 소금 경주 상태·서명 키 각 0/10, 맨 Level 대조군 10/10(`test/logs/vault-browser-race.txt`).
+- V3 프로필 파일 표식 0건, 평문 대조군은 찾힘(`test/logs/vault-browser-v3.txt`).
+- Q4 망 바뀜 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`). Node 단위 시험 38/38(`test/logs/vault-unit.txt`).
+- lab 격자에서 vault + portable 대상은, 강한 직접 일지 C와 call-guard가 함께 잃은 두 칸(`device-store-wiped`, `move-pending-export`)을 10/10씩 지켰어요(`test/logs/lab-grid-summary.txt` 3·4절). 가짜 체인의 2칸 × 10회이고, 장면은 우리 명세로 썼어요.
+
+주장하지 않는 것:
+
+- 새 암호나 Level보다 강한 보호. 암호화·계정 분리·비밀번호 교체는 Level 것이에요.
+- 실제 devnet·Lace에서의 동작. 가짜 체인 + 실제 Chromium 1243에서만 돌렸어요. 제3자 앱에 끼우기(V5)도 아직이에요.
+- OS 크래시·전원 차단 뒤의 마지막 쓰기(한계 2).
+- "직접 짠 구현으로는 못 지킨다." 격자의 두 칸은 백업·이동을 하지 않는 대상과 견준 결과예요.

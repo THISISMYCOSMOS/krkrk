@@ -4,11 +4,11 @@ A wrapper for midnight-js 6 that makes one Midnight contract call finish the who
 In this document an **interruption** (a "cut" in log names and code comments) means the tab closes, the process crashes or the network drops before the call is finished.
 This is a short English summary. The full documentation, with every limit and every log reference, is the Korean [README.md](README.md).
 
-Design: [DESIGN.md](DESIGN.md) · Invariants: [docs/INVARIANTS.md](docs/INVARIANTS.md) · When not to use it: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Korean; summary below)
+Design: [DESIGN.md](DESIGN.md) · Invariants: [docs/INVARIANTS.md](docs/INVARIANTS.md) · When not to use it: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Korean; summary below) · What we claim and what we don't: ["What is left, and its limits"](#what-is-left-and-its-limits), ["What we don't claim"](#what-we-dont-claim)
 
 ## The gap it fills
 
-midnight-js `submitTx` saves the new private state only **after** it has seen the transaction land in a block. If the tab closes, the process dies or the connection drops after the transaction was handed to the wallet but before that save, the transaction is on chain while the device still holds the old private state. Later calls from that stale state keep failing; in a voting DApp, the vote is lost. (The SDK docs say so: "Private state updates are NOT stored".)
+midnight-js `submitTx` saves the new private state only **after** it has seen the transaction land in a block. If the tab closes, the process dies or the connection drops after the transaction was handed to the wallet but before that save, the transaction is on chain while the device still holds the old private state. Later calls from that stale state keep failing; in a voting DApp, the vote is lost. (The SDK docs say so: "Private state updates are NOT stored".) Plain-SDK control records: `test/logs/devnet-F5.txt` (local devnet) and `test/logs/lab-grid-summary.txt` section 5 (a) (fake chain, 15/15 after-hand-off cells lost).
 
 The window is not short. On Preview (testkit wallet, 5 uninterrupted runs) it was **≈21.5 s median from hand-off to the wallet to save, and ≈0.4 s from the wallet's submit call returning to save** (the time the Midnight node accepted the transaction was not recorded). Most of the 21.5 s is waiting for the wallet's submit call to return. On a local devnet (browser test) submit → saved was about 1 s.
 
@@ -246,21 +246,22 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 - `createVault({ name, accountId, password, networkId, indexerUri, signingKeyDelegate })` from `@proof-kit/call-guard/vault` returns a `PrivateStateProvider` wrapping the official `levelPrivateStateProvider` (6.0.0). Encryption, account separation and password change are **Level's own**; no new crypto. Without the vault, a bare Level store with the same name, account and password reads every app state.
 - What it adds: a meta mark per write so an interrupted write is settled on the next access; `update(addr, id, fn)` (read-modify-write under Web Locks, two tabs writing at once lose nothing); the salt race closed on first open; a generation and lineage per key (for backup verdicts); a network anchor (if the genesis changes: `foreign-network`, reads only, writes refused, **nothing deleted**); `environment()`.
 - Tie it to the guard with `privateStateProvider: vault` and `scope: vault.scope`. Usage and all 8 limits (Korean): [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
-- Tests (real Chromium 1243, `test/logs/vault-*.txt`): V1 reload / tab close / renderer crash / browser kill × 20 = **80/80** with state and signing key equal. V2 two tabs × 50 `update()` → **3/3 rounds** with 100 applied and generation +100 (the unwrapped control lost writes in 2 of 3 rounds: 22 and 34). Salt race, state and signing keys: **0/10** each (control 10/10). V3 plaintext markers in all profile files: **0** (control found them). V4 the core browser trials on top of the vault: 8/8, all **14/14**. Network change Q4 20/20, mutant "network check removed" red in 20/20 (`test/logs/vault-q4.txt`).
-- **Honest status:** fake chain + real Chromium. Not run on devnet or with Lace; adoption in a third-party app (V5, bboard) is not done. The three signing-key members (`signingKeyMeta` etc.) are missing, so a backup that carries signing keys cannot be imported yet (next wave, VAULT3).
+- Tests (real Chromium 1243, `test/logs/vault-*.txt`): V1 reload / tab close / renderer crash / browser kill × 20 = **80/80** with state and signing key equal. V2 two tabs × 50 `update()` → **3/3 rounds** with 100 applied and generation +100 (the unwrapped control lost writes in all 3 rounds: 7, 18 and 14, `test/logs/vault-browser-v2.txt`). Salt race, state and signing keys: **0/10** each (control 10/10). V3 plaintext markers in all profile files: **0** (control found them). V4 the core browser trials on top of the vault: 8/8, all **14/14**. Network change Q4 20/20, mutant "network check removed" red in 20/20 (`test/logs/vault-q4.txt`).
+- **Honest status:** fake chain + real Chromium. Not run on devnet or with Lace; adoption in a third-party app (V5, bboard) is not done. The three signing-key members (`signingKeyMeta` etc.) were added in VAULT3 (`ac0ff11`); export and import of a backup with signing keys was tested only on the real vault under Node + memory-level (`test/logs/portable-realvault.txt`).
 
 ### portable: backup export and import
 
 - From `@proof-kit/call-guard/portable`: `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })` makes a `.cgbackup` file (text); `inspectBackup(file, ctx)` gives a verdict per key; `importBackup(file, ctx, choices?)` also writes. Inside is the official `PrivateStateExport`, outside the `call-guard/seal` envelope: no new crypto. Pending calls' journal entries travel too, and the importing device settles them from the chain.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
 - Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
-- Tests (`test/logs/portable-*.txt`): P1 verdict table **20/20** (each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **31/31** caught. On the real vault 7/7 (`test/logs/portable-realvault.txt`).
+- Tests (`test/logs/portable-*.txt`): P1 verdict table **20/20** (each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **31/31** caught. On the real vault 11/11, signing keys included (`test/logs/portable-realvault.txt`).
 - **Honest status:** Node + memory-level only (no browser import, no real network). A profile copied so the same vault id lives in two places can get `newer` / `older` wrong. No device-move mode.
 
 ### lab: the loss tester
 
 - `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 18 scenes and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner all` adds a child-process SIGKILL and a Chromium tab close; `--subject-module` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
 - **Honest status:** fake chain only (no devnet or testkit runner yet). The `@tab` runner runs only the two built-in subjects.
+- The grid result (a strong hand journal tied call-guard in 38 of 39 cells) and what it means are in "Comparison with hand-written journals" below. Pass counts such as 390/390 are a conformance test against our own spec, not a comparative advantage.
 
 ### One command: `npx call-guard`
 
@@ -320,7 +321,7 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 8. **No timeout on build/proving**; only waiting for the block is bounded (`waitMs`, default 120 s).
 9. **Old entries written without `scope` are left alone by a scoped guard** (`foreign`, since 0.1.1). Settle them with a guard without `scope` on the account that wrote them (see "Switching to `scope`"). Changing or removing `scope` later is not blocked by code.
 10. **Virtual-user tests are a stand-in** for a human study, not one. Of 26 third-party DApps surveyed, 6 actually need a journal (their private state cannot be re-derived; see [docs/WHEN-NOT.md](docs/WHEN-NOT.md), Korean).
-11. **The comparison with hand-written journals is thin.** A 33-line journal that knows the key trick (record the transaction id right before submitting) matched call-guard in every reproduced cell but one, a transaction that never reached the node, with 1–4 runs per cell. The journals were written by models in a developer role, and the call-guard arm was a pre-0.1.0 build (0.0.2 plus an indexer timeout), not 0.1.0.
+11. **The comparisons with hand-written journals are thin, and they do not show that call-guard's code is needed.** On Preview (1–4 runs per cell) the call-guard arm was the 0.0.2 line and the hand journal C was the short 33-line one. On the fake-chain lab grid a strong hand journal tied call-guard in 38 of 39 cells. See "Comparison with hand-written journals" below.
 12. **Only `npm test`, the mutation test and the pack smoke were re-run on 0.1.1-rc1.** The repository CI (`ci-call-guard.yml`) runs `npm test`, mutants, two processes, Chromium and the pack smoke. The devnet, Preview and Chromium results below are from 0.1.0 and earlier. The Preview interruption runs used rc1 and rc4.
 13. **A process frozen longer than `holdStaleMs`** (default 30 min) while another process uses the same journal folder re-checks its lock right before saving or removing and writes nothing once it lost it. A freeze inside the milliseconds between that check and the write is outside the supported range; the real two-process freeze test is not done yet.
 14. **Account switch right before signing.** With `scopeNow`, the account is checked again right before submitting. A switch between that check and the wallet actually signing can still send A's call with B's submitter (A saved once, B pays the fee); that window is the wallet's. Not tested with Lace.
@@ -355,6 +356,50 @@ Log paths are in the repository (`test/` is not in the package).
 | Browser + local devnet | 11/11; plain SDK control lost the vote; final tally yes 3, no 1 | `test/logs/browser-devnet-F.txt` |
 | Node + local devnet | 5/5; plain SDK lost the vote, call-guard `stored`/`dropped` as designed | `test/logs/devnet-F5.txt` |
 | Preview public network, random interruptions | Plain SDK lost 12/12 interrupted runs, call-guard recovered 13/13, wrong save 0 (pre-0.1.0 build). rc4 re-run: 12 interruptions, stored 10, dropped 2, wrong save 0, landed tx dropped 0, chain and device state match 15/15 | `test/logs/preview-RESULT.md`, `test/logs/v010/RESULT-rc4.md` |
-| Hand-written journals vs call-guard (Preview) | After hand-off to the wallet: hand-written journals A·B lost 12/12, call-guard recovered 7/7. Journal C (knew the key trick) stayed stuck over 7 min in 2/2 runs where the tx never reached the node. 1–4 runs per cell | `test/logs/3arm-RESULT.md` |
+| Hand-written journals vs call-guard (Preview; call-guard = the 0.0.2 line, journal C = the short 33-line one) | After hand-off to the wallet: journals A·B lost 12/12, call-guard recovered 7/7. The short C stayed stuck over 7 min in 2/2 runs where the tx never reached the node. 1–4 runs per cell. Shows that *when you record* matters, not that call-guard's code is needed | `test/logs/3arm-RESULT.md` |
+| Strong hand journal vs call-guard (lab grid, fake chain, 6 subjects, 10 runs per cell) | Strong C (`lab/subjects/journal-c.ts`) tied call-guard in 38 of 39 cells. Separating cells so far: `device-two-tabs` (C lost) and the chain variant `fail-entirely-relands` (C lost, call-guard `stored`). Not a comparative advantage (see below) | `test/logs/lab-grid-summary.txt`, `test/logs/lab-chain-variants-summary.txt` |
+
+## Comparison with hand-written journals
+
+There are two comparisons. Neither shows that "you cannot do this without call-guard". They show that a journal that does not know *where to record and when to drop* loses state, and that a journal that knows the rules gets almost the same results.
+
+**Preview 3-arm test (real public network, 2026-12-20).** What was compared:
+
+- The call-guard arm was the **0.0.2 line** (0.0.2 plus an indexer timeout), not 0.1.0 or 0.1.1-rc1.
+- Journals A and B were written by two developer-role models (Sonnet, independent) that had not seen call-guard. Both recorded the transaction id **after** the wallet's submit call returned.
+- Journal C was the **short one**: 33 lines, knew one trick (record the id from the tx bytes right before submitting), had no drop rule. It is not the strong C of the lab grid below.
+- 1–4 runs per cell; only interrupted runs count.
+
+Measured: after hand-off to the wallet, A and B lost 12 of 12 interrupted runs; call-guard (0.0.2 line) recovered 7 of 7 in the same cells; the plain SDK lost 8/8. The short C also recovered the same cells (4/4), but stayed stuck over 7 min in 2/2 runs where the tx never reached the node, because it had no drop rule. What this means: not knowing *when to record* loses state. It does not mean the call-guard code is required. Log: `test/logs/3arm-RESULT.md` (the per-cell table is in the Korean README).
+
+**Lab grid with a strong hand journal (fake chain, 2026-12-21).** The strong C is `lab/subjects/journal-c.ts`: the short C plus the drop rule, the already-stored check and compare-before-write. About 34 lines of logic (about 60 in normal formatting); it uses call-guard code that the lab hands it for chain reads, the value codec and tx-id extraction (`docs/FABLE-JUDGE-GRID.md` 1.2).
+
+- **The strong C tied call-guard in 38 of 39 cells** (18 of 19 exception cells; 10 runs per cell; `test/logs/lab-grid-summary.txt` section 4).
+- "The short C stays locked forever when the tx never reached the node" was **not reproduced** with the strong C: it drops past TTL + margin, as call-guard does (`test/logs/lab-grid-summary.txt` section 5 (b)).
+- **Separating cells so far: two.** `device-two-tabs` (strong C lost 10/10, call-guard ok 10/10): two devices in one process, not real tabs; a few lines of locking would close it for C; a loss only for a cumulative app, since the fake chain lands both txs. `fail-entirely-relands` (strong C lost 10/10, call-guard `stored` 10/10, `test/logs/lab-chain-variants-summary.txt`): C drops at the first `FailEntirely`, the same bytes land 90 s later; call-guard waits for TTL + margin. That scene's premise rests on comments in the repository, not on the ledger spec, and it was not run on a real network.
+- In `fail-fallible` both end ok by count, but call-guard answers `undecidable` and blocks the next call until a person calls `resolve()`, while C drops. That is not counted as a gain: it is a choice that leans safe, and it costs one human intervention.
+- Fake chain only (no lag, replicas, reorgs or contract-state checks). The real decision (M3: C wrong in at least 2 cells) needs devnet and has not been made.
+
+## What is left, and its limits
+
+Each item is backed by a measured result.
+
+1. **The rule list and the tests that it holds.** Record before hand-off, every tx id, chain time + margin, failure is not "absent", compare before write, account and network in the key and the verdict, locking (`docs/DECISIONS.md`, `docs/INVARIANTS.md`; Korean). Evidence: journals that did not know the rules lost 12/12 (`test/logs/3arm-RESULT.md`); a journal that knew them tied in 38/39 cells (`test/logs/lab-grid-summary.txt`). Limit: no proof that the list is complete; the two separating cells were seen on the fake chain only.
+2. **A tested implementation of that list.** Mutation tests (`test/logs/mutants-F5.txt`), 30 000-run model with 0 violations (`test/logs/npm-test-F5.txt:153`), local devnet browser 11/11 (`test/logs/browser-devnet-F.txt`) and Node 5/5 (`test/logs/devnet-F5.txt`). A hand-written journal does not come with these tests: you can write your own, and then you need to re-run the same tests. Limit: devnet and Preview records are from 0.1.0 and earlier.
+3. **The chain read order (`indexerChain`).** Chain time first, then the tx ids, and only an explicit empty answer counts as "absent". Real indexer assumptions held on Preview 8/8 and local devnet 8/8 (`test/logs/indexer-live-F5.txt`, `test/logs/indexer-live-devnet-F5.txt`). Limit: that a hand-written read in another order actually loses state has not been measured, so the value of this order is a hypothesis.
+4. **The lab itself**, a tool to measure where your own journal goes wrong. Limit: fake chain only; scenes and pass sentences were written from call-guard's own spec.
+5. **vault and portable.** In the two grid cells where the strong C and call-guard **both** lost (`device-store-wiped`, `move-pending-export`), the vault + portable subject was ok 10/10 each; the official export/import (`official-best`) lost `move-pending-export` (`test/logs/lab-grid-summary.txt` sections 3–4). Limit: 2 fake-chain cells × 10 runs, in scenes written from our own spec. Their other tests and limits are in the vault and portable sections above and limits 17–20.
+
+The grid says nothing about `flow`, `audit` or `support`.
+
+## What we don't claim
+
+- **Not** "a hand-written journal can't do this": the strong C tied in 38 of 39 cells (`test/logs/lab-grid-summary.txt` section 4).
+- **Not** "C stays locked forever": that was the short 33-line C; the strong C did not reproduce it (same file, section 5 (b); `docs/COMPLETION-CRITERIA-V2.md` L3 note).
+- **Not** "without call-guard you lose state" as a general sentence. The true sentences: with midnight-js 6.0.x `submitCallTx` alone you lose state on an interruption after hand-off (15/15 fake-chain cells, `test/logs/lab-grid-summary.txt` section 5 (a)); two journals written without the trick lost 12/12 (`test/logs/3arm-RESULT.md`).
+- **Not** 390/390 as a comparative advantage. The grid's pass sentences were written from call-guard's spec, so it is a conformance test; scenes 17 and 18 do not measure call-guard's blocked next call (`docs/FABLE-JUDGE-GRID.md` section 4, A1–A2).
+- **Not** code volume as value. call-guard's code is much longer than the strong C, yet only two cells have separated so far (grid above).
+- **Not** conservative answers as gains. `undecidable` after `FailFallible`, and for entries of another ledger era (I37), lean safe and cost a human intervention.
+- **Not** the ≈21.5 s as a time counted from the wallet's submit call returning. The measured span is "handed to the wallet → stored", median over 5 uninterrupted runs; from the submit call returning to stored it was ≈0.4 s.
 
 Full test table, how to re-run the tests, and the change log: [README.md](README.md) (Korean).
