@@ -1,0 +1,508 @@
+// vault (CONTRACTS v3 section 1): a thin layer over the official midnight-js 6.0.0 Level private state provider.
+// Level keeps the encryption, the account split, password rotation and persistence. The vault adds only:
+//   (a) its own meta + state consistency (1.2.4 `next` mark, 1.2.5 settle) and update() read-modify-write, all
+//       serialized with Web Locks in three layers (1.2.6),
+//   (b) a canary on first open that fixes both Level salts (state and signing-key sub-stores) under one exclusive lock,
+//   (c) generation / lineage per key, (d) the network anchor (1.6), (e) environment().
+// No new crypto: state = Level encryption; archive() = official exports inside call-guard/seal's envelope.
+// Every meta row lives in the same Level sub-store under the fixed META address (32 zero bytes), so Level encrypts
+// it and changePassword() re-encrypts it with the states; app states stay at their own address in Level's format (V-I7).
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+import type { ContractPrivateStates, ExportPrivateStatesOptions, ImportPrivateStatesOptions, ImportPrivateStatesResult, PrivateStateExport, ExportSigningKeysOptions, ImportSigningKeysOptions, ImportSigningKeysResult, SigningKeyExport } from '@midnightntwrk/midnight-js-types';
+import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
+import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
+import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
+import pkg from '../package.json' with { type: 'json' };
+import { H, ABSENT, OPAQUE, digestOf } from './hash.ts';
+import { webLocks } from './locks.ts';
+import { withStage } from './stage.ts';
+import { VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError } from './errors.ts';
+import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry } from './types.ts';
+
+/** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
+export const META = '0'.repeat(64);
+const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}` };
+const ANCESTRY_MAX = 16;
+
+interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
+type AnyMeta = KeyMeta | ProvisionalMeta;
+const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
+const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
+const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId;
+const normGenesis = (g: string) => String(g).toLowerCase().replace(/^0x/, '');
+
+export type NetworkState = 'same' | 'foreign-network' | 'unchecked';
+export type KeyPoint = Omit<KeyMeta, 'next' | 'updatedAt' | 'outsideWrites'> & { privateStateId: string };
+
+export interface VaultEnvironment {
+  persisted: boolean | 'unknown'; webLocks: boolean; indexedDB: boolean; signingKeys: 'off' | 'include';
+  network: NetworkState; passwordSource: PasswordSource; opaqueKeys: string[];
+}
+export interface ArchiveOptions {
+  /** The backup password (1.5.2): separate from the store password, asked for each export. Level's policy applies. */
+  password: string | PrivateStoragePasswordProvider;
+  includeSigningKeys?: boolean;
+  /** Pending journal entries the app read BEFORE calling archive() (2.3.2: journal first). Only submitting/submitted ones of archived keys are kept. */
+  journal?: JournalEntry[];
+}
+
+export interface Vault extends SigningKeyMembers {
+  readonly vaultId: string; readonly scope: string;
+  forContract(contractAddress: string): ContractPrivateStates<string, unknown>;
+  clearAll(): Promise<void>;
+  update<PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>): Promise<PS>;
+  meta(contractAddress: string, privateStateId: string): Promise<(KeyMeta & { key: string }) | null>;
+  list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
+  adopt(keys: KeyRef[]): Promise<void>;
+  importRecord(ref: KeyRef, state: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
+  network(): Promise<{ recorded?: NetworkIdentity; current?: NetworkIdentity; state: NetworkState; archived?: VaultHeader['archived'] }>;
+  archive(opts: ArchiveOptions): Promise<string>;
+  rebaseNetwork(seen: { network: NetworkIdentity; archivedBackupId: string }): Promise<void>;
+  changePassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
+  changeSigningKeysPassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
+  environment(): Promise<VaultEnvironment>;
+}
+
+interface Slot {
+  key: string; metaRow: string; lock: string;
+  read(): Promise<unknown>; write(v: unknown): Promise<void>; del(): Promise<void>; index(): Promise<void>;
+}
+
+export async function createVault(opts: VaultOptions): Promise<Vault> {
+  // ---- configuration (1.3.3). Every refusal here writes nothing.
+  if (!opts || typeof opts.name !== 'string' || !opts.name) throw new VaultConfigError('name (Level midnightDbName) is required');
+  if (typeof opts.accountId !== 'string' || !opts.accountId.trim()) throw new VaultConfigError('accountId (the wallet coin public key) is required');
+  if (typeof opts.password !== 'function') throw new VaultConfigError('password must be a PrivateStoragePasswordProvider (the vault never derives one)');
+  if (typeof opts.networkId !== 'string' || !opts.networkId) throw new VaultConfigError('networkId is required');
+  if (!opts.chain && !opts.indexerUri) throw new VaultConfigError('indexerUri or chain is required (the network anchor, 1.6)');
+  const locks: LockManagerLike | undefined = opts.locks ?? webLocks();
+  if (!locks) throw new VaultConfigError('Web Locks are not available (browsers need https or localhost; Node: pass locks: memoryLocks())');
+  if (!globalThis.crypto?.subtle || typeof globalThis.crypto.randomUUID !== 'function') throw new VaultConfigError('WebCrypto is not available (needs a secure context)');
+  if (!opts.levelFactory && typeof (globalThis as any).indexedDB === 'undefined') throw new VaultConfigError('IndexedDB is not available (pass levelFactory outside a browser)');
+  const signingMode = opts.signingKeys ?? 'off';
+  if (signingMode !== 'off' && signingMode !== 'include') throw new VaultConfigError(`signingKeys must be 'off' or 'include'`);
+  if (signingMode === 'off' && opts.signingKeyDelegate === undefined) {
+    throw new VaultConfigError(`signingKeys: 'off' needs signingKeyDelegate (deployContract stores the key AFTER the deploy lands; a throw then loses it). Pass null only if this DApp never deploys`);
+  }
+  const usingWebLocks = !opts.locks;
+  const passwordSource: PasswordSource = (opts.password as any).passwordSource === 'device-secret' ? 'device-secret' : opts.passwordSource ?? 'app';
+  const chain: ChainReader = opts.chain ?? indexerChain(opts.indexerUri!);
+  const scope = opts.accountId;
+  const lvl = levelPrivateStateProvider<string, unknown>({
+    midnightDbName: opts.name, accountId: opts.accountId, privateStoragePasswordProvider: opts.password,
+    ...(opts.levelFactory ? { levelFactory: opts.levelFactory } : {}),
+  });
+  const metaView = lvl.forContract(META);
+  const readRow = <T>(r: string) => metaView.get(r) as Promise<T | null>;
+  const writeRow = (r: string, v: unknown) => metaView.set(r, v);
+  const delRow = (r: string) => metaView.remove(r);
+  const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
+
+  // ---- locks (1.2.6, V-I17): key op = all(shared) -> <key> -> index; multi-key op = all(exclusive).
+  const L = (s: string) => `call-guard-vault:${opts.name}:${s}`;
+  const allShared = <T>(fn: () => Promise<T>) => locks.request(L('all'), { mode: 'shared' }, fn);
+  const allExcl = <T>(fn: () => Promise<T>) => locks.request(L('all'), { mode: 'exclusive' }, fn);
+  const keyLock = <T>(k: string, fn: () => Promise<T>) => locks.request(L(k), { mode: 'exclusive' }, fn);
+  const indexLock = <T>(fn: () => Promise<T>) => locks.request(L('index'), { mode: 'exclusive' }, fn);
+  const withKey = <T>(slot: Slot, fn: () => Promise<T>) => allShared(() => keyLock(slot.lock, fn));
+
+  // ---- network (1.6). current = last successful read; never a decision on a failed read (0.5).
+  let current: NetworkIdentity | undefined;
+  const readNet = async (): Promise<NetworkIdentity | undefined> => {
+    try { return { networkId: opts.networkId, genesis: normGenesis(await chain.genesis()) }; } catch { return undefined; }
+  };
+  current = await readNet();
+  try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* a refusal shows only in environment() */ }
+
+  // ---- open: canary (L3 salt race, both sub-stores) and header, under one exclusive lock.
+  let header: VaultHeader = await allExcl(async () => {
+    const canary = await readRow(ROW.canary);           // even a read makes Level write the salt metadata
+    if (canary === null) await writeRow(ROW.canary, { v: 2 });
+    if (signingMode === 'include') await lvl.getSigningKey(META); // the signing-key sub-store's salt (read is enough)
+    let h = await readRow<VaultHeader>(ROW.header);
+    if (!h) {
+      h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope, ...(current ? { network: current, networkSince: 'created' as const } : {}) };
+      await writeRow(ROW.header, h);
+    } else {
+      if (h.scope !== scope) throw new VaultConfigError('this store was made for another account (scope differs)');
+      if (!h.network && current) { h = { ...h, network: current, networkSince: 'adopted' }; await writeRow(ROW.header, h); }
+    }
+    return h;
+  });
+  const vaultId = header.vaultId;
+  const netState = (h: VaultHeader = header, cur: NetworkIdentity | undefined = current): NetworkState => !cur || !h.network ? 'unchecked' : sameNet(h.network, cur) ? 'same' : 'foreign-network';
+  const warnForeign = (h: VaultHeader) => emit({ kind: 'warning', code: 'foreign-network', detail: `store recorded network ${h.network?.networkId}/${h.network?.genesis.slice(0, 12)}…, current ${current?.networkId}/${current?.genesis.slice(0, 12)}…; reads only, nothing deleted` });
+  if (netState() === 'foreign-network') warnForeign(header);
+
+  const recordNetwork = (c: NetworkIdentity) => allExcl(async () => {
+    const h = (await readRow<VaultHeader>(ROW.header))!;
+    if (!h.network) { header = { ...h, network: c, networkSince: 'adopted' }; await writeRow(ROW.header, header); } else header = h;
+  });
+  /** Before a write (outside locks): an unchecked vault reads the network again (1.6.1). */
+  const beforeWrite = async () => {
+    if (current) return;
+    const c = await readNet(); if (!c) return;
+    current = c; if (!header.network) await recordNetwork(c);
+  };
+  /** Inside the write's lock: the header as stored now (another tab may have rebased), against the current network. */
+  const assertWritable = async () => {
+    const h = await readRow<VaultHeader>(ROW.header);
+    if (h) header = h;
+    if (current && header.network && !sameNet(header.network, current)) { warnForeign(header); throw new VaultForeignNetworkError(header.network, current); }
+  };
+
+  // ---- index (V-I5: index ⊇ keys with meta; it only grows, so a positive cache is safe across tabs).
+  const known = new Set<string>();
+  const readIndex = async (): Promise<IndexRow> => (await readRow<IndexRow>(ROW.index)) ?? { v: 2, keys: [], signing: [] };
+  const ensureIndexed = (e: IndexEntry) => known.has(e.key) ? Promise.resolve() : indexLock(async () => {
+    const idx = await readIndex();
+    if (!idx.keys.some((x) => x.key === e.key)) await writeRow(ROW.index, { ...idx, keys: [...idx.keys, e] });
+    known.add(e.key);
+  });
+  const ensureSigningIndexed = (addr: string) => known.has('s~' + addr) ? Promise.resolve() : indexLock(async () => {
+    const idx = await readIndex();
+    if (!idx.signing.includes(addr)) await writeRow(ROW.index, { ...idx, signing: [...idx.signing, addr] });
+    known.add('s~' + addr);
+  });
+
+  // ---- slots: a state key (contract, id) or a signing key (contract).
+  const addrOf = (a: string) => {
+    const v = lvl.forContract(a);                         // Level's own check (InvalidArgumentError), lower-cases
+    if (v.contractAddress === META) throw new InvalidArgumentError('call-guard vault: the META address (32 zero bytes) is reserved for vault meta');
+    return v.contractAddress;
+  };
+  const stateSlot = (addr: string, id: string): Slot => {
+    const key = keyOf(addr, id, scope); const view = lvl.forContract(addr);
+    return { key, metaRow: ROW.m(key), lock: key, read: () => view.get(id), write: (v) => view.set(id, v), del: () => view.remove(id), index: () => ensureIndexed({ key, contractAddress: addr, privateStateId: id }) };
+  };
+  const signingSlot = (addr: string): Slot => ({
+    key: 's~' + addr, metaRow: ROW.s(addr), lock: 's~' + addr,
+    read: () => lvl.getSigningKey(addr), write: (v) => lvl.setSigningKey(addr, v as any), del: () => lvl.removeSigningKey(addr), index: () => ensureSigningIndexed(addr),
+  });
+
+  // ---- meta arithmetic (1.2.1–1.2.3)
+  const newLineage = () => `${vaultId}.${globalThis.crypto.randomUUID()}`;
+  const now = () => new Date().toISOString();       // display only, never compared (0.8, V-I18)
+  const withHash = (m: KeyMeta, h: string): KeyMeta => { const o: KeyMeta = { ...m, stateHash: h, updatedAt: now() }; if (h === ABSENT) o.tombstone = true; else delete o.tombstone; delete o.next; return o; };
+  const fresh = (h: string): KeyMeta => { const l = newLineage(); return withHash({ v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, updatedAt: '' }, h); };
+  const split = (m: KeyMeta): KeyMeta => ({ ...m, ancestry: [{ lineage: m.lineage, generation: m.generation }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage(), generation: m.generation + 1 });
+  const ownLineage = (m: KeyMeta) => m.lineage.startsWith(vaultId + '.');
+  /** The next meta after a vault write (or an import / detected outside write): +1, in our own lineage (V-I3). */
+  const bump = (m: KeyMeta, h: string, outside = false): KeyMeta => {
+    const o = withHash(ownLineage(m) ? { ...m, generation: m.generation + 1 } : split(m), h);
+    if (outside) o.outsideWrites = (m.outsideWrites ?? 0) + 1;
+    return o;
+  };
+  const nextOf = (m: KeyMeta | null, h: string) => (m ? bump(m, h) : fresh(h));
+
+  /**
+   * 1.2.2 + 1.2.5 for one slot. Caller holds the slot's key lock (or all-exclusive). Returns the settled meta (null =
+   * no meta and no state) and the state. Writes only meta rows (allowed in foreign-network too).
+   * how = 'import': a change found right after an official import is counted without a warning (1.3 table ③).
+   */
+  const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
+    let m = await readRow<AnyMeta>(slot.metaRow);
+    const s = await slot.read();
+    const h = H(s);
+    let outside = false;
+    if (m && m.next) {
+      const base = isProv(m) ? ABSENT : m.stateHash;
+      if (h === m.next.meta.stateHash) { const fin = m.next.meta; await writeRow(slot.metaRow, fin); return { meta: fin, state: s }; }
+      if (h === base) {
+        if (isProv(m)) { await delRow(slot.metaRow); return { meta: null, state: s }; }
+        const b = strip(m); await writeRow(slot.metaRow, b); return { meta: b, state: s };
+      }
+      outside = how === 'access'; m = isProv(m) ? null : strip(m);
+      if (!m) await delRow(slot.metaRow);
+    } else if (m && isProv(m)) { await delRow(slot.metaRow); m = null; }   // defensive: a provisional row always has next
+    if (m && h !== m.stateHash) {
+      const out = how === 'access';
+      const b = bump(m, h, out); await writeRow(slot.metaRow, b);
+      if (out) emit({ kind: 'warning', code: 'outside-write', key: slot.key, generation: b.generation, detail: 'the stored value was changed outside the vault; counted as one generation, nothing deleted' });
+      return { meta: b, state: s };
+    }
+    if (!m && s !== null) {                                // 1.2.2: state without meta is adopted (first access)
+      await slot.index();
+      const a = fresh(h); if (outside) a.outsideWrites = 1;
+      await writeRow(slot.metaRow, a);
+      if (outside) emit({ kind: 'warning', code: 'outside-write', key: slot.key, generation: a.generation, detail: 'a first write was interrupted and the value changed outside the vault; adopted as found' });
+      return { meta: a, state: s };
+    }
+    return { meta: m, state: s };
+  };
+
+  /** 1.2.4 steps ②–⑤ for one slot whose meta is already settled. Caller holds the key lock (or all-exclusive). */
+  const writeSettled = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown): Promise<KeyMeta> => {
+    await slot.index();                                                                      // ②
+    const mark: AnyMeta = base ? { ...base, next: { meta: next, via } } : { v: 2, provisional: true, next: { meta: next, via } };
+    await writeRow(slot.metaRow, mark);                                                      // ③
+    try { if (next.stateHash === ABSENT) await slot.del(); else await slot.write(value); }   // ④
+    catch (e) {                                       // Level refused (e.g. a value superjson cannot carry): undo the mark
+      try { if (base) await writeRow(slot.metaRow, base); else await delRow(slot.metaRow); } catch { /* next access settles it */ }
+      throw e;
+    }
+    await writeRow(slot.metaRow, next);                                                      // ⑤
+    return next;
+  };
+  const writeSlot = async (slot: Slot, value: unknown, via: Via) => {
+    await beforeWrite();
+    return withKey(slot, async () => {
+      await assertWritable();
+      const { meta } = await settle(slot);
+      return writeSettled(slot, meta, nextOf(meta, H(value)), via, value);
+    });
+  };
+
+  /** Tombstone every slot (all-exclusive held): next marks, one Level clear, then the metas (V-I1 at every cut). */
+  const tombstoneAll = async (slots: Slot[], clear: () => Promise<void>) => {
+    const marks: [Slot, KeyMeta][] = [];
+    for (const slot of slots) {
+      const { meta } = await settle(slot);
+      if (!meta) continue;
+      const nx = bump(meta, ABSENT);
+      await writeRow(slot.metaRow, { ...meta, next: { meta: nx, via: 'remove' } });
+      marks.push([slot, nx]);
+    }
+    try { await clear(); } catch (e) { for (const [slot] of marks) await settle(slot).catch(() => {}); throw e; }
+    for (const [slot, nx] of marks) await writeRow(slot.metaRow, nx);
+  };
+  const contractSlots = (idx: IndexRow, addr: string) => idx.keys.filter((e) => e.contractAddress === addr).map((e) => stateSlot(e.contractAddress, e.privateStateId));
+  const lineOf = (key: string, m: KeyMeta) => `${key}:${m.lineage}:${m.generation}:${m.stateHash}`;
+
+  // ---- per-contract view (1.3 table)
+  const view = (contractAddress: string): ContractPrivateStates<string, unknown> => {
+    const addr = addrOf(contractAddress);
+    const lv = lvl.forContract(addr);
+    return {
+      contractAddress: addr as any,
+      get: async (id) => { const slot = stateSlot(addr, id); return withKey(slot, async () => { const { state } = await settle(slot); return state === undefined ? null : state; }); },
+      set: async (id, state) => { await writeSlot(stateSlot(addr, id), state, state === null || state === undefined ? 'remove' : 'write'); },
+      remove: async (id) => { await writeSlot(stateSlot(addr, id), null, 'remove'); },
+      clear: async () => { await beforeWrite(); await allExcl(async () => { await assertWritable(); await tombstoneAll(contractSlots(await readIndex(), addr), () => lv.clear()); }); },
+      exportPrivateStates: async (o?: ExportPrivateStatesOptions): Promise<PrivateStateExport> => allShared(async () => {
+        for (const slot of contractSlots(await readIndex(), addr)) await keyLock(slot.lock, () => settle(slot));
+        return lv.exportPrivateStates(o);
+      }),
+      importPrivateStates: async (d: PrivateStateExport, o?: ImportPrivateStatesOptions): Promise<ImportPrivateStatesResult> => {
+        await beforeWrite();
+        return allExcl(async () => {
+          await assertWritable();
+          const slots = contractSlots(await readIndex(), addr);
+          for (const slot of slots) await settle(slot);                        // ①
+          try { return await lv.importPrivateStates(d, o); }                      // ② official, as is
+          finally { for (const slot of slots) await settle(slot, 'import'); }    // ③ +1 where the hash moved; new ids: first access
+        });
+      },
+    };
+  };
+
+  // ---- signing keys (1.4)
+  const delegate = opts.signingKeyDelegate;
+  const offMember = <K extends keyof SigningKeyMembers>(k: K): SigningKeyMembers[K] => {
+    if (delegate) return (delegate[k] as any).bind(delegate);
+    const none: Record<string, (...a: any[]) => Promise<any>> = {
+      getSigningKey: async () => null, removeSigningKey: async () => {}, clearSigningKeys: async () => {},
+      setSigningKey: async () => { throw new VaultSigningKeysOffError('setSigningKey'); },
+      exportSigningKeys: async () => { throw new VaultSigningKeysOffError('exportSigningKeys'); },
+      importSigningKeys: async () => { throw new VaultSigningKeysOffError('importSigningKeys'); },
+    };
+    return none[k] as any;
+  };
+  const signingSlots = (idx: IndexRow) => idx.signing.map(signingSlot);
+  const signing: SigningKeyMembers = signingMode === 'off' ? {
+    setSigningKey: offMember('setSigningKey'), getSigningKey: offMember('getSigningKey'), removeSigningKey: offMember('removeSigningKey'),
+    clearSigningKeys: offMember('clearSigningKeys'), exportSigningKeys: offMember('exportSigningKeys'), importSigningKeys: offMember('importSigningKeys'),
+  } : {
+    getSigningKey: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => (await settle(slot)).state as any); },
+    setSigningKey: async (a, k) => { await writeSlot(signingSlot(addrOf(a)), k, 'write'); },
+    removeSigningKey: async (a) => { await writeSlot(signingSlot(addrOf(a)), null, 'remove'); },
+    clearSigningKeys: async () => { await beforeWrite(); await allExcl(async () => { await assertWritable(); await tombstoneAll(signingSlots(await readIndex()), () => lvl.clearSigningKeys()); }); },
+    exportSigningKeys: async (o?: ExportSigningKeysOptions): Promise<SigningKeyExport> => allShared(async () => {
+      for (const slot of signingSlots(await readIndex())) await keyLock(slot.lock, () => settle(slot));
+      return lvl.exportSigningKeys(o);
+    }),
+    importSigningKeys: async (d: SigningKeyExport, o?: ImportSigningKeysOptions): Promise<ImportSigningKeysResult> => {
+      await beforeWrite();
+      return allExcl(async () => {
+        await assertWritable();
+        const slots = signingSlots(await readIndex());
+        for (const slot of slots) await settle(slot);
+        try { return await lvl.importSigningKeys(d, o); } finally { for (const slot of slots) await settle(slot, 'import'); }
+      });
+    },
+  };
+
+  // ---- archive (1.6.3): a kind 'archive' backup in the section 2 format, every archivable key.
+  const readAnchor = async (): Promise<{ height: number; blockHash: string; chainTime: string }> => {
+    try {
+      if (opts.indexerUri) {
+        const r = await fetch(opts.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ block { height timestamp hash } g: block(offset: { height: 0 }) { hash } }' }), signal: AbortSignal.timeout(10_000) });
+        const j = await r.json(); const b = j?.data?.block;
+        if (!r.ok || !Number.isSafeInteger(b?.height) || typeof b?.hash !== 'string' || typeof b?.timestamp !== 'number') throw new Error('no block');
+        return { height: b.height, blockHash: normGenesis(b.hash), chainTime: new Date(b.timestamp < 1e12 ? b.timestamp * 1000 : b.timestamp).toISOString() };
+      }
+      if (typeof opts.chain?.anchor === 'function') return await opts.chain.anchor();
+    } catch (e) { throw new VaultOfflineError('archive (anchor block)', e); }
+    throw new VaultOfflineError('archive needs indexerUri (or a chain with anchor())');
+  };
+  const pointOf = (m: KeyMeta, privateStateId: string): KeyPoint => {
+    const { next: _n, updatedAt: _u, outsideWrites: _o, ...p } = m; return { ...p, privateStateId };
+  };
+
+  const vault: Vault = {
+    get vaultId() { return vaultId; },
+    get scope() { return scope; },
+    forContract: view,
+    clearAll: async () => {
+      await beforeWrite();
+      await allExcl(async () => {
+        await assertWritable();
+        const idx = await readIndex();
+        for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
+      });
+    },
+    ...signing,
+    update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>) => {
+      const slot = stateSlot(addrOf(contractAddress), privateStateId);
+      await beforeWrite();
+      return withKey(slot, async () => {
+        await assertWritable();
+        const { meta, state } = await settle(slot);
+        const next = await fn((state ?? null) as PS | null);          // fn throws -> nothing written
+        await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next);
+        return next;
+      });
+    },
+    meta: async (contractAddress, privateStateId) => {
+      const slot = stateSlot(addrOf(contractAddress), privateStateId);
+      return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; });
+    },
+    list: () => allShared(async () => {
+      const idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
+      for (const e of idx.keys) {
+        const slot = stateSlot(e.contractAddress, e.privateStateId);
+        try { if ((await keyLock(slot.lock, () => settle(slot))).meta) entries.push(e); } catch { unreadable.push(e.key); }
+      }
+      return { entries, unreadable };
+    }),
+    adopt: async (keys) => {
+      for (const k of keys) { const slot = stateSlot(addrOf(k.contractAddress), k.privateStateId); await withKey(slot, () => settle(slot)); }
+    },
+    importRecord: async (ref, state, point, expect, mode) => {
+      const slot = stateSlot(addrOf(ref.contractAddress), ref.privateStateId);
+      await beforeWrite();
+      await withKey(slot, async () => {
+        await assertWritable();
+        const { meta: d, state: s } = await settle(slot);
+        const cur = d ? { generation: d.generation, stateHash: H(s) } : s === null ? null : { generation: 0, stateHash: H(s) };
+        const ok = expect === null ? d === null && s === null : !!cur && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
+        if (!ok) throw new VaultRaceError(slot.key, expect, cur);                     // V-I10: nothing written
+        const h = H(state);
+        if (mode === 'copy') {
+          if (h !== point.stateHash) throw new InvalidArgumentError('call-guard vault: importRecord point.stateHash does not match the state');
+          const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), stateHash: h, updatedAt: '' }, h);
+          await writeSettled(slot, d, nx, 'copy', state);
+        } else {
+          if (!d) throw new InvalidArgumentError(`call-guard vault: importRecord 'rollback' needs a device record`);
+          const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
+          const nx = withHash({ ...d, ancestry, lineage: newLineage(), generation: d.generation + 1, root: d.root }, h);
+          delete nx.outsideWrites;
+          await writeSettled(slot, d, nx, 'rollback', state);
+        }
+      });
+    },
+    network: async () => {
+      const cur = await readNet();
+      current = cur;
+      if (cur && !header.network) await recordNetwork(cur);
+      const h = await allShared(async () => (await readRow<VaultHeader>(ROW.header))!);
+      header = h;
+      const state = netState(h, cur);
+      if (state === 'foreign-network') warnForeign(h);
+      return { ...(h.network ? { recorded: h.network } : {}), ...(cur ? { current: cur } : {}), state, ...(h.archived ? { archived: h.archived } : {}) };
+    },
+    archive: async (o) => {
+      if (!o || (typeof o.password !== 'string' && typeof o.password !== 'function')) throw new VaultConfigError('archive needs { password } (the backup password, 1.5.2)');
+      const password = typeof o.password === 'function' ? await o.password() : o.password;
+      const anchor = await readAnchor();
+      return allExcl(async () => {
+        const h = (await readRow<VaultHeader>(ROW.header))!;
+        const network = h.network ?? current;
+        if (!network) throw new VaultOfflineError('archive (no network recorded and none readable)');
+        const idx = await readIndex();
+        const lines: string[] = []; const skipped: string[] = [];
+        const groups = new Map<string, { id: string; key: string; meta: KeyMeta; state: unknown }[]>();
+        for (const e of idx.keys) {
+          const { meta, state } = await settle(stateSlot(e.contractAddress, e.privateStateId));
+          if (!meta) continue;
+          lines.push(lineOf(e.key, meta));
+          if (meta.stateHash === OPAQUE) { skipped.push(e.key); continue; }
+          const g = groups.get(e.contractAddress) ?? []; g.push({ id: e.privateStateId, key: e.key, meta, state }); groups.set(e.contractAddress, g);
+        }
+        const signingRows: { addr: string; meta: KeyMeta; state: unknown }[] = [];
+        if (o.includeSigningKeys && signingMode === 'include') {
+          for (const a of idx.signing) { const { meta, state } = await settle(signingSlot(a)); if (meta && meta.stateHash !== OPAQUE) signingRows.push({ addr: a, meta, state }); }
+        }
+        const packed = await withStage(scope, () => password, async (stage) => {
+          await stage.forContract(META).get('policy');                       // Level's password policy, before sealing (1.5.2)
+          const contracts: { contractAddress: string; export: PrivateStateExport | null; points: KeyPoint[] }[] = [];
+          for (const [addr, rows] of groups) {
+            const live = rows.filter((r) => r.meta.stateHash !== ABSENT);
+            for (const r of live) await stage.forContract(addr).set(r.id, r.state);
+            contracts.push({ contractAddress: addr, export: live.length ? await stage.forContract(addr).exportPrivateStates({ password }) : null, points: rows.map((r) => pointOf(r.meta, r.id)) });
+          }
+          let signingKeys: { export: SigningKeyExport; points: (KeyPoint & { contractAddress: string })[] } | undefined;
+          const liveKeys = signingRows.filter((r) => r.meta.stateHash !== ABSENT);
+          if (liveKeys.length) {
+            for (const r of liveKeys) await stage.setSigningKey(r.addr, r.state as any);
+            signingKeys = { export: await stage.exportSigningKeys({ password }), points: signingRows.map((r) => ({ ...pointOf(r.meta, ''), contractAddress: r.addr })) };
+          }
+          return { contracts, signingKeys };
+        });
+        const archivedKeys = new Set([...groups.values()].flat().map((r) => r.key));
+        const journal = (o.journal ?? []).filter((e) => (e.phase === 'submitting' || e.phase === 'submitted') && archivedKeys.has(e.key) && e.scope === scope && (!e.network || normGenesis(e.network) === network.genesis));
+        const backupId = globalThis.crypto.randomUUID(); const createdAt = now();
+        const payload = { v: 2, kind: 'archive', backupId, createdAt, network, anchor, source: { vaultId, scope, callGuard: (pkg as any).version as string }, contracts: packed.contracts, ...(packed.signingKeys ? { signingKeys: packed.signingKeys } : {}), journal };
+        const salt = newSalt();
+        const box = await seal(await deriveKey(password, salt), encode(payload));
+        header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines) } };
+        await writeRow(ROW.header, header);
+        if (skipped.length) emit({ kind: 'warning', code: 'archive-skipped', detail: `${skipped.length} key(s) hold values outside the journalable range ('opaque') and are not in the archive` });
+        return JSON.stringify({ format: 'call-guard-backup', v: 2, salt, box });
+      });
+    },
+    rebaseNetwork: async (seen) => allExcl(async () => {
+      const cur = await readNet();
+      if (!cur) throw new VaultOfflineError('rebaseNetwork');
+      const h = (await readRow<VaultHeader>(ROW.header))!;
+      if (!seen || !sameNet(cur, seen.network)) throw new VaultStaleDecisionError('the network read now is not the one you saw');
+      if (h.network && sameNet(seen.network, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
+      if (!h.archived || h.archived.backupId !== seen.archivedBackupId) throw new VaultStaleDecisionError('the archive you saw is not the one recorded');
+      const idx = await readIndex(); const lines: string[] = [];
+      for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) lines.push(lineOf(e.key, meta)); }
+      if ((await digestOf(lines)) !== h.archived.digest) throw new VaultStaleDecisionError('the stored states changed since the archive');
+      for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
+      header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
+      await writeRow(ROW.header, header);
+    }),
+    changePassword: (oldP, newP, o) => allExcl(() => lvl.changePassword(oldP, newP, o)),
+    changeSigningKeysPassword: (oldP, newP, o) => {
+      if (signingMode === 'include') return allExcl(() => lvl.changeSigningKeysPassword(oldP, newP, o));
+      const d = delegate as any;
+      if (d?.changeSigningKeysPassword) return d.changeSigningKeysPassword(oldP, newP, o);
+      return Promise.reject(new VaultSigningKeysOffError('changeSigningKeysPassword'));
+    },
+    environment: async () => {
+      let persisted: boolean | 'unknown' = 'unknown';
+      try { const p = await (globalThis as any).navigator?.storage?.persisted?.(); if (typeof p === 'boolean') persisted = p; } catch { /* unknown */ }
+      const opaqueKeys = await allShared(async () => {
+        const out: string[] = [];
+        for (const e of (await readIndex()).keys) { const m = await readRow<AnyMeta>(ROW.m(e.key)); if (m && !isProv(m) && m.stateHash === OPAQUE) out.push(e.key); }
+        return out;
+      });
+      return { persisted, webLocks: usingWebLocks, indexedDB: typeof (globalThis as any).indexedDB !== 'undefined', signingKeys: signingMode, network: netState(), passwordSource, opaqueKeys };
+    },
+  };
+  return vault;
+}

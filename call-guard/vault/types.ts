@@ -1,0 +1,69 @@
+// vault types (CONTRACTS v3 section 1.2, 1.3). Stored under the fixed META address inside the official Level store.
+import type { PrivateStateProvider } from '@midnightntwrk/midnight-js-types';
+import type { PrivateStoragePasswordProvider, LevelFactory } from '@midnightntwrk/midnight-js-level-private-state-provider';
+import type { ChainReader, JournalEntry } from '../src/browser.ts';
+
+/** 0.5: tells networks apart. `genesis` (lower case, no 0x) decides; `networkId` alone cannot see a restart. */
+export interface NetworkIdentity { networkId: string; genesis: string }
+
+/** A place in a key's history. lineage = `${vaultId}.${uuid}`. */
+export interface Point { lineage: string; generation: number }
+
+export interface VaultHeader {
+  v: 2; vaultId: string; scope: string; network?: NetworkIdentity;
+  networkSince?: 'created' | 'adopted';
+  archived?: { backupId: string; at: string; digest: string };
+}
+
+export type Via = 'write' | 'remove' | 'copy' | 'rollback';
+export interface KeyMeta {
+  v: 2; root: string; lineage: string; generation: number;
+  ancestry: Point[];          // most recent first, at most 16
+  stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
+  tombstone?: true; outsideWrites?: number; updatedAt: string; // updatedAt: display only (0.8)
+  next?: { meta: KeyMeta; via: Via };
+}
+/** First write of a key that had no meta (1.2.4 step 3). */
+export interface ProvisionalMeta { v: 2; provisional: true; next: { meta: KeyMeta; via: Via } }
+
+/** 0.3: the guard's key, keyOf(contractAddress.toLowerCase(), privateStateId, scope). */
+export interface KeyRef { contractAddress: string; privateStateId: string }
+export interface IndexEntry extends KeyRef { key: string }
+
+/** In-app events. No plaintext state, password or key material (0.7, V-I16); state hashes are allowed in-app. */
+export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped';
+export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: string; generation?: number; detail: string }
+
+/** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there. */
+export interface LockManagerLike {
+  request<T>(name: string, options: { mode?: 'shared' | 'exclusive'; ifAvailable?: boolean }, cb: (lock: unknown) => Promise<T> | T): Promise<T>;
+}
+
+/** The six signing-key members of PrivateStateProvider (used for `signingKeyDelegate`). */
+export type SigningKeyMembers = Pick<PrivateStateProvider<string, unknown>, 'setSigningKey' | 'getSigningKey' | 'removeSigningKey' | 'clearSigningKeys' | 'exportSigningKeys' | 'importSigningKeys'>;
+
+export type PasswordSource = 'passphrase' | 'device-secret' | 'app';
+
+export interface VaultOptions {
+  /** Level `midnightDbName`. */
+  name: string;
+  /** Level `accountId` (the wallet's coin public key; never changed) = vault scope = guard scope (1.3.5). */
+  accountId: string;
+  /** Level store password provider (1.5). Not derived, not stored by the vault. */
+  password: PrivateStoragePasswordProvider;
+  networkId: string;
+  /** One of the two: where the genesis hash is read (1.6). */
+  indexerUri?: string;
+  chain?: ChainReader & { anchor?: () => Promise<{ height: number; blockHash: string; chainTime: string }> };
+  /** 'off' (default): the six signing-key members go to `signingKeyDelegate` (required; `null` = this DApp never deploys). */
+  signingKeys?: 'off' | 'include';
+  signingKeyDelegate?: SigningKeyMembers | null;
+  levelFactory?: LevelFactory;
+  /** Web Locks to use. Default navigator.locks. Node has none: pass memoryLocks() (one process only). */
+  locks?: LockManagerLike;
+  /** Where the password comes from, shown by environment() (ui 5.4). deviceSecret() providers are recognised. */
+  passwordSource?: PasswordSource;
+  onEvent?: (e: VaultEvent) => void;
+}
+
+export type { JournalEntry };

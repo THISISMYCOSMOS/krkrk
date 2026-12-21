@@ -1,0 +1,473 @@
+// vault Node unit tests (CONTRACTS v3 section 1, invariants V-I1–V-I18 in section 8), official Level 6.0.0 over
+// memory-level (test/vault.helpers.ts). Browser end criteria V1–V4 are in test/vault.browser.ts.
+//   node test/vault.unit.ts
+import assert from 'node:assert/strict';
+import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/index.ts';
+import { deriveKey, unseal, decode } from '../src/seal.ts';
+import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
+import { META, H, VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
+import { PW, ADDR_A, ADDR_B, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, type Env } from './vault.helpers.ts';
+
+const key = (addr: string, id: string, scope = 'acct-1') => keyOf(addr.toLowerCase(), id, scope);
+const SK1 = { tag: 'schnorr', value: '11'.repeat(32) } as any;
+const SK2 = { tag: 'schnorr', value: '22'.repeat(32) } as any;
+
+/** V-I1 for one key, checked on the RAW meta row after a settling access: no next, not provisional, H(S) = stateHash. */
+async function consistent(e: Env, v: Vault, addr: string, id: string) {
+  const m = await v.meta(addr, id);
+  const raw = await metaRow(e, key(addr, id));
+  const s = await bare(e).forContract(addr).get(id);
+  if (!m) { assert.equal(raw, null, 'no meta -> no row'); assert.equal(s, null, 'no meta -> no state'); return null; }
+  assert.ok(raw && !raw.next && !raw.provisional, 'raw meta row has no next mark');
+  assert.equal(raw.stateHash, H(s), 'H(S) = M.stateHash');
+  const idx = await indexRow(e);
+  assert.ok(idx.keys.some((x: any) => x.key === key(addr, id)), 'V-I5: key with meta is indexed');
+  return m;
+}
+/** V-I5 over every meta row in the db. */
+async function indexCovers(e: Env) {
+  const names = await metaRowNames(e); const idx = await indexRow(e);
+  for (const n of names.filter((x) => x.startsWith('cg~m~'))) assert.ok(idx.keys.some((x: any) => 'cg~m~' + x.key === n), `V-I5: ${n.slice(0, 20)} indexed`);
+}
+
+// ---------- V1 pin: Level 6.0.0 accepts the META address
+await check('V1 pin: official Level 6.0.0 accepts META (32 zero bytes) as a contract address; vault rows live there', async () => {
+  const e = env(); await open(e);
+  const b = bare(e);
+  await b.forContract(META).set('probe', { x: 1 });
+  assert.deepEqual(await b.forContract(META).get('probe'), { x: 1 });
+  const names = await metaRowNames(e);
+  assert.ok(names.includes('cg~canary') && names.includes('cg~vault'), 'canary and header at META');
+});
+
+// ---------- V-I1 / V-I2 / V-I4 / V-I5 / V-I11: a cut before every write of every write path
+type Op = { name: string; pre: (v: Vault) => Promise<void>; run: (v: Vault) => Promise<unknown>; id: string; before: unknown; after: unknown };
+const ops: Op[] = [
+  { name: 'first set (no meta yet)', pre: async () => {}, run: (v) => v.forContract(ADDR_A).set('k', { n: 1n }), id: 'k', before: null, after: { n: 1n } },
+  { name: 'overwrite set', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', { n: 2n }), id: 'k', before: { n: 1n }, after: { n: 2n } },
+  { name: 'update()', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.update(ADDR_A, 'k', (c: any) => ({ n: c.n + 1n })), id: 'k', before: { n: 1n }, after: { n: 2n } },
+  { name: 'remove', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).remove('k'), id: 'k', before: { n: 1n }, after: null },
+  { name: 'set(null) = remove', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', null), id: 'k', before: { n: 1n }, after: null },
+  { name: 'same value again', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', { n: 1n }), id: 'k', before: { n: 1n }, after: { n: 1n } },
+  { name: 'opaque value (Map)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', new Map([[1, 'x']])), id: 'k', before: { n: 1n }, after: new Map([[1, 'x']]) },
+  { name: 'clear() (two keys)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); await v.forContract(ADDR_A).set('j', { n: 9n }); }, run: (v) => v.forContract(ADDR_A).clear(), id: 'k', before: { n: 1n }, after: null },
+  { name: 'importRecord copy onto a key', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: async (v) => { const m = (await v.meta(ADDR_A, 'k'))!; await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 5n }, { v: 2, root: m.root, lineage: 'other.l1', generation: 7, ancestry: [], stateHash: H({ n: 5n }) }, { generation: m.generation, stateHash: m.stateHash }, 'copy'); }, id: 'k', before: { n: 1n }, after: { n: 5n } },
+];
+for (const op of ops) {
+  // how many writes does the op make?
+  const probe = env(); const pv = await open(probe); await op.pre(pv);
+  const w0 = probe.db.writes; await op.run(pv); const n = probe.db.writes - w0;
+  const g0 = (await pv.meta(ADDR_A, op.id))?.generation ?? 0;
+  await check(`V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the ${n} writes of "${op.name}": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning`, async () => {
+    for (let k = 0; k < n; k++) {
+      const e = env(); const v = await open(e); await op.pre(v);
+      const namesBefore = (await metaRowNames(e)).filter((x) => x.startsWith('cg~m~'));
+      const gBefore = (await v.meta(ADDR_A, op.id))?.generation ?? 0;
+      e.db.arm(k);
+      await assert.rejects(op.run(v), /crashed/, `cut ${k} must interrupt`);
+      e.db.restart();
+      const v2 = await open(e);
+      const m = await consistent(e, v2, ADDR_A, op.id);
+      const s = await bare(e).forContract(ADDR_A).get(op.id);
+      const isBefore = H(s) === H(op.before) && (H(s) !== 'opaque' || op.before instanceof Map);
+      const isAfter = H(s) === H(op.after);
+      assert.ok(isBefore || isAfter, `cut ${k}: S is the value before or after`);
+      const g = m?.generation ?? 0;
+      const gAfter = op.name.startsWith('importRecord copy') ? 7 : gBefore + 1;   // copy takes the backup point's generation
+      if (H(op.before) !== H(op.after)) assert.equal(g, isAfter ? gAfter : gBefore, `cut ${k}: generation`);
+      else assert.ok(g === gBefore || g === gBefore + 1, `cut ${k}: same value -> +0 or +1`);
+      assert.ok(!e.events.some((x) => x.code === 'outside-write'), `cut ${k}: an interrupted vault write is not an outside write`);
+      const namesAfter = (await metaRowNames(e)).filter((x) => x.startsWith('cg~m~'));
+      for (const nm of namesBefore) assert.ok(namesAfter.includes(nm), `cut ${k}: V-I4 meta row ${nm.slice(0, 16)} kept`);
+      await indexCovers(e);
+      if (op.name.startsWith('clear')) await consistent(e, v2, ADDR_A, 'j');
+    }
+    assert.ok(g0 >= 1);
+  });
+}
+
+// ---------- V-I2 exact counts
+await check('V-I2: 10 completed writes = +10, a same-value write = +1, remove = +1, outside writes = +1 per detection, generation never goes down', async () => {
+  const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
+  for (let i = 1; i <= 10; i++) await A.set('k', { n: BigInt(i) });
+  assert.equal((await v.meta(ADDR_A, 'k'))!.generation, 10);
+  await A.set('k', { n: 10n }); assert.equal((await v.meta(ADDR_A, 'k'))!.generation, 11);
+  await A.remove('k'); const m = (await v.meta(ADDR_A, 'k'))!; assert.equal(m.generation, 12); assert.equal(m.tombstone, true); assert.equal(m.stateHash, 'absent');
+  await bare(e).forContract(ADDR_A).set('k', { n: 77n }); await bare(e).forContract(ADDR_A).set('k', { n: 78n }); // two outside writes, one detection
+  assert.deepEqual(await A.get('k'), { n: 78n });
+  const m2 = (await v.meta(ADDR_A, 'k'))!; assert.equal(m2.generation, 13); assert.equal(m2.outsideWrites, 1); assert.equal(m2.tombstone, undefined);
+  assert.equal(e.events.filter((x) => x.code === 'outside-write').length, 1);
+  await bare(e).forContract(ADDR_A).remove('k');                                          // outside delete: detected, nothing re-created
+  assert.equal(await A.get('k'), null); const m3 = (await v.meta(ADDR_A, 'k'))!; assert.equal(m3.generation, 14); assert.equal(m3.stateHash, 'absent'); assert.equal(m3.outsideWrites, 2);
+});
+
+// ---------- V-I3 lineage
+await check('V-I3: a copied foreign point is split on the next local write (own lineage, ancestry keeps it, root kept); an outside write on a foreign lineage splits too; rollback starts a new own lineage with device+backup ancestry', async () => {
+  const e = env(); const v = await open(e);
+  await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 1n }, { v: 2, root: 'R.root', lineage: 'other.L', generation: 4, ancestry: [{ lineage: 'other.L0', generation: 2 }], stateHash: H({ n: 1n }) }, null, 'copy');
+  let m = (await v.meta(ADDR_A, 'k'))!;
+  assert.equal(m.lineage, 'other.L'); assert.equal(m.generation, 4); assert.equal(m.root, 'R.root');
+  await v.forContract(ADDR_A).set('k', { n: 2n });
+  m = (await v.meta(ADDR_A, 'k'))!;
+  assert.ok(m.lineage.startsWith(v.vaultId + '.')); assert.equal(m.generation, 5); assert.equal(m.root, 'R.root');
+  assert.deepEqual(m.ancestry.slice(0, 2), [{ lineage: 'other.L', generation: 4 }, { lineage: 'other.L0', generation: 2 }]);
+  // outside write on a foreign lineage
+  await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'j' }, { n: 1n }, { v: 2, root: 'R2', lineage: 'other.M', generation: 9, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy');
+  await bare(e).forContract(ADDR_A).set('j', { n: 3n });
+  const mj = (await v.meta(ADDR_A, 'j'))!;
+  assert.ok(mj.lineage.startsWith(v.vaultId + '.')); assert.equal(mj.generation, 10); assert.deepEqual(mj.ancestry[0], { lineage: 'other.M', generation: 9 }); assert.equal(mj.outsideWrites, 1);
+  // rollback
+  const d = (await v.meta(ADDR_A, 'k'))!;
+  await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 1n }, { v: 2, root: 'R.root', lineage: 'other.L', generation: 4, ancestry: [{ lineage: 'other.L0', generation: 2 }], stateHash: H({ n: 1n }) }, { generation: d.generation, stateHash: d.stateHash }, 'rollback');
+  const r = (await v.meta(ADDR_A, 'k'))!;
+  assert.ok(r.lineage.startsWith(v.vaultId + '.') && r.lineage !== d.lineage); assert.equal(r.generation, d.generation + 1); assert.equal(r.root, 'R.root');
+  assert.deepEqual(r.ancestry.slice(0, 3), [{ lineage: d.lineage, generation: d.generation }, { lineage: 'other.L', generation: 4 }, { lineage: 'other.L0', generation: 2 }]);
+  assert.deepEqual(await v.forContract(ADDR_A).get('k'), { n: 1n });
+  // ancestry is capped at 16 (a copied point with 20 ancestors, then a local write splits it)
+  const long = Array.from({ length: 20 }, (_, i) => ({ lineage: `o.${i}`, generation: 20 - i }));
+  await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'q' }, { n: 1n }, { v: 2, root: 'R3', lineage: 'o.top', generation: 21, ancestry: long, stateHash: H({ n: 1n }) }, null, 'copy');
+  assert.equal((await v.meta(ADDR_A, 'q'))!.ancestry.length, 16, 'copy keeps at most 16');
+  await v.forContract(ADDR_A).set('q', { n: 2n });
+  const mq = (await v.meta(ADDR_A, 'q'))!; assert.equal(mq.ancestry.length, 16); assert.deepEqual(mq.ancestry[0], { lineage: 'o.top', generation: 21 });
+});
+
+// ---------- V-I4 tombstones persist
+await check('V-I4: remove / clear / clearAll / rebaseNetwork keep every meta row (tombstones); only a provisional row may vanish', async () => {
+  const e = env(); const v = await open(e);
+  await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_A).set('b', { n: 2n }); await v.forContract(ADDR_B).set('c', { n: 3n });
+  const count = async () => (await metaRowNames(e)).filter((x) => x.startsWith('cg~m~')).length;
+  assert.equal(await count(), 3);
+  await v.forContract(ADDR_A).remove('a'); assert.equal(await count(), 3);
+  await v.forContract(ADDR_A).clear(); assert.equal(await count(), 3);
+  await v.forContract(ADDR_A).set('a', { n: 4n });
+  await v.clearAll(); assert.equal(await count(), 3);
+  for (const [a, id] of [[ADDR_A, 'a'], [ADDR_A, 'b'], [ADDR_B, 'c']] as const) { const m = (await v.meta(a, id))!; assert.equal(m.tombstone, true); assert.equal(await v.forContract(a).get(id), null); }
+  assert.equal((await v.meta(ADDR_A, 'a'))!.generation, 5); // set, remove, clear (already absent: still a finished removal, +1), set, clearAll
+  const names = await metaRowNames(e); for (const r of ['cg~canary', 'cg~vault', 'cg~index']) assert.ok(names.includes(r), `${r} survives clearAll (Level clearAll never called, V-I6)`);
+});
+
+// ---------- V-I6 META isolation
+await check('V-I6: forContract(META) and setSigningKey(META) refused (InvalidArgumentError); app export holds no cg~ row; clearAll keeps META rows', async () => {
+  const e = env(); const v = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined });
+  assert.throws(() => v.forContract(META), InvalidArgumentError);
+  assert.throws(() => v.forContract('c1'), InvalidArgumentError);
+  await assert.rejects(v.setSigningKey(META as any, SK1), InvalidArgumentError);
+  await v.forContract(ADDR_A).set('x', { n: 1n }); await v.forContract(ADDR_A).set('y', { n: 2n });
+  const ex = await v.forContract(ADDR_A).exportPrivateStates();
+  const e2 = env(); const b2 = bare(e2);
+  const r = await b2.forContract(ADDR_B).importPrivateStates(ex);
+  assert.equal(r.imported, 2, 'exactly the two app states, no vault row');
+  assert.equal(await b2.forContract(ADDR_B).get('cg~canary'), null); assert.equal(await b2.forContract(ADDR_B).get('cg~index'), null);
+  assert.deepEqual(await b2.forContract(ADDR_B).get('x'), { n: 1n });
+});
+
+// ---------- V-I7 Level compatibility
+await check('V-I7: the bare official provider (same name/account/password) reads every app state the vault wrote; the vault adopts what the bare provider wrote (1.2.2)', async () => {
+  const e = env(); const v = await open(e);
+  const vals: [string, string, unknown][] = [[ADDR_A, 'a', { n: 1n, b: new Uint8Array([1, 2]) }], [ADDR_A, 'b', 'text'], [ADDR_B, 'c', new Map([['k', 1n]])]];
+  for (const [a, id, val] of vals) await v.forContract(a).set(id, val);
+  const b = bare(e);
+  for (const [a, id, val] of vals) assert.deepEqual(await b.forContract(a).get(id), val);
+  await b.forContract(ADDR_B).set('pre', { old: true });                  // state written without the vault
+  const m = (await v.meta(ADDR_B, 'pre'))!;
+  assert.equal(m.generation, 1); assert.equal(m.stateHash, H({ old: true })); assert.equal(m.outsideWrites, undefined);
+  assert.ok((await v.list()).entries.some((x) => x.privateStateId === 'pre'));
+});
+
+// ---------- V-I8 no refusal by value
+await check(`V-I8: Map / Set / Date / Buffer / nested undefined are stored and counted ('opaque'); get gives them back; environment lists them; Level's own refusal writes nothing`, async () => {
+  const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
+  const vals: unknown[] = [new Map([[1n, 'a']]), new Set([1, 2]), new Date(5), Buffer.from('ab'), { a: undefined, b: 1 }];
+  for (const [i, val] of vals.entries()) { await A.set('o' + i, val); assert.deepEqual(await A.get('o' + i), val); const m = (await v.meta(ADDR_A, 'o' + i))!; assert.equal(m.stateHash, 'opaque'); assert.equal(m.generation, 1); }
+  await A.set('o0', new Map([[2n, 'b']])); assert.equal((await v.meta(ADDR_A, 'o0'))!.generation, 2);
+  assert.equal((await v.environment()).opaqueKeys.length, vals.length);
+  class Thing { x = 1; }
+  await A.set('t', { n: 1n });
+  await assert.rejects(A.set('t', new Thing()), (err: any) => /Serializ/.test(err.name), 'Level refuses a class instance');
+  const raw = await metaRow(e, key(ADDR_A, 't')); assert.equal(raw.next, undefined); assert.equal(raw.generation, 1); assert.deepEqual(await A.get('t'), { n: 1n });
+  // documented limit: an outside write from one opaque value to another is not seen
+  await bare(e).forContract(ADDR_A).set('o1', new Set([3]));
+  assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, undefined);
+});
+
+// ---------- V-I9 never deletes
+await check('V-I9: foreign network refuses every write (nothing written, nothing deleted, reads and settling still work); a wrong password stops at open and deletes nothing', async () => {
+  const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
+  await A.set('k', { n: 1n }); await A.set('j', { n: 2n });
+  await v.forContract(ADDR_A).set('pre', 0); await bare(e).forContract(ADDR_A).set('pre', 1); // to be settled later
+  e.chain.g = G2;
+  const v2 = await open(e);
+  assert.equal((await v2.network()).state, 'foreign-network');
+  const before = await rawRows(e);
+  const writes: [string, () => Promise<unknown>][] = [
+    ['set', () => v2.forContract(ADDR_A).set('k', { n: 9n })], ['remove', () => v2.forContract(ADDR_A).remove('k')], ['update', () => v2.update(ADDR_A, 'k', () => ({ n: 9n }))],
+    ['clear', () => v2.forContract(ADDR_A).clear()], ['clearAll', () => v2.clearAll()], ['importRecord', () => v2.importRecord({ contractAddress: ADDR_A, privateStateId: 'z' }, { n: 1n }, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy')],
+  ];
+  for (const [n, w] of writes) await assert.rejects(w(), VaultForeignNetworkError, n);
+  const after = await rawRows(e);
+  assert.deepEqual([...after.keys()].sort(), [...before.keys()].sort(), 'no row added or deleted');
+  for (const [k, val] of before) assert.equal(after.get(k), val, 'no row changed');
+  assert.deepEqual(await v2.forContract(ADDR_A).get('k'), { n: 1n });
+  assert.equal(await v2.forContract(ADDR_A).get('pre'), 1); assert.equal((await v2.meta(ADDR_A, 'pre'))!.outsideWrites, 1, 'settling (meta only) still runs');
+  assert.ok(e.events.some((x) => x.code === 'foreign-network'));
+  // wrong password: refused at open, store intact
+  await assert.rejects(open(e, { password: () => 'Other-Pass!word-77' }));
+  e.chain.g = 'ab'.repeat(32);
+  const v3 = await open(e); assert.deepEqual(await v3.forContract(ADDR_A).get('j'), { n: 2n });
+});
+
+// ---------- V-I10 / V-I11 / V-I12 importRecord
+await check('V-I10: importRecord writes only when (generation, H(S)) = expect; otherwise VaultRaceError and not one row changes', async () => {
+  const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('k', { n: 1n });
+  const m = (await v.meta(ADDR_A, 'k'))!; const pt = { v: 2 as const, root: m.root, lineage: 'o.x', generation: 3, ancestry: [], stateHash: H({ n: 5n }) };
+  const before = await rawRows(e);
+  for (const bad of [null, { generation: m.generation + 1, stateHash: m.stateHash }, { generation: m.generation, stateHash: H({ n: 2n }) }]) {
+    await assert.rejects(v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 5n }, pt, bad, 'copy'), VaultRaceError);
+  }
+  const after = await rawRows(e); assert.equal(after.size, before.size); for (const [k, val] of before) assert.equal(after.get(k), val);
+  await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 5n }, pt, { generation: m.generation, stateHash: m.stateHash }, 'copy');
+  assert.deepEqual(await v.forContract(ADDR_A).get('k'), { n: 5n });
+});
+await check('V-I11: meta() settles first: an interrupted write is resolved, a pre-vault state is adopted, so expect=null (fresh) cannot overwrite it', async () => {
+  const e = env(); const v = await open(e);
+  await bare(e).forContract(ADDR_A).set('pre', { mine: 1n });
+  const m = await v.meta(ADDR_A, 'pre'); assert.ok(m); assert.equal(m!.generation, 1);
+  await assert.rejects(v.importRecord({ contractAddress: ADDR_A, privateStateId: 'pre' }, { theirs: 1n }, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: H({ theirs: 1n }) }, null, 'copy'), VaultRaceError);
+  assert.deepEqual(await v.forContract(ADDR_A).get('pre'), { mine: 1n });
+});
+await check('V-I12: one importRecord changes only that key: its state row, its meta row and the index', async () => {
+  const e = env(); const v = await open(e);
+  await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_B).set('b', { n: 2n }); await v.forContract(ADDR_A).set('c', { n: 3n });
+  const before = await rawRows(e);
+  await v.importRecord({ contractAddress: ADDR_B, privateStateId: 'new' }, { n: 9n }, { v: 2, root: 'r', lineage: 'o.l', generation: 2, ancestry: [], stateHash: H({ n: 9n }) }, null, 'copy');
+  const after = await rawRows(e);
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k));
+  const allowed = (k: string) => k.endsWith(`${ADDR_B}:new`) || k.endsWith(`cg~m~${key(ADDR_B, 'new')}`) || k.endsWith(':cg~index');
+  assert.ok(changed.length >= 2 && changed.every(allowed), `changed rows: ${changed.map((k) => k.slice(-30)).join(', ')}`);
+});
+
+// ---------- archive / rebaseNetwork: V-I13, V-I14, V-I15, V-I16
+async function openArchive(file: string, password: string) {
+  const outer = JSON.parse(file); const k = await deriveKey(password, outer.salt);
+  return { outer, inner: decode<any>(await unseal(k, outer.box)) };
+}
+const BACKUP_PW = 'Backup-Pass!word-8Zq';
+await check('V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; only submitting/submitted journal entries of archived keys are carried; outer file has exactly four fields', async () => {
+  const e = env(); const v = await open(e);
+  await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_A).set('gone', { n: 0n }); await v.forContract(ADDR_A).remove('gone'); await v.forContract(ADDR_B).set('m', new Map([[1, 2]]));
+  e.chain.g = G2; const v2 = await open(e); assert.equal((await v2.network()).state, 'foreign-network');
+  const mk = (k: string, phase: string, extra: any = {}) => ({ key: k, id: 'id-' + phase, contractAddress: ADDR_A, privateStateId: 'a', circuitId: 'c', phase, owner: { pid: 1, host: 'h', run: 'r' }, scope: 'acct-1', network: 'ab'.repeat(32), nextPrivateState: { n: 2n }, txIds: ['aa'], ttl: '2027-01-01T00:00:00.000Z', createdAt: '', updatedAt: '', ...extra });
+  const journal: any[] = [mk(key(ADDR_A, 'a'), 'submitted'), mk(key(ADDR_A, 'a'), 'built'), mk(key(ADDR_B, 'm'), 'submitted'), mk(key(ADDR_A, 'a'), 'submitting', { scope: 'other' })];
+  const file = await v2.archive({ password: BACKUP_PW, journal });
+  const { outer, inner } = await openArchive(file, BACKUP_PW);
+  assert.deepEqual(Object.keys(outer).sort(), ['box', 'format', 'salt', 'v']); assert.equal(outer.format, 'call-guard-backup'); assert.equal(outer.v, 2);
+  assert.equal(inner.v, 2); assert.equal(inner.kind, 'archive'); assert.deepEqual(inner.network, { networkId: 'undeployed', genesis: 'ab'.repeat(32) }, 'the recorded (old) network');
+  assert.equal(inner.source.scope, 'acct-1'); assert.equal(inner.source.vaultId, v.vaultId);
+  assert.equal(inner.journal.length, 1); assert.equal(inner.journal[0].phase, 'submitted');
+  const cA = inner.contracts.find((c: any) => c.contractAddress === ADDR_A);
+  assert.equal(cA.points.length, 2); assert.ok(cA.points.some((p: any) => p.privateStateId === 'gone' && p.tombstone === true));
+  assert.equal(inner.contracts.some((c: any) => c.contractAddress === ADDR_B), false, `'opaque' key not archived`);
+  assert.ok(e.events.some((x) => x.code === 'archive-skipped'));
+  const e3 = env(); const b3 = bare(e3);                         // the official export inside restores with the backup password
+  assert.equal((await b3.forContract(ADDR_A).importPrivateStates(cA.export, { password: BACKUP_PW })).imported, 1);
+  assert.deepEqual(await b3.forContract(ADDR_A).get('a'), { n: 1n });
+  assert.equal(String(inner.anchor.height), '42');
+});
+await check('V-I15/V-I14: rebaseNetwork runs only on the seen network + recorded archive id + unchanged digest; offline / stale -> nothing changed; then tombstones and records the new network', async () => {
+  const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('a', { n: 1n });
+  e.chain.g = G2; const v2 = await open(e);
+  await v2.archive({ password: BACKUP_PW });
+  const net = await v2.network(); assert.equal(net.state, 'foreign-network');
+  const seen = { network: net.current!, archivedBackupId: net.archived!.backupId };
+  const snap = async () => [...(await rawRows(e)).entries()].sort().join('|');
+  const s0 = await snap();
+  await assert.rejects(v2.rebaseNetwork({ ...seen, archivedBackupId: 'other' }), VaultStaleDecisionError);
+  await assert.rejects(v2.rebaseNetwork({ ...seen, network: { networkId: 'undeployed', genesis: 'ef'.repeat(32) } }), VaultStaleDecisionError);
+  await assert.rejects(v2.rebaseNetwork({ ...seen, network: net.recorded! }), VaultStaleDecisionError);
+  e.chain.offline = true; await assert.rejects(v2.rebaseNetwork(seen), VaultOfflineError); e.chain.offline = false;
+  assert.equal(await snap(), s0, 'nothing changed by refused decisions');
+  await bare(e).forContract(ADDR_A).set('a', { n: 5n });                           // a change after the archive
+  await assert.rejects(v2.rebaseNetwork(seen), VaultStaleDecisionError);
+  assert.deepEqual(await v2.forContract(ADDR_A).get('a'), { n: 5n }, 'still there');
+  await v2.archive({ password: BACKUP_PW });
+  const net2 = await v2.network();
+  await v2.rebaseNetwork({ network: net2.current!, archivedBackupId: net2.archived!.backupId });
+  assert.equal((await v2.network()).state, 'same'); assert.equal(await v2.forContract(ADDR_A).get('a'), null);
+  assert.equal((await v2.meta(ADDR_A, 'a'))!.tombstone, true);
+  await v2.forContract(ADDR_A).set('a', { n: 1n });                                // writable on the new network
+});
+await check('V-I16: no state plaintext or password in events, error messages, lock names or the archive file (inner payload: official exports only, still encrypted)', async () => {
+  const MARK = 'CGVAULTMARK-' + Math.random().toString(36).slice(2);
+  const ol = orderedLocks(); const e = { ...env(), locks: ol.locks }; const v = await open(e);
+  await v.forContract(ADDR_A).set('k', { note: MARK }); await bare(e).forContract(ADDR_A).set('k', { note: MARK + '2' }); await v.forContract(ADDR_A).get('k');
+  const msgs: string[] = [];
+  const grab = async (p: Promise<unknown>) => { try { await p; } catch (x) { msgs.push(String((x as Error).message), JSON.stringify(x)); } };
+  await grab(v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { note: MARK }, { v: 2, root: 'r', lineage: 'l', generation: 1, ancestry: [], stateHash: H({ note: MARK }) }, null, 'copy'));
+  await grab(open(e, { password: () => 'Other-Pass!word-77' }));
+  await grab(v.archive({ password: 'short' }));
+  const file = await v.archive({ password: BACKUP_PW });
+  const { inner } = await openArchive(file, BACKUP_PW);
+  e.chain.g = G2; const v2 = await open(e); await grab(v2.forContract(ADDR_A).set('k', { note: MARK }));
+  const hay = [JSON.stringify(e.events), ...msgs, [...ol.names].join(' '), file, JSON.stringify(inner, (_k, x) => (typeof x === 'bigint' ? String(x) : x))].join('\n');
+  assert.ok(msgs.length >= 4, 'errors collected');
+  assert.ok(!hay.includes(MARK), 'marker absent'); assert.ok(!hay.includes(PW), 'store password absent'); assert.ok(!hay.includes(BACKUP_PW), 'backup password absent');
+});
+
+// ---------- V-I17 lock order with the guard
+await check('V-I17: guard key -> all -> <key> -> index, never reversed, with callTx, update, clear, list, export/import and archive running at once; the vault never takes a guard lock', async () => {
+  const ol = orderedLocks(); const e = { ...env(), locks: ol.locks }; const v = await open(e);
+  await v.forContract(ADDR_A).set('vote', { votes: 0n });
+  const landed = new Set<string>(); let n = 0;
+  const sdk = {
+    createUnprovenCallTx: async (p: any, o: any) => { const cur: any = await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId); return { private: { nextPrivateState: { votes: cur.votes + 1n }, unprovenTx: { id: (++n).toString(16).padStart(64, '0'), ttl: Date.now() + 600_000 } } }; },
+    submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx),
+    inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
+  };
+  const chain = { genesis: async () => 'ab'.repeat(32), observe: async (ids: string[]) => ({ time: new Date(), network: 'ab'.repeat(32), found: ids.some((i) => landed.has(i)) ? { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 1 } : null }) };
+  const liveness = { me: () => ({ pid: process.pid, host: 'test', run: 'r' }), alive: () => false, withLock: (k: string, fn: () => Promise<any>) => ol.locks.request(`call-guard:${k}`, {}, fn) };
+  const guard = createCallGuard({ privateStateProvider: v, midnightProvider: { submitTx: async (f: any) => { landed.add(f.id); return f.id; } } }, { journal: new MemoryJournalStore(), chain, sdk, liveness, scope: 'acct-1', pollMs: 5 } as any);
+  await Promise.all([
+    guard.callTx({ contractAddress: ADDR_A, privateStateId: 'vote', circuitId: 'vote', args: [] }),
+    v.update(ADDR_B, 'u', (c: any) => (c ?? 0) + 1), v.forContract(ADDR_B).clear(), v.list(), v.forContract(ADDR_A).exportPrivateStates(),
+    v.archive({ password: BACKUP_PW }), v.adopt([{ contractAddress: ADDR_A, privateStateId: 'vote' }]),
+  ]);
+  const ex = await v.forContract(ADDR_A).exportPrivateStates(); await v.forContract(ADDR_A).importPrivateStates(ex, { conflictStrategy: 'overwrite' });
+  assert.deepEqual(await v.forContract(ADDR_A).get('vote'), { votes: 1n });
+  assert.ok(ol.count() > 20); assert.ok([...ol.names].some((x) => x.startsWith('call-guard:')), 'guard locks seen');
+  assert.deepEqual(ol.violations, []);
+});
+
+// ---------- V-I18 nothing indexer-shaped stored, no device clock in decisions
+await check('V-I18: no indexer id / cursor / startIndex in any vault row; outcomes identical under a device clock 30 years off', async () => {
+  const run = async (shift: number) => {
+    const RealDate = Date;
+    class Shifted extends RealDate { constructor(...a: any[]) { if (a.length) super(...(a as [])); else super(RealDate.now() + shift); } static now() { return RealDate.now() + shift; } }
+    (globalThis as any).Date = Shifted;
+    try {
+      const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
+      await A.set('k', { n: 1n }); await A.set('k', { n: 2n }); await bare(e).forContract(ADDR_A).set('k', { n: 3n }); await A.get('k'); await A.remove('k'); await v.update(ADDR_A, 'j', () => ({ n: 1n }));
+      e.db.arm(2); await A.set('j', { n: 2n }).catch(() => {}); e.db.restart();
+      const v2 = await open(e);
+      const strip = (m: KeyMeta | null) => m && { generation: m.generation, stateHash: m.stateHash, tombstone: m.tombstone, outsideWrites: m.outsideWrites, ancestry: m.ancestry.length };
+      const out = [strip(await v2.meta(ADDR_A, 'k')), strip(await v2.meta(ADDR_A, 'j')), (await v2.network()).state];
+      const b = bare(e); const rows: string[] = [];
+      for (const n of await metaRowNames(e)) rows.push(JSON.stringify(await b.forContract(META).get(n), (_k, x) => (typeof x === 'bigint' ? String(x) : x)));
+      return { out, rows: rows.join('\n') };
+    } finally { (globalThis as any).Date = RealDate; }
+  };
+  const a = await run(0); const b = await run(30 * 365 * 86_400_000);
+  assert.deepEqual(a.out, b.out);
+  for (const r of [a.rows, b.rows]) assert.ok(!/startIndex|cursor|"offset"|identifier/i.test(r), 'no indexer position stored');
+});
+
+// ---------- update() and two tabs (Node analog of V2 / PROBE L4)
+await check('update(): fn throwing writes nothing; two vault instances x 50 update() at once -> 100 applied, generation +100; control: bare Level read-then-write loses updates', async () => {
+  const e = env(); const t1 = await open(e); const t2 = await open(e);
+  await t1.forContract(ADDR_A).set('c', { n: 0n });
+  const g0 = (await t1.meta(ADDR_A, 'c'))!.generation; const rows0 = await rawRows(e);
+  await assert.rejects(t1.update(ADDR_A, 'c', () => { throw new Error('app says no'); }), /app says no/);
+  const rows1 = await rawRows(e); for (const [k, val] of rows0) assert.equal(rows1.get(k), val);
+  const bumpN = (v: Vault) => (async () => { for (let i = 0; i < 50; i++) await v.update(ADDR_A, 'c', (s: any) => ({ n: s.n + 1n })); })();
+  await Promise.all([bumpN(t1), bumpN(t2)]);
+  assert.deepEqual(await t2.forContract(ADDR_A).get('c'), { n: 100n }); assert.equal((await t1.meta(ADDR_A, 'c'))!.generation, g0 + 100);
+  const b1 = bare(e), b2 = bare(e); await b1.forContract(ADDR_B).set('c', { n: 0n });
+  const raw = (b: ReturnType<typeof bare>) => (async () => { for (let i = 0; i < 50; i++) { const s = await b.forContract(ADDR_B).get('c'); await b.forContract(ADDR_B).set('c', { n: s.n + 1n }); } })();
+  await Promise.all([raw(b1), raw(b2)]);
+  const lost = 100n - (await b1.forContract(ADDR_B).get('c')).n;
+  console.log(`  control (bare Level, no lock): ${lost} of 100 updates lost`);
+  assert.ok(lost > 0n, 'the control loses updates');
+});
+
+// ---------- official export / import delegated, before/after hash comparison
+await check('exportPrivateStates / importPrivateStates: official format both ways; after import, changed keys +1 (no warning), unchanged +0, new ids adopted on first access', async () => {
+  const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
+  await A.set('x', { n: 1n }); await A.set('y', { n: 2n });
+  const ex = await A.exportPrivateStates(); assert.deepEqual(Object.keys(ex).sort(), ['encryptedPayload', 'format', 'salt']);
+  const e2 = env(); const b2 = bare(e2); await b2.forContract(ADDR_A).importPrivateStates(ex); await b2.forContract(ADDR_A).set('x', { n: 7n }); await b2.forContract(ADDR_A).set('z', { n: 3n });
+  const ex2 = await b2.forContract(ADDR_A).exportPrivateStates();
+  const gx = (await v.meta(ADDR_A, 'x'))!.generation, gy = (await v.meta(ADDR_A, 'y'))!.generation;
+  await assert.rejects(A.importPrivateStates(ex2), (err: any) => err.name === 'ImportConflictError', 'official default strategy');
+  assert.equal((await v.meta(ADDR_A, 'x'))!.generation, gx);
+  const r = await A.importPrivateStates(ex2, { conflictStrategy: 'overwrite' });
+  assert.deepEqual(r, { imported: 1, skipped: 0, overwritten: 2 });
+  assert.equal((await v.meta(ADDR_A, 'x'))!.generation, gx + 1); assert.equal((await v.meta(ADDR_A, 'y'))!.generation, gy);
+  assert.ok(!e.events.some((x) => x.code === 'outside-write'));
+  assert.equal((await v.list()).entries.some((x) => x.privateStateId === 'z'), false, 'new id not listed before first access');
+  assert.deepEqual(await A.get('z'), { n: 3n }); assert.equal((await v.meta(ADDR_A, 'z'))!.generation, 1);
+});
+
+// ---------- signing keys
+await check(`signing keys 'off': delegate undefined -> VaultConfigError at create; null -> get null / set refused; a delegate gets every call`, async () => {
+  const e = env();
+  await assert.rejects(open(e, { signingKeyDelegate: undefined }), VaultConfigError);
+  const v = await open(e, { signingKeyDelegate: null });
+  assert.equal(await v.getSigningKey(ADDR_A as any), null); await assert.rejects(v.setSigningKey(ADDR_A as any, SK1), VaultSigningKeysOffError);
+  const calls: string[] = []; const d: any = new Proxy({}, { get: (_t, p) => async () => { calls.push(String(p)); return null; } });
+  const v2 = await open(env(), { signingKeyDelegate: d });
+  await v2.setSigningKey(ADDR_A as any, SK1); await v2.getSigningKey(ADDR_A as any); await v2.removeSigningKey(ADDR_A as any); await v2.clearSigningKeys(); await v2.exportSigningKeys(); await v2.importSigningKeys({} as any);
+  assert.deepEqual(calls, ['setSigningKey', 'getSigningKey', 'removeSigningKey', 'clearSigningKeys', 'exportSigningKeys', 'importSigningKeys']);
+});
+await check(`signing keys 'include': Level store + cg~s~ meta (generations), canary fixes the signing-key salt at open, export/import delegated with re-hash, clear tombstones`, async () => {
+  const e = env(); const v = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined });
+  const saltRows = [...(await rawRows(e)).keys()].filter((k) => k.includes('__midnight_encryption_metadata__'));
+  assert.equal(saltRows.length, 2, 'both sub-stores have their salt metadata right after open');
+  await v.setSigningKey(ADDR_A as any, SK1); await v.setSigningKey(ADDR_B as any, SK2); await v.setSigningKey(ADDR_A as any, SK2);
+  assert.deepEqual(await v.getSigningKey(ADDR_A as any), SK2);
+  const sm = await bare(e).forContract(META).get('cg~s~' + ADDR_A); assert.equal(sm.generation, 2); assert.equal(sm.stateHash, H(SK2));
+  const ex = await v.exportSigningKeys();
+  await v.removeSigningKey(ADDR_A as any); assert.equal(await v.getSigningKey(ADDR_A as any), null);
+  await v.importSigningKeys(ex, { conflictStrategy: 'skip' });
+  assert.deepEqual(await v.getSigningKey(ADDR_A as any), SK2); assert.equal((await bare(e).forContract(META).get('cg~s~' + ADDR_A)).generation, 4);
+  await v.clearSigningKeys(); assert.equal(await v.getSigningKey(ADDR_B as any), null); assert.equal((await bare(e).forContract(META).get('cg~s~' + ADDR_B)).tombstone, true);
+  const v2 = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined }); await v2.setSigningKey(ADDR_B as any, SK1);
+  assert.deepEqual(await bare(e).getSigningKey(ADDR_B as any), SK1, 'bare Level reads it (V-I7)');
+});
+
+// ---------- network anchor (1.6)
+await check('1.6: offline at open -> unchecked, writes allowed; the next write reads the network and records it (adopted); genesis or networkId change -> foreign-network', async () => {
+  const e = env(); e.chain.offline = true; const v = await open(e);
+  assert.equal((await v.environment()).network, 'unchecked');
+  e.chain.offline = false;
+  await v.forContract(ADDR_A).set('k', { n: 1n });
+  const n = await v.network(); assert.equal(n.state, 'same'); assert.equal(n.recorded!.genesis, 'ab'.repeat(32));
+  assert.equal((await bare(e).forContract(META).get('cg~vault')).networkSince, 'adopted');
+  const vOther = await open(e, { networkId: 'preview' }); assert.equal((await vOther.network()).state, 'foreign-network');
+  await assert.rejects(vOther.forContract(ADDR_A).set('k', { n: 2n }), VaultForeignNetworkError);
+  const e2 = env(); const v2 = await open(e2); assert.equal((await bare(e2).forContract(META).get('cg~vault')).networkSince, 'created');
+  e2.chain.g = '0x' + G2.toUpperCase(); assert.equal((await v2.network()).state, 'foreign-network');
+  await assert.rejects(v2.forContract(ADDR_A).set('k', 1), VaultForeignNetworkError, 'a running vault sees the change on network()');
+});
+
+// ---------- configuration and environment
+await check('createVault refuses a bad config before writing anything; environment() reports locks, signing mode, password source', async () => {
+  const e = env();
+  for (const bad of [{ name: '' }, { accountId: '' }, { password: 'x' as any }, { networkId: '' }, { chain: undefined, indexerUri: undefined }, { locks: undefined }, { levelFactory: undefined }, { signingKeys: 'all' as any }]) {
+    await assert.rejects(open(e, bad as any), VaultConfigError, JSON.stringify(bad));
+  }
+  assert.equal((await rawRows(e)).size, 0, 'nothing written');
+  const pw: any = () => PW; pw.passwordSource = 'device-secret';
+  const v = await open(e, { password: pw });
+  const env1 = await v.environment();
+  assert.deepEqual({ ...env1, opaqueKeys: env1.opaqueKeys.length }, { persisted: 'unknown', webLocks: false, indexedDB: false, signingKeys: 'off', network: 'same', passwordSource: 'device-secret', opaqueKeys: 0 });
+  assert.equal(typeof v.vaultId, 'string'); assert.equal(v.scope, 'acct-1');
+  await assert.rejects(open(e, { accountId: 'acct-1', password: () => PW }).then(async (x) => { await x.forContract(ADDR_A).set('k', 1); return x; }).then(() => { throw new Error('ok'); }), /ok/);
+});
+await check('changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused', async () => {
+  const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('k', { n: 1n });
+  const NEW = 'Brand-New!Passw0rd-x'; let cur = PW;
+  const v2 = await open(e, { password: () => cur });
+  const r = await v2.changePassword(() => PW, () => NEW); cur = NEW;
+  assert.ok(r.entriesMigrated >= 4, 'states and META rows');
+  assert.deepEqual(await v2.forContract(ADDR_A).get('k'), { n: 1n }); assert.equal((await v2.meta(ADDR_A, 'k'))!.generation, 1);
+  await assert.rejects(open(e));
+});
+await check('clear(): tombstones this contract\'s indexed keys, removes its other Level states too, leaves other contracts', async () => {
+  const e = env(); const v = await open(e);
+  await v.forContract(ADDR_A).set('a', 1); await v.forContract(ADDR_B).set('b', 2); await bare(e).forContract(ADDR_A).set('unknown', 3);
+  await v.forContract(ADDR_A).clear();
+  assert.equal(await bare(e).forContract(ADDR_A).get('a'), null); assert.equal(await bare(e).forContract(ADDR_A).get('unknown'), null);
+  assert.equal(await v.forContract(ADDR_B).get('b'), 2); assert.equal((await v.meta(ADDR_A, 'a'))!.tombstone, true);
+});
+
+summary('vault unit');
+void stateHash;
