@@ -162,7 +162,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   }
   // 3.3.3: signing keys use the same table without the journal / era conditions and without 10
   for (const pt of p.signingKeys?.points ?? []) {
-    const b: PortMeta = { root: pt.root, lineage: pt.lineage, generation: pt.generation, ancestry: pt.ancestry, stateHash: pt.stateHash };
+    const b: PortMeta = { root: pt.root, lineage: pt.lineage, generation: pt.generation, ancestry: pt.ancestry, stateHash: pt.stateHash, ...(pt.tombstone ? { tombstone: true as const } : {}) };
     await judgeOne({ kind: 'signing', key: `signing-key:${pt.contractAddress}`, contractAddress: pt.contractAddress }, b, c.signing.get(pt.contractAddress) ?? null, undefined, null, { contractAddress: pt.contractAddress, signingKey: true });
   }
   const rows = plans.map((x) => x.row);

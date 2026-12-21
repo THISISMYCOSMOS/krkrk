@@ -194,6 +194,7 @@ export async function createFakeVault(o: FakeVaultOptions) {
     network: net,
     getSigningKey: (addr: string) => lock(async () => { const s: S = { kind: 'signing', addr: addr.toLowerCase() }; const m = await settle(s); return m && !m.tombstone ? readS(s) : null; }),
     setSigningKey: (addr: string, k: unknown) => write({ kind: 'signing', addr: addr.toLowerCase() }, k, 'write'),
+    removeSigningKey: (addr: string) => write({ kind: 'signing', addr: addr.toLowerCase() }, null, 'remove'),
     signingKeyMeta: async (addr: string) => { const s: S = { kind: 'signing', addr: addr.toLowerCase() }; return lock(() => settle(s)); },
     listSigningKeys: async () => (await index()).filter((r) => r.kind === 'signing').map((r) => r.contractAddress),
     importSigningKeyRecord: (addr: string, k: unknown, point: Record<string, any>, expect: any, mode: 'copy' | 'rollback') => importRec({ kind: 'signing', addr: addr.toLowerCase() }, k, point, expect, mode),

@@ -65,9 +65,10 @@ export async function verifyContents(p: BackupPayload, password: string): Promis
         let r: { imported: number };
         try { r = await st.importSigningKeys(p.signingKeys.export as never, { password, conflictStrategy: 'error' }); }
         catch (err) { throw new Unreadable(`the official signing-key import refused it (${(err as Error)?.name ?? 'error'})`); }
-        if (r.imported !== p.signingKeys.points.length) throw new Unreadable('the signing-key export does not hold exactly the keys its points name');
+        if (r.imported !== p.signingKeys.points.filter((pt) => !pt.tombstone).length) throw new Unreadable('the signing-key export does not hold exactly the keys its points name');
         for (const pt of p.signingKeys.points) {
           const k = await st.getSigningKey(pt.contractAddress);
+          if (pt.tombstone) { if (k !== null) throw new Unreadable('a tombstone signing-key point has a key in the export'); signing.set(pt.contractAddress, null); continue; }
           if (k === null || H(k) !== pt.stateHash) throw new Unreadable('a signing key does not match its point');
           signing.set(pt.contractAddress, k);
         }

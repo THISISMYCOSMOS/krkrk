@@ -7,7 +7,12 @@
 //   read(slot)             Vault.forContract(addr).get(id)       the state itself (export, verify())
 //   importRecord(...)      Vault.importRecord(...)               compare-then-write under the key lock (1.3.2, V-I10)
 //   network()              Vault.network()                       recorded / current network, foreign-network (1.6)
-//   signingKeySlots(), signing-key slots of meta/read/importRecord: NOT in 1.3 (see the bottom of this file).
+//   signingKeySlots(), signing-key slots of meta/read/importRecord: NOT in 1.3 (Vault13's optional members below).
+//
+// Checked against the real vault (branch wt-vault df353a1, vault/vault.ts): the type Vault is assignable to Vault13 and
+// test/portable.realvault.ts passes over it for state keys. The real importRecord(ref: KeyRef, ...) takes the pair, as
+// this file passes it (plus the key, ignored). Signing keys: the real vault has getSigningKey but no signingKeyMeta /
+// listSigningKeys / importSigningKeyRecord, so includeSigningKeys refuses there (named in the error) until they land.
 import type { NetworkIdentity } from './format.ts';
 import { PortRaceError } from './errors.ts';
 
@@ -42,18 +47,18 @@ export interface Vault13 {
   readonly vaultId: string;
   readonly scope: string;
   forContract(addr: string): { get(id: string): Promise<unknown> };
-  meta(addr: string, id: string): Promise<(Record<string, unknown> & PortMeta & { key: string }) | null>;
+  meta(addr: string, id: string): Promise<(PortMeta & { key: string }) | null>;
   list(): Promise<{ entries: Array<{ key: string; contractAddress: string; privateStateId: string }>; unreadable: string[] }>;
   importRecord(key: unknown, state: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
   network(): Promise<PortNetwork>;
   getSigningKey?(addr: string): Promise<unknown>;
   // Not in CONTRACTS 1.3 (signing keys, 1.4.2 'include'): what portable needs to carry them with points.
-  signingKeyMeta?(addr: string): Promise<(Record<string, unknown> & PortMeta) | null>;
+  signingKeyMeta?(addr: string): Promise<PortMeta | null>;
   listSigningKeys?(): Promise<string[]>;
   importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
 }
 
-const pick = (m: (Record<string, unknown> & PortMeta) | null): PortMeta | null => m === null ? null : ({
+const pick = (m: PortMeta | null): PortMeta | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
   ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map((p) => ({ lineage: p.lineage, generation: p.generation })),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}),

@@ -10,9 +10,21 @@ import {
 } from './portable.fixture.ts';
 import { keyOf, LEDGER_ERA } from './portable.src.ts';
 import type { ImportChoice, ImportReport } from '../portable/index.ts';
+import { MemoryLevel } from 'memory-level';
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+
+/** An official SigningKeyExport (Level 6.0.0) of the given keys, made outside portable. */
+async function signingExport(keys: Record<string, unknown>) {
+  const db = new MemoryLevel<string, string>();
+  const p = levelPrivateStateProvider<string, unknown>({ levelFactory: () => db as never, midnightDbName: 'forge-signing', accountId: 'forge', privateStoragePasswordProvider: () => BPW });
+  for (const [addr, k] of Object.entries(keys)) await p.setSigningKey(addr, k as never);
+  const ex = await p.exportSigningKeys({ password: BPW });
+  await p.invalidateEncryptionCache();
+  return ex;
+}
 
 const S1 = { contractAddress: A1, privateStateId: 's1' }, S2 = { contractAddress: A1, privateStateId: 's2' }, X = { contractAddress: A2, privateStateId: 'x' };
-const UNIVERSE = [S1, S2, X];
+const UNIVERSE = [S1, S2, X, { contractAddress: A1 }, { contractAddress: A2 }]; // three state keys and two signing keys
 const v = (n: number, tag = 'v') => ({ votes: BigInt(n), tag, bytes: new Uint8Array([n & 255, 1]) });
 
 /**
@@ -442,6 +454,40 @@ test('3.3.3: signing keys use the same table (fresh, same, older) without journa
   rep = await doImport(b, f1);
   assert.equal(rowOf(rep, ks).verdict, 'older'); assert.equal(rowOf(rep, ks).changed, false);
   assert.deepEqual(await b.vault.getSigningKey(A1), key2);
+});
+
+test('3.3.3: a removed signing key travels as a tombstone point next to a live one (as vault.archive() writes it); deleting needs allowDelete', async () => {
+  const { a, b } = await pair();
+  const key1 = { tag: 'schnorr', value: '11'.repeat(32) }, key2 = { tag: 'schnorr', value: '22'.repeat(32) };
+  await a.vault.setSigningKey(A1, key1); await a.vault.setSigningKey(A2, key2);
+  const f1 = (await backupOf(a, { includeSigningKeys: true })).file;
+  await doImport(b, f1);
+  assert.deepEqual(await b.vault.getSigningKey(A2), key2);
+  await a.vault.removeSigningKey(A2);
+  const m = await a.vault.signingKeyMeta(A2);
+  assert.equal(m!.tombstone, true);
+  // the file vault.archive() makes: the live key in the export, the removed one as a tombstone point
+  const ks2 = `signing-key:${A2}`;
+  const withTomb = await forge(f1, async (q) => {
+    const pt = q.signingKeys.points.find((x: any) => x.contractAddress === A2);
+    Object.assign(pt, { lineage: m!.lineage, generation: m!.generation, ancestry: m!.ancestry, stateHash: 'absent', tombstone: true });
+    q.signingKeys.export = await signingExport({ [A1]: key1 });
+  });
+  let rep = await inspect(b, withTomb);
+  assert.equal(rowOf(rep, ks2).verdict, 'newer'); assert.equal(rowOf(rep, ks2).needs, 'allowDelete');
+  assert.equal(rowOf(rep, `signing-key:${A1}`).verdict, 'same');
+  rep = await row(b, withTomb, { key: ks2, verdict: 'newer', changed: false });
+  assert.equal(rowOf(rep, ks2).outcome, 'refused');
+  assert.deepEqual(await b.vault.getSigningKey(A2), key2);
+  const seen = rowOf(rep, ks2).seen!;
+  rep = await row(b, withTomb, { key: ks2, verdict: 'newer', changed: true, choices: { [ks2]: { allowDelete: true, seen } } });
+  assert.equal(await b.vault.getSigningKey(A2), null);
+  // only tombstones under an export: unreadable
+  const onlyTomb = await forge(withTomb, (q) => { for (const x of q.signingKeys.points) Object.assign(x, { stateHash: 'absent', tombstone: true }); });
+  assert.equal(rowOf(await inspect(b, onlyTomb)).verdict, 'unreadable');
+  // a tombstone point whose key is in the export: unreadable
+  const keyed = await forge(withTomb, async (q) => { q.signingKeys.export = await signingExport({ [A1]: key1, [A2]: key2 }); });
+  assert.equal(rowOf(await inspect(b, keyed)).verdict, 'unreadable');
 });
 
 await finish('portable P1 verdicts');

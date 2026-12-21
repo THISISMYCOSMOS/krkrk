@@ -127,9 +127,10 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
       checkPoint(pt, `signingKeys.points[${j}]`);
       const addr = (pt as Record<string, unknown>).contractAddress;
       if (typeof addr !== 'string' || !ADDRESS.test(addr) || addrs.has(addr)) bad(`signingKeys.points[${j}].contractAddress is bad or repeated`);
-      if ((pt as Record<string, unknown>).tombstone) bad('signing-key tombstones are not carried');
       addrs.add(addr as string);
     }
+    // a removed signing key travels as a tombstone point next to the live ones (as vault.archive() writes it)
+    if (!(sk.points as Array<{ tombstone?: true }>).some((pt) => !pt.tombstone)) bad('signingKeys carries an export but only tombstones');
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   return p as unknown as BackupPayload;
