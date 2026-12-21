@@ -28,7 +28,7 @@ let spec: any;
 
 async function loadSubject(name: string, mod?: string): Promise<LabSubject> {
   if (mod) { const m = await import(mod); const s = m.default ?? m.subjects?.[name] ?? m[name]; if (s?.open) return s; throw new Error(`lab child: ${mod} has no subject ${name}`); }
-  const s = builtinSubjects()[name]; if (!s) throw new Error(`lab child: no built-in subject ${name}`); return s;
+  const s = builtinSubjects()[name] ?? (await import('../subjects/index.ts')).subjects[name]; if (!s) throw new Error(`lab child: no built-in or registered subject ${name}`); return s;
 }
 
 async function open(m: any) {

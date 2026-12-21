@@ -23,10 +23,11 @@ try {
   const rep = JSON.parse(readFileSync(path.join(d1, 'report.json'), 'utf8'));
   const errs = validate(schema, rep);
   assert.deepEqual(errs, [], `schema: ${errs.slice(0, 5).join('; ')}`);
-  assert.equal(rep.cells.length, 42); assert.equal(rep.scenes.length, 18);
+  const CELLS = 2 * (1 + 9 + 8 + 11); // 2 subjects × (baseline + 1–9 @block + 8 chain variants of scene 4 + 10–18 with variants)
+  assert.equal(rep.cells.length, CELLS); assert.equal(rep.scenes.length, 18);
   assert.equal(r1.code, 0, r1.lines.join('\n')); assert.equal(rep.summary.exitCode, 0); assert.equal(rep.plaintext.hits, 0);
   const jsonl = readFileSync(path.join(d1, 'runs.jsonl'), 'utf8').trim().split('\n');
-  assert.equal(jsonl.length, 42); for (const l of jsonl) assert.deepEqual(validate(schema.$defs.cell, JSON.parse(l), schema), []);
+  assert.equal(jsonl.length, CELLS); for (const l of jsonl) assert.deepEqual(validate(schema.$defs.cell, JSON.parse(l), schema), []);
   say(`ok report.json valid against schema.json (${rep.cells.length} cells, 18 scenes); runs.jsonl ${jsonl.length} lines, each a valid cell; exit 0`);
   const html = readFileSync(path.join(d1, 'report.html'), 'utf8');
   assert.match(html, /^<!doctype html>/); assert.doesNotMatch(html, /<script|<link|src=|href=/i);
@@ -34,8 +35,10 @@ try {
   say(`ok report.html: one page, no script / link / external resource (${html.length} bytes)`);
   // the comparison is reported as is: plain-sdk loses where it has no journal, call-guard nowhere inside its caps
   assert.ok(rep.summary.subjects['plain-sdk'].losesIn.includes('cut-after-submit@block'));
-  assert.deepEqual(rep.summary.subjects['call-guard'].losesIn.filter((w: string) => !['device-store-wiped', 'move-pending-export'].includes(w)), []);
-  say(`ok loses in — plain-sdk: ${rep.summary.subjects['plain-sdk'].losesIn.join(' ')}; call-guard (outside caps only): ${rep.summary.subjects['call-guard'].losesIn.join(' ')}`);
+  assert.deepEqual(rep.summary.subjects['call-guard'].losesIn.filter((w: string) => !['device-store-wiped', 'move-pending-export', 'cut-after-submit@block#indexer-stale-past-margin'].includes(w)), []);
+  assert.ok(rep.cells.filter((c: any) => c.variant === 'indexer-stale-past-margin').every((c: any) => !c.inCaps && !c.red), 'beyond-the-assumption variant: outside caps, never red');
+  assert.ok(html.includes('cut-after-submit#fail-fallible'), 'the html has a row per chain variant');
+  say(`ok loses in (scene 4 chain variants included; #indexer-stale-past-margin outside caps) — plain-sdk: ${rep.summary.subjects['plain-sdk'].losesIn.join(' ')}; call-guard (outside caps only): ${rep.summary.subjects['call-guard'].losesIn.join(' ')}`);
 
   // 2. L6: no secret form in any report file. The marker IS in the device private states (checked: stateOf has it),
   // so 0 hits means the report kept it out, not that there was nothing to leak.
@@ -70,7 +73,7 @@ try {
   assert.equal(r3.code, 1); assert.ok(rep3.summary.red > 0);
   say(`ok an asserted subject that loses (call-guard~broken = plain SDK): red ${rep3.summary.red} (${rep3.summary.redCells.slice(0, 4).join(', ')}, …), exit 1`);
   // usage errors
-  assert.equal((await quiet(['lab', '--runner', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'nope'])).code, 4);
+  assert.equal((await quiet(['lab', '--runner', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'cut-after-submit#nope'])).code, 4);
   say('ok usage errors: exit 4');
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const i = process.argv.indexOf('--log');

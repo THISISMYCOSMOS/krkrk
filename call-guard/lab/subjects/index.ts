@@ -1,7 +1,7 @@
 // lab subjects: the six of LAB-CONTRACT 1.2 / COMPLETION-CRITERIA-V2 L7 in one module, bound to call-guard's NODE entry,
 // for --subject-module (the in-process and kill runners load it; the kill child looks each name up in `subjects`, so
 // the two built-in reference subjects are re-exported here unchanged). The Chromium binding of the same six is
-// test/lab/subjects.page.ts.
+// ./browser.ts (the @tab page).
 //   node lab/cli.ts lab --subject-module lab/subjects/index.ts --subjects plain-sdk,memory-sdk,journal-c,official-best,call-guard,vault-guard-portable
 import path from 'node:path';
 import * as cg from '../../src/index.ts';

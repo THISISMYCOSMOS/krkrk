@@ -34,10 +34,15 @@ const table = hashTable(lab.marker, stateHash);
 // Expected losses (cell id without the subject); every other cell must be ok.
 const AFTER_SUBMIT = ['cut-after-submit', 'cut-after-return', 'cut-before-store', 'indexer-cut', 'wallet-submit-error'];
 const POINTS = SCENES.filter((s) => s.point).map((s) => s.name);
+// scene 4 chain variants (lab/engine/scenes.ts CHAIN_VARIANTS): where the cut call never takes effect on chain, a
+// subject that forgets it loses nothing; past-margin indexer staleness is beyond the assumption (lost for everyone, not red)
+const NOTHING_LANDS = ['fail-fallible', 'fail-entirely', 'ttl-edge-out'].map((v) => `#${v}`);
+const variantOf = (w: string) => (w.includes('#') ? w.slice(w.indexOf('#')) : '');
+const PAST_MARGIN = (w: string) => w.endsWith('#indexer-stale-past-margin');
 const LOSES: Record<string, (where: string) => boolean> = {
-  'vault-guard-portable': () => false,
-  'journal-c': (w) => ['device-store-wiped', 'device-two-tabs', 'move-pending-export'].includes(w),
-  'official-best': (w) => AFTER_SUBMIT.some((p) => w.startsWith(`${p}@`)) || ['device-store-wiped', 'device-two-tabs', 'move-pending-export', 'ledger-era-mismatch'].includes(w),
+  'vault-guard-portable': PAST_MARGIN,
+  'journal-c': (w) => PAST_MARGIN(w) || w.endsWith('#fail-entirely-relands') || ['device-store-wiped', 'device-two-tabs', 'move-pending-export'].includes(w),
+  'official-best': (w) => (AFTER_SUBMIT.some((p) => w.startsWith(`${p}@`)) && !NOTHING_LANDS.includes(variantOf(w))) || ['device-store-wiped', 'device-two-tabs', 'move-pending-export', 'ledger-era-mismatch'].includes(w),
   // a reopen is a page reload: the Map is new. Not lost: baseline, and 15/16 (same device, nothing imported)
   'memory-sdk': (w) => !['baseline', 'move-stale-backup', 'move-foreign-backup#scope', 'move-foreign-backup#network'].includes(w),
 };
@@ -53,12 +58,13 @@ try {
         if (m === 'block') cells.push(await runCell({ lab, host, subject: s, table, spec: { scene: 'baseline', run: 1 } }));
         for (const sc of SCENES) {
           if (m === 'kill' && !sc.point) continue;
-          if (sc.point) cells.push(await runCell({ lab, host, subject: s, table, spec: { scene: sc, method: m, run: 1 } }));
+          if (sc.point) for (const v of sc.variants ?? ['']) cells.push(await runCell({ lab, host, subject: s, table, spec: { scene: sc, method: m, variant: v, run: 1 } }));
           else for (const v of sc.variants ?? ['']) cells.push(await runCell({ lab, host, subject: s, table, spec: { scene: sc, variant: v, run: 1 } }));
         }
       } finally { await host.dispose(); }
     }
-    assert.equal(cells.length, 1 + 9 + 11 + 9, `${name}: 30 cells`);
+    const pointCells = SCENES.filter((x) => x.point).reduce((a, x) => a + (x.variants ?? ['']).length, 0); // 9 + 8 chain variants of scene 4
+    assert.equal(cells.length, 1 + pointCells + 11 + pointCells, `${name}: ${2 + 2 * pointCells + 10} cells`);
     for (const c of cells) {
       const where = c.id.slice(name.length + 1);
       assert.ok(!['not-run', 'unverified', 'incomplete'].includes(c.result), `${c.id}: ${c.result} ${c.note}`);
@@ -68,7 +74,7 @@ try {
       assert.equal(c.red, false, `${c.id} red`);
     }
     const lost = cells.filter((c) => c.result === 'lost').map((c) => c.id.slice(name.length + 1));
-    say(`ok A ${name.padEnd(21)} ${cells.length} cells (baseline + 18 scenes @block, 1–9 @kill), reached 18/18 points; lost ${lost.length}: ${lost.join(' ') || '-'}`);
+    say(`ok A ${name.padEnd(21)} ${cells.length} cells (baseline + 18 scenes @block, 1–9 @kill, scene 4 chain variants on both), reached every point; lost ${lost.length}: ${lost.join(' ') || '-'}`);
     if (name === 'vault-guard-portable') {
       const v = (sc: string) => cells.find((c) => c.scene === sc)!;
       assert.ok(v('device-store-wiped').outcomes.includes('conflict') && v('device-store-wiped').verdicts.includes('carried'), 'scene 11: conflict, then the backup carries the call');

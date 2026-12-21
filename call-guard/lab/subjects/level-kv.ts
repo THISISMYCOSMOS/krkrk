@@ -44,5 +44,4 @@ export function kvLevelFactory(storage: LabStorage) {
 export const levelName = (storage: LabStorage, app: string) => `${app}:${storage.id}`;
 
 /** Store passwords of the lab devices (not secret: lab devices hold only lab states). Level's policy: 16+, 3 of 4 kinds. */
-export const LAB_STORE_PASSWORD = 'Lab-Store-Pw-7rQ2x9Kd';
-export const LAB_BACKUP_PASSWORD = 'Lab-Backup-Pw-4mZ8w3Tn';
+export { LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './passwords.ts';
