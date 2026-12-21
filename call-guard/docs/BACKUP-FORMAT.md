@@ -40,7 +40,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
 4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나. 점이 없는 키의 항목은 그 키만 `busy`.
 
-내보내기는 봉인 전에 같은 검사를 스스로 돌려요(이 코드가 쓴 파일은 늘 열림).
+내보내기는 봉인 전에 같은 검사를 스스로 돌려요. 그래서 이 코드가 쓴 파일이 이 검사에 걸리면 내보내기가 먼저 실패해요.
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
@@ -48,10 +48,25 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 6. 호환
 
-- 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험).
-- `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`).
+- 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험, `test/logs/portable-export.txt` 6/6).
+- `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`, `test/logs/portable-realvault.txt` 11/11).
 - 다른 판(`v ≠ 2`)은 `unreadable`. 판을 올리면 이 문서와 `format.ts`를 같이 고쳐요.
 
 ## 7. 시험
 
 `test/portable.plaintext.ts`(P5: 파일에 표식·비밀번호·상태 해시 0건, 겉 칸 넷, 디스크 0), `test/portable.verdicts.ts`(P1), `portable.stale.ts`(P3), `portable.crash.ts`·`portable.kill.ts`(P4), `portable.mutants.ts`(P6). 로그는 `test/logs/portable-*.txt`.
+
+| 시험 | 결과 | 로그 |
+|---|---|---|
+| P1 판정표 | 20/20 | `test/logs/portable-P1-verdicts.txt` |
+| P3 오래된 백업 덮기 | 20/20 거부, 상태 해시 그대로 | `test/logs/portable-P3-stale.txt` |
+| P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
+| P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
+| P6 변이 | 이름 붙은 5/5, 덤 31/31을 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
+
+## 8. 이 문서가 주장하지 않는 것
+
+- 새 암호가 아니에요. 안쪽은 공식 `PrivateStateExport`, 겉은 `call-guard/seal` 봉투예요(0.6).
+- 기기 이동 흐름이 아니에요. 파일 형식과 판정만 다뤄요. 기기 이동·복구 흐름은 Passport SDK 몫이에요.
+- 시험은 Node + memory-level에서만 했어요. 브라우저 가져오기와 실제 망은 안 돌렸어요.
+- 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older` 판정이 틀릴 수 있어요(vault 한계 8).
