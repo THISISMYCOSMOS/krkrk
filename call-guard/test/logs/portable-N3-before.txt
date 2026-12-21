@@ -1,0 +1,46 @@
+# node test/portable.verdicts.ts (ONLY=N3) — 2026-12-21T21:47:23Z, commit df6f00f + the N3 tests only (portable/ unchanged): the reproduction, all 5 fail
+FAIL N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports
+     AssertionError [ERR_ASSERTION]: inspect shows it before anything is written
+     
+     'fresh' !== 'foreign'
+     
+         at file:///home/user/wt/n3/call-guard/test/portable.verdicts.ts:588:10
+         at async finish (file:///home/user/wt/n3/call-guard/test/portable.fixture.ts:281:11)
+         at async file:///home/user/wt/n3/call-guard/test/portable.verdicts.ts:698:1
+FAIL N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten
+     AssertionError [ERR_ASSERTION]: the port read another slot (diverged: the device and the backup went separate ways: refused (a person takes one side))
+     + actual - expected
+     
+     + 'diverged'
+     - 'foreign'
+     
+         at file:///home/user/wt/n3/call-guard/test/portable.verdicts.ts:613:10
+         at async finish (file:///home/user/wt/n3/call-guard/test/portable.fixture.ts:281:11)
+FAIL N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all
+     AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+     + actual - expected
+     
+       [
+     +   'written',
+     -   'undone',
+         'error',
+     +   'written'
+FAIL N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back
+     AssertionError [ERR_ASSERTION]: no write was tried
+     
+     2 !== 0
+     
+         at file:///home/user/wt/n3/call-guard/test/portable.verdicts.ts:660:12
+         at async finish (file:///home/user/wt/n3/call-guard/test/portable.fixture.ts:281:11)
+         at async file:///home/user/wt/n3/call-guard/test/portable.verdicts.ts:698:1
+FAIL N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind
+     AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+     + actual - expected
+     
+       [
+     +   'written',
+     -   'not-written',
+         'error'
+       ]
+
+portable P1 verdicts: 0/5 passed, FAILED: N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports; N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten; N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all; N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back; N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind

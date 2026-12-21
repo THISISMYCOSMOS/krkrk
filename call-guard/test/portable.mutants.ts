@@ -97,6 +97,22 @@ const MUTATIONS: Mutation[] = [
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
     { file: I, from: '  if (carried.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
 
+  // ---------------------------------------------------------------- extra probes: N3 (FINDINGS H8) target slot, all or nothing
+  { id: 'X33', name: 'ctx.contracts 검사 빼기 (앱이 가져오지 않는 계약의 줄도 씀)', rule: 'N3 (가), 3.3 row 2', patches: [
+    { file: I, from: '    const other = allowed && !allowed.has(slot.contractAddress) ?', to: '    const other = false ?' }] },
+  { id: 'X34', name: 'vault가 읽은 칸의 key 검사 빼기 (한 계약에 묶인 port가 지금 칸에 씀)', rule: 'N3 (가), 3.3 row 2', patches: [
+    { file: I, from: "      : slot.kind === 'state' && d && typeof d.key === 'string' && d.key !== slot.key ?", to: '      : false ?' }] },
+  { id: 'X35', name: 'fromVault가 vault의 key를 버림 (칸 검사가 볼 것이 없음)', rule: 'N3 (가), 1.3', patches: [
+    { file: 'portable/vault-port.ts', from: "  ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),\n", to: '' }] },
+  { id: 'X36', name: '되돌리기 빼기 (실패 전에 쓴 키를 그대로 둠)', rule: 'N3 (나)', patches: [
+    { file: I, from: '  if (failed) {\n    for (const x of done.reverse()) {', to: '  if (false) {\n    for (const x of done.reverse()) {' }] },
+  { id: 'X37', name: '첫 실패 뒤에도 나머지 키를 씀', rule: 'N3 (나)', patches: [
+    { file: I, from: '    if (failed) { skip(t); continue; }\n', to: '' }] },
+  { id: 'X38', name: '쓰기 전 기기 값 다시 읽기 빼기 (판정 뒤 바뀐 기기를 쓰다가 알게 됨)', rule: 'N3 (나), V-I10', patches: [
+    { file: I, from: "      if (!same) { x.row.outcome = 'race';", to: "      if (false) { x.row.outcome = 'race';" }] },
+  { id: 'X39', name: '쓰는 순서 빼기 (파일 순서대로: 새 키를 먼저 써서 실패 뒤 지움 표시가 남음)', rule: 'N3 (나)', patches: [
+    { file: I, from: '  for (const t of [...todo].sort((p, q) => rank(p) - rank(q))) {', to: '  for (const t of todo) {' }] },
+
   // ---------------------------------------------------------------- extra probes: stale choices (0.10)
   { id: 'X19', name: '고를 때 본 기기 값(seen) 검사 빼기', rule: '0.10, 3.3.1, V-I15', patches: [
     { file: I, from: "    if (!x.d || x.d.generation !== ch.seen.generation || x.d.stateHash !== ch.seen.stateHash) throw new StaleImportChoiceError(key, 'the device value changed');\n", to: '' }] },

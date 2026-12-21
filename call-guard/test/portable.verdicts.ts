@@ -188,7 +188,8 @@ test('3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-ne
 test('3 busy exception (3.7): the device already holds the carried call (same id) -> carried, resumed', async () => {
   const { net, a, b } = await pair();
   const p = await pendingCall(a, A1, 's1', v(2));
-  const { file } = await backupOf(a);
+  // s1 only: carried calls are written after the other keys (N3), so a cut at the first importRecord hits s1 after open()
+  const { file } = await backupOf(a, { keys: [S1] });
   const k = sk(b, A1, 's1');
   // first import cut after guard.open(): only the journal entry is on B
   const cut = { ...b, port: { ...b.port, importRecord: async () => { throw Object.assign(new Error('cut'), { name: 'Crash' }); } } };
@@ -204,7 +205,7 @@ test('3 busy exception (3.7): the device already holds the carried call (same id
 test('3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed', async () => {
   const { net, a, b } = await pair();
   const p = await pendingCall(a, A1, 's1', v(2));
-  const { file } = await backupOf(a);
+  const { file } = await backupOf(a, { keys: [S1] }); // s1 only, as above
   const k = sk(b, A1, 's1');
   const cut = { ...b, port: { ...b.port, importRecord: async () => { throw Object.assign(new Error('cut'), { name: 'Crash' }); } } };
   await doImport(cut as Device, file).catch(() => {});
@@ -567,6 +568,132 @@ test('3.3.3: a removed signing key travels as a tombstone point next to a live o
   // a tombstone point whose key is in the export: unreadable
   const keyed = await forge(withTomb, async (q) => { q.signingKeys.export = await signingExport({ [A1]: key1, [A2]: key2 }); });
   assert.equal(rowOf(await inspect(b, keyed)).verdict, 'unreadable');
+});
+
+// ---------------------------------------------------------------- N3 (FINDINGS H8: example-bboard's import writes the
+// backup into the app's current slot whatever contract the backup was of, and stops halfway on a conflict)
+const S3 = { contractAddress: A1, privateStateId: 's3' };
+const slotOf = (dev: Device, s: { contractAddress: string; privateStateId: string }) => ({ kind: 'state' as const, key: sk(dev, s.contractAddress, s.privateStateId), contractAddress: s.contractAddress, privateStateId: s.privateStateId });
+/** A vault port bound to one contract (as a provider with setContractAddress): it ignores the slot's address. */
+function boundTo(dev: Device, addr: string) {
+  const to = (slot: any) => slot.kind === 'state' ? { ...slot, contractAddress: addr, key: keyOf(addr, slot.privateStateId, dev.accountId) } : slot;
+  return { ...dev.port, meta: (slot: any) => dev.port.meta(to(slot)), read: (slot: any) => dev.port.read(to(slot)), importRecord: (slot: any, ...rest: any[]) => (dev.port.importRecord as any)(to(slot), ...rest) };
+}
+
+test('N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports', async () => {
+  const { a, b } = await pair();
+  await a.vault.forContract(A2).set('x2', v(7, 'another contract'));
+  const { file } = await backupOf(a);
+  const k1 = sk(b, A1, 's1'), kx = sk(b, A2, 'x2');
+  const ins = await inspect(b, file, { contracts: [A1] } as any);
+  assert.equal(rowOf(ins, kx).verdict, 'foreign', 'inspect shows it before anything is written');
+  const rep = await row(b, file, { key: kx, verdict: 'foreign', changed: false, extra: { contracts: ['0x' + A1.toUpperCase()] } });
+  assert.match(rowOf(rep, kx).detail, /another contract/);
+  assert.equal(rowOf(rep, k1).verdict, 'fresh'); assert.equal(rowOf(rep, k1).changed, true);
+  assert.equal(await b.vault.forContract(A2).get('x2'), null, 'nothing written for the other contract');
+  assert.equal((await b.port.meta(slotOf(b, { contractAddress: A2, privateStateId: 'x2' }))), null);
+  // without ctx.contracts every row goes to the backup's own contract slot
+  assert.equal(rowOf(await inspect(b, file), kx).verdict, 'fresh');
+  // a contracts list that is not contract addresses is a programming error: thrown before anything is judged
+  const before = await snapshot(b, UNIVERSE);
+  await assert.rejects(doImport(b, file, {}, { contracts: ['nope'] } as any), /contracts/);
+  await assert.rejects(doImport(b, file, {}, { contracts: A1 } as any), /contracts/);
+  assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), []);
+});
+
+test('N3 (가) H8: a vault port that answers for the app\'s current contract (ignores the backup\'s address) -> foreign, the current slot is not overwritten', async () => {
+  const net = new FakeNet();
+  const a = await makeDevice('A', net), b = await makeDevice('B', net);
+  await a.vault.forContract(A2).set('s1', v(5, 'backup of another contract'));
+  await b.vault.forContract(A1).set('s1', v(1, 'the current contract'));
+  const { file } = await backupOf(a);
+  const bound = boundTo(b, A1);
+  const k = sk(b, A2, 's1');
+  const ins = await inspect(b, file, { vault: bound as any });
+  const r = rowOf(ins, k);
+  assert.equal(r.verdict, 'foreign', `the port read another slot (${r.verdict}: ${r.detail})`);
+  assert.equal(r.seen ?? null, null, 'no device value of another slot is offered to decide on');
+  const slots = [{ contractAddress: A1, privateStateId: 's1' }, { contractAddress: A2, privateStateId: 's1' }];
+  const before = await snapshot(b, slots);
+  // a person who saw a diverged row and took the backup (the pre-fix screen) gets a stale choice, nothing written
+  const seen = { generation: (await b.port.meta(slotOf(b, slots[0])))!.generation, stateHash: H(v(1, 'the current contract')) };
+  await assert.rejects(doImport(b, file, { [k]: { take: 'backup', seen } }, { vault: bound as any }), (e: Error) => e.name === 'StaleImportChoiceError');
+  const rep = await doImport(b, file, {}, { vault: bound as any });
+  assert.equal(rowOf(rep, k).verdict, 'foreign'); assert.equal(rowOf(rep, k).changed, false);
+  assert.deepEqual(diff(before, await snapshot(b, slots)), [], 'the current contract\'s state is untouched');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1, 'the current contract'));
+});
+
+test('N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all', async () => {
+  const { a, b } = await pair();
+  await a.vault.forContract(A1).set('s3', v(30));
+  await doImport(b, (await backupOf(a)).file);
+  await a.vault.forContract(A1).set('s1', v(2)); await a.vault.forContract(A1).set('s2', v(51)); await a.vault.forContract(A1).set('s3', v(31));
+  const { file } = await backupOf(a);
+  const U = [...UNIVERSE, S3];
+  const before = await snapshot(b, U);
+  let n = 0;
+  const failing = { ...b.port, importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { if (++n === 2) throw new Error('disk full'); return b.port.importRecord(...args); } };
+  const rep = await doImport(b, file, {}, { vault: failing });
+  const rows = [S1, S2, S3].map((s) => rowOf(rep, sk(b, s.contractAddress, s.privateStateId)));
+  assert.deepEqual(rows.map((r) => r.verdict), ['newer', 'newer', 'newer']);
+  assert.deepEqual(rows.map((r) => r.outcome), ['undone', 'error', 'not-written']);
+  assert.ok(rows.every((r) => !r.changed), rows.map((r) => r.detail).join(' | '));
+  assert.equal((rep as any).applied, 'none');
+  assert.deepEqual(diff(before, await snapshot(b, U)), [], 'nothing changed: states, metas, index, journal');
+  const again = await doImport(b, file);
+  assert.equal((again as any).applied, 'all');
+  for (const [s, want] of [[S1, v(2)], [S2, v(51)], [S3, v(31)]] as const) assert.deepEqual(await b.vault.forContract(A1).get(s.privateStateId), want);
+});
+
+test('N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back', async () => {
+  // before the first write: every key's device value is read again
+  {
+    const { a, b } = await pair();
+    await doImport(b, (await backupOf(a)).file);
+    await a.vault.forContract(A1).set('s1', v(2)); await a.vault.forContract(A1).set('s2', v(51));
+    const { file } = await backupOf(a);
+    let writes = 0, raced = false;
+    const port = { ...b.port,
+      read: async (slot: any) => { if (!raced) { raced = true; await b.vault.forContract(A1).set('s2', v(99, 'racer')); } return b.port.read(slot); },
+      importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { writes++; return b.port.importRecord(...args); } };
+    const rep = await doImport(b, file, {}, { vault: port });
+    assert.equal(writes, 0, 'no write was tried');
+    assert.deepEqual([rowOf(rep, sk(b, A1, 's1')).outcome, rowOf(rep, sk(b, A1, 's2')).outcome], ['not-written', 'race']);
+    assert.equal((rep as any).applied, 'none');
+    assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+    assert.deepEqual(await b.vault.forContract(A1).get('s2'), v(99, 'racer'));
+  }
+  // during the writes (fresh keys): the written key is put back to no state (a tombstone point stays, reported)
+  {
+    const { a, b } = await pair();
+    const { file } = await backupOf(a);
+    let first = true;
+    const port = { ...b.port, importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { if (first) { first = false; await b.vault.forContract(A1).set('s2', v(99, 'racer')); } return b.port.importRecord(...args); } };
+    const rep = await doImport(b, file, {}, { vault: port });
+    const r1 = rowOf(rep, sk(b, A1, 's1')), r2 = rowOf(rep, sk(b, A1, 's2'));
+    assert.deepEqual([r1.outcome, r2.outcome], ['undone', 'race']);
+    assert.equal(r1.changed, true, 'a tombstone point stays where the fresh key was put back');
+    assert.match(r1.detail, /tombstone/);
+    assert.equal((rep as any).applied, 'none');
+    assert.equal(await b.vault.forContract(A1).get('s1'), null, 'the backup state did not stay');
+    assert.deepEqual(await b.vault.forContract(A1).get('s2'), v(99, 'racer'));
+  }
+});
+
+test('N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind', async () => {
+  const { a, b } = await pair();
+  await doImport(b, (await backupOf(a, { keys: [S2] })).file);   // B holds s2 only
+  await a.vault.forContract(A1).set('s2', v(51));
+  const { file } = await backupOf(a);
+  const p = await openPayload(file);
+  assert.deepEqual(p.contracts[0].points.map((x: any) => x.privateStateId), ['s1', 's2'], 'the fresh key comes first in the file');
+  const k2 = sk(b, A1, 's2');
+  const failing = { ...b.port, importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { if (args[0].key === k2) throw new Error('disk full'); return b.port.importRecord(...args); } };
+  const before = await snapshot(b, UNIVERSE);
+  const rep = await doImport(b, file, {}, { vault: failing });
+  assert.deepEqual([rowOf(rep, sk(b, A1, 's1')).outcome, rowOf(rep, k2).outcome], ['not-written', 'error']);
+  assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), [], 'the fresh key was never written (no tombstone)');
 });
 
 await finish('portable P1 verdicts');
