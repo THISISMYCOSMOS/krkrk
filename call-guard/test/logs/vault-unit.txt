@@ -1,0 +1,42 @@
+# node test/vault.unit.ts — 2026-12-21T09:36:34Z, node v22.23.5, wt-vault3 on dfe54ef + working tree
+PASS V1 pin: official Level 6.0.0 accepts META (32 zero bytes) as a contract address; vault rows live there
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "first set (no meta yet)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "overwrite set": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "update()": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "remove": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "set(null) = remove": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "same value again": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "opaque value (Map)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 5 writes of "clear() (two keys)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "importRecord copy onto a key": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I2: 10 completed writes = +10, a same-value write = +1, remove = +1, outside writes = +1 per detection, generation never goes down
+PASS V-I3: a copied foreign point is split on the next local write (own lineage, ancestry keeps it, root kept); an outside write on a foreign lineage splits too; rollback starts a new own lineage with device+backup ancestry
+PASS V-I4: remove / clear / clearAll / rebaseNetwork keep every meta row (tombstones); only a provisional row may vanish
+PASS V-I6: forContract(META) and setSigningKey(META) refused (InvalidArgumentError); app export holds no cg~ row; clearAll keeps META rows
+PASS V-I7: the bare official provider (same name/account/password) reads every app state the vault wrote; the vault adopts what the bare provider wrote (1.2.2)
+PASS V-I8: Map / Set / Date / Buffer / nested undefined are stored and counted ('opaque'); get gives them back; environment lists them; Level's own refusal writes nothing
+PASS V-I9: foreign network refuses every write (nothing written, nothing deleted, reads and settling still work); a wrong password stops at open and deletes nothing
+PASS V-I10: importRecord writes only when (generation, H(S)) = expect; otherwise VaultRaceError and not one row changes
+PASS V-I11: meta() settles first: an interrupted write is resolved, a pre-vault state is adopted, so expect=null (fresh) cannot overwrite it
+PASS V-I12: one importRecord changes only that key: its state row, its meta row and the index
+PASS V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; journal entries carried by portable's entryFault (submitting/submitted of archived keys, this scope and network, one per key); outer file has exactly four fields
+PASS V-I15/V-I14: rebaseNetwork runs only on the seen network + recorded archive id + unchanged digest; offline / stale -> nothing changed; then tombstones and records the new network
+PASS V-I16: no state plaintext or password in events, error messages, lock names or the archive file (inner payload: official exports only, still encrypted)
+PASS V-I17: guard key -> all -> <key> -> index, never reversed, with callTx, update, clear, list, export/import and archive running at once; the vault never takes a guard lock
+PASS V-I18: no indexer id / cursor / startIndex in any vault row; outcomes identical under a device clock 30 years off
+  control (bare Level, no lock): 50 of 100 updates lost
+PASS update(): fn throwing writes nothing; two vault instances x 50 update() at once -> 100 applied, generation +100; control: bare Level read-then-write loses updates
+PASS exportPrivateStates / importPrivateStates: official format both ways; after import, changed keys +1 (no warning), unchanged +0, new ids adopted on first access
+PASS signing keys 'off': delegate undefined -> VaultConfigError at create; null -> get null / set refused; a delegate gets every call
+PASS signing keys 'include': Level store + cg~s~ meta (generations), canary fixes the signing-key salt at open, export/import delegated with re-hash, clear tombstones
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord copy onto a key": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 4 writes of "importSigningKeyRecord copy (no key yet)": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord rollback": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord tombstone (key null)": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS signing keys with points: expect checked under the key lock (VaultRaceError, nothing written); 'off' refuses all three; locks all(shared) -> s~<addr> -> index, never reversed
+PASS 1.6: offline at open -> unchecked, writes allowed; the next write reads the network and records it (adopted); genesis or networkId change -> foreign-network
+PASS createVault refuses a bad config before writing anything; environment() reports locks, signing mode, password source
+PASS changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused
+PASS clear(): tombstones this contract's indexed keys, removes its other Level states too, leaves other contracts
+ok vault unit: 38 passed
+# exit 0

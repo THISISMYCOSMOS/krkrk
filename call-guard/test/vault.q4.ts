@@ -128,7 +128,7 @@ async function mutantModule(): Promise<{ mod: VaultMod; dir: string }> {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
   process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
   for (const f of readdirSync(src).filter((x) => x.endsWith('.ts'))) {
-    let s = readFileSync(path.join(src, f), 'utf8').replaceAll("'../src/", "'../../src/").replaceAll("'../package.json'", "'../../package.json'");
+    let s = readFileSync(path.join(src, f), 'utf8').replaceAll("'../src/", "'../../src/").replaceAll("'../package.json'", "'../../package.json'").replaceAll("'../portable/", "'../../portable/");
     if (f === MUTANT.file) {
       const n = s.split(MUTANT.from).length - 1;
       if (n !== 1) throw new Error(`mutant site found ${n} times (must be exactly once)`);

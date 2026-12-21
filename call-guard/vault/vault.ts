@@ -17,6 +17,9 @@ import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf } from './hash.ts';
 import { webLocks } from './locks.ts';
 import { withStage } from './stage.ts';
+// The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
+// function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
+import { entryFault } from '../portable/format.ts';
 import { VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry } from './types.ts';
 
@@ -56,6 +59,14 @@ export interface Vault extends SigningKeyMembers {
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   adopt(keys: KeyRef[]): Promise<void>;
   importRecord(ref: KeyRef, state: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
+  // Signing keys with points (1.4.2 'include', portable only): the same 1.2 meta, 1.2.4 write order, 1.2.6 locks and
+  // 1.3.2 expect check as the state members above, on the slot `cg~s~<address>`. signingKeys: 'off' -> VaultSigningKeysOffError.
+  /** 1.2.2 + 1.2.5 under the key lock, then the signing key's meta (null = neither meta nor key). */
+  signingKeyMeta(contractAddress: string): Promise<(KeyMeta & { key: string }) | null>;
+  /** Contract addresses with a signing-key meta (tombstones included), as list() does for states. */
+  listSigningKeys(): Promise<string[]>;
+  /** importRecord for the signing key of one contract (1.3.2). key = null writes a tombstone. */
+  importSigningKeyRecord(contractAddress: string, key: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
   network(): Promise<{ recorded?: NetworkIdentity; current?: NetworkIdentity; state: NetworkState; archived?: VaultHeader['archived'] }>;
   archive(opts: ArchiveOptions): Promise<string>;
   rebaseNetwork(seen: { network: NetworkIdentity; archivedBackupId: string }): Promise<void>;
@@ -333,6 +344,45 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     },
   };
 
+  /** 1.3.2 for one slot (a state or a signing key): expect check under the key lock, then 1.2.4 ②–⑤. */
+  const importInto = async (slot: Slot, state: unknown, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback', what: string): Promise<void> => {
+    if (mode !== 'copy' && mode !== 'rollback') throw new InvalidArgumentError(`call-guard vault: ${what} mode must be 'copy' or 'rollback'`);
+    await beforeWrite();
+    await withKey(slot, async () => {
+      await assertWritable();
+      const { meta: d, state: s } = await settle(slot);
+      const cur = d ? { generation: d.generation, stateHash: H(s) } : s === null ? null : { generation: 0, stateHash: H(s) };
+      const ok = expect === null ? d === null && s === null : !!cur && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
+      if (!ok) throw new VaultRaceError(slot.key, expect, cur);                     // V-I10: nothing written
+      const h = H(state);
+      if (mode === 'copy') {
+        if (h !== point.stateHash) throw new InvalidArgumentError(`call-guard vault: ${what} point.stateHash does not match the state`);
+        const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), stateHash: h, updatedAt: '' }, h);
+        await writeSettled(slot, d, nx, 'copy', state);
+      } else {
+        if (!d) throw new InvalidArgumentError(`call-guard vault: ${what} 'rollback' needs a device record`);
+        const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
+        const nx = withHash({ ...d, ancestry, lineage: newLineage(), generation: d.generation + 1, root: d.root }, h);
+        delete nx.outsideWrites;
+        await writeSettled(slot, d, nx, 'rollback', state);
+      }
+    });
+    };
+
+  const signingRecords: Pick<Vault, 'signingKeyMeta' | 'listSigningKeys' | 'importSigningKeyRecord'> = signingMode === 'off' ? {
+    signingKeyMeta: async () => { throw new VaultSigningKeysOffError('signingKeyMeta'); },
+    listSigningKeys: async () => { throw new VaultSigningKeysOffError('listSigningKeys'); },
+    importSigningKeyRecord: async () => { throw new VaultSigningKeysOffError('importSigningKeyRecord'); },
+  } : {
+    signingKeyMeta: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; }); },
+    listSigningKeys: () => allShared(async () => {
+      const out: string[] = [];
+      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); if ((await keyLock(slot.lock, () => settle(slot))).meta) out.push(a); }
+      return out;
+    }),
+    importSigningKeyRecord: (a, key, point, expect, mode) => importInto(signingSlot(addrOf(a)), key, point, expect, mode, 'importSigningKeyRecord'),
+  };
+
   // ---- archive (1.6.3): a kind 'archive' backup in the section 2 format, every archivable key.
   const readAnchor = async (): Promise<{ height: number; blockHash: string; chainTime: string }> => {
     try {
@@ -389,29 +439,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     adopt: async (keys) => {
       for (const k of keys) { const slot = stateSlot(addrOf(k.contractAddress), k.privateStateId); await withKey(slot, () => settle(slot)); }
     },
-    importRecord: async (ref, state, point, expect, mode) => {
-      const slot = stateSlot(addrOf(ref.contractAddress), ref.privateStateId);
-      await beforeWrite();
-      await withKey(slot, async () => {
-        await assertWritable();
-        const { meta: d, state: s } = await settle(slot);
-        const cur = d ? { generation: d.generation, stateHash: H(s) } : s === null ? null : { generation: 0, stateHash: H(s) };
-        const ok = expect === null ? d === null && s === null : !!cur && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
-        if (!ok) throw new VaultRaceError(slot.key, expect, cur);                     // V-I10: nothing written
-        const h = H(state);
-        if (mode === 'copy') {
-          if (h !== point.stateHash) throw new InvalidArgumentError('call-guard vault: importRecord point.stateHash does not match the state');
-          const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), stateHash: h, updatedAt: '' }, h);
-          await writeSettled(slot, d, nx, 'copy', state);
-        } else {
-          if (!d) throw new InvalidArgumentError(`call-guard vault: importRecord 'rollback' needs a device record`);
-          const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
-          const nx = withHash({ ...d, ancestry, lineage: newLineage(), generation: d.generation + 1, root: d.root }, h);
-          delete nx.outsideWrites;
-          await writeSettled(slot, d, nx, 'rollback', state);
-        }
-      });
-    },
+    importRecord: (ref, state, point, expect, mode) => importInto(stateSlot(addrOf(ref.contractAddress), ref.privateStateId), state, point, expect, mode, 'importRecord'),
+    ...signingRecords,
     network: async () => {
       const cur = await readNet();
       current = cur;
@@ -461,7 +490,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
           return { contracts, signingKeys };
         });
         const archivedKeys = new Set([...groups.values()].flat().map((r) => r.key));
-        const journal = (o.journal ?? []).filter((e) => (e.phase === 'submitting' || e.phase === 'submitted') && archivedKeys.has(e.key) && e.scope === scope && (!e.network || normGenesis(e.network) === network.genesis));
+        // 2.2.2: the same rule portable's import opens the file with (entryFault), one entry per key; the rest is not carried
+        const journal: JournalEntry[] = []; const carriedKeys = new Set<string>(); let dropped = 0;
+        for (const e of o.journal ?? []) {
+          if (!archivedKeys.has(e?.key) || entryFault(e, scope, network.genesis) !== null || carriedKeys.has(e.key)) { dropped++; continue; }
+          carriedKeys.add(e.key); journal.push(e);
+        }
         const backupId = globalThis.crypto.randomUUID(); const createdAt = now();
         const payload = { v: 2, kind: 'archive', backupId, createdAt, network, anchor, source: { vaultId, scope, callGuard: (pkg as any).version as string }, contracts: packed.contracts, ...(packed.signingKeys ? { signingKeys: packed.signingKeys } : {}), journal };
         const salt = newSalt();
@@ -469,6 +503,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines) } };
         await writeRow(ROW.header, header);
         if (skipped.length) emit({ kind: 'warning', code: 'archive-skipped', detail: `${skipped.length} key(s) hold values outside the journalable range ('opaque') and are not in the archive` });
+        if (dropped) emit({ kind: 'warning', code: 'archive-skipped', detail: `${dropped} journal entr${dropped === 1 ? 'y' : 'ies'} not carried (not a pending call of an archived key on this account and network, or a second one for a key)` });
         return JSON.stringify({ format: 'call-guard-backup', v: 2, salt, box });
       });
     },

@@ -1,13 +1,15 @@
-# node test/portable.realvault.ts — 2026-12-21T07:47:08Z, node v22.23.5
-# temp tree: src/ + portable/ + test/portable.* from wt-portable 54e7e35 + working tree (this test's 7th case), vault/ from wt-vault df353a1 (vault is not on wt-portable yet)
-# tsc -p portable/tsconfig.json with a check file 'const asPort: Vault13 = real Vault; fromVault(real)': 0 errors
-ok   real vault: fresh -> same -> newer -> older (refused, then allowRollback with seen); points copied, tombstone carried (3880 ms)
-ok   real vault: diverged after both sides wrote; take backup with seen; a stale seen is refused (2928 ms)
-ok   real vault: a carried call (journal first, then the state) lands -> stored on the importing device (1070 ms)
-ok   real vault: a write between the verdict and importRecord -> VaultRaceError -> that key "race", nothing written (1972 ms)
-ok   real vault: vault.archive() is a backup file portable reads (one format); foreign network refused, archive kept (2289 ms)
-ok   real vault: signing keys are not in the CONTRACTS 1.3 surface (no signingKeyMeta / listSigningKeys / importSigningKeyRecord) (813 ms)
-ok   real vault: archive() with signing keys and a removed one opens as a backup (2.2.2); judging signing keys needs the missing members (1832 ms)
+# node test/portable.realvault.ts — 2026-12-21T09:35:47Z, node v22.23.5, wt-vault3 on dfe54ef + working tree (vault signing-key members, entryFault in archive)
+ok   real vault: fresh -> same -> newer -> older (refused, then allowRollback with seen); points copied, tombstone carried (3845 ms)
+ok   real vault: diverged after both sides wrote; take backup with seen; a stale seen is refused (2958 ms)
+ok   real vault: a carried call (journal first, then the state) lands -> stored on the importing device (1110 ms)
+ok   real vault: a write between the verdict and importRecord -> VaultRaceError -> that key "race", nothing written (1988 ms)
+ok   real vault: vault.archive() is a backup file portable reads (one format); foreign network refused, archive kept (2081 ms)
+ok   real vault, signingKeys off: the three signing-key members refuse (VaultSigningKeysOffError); includeSigningKeys export refuses, the plain export works (767 ms)
+ok   real vault, signingKeys include: includeSigningKeys export -> import on a fresh vault -> equal keys and points; same on re-import; a removed key stays out (3436 ms)
+ok   real vault, signing keys: newer / older + allowRollback / diverged + take; a write between verdict and write -> race, nothing written (6639 ms)
+ok   real vault: importSigningKeyRecord checks expect under the key lock (V-I10) and the copy hash; a null key writes a tombstone (212 ms)
+ok   real vault: archive() with signing keys and a removed one opens as a backup (2.2.2) and imports onto an include vault (2591 ms)
+ok   real vault: archive() carries journal entries by portable's entryFault (one rule): no network / other network / other scope / bad nextHash / second per key are dropped (1136 ms)
 
-portable over the real vault: 7/7 passed
+portable over the real vault: 11/11 passed
 # exit 0

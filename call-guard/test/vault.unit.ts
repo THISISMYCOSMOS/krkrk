@@ -252,12 +252,19 @@ async function openArchive(file: string, password: string) {
   return { outer, inner: decode<any>(await unseal(k, outer.box)) };
 }
 const BACKUP_PW = 'Backup-Pass!word-8Zq';
-await check('V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; only submitting/submitted journal entries of archived keys are carried; outer file has exactly four fields', async () => {
+await check('V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; journal entries carried by portable\'s entryFault (submitting/submitted of archived keys, this scope and network, one per key); outer file has exactly four fields', async () => {
   const e = env(); const v = await open(e);
   await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_A).set('gone', { n: 0n }); await v.forContract(ADDR_A).remove('gone'); await v.forContract(ADDR_B).set('m', new Map([[1, 2]]));
   e.chain.g = G2; const v2 = await open(e); assert.equal((await v2.network()).state, 'foreign-network');
-  const mk = (k: string, phase: string, extra: any = {}) => ({ key: k, id: 'id-' + phase, contractAddress: ADDR_A, privateStateId: 'a', circuitId: 'c', phase, owner: { pid: 1, host: 'h', run: 'r' }, scope: 'acct-1', network: 'ab'.repeat(32), nextPrivateState: { n: 2n }, txIds: ['aa'], ttl: '2027-01-01T00:00:00.000Z', createdAt: '', updatedAt: '', ...extra });
-  const journal: any[] = [mk(key(ADDR_A, 'a'), 'submitted'), mk(key(ADDR_A, 'a'), 'built'), mk(key(ADDR_B, 'm'), 'submitted'), mk(key(ADDR_A, 'a'), 'submitting', { scope: 'other' })];
+  const mk = (k: string, phase: string, extra: any = {}) => ({ key: k, id: 'id-' + phase, contractAddress: ADDR_A, privateStateId: 'a', circuitId: 'c', phase, owner: { pid: 1, host: 'h', run: 'r' }, scope: 'acct-1', network: 'ab'.repeat(32), prevHash: H({ n: 1n }), nextPrivateState: { n: 2n }, nextHash: stateHash({ n: 2n }), txIds: ['aa'], ttl: '2027-01-01T00:00:00.000Z', createdAt: '', updatedAt: '', ...extra });
+  const { network: _nn, ...noNetwork } = mk(key(ADDR_A, 'a'), 'submitting');
+  const journal: any[] = [
+    noNetwork,                                                        // no network: the import would refuse the file (before: carried)
+    mk(key(ADDR_A, 'a'), 'submitting', { network: 'ef'.repeat(32) }), // another network
+    mk(key(ADDR_A, 'a'), 'submitting', { nextHash: '00'.repeat(32) }), // nextHash not of its next state
+    mk(key(ADDR_A, 'a'), 'submitted'),                                // the one carried
+    mk(key(ADDR_A, 'a'), 'submitting'),                               // a second entry for the same key
+    mk(key(ADDR_A, 'a'), 'built'), mk(key(ADDR_B, 'm'), 'submitted'), mk(key(ADDR_A, 'a'), 'submitting', { scope: 'other' })];
   const file = await v2.archive({ password: BACKUP_PW, journal });
   const { outer, inner } = await openArchive(file, BACKUP_PW);
   assert.deepEqual(Object.keys(outer).sort(), ['box', 'format', 'salt', 'v']); assert.equal(outer.format, 'call-guard-backup'); assert.equal(outer.v, 2);
@@ -267,7 +274,8 @@ await check('V-I13/V-I14: archive() = one network (the recorded one) and one sco
   const cA = inner.contracts.find((c: any) => c.contractAddress === ADDR_A);
   assert.equal(cA.points.length, 2); assert.ok(cA.points.some((p: any) => p.privateStateId === 'gone' && p.tombstone === true));
   assert.equal(inner.contracts.some((c: any) => c.contractAddress === ADDR_B), false, `'opaque' key not archived`);
-  assert.ok(e.events.some((x) => x.code === 'archive-skipped'));
+  assert.ok(e.events.some((x) => x.code === 'archive-skipped' && /opaque/.test(x.detail)));
+  assert.ok(e.events.some((x) => x.code === 'archive-skipped' && /7 journal entries not carried/.test(x.detail)), 'the dropped entries are counted in a warning');
   const e3 = env(); const b3 = bare(e3);                         // the official export inside restores with the backup password
   assert.equal((await b3.forContract(ADDR_A).importPrivateStates(cA.export, { password: BACKUP_PW })).imported, 1);
   assert.deepEqual(await b3.forContract(ADDR_A).get('a'), { n: 1n });
@@ -421,6 +429,73 @@ await check(`signing keys 'include': Level store + cg~s~ meta (generations), can
   await v.clearSigningKeys(); assert.equal(await v.getSigningKey(ADDR_B as any), null); assert.equal((await bare(e).forContract(META).get('cg~s~' + ADDR_B)).tombstone, true);
   const v2 = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined }); await v2.setSigningKey(ADDR_B as any, SK1);
   assert.deepEqual(await bare(e).getSigningKey(ADDR_B as any), SK1, 'bare Level reads it (V-I7)');
+});
+
+// ---------- signing keys with points (portable's members): same 1.2.4 order, 1.2.6 locks, 1.3.2 expect as states
+const SKO = { signingKeys: 'include' as const, signingKeyDelegate: undefined };
+const skMeta = async (e: Env) => (await bare(e).forContract(META).get('cg~s~' + ADDR_A)) as any;
+for (const c of [
+  { name: 'importSigningKeyRecord copy onto a key', pre: async (v: Vault) => { await v.setSigningKey(ADDR_A as any, SK1); }, before: SK1, after: SK2, mode: 'copy' as const },
+  { name: 'importSigningKeyRecord copy (no key yet)', pre: async () => {}, before: null, after: SK2, mode: 'copy' as const },
+  { name: 'importSigningKeyRecord rollback', pre: async (v: Vault) => { await v.setSigningKey(ADDR_A as any, SK1); await v.setSigningKey(ADDR_A as any, SK2); }, before: SK2, after: SK1, mode: 'rollback' as const },
+  { name: 'importSigningKeyRecord tombstone (key null)', pre: async (v: Vault) => { await v.setSigningKey(ADDR_A as any, SK1); }, before: SK1, after: null, mode: 'copy' as const },
+]) {
+  const run = async (v: Vault) => {
+    const m = await v.signingKeyMeta(ADDR_A);
+    const expect = m ? { generation: m.generation, stateHash: m.stateHash } : null;
+    const point = { v: 2 as const, root: m?.root ?? 'R', lineage: 'other.l1', generation: 7, ancestry: [], stateHash: H(c.after), ...(c.after === null ? { tombstone: true as const } : {}) };
+    await v.importSigningKeyRecord(ADDR_A, c.after, point, expect, c.mode);
+  };
+  const probe = env(); const pv = await open(probe, SKO); await c.pre(pv);
+  const w0 = probe.db.writes; await run(pv); const n = probe.db.writes - w0;
+  await check(`V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the ${n} writes of "${c.name}": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states`, async () => {
+    assert.ok(n >= 2, 'mark + Level write + final meta');
+    for (let k = 0; k < n; k++) {
+      const e = env(); const v = await open(e, SKO); await c.pre(v);
+      const gBefore = (await v.signingKeyMeta(ADDR_A))?.generation ?? 0;
+      e.db.arm(k);
+      await assert.rejects(run(v), /crashed/, `cut ${k} must interrupt`);
+      e.db.restart();
+      const v2 = await open(e, SKO);
+      const m = await v2.signingKeyMeta(ADDR_A);
+      const raw = await skMeta(e);
+      assert.ok(!raw || !raw.next, `cut ${k}: no next mark left after settle`);
+      const key = await bare(e).getSigningKey(ADDR_A as any);
+      assert.equal(m?.stateHash ?? 'absent', H(key), `cut ${k}: H(key) = meta.stateHash`);
+      const isAfter = H(key) === H(c.after), isBefore = H(key) === H(c.before);
+      assert.ok(isAfter || isBefore, `cut ${k}: the key is the one before or after`);
+      const gAfter = c.mode === 'copy' ? 7 : gBefore + 1;
+      assert.equal(m?.generation ?? 0, isAfter ? gAfter : gBefore, `cut ${k}: generation`);
+      if (isAfter && c.mode === 'rollback') assert.ok(m!.lineage.startsWith(v2.vaultId + '.') && m!.ancestry[1]?.lineage === 'other.l1', `cut ${k}: rollback lineage + ancestry (1.3.2)`);
+      assert.ok(!e.events.some((x) => x.code === 'outside-write'), `cut ${k}: not an outside write`);
+      if (m) assert.ok((await indexRow(e)).signing.includes(ADDR_A), `cut ${k}: V-I5 the signing index holds the key`);
+      assert.ok((await v2.listSigningKeys()).includes(ADDR_A) === !!m, `cut ${k}: listSigningKeys = keys with a meta`);
+    }
+  });
+}
+await check(`signing keys with points: expect checked under the key lock (VaultRaceError, nothing written); 'off' refuses all three; locks all(shared) -> s~<addr> -> index, never reversed`, async () => {
+  const ol = orderedLocks(); const e = { ...env(), locks: ol.locks }; const v = await open(e, SKO);
+  await v.setSigningKey(ADDR_A as any, SK1);
+  const m = (await v.signingKeyMeta(ADDR_A))!;
+  assert.equal(m.key, 's~' + ADDR_A); assert.equal(m.generation, 1); assert.equal(m.stateHash, H(SK1));
+  const pt = { v: 2 as const, root: 'R', lineage: 'o.l', generation: 3, ancestry: [], stateHash: H(SK2) };
+  const rows0 = [...(await rawRows(e)).entries()].sort().join('|');
+  await assert.rejects(v.importSigningKeyRecord(ADDR_A, SK2, pt, { generation: 1, stateHash: H(SK2) }, 'copy'), VaultRaceError);
+  await assert.rejects(v.importSigningKeyRecord(ADDR_A, SK2, pt, null, 'copy'), VaultRaceError);
+  await assert.rejects(v.importSigningKeyRecord(ADDR_A, SK2, { ...pt, stateHash: H(SK1) }, { generation: 1, stateHash: H(SK1) }, 'copy'), InvalidArgumentError);
+  await assert.rejects(v.importSigningKeyRecord(ADDR_B, SK2, pt, null, 'rollback'), InvalidArgumentError);
+  await assert.rejects(v.signingKeyMeta(META), InvalidArgumentError);
+  assert.equal([...(await rawRows(e)).entries()].sort().join('|'), rows0, 'every refusal wrote nothing');
+  await Promise.all([v.importSigningKeyRecord(ADDR_A, SK2, pt, { generation: 1, stateHash: H(SK1) }, 'copy'), v.listSigningKeys(), v.signingKeyMeta(ADDR_B), v.setSigningKey(ADDR_B as any, SK1), v.forContract(ADDR_A).set('k', { n: 1n })]);
+  assert.deepEqual(ol.violations, []);
+  assert.ok([...ol.names].some((x) => x.endsWith(':s~' + ADDR_A)), 'the signing slot lock was taken');
+  assert.deepEqual(await v.getSigningKey(ADDR_A as any), SK2);
+  assert.deepEqual([...await v.listSigningKeys()].sort(), [ADDR_A, ADDR_B].sort());
+  const off = await open(env());
+  for (const p of [off.signingKeyMeta(ADDR_A), off.listSigningKeys(), off.importSigningKeyRecord(ADDR_A, SK1, pt, null, 'copy')]) await assert.rejects(p, VaultSigningKeysOffError);
+  e.chain.g = G2; const v3 = await open(e, SKO);
+  await assert.rejects(v3.importSigningKeyRecord(ADDR_A, SK1, { ...pt, stateHash: H(SK1) }, { generation: 3, stateHash: H(SK2) }, 'copy'), VaultForeignNetworkError);
+  assert.equal((await v3.signingKeyMeta(ADDR_A))!.generation, 3, 'foreign-network: reads only');
 });
 
 // ---------- network anchor (1.6)

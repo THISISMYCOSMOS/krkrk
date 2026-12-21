@@ -1,7 +1,8 @@
 // portable over the REAL vault (vault/index.ts, MASTER-PLAN C5) through fromVault(), not the test fake: the CONTRACTS 1.3
 // surface portable uses (meta, list, forContract().get, importRecord, network) and the vault's own archive() file read by
 // portable (CONTRACTS 2, one format). Runs only where vault/ exists (it lands from branch wt-vault); elsewhere it prints
-// "skipped" and passes. Signing keys are not in the 1.3 surface: the last test pins what is missing.
+// "skipped" and passes. Signing keys (1.4.2 'include'): the vault's signingKeyMeta / listSigningKeys /
+// importSigningKeyRecord carry them with points, judged with the same table (3.3.3).
 //   node test/portable.realvault.ts
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -23,13 +24,14 @@ const ACCT = 'acct-1';
 const v = (n: number, tag = 'v') => ({ votes: BigInt(n), tag, bytes: new Uint8Array([n & 255, 2]) });
 let seq = 0;
 
-async function device(net: FakeNet, label: string) {
+async function device(net: FakeNet, label: string, o: { signing?: boolean } = {}) {
   const db = new MemoryLevel<string, string>();
   const chain = {
     observe: (t: string[]) => net.observe(t), genesis: () => net.genesis(),
     anchor: async () => { const r = await net.read(); return { height: r.height, blockHash: r.blockHash, chainTime: r.chainTime }; },
   };
-  const vault = await mod.createVault({ name: `pv-${label}-${seq++}`, accountId: ACCT, password: () => PW, networkId: NETWORK_ID, chain, locks: mod.memoryLocks(), levelFactory: () => db, signingKeyDelegate: null });
+  const keys = o.signing ? { signingKeys: 'include' } : { signingKeyDelegate: null };
+  const vault = await mod.createVault({ name: `pv-${label}-${seq++}`, accountId: ACCT, password: () => PW, networkId: NETWORK_ID, chain, locks: mod.memoryLocks(), levelFactory: () => db, ...keys });
   const journal = new MemoryJournalStore();
   const guard = createCallGuard({ privateStateProvider: vault }, { journal, chain: net, scope: ACCT, ttlMarginMs: 60_000 });
   return { label, net, vault, port: fromVault(vault), journal, guard };
@@ -145,30 +147,153 @@ test('real vault: vault.archive() is a backup file portable reads (one format); 
   net.genesisHash = oldGenesis;
 });
 
-test('real vault: signing keys are not in the CONTRACTS 1.3 surface (no signingKeyMeta / listSigningKeys / importSigningKeyRecord)', async () => {
+const SKA = { tag: 'schnorr', value: '11'.repeat(32) }, SKB = { tag: 'schnorr', value: '22'.repeat(32) }, SKC = { tag: 'schnorr', value: '33'.repeat(32) };
+const sk = (addr: string) => `signing-key:${addr}`;
+const pointOf = (m: any) => m && [m.root, m.lineage, m.generation, m.stateHash, m.tombstone === true];
+
+test('real vault, signingKeys off: the three signing-key members refuse (VaultSigningKeysOffError); includeSigningKeys export refuses, the plain export works', async () => {
   const net = new FakeNet();
   const a = await device(net, 'A');
   await a.vault.forContract(A1).set('s1', v(1));
-  for (const m of ['signingKeyMeta', 'listSigningKeys', 'importSigningKeyRecord']) assert.equal(typeof a.vault[m], 'undefined', `${m} appeared: wire it in vault-port.ts`);
-  await assert.rejects(backup(a, { includeSigningKeys: true }), /listSigningKeys/);
+  await assert.rejects(a.vault.listSigningKeys(), { name: 'VaultSigningKeysOffError' });
+  await assert.rejects(a.vault.signingKeyMeta(A1), { name: 'VaultSigningKeysOffError' });
+  await assert.rejects(a.vault.importSigningKeyRecord(A1, SKA, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: H(SKA) }, null, 'copy'), { name: 'VaultSigningKeysOffError' });
+  await assert.rejects(backup(a, { includeSigningKeys: true }), { name: 'VaultSigningKeysOffError' });
   assert.ok((await backup(a)).file, 'without signing keys the export works');
 });
 
-test('real vault: archive() with signing keys and a removed one opens as a backup (2.2.2); judging signing keys needs the missing members', async () => {
+test('real vault, signingKeys include: includeSigningKeys export -> import on a fresh vault -> equal keys and points; same on re-import; a removed key stays out', async () => {
   const net = new FakeNet();
-  const db = new MemoryLevel<string, string>();
-  const chain = { observe: (t: string[]) => net.observe(t), genesis: () => net.genesis(), anchor: async () => { const r = await net.read(); return { height: r.height, blockHash: r.blockHash, chainTime: r.chainTime }; } };
-  const a = await mod.createVault({ name: `pv-sk-${seq++}`, accountId: ACCT, password: () => PW, networkId: NETWORK_ID, chain, locks: mod.memoryLocks(), levelFactory: () => db, signingKeys: 'include' });
-  await a.forContract(A1).set('s1', v(1));
-  await a.setSigningKey(A1, { tag: 'schnorr', value: '11'.repeat(32) });
-  await a.setSigningKey(A2, { tag: 'schnorr', value: '22'.repeat(32) });
-  await a.removeSigningKey(A2);
-  const file = await a.archive({ password: BPW, includeSigningKeys: true });
+  const a = await device(net, 'A', { signing: true }), b = await device(net, 'B', { signing: true });
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.vault.setSigningKey(A1, SKA); await a.vault.setSigningKey(A2, SKB); await a.vault.setSigningKey(A2, SKC);
+  const removed = 'c3'.repeat(32);
+  await a.vault.setSigningKey(removed, SKA); await a.vault.removeSigningKey(removed);
+  assert.deepEqual([...await a.vault.listSigningKeys()].sort(), [A1, A2, removed].sort(), 'listSigningKeys = every signing key with a meta (tombstone included)');
+  const ma2 = await a.vault.signingKeyMeta(A2);
+  assert.equal(ma2.generation, 2); assert.equal(ma2.stateHash, H(SKC)); assert.equal(ma2.key, `s~${A2}`);
+  assert.equal((await a.vault.signingKeyMeta(removed)).tombstone, true);
+  assert.equal(await b.vault.signingKeyMeta(A1), null, 'a fresh vault holds no signing-key meta');
+  const f = (await backup(a, { includeSigningKeys: true })).file;
+  const p = await verifyContents(await openFile(f, BPW), BPW);
+  assert.deepEqual([...p.signing.keys()].sort(), [A1, A2].sort(), 'portable export carries live keys only');
+  const rep = await importBackup(f, ctx(b));
+  for (const addr of [A1, A2]) { const r = rowOf(rep, sk(addr)); assert.equal(r.verdict, 'fresh', r.detail); assert.equal(r.outcome, 'written'); }
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKA);
+  assert.deepEqual(await b.vault.getSigningKey(A2), SKC);
+  assert.equal(await b.vault.getSigningKey(removed), null);
+  for (const addr of [A1, A2]) assert.deepEqual(pointOf(await b.vault.signingKeyMeta(addr)), pointOf(await a.vault.signingKeyMeta(addr)), 'copy keeps the point (1.3.2)');
+  assert.deepEqual([...await b.vault.listSigningKeys()].sort(), [A1, A2].sort());
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  const again = await inspectBackup(f, ctx(b));
+  for (const addr of [A1, A2]) assert.equal(rowOf(again, sk(addr)).verdict, 'same');
+  // a local write on B after the copy forks into B's own lineage (1.2.3); then A's file is older there
+  await b.vault.setSigningKey(A1, SKB);
+  const mb = await b.vault.signingKeyMeta(A1);
+  assert.ok(mb.lineage.startsWith(`${b.vault.vaultId}.`)); assert.equal(mb.generation, 2);
+  assert.equal(rowOf(await inspectBackup(f, ctx(b)), sk(A1)).verdict, 'older');
+});
+
+test('real vault, signing keys: newer / older + allowRollback / diverged + take; a write between verdict and write -> race, nothing written', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A', { signing: true }), b = await device(net, 'B', { signing: true });
+  await a.vault.setSigningKey(A1, SKA);
+  const f1 = (await backup(a, { includeSigningKeys: true })).file;
+  await imp(b, f1, sk(A1), 'fresh');
+  await a.vault.setSigningKey(A1, SKB);
+  const f2 = (await backup(a, { includeSigningKeys: true })).file;
+  assert.equal((await imp(b, f2, sk(A1), 'newer')).outcome, 'written');
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKB);
+  const shown = rowOf(await inspectBackup(f1, ctx(b)), sk(A1));
+  assert.equal(shown.verdict, 'older');
+  assert.equal((await imp(b, f1, sk(A1), 'older')).outcome, 'refused');
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKB);
+  assert.equal((await imp(b, f1, sk(A1), 'older', { [sk(A1)]: { allowRollback: true, reason: 'operator test', seen: shown.seen! } })).outcome, 'written');
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKA);
+  const back = await b.vault.signingKeyMeta(A1);
+  assert.ok(back.lineage.startsWith(`${b.vault.vaultId}.`), 'rollback starts a lineage of this vault');
+  assert.equal(back.generation, 3, 'device generation (2, after fresh + newer copies) + 1 (1.3.2)');
+  // diverged: both sides write after the rollback
+  await a.vault.setSigningKey(A1, SKC);
+  await b.vault.setSigningKey(A1, SKB);
+  const f3 = (await backup(a, { includeSigningKeys: true })).file;
+  const d = rowOf(await inspectBackup(f3, ctx(b)), sk(A1));
+  assert.equal(d.verdict, 'diverged');
+  // race: B's key changes between the verdict and importSigningKeyRecord -> VaultRaceError -> 'race'
+  const sneaky = { ...b.port, importRecord: async (...x: Parameters<typeof b.port.importRecord>) => { await b.vault.setSigningKey(A1, SKA); return b.port.importRecord(...x); } };
+  const r = rowOf(await importBackup(f3, { ...ctx(b), vault: sneaky }, { [sk(A1)]: { take: 'backup', seen: d.seen! } }), sk(A1));
+  assert.equal(r.outcome, 'race'); assert.equal(r.changed, false);
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKA, 'nothing written over the racing write');
+  const now = rowOf(await inspectBackup(f3, ctx(b)), sk(A1));
+  assert.equal((await imp(b, f3, sk(A1), 'diverged', { [sk(A1)]: { take: 'backup', seen: now.seen! } })).outcome, 'written');
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKC);
+});
+
+test('real vault: importSigningKeyRecord checks expect under the key lock (V-I10) and the copy hash; a null key writes a tombstone', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A', { signing: true });
+  const pt = (key: unknown, g = 3) => ({ v: 2, root: 'R', lineage: 'other.L', generation: g, ancestry: [], stateHash: H(key) });
+  await assert.rejects(a.vault.importSigningKeyRecord(A1, SKA, pt(SKA), { generation: 1, stateHash: H(SKA) }, 'copy'), { name: 'VaultRaceError' }, 'expect on an empty slot');
+  await assert.rejects(a.vault.importSigningKeyRecord(A1, SKA, pt(SKB), null, 'copy'), /point.stateHash/);
+  assert.equal(await a.vault.signingKeyMeta(A1), null, 'nothing written by either refusal');
+  await a.vault.importSigningKeyRecord(A1, SKA, pt(SKA), null, 'copy');
+  const m = await a.vault.signingKeyMeta(A1);
+  assert.deepEqual([m.lineage, m.generation, m.stateHash], ['other.L', 3, H(SKA)]);
+  await assert.rejects(a.vault.importSigningKeyRecord(A1, SKB, pt(SKB, 5), null, 'copy'), { name: 'VaultRaceError' });
+  await a.vault.importSigningKeyRecord(A1, null, { ...pt(null, 4), tombstone: true }, { generation: 3, stateHash: H(SKA) }, 'copy');
+  assert.equal(await a.vault.getSigningKey(A1), null);
+  const t = await a.vault.signingKeyMeta(A1);
+  assert.equal(t.tombstone, true); assert.equal(t.generation, 4);
+  assert.deepEqual(await a.vault.listSigningKeys(), [A1]);
+});
+
+test('real vault: archive() with signing keys and a removed one opens as a backup (2.2.2) and imports onto an include vault', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A', { signing: true });
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.vault.setSigningKey(A1, SKA);
+  await a.vault.setSigningKey(A2, SKB);
+  await a.vault.removeSigningKey(A2);
+  const file = await a.vault.archive({ password: BPW, includeSigningKeys: true });
   const p = await verifyContents(await openFile(file, BPW), BPW);
   assert.equal(p.signing.size, 2); assert.equal(p.signing.get(A2), null, 'the removed key is a tombstone point');
+  const b = await device(net, 'B', { signing: true });
+  const rep = await importBackup(file, ctx(b));
+  assert.equal(rowOf(rep, sk(A1)).outcome, 'written');
+  assert.deepEqual(await b.vault.getSigningKey(A1), SKA);
+  assert.deepEqual(pointOf(await b.vault.signingKeyMeta(A1)), pointOf(await a.vault.signingKeyMeta(A1)));
+  assert.equal(await b.vault.getSigningKey(A2), null);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  // an off vault cannot judge signing keys: refused before anything is written
+  const c = await device(net, 'C');
+  await assert.rejects(inspectBackup(file, ctx(c)), { name: 'VaultSigningKeysOffError' });
+  assert.equal(await c.vault.forContract(A1).get('s1'), null);
+});
+
+test('real vault: archive() carries journal entries by portable\'s entryFault (one rule): no network / other network / other scope / bad nextHash / second per key are dropped', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A');
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.vault.forContract(A1).set('s2', v(1));
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0002'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  const good = await a.journal.get(k('s1')); // as portable's export reads it: the journal store's entry
+  assert.ok(good && good.network, 'the guard writes the network into the entry');
+  const { network: _n, ...noNet } = good as any;
+  const bad = [
+    { ...noNet, key: k('s2'), privateStateId: 's2' },
+    { ...good, key: k('s2'), privateStateId: 's2', network: 'ef'.repeat(32) },
+    { ...good, key: k('s2'), privateStateId: 's2', scope: 'other' },
+    { ...good, key: k('s2'), privateStateId: 's2', nextHash: '00'.repeat(32) },
+    { ...good, id: 'second' },
+  ];
+  const archived = await a.vault.archive({ password: BPW, journal: [good, ...bad] });
+  const p = await openFile(archived, BPW);
+  assert.equal(p.journal.length, 1, 'only the entry the import accepts is carried');
+  assert.equal(p.journal[0].key, k('s1'));
+  await verifyContents(p, BPW); // the import's own check opens it
+  // before: an entry without network was carried by archive() and the import then refused the whole file
   const b = await device(net, 'B');
-  await assert.rejects(inspectBackup(file, ctx(b)), /signing-key points/, 'refused before anything is written');
-  assert.equal(await b.vault.forContract(A1).get('s1'), null);
+  assert.equal(rowOf(await inspectBackup(archived, ctx(b)), k('s1')).verdict, 'carried');
 });
 
 await finish('portable over the real vault');

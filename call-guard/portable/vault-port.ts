@@ -7,12 +7,15 @@
 //   read(slot)             Vault.forContract(addr).get(id)       the state itself (export, verify())
 //   importRecord(...)      Vault.importRecord(...)               compare-then-write under the key lock (1.3.2, V-I10)
 //   network()              Vault.network()                       recorded / current network, foreign-network (1.6)
-//   signingKeySlots(), signing-key slots of meta/read/importRecord: NOT in 1.3 (Vault13's optional members below).
+//   signingKeySlots()      Vault.listSigningKeys()               signing keys with a meta (1.4.2 'include')
+//   signing-key slots      Vault.signingKeyMeta / getSigningKey / importSigningKeyRecord: the same 1.2 / 1.3.2 rules
 //
-// Checked against the real vault (branch wt-vault df353a1, vault/vault.ts): the type Vault is assignable to Vault13 and
-// test/portable.realvault.ts passes over it for state keys. The real importRecord(ref: KeyRef, ...) takes the pair, as
-// this file passes it (plus the key, ignored). Signing keys: the real vault has getSigningKey but no signingKeyMeta /
-// listSigningKeys / importSigningKeyRecord, so includeSigningKeys refuses there (named in the error) until they land.
+// Checked against the real vault (vault/vault.ts): the type Vault is assignable to Vault13 and test/portable.realvault.ts
+// passes over it for state keys and signing keys. The real importRecord(ref: KeyRef, ...) takes the pair, as this file
+// passes it (plus the key, ignored). signingKeys: 'off' vaults throw VaultSigningKeysOffError from the three members, so
+// includeSigningKeys (and judging a file with signing keys) refuses there before anything is written. A vault without
+// the members at all (an older copy) gets the noSigning error below. The journal rule archive() carries by is this
+// package's entryFault (format.ts), imported by vault/vault.ts: format.ts imports only src/, so no cycle.
 import type { NetworkIdentity } from './format.ts';
 import { PortRaceError } from './errors.ts';
 
@@ -52,7 +55,7 @@ export interface Vault13 {
   importRecord(key: unknown, state: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
   network(): Promise<PortNetwork>;
   getSigningKey?(addr: string): Promise<unknown>;
-  // Not in CONTRACTS 1.3 (signing keys, 1.4.2 'include'): what portable needs to carry them with points.
+  // Signing keys with points (1.4.2 'include'), vault/vault.ts beside the 1.3 members. Optional: older vault copies lack them.
   signingKeyMeta?(addr: string): Promise<PortMeta | null>;
   listSigningKeys?(): Promise<string[]>;
   importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
@@ -67,7 +70,7 @@ const pick = (m: PortMeta | null): PortMeta | null => m === null ? null : ({
 const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), updatedAt: new Date().toISOString() });
 /** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
 const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
-const noSigning = (what: string) => new Error(`call-guard portable: this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord, not in CONTRACTS 1.3)`);
+const noSigning = (what: string) => new Error(`call-guard portable: this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);
 
 export function fromVault(v: Vault13): VaultPort {
   return {
