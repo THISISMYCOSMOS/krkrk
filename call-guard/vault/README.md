@@ -7,6 +7,7 @@ vault가 더하는 것은 다섯이에요.
 - **메타·상태 일관성과 `update()`.** 쓰기마다 메타에 `next` 표시 → Level 쓰기 → 본값(1.2.4). 끊긴 뒤 첫 접근이 상태 해시로 풀어요(1.2.5). `update(addr, id, fn)`은 키 잠금 안에서 읽고-고치고-써요. 잠금은 Web Locks 세 층(`…:all` → `…:<키>` → `…:index`, 1.2.6).
 - **소금 경주 막기(PROBE L3).** 처음 열 때 `…:all`(exclusive) 안에서 `cg~canary`를 써서 상태 하위 저장소의 소금을 정하고, `signingKeys: 'include'`면 서명 키 하위 저장소의 소금도 정해요.
 - **세대·계보.** 키마다 `generation`(끝난 쓰기·지우기·가져오기마다 정확히 +1)과 `lineage`·`ancestry`(백업 판정용, 3절).
+  서명 키도 같은 메타(`cg~s~<주소>`)를 가져요. `signingKeys: 'include'`면 portable 전용 `signingKeyMeta(addr)`·`listSigningKeys()`·`importSigningKeyRecord(addr, key, point, expect, mode)`가 상태의 `meta`·`list`·`importRecord`와 같은 쓰기 순서(1.2.4)·잠금(1.2.6)·`expect` 검사(1.3.2)로 돌아요. `'off'`면 셋 다 `VaultSigningKeysOffError`.
 - **망 기준점(Q4).** 제네시스 해시를 적고, 다르면 `foreign-network`: 읽기만 되고 쓰기는 `VaultForeignNetworkError`, **아무것도 지우지 않아요**(1.6).
 - **`environment()`.** Web Locks·IndexedDB·`persist()`·서명 키 방식·망 상태·비밀번호 출처·범위 밖(`'opaque'`) 키.
 
@@ -35,12 +36,13 @@ await vault.update(addr, 'state', (cur) => next(cur));  // 두 탭이 동시에 
 6. 망 검사는 열 때, `network()`, 그리고 `unchecked`일 때 다음 쓰기 전에 읽어요. 열린 vault가 쓰기마다 제네시스를 다시 읽지는 않아요(망이 바뀐 것은 `network()`나 다음 열기에서 보여요).
 7. `archive()`는 범위 밖(`'opaque'`, I26 밖) 키를 싣지 못해요. 빠진 키는 `archive-skipped` 경고로 알려요(0.4: 백업·판정은 I26 안).
 8. 프로필 복사·동기화로 같은 `vaultId`가 두 곳에 있으면 portable의 `newer`·`older` 판정이 틀릴 수 있어요(3.6).
+9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 
 ## 시험
 
 | 시험 | 끝 기준 | 로그 |
 |---|---|---|
-| `node test/vault.unit.ts` | V-I1–V-I18, 1.3 멤버 전부, 서명 키 두 방식, 1.6, 설정 오류, `changePassword` (Node, memory-level) | — |
+| `node test/vault.unit.ts` | V-I1–V-I18, 1.3 멤버 전부, 서명 키 두 방식, 점 있는 서명 키 멤버(`signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`: 쓰기마다 끊김, `expect`, 잠금 순서, `'off'` 거부), 1.6, 설정 오류, `changePassword` (Node, memory-level) | `test/logs/vault-unit.txt` |
 | `node test/vault.prop.ts` | 무작위 100회(두 탭, 밖 쓰기, clear, 내보내기·가져오기, 무작위 끊김) V-I1·V-I2·V-I4·V-I5·V-I7 | — |
 | `node test/vault.q4.ts` | 1.6 = Q4 20/20(제네시스 바뀜: `foreign-network`, H(S)·세대 불변, 쓰기 12종 거부, 바뀐 줄 0, 대기 항목 `foreign`·남음) + 변이 "망 검사 빼기" 20/20 빨강 | `test/logs/vault-q4.txt` |
 | `node test/vault.secret.ts` | 1.5.1 `device-secret`(fake-indexeddb): 정책 통과, 탭 셋 동시 → 비밀 하나, 잃으면 열기 거부·바뀐 줄 0 | — |
