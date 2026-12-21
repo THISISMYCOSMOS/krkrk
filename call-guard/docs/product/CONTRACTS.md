@@ -79,7 +79,10 @@ interface Vault {                                   // 공식 밖 추가 면
   meta(addr, id): Promise<(KeyMeta & { key: string }) | null>;                   // 1.2.2·1.2.5를 돌린 뒤
   list(): Promise<{ entries: Array<{ key; contractAddress; privateStateId }>; unreadable: string[] }>;
   adopt(keys: Array<{ contractAddress; privateStateId }>): Promise<void>;
-  importRecord(key, state: unknown | null, point: KeyMeta, expect: { generation; stateHash } | null, mode: 'copy' | 'rollback'): Promise<void>;
+  importRecord(key, state: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation; stateHash } | null, mode: 'copy' | 'rollback'): Promise<void>;
+  signingKeyMeta(addr): Promise<(KeyMeta & { key: string }) | null>;             // 서명 키의 meta (1.3.6)
+  listSigningKeys(): Promise<string[]>;                                          // 메타 있는 서명 키의 계약 주소
+  importSigningKeyRecord(addr, key: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation; stateHash } | null, mode: 'copy' | 'rollback'): Promise<void>;
   network(): Promise<{ recorded?: NetworkIdentity; current?: NetworkIdentity; state: 'same' | 'foreign-network' | 'unchecked' }>;
   archive(): Promise<string>; rebaseNetwork(seen: { network: NetworkIdentity; archivedBackupId: string }): Promise<void>;
   changePassword; changeSigningKeysPassword;        // Level 것을 …:all(exclusive) 안에서 위임
@@ -89,6 +92,13 @@ interface Vault {                                   // 공식 밖 추가 면
 
 1.3.1 `update`의 `fn`은 키 잠금 안에서 돌아요. `fn` 안에서 vault를 부르면 안 되고(교착), `fn`이 던지면 쓴 것 0.
 1.3.2 `importRecord`는 portable 전용. 키 잠금 안에서 1.2.2·1.2.5 뒤 `(generation, H(S))`가 `expect`와 다르면(`null` = 메타·상태 둘 다 없음) `VaultRaceError`·쓴 것 0(V-I10). `'copy'`: 상태와 백업 점을 그대로(다음 로컬 쓰기에서 1.2.3). `'rollback'`(3.3 `older` + `allowRollback`): 상태는 백업, `ancestry = [{ 기기 lineage, 기기 gen }, { B.lineage, B.gen }, …B.ancestry].slice(0, 16)`, `lineage = vaultId.새uuid`, `generation = 기기 + 1`, `root` 유지. `state = null`은 지움 표시.
+1.3.2.1 **잘못된 `mode`:** `'copy'`·`'rollback'` 말고는 `InvalidArgumentError`, 쓴 것 0(`expect` 검사보다 먼저). `'copy'`에서 `point.stateHash`가 `state`의 `H`와 다르거나, `'rollback'`인데 기기 기록이 없으면 같은 오류.
+1.3.6 **서명 키 점 멤버 셋(portable 전용):** `signingKeyMeta(addr)`·`listSigningKeys()`·`importSigningKeyRecord(addr, key, point, expect, mode)`. 서명 키도 메타(`cg~s~<주소>`)를 가져서 상태의 `meta`·`list`·`importRecord`와 같게 돌아요.
+  - `signingKeyMeta`: 키 잠금 안에서 1.2.2·1.2.5를 돌린 뒤 `KeyMeta & { key }`, 메타 없으면 `null`.
+  - `listSigningKeys`: `…:all`(shared) 안에서 서명 키 색인의 주소마다 풀기 뒤 **메타가 있는 것만** 주소 문자열 배열로(색인에만 있고 메타 없는 것은 걸러요, 1.2.4 끝 문장과 같음).
+  - `importSigningKeyRecord`: `importRecord`와 같은 쓰기 순서(1.2.4 ②–⑤)·잠금(1.2.6)·`expect` 검사(1.3.2, 어긋나면 `VaultRaceError`·쓴 것 0)·`mode`(1.3.2.1). `key = null`은 지움 표시.
+  - `signingKeys: 'off'`면 셋 다 `VaultSigningKeysOffError`(1.4.1).
+
 1.3.3 `createVault({ name, accountId, password, networkId, indexerUri | chain, signingKeys?, signingKeyDelegate?, levelFactory? })`. `name` = Level `midnightDbName`, `accountId` = Level `accountId`(지갑 coin public key, 바꾸지 않음) = `scope`. Web Locks·IndexedDB·WebCrypto가 없으면 생성 오류, `persist()` 거부는 `environment()`로만. **소금 경주(L3):** `…:all`(exclusive) 안에서 `cg~canary`가 없으면 써서 상태 하위 저장소의 소금을 정하고, `signingKeys: 'include'`면 `getSigningKey(META)`를 한 번 불러 서명 키 하위 저장소의 소금도 정해요(읽기만으로 Level이 소금 메타를 씀). `cg~vault`까지 읽거나 만든 뒤 돌려줘요. vault 밖 코드의 경주는 못 막아요.
 1.3.4 **임시 저장소(portable 전용, vault 자신의 내보내기·가져오기에는 안 씀):** `levelPrivateStateProvider({ levelFactory: () => 한 MemoryLevel 인스턴스, midnightDbName: 'call-guard-stage', accountId, privateStoragePasswordProvider: 백업 비밀번호 })`. 메모리에만 있어 디스크에 남는 것 0. `finally`에서 그 공급자의 `invalidateEncryptionCache()`를 꼭 부르고 MemoryLevel을 닫아요(Level은 유도 키를 모듈 전역 캐시에 둠). 공식 내보내기·가져오기가 계약 단위라 키를 고르려고 둬요.
 1.3.5 guard와 쓸 때 vault `scope` = guard `scope` = `accountId`, `scopeNow = () => vault.scope`(I27·I28). 저장소를 잃고 일지가 남으면 `conflict`(I2), 5.3.

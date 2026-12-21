@@ -1,10 +1,19 @@
 # CONTRACTS 바뀐 것
 
+- **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 바로 아래 절.
 - **3판 → 3.1 메모**(다섯째 물결 구현 뒤, D6): 바로 아래 절.
 - **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3.1 → 3.2 메모
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 1.3 `interface Vault` | `signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord` 추가, `importRecord`의 `point` 형을 구현대로 `Omit<KeyMeta, 'next' \| 'updatedAt'>`로 | `vault/vault.ts` 61–69행, 9.2.2의 "서명 키 멤버"를 본문에 올림 |
+| 1.3.2.1 새 | 잘못된 `mode`는 `InvalidArgumentError`·쓴 것 0, `copy`의 `stateHash` 불일치·`rollback`의 기기 기록 없음도 같은 오류 | `vault/vault.ts` `importInto` |
+| 1.3.6 새 | 서명 키 점 멤버 셋의 동작(잠금·순서·`'off'` 거부) | `vault/README.md`, `test/vault.unit.ts` |
 
 ## 3판 → 3.1 메모
 
