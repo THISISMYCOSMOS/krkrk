@@ -1,0 +1,36 @@
+# F4 (flow lane, base 9e5d0b2, flow commit d01ffba, v22.23.5)
+## git diff 9e5d0b2 -- src | wc -l
+0
+## git diff --stat 9e5d0b2 -- ui docs package.json package-lock.json
+(empty = 0 changes)
+
+## npm test (exit 0), last lines
+ui/core unit: 778 checks passed
+ok 3000 random sequences (77186 steps): retry only in not-sent/dropped (40 retries sent), 875 decisions all with the held seen after 2 steps, close warning only submitting/waiting, unmarked errors never not-sent
+ok real callTx: working -> submitting -> waiting -> done, close warning only while submitting/waiting
+ok real NotSentError: not-sent -> retry -> done
+ok real CallNotStoredError(pending): pending with chainTime/settlesAfter; real PendingCallError.settled -> pending; watch() -> done
+ok real conflict: needs-decision with seen; stale decision refused by the guard and the screen refreshed; current decision -> resolved -> idle
+ok real dropped after TTL + margin: dropped -> retry offered
+ui/core with a real guard: 6 scenarios passed
+
+real	0m23.273s
+user	0m26.108s
+sys	0m2.182s
+
+## node test/mutants.ts --only M1..M12
+baseline (unmutated copy): hash.unit.ts ok 0.1s, journalable.unit.ts ok 0.1s, settle.unit.ts ok 0.4s, journal.unit.ts ok 2.9s, journal-xproc.unit.ts ok 2.5s, twoproc/repro-empty-create.ts ok 0.2s, twoproc/repro-stale-remove.ts ok 0.2s, idb.unit.ts ok 0.5s, journal-contract.unit.ts ok 0.4s, calltx.unit.ts ok 1.8s, invariants.prop.ts ok 9.0s
+M1 [I1] TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림): caught by journalable.unit.ts, settle.unit.ts, journal-xproc.unit.ts, calltx.unit.ts, invariants.prop.ts
+M2 [I1] 여유 0 (TTL + 0으로 판정): caught by settle.unit.ts, calltx.unit.ts, invariants.prop.ts
+M3 [I2] 덮어쓰기 (저장 상태가 바뀌었어도 conflict 없이 저장): caught by journalable.unit.ts, settle.unit.ts, calltx.unit.ts, invariants.prop.ts
+M4 [I7] 답 없을 때 버리기 (체인 무응답 = dropped): caught by settle.unit.ts, calltx.unit.ts, invariants.prop.ts
+M5 [I8] FailFallible·FailEntirely 저장 (patch site: alt 1): caught by settle.unit.ts, calltx.unit.ts, invariants.prop.ts  (FailEntirely·FailFallible이 SucceedEntirely와 같은 길(저장)로 감)
+M6 [I14] 다른 망 버리기 (망 비교 없앰): caught by settle.unit.ts, invariants.prop.ts
+M7 [I5] 저장 전 삭제 (일지 지운 뒤 저장) (patch site: alt 2): caught by settle.unit.ts, calltx.unit.ts, invariants.prop.ts
+M8 [I3] submitting 쓰기 빼기 (메모리만 바꾸고 노드로 보냄): caught by calltx.unit.ts, invariants.prop.ts  (제출 직전 runtime 검사(checkSubmittable) 호출도 같이 뺌)
+M9 [I1] 전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움): caught by calltx.unit.ts, invariants.prop.ts
+M10 [I19] update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중): caught by calltx.unit.ts, invariants.prop.ts
+M11 [I11] 착지 안 한 resolve (체인 상태 검사 없앰): caught by settle.unit.ts, invariants.prop.ts
+M12 [I14] 같은 망 discard (망 검사 없앰) (patch site: alt 2): caught by settle.unit.ts, invariants.prop.ts
+after restoring the copy: all pass
+RESULT named (INVARIANTS.md, 12): 12/12 caught
