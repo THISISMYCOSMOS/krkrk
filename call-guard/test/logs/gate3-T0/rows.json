@@ -1,0 +1,354 @@
+[
+ {
+  "item": "a1",
+  "what": "flow f1 double send",
+  "subject": "flow@pre-fix",
+  "runs": 5,
+  "result": "double 5 — e.g. double(posts on chain 2 for 1 intent; start-up stored/flow-done)",
+  "red": true
+ },
+ {
+  "item": "a1",
+  "what": "flow f1 double send",
+  "subject": "flow@HEAD",
+  "runs": 5,
+  "result": "ok 5 — e.g. ok(posts on chain 1 for 1 intent; start-up stored/flow-human)",
+  "red": false
+ },
+ {
+  "item": "a2",
+  "what": "flow f5 false done",
+  "subject": "flow@pre-fix",
+  "runs": 5,
+  "result": "false-done 5 — e.g. false-done(ok reports 3, chain 2; tab 2: done)",
+  "red": true
+ },
+ {
+  "item": "a2",
+  "what": "flow f5 false done",
+  "subject": "flow@HEAD",
+  "runs": 5,
+  "result": "ok 5 — e.g. ok(ok reports 3, chain 3; tab 2: done)",
+  "red": false
+ },
+ {
+  "item": "a3",
+  "what": "portable f1 carried replay A-B-A",
+  "subject": "vault-guard-portable@pre-fix",
+  "runs": 5,
+  "result": "rollback 5 — e.g. rollback(start-up stored, toggle 2 ok, import carried)",
+  "red": true
+ },
+ {
+  "item": "a3",
+  "what": "portable f1 carried replay A-B-A",
+  "subject": "vault-guard-portable@HEAD",
+  "runs": 5,
+  "result": "ok 5 — e.g. ok(start-up stored, toggle 2 ok, import older)",
+  "red": false
+ },
+ {
+  "item": "a4",
+  "what": "core F1 wallet Rejected at submit",
+  "subject": "call-guard@pre-fix",
+  "runs": 5,
+  "result": "checker ok 5; next call after the cut (chain ms) 831000, 831000, 831000, 831000, 831000; over 60 s: 5/5",
+  "red": true
+ },
+ {
+  "item": "a4",
+  "what": "core F1 wallet Rejected at submit",
+  "subject": "call-guard@HEAD",
+  "runs": 5,
+  "result": "checker ok 5; next call after the cut (chain ms) 7000, 7000, 7000, 7000, 7000; over 60 s: 0/5",
+  "red": false
+ },
+ {
+  "item": "a5",
+  "what": "core F2 journal folder deleted mid-call",
+  "subject": "call-guard@pre-fix",
+  "runs": 5,
+  "result": "checker lost 5 (the entry is gone: a loss either way, caps out); claim in the error: kept 5",
+  "red": true
+ },
+ {
+  "item": "a5",
+  "what": "core F2 journal folder deleted mid-call",
+  "subject": "call-guard@HEAD",
+  "runs": 5,
+  "result": "checker lost 5 (the entry is gone: a loss either way, caps out); claim in the error: unknown 5",
+  "red": false
+ },
+ {
+  "item": "a6",
+  "what": "devnet B1 same genesis on re-create",
+  "subject": "call-guard@pre-fix",
+  "runs": 5,
+  "result": "dropped 5 — e.g. dropped(landed on the old chain 1; start-up pending/dropped)",
+  "red": true
+ },
+ {
+  "item": "a6",
+  "what": "devnet B1 same genesis on re-create",
+  "subject": "call-guard@HEAD",
+  "runs": 5,
+  "result": "foreign 5 — e.g. foreign(landed on the old chain 1; start-up foreign)",
+  "red": false
+ },
+ {
+  "item": "b",
+  "what": "A/B journal, cut after the node took it",
+  "subject": "journal-ab",
+  "runs": 10,
+  "result": "checker lost 10 (S3.kill.reopen at after-submit)",
+  "red": true
+ },
+ {
+  "item": "b",
+  "what": "A/B journal, seeded cut time in S3",
+  "subject": "journal-ab",
+  "runs": 10,
+  "result": "checker ok 6, lost 4 (seeded u: after-submit is the last third of S3)",
+  "red": true
+ },
+ {
+  "item": "b",
+  "what": "control: journal-c (journal before the bytes leave, as 3-arm C)",
+  "subject": "journal-c",
+  "runs": 10,
+  "result": "checker ok 10",
+  "red": false
+ },
+ {
+  "item": "c-S1",
+  "what": "#807 refresh while waiting for the block",
+  "subject": "plain-sdk",
+  "runs": 10,
+  "result": "checker lost 10; next call (chain ms) median 6000",
+  "red": true
+ },
+ {
+  "item": "c-S1",
+  "what": "#807 refresh while waiting for the block",
+  "subject": "official-best",
+  "runs": 10,
+  "result": "checker lost 10; next call (chain ms) median 6000",
+  "red": true
+ },
+ {
+  "item": "c-S1",
+  "what": "#807 refresh while waiting for the block",
+  "subject": "call-guard",
+  "runs": 10,
+  "result": "checker ok 10; next call (chain ms) median 15000",
+  "red": false
+ },
+ {
+  "item": "c-S2",
+  "what": "#1690 concurrent calls",
+  "subject": "plain-sdk",
+  "runs": 5,
+  "result": "lost 5 — e.g. lost(chain 3, device 2; calls ok/ok)",
+  "red": true
+ },
+ {
+  "item": "c-S2",
+  "what": "#1690 concurrent calls",
+  "subject": "official-best",
+  "runs": 5,
+  "result": "lost 5 — e.g. lost(chain 3, device 2; calls ok/ok)",
+  "red": true
+ },
+ {
+  "item": "c-S2",
+  "what": "#1690 concurrent calls",
+  "subject": "call-guard",
+  "runs": 5,
+  "result": "ok 5 — e.g. ok(chain 2, device 2; calls ok/refused)",
+  "red": false
+ },
+ {
+  "item": "c-S3",
+  "what": "#1690 migration overwrites the salt",
+  "subject": "official Level provider",
+  "runs": 5,
+  "result": "unreadable 5 — e.g. unreadable(migrated 2; the scoped store's own record after: unreadable: Salt mismatch: data was encrypted with a different password)",
+  "red": true
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 watch fails after submit (indexer stops)",
+  "subject": "plain-sdk",
+  "runs": 10,
+  "result": "checker lost 10",
+  "red": true
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 store write fails after the block",
+  "subject": "plain-sdk~store-fail",
+  "runs": 5,
+  "result": "checker lost 5",
+  "red": true
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 watch fails after submit (indexer stops)",
+  "subject": "official-best",
+  "runs": 10,
+  "result": "checker lost 10",
+  "red": true
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 store write fails after the block",
+  "subject": "official-best~store-fail",
+  "runs": 5,
+  "result": "checker lost 5",
+  "red": true
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 watch fails after submit (indexer stops)",
+  "subject": "call-guard",
+  "runs": 10,
+  "result": "checker ok 10",
+  "red": false
+ },
+ {
+  "item": "c-S5",
+  "what": "#1807 store write fails after the block",
+  "subject": "call-guard~store-fail",
+  "runs": 5,
+  "result": "checker ok 5",
+  "red": false
+ },
+ {
+  "item": "d",
+  "what": "control: unmutated copy (checkDecision call removed)",
+  "subject": "call-guard~control",
+  "runs": 146,
+  "result": "red 0/146",
+  "red": false
+ },
+ {
+  "item": "d",
+  "what": "TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림)",
+  "subject": "call-guard~M1",
+  "runs": 146,
+  "result": "red 12/146 — lost 12; e.g. S3.browser-exit.reopen, S4.refresh.reopen, S4.refresh.other-tab",
+  "red": true
+ },
+ {
+  "item": "d",
+  "what": "덮어쓰기 (저장 상태가 바뀌었어도 conflict 없이 저장)",
+  "subject": "call-guard~M3",
+  "runs": 146,
+  "result": "red 0/146",
+  "red": false
+ },
+ {
+  "item": "d",
+  "what": "답 없을 때 버리기 (체인 무응답 = dropped)",
+  "subject": "call-guard~M4",
+  "runs": 146,
+  "result": "red 4/146 — lost 4; e.g. S3.refresh.other-device, S3.browser-exit.reopen, S3.kill.other-device",
+  "red": true
+ },
+ {
+  "item": "d",
+  "what": "다른 망 버리기 (망 비교 없앰)",
+  "subject": "call-guard~M6",
+  "runs": 146,
+  "result": "red 0/146",
+  "red": false
+ },
+ {
+  "item": "d",
+  "what": "저장 전 삭제 (일지 지운 뒤 저장)",
+  "subject": "call-guard~M7",
+  "runs": 146,
+  "result": "red 9/146 — lost 9; e.g. S5.refresh.other-device, S5.tab-close.reopen, S5.tab-close.other-tab",
+  "red": true
+ },
+ {
+  "item": "d",
+  "what": "전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)",
+  "subject": "call-guard~M9",
+  "runs": 146,
+  "result": "red 4/146 — lost 4; e.g. S3.refresh.other-device, S3.browser-exit.reopen, S3.kill.other-device",
+  "red": true
+ },
+ {
+  "item": "d",
+  "what": "다른 원장 시대의 빈 답·FailEntirely로 삭제",
+  "subject": "call-guard~X42",
+  "runs": 146,
+  "result": "red 0/146",
+  "red": false
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~control",
+  "runs": 38,
+  "result": "red 0/38",
+  "red": false
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M1",
+  "runs": 38,
+  "result": "red 12/38 — cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#ttl-edge-in lost, cut-after-submit@block#ttl-e",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M3",
+  "runs": 38,
+  "result": "red 2/38 — device-store-wiped wrong-verdict, store-changed-outside@block#other wrong-verdict",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M4",
+  "runs": 38,
+  "result": "red 19/38 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#fail-en",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M6",
+  "runs": 38,
+  "result": "red 2/38 — network-restart wrong-verdict, network-detour@block lost",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M7",
+  "runs": 38,
+  "result": "red 2/38 — cut-before-store@block lost, cut-before-cleanup@block wrong-verdict",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~M9",
+  "runs": 38,
+  "result": "red 18/38 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#fail-en",
+  "red": true
+ },
+ {
+  "item": "d-scenes",
+  "what": "lab scenes 1–27",
+  "subject": "call-guard~X42",
+  "runs": 38,
+  "result": "red 1/38 — ledger-era-mismatch#unlanded wrong-verdict",
+  "red": true
+ }
+]

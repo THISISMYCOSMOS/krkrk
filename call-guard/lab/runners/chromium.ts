@@ -109,7 +109,7 @@ export class ChromiumHost implements Host {
     page.once('close', () => { closed = true; });
     const ev = async (fn: string, ...args: unknown[]) => page.evaluate(([f, a]: [string, unknown[]]) => (window as any).lab[f](...a), [fn, args]);
     const scope = spec.scope ?? lab.scope;
-    const has = await ev('open', { subject: this.subjectName, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut }) as any;
+    const has = await ev('open', { subject: this.subjectName, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut, bench: spec.bench }) as any;
     const reached = () => !!c.__reached.get(page);
     return {
       call: async () => { try { return await ev('call') as any; } catch (e: any) { return { ok: false, error: closed || reached() ? 'lab: tab closed' : `lab: ${String(e?.message ?? e).slice(0, 100)}` }; } },
@@ -127,6 +127,7 @@ export class ChromiumHost implements Host {
         return { ...p, reached: p.reached || reached() };
       },
       endOutage: async () => { if (!closed) await ev('endOutage'); },
+      fireAfterCall: async () => { if (!closed) await ev('fireAfterCall'); },
       has,
     };
   }

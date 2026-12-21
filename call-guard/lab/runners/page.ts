@@ -18,29 +18,30 @@ export function startLabPage(extra: Record<string, LabSubject> = {}) {
   const W = window as any;
   const rpc = (op: string, args: unknown[]) => W.labRpc(op, args);
   const backend: Backend = {
-    prove: (tx) => rpc('prove', [tx]), balance: (tx, account) => rpc('balance', [tx, account]), submit: (tx) => rpc('submit', [tx]),
+    prove: (tx) => rpc('prove', [tx]), balance: (tx, account, device) => rpc('balance', [tx, account, device]), submit: (tx) => rpc('submit', [tx]),
     observe: (ids) => rpc('observe', [ids]), genesis: () => rpc('genesis', []), queryTx: (id) => rpc('queryTx', [id]),
     now: () => rpc('now', []), era: () => rpc('era', []), graphql: (body) => rpc('graphql', [body]),
   };
   const subjects: Record<string, LabSubject> = { ...browserSubjects(), ...extra };
 
-  let dev: SubjectDevice | undefined; let probe: Probe | undefined; let endOutage = () => {}; let spec: any;
+  let dev: SubjectDevice | undefined; let probe: Probe | undefined; let endOutage = () => {}; let spec: any; let px: ReturnType<typeof makeProxy> | undefined;
   W.lab = {
     subjects: () => Object.keys(subjects),
     async open(m: any) {
       spec = m;
       const storage = browserStorage(m.storage);
-      const px = makeProxy({
-        backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader,
+      px = makeProxy({
+        backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader, bench: m.bench, device: m.storage,
         onCut: async (point: Point) => { await W.labReached(point); return new Promise<never>(() => {}); },
       });
-      probe = px.probe; endOutage = () => px.endOutage();
+      probe = px.probe; endOutage = () => px!.endOutage();
       const ctx = makeContext({ providers: px.providers, storage, scope: m.scope, marker: m.marker, genesis: m.genesis, sdk: fakeSdk({ marker: m.marker, era: m.era }), contract: m.contract, timing: m.timing, instrumentStore: px.instrumentStore });
       const s = subjects[m.subject]; if (!s) throw new Error(`lab page: no subject ${m.subject} (have: ${Object.keys(subjects).join(', ')})`);
       dev = await s.open(ctx);
       return { exportBackup: !!dev.exportBackup, importBackup: !!dev.importBackup, resolve: !!dev.resolve, labSetState: !!dev.labSetState };
     },
-    call: () => dev!.call(spec.contract.circuitId, []),
+    call: () => { px!.beginCall(); return dev!.call(spec.contract.circuitId, []); },
+    fireAfterCall: () => { px!.fireAfterCall(); return null; },
     recover: () => dev!.recover(),
     stateHash: () => dev!.stateHash(spec.contract.address, spec.contract.privateStateId),
     exportBackup: () => dev!.exportBackup!(),

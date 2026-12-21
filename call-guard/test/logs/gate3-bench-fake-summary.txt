@@ -1,0 +1,72 @@
+# LAB4 bench grid, fake chain @block (docs/gate3/BENCH.md bench/1, seed in BENCH.md 3), 2026-12-21T16:53:41.120Z
+# runs 10 per cell, 9 subjects (lab/subjects/index.ts), 4 processes in parallel (p1/p2 vault-guard-portable split by --bench-cells, p3 call-guard + journal-c@own-reader + official-best, p4 the other five), nice 5, on 4 shared cores beside T0 work; wall 16:32:46-16:53:30Z (20.7 min), machine time 685 + 853 + 1244 + 529 = 3311 s (55 min); every process exit 0, red 0, plaintext 0
+# 13140 runs, 1314 subject-cells; judged by lab/judge/check.ts from runs.jsonl alone; red runs 0
+# 틀림 = lost + double + wrong-verdict (BENCH.md 5). in-caps = the cell needs only what the subject claims (caps). time = chain ms from the cut to the next call ok (lab clock, BENCH.md 8.13).
+
+subject               cells wrong stuck open ok   | in-caps cells/wrong/stuck | runs  틀림    rate [95% CI]           | time median cells med>60s interv. red
+plain-sdk             146   89    0     0    57   | 26/4/0                    | 1460  801   54.9% [52.3%, 57.4%]    | 12 s        0             0       0
+memory-sdk            146   146   0     0    0    | 0/0/0                     | 1460  1460  100.0% [99.7%, 100.0%]  | 12 s        0             0       0
+journal-c             146   38    0     0    108  | 76/0/0                    | 1460  380   26.0% [23.8%, 28.3%]    | 12 s        2             0       0
+journal-c@level       146   38    0     0    108  | 76/0/0                    | 1460  380   26.0% [23.8%, 28.3%]    | 12 s        2             0       0
+journal-c+lock        146   38    0     0    108  | 108/0/0                   | 1460  380   26.0% [23.8%, 28.3%]    | 12 s        2             0       0
+call-guard            146   38    0     0    108  | 108/0/0                   | 1460  380   26.0% [23.8%, 28.3%]    | 14 s        0             0       0
+journal-c@own-reader  146   38    0     0    108  | 76/0/0                    | 1460  380   26.0% [23.8%, 28.3%]    | 12 s        2             0       0
+official-best         146   69    0     0    77   | 39/6/0                    | 1460  568   38.9% [36.4%, 41.4%]    | 12 s        0             0       0
+vault-guard-portable  146   0     0     0    146  | 146/0/0                   | 1460  0     0.0% [0.0%, 0.3%]       | 15 s        2             0       0
+
+## wrong cells by follow action / cut kind (cells with a 틀림 run)
+plain-sdk             follow: backup-import 38, reopen 18, other-tab 15, other-device 18   cut: none 1, refresh 15, tab-close 15, browser-exit 12, kill 15, offline 12, indexer-stop 18, wallet-reject 1
+memory-sdk            follow: reopen 38, other-tab 32, backup-import 38, other-device 38   cut: none 4, refresh 24, tab-close 24, browser-exit 18, kill 24, offline 24, indexer-stop 24, wallet-reject 4
+journal-c             follow: backup-import 38                                             cut: none 1, refresh 6, tab-close 6, browser-exit 6, kill 6, offline 6, indexer-stop 6, wallet-reject 1
+journal-c@level       follow: backup-import 38                                             cut: none 1, refresh 6, tab-close 6, browser-exit 6, kill 6, offline 6, indexer-stop 6, wallet-reject 1
+journal-c+lock        follow: backup-import 38                                             cut: none 1, refresh 6, tab-close 6, browser-exit 6, kill 6, offline 6, indexer-stop 6, wallet-reject 1
+call-guard            follow: backup-import 38                                             cut: none 1, refresh 6, tab-close 6, browser-exit 6, kill 6, offline 6, indexer-stop 6, wallet-reject 1
+journal-c@own-reader  follow: backup-import 38                                             cut: none 1, refresh 6, tab-close 6, browser-exit 6, kill 6, offline 6, indexer-stop 6, wallet-reject 1
+official-best         follow: reopen 18, other-tab 15, backup-import 18, other-device 18   cut: indexer-stop 16, refresh 12, tab-close 12, browser-exit 9, kill 12, offline 8
+vault-guard-portable  follow: -                                                            cut: -
+
+## journal-c vs call-guard, cell by cell
+status differs in 0 cells
+next call > 60 s (median) for journal-c but not call-guard: 2 cells: S3.wallet-reject.reopen 829/7 s, S3.wallet-reject.other-tab 829/7 s
+next call > 60 s (median) for call-guard but not journal-c: 0 cells
+
+## call-guard vs vault-guard-portable, cell by cell
+status differs in 38 cells: N.none.backup-import (wrong/ok), S1.refresh.backup-import (wrong/ok), S1.tab-close.backup-import (wrong/ok), S1.browser-exit.backup-import (wrong/ok), S1.kill.backup-import (wrong/ok), S1.offline.backup-import (wrong/ok), S1.indexer-stop.backup-import (wrong/ok), S2.refresh.backup-import (wrong/ok), S2.tab-close.backup-import (wrong/ok), S2.browser-exit.backup-import (wrong/ok), S2.kill.backup-import (wrong/ok), S2.offline.backup-import (wrong/ok), S2.indexer-stop.backup-import (wrong/ok), S3.refresh.backup-import (wrong/ok), S3.tab-close.backup-import (wrong/ok), S3.browser-exit.backup-import (wrong/ok), S3.kill.backup-import (wrong/ok), S3.offline.backup-import (wrong/ok), S3.indexer-stop.backup-import (wrong/ok), S3.wallet-reject.backup-import (wrong/ok)
+next call > 60 s (median) for call-guard but not vault-guard-portable: 0 cells
+next call > 60 s (median) for vault-guard-portable but not call-guard: 2 cells: S3.refresh.backup-import 833/7 s, S3.offline.backup-import 452/37 s
+
+## void runs (not counted): 0
+
+## checker summary (per source, per subject)
+# lab checker (lab/judge/check.ts): 13140 runs, 1314 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+plain-sdk             146    89     0      0     57    | 26    4     0     | 1460  801   54.9%  [52.3%, 57.4%]                              0           0              0
+memory-sdk            146    146    0      0     0     | 0     0     0     | 1460  1460  100.0% [99.7%, 100.0%]                             0           0              0
+journal-c             146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+journal-c@level       146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+journal-c+lock        146    38     0      0     108   | 108   0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+call-guard            146    38     0      0     108   | 108   0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+journal-c@own-reader  146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+official-best         146    69     0      0     77    | 39    6     0     | 1460  568   38.9%  [36.4%, 41.4%]                              0           0              0
+vault-guard-portable  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+void runs (not counted): 0
+
+## 읽는 법·관찰 (LAB4, 사람이 적음)
+- 다시 판정: `gunzip -k test/logs/gate3-bench-fake/runs.jsonl.gz && node lab/judge/check.ts test/logs/gate3-bench-fake/runs.jsonl --out /tmp/x`
+  (runs.jsonl·verdicts.jsonl은 gzip으로 담았어요. 풀기 전 sha256은 SHA256SUMS). 검사기 해시는 docs/gate3/SEALS.md.
+- 회차 10, 대상 9, 146칸 = 13140회, 빨강 0, 무효 0, 막힘(stuck) 0.
+- **이 격자는 개수로는 journal-c와 call-guard를 가르지 못해요.** 두 대상의 칸 판정이 146칸 모두 같아요(둘 다 틀림 38칸 =
+  백업 가져오기 행동 전부, caps 밖: 백업 기능이 없어 B가 빈 채로 시작). 차이는 시간뿐이에요: S3.wallet-reject.reopen·
+  .other-tab에서 다음 호출까지 journal-c 829초, call-guard 7초(G9 60초 선 기준이면 journal-c만 넘음). journal-c 변형 셋도 같아요.
+  call-guard가 강한 손 일지보다 나은 점은 이 격자 축(단계 × 끊김 × 행동)이 아니라 장면 15–27(망·시대·계정·바뀐 저장소 등)과
+  시간 지표에서만 보여요. 그래서 "남이 쓴 장면"·"대조군 편" 출처(BENCH.md 6)가 없으면 이 격자만으로 우위를 말할 수 없어요.
+- vault-guard-portable: 틀림 0칸(백업 가져오기 포함). 다만 S3.refresh.backup-import(중앙값 833초)·S3.offline.backup-import
+  (452초)에서 다음 호출이 60초를 넘어요: S3에서 끊긴 호출을 실은 백업을 B가 가져오면, 보냈는지 모르는 항목이 TTL까지 열려 있어요.
+- plain-sdk·official-best의 caps 안 틀림(4칸·6칸)은 모두 S1·S2 × 인덱서 정지예요. lab의 가짜 SDK는 증명 전에 공개 상태를
+  읽지 않아서 인덱서가 멈춰도 호출이 제출까지 가고, 그 뒤 블록 기다림이 실패해서 착지한 호출을 잃어요(BENCH.md 8.6). 즉 칸 이름은
+  S1·S2지만 실제로 잃는 곳은 제출 뒤(#1807과 같은 모양)예요. 단정 대상이 아니라 빨강은 아니에요.
+- memory-sdk는 146칸 모두 틀림(지속 저장소 없음: 다시 열면 상태가 없음). 대조용 하한이에요.

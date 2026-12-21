@@ -246,6 +246,56 @@
         "ms": {
           "type": "integer",
           "minimum": 0
+        },
+        "obs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "v",
+            "reached",
+            "C",
+            "D",
+            "I",
+            "okCalls",
+            "submits",
+            "next",
+            "verdictOk"
+          ],
+          "properties": {
+            "v": {
+              "const": "scene/1"
+            },
+            "reached": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "C": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "D": {
+              "type": "integer"
+            },
+            "I": {
+              "type": "integer"
+            },
+            "okCalls": {
+              "type": "integer"
+            },
+            "submits": {
+              "type": "integer"
+            },
+            "next": {
+              "type": "boolean"
+            },
+            "verdictOk": {
+              "type": "boolean"
+            }
+          }
         }
       }
     }

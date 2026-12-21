@@ -92,3 +92,6 @@ try {
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const i = process.argv.indexOf('--log');
 if (i > 0) { mkdirSync(path.dirname(process.argv[i + 1]), { recursive: true }); writeFileSync(process.argv[i + 1], `# node test/lab/report.unit.ts (${new Date().toISOString()}, node ${process.version})\n${out.join('\n')}\n`); }
+// LAB4: the bench grid + checker test runs from here so `npm run test:lab` covers it without a package.json change
+// (its own process, so this file's --log is not passed on)
+{ const { execFileSync } = await import('node:child_process'); execFileSync(process.execPath, [path.join(here, 'bench.unit.ts')], { stdio: 'inherit' }); }

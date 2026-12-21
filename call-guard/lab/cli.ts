@@ -11,10 +11,14 @@
 //     --runs N                     runs per cell (default 1)
 //     --out DIR                    report folder (default ./lab-report): report.json, report.html, runs.jsonl
 //     --mutants [M1,M3,...]        L4: run the grid on broken guards (copies of src/ with test/mutants.ts patches)
+//     --bench                      LAB4: the bench grid of docs/gate3/BENCH.md (stage × cut × follow + normal cells, seeded cut
+//                                  times) instead of the scenes; raw runs.jsonl, then the separate checker (lab/judge/check.ts)
+//                                  reads it back and writes verdicts.jsonl, cells.json, summary.txt. --runs default: BENCH.md's
+//     --bench-cells a,b            only these bench cells (S4.kill.reopen, patterns with * per part: S4.*.*, N.*.*)
 //     --quiet                      only the summary line
 // Exit: 0 green; 1 a red or not-run cell (4.1.5) / a mutant without a red cell; 2 only unverified/incomplete cells
 // of an asserted subject (R-6); 3 a report file holds a secret (L6); 4 usage.
-import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -35,10 +39,10 @@ import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.
 import { renderHtml } from './report/html.ts';
 import { secretsOf, scanFiles, scanText } from './report/plaintext.ts';
 
-const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--quiet]';
+const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--bench [--bench-cells a,b]] [--quiet]';
 const RUNNERS: Record<string, Method[]> = { fake: ['block'], kill: ['kill'], tab: ['tab'], all: ['block', 'kill', 'tab'] };
 
-export interface LabOptions { runner: string; subjects?: string[]; subjectModule?: string; subjectPage?: string; scenes?: string[]; runs: number; out: string; mutants?: string[] | true; quiet: boolean }
+export interface LabOptions { runner: string; subjects?: string[]; subjectModule?: string; subjectPage?: string; scenes?: string[]; runs: number; runsGiven?: boolean; out: string; mutants?: string[] | true; quiet: boolean; bench?: boolean; benchCells?: string[] }
 
 export function parseArgs(argv: string[]): LabOptions | string {
   const a = argv[0] === 'lab' ? argv.slice(1) : argv.slice();
@@ -51,7 +55,9 @@ export function parseArgs(argv: string[]): LabOptions | string {
       else if (k === '--subject-module') o.subjectModule = path.resolve(v());
       else if (k === '--subject-page') o.subjectPage = path.resolve(v());
       else if (k === '--scenes') o.scenes = v().split(',').map((s) => s.trim()).filter(Boolean);
-      else if (k === '--runs') { o.runs = Number(v()); if (!Number.isInteger(o.runs) || o.runs < 1) return '--runs must be a whole number >= 1'; }
+      else if (k === '--runs') { o.runs = Number(v()); o.runsGiven = true; if (!Number.isInteger(o.runs) || o.runs < 1) return '--runs must be a whole number >= 1'; }
+      else if (k === '--bench') o.bench = true;
+      else if (k === '--bench-cells') o.benchCells = v().split(',').map((s) => s.trim()).filter(Boolean);
       else if (k === '--out') o.out = v();
       else if (k === '--mutants') { const x = a[i + 1]; if (x && !x.startsWith('--')) { o.mutants = x.split(','); i++; } else o.mutants = true; }
       else if (k === '--quiet') o.quiet = true;
@@ -142,10 +148,46 @@ async function runMutants(o: LabOptions, ids: string[] | true): Promise<number> 
   return code;
 }
 
+/** LAB4: the bench grid (BENCH.md). Writes runs.jsonl as it goes (raw records only), then the checker judges the file. */
+async function runBenchCli(o: LabOptions): Promise<number> {
+  const { readGrid, expand, selectCells } = await import('./bench/spec.ts');
+  const { runBench } = await import('./bench/run.ts');
+  const { check } = await import('./judge/check.ts');
+  const grid = readGrid();
+  const { cells: all, excluded } = expand(grid);
+  const cells = selectCells(all, o.benchCells);
+  if (!cells.length) { console.error(`call-guard lab: --bench-cells matches no cell of BENCH.md (${all.length} cells)`); return 4; }
+  const runs = o.runsGiven ? o.runs : grid.runsPerCell;
+  const root = mkdtempSync(path.join(tmpdir(), 'cg-lab-bench-'));
+  mkdirSync(o.out, { recursive: true });
+  const jsonl = path.join(o.out, 'runs.jsonl');
+  writeFileSync(jsonl, '');
+  try {
+    const subjects = await loadSubjects(o);
+    const lab = newLab(root);
+    const t0 = performance.now(); let n = 0;
+    console.log(`call-guard lab --bench: ${cells.length} of ${all.length} cells (BENCH.md ${grid.version}, ${excluded.length} combinations excluded), ${subjects.length} subject(s), ${runs} run(s) per cell, runner ${o.runner}, seed ${grid.seed}`);
+    for (const method of RUNNERS[o.runner]) {
+      await runBench({ grid, cells, subjects, runs, method, lab, table: hashTable(lab.marker, stateHash), host: (m, s) => hostFor(m, s, lab, o),
+        onRun: (r) => { appendFileSync(jsonl, JSON.stringify(r) + '\n'); n++; if (!o.quiet && n % 100 === 0) process.stdout.write(`  ${n} runs, ${((performance.now() - t0) / 1000).toFixed(0)} s\n`); } });
+    }
+    console.log(`bench: ${n} runs in ${((performance.now() - t0) / 1000).toFixed(1)} s -> ${jsonl}`);
+    // the checker reads the file back (it judges runs.jsonl alone)
+    const r = check([jsonl], { out: o.out, quiet: o.quiet });
+    const secrets = secretsOf(lab.marker, stateHash, [{ name: 'journal-password', value: LAB_JOURNAL_PASSWORD }, { name: 'store-password', value: LAB_STORE_PASSWORD }, { name: 'backup-password', value: LAB_BACKUP_PASSWORD }]);
+    const files = ['runs.jsonl', 'verdicts.jsonl', 'cells.json', 'summary.txt'].map((f) => path.join(o.out, f));
+    const hits = scanFiles(files, secrets).filter((x) => x.hits.length);
+    for (const h of hits) console.error(`lab: PLAINTEXT ${path.basename(h.file)} holds: ${h.hits.join(', ')}`);
+    console.log(`checker: ${r.runs.length} runs, ${r.cells.length} cells, red runs ${r.red}; plaintext check: ${hits.length} file(s) with a hit in ${files.length}`);
+    return hits.length ? 3 : r.red ? 1 : 0;
+  } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
 export async function main(argv: string[]): Promise<number> {
   const o = parseArgs(argv);
   if (typeof o === 'string') { if (o === 'help') { console.log(USAGE); return 0; } console.error(`call-guard lab: ${o}\n${USAGE}`); return 4; }
   if (o.mutants) return runMutants(o, o.mutants);
+  if (o.bench) return runBenchCli(o);
   const root = mkdtempSync(path.join(tmpdir(), 'cg-lab-'));
   try {
     const subjects = await loadSubjects(o);

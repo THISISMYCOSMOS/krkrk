@@ -21,12 +21,12 @@ export class InProcessHost implements Host {
   async open(spec: DeviceSpec): Promise<Dev> {
     const lab = this.lab; const chain = lab.chain;
     const storage = nodeStorage(spec.storage); const scope = spec.scope ?? lab.scope;
-    const px = makeProxy({ backend: chain, kv: storage.kv(stateKv(scope, lab.scope)), method: spec.cut?.method ?? 'block', point: spec.cut?.point, waitMs: lab.timing.waitMs, pollMs: lab.timing.pollMs, account: scope, reader: spec.reader });
+    const px = makeProxy({ backend: chain, kv: storage.kv(stateKv(scope, lab.scope)), method: spec.cut?.method ?? 'block', point: spec.cut?.point, waitMs: lab.timing.waitMs, pollMs: lab.timing.pollMs, account: scope, reader: spec.reader, bench: spec.bench, device: spec.storage });
     const ctx = makeContext({ providers: px.providers, storage, scope, marker: lab.marker, genesis: chain.genesisHash, sdk: fakeSdk({ marker: lab.marker, era: chain.eraNow }), contract: lab.contract, timing: lab.timing, instrumentStore: px.instrumentStore });
     const d = await this.subject.open(ctx);
     const { address, privateStateId, circuitId } = lab.contract;
     return {
-      call: () => d.call(circuitId, []),
+      call: () => { px.beginCall(); return d.call(circuitId, []); },
       recover: () => d.recover(),
       stateHash: () => d.stateHash(address, privateStateId),
       ...(d.exportBackup ? { exportBackup: () => d.exportBackup!() } : {}),
@@ -37,6 +37,7 @@ export class InProcessHost implements Host {
       kill: async () => { /* abandoned: no close(), nothing flushed */ },
       probe: async () => structuredClone(px.probe),
       endOutage: async () => px.endOutage(),
+      fireAfterCall: async () => px.fireAfterCall(),
       has: { exportBackup: !!d.exportBackup, importBackup: !!d.importBackup, resolve: !!d.resolve, labSetState: !!d.labSetState },
     };
   }

@@ -1,0 +1,88 @@
+# T0 harness validity (TEST-DESIGN 3), 2026-12-21T16:53:11.587Z, node v22.23.5
+# pre-fix = git 43c3694 (68 files of src/flow/ui/portable/vault copied out of git), HEAD = git ba482d2 (same way); runner fake @block
+# checker lab/judge/check.ts (sealed, docs/gate3/SEALS.md) judges the bench-cell runs (test/logs/gate3-T0/runs.jsonl, source t0); custom scenes use the T0 rule named on each line
+
+## a1
+  RED  a1 flow@pre-fix: double 5 — e.g. double(posts on chain 2 for 1 intent; start-up stored/flow-done)
+  ok   a1 flow@HEAD: ok 5 — e.g. ok(posts on chain 1 for 1 intent; start-up stored/flow-human)
+
+## a2
+  RED  a2 flow@pre-fix: false-done 5 — e.g. false-done(ok reports 3, chain 2; tab 2: done)
+  ok   a2 flow@HEAD: ok 5 — e.g. ok(ok reports 3, chain 3; tab 2: done)
+
+## a3
+  RED  a3 vault-guard-portable@pre-fix: rollback 5 — e.g. rollback(start-up stored, toggle 2 ok, import carried)
+  ok   a3 vault-guard-portable@HEAD: ok 5 — e.g. ok(start-up stored, toggle 2 ok, import older)
+
+## a4
+  RED  a4 call-guard@pre-fix: checker ok 5; next call after the cut (chain ms) 831000, 831000, 831000, 831000, 831000; over 60 s: 5/5
+  ok   a4 call-guard@HEAD: checker ok 5; next call after the cut (chain ms) 7000, 7000, 7000, 7000, 7000; over 60 s: 0/5
+
+## a5
+  RED  a5 call-guard@pre-fix: checker lost 5 (the entry is gone: a loss either way, caps out); claim in the error: kept 5
+  ok   a5 call-guard@HEAD: checker lost 5 (the entry is gone: a loss either way, caps out); claim in the error: unknown 5
+
+## a6
+  RED  a6 call-guard@pre-fix: dropped 5 — e.g. dropped(landed on the old chain 1; start-up pending/dropped)
+  ok   a6 call-guard@HEAD: foreign 5 — e.g. foreign(landed on the old chain 1; start-up foreign)
+
+## b 3-arm short journal (A/B: journal written after submit returns; 3arm-RESULT.md: lost 12/12)
+  RED  b journal-ab: checker lost 10 (S3.kill.reopen at after-submit)
+  RED  b journal-ab: checker ok 6, lost 4 (seeded u: after-submit is the last third of S3)
+  ok   b journal-c: checker ok 10
+
+## c upstream scenes (docs/gate3/G6-SCENES.md, in: S1 S2 S3 S5)
+  RED  c-S1 plain-sdk: checker lost 10; next call (chain ms) median 6000
+  RED  c-S1 official-best: checker lost 10; next call (chain ms) median 6000
+  ok   c-S1 call-guard: checker ok 10; next call (chain ms) median 15000
+  RED  c-S2 plain-sdk: lost 5 — e.g. lost(chain 3, device 2; calls ok/ok)
+  RED  c-S2 official-best: lost 5 — e.g. lost(chain 3, device 2; calls ok/ok)
+  ok   c-S2 call-guard: ok 5 — e.g. ok(chain 2, device 2; calls ok/refused)
+  RED  c-S3 official Level provider: unreadable 5 — e.g. unreadable(migrated 2; the scoped store's own record after: unreadable: Salt mismatch: data was encrypted with a different password)
+  RED  c-S5 plain-sdk: checker lost 10
+  RED  c-S5 plain-sdk~store-fail: checker lost 5
+  RED  c-S5 official-best: checker lost 10
+  RED  c-S5 official-best~store-fail: checker lost 5
+  ok   c-S5 call-guard: checker ok 10
+  ok   c-S5 call-guard~store-fail: checker ok 5
+
+## d L4 broken guards on the bench grid (146 cells x 1 run, seeded run 1; checker red = asserted subject: double / wrong-verdict anywhere, lost / stuck in caps)
+  ok   d call-guard~control: red 0/146
+  RED  d call-guard~M1: red 12/146 — lost 12; e.g. S3.browser-exit.reopen, S4.refresh.reopen, S4.refresh.other-tab
+  ok   d call-guard~M3: red 0/146
+  RED  d call-guard~M4: red 4/146 — lost 4; e.g. S3.refresh.other-device, S3.browser-exit.reopen, S3.kill.other-device
+  ok   d call-guard~M6: red 0/146
+  RED  d call-guard~M7: red 9/146 — lost 9; e.g. S5.refresh.other-device, S5.tab-close.reopen, S5.tab-close.other-tab
+  RED  d call-guard~M9: red 4/146 — lost 4; e.g. S3.refresh.other-device, S3.browser-exit.reopen, S3.kill.other-device
+  ok   d call-guard~X42: red 0/146
+  -- the same broken guards on the lab scenes (node lab/cli.ts lab --mutants, 1 run per cell)
+  ok   d-scenes call-guard~control: red 0/38
+  RED  d-scenes call-guard~M1: red 12/38 — cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#ttl-edge-in lost, cut-after-submit@block#ttl-e
+  RED  d-scenes call-guard~M3: red 2/38 — device-store-wiped wrong-verdict, store-changed-outside@block#other wrong-verdict
+  RED  d-scenes call-guard~M4: red 19/38 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#fail-en
+  RED  d-scenes call-guard~M6: red 2/38 — network-restart wrong-verdict, network-detour@block lost
+  RED  d-scenes call-guard~M7: red 2/38 — cut-before-store@block lost, cut-before-cleanup@block wrong-verdict
+  RED  d-scenes call-guard~M9: red 18/38 — cut-before-submit@block wrong-verdict, cut-after-submit@block lost, cut-after-submit@block#fail-fallible wrong-verdict, cut-after-submit@block#fail-en
+  RED  d-scenes call-guard~X42: red 1/38 — ledger-era-mismatch#unlanded wrong-verdict
+  RESULT L4: 7/7 broken guards give at least one red cell (need >= 5) (exit 0)
+
+# checker on 1293 T0 bench-cell runs -> test/logs/gate3-T0/ (verdicts.jsonl, cells.json, summary.txt)
+# 44 lines, 811 s
+
+# ---- 요약 (LAB4, 사람이 적음) ----
+# 재현 = 고치기 전(또는 실패하는 대상)이 빨강이고, 고친 HEAD(또는 대조)는 빨강이 아님. 모든 항목이 첫 시도에 재현됐어요.
+# | 항목 | 알려진 실패 | lab 결과 (고치기 전 / HEAD 또는 대조) | 재현 |
+# | a1 | flow f1 두 번 보내기 | double 5/5 / ok 5/5 | 예 |
+# | a2 | flow f5 거짓 "완료" | false-done 5/5 / ok 5/5 | 예 |
+# | a3 | portable f1 A→B→A 백업 되돌림 | rollback 5/5 (carried) / ok 5/5 (older) | 예 |
+# | a4 | core F1 지갑 Rejected → 12분 잠김 | 다음 호출 831초 5/5 / 7초 5/5 (G9 60초 선; 개수 판정은 둘 다 ok) | 예(시간 선으로만) |
+# | a5 | core F2 일지 폴더 삭제 → 거짓 kept | journal=kept 5/5 / journal=unknown 5/5 (둘 다 lost: 일지가 없어진 전제라 caps 밖) | 예(주장으로만) |
+# | a6 | devnet B1 같은 genesis로 다시 만든 망 → dropped | dropped 5/5 / foreign 5/5 | 예 |
+# | b | 3군 A/B 짧은 일지 12/12 유실 | after-submit에서 lost 10/10, 씨앗 시각 lost 4/10; 대조 journal-c ok 10/10 | 예 |
+# | c-S1 | #807 블록 기다리다 새로고침 | plain·official lost 10/10 / call-guard ok 10/10 | 예 |
+# | c-S2 | #1690 동시 호출 | plain·official lost 5/5 / call-guard ok 5/5(하나 거절) | 예 |
+# | c-S3 | #1690 마이그레이션 salt 덮어쓰기 | 공식 Level provider: 마이그레이션 뒤 scoped 기록 unreadable 5/5 (call-guard 팔 없음: lab에 마이그레이션 단계가 없음) | 예(공식 provider만) |
+# | c-S5 | #1807 제출 뒤 감시 실패·저장 쓰기 실패 | plain·official lost 10/10·5/5 / call-guard ok 10/10·5/5 | 예 |
+# | d | L4 고장 낸 guard 7개 | 격자(146칸×1회) 4/7(M1 M4 M7 M9), 장면 1–27로 다시 7/7; 대조(고치지 않은 사본) 빨강 0 | 예(장면 포함 7/7 ≥ 5) |
+# "lab이 못 보는 실패": 없음. 다만 격자만으로는 M3(덮어쓰기)·M6(다른 망)·X42(원장 시대)를 못 봐요(격자 축에 바뀐 저장소·망·시대가 없음).
+# a4·a5는 개수 판정(검사기)으로는 안 잡히고 T0 규칙(G9 60초 선, 오류의 journal 주장)으로만 잡혀요.

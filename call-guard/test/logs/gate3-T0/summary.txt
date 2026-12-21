@@ -1,0 +1,27 @@
+# lab checker (lab/judge/check.ts): 1293 runs, 1183 cells; sources: t0 (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: t0
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+call-guard~pre-fix    1      0      0      0     1     | 1     0     0     | 5     0     0.0%   [0.0%, 43.4%]                               0           0              0
+call-guard~HEAD       1      0      0      0     1     | 1     0     0     | 5     0     0.0%   [0.0%, 43.4%]                               0           0              0
+call-guard~pre-fix-rmjournal1      1      0      0     0     | 1     1     0     | 5     5     100.0% [56.6%, 100.0%]                       0           0              5
+call-guard~HEAD-rmjournal1      1      0      0     0     | 1     1     0     | 5     5     100.0% [56.6%, 100.0%]                          0           0              5
+journal-ab            1      1      0      0     0     | 1     1     0     | 20    14    70.0%  [48.1%, 85.5%]                              0           0              0
+journal-c             1      0      0      0     1     | 1     0     0     | 10    0     0.0%   [0.0%, 27.8%]                               0           0              0
+plain-sdk             2      2      0      0     0     | 0     0     0     | 20    20    100.0% [83.9%, 100.0%]                             0           0              0
+official-best         2      2      0      0     0     | 0     0     0     | 20    20    100.0% [83.9%, 100.0%]                             0           0              0
+call-guard            2      0      0      0     2     | 2     0     0     | 20    0     0.0%   [0.0%, 16.1%]                               0           0              0
+plain-sdk~store-fail  1      1      0      0     0     | 1     1     0     | 5     5     100.0% [56.6%, 100.0%]                             0           0              0
+official-best~store-fail1      1      0      0     0     | 1     1     0     | 5     5     100.0% [56.6%, 100.0%]                           0           0              0
+call-guard~store-fail 1      0      0      0     1     | 1     0     0     | 5     0     0.0%   [0.0%, 43.4%]                               0           0              0
+call-guard~control    146    38     0      0     108   | 108   0     0     | 146   38    26.0%  [19.6%, 33.7%]                              0           0              0
+call-guard~M1         146    50     0      0     96    | 108   12    0     | 146   50    34.2%  [27.0%, 42.3%]                              0           0              12
+call-guard~M3         146    38     0      0     108   | 108   0     0     | 146   38    26.0%  [19.6%, 33.7%]                              0           0              0
+call-guard~M4         146    42     0      0     104   | 108   4     0     | 146   42    28.8%  [22.0%, 36.6%]                              0           0              4
+call-guard~M6         146    38     0      0     108   | 108   0     0     | 146   38    26.0%  [19.6%, 33.7%]                              0           0              0
+call-guard~M7         146    47     0      0     99    | 108   9     0     | 146   47    32.2%  [25.2%, 40.1%]                              0           0              9
+call-guard~M9         146    42     0      0     104   | 108   4     0     | 146   42    28.8%  [22.0%, 36.6%]                              0           0              4
+call-guard~X42        146    38     0      0     108   | 108   0     0     | 146   38    26.0%  [19.6%, 33.7%]                              0           0              0
+void runs (not counted): 0

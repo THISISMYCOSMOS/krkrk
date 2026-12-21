@@ -93,6 +93,23 @@ LAB3 격자(`test/logs/lab-grid3-summary.txt`): 아홉 대상 × 모든 장면 @
 - 개입 합(@block 10회 + @kill·@tab 1회): call-guard 114(사람 행동 78, 낱말만 보이고 다음 호출은 통과 36), vault-guard-portable 124(행동 78), journal-c 46(전부 `resolve` 없이 막히거나 잃음: after none), journal-c+lock 57, plain-sdk·memory-sdk·official-best 0.
 - LAB3 전에 모든 회차가 ok이던 칸 중 바뀐 것: call-guard 3/26(17, 18#unlanded, 4#fail-fallible: 모두 `stuck`, 사람 한 번으로 ok), vault-guard-portable 3/28(같은 셋; 17은 위 발견대로 빨강).
 
+## LAB4: 시험대 격자·따로 있는 검사기·T0 (docs/gate3/BENCH.md, TEST-DESIGN 2.1–2.2·3)
+
+- **격자** `node lab/cli.ts lab --bench [--bench-cells S4.*.reopen,N.*.*] [--runs N] --subject-module lab/subjects/index.ts --subjects ...`:
+  `docs/gate3/BENCH.md`의 봉인 블록(`bench-grid`)을 읽어 단계 6 × 끊김 7 × 행동 4 − 뺀 26 + 정상 4 = **146칸**을 만들어요
+  (`lab/bench/spec.ts`). 끊는 시각은 씨앗에서 나온 `u`(대상과 무관, 짝지은 비교), 단계 안 하위 지점은 BENCH.md 3절.
+  한 칸 대본은 하나(`lab/bench/cell.ts`): 판정 없이 관찰만 `runs.jsonl`(`kind: "bench/1"`, `source: "grid"`)에 적어요.
+  끊김은 프록시가 내요(`BenchCut`: 죽음·오프라인·인덱서 정지·지갑 거절 `LabWalletRejected`). 기존 장면은 그대로예요.
+- **검사기** `node lab/judge/check.ts <runs.jsonl ...> [--out DIR]`: `runs.jsonl`만 읽고 회차·칸 판정(`verdicts.jsonl`,
+  `cells.json`, `summary.txt`, 출처마다 따로)을 내요. node:fs·path·url 말고는 아무것도 가져오지 않아요. sha256은
+  `docs/gate3/SEALS.md`에 측정 전에 봉인했어요. 장면 기록에도 원자료(`obs`, `scene/1`)를 더해서 검사기가 인라인 판정과
+  같은 답을 내는지 `test/lab/bench.unit.ts`가 봐요(옛 기록 grid3 3654/3654 같음).
+- **T0** `node test/lab/gate3-t0.ts --log test/logs/gate3-T0.txt`: 알려진 실패를 lab이 빨강으로 내는지. 고치기 전
+  코드(git 43c3694)와 HEAD를 git에서 꺼내(`lab/t0/old.ts`) 같은 장면을 돌려요. T0 대상은 `lab/t0/subjects.ts`(회로
+  `post`·`toggle`, flow, 3군 A/B 일지, 저장 쓰기 실패 감싸개). 가짜 체인에 `restart({ keepGenesis })`와 블록 1부터의
+  인스턴스 해시를 더했어요(devnet 재생성 B1).
+- `test:lab`은 `test/lab/report.unit.ts` 끝에서 `bench.unit.ts`를 따로 된 프로세스로 불러요(package.json은 그대로).
+
 ## 알려진 한계
 
 - 가짜 체인만(`chain: 'fake'`). devnet·testkit 실행기는 C25.

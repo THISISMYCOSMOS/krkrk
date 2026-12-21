@@ -1,0 +1,90 @@
+# npm run -s test:lab (LAB4 working tree, 2026-12-21T17:13:21Z, node v22.23.5); exit 0
+ok A before-prove         reached; chain side: {"prove":0,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A during-prove         reached; chain side: {"prove":1,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A before-submit        reached; chain side: {"prove":1,"balance":1,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A after-submit         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A after-return         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A before-store         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":6,"accepted":1,"stored":false}
+ok A before-cleanup       reached; chain side: {"prove":1,"balance":1,"submit":1,"query":6,"accepted":1,"stored":true}
+ok A indexer-cut          reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A wallet-submit-error  reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A block: after the cut the store and the indexer of that device throw too
+ok A the point fires once per opened device (the next call goes through)
+note: PLAYWRIGHT_PATH not set: @tab cells skipped here (run with PLAYWRIGHT_PATH=/opt/node-tools/node_modules/playwright/index.js)
+ok B call-guard/cut-before-prove@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-during-prove@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-before-submit@block           reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-after-submit@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-after-return@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-store@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-cleanup@block          reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/indexer-cut@block                 reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/wallet-submit-error@block         reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-prove@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-during-prove@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-before-submit@kill            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-after-submit@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-after-return@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-store@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-cleanup@kill           reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/indexer-cut@kill                  reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/wallet-submit-error@kill          reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/cut-before-prove@block             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-during-prove@block             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-before-submit@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-after-submit@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-after-return@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-store@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-cleanup@block           reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/indexer-cut@block                  reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/wallet-submit-error@block          reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-prove@kill              reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-during-prove@kill              reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-before-submit@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-after-submit@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-after-return@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-store@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-cleanup@kill            reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/indexer-cut@kill                   reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/wallet-submit-error@kill           reached, lost (chain 3 / device 2 / calls 3)
+ok C a subject that never reaches the points: all 9 cut cells unverified (never ok, not red, counted apart)
+ok C a call that reports ok without the proxy: not-run (red) — 3 ok calls but 0 submits through the proxy
+lab injection: all 9 points reached at proxy level and in every cell (@block @kill); unreached = unverified
+ok report.json valid against schema.json (76 cells, 25 scenes, aliases 22 23, 27 skipped); runs.jsonl 76 lines, each a valid cell; exit 0
+ok report.html: one page, no script / link / external resource (27960 bytes)
+ok loses in (scene 4 chain variants included; #indexer-stale-past-margin, 25#other, 26 outside caps) — plain-sdk: cut-after-submit@block cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch account-switch@block#first account-switch@block#later network-detour@block ttl-boundary-lag@block ttl-boundary-lag@block#replica store-changed-outside@block#other journal-unreadable@block; call-guard (outside caps only): cut-after-submit@block#indexer-stale-past-margin device-store-wiped move-pending-export store-changed-outside@block#other journal-unreadable@block
+ok interventions: call-guard 10 in 10 cells (person actions 7; stuck 4, each cleared by its person path: cut-after-submit@block#fail-fallible network-restart ledger-era-mismatch#unlanded fail-fallible@block), plain-sdk 0; summary.interventions = sum of cells
+ok plaintext scanner finds the marker as text, as hex and a state hash of a reachable count
+ok the marker is in the device private state on disk (so 0 hits in the report means it was kept out)
+lab: PLAINTEXT report.json holds: marker
+lab: PLAINTEXT report.html holds: marker
+lab: PLAINTEXT runs.jsonl holds: marker
+ok a subject that writes the marker into its error text: plaintext hits 3, exit 3
+ok an asserted subject that loses (call-guard~broken = plain SDK): red 24 (call-guard~broken/cut-before-submit@block, call-guard~broken/cut-after-submit@block, call-guard~broken/cut-after-submit@block#fail-fallible, call-guard~broken/cut-after-submit@block#fail-entirely, …), exit 1
+call-guard lab: unknown runner nope
+usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--bench [--bench-cells a,b]] [--quiet]
+call-guard lab: unknown scene nope
+usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--bench [--bench-cells a,b]] [--quiet]
+call-guard lab: unknown variant cut-after-submit#nope (have: cut-after-submit#, cut-after-submit#fail-fallible, cut-after-submit#fail-entirely, cut-after-submit#fail-entirely-relands, cut-after-submit#ttl-edge-in, cut-after-submit#ttl-edge-out, cut-after-submit#indexer-lag, cut-after-submit#indexer-stale, cut-after-submit#indexer-stale-past-margin)
+usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--bench [--bench-cells a,b]] [--quiet]
+ok usage errors: exit 4
+ok BENCH.md grid: 6 × 7 × 4 = 168, 26 excluded (wallet-reject outside S3: 20, browser-exit × other-tab: 6), + 4 normal = 146 cells; tables of sections 1–3 match the sealed block (seed bc2bdca9f48591ad70233c0ab5df0f36)
+ok cut times: 1420 u values in [0, 1), mean 0.505, deciles 143/160/125/128/115/149/162/147/150/141; same cell + run = same u for every subject; sub-points by u as in section 3
+ok lab --bench: 24 bench/1 records (2 subjects × 6 cells × 2 runs), plain-sdk S5.kill.reopen lost 2/2, call-guard ok 2/2; node lab/judge/check.ts on runs.jsonl alone gives the same 24 verdicts; exit 0, no plaintext
+ok lab/judge/check.ts imports only node:fs, node:path, node:url (no lab, runner or subject code)
+ok checker on 152 fresh scene records (4 subjects, @block): 152/152 equal to the inline judge (verdicts seen: lost, ok, stuck, wrong-verdict)
+ok A vault-guard-portable  57 cells (38 @block, 19 @kill), reached every point; lost 4: cut-after-submit@block#indexer-stale-past-margin store-changed-outside@block#other journal-unreadable@block cut-after-submit@kill#indexer-stale-past-margin; stuck 5: cut-after-submit@block#fail-fallible network-restart ledger-era-mismatch#unlanded fail-fallible@block cut-after-submit@kill#fail-fallible; interventions 12
+ok A vault-guard-portable verdicts: 11 conflict -> carried -> stored, 14 carried -> stored, 15 older, 16 foreign (scope, network)
+ok A vault-guard-portable 17 (LAB3 finding): foreign blocks the next call; discard, then archive() + rebaseNetwork() (the vault's own way out) empty the store: after the person (discard archive-rebase): lost, chain 2 device 1
+ok A journal-c             57 cells (38 @block, 19 @kill), reached every point; lost 11: cut-after-submit@block#fail-entirely-relands cut-after-submit@block#indexer-stale-past-margin device-store-wiped device-two-tabs move-pending-export network-detour@block store-changed-outside@block#other journal-unreadable@block cut-after-submit@kill#fail-entirely-relands cut-after-submit@kill#indexer-stale-past-margin two-processes@kill; stuck 1: account-switch@block#later; wrong-verdict 1: account-switch@block#first; interventions 4
+ok A journal-c@level       40 cells (38 @block, 2 @kill), reached every point; lost 9: cut-after-submit@block#fail-entirely-relands cut-after-submit@block#indexer-stale-past-margin device-store-wiped device-two-tabs move-pending-export network-detour@block store-changed-outside@block#other journal-unreadable@block two-processes@kill; stuck 1: account-switch@block#later; wrong-verdict 1: account-switch@block#first; interventions 4
+ok A journal-c+lock        40 cells (38 @block, 2 @kill), reached every point; lost 8: cut-after-submit@block#fail-entirely-relands cut-after-submit@block#indexer-stale-past-margin device-store-wiped move-pending-export network-detour@block store-changed-outside@block#other journal-unreadable@block two-processes@kill#kill-holder; stuck 1: account-switch@block#later; wrong-verdict 1: account-switch@block#first; interventions 5
+ok A journal-c@own-reader  40 cells (38 @block, 2 @kill), reached every point; lost 10: cut-after-submit@block#fail-entirely-relands cut-after-submit@block#indexer-stale-past-margin device-store-wiped device-two-tabs move-pending-export network-detour@block ttl-boundary-lag@block store-changed-outside@block#other journal-unreadable@block two-processes@kill; stuck 1: account-switch@block#later; wrong-verdict 1: account-switch@block#first; interventions 4
+ok A official-best         57 cells (38 @block, 19 @kill), reached every point; lost 33: cut-after-submit@block cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch account-switch@block#first account-switch@block#later network-detour@block ttl-boundary-lag@block ttl-boundary-lag@block#replica store-changed-outside@block#other journal-unreadable@block cut-after-submit@kill cut-after-submit@kill#fail-entirely-relands cut-after-submit@kill#ttl-edge-in cut-after-submit@kill#indexer-lag cut-after-submit@kill#indexer-stale cut-after-submit@kill#indexer-stale-past-margin cut-after-return@kill cut-before-store@kill indexer-cut@kill wallet-submit-error@kill two-processes@kill two-processes@kill#kill-holder; interventions 0
+ok A memory-sdk            57 cells (38 @block, 19 @kill), reached every point; lost 53: cut-before-prove@block cut-during-prove@block cut-before-submit@block cut-after-submit@block cut-after-submit@block#fail-fallible cut-after-submit@block#fail-entirely cut-after-submit@block#fail-entirely-relands cut-after-submit@block#ttl-edge-in cut-after-submit@block#ttl-edge-out cut-after-submit@block#indexer-lag cut-after-submit@block#indexer-stale cut-after-submit@block#indexer-stale-past-margin cut-after-return@block cut-before-store@block cut-before-cleanup@block indexer-cut@block wallet-submit-error@block device-refresh device-store-wiped device-two-tabs device-force-kill move-pending-export network-restart ledger-era-mismatch ledger-era-mismatch#unlanded account-switch@block#first account-switch@block#later network-detour@block fail-fallible@block ttl-boundary-lag@block ttl-boundary-lag@block#replica store-changed-outside@block#other store-changed-outside@block#next journal-unreadable@block cut-before-prove@kill cut-during-prove@kill cut-before-submit@kill cut-after-submit@kill cut-after-submit@kill#fail-fallible cut-after-submit@kill#fail-entirely cut-after-submit@kill#fail-entirely-relands cut-after-submit@kill#ttl-edge-in cut-after-submit@kill#ttl-edge-out cut-after-submit@kill#indexer-lag cut-after-submit@kill#indexer-stale cut-after-submit@kill#indexer-stale-past-margin cut-after-return@kill cut-before-store@kill cut-before-cleanup@kill indexer-cut@kill wallet-submit-error@kill two-processes@kill two-processes@kill#kill-holder; interventions 0
+ok B journal-c writes its entry before the bytes leave: tx ids, TTL, next state, previous state (+ fingerprints)
+ok B journal-c drops a never-sent call only past TTL + margin (chain time), then the next call is ok
+ok B journal-c refuses to write a landed call over a store that moved since (conflict, entry kept, store unchanged)
+ok C official-best backup = official PrivateStateExport (format, encryptedPayload, salt; marker absent), import skip keeps the device state
+lab subjects: 4 adapters × (baseline + 1–26 @block, 1–9 and 21 @kill) and 3 journal-c variants × (baseline + 1–26 @block, 21 @kill) as designed; journal-c strong-C conditions hold; official-best uses the official export
+exit 0

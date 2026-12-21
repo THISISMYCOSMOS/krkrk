@@ -18,12 +18,12 @@ function rpc(op: string, args: unknown[]): Promise<any> {
   return new Promise((ok, bad) => { waiting.set(id, { ok, bad }); send({ t: 'rpc', id, op, args }); });
 }
 const backend: Backend = {
-  prove: (tx) => rpc('prove', [tx]), balance: (tx, account) => rpc('balance', [tx, account]), submit: (tx) => rpc('submit', [tx]),
+  prove: (tx) => rpc('prove', [tx]), balance: (tx, account, device) => rpc('balance', [tx, account, device]), submit: (tx) => rpc('submit', [tx]),
   observe: (ids) => rpc('observe', [ids]), genesis: () => rpc('genesis', []), queryTx: (id) => rpc('queryTx', [id]),
   now: () => rpc('now', []), era: () => rpc('era', []), graphql: (body) => rpc('graphql', [body]),
 };
 
-let dev: SubjectDevice | undefined; let probe: Probe | undefined; let endOutage = () => {};
+let dev: SubjectDevice | undefined; let probe: Probe | undefined; let endOutage = () => {}; let px: ReturnType<typeof makeProxy> | undefined;
 let spec: any;
 
 async function loadSubject(name: string, mod?: string): Promise<LabSubject> {
@@ -34,11 +34,11 @@ async function loadSubject(name: string, mod?: string): Promise<LabSubject> {
 async function open(m: any) {
   spec = m;
   const storage = nodeStorage(m.storage);
-  const px = makeProxy({
-    backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader,
+  px = makeProxy({
+    backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader, bench: m.bench, device: m.storage,
     onCut: async (point: Point) => { await rpc('reached', [point]); process.kill(process.pid, 'SIGKILL'); return new Promise<never>(() => {}); },
   });
-  probe = px.probe; endOutage = () => px.endOutage();
+  probe = px.probe; endOutage = () => px!.endOutage();
   const ctx = makeContext({ providers: px.providers, storage, scope: m.scope, marker: m.marker, genesis: m.genesis, sdk: fakeSdk({ marker: m.marker, era: m.era }), contract: m.contract, timing: m.timing, instrumentStore: px.instrumentStore });
   dev = await (await loadSubject(m.subject, m.subjectModule)).open(ctx);
   return { exportBackup: !!dev.exportBackup, importBackup: !!dev.importBackup, resolve: !!dev.resolve, labSetState: !!dev.labSetState };
@@ -48,7 +48,8 @@ async function cmd(op: string, args: any[]): Promise<unknown> {
   const { address, privateStateId, circuitId } = spec?.contract ?? {};
   switch (op) {
     case 'open': return open(args[0]);
-    case 'call': return dev!.call(circuitId, []);
+    case 'call': px!.beginCall(); return dev!.call(circuitId, []);
+    case 'fireAfterCall': px!.fireAfterCall(); return null;
     case 'recover': return dev!.recover();
     case 'stateHash': return dev!.stateHash(address, privateStateId);
     case 'export': return dev!.exportBackup!();

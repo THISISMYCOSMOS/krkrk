@@ -62,7 +62,7 @@ export class NodeKillHost implements Host {
     };
     await ready;
     const scope = spec.scope ?? lab.scope;
-    const has = await cmd('open', { subject: this.subjectName, subjectModule: this.subjectModule, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut });
+    const has = await cmd('open', { subject: this.subjectName, subjectModule: this.subjectModule, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut, bench: spec.bench });
     return {
       call: () => cmd('call'),
       recover: () => cmd('recover'),
@@ -75,6 +75,7 @@ export class NodeKillHost implements Host {
       kill: async () => { child.kill('SIGKILL'); await exited; },
       probe: async () => { if (!dead) last = await cmd('probe'); const p = last ?? { reached: false, counts: { prove: 0, balance: 0, submit: 0, get: 0, set: 0, indexer: 0 }, sets: 0, outage: false }; return { ...p, reached: p.reached || reached }; },
       endOutage: async () => { if (!dead) await cmd('endOutage'); },
+      fireAfterCall: async () => { if (!dead) await cmd('fireAfterCall'); },
       has,
     };
   }

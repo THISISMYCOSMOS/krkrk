@@ -3,16 +3,19 @@
 // or in a Chromium tab that is closed at the point (runners/chromium.ts). The chain always lives here, in the lab.
 import type { FakeChain } from './fake-chain.ts';
 import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike, PersonHint } from './contract.ts';
-import type { Probe } from './proxy.ts';
+import type { Probe, BenchCut } from './proxy.ts';
 
 export interface DeviceSpec {
   /** Storage id (same id = same device). */
   storage: string;
-  cut?: { point: Point; method: Method };
+  /** point: a scene injection point (scenes 1–9); a bench device gives only the method (its cut is `bench`). */
+  cut?: { point?: Point; method: Method };
   /** Another account (scene 16#scope, 19). */
   scope?: string;
   /** 'graphql': the E3 indexer is call-guard's own indexerChain over the lab's fake GraphQL indexer (scene 24). */
   reader?: 'graphql';
+  /** LAB4 bench cut (proxy.ts header); the device's method is `cut.method` if given, else the host's. */
+  bench?: BenchCut;
 }
 
 /** E11: the lab stand-in store is per account (the official Level store is): the lab's own account keeps the old name. */
@@ -33,6 +36,8 @@ export interface Dev {
   kill(): Promise<void>;
   probe(): Promise<Probe>;
   endOutage(): Promise<void>;
+  /** LAB4: the bench point after-call fired (the call returned ok); the bench script then kills a dead-kind device. */
+  fireAfterCall(): Promise<void>;
   readonly has: { exportBackup: boolean; importBackup: boolean; resolve: boolean; labSetState: boolean };
 }
 

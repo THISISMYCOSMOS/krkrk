@@ -18,13 +18,13 @@
 // No node: imports.
 
 export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-export interface FakeTx { kind: 'lab-fake-tx'; stage: 'unproven' | 'proven' | 'finalized'; id: string; ttl: number; contract: string; psid: string; circuit: string; era: string; account?: string }
+export interface FakeTx { kind: 'lab-fake-tx'; stage: 'unproven' | 'proven' | 'finalized'; id: string; ttl: number; contract: string; psid: string; circuit: string; era: string; account?: string; /** LAB4 bench: the lab's tag of the device whose wallet balanced it (counting only; the chain model never reads it) */ device?: string }
 export interface ChainAnswerWire { time: number; found: { txId: string; status: TxStatus; blockHeight: number } | null; network: string }
 
 /** What a device's proxy calls. Every member is async and its arguments / results survive JSON and IPC. */
 export interface Backend {
   prove(tx: FakeTx): Promise<FakeTx>;
-  balance(tx: FakeTx, account?: string): Promise<FakeTx>;
+  balance(tx: FakeTx, account?: string, device?: string): Promise<FakeTx>;
   submit(tx: FakeTx): Promise<string>;
   observe(ids: string[]): Promise<ChainAnswerWire>;
   genesis(): Promise<string>;
@@ -60,6 +60,8 @@ export class FakeChain implements Backend {
   blockMs = 6_000;
   ttlMs = 10 * 60_000;
   genesisHash = hex();
+  /** LAB4 T0 (a6): names this chain instance in the hashes of blocks >= 1 (a re-created devnet keeps its genesis, not its block 1). */
+  instance = this.genesisHash;
   eraNow = 'v9';
   /** Accept bytes but never land them (a tx lost in the mempool; scene 18#unlanded). */
   swallow = false;
@@ -99,7 +101,7 @@ export class FakeChain implements Backend {
   }
 
   async prove(tx: FakeTx): Promise<FakeTx> { this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
-  async balance(tx: FakeTx, account?: string): Promise<FakeTx> { this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}) }; } // the wallet sets the TTL and signs with its account
+  async balance(tx: FakeTx, account?: string, device?: string): Promise<FakeTx> { this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}), ...(device ? { device } : {}) }; } // the wallet sets the TTL and signs with its account (device: a lab tag for counting, LAB4 bench)
   async submit(tx: FakeTx): Promise<string> {
     this.stats.submits++;
     if (tx?.stage !== 'finalized') throw new Error('1010: Invalid Transaction: not finalized');
@@ -129,7 +131,7 @@ export class FakeChain implements Backend {
 
   /** Block height at chain time t (one block per blockMs since t0) and a hash that names (network, height). */
   private hAt(t: number) { return Math.max(0, Math.floor((t - this.t0) / this.blockMs)); }
-  private hash(h: number) { return h === 0 ? this.genesisHash : `${this.genesisHash.slice(0, 48)}${h.toString(16).padStart(16, '0')}`; } // block 0 = genesis (I14)
+  private hash(h: number) { return h === 0 ? this.genesisHash : `${this.instance.slice(0, 48)}${h.toString(16).padStart(16, '0')}`; } // block 0 = genesis (I14); blocks >= 1 name the chain instance
   /**
    * LAB3: the indexer's GraphQL endpoint over the same records (fields of src/chain/indexer.ts v4, plus a one-request
    * lookup). Top-level fields only: block { height timestamp hash }, alias: block(offset: { height: N }) { ... },
@@ -179,11 +181,14 @@ export class FakeChain implements Backend {
   advanceTo(t: number) { if (t > this.timeMs) this.timeMs = t; }
   /** Past every TTL the lab gave out so far, plus the margin, plus the 30 s of 4.1.4. */
   advancePastTtl(marginMs: number) { this.timeMs += this.ttlMs + marginMs + 31_000; }
-  restart() { this.genesisHash = hex(); this.recs.clear(); this.height = 1; }
+  /** A new chain: the old txs are gone. keepGenesis: a re-created devnet with a deterministic genesis (only block 1 on differs; T0 a6). */
+  restart(o: { keepGenesis?: boolean } = {}) { if (!o.keepGenesis) this.genesisHash = hex(); this.instance = hex(); this.recs.clear(); this.height = 1; }
   /** The last tx the chain accepted (its TTL and accept time: scene 4 chain variants step time around them). */
   lastAccepted() { let l: Rec | undefined; for (const r of this.recs.values()) if (!l || r.acceptedAt >= l.acceptedAt) l = r; return l && { id: l.tx.id, ttl: l.tx.ttl, acceptedAt: l.acceptedAt }; }
   /** Calls of one private state whose effect is on the chain now (best result SucceedEntirely), as the chain (not the indexer) sees them; of one wallet account if given (scene 19). */
-  landed(contract: string, psid: string, account?: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid && (account === undefined || r.tx.account === account) && this.best(r, this.timeMs, false) === 'SucceedEntirely') n++; return n; }
+  landed(contract: string, psid: string, account?: string, device?: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid && (account === undefined || r.tx.account === account) && (device === undefined || r.tx.device === device) && this.best(r, this.timeMs, false) === 'SucceedEntirely') n++; return n; }
+  /** LAB4 bench: landed calls per device tag (untagged under ''). */
+  landedByDevice(contract: string, psid: string) { const m: Record<string, number> = {}; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid && this.best(r, this.timeMs, false) === 'SucceedEntirely') m[r.tx.device ?? ''] = (m[r.tx.device ?? ''] ?? 0) + 1; return m; }
   /** Calls of one private state recorded as failed only (FailFallible / FailEntirely), as the chain sees them now. */
   failed(contract: string, psid: string) { let n = 0; for (const r of this.recs.values()) { const b = this.best(r, this.timeMs, false); if (r.tx.contract === contract && r.tx.psid === psid && b && b !== 'SucceedEntirely') n++; } return n; }
   accepted(contract: string, psid: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid) n++; return n; }

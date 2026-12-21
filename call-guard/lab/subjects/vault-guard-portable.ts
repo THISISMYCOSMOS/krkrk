@@ -29,6 +29,11 @@ export interface VaultGuardEnv {
   journalFor(storage: LabStorage): any;
   /** undefined: the vault's default (navigator.locks). */
   locksFor(storage: LabStorage): LockManagerLike | undefined;
+  /** LAB4 T0: another commit's vault / portable (lab/t0/old.ts), a subject name, a contract with more circuits. Default: this tree's. */
+  vault?: { createVault: typeof createVault };
+  portable?: { exportBackup: typeof exportBackup; importBackup: typeof importBackup; fromVault: typeof fromVault };
+  name?: string;
+  sdk?(sdk: LabContext['sdk']): LabContext['sdk'];
 }
 
 function labAnchor(ctx: LabContext): AnchorReader {
@@ -37,12 +42,14 @@ function labAnchor(ctx: LabContext): AnchorReader {
 
 export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
   return {
-    name: 'vault-guard-portable',
+    name: env.name ?? 'vault-guard-portable',
     caps: { journal: true, durableStore: true, backup: true, tabs: true },
     async open(ctx) {
       const { address, privateStateId } = ctx.contract;
       const locks = env.locksFor(ctx.storage);
-      const vault = await createVault({
+      const P = env.portable ?? { exportBackup, importBackup, fromVault };
+      const sdk = env.sdk ? env.sdk(ctx.sdk) : ctx.sdk;
+      const vault = await (env.vault?.createVault ?? createVault)({
         name: levelName(ctx.storage, 'vault-guard-portable'), accountId: ctx.scope, password: () => LAB_STORE_PASSWORD,
         networkId: ctx.network.networkId, chain: { ...ctx.providers.indexer, anchor: async () => ({ height: 0, blockHash: 'lab-fake-chain', chainTime: (await ctx.providers.indexer.observe([])).time.toISOString() }) }, levelFactory: kvLevelFactory(ctx.storage), ...(locks ? { locks } : {}),
         signingKeyDelegate: null, // the lab DApp never deploys
@@ -51,10 +58,10 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
       const p = { ...ctx.providers, privateStateProvider: ctx.instrumentStore(view) };
       const journal = env.journalFor(ctx.storage);
       const guard = env.createCallGuard(p, {
-        journal, chain: ctx.providers.indexer, sdk: ctx.sdk, scope: vault.scope, scopeNow: () => vault.scope,
+        journal, chain: ctx.providers.indexer, sdk, scope: vault.scope, scopeNow: () => vault.scope,
         waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs,
       });
-      const port = fromVault(vault); const anchor = labAnchor(ctx);
+      const port = P.fromVault(vault); const anchor = labAnchor(ctx);
       return {
         async call(circuit, args) {
           try { await guard.callTx({ contractAddress: address, privateStateId, circuitId: circuit, args }); return { ok: true }; }
@@ -76,9 +83,9 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
         },
         async labSetState(s) { await view.set(privateStateId, s); }, // E12: another program writes the vault's view
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
-        async exportBackup() { return (await exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
+        async exportBackup() { return (await P.exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
         async importBackup(file) {
-          const rep = await importBackup(file, { password: LAB_BACKUP_PASSWORD, vault: port, guard, networkId: ctx.network.networkId, anchor, era: ctx.sdk.era });
+          const rep = await P.importBackup(file, { password: LAB_BACKUP_PASSWORD, vault: port, guard, networkId: ctx.network.networkId, anchor, era: sdk.era });
           return { verdicts: rep.rows.map((r) => r.verdict), outcomes: rep.rows.filter((r) => r.verdict === 'carried' && r.outcome).map((r) => String(r.outcome)) };
         },
         async close() {},

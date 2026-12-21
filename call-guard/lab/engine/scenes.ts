@@ -44,6 +44,12 @@ export interface CellRecord {
   /** words: person words seen; actions: what the lab did as the person (E9); after: counts verdict after that (null: no person step). */
   human: { words: string[]; actions: string[]; after: CellResult | 'none' | null };
   note: string; ms: number;
+  /**
+   * LAB4 (TEST-DESIGN 2.1): the raw facts the judge used, so a separate checker (lab/judge/check.ts) can judge from
+   * runs.jsonl alone. D: the device count (-1 unreadable, -2 matches no count); C: chain count; I: calls made; next:
+   * the next call went through without a person; verdictOk: the scene's own pass check (asserted subjects only).
+   */
+  obs?: { v: 'scene/1'; reached: boolean | null; C: number | null; D: number; I: number; okCalls: number; submits: number; next: boolean; verdictOk: boolean };
 }
 
 export const CALL_TIMEOUT_MS = 20_000;
@@ -570,5 +576,6 @@ export async function runCell(o: { lab: LabRun; host: Host; subject: LabSubject;
     chain: 'fake', counts: { chain: f.C, device: f.D < 0 ? null : f.D, intended: c.I }, outcomes: words(f.outcomes), verdicts: words(f.verdicts),
     interventions, human: { words: [...seen], actions: c.human.actions, after: c.human.after },
     note: c.notes.join('; ').slice(0, 300), ms: Math.round(performance.now() - t0),
+    obs: { v: 'scene/1', reached: f.reached ?? null, C: f.C, D: f.D, I: c.I, okCalls: c.okCalls, submits: c.submits, next: f.next, verdictOk: f.verdictOk },
   };
 }
