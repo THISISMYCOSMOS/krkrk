@@ -1,0 +1,114 @@
+
+> frontend@0.1.0 build
+> npm run sync:assets && next build --webpack
+
+
+> frontend@0.1.0 sync:assets
+> node scripts/sync-zk-assets.mjs
+
+Successfully synced keys
+Successfully synced zkir
+▲ Next.js 16.2.11 (webpack)
+
+  Creating an optimized production build ...
+⚠ Compiled with warnings in 9.4s
+
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/internal/ledger/v9.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/internal/ledger/current.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/Ledger.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/ContractExecutable.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm.js
+../contracts/node_modules/@midnight-ntwrk/compact-runtime/dist/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm_bg.wasm
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm.js
+./node_modules/compact-runtime-ledger8/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/engine.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-contracts/dist/index.js
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm_bg.wasm
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/v8.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/shared/load-DnAHw4So.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-contracts/dist/index.js
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9.js
+./src/lib/midnight.ts
+./src/context/WalletContext.tsx
+
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm.js
+./node_modules/@midnight-ntwrk/compact-runtime/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/v9-compact-runtime.js
+./node_modules/@midnightntwrk/midnight-js-contracts/dist/index.js
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+  Running TypeScript ...
+Failed to type check.
+
+./src/lib/midnight.ts:120:78
+Type error: Type '{ (input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>; (input: string | URL | Request, init?: RequestInit | undefined): Promise<...>; }' has no properties in common with type 'FetchZkConfigProviderOptions'.
+
+  [90m118 |[0m   ]);
+  [90m119 |[0m
+[31m[1m>[0m [90m120 |[0m   [36mconst[0m zkConfigProvider = [36mnew[0m [33mFetchZkConfigProvider[0m(window.location.origin, fetch);
+  [90m    |[0m                                                                              [31m[1m^[0m
+  [90m121 |[0m
+  [90m122 |[0m   [36mconst[0m proofProvider = {
+  [90m123 |[0m     [36masync[0m proveTx(unprovenTx: any) {
+Next.js build worker exited with code: 1 and signal: null

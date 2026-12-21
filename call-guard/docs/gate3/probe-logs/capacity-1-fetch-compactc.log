@@ -1,0 +1,4 @@
+Fetching Compactc...
+Target directory: /home/user/probe-src/capacity-exchange/node_modules/.bun/@midnight-ntwrk+midnight-js-compact@5.0.0/node_modules/@midnight-ntwrk/midnight-js-compact/managed/0.36.0
+Trying to fetch release from: https://api.github.com/repos/midnightntwrk/compact/releases/tags/compactc-v0.36.0
+Error downloading https://api.github.com/repos/midnightntwrk/compact/releases/tags/compactc-v0.36.0 401 Unauthorized

@@ -1,0 +1,38 @@
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES Invalid devEngines.packageManager
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES {
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+[@midnightntwrk/mnkit-coins] npm warn EBADDEVENGINES }
+[@midnightntwrk/mnkit-coins] 
+[@midnightntwrk/mnkit-coins] > @midnightntwrk/mnkit-coins@0.2.0 build
+[@midnightntwrk/mnkit-coins] > tsc -p tsconfig.build.json
+✔ @midnightntwrk/mnkit-coins build (1.6s)
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES Invalid devEngines.packageManager
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES {
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+[@midnightntwrk/mnkit-sim] npm warn EBADDEVENGINES }
+[@midnightntwrk/mnkit-sim] 
+[@midnightntwrk/mnkit-sim] > @midnightntwrk/mnkit-sim@0.2.0 build
+[@midnightntwrk/mnkit-sim] > tsc -p tsconfig.build.json
+✔ @midnightntwrk/mnkit-sim build (1.6s)
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES Invalid devEngines.packageManager
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES {
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+[@midnightntwrk/mnkit-wallet] npm warn EBADDEVENGINES }
+[@midnightntwrk/mnkit-wallet] 
+[@midnightntwrk/mnkit-wallet] > @midnightntwrk/mnkit-wallet@0.2.0 build
+[@midnightntwrk/mnkit-wallet] > tsc -p tsconfig.build.json
+✔ @midnightntwrk/mnkit-wallet build (4.2s)
+✔ build passed in 3 workspaces
+
+real	0m4.233s
+user	0m7.642s
+sys	0m0.676s

@@ -1,0 +1,8 @@
+npm warn deprecated @midnight-ntwrk/midnight-js-fetch-zk-config-provider@5.0.0: Moved to @midnightntwrk/midnight-js-fetch-zk-config-provider. Install @midnightntwrk/midnight-js-fetch-zk-config-provider instead; this package gets no further releases.
+npm warn deprecated @midnight-ntwrk/midnight-js-dapp-connector-proof-provider@5.0.0: Moved to @midnightntwrk/midnight-js-dapp-connector-proof-provider. Install @midnightntwrk/midnight-js-dapp-connector-proof-provider instead; this package gets no further releases.
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn deprecated @substrate/connect@0.8.11: versions below 1.x are no longer maintained
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated uuid@10.0.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+
+added 518 packages in 21s

@@ -1,0 +1,10 @@
++2 -2	contracts/package.json
++5 -5	contracts/scripts/deploy.ts
++1 -1	contracts/src/index.ts
++1 -1	contracts/src/marketplace.compact
++1 -1	frontend/README.md
++9 -10	frontend/package.json
++1 -1	frontend/src/context/WalletContext.tsx
++1 -1	frontend/src/lib/address.ts
++2 -1	frontend/src/lib/contract.ts
++11 -8	frontend/src/lib/midnight.ts

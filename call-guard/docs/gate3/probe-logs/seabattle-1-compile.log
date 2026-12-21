@@ -1,0 +1,37 @@
+
+Attention:
+Turborepo now collects completely anonymous telemetry regarding usage.
+This information is used to shape the Turborepo roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://turbo.build/repo/docs/telemetry
+
+• Packages in scope: @bricktowers/battleship-api, @bricktowers/battleship-east-contract, @bricktowers/battleship-indexer, @bricktowers/battleship-ui, @bricktowers/battleship-west-contract, @bricktowers/token-contract, @midnight-ntwrk/compact
+• Running compact in 7 packages
+• Remote caching disabled
+@bricktowers/battleship-east-contract:compact: cache miss, executing 3aa39deb988e6872
+@bricktowers/token-contract:compact: cache miss, executing 7329e6a35acef606
+@bricktowers/battleship-west-contract:compact: cache miss, executing d8af61bb1acfa6a2
+@bricktowers/token-contract:compact: /home/user/probe-src/midnight-seabattle/compact/src/run-compactc.cjs:14
+@bricktowers/token-contract:compact:   throw new Error(`'COMPACT_HOME' environment variable is not set`);
+@bricktowers/token-contract:compact:   ^
+@bricktowers/token-contract:compact: 
+@bricktowers/token-contract:compact: Error: 'COMPACT_HOME' environment variable is not set
+@bricktowers/token-contract:compact:     at Object.<anonymous> (/home/user/probe-src/midnight-seabattle/compact/src/run-compactc.cjs:14:9)
+@bricktowers/token-contract:compact:     at Module._compile (node:internal/modules/cjs/loader:1781:14)
+@bricktowers/token-contract:compact:     at Object..js (node:internal/modules/cjs/loader:1913:10)
+@bricktowers/token-contract:compact:     at Module.load (node:internal/modules/cjs/loader:1505:32)
+@bricktowers/token-contract:compact:     at Function._load (node:internal/modules/cjs/loader:1309:12)
+@bricktowers/token-contract:compact:     at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+@bricktowers/token-contract:compact:     at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+@bricktowers/token-contract:compact:     at node:internal/main/run_main_module:36:49
+@bricktowers/token-contract:compact: 
+@bricktowers/token-contract:compact: Node.js v22.23.5
+@bricktowers/token-contract:compact: ERROR: command finished with error: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-afd4de80/yarn run compact exited (1)
+@bricktowers/token-contract#compact: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-afd4de80/yarn run compact exited (1)
+
+ Tasks:    0 successful, 3 total
+Cached:    0 cached, 3 total
+  Time:    854ms 
+Failed:    @bricktowers/token-contract#compact
+
+ ERROR  run failed: command  exited (1)

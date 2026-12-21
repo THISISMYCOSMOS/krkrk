@@ -1,0 +1,25 @@
+• Packages in scope: @bricktowers/battleship-api, @bricktowers/battleship-east-contract, @bricktowers/battleship-indexer, @bricktowers/battleship-ui, @bricktowers/battleship-west-contract, @bricktowers/token-contract, @midnight-ntwrk/compact
+• Running compact in 7 packages
+• Remote caching disabled
+@bricktowers/token-contract:compact: cache miss, executing 9f6d70fe74e28908
+@bricktowers/battleship-west-contract:compact: cache miss, executing e10355daccba9a6f
+@bricktowers/battleship-east-contract:compact: cache miss, executing caa6a9df01376b73
+@bricktowers/token-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/token-contract:compact: Compiling 1 circuits:
+@bricktowers/battleship-west-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/battleship-east-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/battleship-west-contract:compact: Compiling 4 circuits:
+@bricktowers/battleship-east-contract:compact: Compiling 4 circuits:
+@bricktowers/token-contract:typecheck: cache miss, executing 178e2d2b463a47ad
+@bricktowers/token-contract:typecheck: src/index.ts(1,15): error TS2307: Cannot find module './managed/token/contract/index.cjs' or its corresponding type declarations.
+@bricktowers/token-contract:typecheck: ERROR: command finished with error: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-71bffb78/yarn run typecheck exited (2)
+@bricktowers/battleship-east-contract:compact: Exception: zkir returned a non-zero exit status -2
+@bricktowers/battleship-west-contract:compact: Exception: zkir returned a non-zero exit status -2
+@bricktowers/token-contract#typecheck: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-71bffb78/yarn run typecheck exited (2)
+
+ Tasks:    1 successful, 4 total
+Cached:    0 cached, 4 total
+  Time:    6.429s 
+Failed:    @bricktowers/token-contract#typecheck
+
+ ERROR  run failed: command  exited (2)

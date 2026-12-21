@@ -1,0 +1,5 @@
+yarn run v1.22.22
+$ cd contracts && compact compile +0.31.1 blind-cartel.compact managed/blind-cartel
+compact shim: toolchain +0.31.1 requested but only 0.37.0 is installed (downloads blocked)
+error Command failed with exit code 3.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
