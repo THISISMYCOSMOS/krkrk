@@ -1,0 +1,155 @@
+// exportBackup (CONTRACTS 2.3): per key the journal first, then the vault point and state (2.3.2, V-I13); pending
+// entries (submitting / submitted) carried whole (2.3.3); states moved into the in-memory staging store and exported
+// with the official exportPrivateStates per contract; the payload checked as an import would (2.2.2) and sealed.
+import { keyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, entryFault, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type PrivateStateExport, type SigningKeyExport } from './format.ts';
+import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
+import { sealPayload, verifyContents } from './inner.ts';
+import { withStaging } from './staging.ts';
+import { BackupExportError, ExportOfflineError } from './errors.ts';
+import type { PortMeta, Slot, VaultPort } from './vault-port.ts';
+
+export interface ExportOptions {
+  /** The backup password (1.5.2): asked for each export, not the vault's; must pass Level's policy. */
+  password: string;
+  vault: VaultPort;
+  /** The guard's own journal store: entries are read from it, first, key by key (2.3.2). */
+  journal: JournalStore;
+  /** The network the app runs on (with the genesis read now it is the file's NetworkIdentity, 0.5). */
+  networkId: string;
+  indexerUri?: string;
+  anchor?: AnchorReader;
+  /** Only these keys (default: every key the vault indexes). */
+  keys?: Array<{ contractAddress: string; privateStateId: string }>;
+  /** Carry the official SigningKeyExport too (default off, 1.4.2). */
+  includeSigningKeys?: boolean;
+  /** 'archive' (every key, 2.3.4) is the only kind a vault on another network can make. */
+  kind?: 'backup' | 'archive';
+  app?: string;
+}
+export interface ExportResult { file: string; backupId: string; skipped: Array<{ key: string; reason: 'busy' | 'outside-range' }>; carried: number }
+
+type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
+const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map((a) => ({ lineage: a.lineage, generation: a.generation })), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
+
+/**
+ * A settled point and the state it describes, read as one: meta, state, meta again; the two metas must agree and the
+ * state must hash to the point (else a write slipped in between: read again, at most three times).
+ */
+async function pointAndState(vault: VaultPort, slot: Slot): Promise<{ meta: PortMeta; state: unknown } | null | 'moving'> {
+  for (let i = 0; i < 3; i++) {
+    const m1 = await vault.meta(slot);
+    if (m1 === null) return null;
+    if (m1.stateHash === 'opaque') return { meta: m1, state: undefined };
+    const state = m1.tombstone ? null : await vault.read(slot);
+    const m2 = await vault.meta(slot);
+    if (m2 && m2.generation === m1.generation && m2.lineage === m1.lineage && m2.stateHash === m1.stateHash && H(state) === m1.stateHash) return { meta: m1, state };
+  }
+  return 'moving';
+}
+
+export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
+  if (!o || typeof o.password !== 'string' || !o.password) throw new BackupExportError('give the backup password');
+  if (!o.vault || !o.journal) throw new BackupExportError('give the vault and the guard\'s journal store');
+  if (typeof o.networkId !== 'string' || !o.networkId) throw new BackupExportError('give networkId');
+  const kind = o.kind ?? 'backup';
+  if (kind !== 'backup' && kind !== 'archive') throw new BackupExportError('kind is backup or archive');
+  if (kind === 'archive' && o.keys) throw new BackupExportError('an archive holds every key');
+  // 1.5.2: the outer seal checks no policy, so Level's is run first (a staging store's first read validates it)
+  try { await withStaging(o.password, async () => {}); }
+  catch (err) { throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name }); }
+
+  let anchor: AnchorRead;
+  try { anchor = await anchorOf(o).read(); } catch (err) { throw new ExportOfflineError(String((err as Error)?.message ?? err)); }
+  const vault = o.vault, scope = vault.scope;
+  const vnet = await vault.network();
+  const here: NetworkIdentity = { networkId: o.networkId, genesis: normGenesis(anchor.genesis) };
+  const rec = vnet.recorded ? { networkId: vnet.recorded.networkId, genesis: normGenesis(vnet.recorded.genesis) } : undefined;
+  const away = vnet.state === 'foreign-network' || (rec !== undefined && (rec.genesis !== here.genesis || rec.networkId !== here.networkId));
+  if (away && kind !== 'archive') throw new BackupExportError('the vault holds another network\'s states (foreign-network): only an archive can be made (2.3.4)');
+  const network: NetworkIdentity = away ? rec! : here;
+
+  // targets
+  const skipped: ExportResult['skipped'] = [];
+  let targets: Array<{ contractAddress: string; privateStateId: string; key: string; chosen: boolean }>;
+  if (o.keys) {
+    targets = o.keys.map((k) => {
+      const a = typeof k?.contractAddress === 'string' ? k.contractAddress.toLowerCase() : '';
+      if (!ADDRESS.test(a) || typeof k.privateStateId !== 'string' || !k.privateStateId) throw new BackupExportError('a chosen key is not { contractAddress, privateStateId }');
+      return { contractAddress: a, privateStateId: k.privateStateId, key: keyOf(a, k.privateStateId, scope), chosen: true };
+    });
+  } else {
+    const l = await vault.list();
+    for (const u of l.unreadable) skipped.push({ key: u, reason: 'busy' });
+    targets = l.entries.map((e) => ({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, key: e.key, chosen: false }));
+  }
+  const seenKeys = new Set<string>();
+  targets = targets.filter((t) => (seenKeys.has(t.key) ? false : (seenKeys.add(t.key), true)));
+
+  // per key: journal first (2.3.2), then point and state
+  const taken: Taken[] = [];
+  const journal: JournalEntry[] = [];
+  for (const t of targets) {
+    let entry: JournalEntry | null, legacy: JournalEntry | null;
+    try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
+    catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
+    if (legacy && legacy.scope === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
+    if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
+    if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
+    const slot = { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId };
+    const got = await pointAndState(vault, slot);
+    if (got === null) { if (t.chosen) throw new BackupExportError('the vault holds no private state for a chosen key'); continue; }
+    if (got === 'moving') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
+    if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }
+    taken.push({ slot, point: point(got.meta), state: got.state });
+    if (entry) journal.push(entry);
+  }
+
+  // signing keys (1.4.2, off by default)
+  const signing: Array<{ addr: string; point: PortMeta; key: unknown }> = [];
+  if (o.includeSigningKeys) {
+    const want = o.keys ? new Set(targets.map((t) => t.contractAddress)) : null;
+    for (const raw of await vault.signingKeySlots()) {
+      const addr = raw.toLowerCase();
+      if (want && !want.has(addr)) continue;
+      const got = await pointAndState(vault, { kind: 'signing', key: `signing-key:${addr}`, contractAddress: addr });
+      if (got === null || got === 'moving' || got.meta.tombstone || got.meta.stateHash === 'opaque') { if (got === 'moving') skipped.push({ key: `signing-key:${addr}`, reason: 'busy' }); continue; }
+      signing.push({ addr, point: point(got.meta), key: got.state });
+    }
+  }
+
+  // group per contract, official exports from the staging store
+  const byAddr = new Map<string, Taken[]>();
+  for (const t of taken) { const l = byAddr.get(t.slot.contractAddress) ?? []; l.push(t); byAddr.set(t.slot.contractAddress, l); }
+  for (const l of byAddr.values()) if (l.length > MAX_STATES) throw new BackupExportError(`one contract holds more than ${MAX_STATES} states (the official export's limit)`);
+  const contracts: BackupPayload['contracts'] = [];
+  let signingKeys: BackupPayload['signingKeys'];
+  if (taken.length || signing.length) {
+    await withStaging(o.password, async (st) => {
+      for (const [addr, l] of byAddr) {
+        const view = st.forContract(addr);
+        const live = l.filter((t) => !t.point.tombstone);
+        for (const t of live) await view.set(t.slot.privateStateId, t.state);
+        const exp = live.length ? await view.exportPrivateStates({ password: o.password, maxStates: MAX_STATES }) as unknown as PrivateStateExport : null;
+        contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: 2, ...t.point, privateStateId: t.slot.privateStateId })) });
+      }
+      if (signing.length) {
+        for (const s of signing) await st.setSigningKey(s.addr, s.key as never);
+        const exp = await st.exportSigningKeys({ password: o.password }) as unknown as SigningKeyExport;
+        signingKeys = { export: exp, points: signing.map((s): SigningPoint => ({ v: 2, ...s.point, contractAddress: s.addr })) };
+      }
+    });
+  }
+
+  const backupId = globalThis.crypto.randomUUID();
+  const payload: BackupPayload = {
+    v: 2, kind, backupId, createdAt: new Date().toISOString(), network,
+    anchor: { height: anchor.height, blockHash: anchor.blockHash, chainTime: anchor.chainTime },
+    source: { vaultId: vault.vaultId, scope, callGuard: PORTABLE_SOURCE, ...(o.app ? { app: o.app } : {}) },
+    contracts, ...(signingKeys ? { signingKeys } : {}), journal,
+  };
+  // the same checks an import runs (2.2.2): a file this code writes always opens
+  try { await verifyContents(payload, o.password); }
+  catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
+  return { file: await sealPayload(payload, o.password), backupId, skipped, carried: journal.length };
+}

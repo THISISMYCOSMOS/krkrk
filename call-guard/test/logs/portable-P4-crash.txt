@@ -1,0 +1,101 @@
+# node test/portable.crash.ts — 2026-12-21T07:42:12Z, commit 54e7e35 (wt-portable), node v22.23.5
+ok   P4 fresh: cut at every write step (21299 ms)
+ok   P4 newer: cut at every write step (18405 ms)
+ok   P4 carried-fresh: cut at every write step (33251 ms)
+ok   P4 carried-newer: cut at every write step (36985 ms)
+ok   P4 rollback: cut at every write step (16939 ms)
+ok   P4 take-carried: cut at every write step (45951 ms)
+ok   P4 delete: cut at every write step (21890 ms)
+
+portable P4 cuts: 7/7 passed
+
+fresh         record:before#1      after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import fresh/written -> expected
+fresh         record:before#2      after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         index#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import fresh/written -> expected
+fresh         index#2              after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         next#1               after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import fresh/written -> expected
+fresh         next#2               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         level#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import fresh/written -> expected
+fresh         level#2              after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         commit#1             after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         commit#2             after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         done#1               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         done#2               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         record:after#1       after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+fresh         record:after#2       after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+newer         record:before#1      after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+newer         index#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+newer         next#1               after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+newer         level#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+newer         commit#1             after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+newer         done#1               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+newer         record:after#1       after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+carried-fresh open:before#1        after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import carried/stored -> expected
+carried-fresh open:after#1         after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-fresh record:before#1      after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-fresh record:before#2      after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh index#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-fresh index#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh index#3              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh next#1               after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-fresh next#2               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh next#3               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh level#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-fresh level#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh level#3              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh commit#1             after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh commit#2             after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh commit#3             after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh done#1               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh done#2               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh done#3               after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh record:after#1       after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh record:after#2       after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-fresh reconcile:before#1   after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer open:before#1        after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import carried/stored -> expected
+carried-newer open:after#1         after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-newer record:before#1      after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-newer index#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-newer index#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer next#1               after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-newer next#2               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer level#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import carried/stored -> expected
+carried-newer level#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer commit#1             after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer commit#2             after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer done#1               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer done#2               after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer record:after#1       after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+carried-newer reconcile:before#1   after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+rollback      record:before#1      after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import older/written -> expected
+rollback      index#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import older/written -> expected
+rollback      next#1               after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import older/written -> expected
+rollback      level#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import older/written -> expected
+rollback      commit#1             after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+rollback      done#1               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+rollback      record:after#1       after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+take-carried  open:before#1        after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import diverged/stored -> expected
+take-carried  open:after#1         after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import diverged/stored -> expected
+take-carried  record:before#1      after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import diverged/stored -> expected
+take-carried  index#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import diverged/stored -> expected
+take-carried  index#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  next#1               after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import diverged/stored -> expected
+take-carried  next#2               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  level#1              after-cut s1=before entry=1 | startup reconcile -> conflict s1=before entry=1 | re-import diverged/stored -> expected
+take-carried  level#2              after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  commit#1             after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  commit#2             after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  done#1               after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  done#2               after-cut s1=final entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  record:after#1       after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+take-carried  reconcile:before#1   after-cut s1=backup entry=1 | startup reconcile -> stored s1=final entry=0 | re-import older/refused -> expected
+delete        record:before#1      after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+delete        index#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+delete        next#1               after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+delete        level#1              after-cut s1=before entry=0 | startup reconcile -> - s1=before entry=0 | re-import newer/written -> expected
+delete        commit#1             after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+delete        done#1               after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+delete        record:after#1       after-cut s1=final entry=0 | startup reconcile -> - s1=final entry=0 | re-import same -> expected
+
+P4: 87 cuts over 7 imports; lost 0 (threshold 0), landed calls dropped by start-up reconcile 0, imports not finished when run again 0
+# exit 0

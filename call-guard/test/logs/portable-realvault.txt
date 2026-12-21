@@ -1,0 +1,13 @@
+# node test/portable.realvault.ts — 2026-12-21T07:47:08Z, node v22.23.5
+# temp tree: src/ + portable/ + test/portable.* from wt-portable 54e7e35 + working tree (this test's 7th case), vault/ from wt-vault df353a1 (vault is not on wt-portable yet)
+# tsc -p portable/tsconfig.json with a check file 'const asPort: Vault13 = real Vault; fromVault(real)': 0 errors
+ok   real vault: fresh -> same -> newer -> older (refused, then allowRollback with seen); points copied, tombstone carried (3880 ms)
+ok   real vault: diverged after both sides wrote; take backup with seen; a stale seen is refused (2928 ms)
+ok   real vault: a carried call (journal first, then the state) lands -> stored on the importing device (1070 ms)
+ok   real vault: a write between the verdict and importRecord -> VaultRaceError -> that key "race", nothing written (1972 ms)
+ok   real vault: vault.archive() is a backup file portable reads (one format); foreign network refused, archive kept (2289 ms)
+ok   real vault: signing keys are not in the CONTRACTS 1.3 surface (no signingKeyMeta / listSigningKeys / importSigningKeyRecord) (813 ms)
+ok   real vault: archive() with signing keys and a removed one opens as a backup (2.2.2); judging signing keys needs the missing members (1832 ms)
+
+portable over the real vault: 7/7 passed
+# exit 0

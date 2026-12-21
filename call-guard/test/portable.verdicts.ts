@@ -1,0 +1,533 @@
+// P1 (COMPLETION-CRITERIA-V2 4.3 ③, CONTRACTS 3, 7): the ten import verdicts, table-driven, and every hole
+// FABLE-REVIEW-CONTRACTS named. Per row: the verdict, and "nothing changed" or "exactly this key changed" (V-I12),
+// checked on a snapshot of the subject key, two bystander keys (one in the vault only, one in the backup), the index
+// and every journal entry.
+//   node test/portable.verdicts.ts
+import assert from 'node:assert/strict';
+import {
+  FakeNet, makeDevice, cloneDb, pendingCall, snapshot, diff, sk, test, finish, A1, A2, BPW, NETWORK_ID, H, stateHash,
+  backupOf, inspect, doImport, rowOf, forge, officialExport, openPayload, type Device,
+} from './portable.fixture.ts';
+import { keyOf, LEDGER_ERA } from './portable.src.ts';
+import { relation, type ImportChoice, type ImportReport, type PortMeta } from '../portable/index.ts';
+import { MemoryLevel } from 'memory-level';
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+
+/** An official SigningKeyExport (Level 6.0.0) of the given keys, made outside portable. */
+async function signingExport(keys: Record<string, unknown>) {
+  const db = new MemoryLevel<string, string>();
+  const p = levelPrivateStateProvider<string, unknown>({ levelFactory: () => db as never, midnightDbName: 'forge-signing', accountId: 'forge', privateStoragePasswordProvider: () => BPW });
+  for (const [addr, k] of Object.entries(keys)) await p.setSigningKey(addr, k as never);
+  const ex = await p.exportSigningKeys({ password: BPW });
+  await p.invalidateEncryptionCache();
+  return ex;
+}
+
+const S1 = { contractAddress: A1, privateStateId: 's1' }, S2 = { contractAddress: A1, privateStateId: 's2' }, X = { contractAddress: A2, privateStateId: 'x' };
+const UNIVERSE = [S1, S2, X, { contractAddress: A1 }, { contractAddress: A2 }]; // three state keys and two signing keys
+const v = (n: number, tag = 'v') => ({ votes: BigInt(n), tag, bytes: new Uint8Array([n & 255, 1]) });
+
+/**
+ * Run one import (or inspect) and check the subject row's verdict, then every row against the snapshot diff (V-I12):
+ * a row with changed false left its key (state, meta, journal entry) as it was; a row with changed true moved its key;
+ * nothing moved that no changed row names (the index only grows by a changed row's key).
+ */
+async function row(dev: Device, file: string, o: { key?: string; verdict: string; changed: boolean; choices?: Record<string, ImportChoice>; extra?: any; inspectOnly?: boolean }): Promise<ImportReport> {
+  const before = await snapshot(dev, UNIVERSE);
+  const rep = o.inspectOnly ? await inspect(dev, file, o.extra) : await doImport(dev, file, o.choices, o.extra);
+  const r = rowOf(rep, o.key);
+  assert.equal(r.verdict, o.verdict, `verdict (${r.detail})`);
+  if (!o.inspectOnly) assert.equal(r.changed, o.changed, `changed (${r.detail})`);
+  const d = diff(before, await snapshot(dev, UNIVERSE));
+  const moved = new Set<string>();
+  for (const x of rep.rows) {
+    if (x.key === undefined) continue;
+    const mine = [`slot:${x.key}`, `journal:${x.key}`];
+    if (o.inspectOnly || !x.changed) assert.ok(!mine.some((k) => d.includes(k)), `row ${x.verdict} said nothing changed, but ${mine.filter((k) => d.includes(k)).join(', ')} moved`);
+    else { assert.ok(mine.some((k) => d.includes(k)), `row ${x.verdict} said its key changed, but it did not`); mine.forEach((k) => moved.add(k)); moved.add('index'); }
+  }
+  assert.deepEqual(d.filter((k) => !moved.has(k)), [], 'nothing moved that no changed row names');
+  if (!o.changed && rep.rows.every((x) => !x.changed)) assert.deepEqual(d, [], 'nothing changed');
+  return rep;
+}
+/** Source device A with s1 (and s2 as a backup bystander), a backup of it, and a target device B. */
+async function pair(net = new FakeNet()) {
+  const a = await makeDevice('A', net), b = await makeDevice('B', net);
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.vault.forContract(A1).set('s2', v(50, 'bystander'));
+  await b.vault.forContract(A2).set('x', v(9, 'device-only')); // bystander in B's vault, not in any backup
+  return { net, a, b };
+}
+
+// ---------------------------------------------------------------- 1 unreadable
+test('1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field', async () => {
+  const { a, b } = await pair();
+  const { file } = await backupOf(a);
+  const o = JSON.parse(file); const box = JSON.parse(o.box);
+  const flip = (s: string) => s.slice(0, 20) + (s[20] === 'A' ? 'B' : 'A') + s.slice(21);
+  const cases: Array<[string, string, any?]> = [
+    ['wrong password', file, { password: 'Other-Pass-Word-8k$' }],
+    ['tampered box', JSON.stringify({ ...o, box: JSON.stringify({ ...box, data: flip(box.data) }) })],
+    ['tampered salt', JSON.stringify({ ...o, salt: (o.salt[0] === 'a' ? 'b' : 'a') + o.salt.slice(1) })],
+    ['outer v 3', JSON.stringify({ ...o, v: 3 })],
+    ['format', JSON.stringify({ ...o, format: 'other' })],
+    ['extra outer field', JSON.stringify({ ...o, network: 'devnet' })],
+    ['envelope v2', JSON.stringify({ ...o, box: JSON.stringify({ ...box, v: 2 }) })],
+    ['not JSON', 'garbage'],
+    ['inner v 1', await forge(file, (p) => { p.v = 1; })],
+    ['inner kind', await forge(file, (p) => { p.kind = 'move'; })],
+    ['no network', await forge(file, (p) => { delete p.network; })],
+    ['opaque point', await forge(file, (p) => { p.contracts[0].points[0].stateHash = 'opaque'; })],
+  ];
+  for (const [name, f, extra] of cases) {
+    const rep = await row(b, f, { verdict: 'unreadable', changed: false, extra });
+    assert.equal(rep.rows.length, 1, name); assert.equal(rep.rows[0].key, undefined, `${name}: a whole-file row has no key`);
+  }
+});
+
+test('1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point', async () => {
+  const { a, b } = await pair();
+  const { file } = await backupOf(a);
+  const p = await openPayload(file);
+  const s1 = v(1), s2 = v(50, 'bystander');
+  const extraState = await officialExport(A1, { s1, s2, s3: v(3) });
+  const missing = await officialExport(A1, { s1 });
+  const swapped = await officialExport(A1, { s1: v(2), s2 });
+  for (const [name, exp] of [['extra state in the export', extraState], ['point id not in the export', missing], ['state not matching its point', swapped]] as const) {
+    assert.ok(p.contracts[0].export, 'live contract');
+    await row(b, await forge(file, (q) => { q.contracts[0].export = exp; }), { verdict: 'unreadable', changed: false });
+    void name;
+  }
+  // an export made with another password inside a box sealed with the backup password
+  const otherPw = await officialExport(A1, { s1, s2 }, 'Inner-Pass-Word-5m%');
+  await row(b, await forge(file, (q) => { q.contracts[0].export = otherPw; }), { verdict: 'unreadable', changed: false });
+});
+
+test('1 unreadable (must-fix 4-4): forged carried entries', async () => {
+  const { a, b } = await pair();
+  await pendingCall(a, A1, 's1', v(2));
+  const { file } = await backupOf(a);
+  const p = await openPayload(file);
+  assert.equal(p.journal.length, 1);
+  const e0 = p.journal[0];
+  // (a Map cannot even be carried: the file's codec writes it as {}, I26; Infinity survives JSON.parse as 1e999)
+  const forgeries: Array<[string, (e: any, q: any) => void]> = [
+    ['planted under another key', (e) => { e.privateStateId = 's2'; }], // its key still names s1
+    ['key of another account', (e) => { e.key = keyOf(A1, 's1', 'acct-other'); }],
+    ['phase built', (e) => { e.phase = 'built'; }],
+    ['no tx ids', (e) => { e.txIds = []; }],
+    ['no TTL', (e) => { delete e.ttl; }],
+    ['no prevHash', (e) => { delete e.prevHash; }],
+    ['nextHash not matching', (e) => { e.nextPrivateState = v(99); }],
+    ['next state outside I26 (Infinity)', (e) => { e.nextPrivateState = { n: 'INF-MARK' }; e.nextHash = stateHash({ n: null }); }],
+    ['another scope', (e) => { e.scope = 'acct-other'; }],
+    ['another network', (e) => { e.network = 'cd'.repeat(32); }],
+    ['two entries on one key', (_e, q) => { q.journal.push({ ...e0, id: 'second' }); }],
+  ];
+  for (const [name, f] of forgeries) {
+    const forged = await forge(file, (q) => { f(q.journal[0], q); }, BPW, (t) => t.replace('"INF-MARK"', '1e999'));
+    const rep = await inspect(b, forged);
+    assert.equal(rep.rows[0].verdict, 'unreadable', `${name}: ${rep.rows[0].detail}`);
+    await row(b, forged, { verdict: 'unreadable', changed: false });
+    assert.match(rep.rows[0].detail, /entr/, name);
+  }
+});
+
+// ---------------------------------------------------------------- 2 foreign
+test('2 foreign: another genesis (restarted network), another networkId, another account', async () => {
+  const { net, a, b } = await pair();
+  const { file } = await backupOf(a);
+  const c = await makeDevice('C', net, { accountId: 'acct-other' });
+  await row(c, file, { verdict: 'foreign', changed: false });
+  await row(b, file, { verdict: 'foreign', changed: false, extra: { networkId: 'preview' } });
+  net.genesisHash = 'ef'.repeat(32); // the network was restarted
+  const rep = await row(b, file, { verdict: 'foreign', changed: false });
+  assert.match(rep.rows[0].detail, /another \(pre-restart\) network/);
+});
+
+// ---------------------------------------------------------------- 3 busy
+test('3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point', async () => {
+  const { net, a, b } = await pair();
+  const { file } = await backupOf(a);
+  const k = sk(b, A1, 's1');
+  // (a) an unsettled call on the key on this device
+  await pendingCall(b, A1, 's1', v(7));
+  await row(b, file, { key: k, verdict: 'busy', changed: false });
+  b.journal.m.clear();
+  // (b) an unreadable entry on the key
+  b.journal.m.set(k, '{not json');
+  await row(b, file, { key: k, verdict: 'busy', changed: false });
+  b.journal.m.clear();
+  // (c) an unscoped (I29) entry on the pair
+  const legacy = keyOf(A1, 's1');
+  b.journal.m.set(legacy, JSON.stringify({ key: legacy, id: 'old', contractAddress: A1, privateStateId: 's1', circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'r' }, txIds: ['ab'], ttl: new Date(net.time).toISOString(), createdAt: 'x', updatedAt: 'x' }));
+  await row(b, file, { key: k, verdict: 'busy', changed: false });
+  b.journal.m.clear();
+  // (d) the vault is on another network
+  const c = await makeDevice('C', net);
+  await c.vault.recordNetwork({ networkId: NETWORK_ID, genesis: 'ee'.repeat(32) });
+  await row(c, file, { key: sk(c, A1, 's1'), verdict: 'busy', changed: false });
+  // (e) a carried call of another ledger era (I37)
+  const a10 = await makeDevice('A10', net, { era: 'v10' });
+  await a10.vault.forContract(A1).set('s1', v(1));
+  await pendingCall(a10, A1, 's1', v(2));
+  const f10 = (await backupOf(a10)).file;
+  const rep = await row(b, f10, { key: k, verdict: 'busy', changed: false });
+  assert.match(rowOf(rep, k).detail, /ledger era v10/);
+  assert.equal(LEDGER_ERA, 'v9');
+  // (f) a carried entry whose key has no point (the export itself never carries one: it reads entries per vault key)
+  const pn = await pendingCall(a, A1, 'nostate', v(3));
+  const entry = await a.journal.get(pn.key);
+  const plain = (await backupOf(a)).file;
+  assert.equal((await openPayload(plain)).journal.length, 0, 'no point, no carried entry');
+  const only = await forge(plain, (q) => { q.journal.push(entry); });
+  const rep2 = await row(b, only, { key: sk(b, A1, 'nostate'), verdict: 'busy', changed: false });
+  assert.match(rowOf(rep2, sk(b, A1, 'nostate')).detail, /holds no state/);
+});
+
+test('3 busy exception (3.7): the device already holds the carried call (same id) -> carried, resumed', async () => {
+  const { net, a, b } = await pair();
+  const p = await pendingCall(a, A1, 's1', v(2));
+  const { file } = await backupOf(a);
+  const k = sk(b, A1, 's1');
+  // first import cut after guard.open(): only the journal entry is on B
+  const cut = { ...b, port: { ...b.port, importRecord: async () => { throw Object.assign(new Error('cut'), { name: 'Crash' }); } } };
+  await doImport(cut as Device, file).catch(() => {});
+  assert.equal((await b.guard.pending()).entries.length, 1);
+  net.landed.set(p.tx, 'SucceedEntirely');
+  const rep = await row(b, file, { key: k, verdict: 'carried', changed: true });
+  const r = rowOf(rep, k);
+  assert.equal(r.carriedEntry, 'resumed'); assert.equal(r.outcome, 'stored');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+});
+
+test('3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed', async () => {
+  const { net, a, b } = await pair();
+  const p = await pendingCall(a, A1, 's1', v(2));
+  const { file } = await backupOf(a);
+  const k = sk(b, A1, 's1');
+  const cut = { ...b, port: { ...b.port, importRecord: async () => { throw Object.assign(new Error('cut'), { name: 'Crash' }); } } };
+  await doImport(cut as Device, file).catch(() => {});
+  const held = (await b.guard.pending()).entries;
+  assert.equal(held.length, 1); assert.equal(held[0].id, p.id);
+  // the same id carrying another call: each field alone makes it another call
+  const forged: Array<[string, (e: any) => void]> = [
+    ['tx id', (e) => { e.txIds = ['ee' + e.txIds[0].slice(2)]; }],
+    ['TTL', (e) => { e.ttl = new Date(Date.parse(e.ttl) + 1000).toISOString(); }],
+    ['next state', (e) => { e.nextPrivateState = v(3); e.nextHash = stateHash(v(3)); }],
+    ['start state', (e) => { e.prevHash = stateHash(v(7)); }],
+  ];
+  for (const [what, change] of forged) {
+    const other = await forge(file, (q) => { change(q.journal[0]); });
+    const rep = await row(b, other, { key: k, verdict: 'busy', changed: false });
+    assert.match(rowOf(rep, k).detail, /another call under the carried call's id/, what);
+  }
+  // the device's own entry is untouched and still settles as itself
+  assert.deepEqual((await b.guard.pending()).entries.map((e) => [e.id, e.txIds, e.nextHash]), held.map((e) => [e.id, e.txIds, e.nextHash]));
+  net.landed.set(p.tx, 'SucceedEntirely');
+  const rep = await row(b, file, { key: k, verdict: 'carried', changed: true });
+  assert.equal(rowOf(rep, k).carriedEntry, 'resumed'); assert.equal(rowOf(rep, k).outcome, 'stored');
+});
+
+// ---------------------------------------------------------------- 4 same, 5 fresh, 6 newer
+test('5 fresh (empty device, sourceMayContinue) then 4 same (imported again)', async () => {
+  const { a, b } = await pair();
+  const { file } = await backupOf(a);
+  const k = sk(b, A1, 's1');
+  const rep = await row(b, file, { key: k, verdict: 'fresh', changed: true });
+  assert.equal(rowOf(rep, k).sourceMayContinue, true);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  await row(b, file, { key: k, verdict: 'same', changed: false });
+});
+
+test('6 newer: same lineage (source wrote on), and through the backup\'s ancestry (forked from the device)', async () => {
+  const { a, b } = await pair();
+  const f1 = (await backupOf(a)).file;
+  await doImport(b, f1);
+  await a.vault.forContract(A1).set('s1', v(2));
+  const f2 = (await backupOf(a)).file;
+  const k = sk(b, A1, 's1');
+  await row(b, f2, { key: k, verdict: 'newer', changed: true });
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+  // B writes (forks from A's lineage), backs up; A imports: A's point is in B's ancestry -> newer
+  await b.vault.forContract(A1).set('s1', v(3));
+  const fb = (await backupOf(b)).file;
+  const rep = await row(a, fb, { key: sk(a, A1, 's1'), verdict: 'newer', changed: true });
+  assert.ok(rowOf(rep, sk(a, A1, 's1')).backup!.lineage.startsWith(b.vault.vaultId));
+});
+
+test('6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with seen', async () => {
+  const { a, b } = await pair();
+  await doImport(b, (await backupOf(a)).file);
+  await a.vault.forContract(A1).remove('s1');
+  const ft = (await backupOf(a)).file;
+  const k = sk(b, A1, 's1');
+  const rep = await row(b, ft, { key: k, verdict: 'newer', changed: false });
+  const r = rowOf(rep, k);
+  assert.equal(r.needs, 'allowDelete'); assert.equal(r.outcome, 'refused');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  await row(b, ft, { key: k, verdict: 'newer', changed: true, choices: { [k]: { allowDelete: true, seen: r.seen! } } });
+  assert.equal(await b.vault.forContract(A1).get('s1'), null);
+});
+
+// ---------------------------------------------------------------- 7 older
+test('7 older: refused; allowRollback + reason + seen rolls back; afterwards the root\'s backups still relate (must-fix 4-2)', async () => {
+  const { a, b } = await pair();
+  const f1 = (await backupOf(a)).file;
+  await doImport(b, f1);
+  await b.vault.forContract(A1).set('s1', v(2));
+  await b.vault.forContract(A1).set('s1', v(3));
+  const k = sk(b, A1, 's1');
+  const rep = await row(b, f1, { key: k, verdict: 'older', changed: false });
+  const r = rowOf(rep, k);
+  assert.equal(r.needs, 'allowRollback'); assert.equal(r.outcome, 'refused');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(3));
+  const rb = await row(b, f1, { key: k, verdict: 'older', changed: true, choices: { [k]: { allowRollback: true, reason: 'test', seen: r.seen! } } });
+  assert.match(rowOf(rb, k).detail, /chain may be ahead/);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  const m = await b.port.meta({ kind: 'state', key: k, contractAddress: A1, privateStateId: 's1' });
+  assert.ok(m!.ancestry.length >= 2, 'rollback keeps the device and backup points as ancestors');
+  await row(b, f1, { key: k, verdict: 'same', changed: false });
+  await b.vault.forContract(A1).set('s1', v(4));
+  await row(b, f1, { key: k, verdict: 'older', changed: false }); // not unknown
+  await a.vault.forContract(A1).set('s1', v(5));
+  const f5 = (await backupOf(a)).file;
+  await row(b, f5, { key: k, verdict: 'diverged', changed: false }); // both wrote since: not unknown
+});
+
+// ---------------------------------------------------------------- 8 diverged
+test('8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown', async () => {
+  const { net, a, b } = await pair();
+  const c = await makeDevice('C', net);
+  const f1 = (await backupOf(a)).file;
+  const k = sk(b, A1, 's1');
+  await row(b, f1, { key: k, verdict: 'fresh', changed: true });
+  await row(c, f1, { key: sk(c, A1, 's1'), verdict: 'fresh', changed: true });
+  await b.vault.forContract(A1).set('s1', v(11, 'b')); // B forks off A's lineage (1.2.3)
+  await c.vault.forContract(A1).set('s1', v(12, 'c')); // so does C, separately
+  const [mb, mc] = [await b.vault.meta(A1, 's1'), await c.vault.meta(A1, 's1')];
+  assert.equal(mb!.root, mc!.root); assert.notEqual(mb!.lineage, mc!.lineage);
+  assert.equal(mb!.ancestry[0].lineage, mc!.ancestry[0].lineage, 'both keep A\'s lineage as their ancestor');
+  const fc = (await backupOf(c)).file;
+  const rep = await row(b, fc, { key: k, verdict: 'diverged', changed: false });
+  assert.equal(rowOf(rep, k).needs, 'take');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(11, 'b'));
+});
+
+test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals nothing, itself included', async () => {
+  const P = (lineage: string, generation: number, stateHash: string, ancestry: Array<[string, number]> = [], root = 'r'): PortMeta => ({ root, lineage, generation, stateHash, ancestry: ancestry.map(([l, g]) => ({ lineage: l, generation: g })) });
+  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64);
+  const rows: Array<[string, PortMeta | null, PortMeta, string]> = [
+    ['no device meta', null, P('L', 1, h1), 'fresh'],
+    ['same hash', P('L', 3, h1), P('M', 1, h1, [], 'other root'), 'same'],
+    ['opaque on both sides', P('L', 2, 'opaque'), P('L', 2, 'opaque'), 'unknown'],
+    ['opaque device, later backup', P('L', 2, 'opaque'), P('L', 3, 'opaque'), 'newer'],
+    ['other root', P('L', 1, h1), P('L', 2, h2, [], 'r2'), 'diverged'],
+    ['same lineage, backup later', P('L', 1, h1), P('L', 2, h2), 'newer'],
+    ['same lineage, backup earlier', P('L', 3, h1), P('L', 2, h2), 'older'],
+    ['same lineage, same generation, other hash (clone)', P('L', 2, h1), P('L', 2, h2), 'unknown'],
+    ['device lineage in backup ancestry, device not past the fork', P('L', 2, h1), P('M', 3, h2, [['L', 2]]), 'newer'],
+    ['device lineage in backup ancestry, device wrote past the fork', P('L', 3, h1), P('M', 4, h2, [['L', 2]]), 'diverged'],
+    ['backup lineage in device ancestry, backup not past the fork', P('M', 4, h1, [['L', 2]]), P('L', 2, h2), 'older'],
+    ['backup lineage in device ancestry, backup wrote past the fork', P('M', 4, h1, [['L', 2]]), P('L', 3, h2), 'diverged'],
+    ['a shared ancestor lineage', P('M', 3, h1, [['L', 2]]), P('N', 3, h2, [['L', 2]]), 'diverged'],
+    ['same root, no relation within 16', P('M', 3, h1, [['K', 1]]), P('N', 3, h2, [['J', 1]]), 'unknown'],
+  ];
+  for (const [what, d, b, want] of rows) assert.equal(relation(d, b), want, what);
+});
+
+test('8 diverged: separate roots, and a pre-vault Level state is adopted, never fresh (must-fix 4-1)', async () => {
+  const { net, a, b } = await pair();
+  const f1 = (await backupOf(a)).file;
+  await b.vault.forContract(A1).set('s1', v(7, 'b-own'));
+  const k = sk(b, A1, 's1');
+  const seenVerify: string[] = [];
+  const rep = await row(b, f1, { key: k, verdict: 'diverged', changed: false, extra: { verify: (s: any, about: any) => { seenVerify.push(about.side); return { votes: String(s?.votes) }; } } });
+  const r = rowOf(rep, k);
+  assert.deepEqual(r.verify, { device: { votes: '7' }, backup: { votes: '1' } });
+  assert.equal(r.needs, 'take');
+  await row(b, f1, { key: k, verdict: 'diverged', changed: false, choices: { [k]: { take: 'device', seen: r.seen! } } });
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(7, 'b-own'));
+  await row(b, f1, { key: k, verdict: 'diverged', changed: true, choices: { [k]: { take: 'backup', seen: r.seen! } } });
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  // a state written straight into Level before the vault existed (no meta): adopted at the verdict, so diverged
+  const c = await makeDevice('C', net);
+  await c.vault.level.forContract(A1).set('s1', v(8, 'pre-vault'));
+  const kc = sk(c, A1, 's1');
+  assert.equal((await c.vault.raw(S1)).meta, null, 'no meta before the import');
+  const before = await snapshot(c, UNIVERSE);
+  const rc = await inspect(c, f1);
+  assert.equal(rowOf(rc, kc).verdict, 'diverged');
+  const mid = await snapshot(c, UNIVERSE);
+  assert.deepEqual(diff(before, mid).filter((x) => x !== `slot:${kc}` && x !== 'index'), [], 'only the adoption meta of that key');
+  assert.deepEqual(await c.vault.level.forContract(A1).get('s1'), v(8, 'pre-vault'));
+  const ri = await row(c, f1, { key: kc, verdict: 'diverged', changed: false });
+  assert.equal(rowOf(ri, kc).outcome, 'refused');
+  assert.deepEqual(await c.vault.level.forContract(A1).get('s1'), v(8, 'pre-vault'));
+});
+
+// ---------------------------------------------------------------- 9 unknown
+test('9 unknown: a cloned vault (same vaultId in two places) and a history beyond 16 forks', async () => {
+  const { net, a } = await pair();
+  // clone: copy A's storage; both copies write once -> same lineage, same generation, other hash
+  const db2 = await cloneDb(a.db);
+  const a2 = await makeDevice('A-clone', net, { db: db2, name: 'vault-A-clone' });
+  assert.equal(a2.vault.vaultId, a.vault.vaultId);
+  await a.vault.forContract(A1).set('s1', v(2, 'original'));
+  await a2.vault.forContract(A1).set('s1', v(2, 'clone'));
+  const fc = (await backupOf(a2)).file;
+  const k = sk(a, A1, 's1');
+  const rep = await row(a, fc, { key: k, verdict: 'unknown', changed: false });
+  const r = rowOf(rep, k);
+  assert.equal(r.device!.lineage, r.backup!.lineage); assert.equal(r.device!.generation, r.backup!.generation);
+  await row(a, fc, { key: k, verdict: 'unknown', changed: true, choices: { [k]: { take: 'backup', seen: r.seen! } } });
+  // 17 forks between two devices push the first lineage out of the 16-point window
+  const p = await makeDevice('P', net), q = await makeDevice('Q', net), c = await makeDevice('C', net);
+  await p.vault.forContract(A1).set('s1', v(100));
+  await doImport(c, (await backupOf(p, { keys: [S1] })).file); // C holds P's first point and never writes
+  let from = p, to = q;
+  for (let i = 0; i < 17; i++) {
+    await doImport(to, (await backupOf(from, { keys: [S1] })).file);
+    await to.vault.forContract(A1).set('s1', v(101 + i)); // fork
+    [from, to] = [to, from];
+  }
+  const far = (await backupOf(from, { keys: [S1] })).file;
+  const ru = await row(c, far, { key: sk(c, A1, 's1'), verdict: 'unknown', changed: false });
+  assert.equal((await openPayload(far)).contracts[0].points[0].ancestry.length, 16);
+  void ru;
+});
+
+// ---------------------------------------------------------------- 10 carried
+test('10 carried: base fresh (landed -> stored), base newer, base same (not landed -> pending, entry kept)', async () => {
+  const { net, a, b } = await pair();
+  // base fresh, the call landed: stored on B
+  const p1 = await pendingCall(a, A1, 's1', v(2));
+  const f1 = (await backupOf(a)).file;
+  net.landed.set(p1.tx, 'SucceedEntirely');
+  const k = sk(b, A1, 's1');
+  const r1 = rowOf(await row(b, f1, { key: k, verdict: 'carried', changed: true }), k);
+  assert.equal(r1.base, 'fresh'); assert.equal(r1.outcome, 'stored'); assert.equal(r1.carriedEntry, 'written');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+  assert.equal((await b.guard.pending()).entries.length, 0);
+  // base newer: B holds an older point, A (settled first) makes another call
+  const { net: n2, a: a2, b: b2 } = await pair();
+  await doImport(b2, (await backupOf(a2)).file);
+  await a2.vault.forContract(A1).set('s1', v(3));
+  const p2 = await pendingCall(a2, A1, 's1', v(4));
+  const f2 = (await backupOf(a2)).file;
+  n2.landed.set(p2.tx, 'SucceedEntirely');
+  const k2 = sk(b2, A1, 's1');
+  const r2 = rowOf(await row(b2, f2, { key: k2, verdict: 'carried', changed: true }), k2);
+  assert.equal(r2.base, 'newer'); assert.equal(r2.outcome, 'stored');
+  assert.deepEqual(await b2.vault.forContract(A1).get('s1'), v(4));
+  // base same, not landed: pending, the entry stays on B for the guard to settle later
+  const { a: a3, b: b3 } = await pair();
+  await doImport(b3, (await backupOf(a3)).file);
+  await pendingCall(a3, A1, 's1', v(5));
+  const f3 = (await backupOf(a3)).file;
+  const k3 = sk(b3, A1, 's1');
+  const r3 = rowOf(await row(b3, f3, { key: k3, verdict: 'carried', changed: true }), k3);
+  assert.equal(r3.base, 'same'); assert.equal(r3.outcome, 'pending');
+  const left = (await b3.guard.pending()).entries;
+  assert.equal(left.length, 1); assert.equal(left[0].key, k3); assert.equal(left[0].phase, 'submitted');
+});
+
+test('10 / 3.3.2: a carried call under older or diverged is not journaled; take backup journals it (3.7)', async () => {
+  const { net, a, b } = await pair();
+  await doImport(b, (await backupOf(a)).file);
+  await a.vault.forContract(A1).set('s1', v(2));
+  const p = await pendingCall(a, A1, 's1', v(3));
+  const f = (await backupOf(a)).file;
+  await b.vault.forContract(A1).set('s1', v(9, 'b-wrote')); // both wrote after the split: diverged
+  const k = sk(b, A1, 's1');
+  const r = rowOf(await row(b, f, { key: k, verdict: 'diverged', changed: false }), k);
+  assert.equal(r.carriedEntry, 'not-written');
+  net.landed.set(p.tx, 'SucceedEntirely');
+  const r2 = rowOf(await row(b, f, { key: k, verdict: 'diverged', changed: true, choices: { [k]: { take: 'backup', seen: r.seen! } } }), k);
+  assert.equal(r2.carriedEntry, 'written'); assert.equal(r2.outcome, 'stored');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(3));
+  // older: B is ahead of the backup that carries the call
+  const { a: a4, b: b4 } = await pair();
+  await pendingCall(a4, A1, 's1', v(2));
+  const f4 = (await backupOf(a4)).file;
+  const fNoCall = await forge(f4, (q) => { q.journal = []; });
+  await doImport(b4, fNoCall);
+  await b4.vault.forContract(A1).set('s1', v(6));
+  const k4 = sk(b4, A1, 's1');
+  const r4 = rowOf(await row(b4, f4, { key: k4, verdict: 'older', changed: false }), k4);
+  assert.equal(r4.carriedEntry, 'not-written');
+});
+
+// ---------------------------------------------------------------- the network is read, never assumed
+test('3.2.1 / 0.10.1: the network cannot be read -> ImportOfflineError, nothing changed; opaque device state is never same', async () => {
+  const { net, a, b } = await pair();
+  const { file } = await backupOf(a);
+  const before = await snapshot(b, UNIVERSE);
+  net.offline = true;
+  await assert.rejects(doImport(b, file), { name: 'ImportOfflineError' });
+  net.offline = false;
+  assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), []);
+  // a device state outside I26 hashes 'opaque': unequal even to itself, so never 'same' (0.4)
+  const c = await makeDevice('C', net);
+  await c.vault.forContract(A1).set('s1', new Map([['k', 1]]));
+  const m = await c.port.meta({ kind: 'state', key: sk(c, A1, 's1'), contractAddress: A1, privateStateId: 's1' });
+  assert.equal(m!.stateHash, 'opaque');
+  await row(c, file, { key: sk(c, A1, 's1'), verdict: 'diverged', changed: false });
+  assert.equal(H(new Map()), 'opaque');
+});
+
+test('3.3.3: signing keys use the same table (fresh, same, older) without journal / era / carried', async () => {
+  const { a, b } = await pair();
+  const key1 = { tag: 'schnorr', value: '11'.repeat(32) }, key2 = { tag: 'schnorr', value: '22'.repeat(32) };
+  await a.vault.setSigningKey(A1, key1);
+  const f1 = (await backupOf(a, { includeSigningKeys: true })).file;
+  assert.equal((await backupOf(a)).file.includes('signingKeys'), false);
+  const p = await openPayload(f1);
+  assert.equal(p.signingKeys.points.length, 1); assert.equal(p.signingKeys.export.format, 'midnight-signing-key-export');
+  const ks = `signing-key:${A1}`;
+  let rep = await doImport(b, f1);
+  assert.equal(rowOf(rep, ks).verdict, 'fresh'); assert.equal(rowOf(rep, ks).changed, true);
+  assert.deepEqual(await b.vault.getSigningKey(A1), key1);
+  rep = await doImport(b, f1);
+  assert.equal(rowOf(rep, ks).verdict, 'same');
+  await b.vault.setSigningKey(A1, key2);
+  rep = await doImport(b, f1);
+  assert.equal(rowOf(rep, ks).verdict, 'older'); assert.equal(rowOf(rep, ks).changed, false);
+  assert.deepEqual(await b.vault.getSigningKey(A1), key2);
+});
+
+test('3.3.3: a removed signing key travels as a tombstone point next to a live one (as vault.archive() writes it); deleting needs allowDelete', async () => {
+  const { a, b } = await pair();
+  const key1 = { tag: 'schnorr', value: '11'.repeat(32) }, key2 = { tag: 'schnorr', value: '22'.repeat(32) };
+  await a.vault.setSigningKey(A1, key1); await a.vault.setSigningKey(A2, key2);
+  const f1 = (await backupOf(a, { includeSigningKeys: true })).file;
+  await doImport(b, f1);
+  assert.deepEqual(await b.vault.getSigningKey(A2), key2);
+  await a.vault.removeSigningKey(A2);
+  const m = await a.vault.signingKeyMeta(A2);
+  assert.equal(m!.tombstone, true);
+  // the file vault.archive() makes: the live key in the export, the removed one as a tombstone point
+  const ks2 = `signing-key:${A2}`;
+  const withTomb = await forge(f1, async (q) => {
+    const pt = q.signingKeys.points.find((x: any) => x.contractAddress === A2);
+    Object.assign(pt, { lineage: m!.lineage, generation: m!.generation, ancestry: m!.ancestry, stateHash: 'absent', tombstone: true });
+    q.signingKeys.export = await signingExport({ [A1]: key1 });
+  });
+  let rep = await inspect(b, withTomb);
+  assert.equal(rowOf(rep, ks2).verdict, 'newer'); assert.equal(rowOf(rep, ks2).needs, 'allowDelete');
+  assert.equal(rowOf(rep, `signing-key:${A1}`).verdict, 'same');
+  rep = await row(b, withTomb, { key: ks2, verdict: 'newer', changed: false });
+  assert.equal(rowOf(rep, ks2).outcome, 'refused');
+  assert.deepEqual(await b.vault.getSigningKey(A2), key2);
+  const seen = rowOf(rep, ks2).seen!;
+  rep = await row(b, withTomb, { key: ks2, verdict: 'newer', changed: true, choices: { [ks2]: { allowDelete: true, seen } } });
+  assert.equal(await b.vault.getSigningKey(A2), null);
+  // only tombstones under an export: unreadable
+  const onlyTomb = await forge(withTomb, (q) => { for (const x of q.signingKeys.points) Object.assign(x, { stateHash: 'absent', tombstone: true }); });
+  assert.equal(rowOf(await inspect(b, onlyTomb)).verdict, 'unreadable');
+  // a tombstone point whose key is in the export: unreadable
+  const keyed = await forge(withTomb, async (q) => { q.signingKeys.export = await signingExport({ [A1]: key1, [A2]: key2 }); });
+  assert.equal(rowOf(await inspect(b, keyed)).verdict, 'unreadable');
+});
+
+await finish('portable P1 verdicts');

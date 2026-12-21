@@ -1,0 +1,30 @@
+# node test/portable.stale.ts — 2026-12-21T07:40:20Z, commit 54e7e35 (wt-portable), node v22.23.5
+     attempt  1: backup gen 20 -> older/refused, device hash unchanged, gen 21
+     attempt  2: backup gen 19 -> older/refused, device hash unchanged, gen 21
+     attempt  3: backup gen 18 -> older/refused, device hash unchanged, gen 21
+     attempt  4: backup gen 17 -> older/refused, device hash unchanged, gen 21
+     attempt  5: backup gen 16 -> older/refused, device hash unchanged, gen 21
+     attempt  6: backup gen 15 -> older/refused, device hash unchanged, gen 21
+     attempt  7: backup gen 14 -> older/refused, device hash unchanged, gen 21
+     attempt  8: backup gen 13 -> older/refused, device hash unchanged, gen 21
+     attempt  9: backup gen 12 -> older/refused, device hash unchanged, gen 21
+     attempt 10: backup gen 11 -> older/refused, device hash unchanged, gen 21
+     attempt 11: backup gen 10 -> older/refused, device hash unchanged, gen 21
+     attempt 12: backup gen  9 -> older/refused, device hash unchanged, gen 21
+     attempt 13: backup gen  8 -> older/refused, device hash unchanged, gen 21
+     attempt 14: backup gen  7 -> older/refused, device hash unchanged, gen 21
+     attempt 15: backup gen  6 -> older/refused, device hash unchanged, gen 21
+     attempt 16: backup gen  5 -> older/refused, device hash unchanged, gen 21
+     attempt 17: backup gen  4 -> older/refused, device hash unchanged, gen 21
+     attempt 18: backup gen  3 -> older/refused, device hash unchanged, gen 21
+     attempt 19: backup gen  2 -> older/refused, device hash unchanged, gen 21
+     attempt 20: backup gen  1 -> older/refused, device hash unchanged, gen 21
+     P3: 20/20 refused with the state hash unchanged (threshold 20/20)
+ok   P3: 20 older backups, each refused, state hash unchanged after every attempt (18937 ms)
+ok   0.10 allowRollback: stale seen, moved verdict and a bad choice are refused with nothing changed; the right seen applies (3184 ms)
+ok   0.10 take: the verdict moved (diverged -> same) or the device moved -> StaleImportChoiceError, nothing changed (2009 ms)
+ok   0.10 allowDelete: a stale seen on a deleting newer backup is refused; the right one deletes (1885 ms)
+ok   V-I10: a write that slips in between the verdict and importRecord -> that key race, nothing written for it (1962 ms)
+
+portable P3 + stale decisions: 5/5 passed
+# exit 0

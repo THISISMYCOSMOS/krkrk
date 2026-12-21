@@ -1,0 +1,57 @@
+# 백업 파일 형식 (`.cgbackup`, v2)
+
+P5의 "형식 문서 한 장" 초안이에요. 자리는 `docs/BACKUP-FORMAT.md`(조정자가 옮김). 규칙의 원본은 `docs/product/CONTRACTS.md` 2·3절이고, 다르면 CONTRACTS가 맞아요. 코드는 `portable/format.ts`(모양)·`portable/inner.ts`(봉인·안쪽 검사)예요.
+
+## 1. 한 줄 요약
+
+공식 `PrivateStateExport`(midnight-js 6.0.0)를 계약마다 하나씩 담고, 키마다 점(계보·세대·해시), 대기 중인 호출의 일지 항목, 망 기준점을 붙여 `call-guard/seal`로 봉인한 JSON 파일이에요. 새 암호는 없어요(0.6).
+
+## 2. 겉 (평문 JSON, 칸 넷뿐)
+
+```json
+{ "format": "call-guard-backup", "v": 2, "salt": "<32바이트 16진수>", "box": "<seal() 봉투 v3 JSON 문자열>" }
+```
+
+- `salt`: 파일마다 `newSalt()`. 키 = `deriveKey(백업 비밀번호, salt)`(PBKDF2-SHA256 600,000회).
+- `box`: `{ v: 3, kdf: 'pbkdf2-sha256', it, iv, data }`, AES-256-GCM. 안쪽 전체가 여기 들어가고 인증돼요.
+- 겉에는 망·계정·계약 주소·상태 해시·vault id가 없어요. 겉 `v`는 인증 밖이라 안쪽 `v`와 같은지 다시 봐요.
+- 백업 비밀번호는 vault 비밀번호와 따로이고, 봉인 전에 Level의 정책(16자 이상, 문자군 3/4, 반복·순차 금지)을 통과해야 해요(1.5.2).
+
+## 3. 안 (`encode(payload)`: bigint는 `{ $b }`, 바이트는 `{ $u }`)
+
+| 칸 | 뜻 |
+|---|---|
+| `v: 2` | 겉 `v`와 같아야 함 |
+| `kind` | `'backup'`(고른 키 또는 전부) 또는 `'archive'`(vault 전부, 다른 망 vault는 이것만) |
+| `backupId`, `createdAt` | uuid, 기기 시각(표시용, 판정에 안 씀 0.8) |
+| `network` | `{ networkId, genesis }`. 판정 기준은 `genesis`(소문자, `0x` 없음) |
+| `anchor` | `{ height, blockHash, chainTime }`. 인덱서 한 요청으로 읽음. 인덱서 id·커서는 없음(0.9) |
+| `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
+| `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
+| `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
+| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era` 포함) |
+
+`KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
+
+## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
+
+1. 겉: `format`, `v = 2`, 32바이트 `salt`, 봉투 `v = 3`, 칸 넷 밖의 칸 없음.
+2. 복호화(틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
+3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
+4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나. 점이 없는 키의 항목은 그 키만 `busy`.
+
+내보내기는 봉인 전에 같은 검사를 스스로 돌려요(이 코드가 쓴 파일은 늘 열림).
+
+## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
+
+`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+
+## 6. 호환
+
+- 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험).
+- `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`).
+- 다른 판(`v ≠ 2`)은 `unreadable`. 판을 올리면 이 문서와 `format.ts`를 같이 고쳐요.
+
+## 7. 시험
+
+`test/portable.plaintext.ts`(P5: 파일에 표식·비밀번호·상태 해시 0건, 겉 칸 넷, 디스크 0), `test/portable.verdicts.ts`(P1), `portable.stale.ts`(P3), `portable.crash.ts`·`portable.kill.ts`(P4), `portable.mutants.ts`(P6). 로그는 `test/logs/portable-*.txt`.

@@ -1,0 +1,24 @@
+# node test/portable.verdicts.ts — 2026-12-21T08:24:44Z, commit 88a4d2d + working tree (R table, shared-ancestor tests), node v22.23.5
+ok   1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field (2371 ms)
+ok   1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point (3632 ms)
+ok   1 unreadable (must-fix 4-4): forged carried entries (9495 ms)
+ok   2 foreign: another genesis (restarted network), another networkId, another account (1889 ms)
+ok   3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point (4469 ms)
+ok   3 busy exception (3.7): the device already holds the carried call (same id) -> carried, resumed (1473 ms)
+ok   3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed (3422 ms)
+ok   5 fresh (empty device, sourceMayContinue) then 4 same (imported again) (1437 ms)
+ok   6 newer: same lineage (source wrote on), and through the backup's ancestry (forked from the device) (3327 ms)
+ok   6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with seen (2355 ms)
+ok   7 older: refused; allowRollback + reason + seen rolls back; afterwards the root's backups still relate (must-fix 4-2) (3212 ms)
+ok   8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown (2614 ms)
+ok   3.5 R table (pure relation()): every row, top to bottom; 'opaque' equals nothing, itself included (0 ms)
+ok   8 diverged: separate roots, and a pre-vault Level state is adopted, never fresh (must-fix 4-1) (2650 ms)
+ok   9 unknown: a cloned vault (same vaultId in two places) and a history beyond 16 forks (18880 ms)
+ok   10 carried: base fresh (landed -> stored), base newer, base same (not landed -> pending, entry kept) (5340 ms)
+ok   10 / 3.3.2: a carried call under older or diverged is not journaled; take backup journals it (3.7) (4025 ms)
+ok   3.2.1 / 0.10.1: the network cannot be read -> ImportOfflineError, nothing changed; opaque device state is never same (1656 ms)
+ok   3.3.3: signing keys use the same table (fresh, same, older) without journal / era / carried (3492 ms)
+ok   3.3.3: a removed signing key travels as a tombstone point next to a live one (as vault.archive() writes it); deleting needs allowDelete (4845 ms)
+
+portable P1 verdicts: 20/20 passed
+# exit 0

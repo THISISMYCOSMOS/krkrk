@@ -1,0 +1,102 @@
+// The ONE place portable touches the vault (CONTRACTS 1.3). portable codes against VaultPort; fromVault() maps it onto
+// the vault surface of CONTRACTS 1.3 (createVault's Vault). When the real vault/** lands, only this file changes.
+//
+// What portable needs from a vault, and where it is in CONTRACTS 1.3:
+//   list()                 Vault.list()                          keys the vault indexes (export of "every key")
+//   meta(slot)             Vault.meta(addr, id)                  1.2.2 + 1.2.5 run first (V-I11), so the point is settled
+//   read(slot)             Vault.forContract(addr).get(id)       the state itself (export, verify())
+//   importRecord(...)      Vault.importRecord(...)               compare-then-write under the key lock (1.3.2, V-I10)
+//   network()              Vault.network()                       recorded / current network, foreign-network (1.6)
+//   signingKeySlots(), signing-key slots of meta/read/importRecord: NOT in 1.3 (Vault13's optional members below).
+//
+// Checked against the real vault (branch wt-vault df353a1, vault/vault.ts): the type Vault is assignable to Vault13 and
+// test/portable.realvault.ts passes over it for state keys. The real importRecord(ref: KeyRef, ...) takes the pair, as
+// this file passes it (plus the key, ignored). Signing keys: the real vault has getSigningKey but no signingKeyMeta /
+// listSigningKeys / importSigningKeyRecord, so includeSigningKeys refuses there (named in the error) until they land.
+import type { NetworkIdentity } from './format.ts';
+import { PortRaceError } from './errors.ts';
+
+/** A point in a key's history (CONTRACTS 1.2). lineage = `${vaultId}.${uuid}`. */
+export interface Point { lineage: string; generation: number }
+/** The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). */
+export interface PortMeta { root: string; lineage: string; generation: number; ancestry: Point[]; stateHash: string; tombstone?: true }
+/** A private state of one contract, or (includeSigningKeys) the signing key of one contract (1.4). */
+export type Slot =
+  | { kind: 'state'; key: string; contractAddress: string; privateStateId: string }
+  | { kind: 'signing'; key: string; contractAddress: string };
+/** The device value a write is conditional on (1.3.2): null = neither meta nor state. */
+export interface Expect { generation: number; stateHash: string }
+export interface PortNetwork { recorded?: NetworkIdentity; current?: NetworkIdentity; state: 'same' | 'foreign-network' | 'unchecked' }
+
+export interface VaultPort {
+  readonly vaultId: string;
+  readonly scope: string;
+  list(): Promise<{ entries: Array<{ key: string; contractAddress: string; privateStateId: string }>; unreadable: string[] }>;
+  /** After 1.2.2 / 1.2.5 under the key lock: null only when neither meta nor state exists. */
+  meta(slot: Slot): Promise<PortMeta | null>;
+  read(slot: Slot): Promise<unknown>;
+  /** Throws PortRaceError (nothing written) when (generation, H(S)) is not `expect` under the key lock. */
+  importRecord(slot: Slot, state: unknown, point: PortMeta, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
+  network(): Promise<PortNetwork>;
+  /** Contract addresses whose signing key the vault keeps (signingKeys: 'include'). Throws when the vault cannot say. */
+  signingKeySlots(): Promise<string[]>;
+}
+
+/** The vault surface of CONTRACTS 1.3 that fromVault() uses (structural, so the real Vault fits without an import). */
+export interface Vault13 {
+  readonly vaultId: string;
+  readonly scope: string;
+  forContract(addr: string): { get(id: string): Promise<unknown> };
+  meta(addr: string, id: string): Promise<(PortMeta & { key: string }) | null>;
+  list(): Promise<{ entries: Array<{ key: string; contractAddress: string; privateStateId: string }>; unreadable: string[] }>;
+  importRecord(key: unknown, state: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
+  network(): Promise<PortNetwork>;
+  getSigningKey?(addr: string): Promise<unknown>;
+  // Not in CONTRACTS 1.3 (signing keys, 1.4.2 'include'): what portable needs to carry them with points.
+  signingKeyMeta?(addr: string): Promise<PortMeta | null>;
+  listSigningKeys?(): Promise<string[]>;
+  importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
+}
+
+const pick = (m: PortMeta | null): PortMeta | null => m === null ? null : ({
+  root: m.root, lineage: m.lineage, generation: m.generation,
+  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map((p) => ({ lineage: p.lineage, generation: p.generation })),
+  stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}),
+});
+/** KeyMeta (1.2) from a carried point: v 2, the point as is, updatedAt (display only, 0.8). */
+const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), updatedAt: new Date().toISOString() });
+/** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
+const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
+const noSigning = (what: string) => new Error(`call-guard portable: this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord, not in CONTRACTS 1.3)`);
+
+export function fromVault(v: Vault13): VaultPort {
+  return {
+    get vaultId() { return v.vaultId; },
+    get scope() { return v.scope; },
+    list: () => v.list(),
+    async meta(slot) {
+      if (slot.kind === 'state') return pick(await v.meta(slot.contractAddress, slot.privateStateId));
+      if (!v.signingKeyMeta) throw noSigning('signing-key points');
+      return pick(await v.signingKeyMeta(slot.contractAddress));
+    },
+    async read(slot) {
+      if (slot.kind === 'state') return v.forContract(slot.contractAddress).get(slot.privateStateId);
+      if (!v.getSigningKey) throw noSigning('getSigningKey');
+      return v.getSigningKey(slot.contractAddress);
+    },
+    async importRecord(slot, state, point, expect, mode) {
+      try {
+        // CONTRACTS 1.3 writes importRecord(key, ...). A journal key is a hash: alone it cannot name a pair the vault has
+        // never seen (verdict fresh), so the pair goes with it. Change this line if the real vault takes another shape.
+        if (slot.kind === 'state') return await v.importRecord({ key: slot.key, contractAddress: slot.contractAddress, privateStateId: slot.privateStateId }, state, keyMeta(point), expect, mode);
+        if (!v.importSigningKeyRecord) throw noSigning('importSigningKeyRecord');
+        return await v.importSigningKeyRecord(slot.contractAddress, state, keyMeta(point), expect, mode);
+      } catch (err) { throw race(err); }
+    },
+    network: () => v.network(),
+    async signingKeySlots() {
+      if (!v.listSigningKeys) throw noSigning('listSigningKeys');
+      return v.listSigningKeys();
+    },
+  };
+}
