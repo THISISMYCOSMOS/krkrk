@@ -15,6 +15,14 @@ const at = (ancestry: PortMeta['ancestry'], lineage: string): number | undefined
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
   if (d === null) return 'fresh';
   if (sameHash(d.stateHash, b.stateHash)) return 'same';
+  return position(d, b);
+}
+
+/**
+ * The rows of R below the hash row: where B stands in D's history by root, lineage and generation alone. Equal hashes
+ * say nothing about history (a state can come back, A -> B -> A); a carried call needs this too (3.3 row 10).
+ */
+export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | 'fresh'> {
   if (d.root !== b.root) return 'diverged';
   if (d.lineage === b.lineage) return b.generation > d.generation ? 'newer' : b.generation < d.generation ? 'older' : 'unknown';
   const inB = at(b.ancestry, d.lineage);

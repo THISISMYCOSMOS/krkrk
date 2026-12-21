@@ -14,7 +14,7 @@ vault가 더하는 것은 다섯이에요.
 앱 상태는 `forContract(앱 주소)`에 공식 형식 그대로 있어요. vault를 빼도 같은 `midnightDbName`·`accountId`·비밀번호의 맨 Level이 다 읽어요(V-I7). vault 메타는 고정 주소 `META`(32바이트 0)에 있고 Level이 같이 암호화해요.
 
 ```ts
-import { createVault, deviceSecret } from './vault/index.ts';
+import { createVault, deviceSecret } from '@proof-kit/call-guard/vault'; // Node: locks: memoryLocks(), levelFactory: () => new Level(dir)도 넘겨요(9.1.3)
 const vault = await createVault({
   name: 'my-dapp', accountId: coinPublicKey,          // accountId = vault scope = guard scope (1.3.5)
   password: () => passphrase,                          // 또는 deviceSecret('my-dapp') (1.5.1, 기기 안 공격에 보호 0)
