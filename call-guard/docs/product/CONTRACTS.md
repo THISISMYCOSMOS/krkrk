@@ -172,8 +172,9 @@ interface BackupPayload {
 | 7 | `older` | R = older | 거부. `choices[key] = { allowRollback: true, reason, seen }`일 때만 `'rollback'` + "체인이 앞서 있을 수 있음" 경고 |
 | 8 | `diverged` | R = diverged | 거부. `choices[key] = { take: 'device' \| 'backup', seen }`, `'backup'`이면 `'copy'`. `verify(state, 공개 원장)`이 있으면 두 답을 보임 |
 | 9 | `unknown` | R = unknown | **판정 안 함.** 두 쪽 `Point`·`anchor`·`createdAt`과 `verify` 답을 보임. 쓰기는 8의 `choices`로만 |
-| 10 | `carried` | 일지 실림 + R ∈ {same, fresh, newer} | 3.7. `base`에 R, `outcome`에 guard 결과 |
+| 10 | `carried` | 일지 실림 + R ∈ {same, fresh, newer} (단 아래 3.3.0) | 3.7. `base`에 R, `outcome`에 guard 결과 |
 
+3.3.0 10의 예외: 일지가 실렸고 R = same이어도 백업 점이 기기의 계보·세대보다 뒤면(상태가 A→B→A로 돌아온 경우, 3.5 표에서 해시 줄을 뺀 위치가 `older`) `carried`가 아니라 `older`(7줄)예요. `allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 써요(`carriedEntry: 'not-written'`). 같은 해시라도 그 호출은 이미 정해졌을 수 있어서, 다시 열면 `allowRollback` 없이 기기가 B로 되돌아가기 때문이에요. 구현은 `portable/import.ts` `judgeOne`, 설명은 `docs/BACKUP-FORMAT.md` 5절.
 3.3.1 `seen = { generation, stateHash }`(판정을 볼 때의 기기 값). 쓰기 직전 0.10이 아니면 `StaleImportChoiceError`, 바뀐 것 0.
 3.3.2 일지가 실렸는데 R이 older·diverged·unknown이면 그 판정이 남고 일지는 안 써요(`carriedEntry: 'not-written'`). `take: 'backup'`이면 그때 3.7로.
 3.3.3 서명 키는 같은 표에서 3의 일지·시대 조건과 10이 없어요.

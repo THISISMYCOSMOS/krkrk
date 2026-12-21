@@ -178,6 +178,7 @@ async function connect(account) {
     indexerUri: INDEXER_GRAPHQL_URL,
     scope: providers.walletProvider.getCoinPublicKey(),
   });
+  // if the app has open flow intents, await flow.resume(key) BEFORE reconcile()/watch() below (see flow/README.md)
   await guard.reconcile();
   return { providers, guard };
 }
