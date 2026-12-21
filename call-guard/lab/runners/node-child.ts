@@ -18,9 +18,9 @@ function rpc(op: string, args: unknown[]): Promise<any> {
   return new Promise((ok, bad) => { waiting.set(id, { ok, bad }); send({ t: 'rpc', id, op, args }); });
 }
 const backend: Backend = {
-  prove: (tx) => rpc('prove', [tx]), balance: (tx) => rpc('balance', [tx]), submit: (tx) => rpc('submit', [tx]),
+  prove: (tx) => rpc('prove', [tx]), balance: (tx, account) => rpc('balance', [tx, account]), submit: (tx) => rpc('submit', [tx]),
   observe: (ids) => rpc('observe', [ids]), genesis: () => rpc('genesis', []), queryTx: (id) => rpc('queryTx', [id]),
-  now: () => rpc('now', []), era: () => rpc('era', []),
+  now: () => rpc('now', []), era: () => rpc('era', []), graphql: (body) => rpc('graphql', [body]),
 };
 
 let dev: SubjectDevice | undefined; let probe: Probe | undefined; let endOutage = () => {};
@@ -35,13 +35,13 @@ async function open(m: any) {
   spec = m;
   const storage = nodeStorage(m.storage);
   const px = makeProxy({
-    backend, kv: storage.kv('private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs,
+    backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader,
     onCut: async (point: Point) => { await rpc('reached', [point]); process.kill(process.pid, 'SIGKILL'); return new Promise<never>(() => {}); },
   });
   probe = px.probe; endOutage = () => px.endOutage();
   const ctx = makeContext({ providers: px.providers, storage, scope: m.scope, marker: m.marker, genesis: m.genesis, sdk: fakeSdk({ marker: m.marker, era: m.era }), contract: m.contract, timing: m.timing, instrumentStore: px.instrumentStore });
   dev = await (await loadSubject(m.subject, m.subjectModule)).open(ctx);
-  return { exportBackup: !!dev.exportBackup, importBackup: !!dev.importBackup };
+  return { exportBackup: !!dev.exportBackup, importBackup: !!dev.importBackup, resolve: !!dev.resolve, labSetState: !!dev.labSetState };
 }
 
 async function cmd(op: string, args: any[]): Promise<unknown> {
@@ -53,6 +53,8 @@ async function cmd(op: string, args: any[]): Promise<unknown> {
     case 'stateHash': return dev!.stateHash(address, privateStateId);
     case 'export': return dev!.exportBackup!();
     case 'import': return dev!.importBackup!(args[0]);
+    case 'resolve': return dev!.resolve!(args[0]);
+    case 'labSetState': await dev!.labSetState!(args[0]); return null;
     case 'probe': return structuredClone(probe);
     case 'endOutage': endOutage(); return null;
     case 'close': await dev?.close(); setImmediate(() => process.exit(0)); return null;

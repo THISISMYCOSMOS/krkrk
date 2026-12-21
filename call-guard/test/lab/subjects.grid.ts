@@ -13,7 +13,7 @@ import type { CellRecord } from '../../lab/engine/scenes.ts';
 import { buildReport } from '../../lab/report/report.ts';
 import { renderHtml } from '../../lab/report/html.ts';
 import { validate } from '../../lab/report/validate.ts';
-import { subjects, SUBJECT_ORDER } from '../../lab/subjects/index.ts';
+import { subjects, SIX as SUBJECT_ORDER } from '../../lab/subjects/index.ts'; // the six of the LAB1/LAB2 grid (LAB3's grid: test/lab/grid3.ts)
 import { LAB_JOURNAL_PASSWORD } from '../../lab/engine/reference/node.ts';
 import { LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from '../../lab/subjects/level-kv.ts';
 
@@ -26,7 +26,8 @@ const cells: CellRecord[] = []; let durationMs = 0; const runners: string[] = []
 for (const p of PARTS) {
   const f = path.join(DIR, p.dir, 'runs.jsonl');
   if (!existsSync(f)) continue;
-  for (const line of readFileSync(f, 'utf8').split('\n')) if (line.trim()) cells.push(JSON.parse(line));
+  // report /1 runs (before LAB3): interventions were not measured (null), no person step
+  for (const line of readFileSync(f, 'utf8').split('\n')) if (line.trim()) { const c = JSON.parse(line); c.interventions ??= null; c.human ??= { words: [], actions: [], after: null }; cells.push(c); }
   const log = existsSync(path.join(LOGS, p.log)) ? readFileSync(path.join(LOGS, p.log), 'utf8') : '';
   const m = /exit \d+; ([\d.]+) s\n/.exec(log); if (m) durationMs += Number(m[1]) * 1000;
   if (!runners.includes(p.runner)) runners.push(p.runner); used.push(`${p.dir}/runs.jsonl`);

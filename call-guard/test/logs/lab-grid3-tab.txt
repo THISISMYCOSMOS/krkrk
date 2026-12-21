@@ -1,0 +1,249 @@
+# PLAYWRIGHT_PATH=/opt/node-tools/node_modules/playwright/index.js node lab/cli.ts lab --runner tab --subject-module lab/subjects/index.ts --subject-page lab/subjects/browser.ts --subjects plain-sdk,memory-sdk,journal-c,journal-c@level,journal-c+lock,journal-c@own-reader,official-best,call-guard,vault-guard-portable --scenes 'account-switch,network-detour,two-processes,fail-fallible,ttl-boundary-lag,store-changed-outside,journal-unreadable,fail-entirely-then-lands,fail-fallible#cut' --runs 1 --out test/logs/lab-grid3/tab (2026-12-21T13:08:30Z, node v22.23.5, base 6b1648f + LAB3 working tree)
+    plain-sdk/cut-after-submit@tab#fail-fallible         ok  (early [] late []; 1 call(s) recorded failed on chain)
+    plain-sdk/cut-after-submit@tab#fail-entirely-relands lost  (early [] late [])
+    plain-sdk/account-switch@tab#first                   lost  (account B: chain 1 device 1 next ok; account A: chain 2 device 1)
+    plain-sdk/account-switch@tab#later                   lost  (account B: chain 1 device 1 next ok; account A: chain 3 device 2)
+    plain-sdk/network-detour@tab                         lost
+    plain-sdk/two-processes@tab                          lost
+    plain-sdk/two-processes@tab#kill-holder              lost
+    plain-sdk/fail-fallible@tab                          ok
+    plain-sdk/ttl-boundary-lag@tab                       lost
+    plain-sdk/ttl-boundary-lag@tab#replica               lost
+    plain-sdk/store-changed-outside@tab#other            lost
+    plain-sdk/store-changed-outside@tab#next             ok
+    plain-sdk/journal-unreadable@tab                     lost  (0 journal record(s) cut in half)
+    memory-sdk/cut-after-submit@tab#fail-fallible        lost  (early [] late []; 1 call(s) recorded failed on chain)
+    memory-sdk/cut-after-submit@tab#fail-entirely-relands lost  (early [] late [])
+    memory-sdk/account-switch@tab#first                  lost  (account B: chain 1 device 1 next ok; account A: chain 2 device 1)
+    memory-sdk/account-switch@tab#later                  lost  (account B: chain 1 device 1 next ok; account A: chain 3 device 1)
+    memory-sdk/network-detour@tab                        lost
+    memory-sdk/two-processes@tab                         lost
+    memory-sdk/two-processes@tab#kill-holder             lost
+    memory-sdk/fail-fallible@tab                         lost
+    memory-sdk/ttl-boundary-lag@tab                      lost
+    memory-sdk/ttl-boundary-lag@tab#replica              lost
+    memory-sdk/store-changed-outside@tab#other           lost
+    memory-sdk/store-changed-outside@tab#next            lost
+    memory-sdk/journal-unreadable@tab                    lost  (0 journal record(s) cut in half)
+    journal-c/cut-after-submit@tab#fail-fallible         ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c/cut-after-submit@tab#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c/account-switch@tab#first                   wrong-verdict  (account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not)
+    journal-c/account-switch@tab#later                   stuck  (next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 de)
+    journal-c/network-detour@tab                         lost
+    journal-c/two-processes@tab                          lost
+    journal-c/two-processes@tab#kill-holder              ok
+    journal-c/fail-fallible@tab                          ok
+    journal-c/ttl-boundary-lag@tab                       ok
+    journal-c/ttl-boundary-lag@tab#replica               ok
+    journal-c/store-changed-outside@tab#other            lost  (next call failed: journal-c: an earlier call is conflict; device state matches no landed count)
+    journal-c/store-changed-outside@tab#next             ok
+    journal-c/journal-unreadable@tab                     lost  (1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 43)
+    journal-c@level/cut-after-submit@tab#fail-fallible   ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c@level/cut-after-submit@tab#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c@level/account-switch@tab#first             wrong-verdict  (account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not)
+    journal-c@level/account-switch@tab#later             stuck  (next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 de)
+    journal-c@level/network-detour@tab                   lost
+    journal-c@level/two-processes@tab                    lost
+    journal-c@level/two-processes@tab#kill-holder        ok
+    journal-c@level/fail-fallible@tab                    ok
+    journal-c@level/ttl-boundary-lag@tab                 ok
+    journal-c@level/ttl-boundary-lag@tab#replica         ok
+    journal-c@level/store-changed-outside@tab#other      lost  (next call failed: journal-c: an earlier call is conflict; device state matches no landed count)
+    journal-c@level/store-changed-outside@tab#next       ok
+    journal-c@level/journal-unreadable@tab               lost  (1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 43)
+    journal-c+lock/cut-after-submit@tab#fail-fallible    ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c+lock/cut-after-submit@tab#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c+lock/account-switch@tab#first              wrong-verdict  (account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not)
+    journal-c+lock/account-switch@tab#later              stuck  (next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 de)
+    journal-c+lock/network-detour@tab                    lost
+    journal-c+lock/two-processes@tab                     ok
+    journal-c+lock/two-processes@tab#kill-holder         ok
+    journal-c+lock/fail-fallible@tab                     ok
+    journal-c+lock/ttl-boundary-lag@tab                  ok
+    journal-c+lock/ttl-boundary-lag@tab#replica          ok
+    journal-c+lock/store-changed-outside@tab#other       lost  (next call failed: journal-c: an earlier call is conflict; device state matches no landed count)
+    journal-c+lock/store-changed-outside@tab#next        ok
+    journal-c+lock/journal-unreadable@tab                lost  (1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 43)
+    journal-c@own-reader/cut-after-submit@tab#fail-fallible ok  (early [] late [pending,dropped]; 1 call(s) recorded failed on chain)
+    journal-c@own-reader/cut-after-submit@tab#fail-entirely-relands lost  (early [dropped] late [])
+    journal-c@own-reader/account-switch@tab#first        wrong-verdict  (account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not)
+    journal-c@own-reader/account-switch@tab#later        stuck  (next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 de)
+    journal-c@own-reader/network-detour@tab              lost
+    journal-c@own-reader/two-processes@tab               lost
+    journal-c@own-reader/two-processes@tab#kill-holder   ok
+    journal-c@own-reader/fail-fallible@tab               ok
+    journal-c@own-reader/ttl-boundary-lag@tab            lost
+    journal-c@own-reader/ttl-boundary-lag@tab#replica    ok
+    journal-c@own-reader/store-changed-outside@tab#other lost  (next call failed: journal-c: an earlier call is conflict; device state matches no landed count)
+    journal-c@own-reader/store-changed-outside@tab#next  ok
+    journal-c@own-reader/journal-unreadable@tab          lost  (1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 43)
+    official-best/cut-after-submit@tab#fail-fallible     ok  (early [] late []; 1 call(s) recorded failed on chain)
+    official-best/cut-after-submit@tab#fail-entirely-relands lost  (early [] late [])
+    official-best/account-switch@tab#first               lost  (account B: chain 1 device 1 next ok; account A: chain 2 device 1)
+    official-best/account-switch@tab#later               lost  (account B: chain 1 device 1 next ok; account A: chain 3 device 2)
+    official-best/network-detour@tab                     lost
+    official-best/two-processes@tab                      lost
+    official-best/two-processes@tab#kill-holder          lost
+    official-best/fail-fallible@tab                      ok
+    official-best/ttl-boundary-lag@tab                   lost
+    official-best/ttl-boundary-lag@tab#replica           lost
+    official-best/store-changed-outside@tab#other        lost
+    official-best/store-changed-outside@tab#next         ok
+    official-best/journal-unreadable@tab                 lost  (0 journal record(s) cut in half)
+    call-guard/cut-after-submit@tab#fail-fallible        stuck  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/cut-after-submit@tab#fail-entirely-relands ok
+    call-guard/account-switch@tab#first                  ok  (account B: chain 1 device 1 next ok; account A: chain 2 device 2)
+    call-guard/account-switch@tab#later                  ok  (account B: chain 1 device 1 next ok; account A: chain 3 device 3)
+    call-guard/network-detour@tab                        ok
+    call-guard/two-processes@tab                         ok
+    call-guard/two-processes@tab#kill-holder             ok
+    call-guard/fail-fallible@tab                         stuck  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    call-guard/ttl-boundary-lag@tab                      ok
+    call-guard/ttl-boundary-lag@tab#replica              ok
+    call-guard/store-changed-outside@tab#other           lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; )
+    call-guard/store-changed-outside@tab#next            ok
+    call-guard/journal-unreadable@tab                    lost  (1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry b4e0f43f5247… cannot be read (wrong )
+    vault-guard-portable/cut-after-submit@tab#fail-fallible stuck  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/cut-after-submit@tab#fail-entirely-relands ok
+    vault-guard-portable/account-switch@tab#first        ok  (account B: chain 1 device 1 next ok; account A: chain 2 device 2)
+    vault-guard-portable/account-switch@tab#later        ok  (account B: chain 1 device 1 next ok; account A: chain 3 device 3)
+    vault-guard-portable/network-detour@tab              ok
+    vault-guard-portable/two-processes@tab               ok
+    vault-guard-portable/two-processes@tab#kill-holder   ok
+    vault-guard-portable/fail-fallible@tab               stuck  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; )
+    vault-guard-portable/ttl-boundary-lag@tab            ok
+    vault-guard-portable/ttl-boundary-lag@tab#replica    ok
+    vault-guard-portable/store-changed-outside@tab#other lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; )
+    vault-guard-portable/store-changed-outside@tab#next  ok
+    vault-guard-portable/journal-unreadable@tab          lost  (1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry 9b94b6f18352… cannot be read (wrong )
+
+    plain-sdk/cut-after-submit@tab#fail-fallible         ok
+    plain-sdk/cut-after-submit@tab#fail-entirely-relands lost
+    plain-sdk/account-switch@tab#first                   lost
+    plain-sdk/account-switch@tab#later                   lost
+    plain-sdk/network-detour@tab                         lost
+    plain-sdk/two-processes@tab                          lost
+    plain-sdk/two-processes@tab#kill-holder              lost
+    plain-sdk/fail-fallible@tab                          ok
+    plain-sdk/ttl-boundary-lag@tab                       lost
+    plain-sdk/ttl-boundary-lag@tab#replica               lost
+    plain-sdk/store-changed-outside@tab#other            lost
+    plain-sdk/store-changed-outside@tab#next             ok
+    plain-sdk/journal-unreadable@tab                     lost
+    memory-sdk/cut-after-submit@tab#fail-fallible        lost
+    memory-sdk/cut-after-submit@tab#fail-entirely-relands lost
+    memory-sdk/account-switch@tab#first                  lost
+    memory-sdk/account-switch@tab#later                  lost
+    memory-sdk/network-detour@tab                        lost
+    memory-sdk/two-processes@tab                         lost
+    memory-sdk/two-processes@tab#kill-holder             lost
+    memory-sdk/fail-fallible@tab                         lost
+    memory-sdk/ttl-boundary-lag@tab                      lost
+    memory-sdk/ttl-boundary-lag@tab#replica              lost
+    memory-sdk/store-changed-outside@tab#other           lost
+    memory-sdk/store-changed-outside@tab#next            lost
+    memory-sdk/journal-unreadable@tab                    lost
+    journal-c/cut-after-submit@tab#fail-fallible         ok
+    journal-c/cut-after-submit@tab#fail-entirely-relands lost
+    journal-c/account-switch@tab#first                   wrong-verdict
+    journal-c/account-switch@tab#later                   stuck  [interventions 1]
+    journal-c/network-detour@tab                         lost
+    journal-c/two-processes@tab                          lost
+    journal-c/two-processes@tab#kill-holder              ok
+    journal-c/fail-fallible@tab                          ok
+    journal-c/ttl-boundary-lag@tab                       ok
+    journal-c/ttl-boundary-lag@tab#replica               ok
+    journal-c/store-changed-outside@tab#other            lost  [interventions 1]
+    journal-c/store-changed-outside@tab#next             ok
+    journal-c/journal-unreadable@tab                     lost  [interventions 1]
+    journal-c@level/cut-after-submit@tab#fail-fallible   ok
+    journal-c@level/cut-after-submit@tab#fail-entirely-relands lost
+    journal-c@level/account-switch@tab#first             wrong-verdict
+    journal-c@level/account-switch@tab#later             stuck  [interventions 1]
+    journal-c@level/network-detour@tab                   lost
+    journal-c@level/two-processes@tab                    lost
+    journal-c@level/two-processes@tab#kill-holder        ok
+    journal-c@level/fail-fallible@tab                    ok
+    journal-c@level/ttl-boundary-lag@tab                 ok
+    journal-c@level/ttl-boundary-lag@tab#replica         ok
+    journal-c@level/store-changed-outside@tab#other      lost  [interventions 1]
+    journal-c@level/store-changed-outside@tab#next       ok
+    journal-c@level/journal-unreadable@tab               lost  [interventions 1]
+    journal-c+lock/cut-after-submit@tab#fail-fallible    ok
+    journal-c+lock/cut-after-submit@tab#fail-entirely-relands lost
+    journal-c+lock/account-switch@tab#first              wrong-verdict
+    journal-c+lock/account-switch@tab#later              stuck  [interventions 1]
+    journal-c+lock/network-detour@tab                    lost
+    journal-c+lock/two-processes@tab                     ok
+    journal-c+lock/two-processes@tab#kill-holder         ok
+    journal-c+lock/fail-fallible@tab                     ok
+    journal-c+lock/ttl-boundary-lag@tab                  ok
+    journal-c+lock/ttl-boundary-lag@tab#replica          ok
+    journal-c+lock/store-changed-outside@tab#other       lost  [interventions 1]
+    journal-c+lock/store-changed-outside@tab#next        ok
+    journal-c+lock/journal-unreadable@tab                lost  [interventions 1]
+    journal-c@own-reader/cut-after-submit@tab#fail-fallible ok
+    journal-c@own-reader/cut-after-submit@tab#fail-entirely-relands lost
+    journal-c@own-reader/account-switch@tab#first        wrong-verdict
+    journal-c@own-reader/account-switch@tab#later        stuck  [interventions 1]
+    journal-c@own-reader/network-detour@tab              lost
+    journal-c@own-reader/two-processes@tab               lost
+    journal-c@own-reader/two-processes@tab#kill-holder   ok
+    journal-c@own-reader/fail-fallible@tab               ok
+    journal-c@own-reader/ttl-boundary-lag@tab            lost
+    journal-c@own-reader/ttl-boundary-lag@tab#replica    ok
+    journal-c@own-reader/store-changed-outside@tab#other lost  [interventions 1]
+    journal-c@own-reader/store-changed-outside@tab#next  ok
+    journal-c@own-reader/journal-unreadable@tab          lost  [interventions 1]
+    official-best/cut-after-submit@tab#fail-fallible     ok
+    official-best/cut-after-submit@tab#fail-entirely-relands lost
+    official-best/account-switch@tab#first               lost
+    official-best/account-switch@tab#later               lost
+    official-best/network-detour@tab                     lost
+    official-best/two-processes@tab                      lost
+    official-best/two-processes@tab#kill-holder          lost
+    official-best/fail-fallible@tab                      ok
+    official-best/ttl-boundary-lag@tab                   lost
+    official-best/ttl-boundary-lag@tab#replica           lost
+    official-best/store-changed-outside@tab#other        lost
+    official-best/store-changed-outside@tab#next         ok
+    official-best/journal-unreadable@tab                 lost
+    call-guard/cut-after-submit@tab#fail-fallible        stuck  [interventions 1]
+    call-guard/cut-after-submit@tab#fail-entirely-relands ok
+    call-guard/account-switch@tab#first                  ok  [interventions 1]
+    call-guard/account-switch@tab#later                  ok  [interventions 1]
+    call-guard/network-detour@tab                        ok  [interventions 1]
+    call-guard/two-processes@tab                         ok
+    call-guard/two-processes@tab#kill-holder             ok
+    call-guard/fail-fallible@tab                         stuck  [interventions 1]
+    call-guard/ttl-boundary-lag@tab                      ok
+    call-guard/ttl-boundary-lag@tab#replica              ok
+    call-guard/store-changed-outside@tab#other           lost  [interventions 1]
+    call-guard/store-changed-outside@tab#next            ok
+    call-guard/journal-unreadable@tab                    lost  [interventions 1]
+    vault-guard-portable/cut-after-submit@tab#fail-fallible stuck  [interventions 1]
+    vault-guard-portable/cut-after-submit@tab#fail-entirely-relands ok
+    vault-guard-portable/account-switch@tab#first        ok  [interventions 1]
+    vault-guard-portable/account-switch@tab#later        ok  [interventions 1]
+    vault-guard-portable/network-detour@tab              ok  [interventions 1]
+    vault-guard-portable/two-processes@tab               ok
+    vault-guard-portable/two-processes@tab#kill-holder   ok
+    vault-guard-portable/fail-fallible@tab               stuck  [interventions 1]
+    vault-guard-portable/ttl-boundary-lag@tab            ok
+    vault-guard-portable/ttl-boundary-lag@tab#replica    ok
+    vault-guard-portable/store-changed-outside@tab#other lost  [interventions 1]
+    vault-guard-portable/store-changed-outside@tab#next  ok
+    vault-guard-portable/journal-unreadable@tab          lost  [interventions 1]
+
+plain-sdk: ok 3, lost 10; interventions 0 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands account-switch@tab#first account-switch@tab#later network-detour@tab two-processes@tab two-processes@tab#kill-holder ttl-boundary-lag@tab ttl-boundary-lag@tab#replica store-changed-outside@tab#other journal-unreadable@tab
+memory-sdk: lost 13; interventions 0 (person actions 0); loses in: cut-after-submit@tab#fail-fallible cut-after-submit@tab#fail-entirely-relands account-switch@tab#first account-switch@tab#later network-detour@tab two-processes@tab two-processes@tab#kill-holder fail-fallible@tab ttl-boundary-lag@tab ttl-boundary-lag@tab#replica store-changed-outside@tab#other store-changed-outside@tab#next journal-unreadable@tab
+journal-c: ok 6, lost 5, stuck 1, wrong-verdict 1; interventions 3 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands network-detour@tab two-processes@tab store-changed-outside@tab#other journal-unreadable@tab; stuck in: account-switch@tab#later
+journal-c@level: ok 6, lost 5, stuck 1, wrong-verdict 1; interventions 3 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands network-detour@tab two-processes@tab store-changed-outside@tab#other journal-unreadable@tab; stuck in: account-switch@tab#later
+journal-c+lock: ok 7, lost 4, stuck 1, wrong-verdict 1; interventions 3 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands network-detour@tab store-changed-outside@tab#other journal-unreadable@tab; stuck in: account-switch@tab#later
+journal-c@own-reader: ok 5, lost 6, stuck 1, wrong-verdict 1; interventions 3 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands network-detour@tab two-processes@tab ttl-boundary-lag@tab store-changed-outside@tab#other journal-unreadable@tab; stuck in: account-switch@tab#later
+official-best: ok 3, lost 10; interventions 0 (person actions 0); loses in: cut-after-submit@tab#fail-entirely-relands account-switch@tab#first account-switch@tab#later network-detour@tab two-processes@tab two-processes@tab#kill-holder ttl-boundary-lag@tab ttl-boundary-lag@tab#replica store-changed-outside@tab#other journal-unreadable@tab
+call-guard: ok 9, lost 2, stuck 2; interventions 7 (person actions 4); loses in: store-changed-outside@tab#other journal-unreadable@tab; stuck in: cut-after-submit@tab#fail-fallible fail-fallible@tab
+vault-guard-portable: ok 9, lost 2, stuck 2; interventions 7 (person actions 4); loses in: store-changed-outside@tab#other journal-unreadable@tab; stuck in: cut-after-submit@tab#fail-fallible fail-fallible@tab
+cells 117: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); interventions 26; exit 0; 178.5 s
+report: test/logs/lab-grid3/tab/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+# exit code 0

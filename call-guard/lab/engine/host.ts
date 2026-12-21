@@ -2,16 +2,21 @@
 // device in this process (runners/fake.ts), in a child process that is SIGKILLed at the point (runners/node-kill.ts)
 // or in a Chromium tab that is closed at the point (runners/chromium.ts). The chain always lives here, in the lab.
 import type { FakeChain } from './fake-chain.ts';
-import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike } from './contract.ts';
+import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike, PersonHint } from './contract.ts';
 import type { Probe } from './proxy.ts';
 
 export interface DeviceSpec {
   /** Storage id (same id = same device). */
   storage: string;
   cut?: { point: Point; method: Method };
-  /** Another account (scene 16#scope). */
+  /** Another account (scene 16#scope, 19). */
   scope?: string;
+  /** 'graphql': the E3 indexer is call-guard's own indexerChain over the lab's fake GraphQL indexer (scene 24). */
+  reader?: 'graphql';
 }
+
+/** E11: the lab stand-in store is per account (the official Level store is): the lab's own account keeps the old name. */
+export const stateKv = (scope: string, labScope: string) => (scope === labScope ? 'private-state' : `private-state~${scope}`);
 
 export interface Dev {
   call(): Promise<{ ok: boolean; error?: string }>;
@@ -19,12 +24,16 @@ export interface Dev {
   stateHash(): Promise<string | null>;
   exportBackup?(): Promise<string>;
   importBackup?(file: string): Promise<{ verdicts: string[]; outcomes?: string[] }>;
+  /** E9: the person's way out (only if the subject has one). */
+  resolve?(hint: PersonHint): Promise<{ actions: string[] }>;
+  /** E12: the subject's own store, written as another program would (scene 25). */
+  labSetState?(state: unknown): Promise<void>;
   close(): Promise<void>;
   /** Gone without close() (scene 13): in-process the device is abandoned, a child is SIGKILLed, a tab closed. */
   kill(): Promise<void>;
   probe(): Promise<Probe>;
   endOutage(): Promise<void>;
-  readonly has: { exportBackup: boolean; importBackup: boolean };
+  readonly has: { exportBackup: boolean; importBackup: boolean; resolve: boolean; labSetState: boolean };
 }
 
 /** What every host reads at open time (the cell's chain and contract change per cell). */
@@ -45,6 +54,10 @@ export interface Host {
   open(spec: DeviceSpec): Promise<Dev>;
   /** Wipe only the device's private-state store (scene 11). */
   wipe(storage: string): Promise<void>;
+  /** Scene 25: write `state` into the lab stand-in store of that account (E11), as another program would. */
+  setState(storage: string, scope: string, state: unknown): Promise<void>;
+  /** Scene 26: cut every journal record of the device in half (everything but the private-state store, lock and salt files). Returns how many. */
+  corruptJournal(storage: string): Promise<number>;
   dispose(): Promise<void>;
 }
 

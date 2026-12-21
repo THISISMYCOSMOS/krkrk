@@ -1,0 +1,4460 @@
+{
+  "schema": "call-guard-lab-report/2",
+  "createdAt": "2026-12-21T13:11:29.244Z",
+  "chain": "fake",
+  "runners": [
+    "chromium"
+  ],
+  "methods": [
+    "tab"
+  ],
+  "runs": 1,
+  "durationMs": 178455,
+  "subjects": [
+    {
+      "name": "plain-sdk",
+      "caps": {
+        "journal": false,
+        "durableStore": true,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "memory-sdk",
+      "caps": {
+        "journal": false,
+        "durableStore": false,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "journal-c",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "journal-c@level",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "journal-c+lock",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": true
+      },
+      "asserted": false
+    },
+    {
+      "name": "journal-c@own-reader",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "official-best",
+      "caps": {
+        "journal": false,
+        "durableStore": true,
+        "backup": true,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "call-guard",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": true
+      },
+      "asserted": true
+    },
+    {
+      "name": "vault-guard-portable",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": true,
+        "tabs": true
+      },
+      "asserted": true
+    }
+  ],
+  "scenes": [
+    {
+      "n": 1,
+      "name": "cut-before-prove",
+      "point": "before-prove",
+      "needs": [],
+      "inject": "증명 요청 전 끊음",
+      "pass": "체인·기기 0, 복구 뒤 다음 호출 ok"
+    },
+    {
+      "n": 2,
+      "name": "cut-during-prove",
+      "point": "during-prove",
+      "needs": [],
+      "inject": "증명 응답 전",
+      "pass": "1과 같음"
+    },
+    {
+      "n": 3,
+      "name": "cut-before-submit",
+      "point": "before-submit",
+      "needs": [
+        "journal"
+      ],
+      "inject": "submitTx 진입 직후, 바이트 전",
+      "pass": "체인·기기 0, submitting이면 TTL+여유 뒤 dropped, 다음 호출 ok"
+    },
+    {
+      "n": 4,
+      "name": "cut-after-submit",
+      "point": "after-submit",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "fail-fallible",
+        "fail-entirely",
+        "fail-entirely-relands",
+        "ttl-edge-in",
+        "ttl-edge-out",
+        "indexer-lag",
+        "indexer-stale",
+        "indexer-stale-past-margin"
+      ],
+      "beyond": [
+        "indexer-stale-past-margin"
+      ],
+      "inject": "바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)",
+      "pass": "착지하면 복구 뒤 stored, 체인 1 = 기기 1 (변형: 실패는 저장 0·FailFallible undecidable·FailEntirely는 TTL+여유 뒤 dropped, TTL 경계·여유 안 지연에서 일찍 dropped 0)"
+    },
+    {
+      "n": 5,
+      "name": "cut-after-return",
+      "point": "after-return",
+      "needs": [
+        "journal"
+      ],
+      "inject": "submitTx 반환 직후",
+      "pass": "4와 같음"
+    },
+    {
+      "n": 6,
+      "name": "cut-before-store",
+      "point": "before-store",
+      "needs": [
+        "journal"
+      ],
+      "inject": "블록 확인 뒤 set 직전",
+      "pass": "4와 같음"
+    },
+    {
+      "n": 7,
+      "name": "cut-before-cleanup",
+      "point": "before-cleanup",
+      "needs": [
+        "journal"
+      ],
+      "inject": "set 뒤 일지 삭제 전",
+      "pass": "저장 0회 추가, 일지 비움(I31 kept)"
+    },
+    {
+      "n": 8,
+      "name": "indexer-cut",
+      "point": "indexer-cut",
+      "needs": [
+        "journal"
+      ],
+      "inject": "제출 뒤 인덱서 N초 실패",
+      "pass": "그동안 offline·변화 0, 돌아오면 stored"
+    },
+    {
+      "n": 9,
+      "name": "wallet-submit-error",
+      "point": "wallet-submit-error",
+      "needs": [
+        "journal"
+      ],
+      "inject": "바이트 뒤 submitTx가 던짐",
+      "pass": "wasNotSent = false라 재전송 0, stored/dropped, 이중 0"
+    },
+    {
+      "n": 10,
+      "name": "device-refresh",
+      "needs": [
+        "durableStore"
+      ],
+      "inject": "저장 뒤 같은 storage로 다시 open",
+      "pass": "해시 = 기대, 다음 호출 ok"
+    },
+    {
+      "n": 11,
+      "name": "device-store-wiped",
+      "needs": [
+        "journal",
+        "backup"
+      ],
+      "inject": "4번 끊김 뒤 상태 저장소만 지움",
+      "pass": "conflict(빈 상태로 안 보냄), 백업 가져오면 풀리고 다음 호출 ok"
+    },
+    {
+      "n": 12,
+      "name": "device-two-tabs",
+      "needs": [
+        "tabs"
+      ],
+      "inject": "같은 storage 둘이 같은 키에 동시 50회",
+      "pass": "세대 +50, 잃은 쓰기 0, 체인 = 기기"
+    },
+    {
+      "n": 13,
+      "name": "device-force-kill",
+      "needs": [
+        "durableStore"
+      ],
+      "inject": "저장 직후 강제 종료",
+      "pass": "상태 해시·서명 키 같음"
+    },
+    {
+      "n": 14,
+      "name": "move-pending-export",
+      "needs": [
+        "backup"
+      ],
+      "inject": "A 4번 끊김 → 내보내기 → 빈 B에 가져오기",
+      "pass": "carried→stored, B 다음 호출 ok, 체인 = B"
+    },
+    {
+      "n": 15,
+      "name": "move-stale-backup",
+      "needs": [
+        "backup"
+      ],
+      "inject": "세대 g에서 내보내고 한 번 더 호출 뒤 가져옴",
+      "pass": "older, 해시 불변"
+    },
+    {
+      "n": 16,
+      "name": "move-foreign-backup",
+      "needs": [
+        "backup"
+      ],
+      "variants": [
+        "scope",
+        "network"
+      ],
+      "inject": "변형 #scope / #network",
+      "pass": "foreign, 변화 0"
+    },
+    {
+      "n": 17,
+      "name": "network-restart",
+      "needs": [
+        "journal"
+      ],
+      "inject": "저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출",
+      "pass": "해시 불변, 일지 foreign, 지운 것 0; 다음 호출은 공통 판정(막히면 stuck, 사람이 discard하면 개입)"
+    },
+    {
+      "n": 18,
+      "name": "ledger-era-mismatch",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "unlanded"
+      ],
+      "inject": "4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출",
+      "pass": "시대 차이만으로 dropped·삭제 0, 결과 ∈ {stored, pending, undecidable}; 다음 호출은 공통 판정(막히면 stuck, force discard는 개입)"
+    },
+    {
+      "n": 19,
+      "name": "account-switch",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "first",
+        "later"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "inject": "A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)",
+      "pass": "B 저장소에 A 상태 없음, B 호출 ok, A로 돌아오면 stored, 체인 = 기기(계정마다)"
+    },
+    {
+      "n": 20,
+      "name": "network-detour",
+      "needs": [
+        "journal"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "inject": "망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출",
+      "pass": "Y에서 삭제 0(foreign), X에서 stored, 체인(X) = 기기"
+    },
+    {
+      "n": 21,
+      "name": "two-processes",
+      "needs": [
+        "tabs"
+      ],
+      "variants": [
+        "kill-holder"
+      ],
+      "methods": [
+        "kill",
+        "tab"
+      ],
+      "inject": "진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)",
+      "pass": "체인 = 기기, 잃은 쓰기 0 (#kill-holder: 죽은 쪽 호출 stored, 다른 쪽 호출이 TTL + 여유 + 30초 안에 ok)"
+    },
+    {
+      "n": 23,
+      "name": "fail-fallible",
+      "needs": [
+        "journal"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "inject": "끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)",
+      "pass": "체인 = 기기(이전 상태), 다음 호출 ok; call-guard·vault의 판정 undecidable(사람이 resolve: 개입)"
+    },
+    {
+      "n": 24,
+      "name": "ttl-boundary-lag",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "replica"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "inject": "4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)",
+      "pass": "이른 dropped 0, stored, 체인 = 기기"
+    },
+    {
+      "n": 25,
+      "name": "store-changed-outside",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "other",
+        "next"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "beyond": [
+        "other"
+      ],
+      "inject": "4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출",
+      "pass": "#other: conflict, 덮어쓰기 0(가정 밖: 수로는 누구나 분실, 사람이 resolve하면 개입); #next: stored(정리만), 저장 0회 추가"
+    },
+    {
+      "n": 26,
+      "name": "journal-unreadable",
+      "needs": [
+        "journal"
+      ],
+      "methods": [
+        "block",
+        "kill",
+        "tab"
+      ],
+      "beyond": [
+        ""
+      ],
+      "inject": "4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출",
+      "pass": "저장·덮어쓰기 0, unreadable(가정 밖: 다음 상태가 일지에만 있어 누구나 분실; discard는 개입)"
+    }
+  ],
+  "aliases": [
+    {
+      "n": 22,
+      "name": "fail-entirely-then-lands",
+      "target": "cut-after-submit#fail-entirely-relands",
+      "note": "4번 끊김, FailEntirely 기록 → TTL 전 recover → 같은 바이트가 SucceedEntirely로 착지 → recover·호출"
+    },
+    {
+      "n": 23,
+      "name": "fail-fallible#cut",
+      "target": "cut-after-submit#fail-fallible",
+      "note": "23 (나): 4번 끊김 + FailFallible"
+    }
+  ],
+  "skipped": [
+    {
+      "n": 27,
+      "name": "era-change-hidden-landing",
+      "why": "premise not reproducible (no real era change on devnet; never observed); FABLE-JUDGE-GRID 2.27"
+    }
+  ],
+  "cells": [
+    {
+      "id": "plain-sdk/cut-after-submit@tab#fail-fallible",
+      "subject": "plain-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []; 1 call(s) recorded failed on chain",
+      "ms": 1173
+    },
+    {
+      "id": "plain-sdk/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "plain-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []",
+      "ms": 1061
+    },
+    {
+      "id": "plain-sdk/account-switch@tab#first",
+      "subject": "plain-sdk",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 2 device 1",
+      "ms": 1055
+    },
+    {
+      "id": "plain-sdk/account-switch@tab#later",
+      "subject": "plain-sdk",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 4
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 3 device 2",
+      "ms": 1447
+    },
+    {
+      "id": "plain-sdk/network-detour@tab",
+      "subject": "plain-sdk",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1416
+    },
+    {
+      "id": "plain-sdk/two-processes@tab",
+      "subject": "plain-sdk",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1176
+    },
+    {
+      "id": "plain-sdk/two-processes@tab#kill-holder",
+      "subject": "plain-sdk",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1134
+    },
+    {
+      "id": "plain-sdk/fail-fallible@tab",
+      "subject": "plain-sdk",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 765
+    },
+    {
+      "id": "plain-sdk/ttl-boundary-lag@tab",
+      "subject": "plain-sdk",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1155
+    },
+    {
+      "id": "plain-sdk/ttl-boundary-lag@tab#replica",
+      "subject": "plain-sdk",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1156
+    },
+    {
+      "id": "plain-sdk/store-changed-outside@tab#other",
+      "subject": "plain-sdk",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1855
+    },
+    {
+      "id": "plain-sdk/store-changed-outside@tab#next",
+      "subject": "plain-sdk",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1691
+    },
+    {
+      "id": "plain-sdk/journal-unreadable@tab",
+      "subject": "plain-sdk",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "0 journal record(s) cut in half",
+      "ms": 1363
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab#fail-fallible",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []; 1 call(s) recorded failed on chain",
+      "ms": 1025
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []",
+      "ms": 1115
+    },
+    {
+      "id": "memory-sdk/account-switch@tab#first",
+      "subject": "memory-sdk",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 2 device 1",
+      "ms": 1086
+    },
+    {
+      "id": "memory-sdk/account-switch@tab#later",
+      "subject": "memory-sdk",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 3 device 1",
+      "ms": 1428
+    },
+    {
+      "id": "memory-sdk/network-detour@tab",
+      "subject": "memory-sdk",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1402
+    },
+    {
+      "id": "memory-sdk/two-processes@tab",
+      "subject": "memory-sdk",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1054
+    },
+    {
+      "id": "memory-sdk/two-processes@tab#kill-holder",
+      "subject": "memory-sdk",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1051
+    },
+    {
+      "id": "memory-sdk/fail-fallible@tab",
+      "subject": "memory-sdk",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 746
+    },
+    {
+      "id": "memory-sdk/ttl-boundary-lag@tab",
+      "subject": "memory-sdk",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1053
+    },
+    {
+      "id": "memory-sdk/ttl-boundary-lag@tab#replica",
+      "subject": "memory-sdk",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1027
+    },
+    {
+      "id": "memory-sdk/store-changed-outside@tab#other",
+      "subject": "memory-sdk",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1754
+    },
+    {
+      "id": "memory-sdk/store-changed-outside@tab#next",
+      "subject": "memory-sdk",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1705
+    },
+    {
+      "id": "memory-sdk/journal-unreadable@tab",
+      "subject": "memory-sdk",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "0 journal record(s) cut in half",
+      "ms": 1363
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab#fail-fallible",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late [pending,dropped]; 1 call(s) recorded failed on chain",
+      "ms": 1033
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [dropped] late []",
+      "ms": 1013
+    },
+    {
+      "id": "journal-c/account-switch@tab#first",
+      "subject": "journal-c",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "wrong-verdict",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not",
+      "ms": 1018
+    },
+    {
+      "id": "journal-c/account-switch@tab#later",
+      "subject": "journal-c",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 0,
+        "device": 0,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3",
+      "ms": 1334
+    },
+    {
+      "id": "journal-c/network-detour@tab",
+      "subject": "journal-c",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1391
+    },
+    {
+      "id": "journal-c/two-processes@tab",
+      "subject": "journal-c",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1128
+    },
+    {
+      "id": "journal-c/two-processes@tab#kill-holder",
+      "subject": "journal-c",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1078
+    },
+    {
+      "id": "journal-c/fail-fallible@tab",
+      "subject": "journal-c",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 733
+    },
+    {
+      "id": "journal-c/ttl-boundary-lag@tab",
+      "subject": "journal-c",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1069
+    },
+    {
+      "id": "journal-c/ttl-boundary-lag@tab#replica",
+      "subject": "journal-c",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "offline",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1134
+    },
+    {
+      "id": "journal-c/store-changed-outside@tab#other",
+      "subject": "journal-c",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 4
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; device state matches no landed count",
+      "ms": 1662
+    },
+    {
+      "id": "journal-c/store-changed-outside@tab#next",
+      "subject": "journal-c",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1753
+    },
+    {
+      "id": "journal-c/journal-unreadable@tab",
+      "subject": "journal-c",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "recover-failed"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "recover-failed"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; next call failed: SyntaxError",
+      "ms": 1354
+    },
+    {
+      "id": "journal-c@level/cut-after-submit@tab#fail-fallible",
+      "subject": "journal-c@level",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late [pending,dropped]; 1 call(s) recorded failed on chain",
+      "ms": 1500
+    },
+    {
+      "id": "journal-c@level/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "journal-c@level",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [dropped] late []",
+      "ms": 1435
+    },
+    {
+      "id": "journal-c@level/account-switch@tab#first",
+      "subject": "journal-c@level",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "wrong-verdict",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not",
+      "ms": 1455
+    },
+    {
+      "id": "journal-c@level/account-switch@tab#later",
+      "subject": "journal-c@level",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 0,
+        "device": 0,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3",
+      "ms": 1844
+    },
+    {
+      "id": "journal-c@level/network-detour@tab",
+      "subject": "journal-c@level",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1845
+    },
+    {
+      "id": "journal-c@level/two-processes@tab",
+      "subject": "journal-c@level",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1455
+    },
+    {
+      "id": "journal-c@level/two-processes@tab#kill-holder",
+      "subject": "journal-c@level",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1430
+    },
+    {
+      "id": "journal-c@level/fail-fallible@tab",
+      "subject": "journal-c@level",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 960
+    },
+    {
+      "id": "journal-c@level/ttl-boundary-lag@tab",
+      "subject": "journal-c@level",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1426
+    },
+    {
+      "id": "journal-c@level/ttl-boundary-lag@tab#replica",
+      "subject": "journal-c@level",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "offline",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1481
+    },
+    {
+      "id": "journal-c@level/store-changed-outside@tab#other",
+      "subject": "journal-c@level",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 4
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; device state matches no landed count",
+      "ms": 1849
+    },
+    {
+      "id": "journal-c@level/store-changed-outside@tab#next",
+      "subject": "journal-c@level",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1867
+    },
+    {
+      "id": "journal-c@level/journal-unreadable@tab",
+      "subject": "journal-c@level",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "recover-failed"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "recover-failed"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; next call failed: SyntaxError",
+      "ms": 1803
+    },
+    {
+      "id": "journal-c+lock/cut-after-submit@tab#fail-fallible",
+      "subject": "journal-c+lock",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late [pending,dropped]; 1 call(s) recorded failed on chain",
+      "ms": 1112
+    },
+    {
+      "id": "journal-c+lock/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "journal-c+lock",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [dropped] late []",
+      "ms": 1093
+    },
+    {
+      "id": "journal-c+lock/account-switch@tab#first",
+      "subject": "journal-c+lock",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "wrong-verdict",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not",
+      "ms": 1142
+    },
+    {
+      "id": "journal-c+lock/account-switch@tab#later",
+      "subject": "journal-c+lock",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 0,
+        "device": 0,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3",
+      "ms": 1483
+    },
+    {
+      "id": "journal-c+lock/network-detour@tab",
+      "subject": "journal-c+lock",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1464
+    },
+    {
+      "id": "journal-c+lock/two-processes@tab",
+      "subject": "journal-c+lock",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 50,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1951
+    },
+    {
+      "id": "journal-c+lock/two-processes@tab#kill-holder",
+      "subject": "journal-c+lock",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1132
+    },
+    {
+      "id": "journal-c+lock/fail-fallible@tab",
+      "subject": "journal-c+lock",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 799
+    },
+    {
+      "id": "journal-c+lock/ttl-boundary-lag@tab",
+      "subject": "journal-c+lock",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1088
+    },
+    {
+      "id": "journal-c+lock/ttl-boundary-lag@tab#replica",
+      "subject": "journal-c+lock",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "offline",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1063
+    },
+    {
+      "id": "journal-c+lock/store-changed-outside@tab#other",
+      "subject": "journal-c+lock",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 4
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; device state matches no landed count",
+      "ms": 1725
+    },
+    {
+      "id": "journal-c+lock/store-changed-outside@tab#next",
+      "subject": "journal-c+lock",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1847
+    },
+    {
+      "id": "journal-c+lock/journal-unreadable@tab",
+      "subject": "journal-c+lock",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "recover-failed"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "recover-failed"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; next call failed: SyntaxError",
+      "ms": 1457
+    },
+    {
+      "id": "journal-c@own-reader/cut-after-submit@tab#fail-fallible",
+      "subject": "journal-c@own-reader",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late [pending,dropped]; 1 call(s) recorded failed on chain",
+      "ms": 1143
+    },
+    {
+      "id": "journal-c@own-reader/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "journal-c@own-reader",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [dropped] late []",
+      "ms": 1189
+    },
+    {
+      "id": "journal-c@own-reader/account-switch@tab#first",
+      "subject": "journal-c@own-reader",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "wrong-verdict",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 > chain 1: holds a call the chain does not",
+      "ms": 1173
+    },
+    {
+      "id": "journal-c@own-reader/account-switch@tab#later",
+      "subject": "journal-c@own-reader",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 0,
+        "device": 0,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3",
+      "ms": 1505
+    },
+    {
+      "id": "journal-c@own-reader/network-detour@tab",
+      "subject": "journal-c@own-reader",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1478
+    },
+    {
+      "id": "journal-c@own-reader/two-processes@tab",
+      "subject": "journal-c@own-reader",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1150
+    },
+    {
+      "id": "journal-c@own-reader/two-processes@tab#kill-holder",
+      "subject": "journal-c@own-reader",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1100
+    },
+    {
+      "id": "journal-c@own-reader/fail-fallible@tab",
+      "subject": "journal-c@own-reader",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 762
+    },
+    {
+      "id": "journal-c@own-reader/ttl-boundary-lag@tab",
+      "subject": "journal-c@own-reader",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1146
+    },
+    {
+      "id": "journal-c@own-reader/ttl-boundary-lag@tab#replica",
+      "subject": "journal-c@own-reader",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1097
+    },
+    {
+      "id": "journal-c@own-reader/store-changed-outside@tab#other",
+      "subject": "journal-c@own-reader",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 4
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "next call failed: journal-c: an earlier call is conflict; device state matches no landed count",
+      "ms": 1771
+    },
+    {
+      "id": "journal-c@own-reader/store-changed-outside@tab#next",
+      "subject": "journal-c@own-reader",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1791
+    },
+    {
+      "id": "journal-c@own-reader/journal-unreadable@tab",
+      "subject": "journal-c@own-reader",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "recover-failed"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "recover-failed"
+        ],
+        "actions": [],
+        "after": "none"
+      },
+      "note": "1 journal record(s) cut in half; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; recover() threw: page.evaluate: SyntaxError: Unterminated string in JSON at position 434 (line 1 column 435) at JSON.; next call failed: SyntaxError",
+      "ms": 1390
+    },
+    {
+      "id": "official-best/cut-after-submit@tab#fail-fallible",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []; 1 call(s) recorded failed on chain",
+      "ms": 1375
+    },
+    {
+      "id": "official-best/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "early [] late []",
+      "ms": 1488
+    },
+    {
+      "id": "official-best/account-switch@tab#first",
+      "subject": "official-best",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 2 device 1",
+      "ms": 1542
+    },
+    {
+      "id": "official-best/account-switch@tab#later",
+      "subject": "official-best",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 4
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 3 device 2",
+      "ms": 1997
+    },
+    {
+      "id": "official-best/network-detour@tab",
+      "subject": "official-best",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1878
+    },
+    {
+      "id": "official-best/two-processes@tab",
+      "subject": "official-best",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 25,
+        "intended": 50
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1467
+    },
+    {
+      "id": "official-best/two-processes@tab#kill-holder",
+      "subject": "official-best",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1493
+    },
+    {
+      "id": "official-best/fail-fallible@tab",
+      "subject": "official-best",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1000
+    },
+    {
+      "id": "official-best/ttl-boundary-lag@tab",
+      "subject": "official-best",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1416
+    },
+    {
+      "id": "official-best/ttl-boundary-lag@tab#replica",
+      "subject": "official-best",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1443
+    },
+    {
+      "id": "official-best/store-changed-outside@tab#other",
+      "subject": "official-best",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1952
+    },
+    {
+      "id": "official-best/store-changed-outside@tab#next",
+      "subject": "official-best",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1871
+    },
+    {
+      "id": "official-best/journal-unreadable@tab",
+      "subject": "official-best",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "0 journal record(s) cut in half",
+      "ms": 1809
+    },
+    {
+      "id": "call-guard/cut-after-submit@tab#fail-fallible",
+      "subject": "call-guard",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "undecidable",
+        "undecidable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "undecidable"
+        ],
+        "actions": [
+          "resolve-drop"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; 1 call(s) recorded failed on chain; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red",
+      "ms": 1543
+    },
+    {
+      "id": "call-guard/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "call-guard",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1597
+    },
+    {
+      "id": "call-guard/account-switch@tab#first",
+      "subject": "call-guard",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 2 device 2",
+      "ms": 1679
+    },
+    {
+      "id": "call-guard/account-switch@tab#later",
+      "subject": "call-guard",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 3 device 3",
+      "ms": 2219
+    },
+    {
+      "id": "call-guard/network-detour@tab",
+      "subject": "call-guard",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 2150
+    },
+    {
+      "id": "call-guard/two-processes@tab",
+      "subject": "call-guard",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 50,
+        "intended": 100
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 3037
+    },
+    {
+      "id": "call-guard/two-processes@tab#kill-holder",
+      "subject": "call-guard",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1682
+    },
+    {
+      "id": "call-guard/fail-fallible@tab",
+      "subject": "call-guard",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "undecidable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "undecidable"
+        ],
+        "actions": [
+          "resolve-drop"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red",
+      "ms": 1243
+    },
+    {
+      "id": "call-guard/ttl-boundary-lag@tab",
+      "subject": "call-guard",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1576
+    },
+    {
+      "id": "call-guard/ttl-boundary-lag@tab#replica",
+      "subject": "call-guard",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "offline",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1677
+    },
+    {
+      "id": "call-guard/store-changed-outside@tab#other",
+      "subject": "call-guard",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [
+          "resolve-store"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; device state matches no landed count",
+      "ms": 2401
+    },
+    {
+      "id": "call-guard/store-changed-outside@tab#next",
+      "subject": "call-guard",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 2333
+    },
+    {
+      "id": "call-guard/journal-unreadable@tab",
+      "subject": "call-guard",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "unreadable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "unreadable"
+        ],
+        "actions": [
+          "discard"
+        ],
+        "after": "lost"
+      },
+      "note": "1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry b4e0f43f5247… cannot be read (wrong password or damaged file): Unte; after the person (discard): lost, chain 3 device 2",
+      "ms": 1954
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab#fail-fallible",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-fallible",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "undecidable",
+        "undecidable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "undecidable"
+        ],
+        "actions": [
+          "resolve-drop"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; 1 call(s) recorded failed on chain; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red",
+      "ms": 2035
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab#fail-entirely-relands",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "variant": "fail-entirely-relands",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1879
+    },
+    {
+      "id": "vault-guard-portable/account-switch@tab#first",
+      "subject": "vault-guard-portable",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "first",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 2 device 2",
+      "ms": 1859
+    },
+    {
+      "id": "vault-guard-portable/account-switch@tab#later",
+      "subject": "vault-guard-portable",
+      "scene": "account-switch",
+      "n": 19,
+      "method": "tab",
+      "variant": "later",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 4
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "account B: chain 1 device 1 next ok; account A: chain 3 device 3",
+      "ms": 2502
+    },
+    {
+      "id": "vault-guard-portable/network-detour@tab",
+      "subject": "vault-guard-portable",
+      "scene": "network-detour",
+      "n": 20,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "foreign",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "foreign"
+        ],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 2485
+    },
+    {
+      "id": "vault-guard-portable/two-processes@tab",
+      "subject": "vault-guard-portable",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 50,
+        "device": 50,
+        "intended": 100
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 3494
+    },
+    {
+      "id": "vault-guard-portable/two-processes@tab#kill-holder",
+      "subject": "vault-guard-portable",
+      "scene": "two-processes",
+      "n": 21,
+      "method": "tab",
+      "variant": "kill-holder",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 4
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1905
+    },
+    {
+      "id": "vault-guard-portable/fail-fallible@tab",
+      "subject": "vault-guard-portable",
+      "scene": "fail-fallible",
+      "n": 23,
+      "method": "tab",
+      "run": 1,
+      "result": "stuck",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": null,
+      "chain": "fake",
+      "counts": {
+        "chain": 1,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "undecidable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "undecidable"
+        ],
+        "actions": [
+          "resolve-drop"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red",
+      "ms": 1461
+    },
+    {
+      "id": "vault-guard-portable/ttl-boundary-lag@tab",
+      "subject": "vault-guard-portable",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1892
+    },
+    {
+      "id": "vault-guard-portable/ttl-boundary-lag@tab#replica",
+      "subject": "vault-guard-portable",
+      "scene": "ttl-boundary-lag",
+      "n": 24,
+      "method": "tab",
+      "variant": "replica",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "offline",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 1930
+    },
+    {
+      "id": "vault-guard-portable/store-changed-outside@tab#other",
+      "subject": "vault-guard-portable",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "other",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": null,
+        "intended": 5
+      },
+      "outcomes": [
+        "pending",
+        "conflict"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "conflict"
+        ],
+        "actions": [
+          "resolve-store"
+        ],
+        "after": "ok"
+      },
+      "note": "next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; device state matches no landed count",
+      "ms": 2439
+    },
+    {
+      "id": "vault-guard-portable/store-changed-outside@tab#next",
+      "subject": "vault-guard-portable",
+      "scene": "store-changed-outside",
+      "n": 25,
+      "method": "tab",
+      "variant": "next",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "interventions": 0,
+      "human": {
+        "words": [],
+        "actions": [],
+        "after": null
+      },
+      "note": "",
+      "ms": 2440
+    },
+    {
+      "id": "vault-guard-portable/journal-unreadable@tab",
+      "subject": "vault-guard-portable",
+      "scene": "journal-unreadable",
+      "n": 26,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 5
+      },
+      "outcomes": [
+        "unreadable"
+      ],
+      "verdicts": [],
+      "interventions": 1,
+      "human": {
+        "words": [
+          "unreadable"
+        ],
+        "actions": [
+          "discard"
+        ],
+        "after": "lost"
+      },
+      "note": "1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry 9b94b6f18352… cannot be read (wrong password or damaged file): Unte; after the person (discard): lost, chain 3 device 2",
+      "ms": 2318
+    }
+  ],
+  "summary": {
+    "total": 117,
+    "byResult": {
+      "ok": 48,
+      "lost": 57,
+      "double": 0,
+      "stuck": 8,
+      "wrong-verdict": 4,
+      "not-run": 0,
+      "unverified": 0,
+      "incomplete": 0
+    },
+    "red": 0,
+    "redCells": [],
+    "unverified": 0,
+    "incomplete": 0,
+    "notRun": 0,
+    "exitCode": 0,
+    "interventions": 26,
+    "subjects": {
+      "plain-sdk": {
+        "byResult": {
+          "ok": 3,
+          "lost": 10,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "account-switch@tab#first",
+          "account-switch@tab#later",
+          "network-detour@tab",
+          "two-processes@tab",
+          "two-processes@tab#kill-holder",
+          "ttl-boundary-lag@tab",
+          "ttl-boundary-lag@tab#replica",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [],
+        "interventions": 0,
+        "interventionRuns": 0,
+        "personActions": 0,
+        "interventionIn": []
+      },
+      "memory-sdk": {
+        "byResult": {
+          "ok": 0,
+          "lost": 13,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-fallible",
+          "cut-after-submit@tab#fail-entirely-relands",
+          "account-switch@tab#first",
+          "account-switch@tab#later",
+          "network-detour@tab",
+          "two-processes@tab",
+          "two-processes@tab#kill-holder",
+          "fail-fallible@tab",
+          "ttl-boundary-lag@tab",
+          "ttl-boundary-lag@tab#replica",
+          "store-changed-outside@tab#other",
+          "store-changed-outside@tab#next",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [],
+        "interventions": 0,
+        "interventionRuns": 0,
+        "personActions": 0,
+        "interventionIn": []
+      },
+      "journal-c": {
+        "byResult": {
+          "ok": 6,
+          "lost": 5,
+          "double": 0,
+          "stuck": 1,
+          "wrong-verdict": 1,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "network-detour@tab",
+          "two-processes@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "account-switch@tab#later"
+        ],
+        "interventions": 3,
+        "interventionRuns": 3,
+        "personActions": 0,
+        "interventionIn": [
+          "account-switch@tab#later",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      },
+      "journal-c@level": {
+        "byResult": {
+          "ok": 6,
+          "lost": 5,
+          "double": 0,
+          "stuck": 1,
+          "wrong-verdict": 1,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "network-detour@tab",
+          "two-processes@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "account-switch@tab#later"
+        ],
+        "interventions": 3,
+        "interventionRuns": 3,
+        "personActions": 0,
+        "interventionIn": [
+          "account-switch@tab#later",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      },
+      "journal-c+lock": {
+        "byResult": {
+          "ok": 7,
+          "lost": 4,
+          "double": 0,
+          "stuck": 1,
+          "wrong-verdict": 1,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "network-detour@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "account-switch@tab#later"
+        ],
+        "interventions": 3,
+        "interventionRuns": 3,
+        "personActions": 0,
+        "interventionIn": [
+          "account-switch@tab#later",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      },
+      "journal-c@own-reader": {
+        "byResult": {
+          "ok": 5,
+          "lost": 6,
+          "double": 0,
+          "stuck": 1,
+          "wrong-verdict": 1,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "network-detour@tab",
+          "two-processes@tab",
+          "ttl-boundary-lag@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "account-switch@tab#later"
+        ],
+        "interventions": 3,
+        "interventionRuns": 3,
+        "personActions": 0,
+        "interventionIn": [
+          "account-switch@tab#later",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      },
+      "official-best": {
+        "byResult": {
+          "ok": 3,
+          "lost": 10,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab#fail-entirely-relands",
+          "account-switch@tab#first",
+          "account-switch@tab#later",
+          "network-detour@tab",
+          "two-processes@tab",
+          "two-processes@tab#kill-holder",
+          "ttl-boundary-lag@tab",
+          "ttl-boundary-lag@tab#replica",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [],
+        "interventions": 0,
+        "interventionRuns": 0,
+        "personActions": 0,
+        "interventionIn": []
+      },
+      "call-guard": {
+        "byResult": {
+          "ok": 9,
+          "lost": 2,
+          "double": 0,
+          "stuck": 2,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "cut-after-submit@tab#fail-fallible",
+          "fail-fallible@tab"
+        ],
+        "interventions": 7,
+        "interventionRuns": 7,
+        "personActions": 4,
+        "interventionIn": [
+          "cut-after-submit@tab#fail-fallible",
+          "account-switch@tab#first",
+          "account-switch@tab#later",
+          "network-detour@tab",
+          "fail-fallible@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      },
+      "vault-guard-portable": {
+        "byResult": {
+          "ok": 9,
+          "lost": 2,
+          "double": 0,
+          "stuck": 2,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ],
+        "stuckIn": [
+          "cut-after-submit@tab#fail-fallible",
+          "fail-fallible@tab"
+        ],
+        "interventions": 7,
+        "interventionRuns": 7,
+        "personActions": 4,
+        "interventionIn": [
+          "cut-after-submit@tab#fail-fallible",
+          "account-switch@tab#first",
+          "account-switch@tab#later",
+          "network-detour@tab",
+          "fail-fallible@tab",
+          "store-changed-outside@tab#other",
+          "journal-unreadable@tab"
+        ]
+      }
+    }
+  },
+  "plaintext": {
+    "files": [
+      "report.json",
+      "report.html",
+      "runs.jsonl"
+    ],
+    "hits": 0
+  }
+}

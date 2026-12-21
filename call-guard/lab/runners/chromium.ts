@@ -11,13 +11,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import type { Dev, DeviceSpec, Host, LabRun } from '../engine/host.ts';
+import { encode } from '../../src/seal.ts';
+import { stateKv, type Dev, type DeviceSpec, type Host, type LabRun } from '../engine/host.ts';
+import { BACKEND_OPS } from '../engine/fake-chain.ts';
 import type { Probe } from '../engine/proxy.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ext = path.extname(fileURLToPath(import.meta.url));
-const OPS = new Set(['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era']);
+const OPS = new Set<string>(BACKEND_OPS);
 
+/** bigint / Uint8Array across page.evaluate (JSON-only): call-guard's codec text; the page decodes it. */
+const encodeLab = (s: unknown) => encode(s);
 export interface PageBundle { js: string; loader: string; wasm: Map<string, string> }
 const bundles = new Map<string, Promise<PageBundle>>();
 /** The tab page: runners/page.ts + the optional --subject-page module (default export LabSubject or `subjects` record). Cached per process. */
@@ -104,7 +108,8 @@ export class ChromiumHost implements Host {
     let closed = false; let last: Probe | undefined;
     page.once('close', () => { closed = true; });
     const ev = async (fn: string, ...args: unknown[]) => page.evaluate(([f, a]: [string, unknown[]]) => (window as any).lab[f](...a), [fn, args]);
-    const has = await ev('open', { subject: this.subjectName, storage: spec.storage, scope: spec.scope ?? lab.scope, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut }) as any;
+    const scope = spec.scope ?? lab.scope;
+    const has = await ev('open', { subject: this.subjectName, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut }) as any;
     const reached = () => !!c.__reached.get(page);
     return {
       call: async () => { try { return await ev('call') as any; } catch (e: any) { return { ok: false, error: closed || reached() ? 'lab: tab closed' : `lab: ${String(e?.message ?? e).slice(0, 100)}` }; } },
@@ -112,6 +117,8 @@ export class ChromiumHost implements Host {
       stateHash: () => ev('stateHash') as any,
       ...(has.exportBackup ? { exportBackup: () => ev('exportBackup') as any } : {}),
       ...(has.importBackup ? { importBackup: (f: string) => ev('importBackup', f) as any } : {}),
+      ...(has.resolve ? { resolve: (h) => ev('resolve', h) as any } : {}),
+      ...(has.labSetState ? { labSetState: (s: unknown) => ev('labSetState', encodeLab(s)) as any } : {}),
       close: async () => { if (!closed) { await ev('close').catch(() => {}); await page.close().catch(() => {}); } },
       kill: async () => { await page.close().catch(() => {}); },
       probe: async () => {
@@ -124,6 +131,12 @@ export class ChromiumHost implements Host {
     };
   }
   async wipe(storage: string) { const { page } = await this.page(storage); await page.evaluate((id: string) => (window as any).lab.wipe(id), storage); await page.close(); }
+  async setState(storage: string, scope: string, state: unknown) {
+    const { page } = await this.page(storage);
+    await page.evaluate(([id, kv, psid, s]: string[]) => (window as any).lab.setState(id, kv, psid, s), [storage, stateKv(scope, this.lab.scope), this.lab.contract.privateStateId, encodeLab(state)]);
+    await page.close();
+  }
+  async corruptJournal(storage: string) { const { page } = await this.page(storage); const n = await page.evaluate((id: string) => (window as any).lab.corruptJournal(id), storage); await page.close(); return n as number; }
   async dispose() {
     for (const c of this.contexts.values()) await c.close().catch(() => {});
     await this.browser?.close().catch(() => {});

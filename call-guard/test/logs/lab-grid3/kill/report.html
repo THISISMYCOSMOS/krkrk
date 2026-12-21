@@ -1,0 +1,701 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>call-guard lab report</title>
+<style>body{font:14px system-ui,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;margin:8px 0 24px}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
+td[style]{color:#fff;font-weight:600;min-width:90px}small.iv{color:#fff;font-weight:400}td.red{outline:3px solid #000;outline-offset:-3px}td.out{opacity:.75}td.none{color:#999}.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:middle}small{font-weight:400;color:#555}</style></head><body>
+<h1>call-guard lab report</h1>
+<p>chain <b>fake</b> · runners node-kill · methods kill · runs per cell 1 · 574.9 s · 2026-12-21T13:06:26.197Z · schema call-guard-lab-report/2</p>
+<p><b>exit 0</b> · cells 117 · red 0 · not-run 0 · unverified 0 · incomplete 0 (R-6: counted apart, neither pass nor fail) · interventions 37</p>
+<p>Interventions (LAB3): per cell run, how many times a person had to act — a recovery that left an entry to a person (conflict, undecidable, foreign, unreadable, a failed recover(), a busy past TTL + margin + 30 s), a person action the lab took (the subject's resolve()), or a next call that stayed blocked. "after" is the counts verdict once the lab acted as the person (none: the subject has no way out). Scenes run as aliases: 22 fail-entirely-then-lands = cut-after-submit#fail-entirely-relands; 23 fail-fallible#cut = cut-after-submit#fail-fallible. Not built: 27 era-change-hidden-landing (premise not reproducible (no real era change on devnet; never observed); FABLE-JUDGE-GRID 2.27).</p>
+
+<ul><li><span class="sw" style="background:#1f7a3a"></span><b>ok</b>: chain = device, no double, next call ok, verdict right</li><li><span class="sw" style="background:#b3261e"></span><b>lost</b>: the device holds fewer landed calls than the chain</li><li><span class="sw" style="background:#7a1fa2"></span><b>double</b>: more landed calls than the lab made</li><li><span class="sw" style="background:#b35c00"></span><b>stuck</b>: next call still fails after chain time passed TTL + margin + 30 s</li><li><span class="sw" style="background:#8c1d18"></span><b>wrong-verdict</b>: the device holds a call the chain does not, or a scene verdict is wrong</li><li><span class="sw" style="background:#444"></span><b>not-run</b>: the subject went around the lab proxy (or could not run)</li><li><span class="sw" style="background:#6b6b00"></span><b>unverified</b>: the injection point was not reached (R-6: neither pass nor fail)</li><li><span class="sw" style="background:#555"></span><b>incomplete</b>: a value the verdict needs was missing or unreadable (R-6: neither pass nor fail)</li></ul>
+<p>Cell id <code>&lt;subject&gt;/&lt;scene&gt;@&lt;method&gt;[#variant]</code>. A black frame marks a red cell (asserted subject, a wrong result; lost/stuck only inside its caps). Faded cells are outside the subject's caps: their lost/stuck is a comparison result. Hover a cell for chain / device / call counts and the subject's outcome words.</p>
+<h2>plain-sdk <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore yes, backup no, tabs no. Loses in: cut-after-submit@kill#fail-entirely-relands account-switch@kill#first account-switch@kill#later network-detour@kill two-processes@kill two-processes@kill#kill-holder ttl-boundary-lag@kill ttl-boundary-lag@kill#replica store-changed-outside@kill#other journal-unreadable@kill. Stuck in: nowhere. Interventions: 0 in 0 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-after-submit@kill#fail-fallible
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []; 1 call(s) recorded failed on chain">ok</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#b3261e" class=" out" title="plain-sdk/account-switch@kill#first
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 2 device 1">lost</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b3261e" class=" out" title="plain-sdk/account-switch@kill#later
+chain 3 / device 2 / calls 4
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 3 device 2">lost</td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class=" out" title="plain-sdk/network-detour@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="plain-sdk/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#b3261e" class=" out" title="plain-sdk/two-processes@kill#kill-holder
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/fail-fallible@kill
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#b3261e" class=" out" title="plain-sdk/ttl-boundary-lag@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#b3261e" class=" out" title="plain-sdk/ttl-boundary-lag@kill#replica
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="plain-sdk/store-changed-outside@kill#other
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="plain-sdk/journal-unreadable@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+0 journal record(s) cut in half">lost</td></tr></table>
+<h2>memory-sdk <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore no, backup no, tabs no. Loses in: cut-after-submit@kill#fail-fallible cut-after-submit@kill#fail-entirely-relands account-switch@kill#first account-switch@kill#later network-detour@kill two-processes@kill two-processes@kill#kill-holder fail-fallible@kill ttl-boundary-lag@kill ttl-boundary-lag@kill#replica store-changed-outside@kill#other store-changed-outside@kill#next journal-unreadable@kill. Stuck in: nowhere. Interventions: 0 in 0 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-submit@kill#fail-fallible
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []; 1 call(s) recorded failed on chain">lost</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#b3261e" class=" out" title="memory-sdk/account-switch@kill#first
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 2 device 1">lost</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b3261e" class=" out" title="memory-sdk/account-switch@kill#later
+chain 3 / device 1 / calls 4
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 3 device 1">lost</td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class=" out" title="memory-sdk/network-detour@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="memory-sdk/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#b3261e" class=" out" title="memory-sdk/two-processes@kill#kill-holder
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#b3261e" class=" out" title="memory-sdk/fail-fallible@kill
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#b3261e" class=" out" title="memory-sdk/ttl-boundary-lag@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#b3261e" class=" out" title="memory-sdk/ttl-boundary-lag@kill#replica
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="memory-sdk/store-changed-outside@kill#other
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#b3261e" class=" out" title="memory-sdk/store-changed-outside@kill#next
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="memory-sdk/journal-unreadable@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+0 journal record(s) cut in half">lost</td></tr></table>
+<h2>journal-c <small>(comparison)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs no. Loses in: cut-after-submit@kill#fail-entirely-relands network-detour@kill two-processes@kill store-changed-outside@kill#other journal-unreadable@kill. Stuck in: account-switch@kill#later. Interventions: 3 in 3 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-submit@kill#fail-fallible
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped
+early [] late [pending,dropped]; 1 call(s) recorded failed on chain">ok</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class="" title="journal-c/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 2 / calls 3
+outcomes: dropped
+early [dropped] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#8c1d18" class="" title="journal-c/account-switch@kill#first
+chain 1 / device 2 / calls 3
+outcomes: pending, stored
+account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 &gt; chain 1: holds a call the chain does not">wrong-verdict</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b35c00" class="" title="journal-c/account-switch@kill#later
+chain 0 / device 0 / calls 5
+outcomes: pending, conflict, stored
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3">stuck<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class="" title="journal-c/network-detour@kill
+chain 3 / device 2 / calls 3
+outcomes: dropped">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="journal-c/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#1f7a3a" class=" out" title="journal-c/two-processes@kill#kill-holder
+chain 3 / device 3 / calls 4
+outcomes: stored
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class="" title="journal-c/fail-fallible@kill
+chain 2 / device 2 / calls 3">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#1f7a3a" class="" title="journal-c/ttl-boundary-lag@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#1f7a3a" class="" title="journal-c/ttl-boundary-lag@kill#replica
+chain 3 / device 3 / calls 3
+outcomes: offline, stored">ok</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="journal-c/store-changed-outside@kill#other
+chain 2 / device ? / calls 4
+outcomes: pending, conflict
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+outside caps: lost/stuck is a comparison result
+next call failed: journal-c: an earlier call is conflict; device state matches no landed count">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class="" title="journal-c/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="journal-c/journal-unreadable@kill
+chain 2 / device 1 / calls 4
+outcomes: recover-failed
+interventions: 1 in 1 run(s)
+person: saw recover-failed; did -; after: none
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; next call failed: SyntaxError">lost<br><small class="iv">interventions 1 · after none</small></td></tr></table>
+<h2>journal-c@level <small>(comparison)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs no. Loses in: cut-after-submit@kill#fail-entirely-relands network-detour@kill two-processes@kill store-changed-outside@kill#other journal-unreadable@kill. Stuck in: account-switch@kill#later. Interventions: 3 in 3 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#1f7a3a" class="" title="journal-c@level/cut-after-submit@kill#fail-fallible
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped
+early [] late [pending,dropped]; 1 call(s) recorded failed on chain">ok</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class="" title="journal-c@level/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 2 / calls 3
+outcomes: dropped
+early [dropped] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#8c1d18" class="" title="journal-c@level/account-switch@kill#first
+chain 1 / device 2 / calls 3
+outcomes: pending, stored
+account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 &gt; chain 1: holds a call the chain does not">wrong-verdict</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b35c00" class="" title="journal-c@level/account-switch@kill#later
+chain 0 / device 0 / calls 5
+outcomes: pending, conflict, stored
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3">stuck<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class="" title="journal-c@level/network-detour@kill
+chain 3 / device 2 / calls 3
+outcomes: dropped">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="journal-c@level/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#1f7a3a" class=" out" title="journal-c@level/two-processes@kill#kill-holder
+chain 3 / device 3 / calls 4
+outcomes: stored
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class="" title="journal-c@level/fail-fallible@kill
+chain 2 / device 2 / calls 3">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#1f7a3a" class="" title="journal-c@level/ttl-boundary-lag@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#1f7a3a" class="" title="journal-c@level/ttl-boundary-lag@kill#replica
+chain 3 / device 3 / calls 3
+outcomes: offline, stored">ok</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="journal-c@level/store-changed-outside@kill#other
+chain 2 / device ? / calls 4
+outcomes: pending, conflict
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+outside caps: lost/stuck is a comparison result
+next call failed: journal-c: an earlier call is conflict; device state matches no landed count">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class="" title="journal-c@level/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="journal-c@level/journal-unreadable@kill
+chain 2 / device 1 / calls 4
+outcomes: recover-failed
+interventions: 1 in 1 run(s)
+person: saw recover-failed; did -; after: none
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; next call failed: SyntaxError">lost<br><small class="iv">interventions 1 · after none</small></td></tr></table>
+<h2>journal-c+lock <small>(comparison)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs yes. Loses in: cut-after-submit@kill#fail-entirely-relands account-switch@kill#first account-switch@kill#later network-detour@kill two-processes@kill#kill-holder ttl-boundary-lag@kill ttl-boundary-lag@kill#replica store-changed-outside@kill#other journal-unreadable@kill. Stuck in: cut-after-submit@kill#fail-fallible store-changed-outside@kill#next. Interventions: 14 in 11 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#b35c00" class="" title="journal-c+lock/cut-after-submit@kill#fail-fallible
+chain 1 / device 1 / calls 4
+outcomes: busy, busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); early [] late [busy,busy,busy]; 1 call(s) recorded failed on chain">stuck<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class="" title="journal-c+lock/cut-after-submit@kill#fail-entirely-relands
+chain 2 / device 1 / calls 4
+outcomes: busy, busy, busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); early [busy] late [busy,busy,busy]">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#b3261e" class="" title="journal-c+lock/account-switch@kill#first
+chain 1 / device 0 / calls 5
+outcomes: busy, busy, busy, busy
+interventions: 2 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); account B: chain 0 device 0 next failed; account A: chain 1 device 0">lost<br><small class="iv">interventions 2 · after none</small></td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b3261e" class="" title="journal-c+lock/account-switch@kill#later
+chain 2 / device 1 / calls 6
+outcomes: busy, busy, busy, busy
+interventions: 2 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); account B: chain 0 device 0 next failed; account A: chain 2 device 1">lost<br><small class="iv">interventions 2 · after none</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class="" title="journal-c+lock/network-detour@kill
+chain 2 / device 1 / calls 4
+outcomes: busy, busy, busy, busy
+interventions: 2 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">lost<br><small class="iv">interventions 2 · after none</small></td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#1f7a3a" class="" title="journal-c+lock/two-processes@kill
+chain 50 / device 50 / calls 50">ok</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#b3261e" class="" title="journal-c+lock/two-processes@kill#kill-holder
+chain 2 / device 1 / calls 4
+outcomes: busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class="" title="journal-c+lock/fail-fallible@kill
+chain 2 / device 2 / calls 3">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#b3261e" class="" title="journal-c+lock/ttl-boundary-lag@kill
+chain 2 / device 1 / calls 4
+outcomes: busy, busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#b3261e" class="" title="journal-c+lock/ttl-boundary-lag@kill#replica
+chain 2 / device 1 / calls 4
+outcomes: busy, busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="journal-c+lock/store-changed-outside@kill#other
+chain 2 / device ? / calls 4
+outcomes: busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+outside caps: lost/stuck is a comparison result
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock); device state matches no landed count">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#b35c00" class="" title="journal-c+lock/store-changed-outside@kill#next
+chain 2 / device 2 / calls 4
+outcomes: busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">stuck<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="journal-c+lock/journal-unreadable@kill
+chain 2 / device 1 / calls 4
+outcomes: busy, busy
+interventions: 1 in 1 run(s)
+person: saw busy-late; did -; after: none
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; next call failed: LockBusy: journal-c+lock: busy (another call holds the lock)">lost<br><small class="iv">interventions 1 · after none</small></td></tr></table>
+<h2>journal-c@own-reader <small>(comparison)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs no. Loses in: cut-after-submit@kill#fail-entirely-relands network-detour@kill two-processes@kill ttl-boundary-lag@kill store-changed-outside@kill#other journal-unreadable@kill. Stuck in: account-switch@kill#later. Interventions: 3 in 3 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#1f7a3a" class="" title="journal-c@own-reader/cut-after-submit@kill#fail-fallible
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped
+early [] late [pending,dropped]; 1 call(s) recorded failed on chain">ok</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class="" title="journal-c@own-reader/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 2 / calls 3
+outcomes: dropped
+early [dropped] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#8c1d18" class="" title="journal-c@own-reader/account-switch@kill#first
+chain 1 / device 2 / calls 3
+outcomes: pending, stored
+account B: chain 1 device 2 next ok; account A: chain 2 device 1; device 2 &gt; chain 1: holds a call the chain does not">wrong-verdict</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b35c00" class="" title="journal-c@own-reader/account-switch@kill#later
+chain 0 / device 0 / calls 5
+outcomes: pending, conflict, stored
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+next call failed: journal-c: an earlier call is conflict; account B: chain 0 device 0 next failed; account A: chain 3 device 3">stuck<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class="" title="journal-c@own-reader/network-detour@kill
+chain 3 / device 2 / calls 3
+outcomes: dropped">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="journal-c@own-reader/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#1f7a3a" class=" out" title="journal-c@own-reader/two-processes@kill#kill-holder
+chain 3 / device 3 / calls 4
+outcomes: stored
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class="" title="journal-c@own-reader/fail-fallible@kill
+chain 2 / device 2 / calls 3">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#b3261e" class="" title="journal-c@own-reader/ttl-boundary-lag@kill
+chain 3 / device 2 / calls 3
+outcomes: dropped">lost</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#1f7a3a" class="" title="journal-c@own-reader/ttl-boundary-lag@kill#replica
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="journal-c@own-reader/store-changed-outside@kill#other
+chain 2 / device ? / calls 4
+outcomes: pending, conflict
+interventions: 1 in 1 run(s)
+person: saw conflict; did -; after: none
+outside caps: lost/stuck is a comparison result
+next call failed: journal-c: an earlier call is conflict; device state matches no landed count">lost<br><small class="iv">interventions 1 · after none</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class="" title="journal-c@own-reader/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="journal-c@own-reader/journal-unreadable@kill
+chain 2 / device 1 / calls 4
+outcomes: recover-failed
+interventions: 1 in 1 run(s)
+person: saw recover-failed; did -; after: none
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; recover() threw: SyntaxError: Unterminated string in JSON at position 431 (line 1 column 432) at JSON.parse (&lt;anonymo; next call failed: SyntaxError">lost<br><small class="iv">interventions 1 · after none</small></td></tr></table>
+<h2>official-best <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore yes, backup yes, tabs no. Loses in: cut-after-submit@kill#fail-entirely-relands account-switch@kill#first account-switch@kill#later network-detour@kill two-processes@kill two-processes@kill#kill-holder ttl-boundary-lag@kill ttl-boundary-lag@kill#replica store-changed-outside@kill#other journal-unreadable@kill. Stuck in: nowhere. Interventions: 0 in 0 cell run(s), person actions 0. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-after-submit@kill#fail-fallible
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []; 1 call(s) recorded failed on chain">ok</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+early [] late []">lost</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#b3261e" class=" out" title="official-best/account-switch@kill#first
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 2 device 1">lost</td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#b3261e" class=" out" title="official-best/account-switch@kill#later
+chain 3 / device 2 / calls 4
+outside caps: lost/stuck is a comparison result
+account B: chain 1 device 1 next ok; account A: chain 3 device 2">lost</td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#b3261e" class=" out" title="official-best/network-detour@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#b3261e" class=" out" title="official-best/two-processes@kill
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#b3261e" class=" out" title="official-best/two-processes@kill#kill-holder
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#1f7a3a" class=" out" title="official-best/fail-fallible@kill
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#b3261e" class=" out" title="official-best/ttl-boundary-lag@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#b3261e" class=" out" title="official-best/ttl-boundary-lag@kill#replica
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="official-best/store-changed-outside@kill#other
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost</td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class=" out" title="official-best/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="official-best/journal-unreadable@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result
+0 journal record(s) cut in half">lost</td></tr></table>
+<h2>call-guard <small>(pass statements asserted)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs yes. Loses in: store-changed-outside@kill#other journal-unreadable@kill. Stuck in: cut-after-submit@kill#fail-fallible fail-fallible@kill. Interventions: 7 in 7 cell run(s), person actions 4. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#b35c00" class="" title="call-guard/cut-after-submit@kill#fail-fallible
+chain 1 / device 1 / calls 5
+outcomes: pending, undecidable, undecidable
+interventions: 1 in 1 run(s)
+person: saw undecidable; did resolve-drop; after: ok
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; 1 call(s) recorded failed on chain; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red">stuck<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 3 / calls 3
+outcomes: pending, pending, stored">ok</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#1f7a3a" class="" title="call-guard/account-switch@kill#first
+chain 1 / device 1 / calls 3
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -
+account B: chain 1 device 1 next ok; account A: chain 2 device 2">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#1f7a3a" class="" title="call-guard/account-switch@kill#later
+chain 1 / device 1 / calls 4
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -
+account B: chain 1 device 1 next ok; account A: chain 3 device 3">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#1f7a3a" class="" title="call-guard/network-detour@kill
+chain 3 / device 3 / calls 3
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#1f7a3a" class="" title="call-guard/two-processes@kill
+chain 50 / device 50 / calls 100">ok</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#1f7a3a" class="" title="call-guard/two-processes@kill#kill-holder
+chain 3 / device 3 / calls 4
+outcomes: stored">ok</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#b35c00" class="" title="call-guard/fail-fallible@kill
+chain 1 / device 1 / calls 5
+outcomes: undecidable
+interventions: 1 in 1 run(s)
+person: saw undecidable; did resolve-drop; after: ok
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red">stuck<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#1f7a3a" class="" title="call-guard/ttl-boundary-lag@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#1f7a3a" class="" title="call-guard/ttl-boundary-lag@kill#replica
+chain 3 / device 3 / calls 3
+outcomes: offline, stored">ok</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="call-guard/store-changed-outside@kill#other
+chain 2 / device ? / calls 5
+outcomes: pending, conflict
+interventions: 1 in 1 run(s)
+person: saw conflict; did resolve-store; after: ok
+outside caps: lost/stuck is a comparison result
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; device state matches no landed count">lost<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class="" title="call-guard/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="call-guard/journal-unreadable@kill
+chain 2 / device 1 / calls 5
+outcomes: unreadable
+interventions: 1 in 1 run(s)
+person: saw unreadable; did discard; after: lost
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry 787f8268f33b… cannot be read (wrong password or damaged file): Unte; after the person (discard): lost, chain 3 device 2">lost<br><small class="iv">interventions 1 · after lost</small></td></tr></table>
+<h2>vault-guard-portable <small>(pass statements asserted)</small></h2>
+<p>caps: journal yes, durableStore yes, backup yes, tabs yes. Loses in: store-changed-outside@kill#other journal-unreadable@kill. Stuck in: cut-after-submit@kill#fail-fallible fail-fallible@kill. Interventions: 7 in 7 cell run(s), person actions 4. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@kill / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td class="none">—</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td class="none">—</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td class="none">—</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)</td><td class="none">—</td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-fallible</td><td>variant fail-fallible</td><td style="background:#b35c00" class="" title="vault-guard-portable/cut-after-submit@kill#fail-fallible
+chain 1 / device 1 / calls 5
+outcomes: pending, undecidable, undecidable
+interventions: 1 in 1 run(s)
+person: saw undecidable; did resolve-drop; after: ok
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; 1 call(s) recorded failed on chain; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red">stuck<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>4</td><td>cut-after-submit#fail-entirely-relands</td><td>variant fail-entirely-relands</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-submit@kill#fail-entirely-relands
+chain 3 / device 3 / calls 3
+outcomes: pending, pending, stored">ok</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td class="none">—</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td class="none">—</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td class="none">—</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td class="none">—</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td class="none">—</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td class="none">—</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td class="none">—</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td class="none">—</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td class="none">—</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td class="none">—</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td class="none">—</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출</td><td class="none">—</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출</td><td class="none">—</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch</td><td>A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)</td><td class="none">—</td></tr>
+<tr><td>19</td><td>account-switch#first</td><td>variant first</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/account-switch@kill#first
+chain 1 / device 1 / calls 3
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -
+account B: chain 1 device 1 next ok; account A: chain 2 device 2">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>19</td><td>account-switch#later</td><td>variant later</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/account-switch@kill#later
+chain 1 / device 1 / calls 4
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -
+account B: chain 1 device 1 next ok; account A: chain 3 device 3">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>20</td><td>network-detour</td><td>망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/network-detour@kill
+chain 3 / device 3 / calls 3
+outcomes: foreign, stored
+interventions: 1 in 1 run(s)
+person: saw foreign; did -; after: -">ok<br><small class="iv">interventions 1</small></td></tr>
+<tr><td>21</td><td>two-processes</td><td>진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/two-processes@kill
+chain 50 / device 50 / calls 100">ok</td></tr>
+<tr><td>21</td><td>two-processes#kill-holder</td><td>variant kill-holder</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/two-processes@kill#kill-holder
+chain 3 / device 3 / calls 4
+outcomes: stored">ok</td></tr>
+<tr><td>23</td><td>fail-fallible</td><td>끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)</td><td style="background:#b35c00" class="" title="vault-guard-portable/fail-fallible@kill
+chain 1 / device 1 / calls 5
+outcomes: undecidable
+interventions: 1 in 1 run(s)
+person: saw undecidable; did resolve-drop; after: ok
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (undec; stuck until a person acts (resolve / discard), then ok: counted as an intervention, not red">stuck<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>24</td><td>ttl-boundary-lag</td><td>4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/ttl-boundary-lag@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok</td></tr>
+<tr><td>24</td><td>ttl-boundary-lag#replica</td><td>variant replica</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/ttl-boundary-lag@kill#replica
+chain 3 / device 3 / calls 3
+outcomes: offline, stored">ok</td></tr>
+<tr><td>25</td><td>store-changed-outside</td><td>4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출</td><td class="none">—</td></tr>
+<tr><td>25</td><td>store-changed-outside#other</td><td>variant other</td><td style="background:#b3261e" class=" out" title="vault-guard-portable/store-changed-outside@kill#other
+chain 2 / device ? / calls 5
+outcomes: pending, conflict
+interventions: 1 in 1 run(s)
+person: saw conflict; did resolve-store; after: ok
+outside caps: lost/stuck is a comparison result
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl; device state matches no landed count">lost<br><small class="iv">interventions 1 · after ok</small></td></tr>
+<tr><td>25</td><td>store-changed-outside#next</td><td>variant next</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/store-changed-outside@kill#next
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok</td></tr>
+<tr><td>26</td><td>journal-unreadable</td><td>4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출</td><td style="background:#b3261e" class=" out" title="vault-guard-portable/journal-unreadable@kill
+chain 2 / device 1 / calls 5
+outcomes: unreadable
+interventions: 1 in 1 run(s)
+person: saw unreadable; did discard; after: lost
+outside caps: lost/stuck is a comparison result
+1 journal record(s) cut in half; next call failed: Error: call-guard: journal entry 9d55f5989de8… cannot be read (wrong password or damaged file): Unte; after the person (discard): lost, chain 3 device 2">lost<br><small class="iv">interventions 1 · after lost</small></td></tr></table>
+</body></html>
