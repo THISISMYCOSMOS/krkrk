@@ -1,10 +1,9 @@
-   0.6s Chromium chromium-1243; parts v2
-   0.6s === V2: two tabs, same profile, update() 50 times each at once -> 100 applied, generation +100; control: bare Level get-then-set in two tabs (PROBE L4)
-   3.2s   round 1: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1310 ms; the two tabs' update loops overlapped 1275 ms
-   4.6s   round 2: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1114 ms; the two tabs' update loops overlapped 1093 ms
-   5.8s   round 3: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 996 ms; the two tabs' update loops overlapped 970 ms
-   5.8s PASS V2: 3/3 rounds with 100 of 100 updates applied and generation exactly +100
-   6.2s   control round 1: errors 0/0; final 64 (lost 36)
-   6.6s   control round 2: errors 0/0; final 73 (lost 27)
-   7.0s   control round 3: errors 0/0; final 82 (lost 18)
-   7.0s PASS V2 control: the bare provider lost updates in 3/3 rounds (it must lose, else the comparison shows nothing)
+ 131.6s === V2: two tabs, same profile, update() 50 times each at once -> 100 applied, generation +100; control: bare Level get-then-set in two tabs (PROBE L4)
+ 134.6s   round 1: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1521 ms; the two tabs' update loops overlapped 1481 ms
+ 136.2s   round 2: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1369 ms; the two tabs' update loops overlapped 1338 ms
+ 137.9s   round 3: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1324 ms; the two tabs' update loops overlapped 1267 ms
+ 137.9s PASS V2: 3/3 rounds with 100 of 100 updates applied and generation exactly +100
+ 138.4s   control round 1: errors 0/0; final 78 (lost 22)
+ 138.9s   control round 2: errors 0/0; final 100 (lost 0)
+ 139.6s   control round 3: errors 0/0; final 66 (lost 34)
+ 139.6s PASS V2 control: the bare provider lost updates in 2/3 rounds (it must lose, else the comparison shows nothing)

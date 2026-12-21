@@ -1,31 +1,30 @@
-   0.5s Chromium chromium-1243; parts race
-   0.5s === first-write salt race (PROBE L3): two tabs open a FRESH store at the same moment and write DIFFERENT ids; reload both, read both
-   2.2s   vault state round 1: ok / ok -> {"n":"1n","tag":""} / {"n":"2n","tag":""}
-   7.4s   vault         state    0/10 rounds with a lost or unreadable first write
-   7.8s   raw state round 1: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-   8.2s   raw state round 2: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
-   8.7s   raw state round 3: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
-   9.1s   raw state round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
-   9.7s   raw state round 5: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  10.2s   raw state round 6: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
-  10.6s   raw state round 7: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  11.1s   raw state round 8: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  11.6s   raw state round 9: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  12.0s   raw state round 10: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  12.0s   bare control  state    10/10 rounds with a lost or unreadable first write
-  12.8s   vault signing round 1: ok / ok -> {"tag":"schnorr","value":"1111 / {"tag":"schnorr","value":"2222
-  20.1s   vault         signing  0/10 rounds with a lost or unreadable first write
-  20.5s   raw signing round 1: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  21.0s   raw signing round 2: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  21.4s   raw signing round 3: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  21.8s   raw signing round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  22.2s   raw signing round 5: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  22.6s   raw signing round 6: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  23.0s   raw signing round 7: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
-  23.5s   raw signing round 8: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  23.9s   raw signing round 9: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  24.2s   raw signing round 10: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
-  24.2s   bare control  signing  10/10 rounds with a lost or unreadable first write
-  24.2s PASS salt race, state sub-store, vault: 0/10 (bare Level control: 10/10)
-  24.2s PASS salt race, signing-key sub-store ('include'), vault: 0/10 (bare Level control: 10/10)
-  24.2s   controls: state 10/10, signing keys 10/10 (reported as measured; PROBE-W0 L3 saw 10/10 for state)
+ 139.7s === first-write salt race (PROBE L3): two tabs open a FRESH store at the same moment and write DIFFERENT ids; reload both, read both
+ 142.2s   vault state round 1: ok / ok -> {"n":"1n","tag":""} / {"n":"2n","tag":""}
+ 150.3s   vault         state    0/10 rounds with a lost or unreadable first write
+ 151.0s   raw state round 1: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 152.0s   raw state round 2: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 152.8s   raw state round 3: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 153.6s   raw state round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 154.4s   raw state round 5: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 155.3s   raw state round 6: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 156.0s   raw state round 7: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 156.8s   raw state round 8: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 157.5s   raw state round 9: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 158.2s   raw state round 10: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 158.2s   bare control  state    10/10 rounds with a lost or unreadable first write
+ 159.4s   vault signing round 1: ok / ok -> {"tag":"schnorr","value":"1111 / {"tag":"schnorr","value":"2222
+ 171.3s   vault         signing  0/10 rounds with a lost or unreadable first write
+ 172.1s   raw signing round 1: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 172.8s   raw signing round 2: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 173.6s   raw signing round 3: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 174.3s   raw signing round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 175.1s   raw signing round 5: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 175.9s   raw signing round 6: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 176.7s   raw signing round 7: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 177.3s   raw signing round 8: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 177.9s   raw signing round 9: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 178.5s   raw signing round 10: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 178.5s   bare control  signing  10/10 rounds with a lost or unreadable first write
+ 178.5s PASS salt race, state sub-store, vault: 0/10 (bare Level control: 10/10)
+ 178.5s PASS salt race, signing-key sub-store ('include'), vault: 0/10 (bare Level control: 10/10)
+ 178.5s   controls: state 10/10, signing keys 10/10 (reported as measured; PROBE-W0 L3 saw 10/10 for state)

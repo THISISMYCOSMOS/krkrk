@@ -1,0 +1,34 @@
+1 normal tab close: journal after restart [submitted] -> reconcile stored -> votes 1
+2 reload: journal after restart [submitted] -> reconcile stored -> votes 1
+3 renderer crash: journal after restart [submitted] -> reconcile stored -> votes 1
+4 whole browser SIGKILL, same profile: journal after restart [submitted] -> reconcile stored -> votes 1
+5 two tabs at once: [stored:SucceedEntirely] [busy] -> votes 1
+6 reconcile in tab 2 during tab 1's call: busy -> tab 1 still stores, votes 2
+7 two accounts, one profile: A's tab closed after submit [submitted@A] -> on B reconcile foreign, B votes 0, journal [submitted@A] -> on A reconcile stored, A votes 1, B votes 0
+8 reload after submit, then 3 reloads while reconcile runs: [submitted] reload during reconcile -> [submitted] reload during reconcile -> [submitted] reload during reconcile -> [submitted] reconcile stored -> votes 1
+9 same-account reconnect: [submitted@A] -> reconcile stored, A 1 -> reconcile again '' -> next call stored:SucceedEntirely, A 2; A writes init 1 guard 2; submitted as [A,A]; journal 0
+10 unscoped entry opened on B: [submitted] -> B reconcile foreign, B 0 (guard writes 0), journal 1; B call busy, submits 1 -> unscoped guard reconcile stored, unscoped 1 (guard writes 1), journal 0, again ''; B 0 (guard writes 0)
+11 A->B right after submit (pinned providers): A's call stored:SucceedEntirely; A 1 (guard writes 1), B 0 (guard writes 0); submitted as [A]; journal 0; B reconcile ''
+12 control, follow.ts without scopeNow, A->B after submit: stored:SucceedEntirely; A 0 (guard writes 0), B 1 (guard writes 1); journal 0
+12 follow.ts + scopeNow, A->B after submit: notstored:foreign; A 0 (guard writes 0), B 0 (guard writes 0), journal [submitted@A] -> back on A reconcile stored, A 1 (guard writes 1), again ''; B 0 (guard writes 0); submitted as [A]; journal 0
+13a stale decision across tabs: both tabs show conflict (A 99) -> tab 2 drop ok:removed, A 99, journal 0 -> tab 2 next call notstored:conflict (A 55, journal 1) -> tab 1 old 'store' stale, old 'drop' stale: A 55, guard writes 0->0, journal 1 -> tab 1 fresh conflict 'store' ok:removed: A 100, journal 0
+13b stale 'drop' after the stored state was restored (conflict shown at A 99, now A 0): old 'drop' stale, made-up seen stale: A 0, guard writes 0->0, journal 1 -> reconcile stored, A 1, journal 0
+14 A->B while proving: follow.ts + scopeNow: notsent, A 0 (guard writes 0), B 0 (guard writes 0), submitted as [], journal 0 | pinned: stored:SucceedEntirely, A 1 (guard writes 1), B 0 (guard writes 0), submitted as [A], journal 0 | control (pinned store, following submitter, no scopeNow): stored:SucceedEntirely, A 1 (guard writes 1), B 0 (guard writes 0), submitted as [B], journal 0
+  vault after 1: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
+  vault after 2: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
+  vault after 3: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
+  vault after 4: - gen 2/expected 2 (counter 1), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
+  vault after 5-6: - gen 3/writes 3, A gen 0/writes 0, B gen 0/writes 0
+  vault after 7: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+  vault after 8: - gen 2/writes 2, A gen 0/writes 0, B gen 0/writes 0
+  vault after 9: - gen 1/writes 1, A gen 3/writes 3, B gen 0/writes 0
+  vault after 10: - gen 2/writes 2, A gen 0/writes 0, B gen 1/writes 1
+  vault after 11: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+  vault after 12a: - gen 1/writes 1, A gen 1/writes 1, B gen 2/writes 2
+  vault after 12b: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+  vault after 13a: - gen 1/writes 1, A gen 4/writes 4, B gen 0/writes 0
+  vault after 13b: - gen 1/writes 1, A gen 4/writes 4, B gen 0/writes 0
+  vault after 14: - gen 1/writes 1, A gen 1/writes 1, B gen 1/writes 1
+  vault after 14.2: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+  vault after 14.3: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+ok V4: B3 set (trials 1–8) 8/8 on the vault; all trials 14/14 (failed blocks: none); vault meta after each block (V-I1/V-I2: generation = writes through the vault, outside writes 0): 17/17 blocks (Chromium chromium-1243)

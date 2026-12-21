@@ -2,7 +2,8 @@
 // and is not changed) run on top of the vault: the page (test/vault.v4-page.ts) is test/browser/page.ts with the
 // private state store replaced by one vault per account over the official Level provider (browser-level). Trials 1–8
 // are the B3 set that V4 counts ("8종"); 9–14 (A13) run too. The assertions are run.ts's, unchanged; each trial is
-// wrapped so one failure does not hide the others.
+// wrapped so one failure does not hide the others. After every block a fresh tab checks the vault side: generation of
+// each account's key = the writes made through the vault (V-I1/V-I2, meta() settles first), outside writes 0.
 //   PLAYWRIGHT_PATH=/opt/node-tools/node_modules/playwright/index.js node test/vault.v4.ts
 // Log: test/logs/vault-browser-v4.txt
 import http from 'node:http';
@@ -48,7 +49,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ data }));
   }
   res.statusCode = 404; res.end();
-}
+});
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://localhost:${(server.address() as any).port}/`;
 
@@ -70,7 +71,33 @@ async function openPage(ctx: any) {
 const submitted = (page: any) => new Promise<void>((r) => page.on('console', (m: any) => { if (/event submitted/.test(m.text())) r(); }));
 const results: string[] = [];
 const within = <T>(p: Promise<T>, ms = 3000) => Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
-async function stop(b: Awaited<ReturnType<typeof startBrowser>>, profile: string) {
+// After every trial block (in stop, before the kill): a fresh tab reads each account's vault meta for the trial key
+// (meta() settles first, 1.2.5) and compares it with the page's write counters. Every write in these trials goes through
+// the vault, so V-I1/V-I2 here mean: generation = init + guard + app writes exactly, and no outside write was detected.
+const vaultLines: string[] = []; let vaultBad = 0;
+// expect: the trial's known write count per account, used where the counter cannot be trusted (trial 4: Chromium
+// commits localStorage to disk lazily, so a SIGKILL drops the counter's last bump while the vault's IndexedDB write
+// survives; the line shows both).
+async function vaultCheck(ctx: any, expect?: Record<string, number>) {
+  const page = await ctx.newPage();
+  const ready = new Promise<void>((r) => page.on('console', (m: any) => { if (m.text().includes('[page] ready')) r(); }));
+  await page.goto(url); await ready;                 // no cg.init(): the check adds no write
+  const parts: string[] = [];
+  for (const a of [undefined, 'A', 'B']) {
+    const m = await page.evaluate((a: any) => (window as any).cg.vaultMeta(a), a);
+    const w = await page.evaluate((a: any) => (window as any).cg.writes(a), a);
+    const writes = w.init + w.guard + w.app; const gen = m?.generation ?? 0; const want = expect?.[a ?? '-'] ?? writes;
+    const good = gen === want && (m?.outsideWrites ?? 0) === 0;
+    if (!good) vaultBad++;
+    parts.push(`${a ?? '-'} gen ${gen}/${expect ? `expected ${want} (counter ${writes})` : `writes ${writes}`}${m?.outsideWrites ? ` outside ${m.outsideWrites}` : ''}${good ? '' : ' <- MISMATCH'}`);
+  }
+  await page.close();
+  return parts.join(', ');
+}
+let block = '?', stops = 0;
+async function stop(b: Awaited<ReturnType<typeof startBrowser>>, profile: string, expect?: Record<string, number>) {
+  const label = block + (++stops > 1 ? `.${stops}` : '');
+  try { vaultLines.push(`  vault after ${label}: ${await vaultCheck(b.ctx, expect)}`); } catch (e) { vaultBad++; vaultLines.push(`  vault after ${label}: check failed ${(e as Error).message.slice(0, 160)}`); }
   const gone = new Promise((r) => (b.proc.exitCode !== null ? r(0) : b.proc.once('exit', r)));
   b.proc.kill('SIGKILL'); await gone;
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir; leave it */ }
@@ -93,12 +120,13 @@ async function trial0(name: string, cut: (b: Awaited<ReturnType<typeof startBrow
   const line = `${name}: journal after restart [${before}] -> reconcile ${rec || '(nothing)'} -> votes ${votes}`;
   console.log(line); results.push(line);
   assert.equal(votes, '1', name); assert.equal(await p2.evaluate(() => (window as any).cg.pending()), '');
-  await stop(b, profile);
+  await stop(b, profile, { '-': 2, A: 0, B: 0 }); // init { votes: 0 } + the one store by reconcile
 }
 
 const failures: string[] = [];
 const okLabels = new Set<string>();
 async function T(label: string, fn: () => Promise<void>) {
+  block = label; stops = 0;
   try { await fn(); okLabels.add(label); } catch (e) { const l = `FAIL trial ${label}: ${String((e as Error)?.stack ?? e).split('\n').slice(0, 3).join(' | ').slice(0, 400)}`; console.log(l); results.push(l); failures.push(label); }
 }
 const trial = (name: string, cut: Parameters<typeof trial0>[1]) => T(name.split(' ')[0], () => trial0(name, cut));
@@ -362,7 +390,9 @@ server.close();
 const ok = (...ls: string[]) => ls.every((l) => okLabels.has(l));
 const b3 = [ok('1'), ok('2'), ok('3'), ok('4'), ok('5-6'), ok('5-6'), ok('7'), ok('8')].filter(Boolean).length;       // trials 5 and 6 share one block
 const all = b3 + [ok('9'), ok('10'), ok('11'), ok('12a', '12b'), ok('13a', '13b'), ok('14')].filter(Boolean).length;
-const summary = `V4: B3 set (trials 1–8) ${b3}/8 on the vault; all trials ${all}/14 (failed blocks: ${failures.length ? failures.join(', ') : 'none'}) (Chromium ${chromium.executablePath().split('/').slice(-3, -2)})`;
-console.log((failures.length ? 'FAIL ' : 'ok ') + summary);
-writeFileSync(path.join(here, 'logs', 'vault-browser-v4.txt'), [...results, (failures.length ? 'FAIL ' : 'ok ') + summary].join('\n') + '\n');
-process.exit(failures.length ? 1 : 0);
+const vsum = `vault meta after each block (V-I1/V-I2: generation = writes through the vault, outside writes 0): ${vaultLines.length - vaultBad}/${vaultLines.length} blocks`;
+const summary = `V4: B3 set (trials 1–8) ${b3}/8 on the vault; all trials ${all}/14 (failed blocks: ${failures.length ? failures.join(', ') : 'none'}); ${vsum} (Chromium ${chromium.executablePath().split('/').slice(-3, -2)})`;
+const bad = failures.length > 0 || vaultBad > 0;
+console.log(vaultLines.join('\n')); console.log((bad ? 'FAIL ' : 'ok ') + summary);
+writeFileSync(path.join(here, 'logs', 'vault-browser-v4.txt'), [...results, ...vaultLines, (bad ? 'FAIL ' : 'ok ') + summary].join('\n') + '\n');
+process.exit(bad ? 1 : 0);
