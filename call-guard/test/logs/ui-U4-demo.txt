@@ -1,21 +1,21 @@
-U4 demo page (C11): 2026-12-21T09:36:35.943Z
-   0.1s -- scene 1: reload
-   2.9s    before reload: left device 1 / chain 1, right device 1 / chain 1
-   3.5s    after reload:  left device 0 / chain 1, right device 1 / chain 1
-   3.5s PASS left lost its vote on reload (chain 1, device 0)
-   3.5s PASS right kept it (chain 1 = device 1)
-   3.7s -- scene 2: close after submit
+U4 demo page (C11): 2026-12-21T10:32:46.906Z
+   0.7s -- scene 1: reload
+   3.3s    before reload: left device 1 / chain 1, right device 1 / chain 1
+   3.8s    after reload:  left device 0 / chain 1, right device 1 / chain 1
+   3.8s PASS left lost its vote on reload (chain 1, device 0)
+   3.8s PASS right kept it (chain 1 = device 1)
+   4.0s -- scene 2: close after submit
    4.7s    both submitted (chain submits 2), right screen waiting
    6.2s PASS closing while the right call waits asks first (close warning)
-   7.5s    reopened: left device 0 / chain 1, right device 1 / chain 1
-   7.5s PASS left: the vote landed on the chain but the device does not have it
-   7.5s PASS right: reopened, call-guard settled it: chain 1 = device 1 (screen done)
-   7.6s -- scene 3: backup -> new profile
-  11.3s    backup file 2278 bytes
-  12.1s PASS new profile, right: "이 기기에는 이 계약의 값이 없어요… 백업을 가져와 주세요" (absent)
-  13.9s    new profile after restore: left device 0 (no backup to restore), right device 1
-  13.9s PASS left: nothing to restore in the new profile (device 0)
-  13.9s PASS right: the backup restored the vote (device 1)
-  14.0s PASS no request left localhost (0 refused)
-  14.0s PASS no uncaught page error (0)
-  14.0s OK: 10 passed, 0 failed
+   7.3s    reopened: left device 0 / chain 1, right device 1 / chain 1
+   7.3s PASS left: the vote landed on the chain but the device does not have it
+   7.3s PASS right: reopened, call-guard settled it: chain 1 = device 1 (screen done)
+   7.4s -- scene 3: backup -> new profile
+  10.9s    backup file 2278 bytes
+  11.6s PASS new profile, right: "이 기기에는 이 계약의 값이 없어요… 백업을 가져와 주세요" (absent)
+  13.3s    new profile after restore: left device 0 (no backup to restore), right device 1
+  13.3s PASS left: nothing to restore in the new profile (device 0)
+  13.3s PASS right: the backup restored the vote (device 1)
+  13.4s PASS no request left localhost (0 refused)
+  13.4s PASS no uncaught page error (0)
+  13.4s OK: 10 passed, 0 failed

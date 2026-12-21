@@ -7,6 +7,7 @@ import {
   DEVICE_STATES, deviceState, deviceActions, deviceView, fromError, type CallState, type CallModel, type CallInput,
   type ImportRow, type Lang,
 } from '../../ui/core/index.ts';
+import { fromPortableRow } from '../../ui/core/index.ts';
 import { K, H1, H2, info, settled, result, official, errors, inState, COLUMNS } from './core.fixtures.ts';
 
 let checks = 0;
@@ -146,6 +147,10 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.deepEqual(stepCall(nd, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'store', confirm: true }).effects, []);
   const s1 = stepCall(nd, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'store' });
   assert.deepEqual(s1.effects, []); assert.equal(s1.model.confirm?.action, 'resolve');
+  { const c = stepCall(s1.model, { type: 'user', action: 'cancel' }); assert.equal(c.model.confirm, undefined); assert.equal(c.model.state, s1.model.state); assert.deepEqual(c.effects, []);
+    assert.equal(callView(c.model, { role: 'operator' }).confirming, undefined);
+    assert.equal(callView(s1.model, { role: 'operator' }).confirming?.cancelLabel, text('ko', 'action.cancel'));
+    assert.deepEqual(stepCall(c.model, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'store', confirm: true }).effects, [], 'confirm after cancel does nothing'); }
   assert.equal(callView(s1.model, { role: 'operator' }).confirming?.message, text('ko', 'operator.confirm'));
   // a different choice on step 2: nothing
   assert.deepEqual(stepCall(s1.model, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'drop', confirm: true }).effects, []);
@@ -279,6 +284,27 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   s({ type: 'user', action: 'allow-rollback', key: 'k1', seen: dev, role: 'operator', confirm: true, reason: 'wrong vote' });
   assert.deepEqual(im.choices.k1, { allowRollback: true, reason: 'wrong vote', seen: dev });
   assert.equal(importView(im, { role: 'operator' }).rows.length, 4);
+
+  // whole-file unreadable (no key): reenter-password works from core; other actions without a key do nothing
+  { let w = initialImport();
+    const sw = (i: Parameters<typeof stepImport>[1]) => { const r = stepImport(w, i); w = r.model; return r.effects; };
+    sw({ type: 'user', action: 'pick' }); sw({ type: 'inspected', rows: [{ verdict: 'unreadable' }] });
+    assert.deepEqual(sw({ type: 'user', action: 'acknowledge' }), []); assert.equal(w.state, 'import-review');
+    assert.deepEqual(sw({ type: 'user', action: 'reenter-password' }), [{ kind: 'askPassword' }]); assert.equal(w.state, 'import-idle'); }
+  // cancel: first click -> back; a second click without a new first one does nothing
+  { let w = initialImport();
+    const sw = (i: Parameters<typeof stepImport>[1]) => { const r = stepImport(w, i); w = r.model; return r.effects; };
+    sw({ type: 'user', action: 'pick' }); sw({ type: 'inspected', rows: [{ key: 'k2', verdict: 'diverged', device: dev }] });
+    const op = { key: 'k2', seen: dev, role: 'operator' as const };
+    sw({ type: 'user', action: 'take-backup', ...op }); assert.ok(w.confirm);
+    assert.equal(importView(w, { role: 'operator' }).confirming?.cancelLabel, text('ko', 'action.cancel')); assert.equal(importView(w).confirming, undefined);
+    assert.deepEqual(sw({ type: 'user', action: 'cancel' }), []); assert.equal(w.confirm, undefined); assert.equal(w.state, 'import-review');
+    sw({ type: 'user', action: 'take-backup', ...op, confirm: true }); assert.deepEqual(w.choices, {}, 'confirm after cancel does nothing');
+    sw({ type: 'user', action: 'cancel' }); assert.equal(w.state, 'import-review'); }
+  // fromPortableRow
+  assert.deepEqual(fromPortableRow({ verdict: 'foreign', detail: 'a backup of another network (x)' }), { verdict: 'foreign', network: true });
+  assert.deepEqual(fromPortableRow({ verdict: 'foreign', detail: 'a backup of another account' }), { verdict: 'foreign' });
+  assert.deepEqual(fromPortableRow({ key: 'k', verdict: 'newer', seen: { generation: 2, stateHash: 'h' }, needs: 'allowDelete', detail: '' }), { key: 'k', verdict: 'newer', device: { generation: 2, stateHash: 'h' }, tombstone: true });
   const eff = s({ type: 'user', action: 'apply' }); assert.equal(im.state, 'import-applying');
   assert.deepEqual(eff, [{ kind: 'importBackup', choices: { k2: { take: 'backup', seen: dev }, k1: { allowRollback: true, reason: 'wrong vote', seen: dev } } }]);
   assert.equal(importView(im).blocksCalls, true);
@@ -354,7 +380,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   const JARGON = /트랜잭션|TTL|reconcile|resolve|discard|해시|일지|저널|journal|nonce|논스|인덱서|indexer|guard|가드|증명|proof|scope|vault|Level|genesis|제네시스|시드|seen|커밋|롤백|노드|체인|ledger|원장|DUST/i;
   for (const [k, s] of Object.entries(COPY.ko)) {
     assert.ok(!JARGON.test(s), `ko.${k} uses jargon: ${s}`);
-    if (k.startsWith('action.')) continue;
+    if (k.startsWith('action.') || k.startsWith('label.')) continue; // buttons and field labels are phrases, not sentences
     for (const sentence of s.split(/(?<=[.?!])\s+/)) assert.match(sentence, /(요|요\.|요\?)$/, `ko.${k} not 해요체: "${sentence}"`);
     assert.ok(!/습니다|합니다|한다\.|이다\./.test(s), `ko.${k} not plain 해요체`);
   }

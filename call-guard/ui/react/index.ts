@@ -4,5 +4,5 @@ export { useCallGuard, type UseCallGuardOptions, type CallGuardScreen, type ActO
 export { StatusBanner, DecisionDialog, useCloseWarning } from './components.tsx';
 export { BackupPanel, type BackupPort } from './BackupPanel.tsx';
 export { createCallDriver, createGuardEvents, type CallDriver, type DriverOptions, type GuardPort, type Subscribe } from './driver.ts';
-export { createImportDriver, fromPortableRow, type ImportDriver, type ImportPort, type PortableRow } from './import-driver.ts';
-export { t, PENDING_KEYS } from './copy.ts';
+export { createImportDriver, type ImportDriver, type ImportPort } from './import-driver.ts';
+export { t } from './copy.ts';

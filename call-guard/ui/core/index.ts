@@ -7,3 +7,4 @@ export * from './import.ts';
 export * from './device.ts';
 export { COPY, text, RETRY_CLAIMS, RETRY_CLAIM_PREFIXES, type Lang } from './copy.ts';
 export * from './selectors.ts';
+export { fromPortableRow, type PortableRow } from './portable-row.ts';
