@@ -9,7 +9,7 @@ import {
   backupOf, inspect, doImport, rowOf, forge, officialExport, openPayload, type Device,
 } from './portable.fixture.ts';
 import { keyOf, LEDGER_ERA } from './portable.src.ts';
-import type { ImportChoice, ImportReport } from '../portable/index.ts';
+import { relation, type ImportChoice, type ImportReport, type PortMeta } from '../portable/index.ts';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 
@@ -296,6 +296,46 @@ test('7 older: refused; allowRollback + reason + seen rolls back; afterwards the
 });
 
 // ---------------------------------------------------------------- 8 diverged
+test('8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown', async () => {
+  const { net, a, b } = await pair();
+  const c = await makeDevice('C', net);
+  const f1 = (await backupOf(a)).file;
+  const k = sk(b, A1, 's1');
+  await row(b, f1, { key: k, verdict: 'fresh', changed: true });
+  await row(c, f1, { key: sk(c, A1, 's1'), verdict: 'fresh', changed: true });
+  await b.vault.forContract(A1).set('s1', v(11, 'b')); // B forks off A's lineage (1.2.3)
+  await c.vault.forContract(A1).set('s1', v(12, 'c')); // so does C, separately
+  const [mb, mc] = [await b.vault.meta(A1, 's1'), await c.vault.meta(A1, 's1')];
+  assert.equal(mb!.root, mc!.root); assert.notEqual(mb!.lineage, mc!.lineage);
+  assert.equal(mb!.ancestry[0].lineage, mc!.ancestry[0].lineage, 'both keep A\'s lineage as their ancestor');
+  const fc = (await backupOf(c)).file;
+  const rep = await row(b, fc, { key: k, verdict: 'diverged', changed: false });
+  assert.equal(rowOf(rep, k).needs, 'take');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(11, 'b'));
+});
+
+test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals nothing, itself included', async () => {
+  const P = (lineage: string, generation: number, stateHash: string, ancestry: Array<[string, number]> = [], root = 'r'): PortMeta => ({ root, lineage, generation, stateHash, ancestry: ancestry.map(([l, g]) => ({ lineage: l, generation: g })) });
+  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64);
+  const rows: Array<[string, PortMeta | null, PortMeta, string]> = [
+    ['no device meta', null, P('L', 1, h1), 'fresh'],
+    ['same hash', P('L', 3, h1), P('M', 1, h1, [], 'other root'), 'same'],
+    ['opaque on both sides', P('L', 2, 'opaque'), P('L', 2, 'opaque'), 'unknown'],
+    ['opaque device, later backup', P('L', 2, 'opaque'), P('L', 3, 'opaque'), 'newer'],
+    ['other root', P('L', 1, h1), P('L', 2, h2, [], 'r2'), 'diverged'],
+    ['same lineage, backup later', P('L', 1, h1), P('L', 2, h2), 'newer'],
+    ['same lineage, backup earlier', P('L', 3, h1), P('L', 2, h2), 'older'],
+    ['same lineage, same generation, other hash (clone)', P('L', 2, h1), P('L', 2, h2), 'unknown'],
+    ['device lineage in backup ancestry, device not past the fork', P('L', 2, h1), P('M', 3, h2, [['L', 2]]), 'newer'],
+    ['device lineage in backup ancestry, device wrote past the fork', P('L', 3, h1), P('M', 4, h2, [['L', 2]]), 'diverged'],
+    ['backup lineage in device ancestry, backup not past the fork', P('M', 4, h1, [['L', 2]]), P('L', 2, h2), 'older'],
+    ['backup lineage in device ancestry, backup wrote past the fork', P('M', 4, h1, [['L', 2]]), P('L', 3, h2), 'diverged'],
+    ['a shared ancestor lineage', P('M', 3, h1, [['L', 2]]), P('N', 3, h2, [['L', 2]]), 'diverged'],
+    ['same root, no relation within 16', P('M', 3, h1, [['K', 1]]), P('N', 3, h2, [['J', 1]]), 'unknown'],
+  ];
+  for (const [what, d, b, want] of rows) assert.equal(relation(d, b), want, what);
+});
+
 test('8 diverged: separate roots, and a pre-vault Level state is adopted, never fresh (must-fix 4-1)', async () => {
   const { net, a, b } = await pair();
   const f1 = (await backupOf(a)).file;
