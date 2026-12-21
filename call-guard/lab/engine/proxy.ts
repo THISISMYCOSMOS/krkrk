@@ -18,9 +18,13 @@
 // 'tab' = the Chromium tab is closed. For indexer-cut and wallet-submit-error, 'block' is the injection itself
 // (outage / one throw, the device goes on); 'kill' / 'tab' inject it and then cut.
 // probe.reached is set BEFORE the cut runs, so a runner always knows whether the point was reached (R-6: unverified).
+// LAB3: the wallet signs with its account (account = the device's scope; scene 19 counts per account); E10
+// indexerFetch is the indexer's GraphQL endpoint behind the same indexer cut; reader 'graphql' makes the E3 indexer
+// call-guard's own indexerChain (src/chain/indexer.ts) over that endpoint (scene 24).
 // No node: imports.
+import { indexerChain } from '../../src/chain/indexer.ts';
 import type { Backend } from './fake-chain.ts';
-import type { Kv, LabProviders, Method, Point, PrivateStateLike } from './contract.ts';
+import type { IndexerFetch, Kv, LabProviders, Method, Point, PrivateStateLike } from './contract.ts';
 
 export class LabCut extends Error {
   readonly point: string;
@@ -48,6 +52,10 @@ export interface ProxyOptions {
   coinPublicKey?: string;
   waitMs: number;
   pollMs: number;
+  /** The wallet account (the device's scope): stamped on each tx it balances (scene 19 counts per account). */
+  account?: string;
+  /** 'graphql': E3 = indexerChain over indexerFetch (scene 24). Default: the backend's observe (one consistent answer). */
+  reader?: 'graphql';
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -95,6 +103,10 @@ export function makeProxy(o: ProxyOptions) {
       clear: async () => { await enter(); return p.clear(); },
     };
   }
+  const indexerFetch: IndexerFetch = async (_uri, init) => {
+    const r = await indexerCall(() => o.backend.graphql(String(init.body)));
+    return { ok: true, status: 200, json: async () => r };
+  };
   const store: PrivateStateLike = { get: (id) => o.kv.get(id), set: (id, s) => o.kv.set(id, s), remove: (id) => o.kv.delete(id), clear: () => o.kv.clear() };
 
   const providers: LabProviders = {
@@ -111,7 +123,7 @@ export function makeProxy(o: ProxyOptions) {
       },
     },
     walletProvider: {
-      async balanceTx(tx: any) { await enter(); probe.counts.balance++; return o.backend.balance(tx); },
+      async balanceTx(tx: any) { await enter(); probe.counts.balance++; return o.backend.balance(tx, o.account); },
       getCoinPublicKey: () => o.coinPublicKey ?? 'lab-coin-public-key',
     },
     midnightProvider: {
@@ -149,7 +161,9 @@ export function makeProxy(o: ProxyOptions) {
       observe: async (ids: string[]) => { const a = await indexerCall(() => o.backend.observe(ids)); return { time: new Date(a.time), found: a.found, network: a.network }; },
       genesis: async () => indexerCall(() => o.backend.genesis()),
     },
+    indexerFetch,
   };
+  if (o.reader === 'graphql') providers.indexer = indexerChain('http://lab-indexer.invalid/api/v4/graphql', 10_000, indexerFetch);
 
   return {
     providers,

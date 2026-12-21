@@ -10,23 +10,31 @@
 //  - observe(ids) answers explicitly: time read before the lookups, found (best status) or null, network = genesis.
 //  - restart(): a new genesis, the old txs are gone (a devnet restart / testnet reset, scene 17).
 //  - era: the ledger era the chain (and the SDK reading it) runs (scene 18 changes it).
+//  - LAB3: a tx carries the wallet account that balanced it (scene 19 counts per account); graphql() answers the queries
+//    of src/chain/indexer.ts (and a plain one-request lookup) from the same records, with two more indexer kinds
+//    (scene 24): catchUp (an indexer catching up: in ONE request the lookups resolve at the height the request started
+//    at, block fields at the height it reached) and replicaLagMs (requests alternate between an up-to-date replica and
+//    one that lags; each answers consistently).
 // No node: imports.
 
 export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-export interface FakeTx { kind: 'lab-fake-tx'; stage: 'unproven' | 'proven' | 'finalized'; id: string; ttl: number; contract: string; psid: string; circuit: string; era: string }
+export interface FakeTx { kind: 'lab-fake-tx'; stage: 'unproven' | 'proven' | 'finalized'; id: string; ttl: number; contract: string; psid: string; circuit: string; era: string; account?: string }
 export interface ChainAnswerWire { time: number; found: { txId: string; status: TxStatus; blockHeight: number } | null; network: string }
 
 /** What a device's proxy calls. Every member is async and its arguments / results survive JSON and IPC. */
 export interface Backend {
   prove(tx: FakeTx): Promise<FakeTx>;
-  balance(tx: FakeTx): Promise<FakeTx>;
+  balance(tx: FakeTx, account?: string): Promise<FakeTx>;
   submit(tx: FakeTx): Promise<string>;
   observe(ids: string[]): Promise<ChainAnswerWire>;
   genesis(): Promise<string>;
   queryTx(id: string): Promise<{ txId: string; status: string; blockHeight: number } | null>;
   now(): Promise<number>;
   era(): Promise<string>;
+  /** LAB3 (E10): a GraphQL request to the indexer, as its JSON body; answers { data } or { errors }. */
+  graphql(body: string): Promise<{ data?: any; errors?: { message: string }[] }>;
 }
+export const BACKEND_OPS = ['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era', 'graphql'] as const;
 
 export const hex = (n = 32) => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -65,6 +73,12 @@ export class FakeChain implements Backend {
    */
   headLagMs = 0;
   staleMs = 0;
+  /** LAB3 scene 24: an indexer catching up (graphql only). `at`: the chain time it has indexed up to; each request moves it by stepMs. */
+  catchUp?: { at: number; stepMs: number };
+  /** LAB3 scene 24#replica: every other graphql request goes to a replica this far behind (consistent in itself). */
+  replicaLagMs = 0;
+  gqlSeq = 0;
+  readonly t0 = Date.parse('2026-12-19T12:00:00.000Z');
   height = 1;
   private recs = new Map<string, Rec>();
   stats = { proofs: 0, balances: 0, submits: 0, observes: 0 };
@@ -85,7 +99,7 @@ export class FakeChain implements Backend {
   }
 
   async prove(tx: FakeTx): Promise<FakeTx> { this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
-  async balance(tx: FakeTx): Promise<FakeTx> { this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs }; } // the wallet sets the TTL
+  async balance(tx: FakeTx, account?: string): Promise<FakeTx> { this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}) }; } // the wallet sets the TTL and signs with its account
   async submit(tx: FakeTx): Promise<string> {
     this.stats.submits++;
     if (tx?.stage !== 'finalized') throw new Error('1010: Invalid Transaction: not finalized');
@@ -113,6 +127,52 @@ export class FakeChain implements Backend {
   async now() { return this.timeMs - this.headLagMs; }
   async era() { return this.eraNow; }
 
+  /** Block height at chain time t (one block per blockMs since t0) and a hash that names (network, height). */
+  private hAt(t: number) { return Math.max(0, Math.floor((t - this.t0) / this.blockMs)); }
+  private hash(h: number) { return h === 0 ? this.genesisHash : `${this.genesisHash.slice(0, 48)}${h.toString(16).padStart(16, '0')}`; } // block 0 = genesis (I14)
+  /**
+   * LAB3: the indexer's GraphQL endpoint over the same records (fields of src/chain/indexer.ts v4, plus a one-request
+   * lookup). Top-level fields only: block { height timestamp hash }, alias: block(offset: { height: N }) { ... },
+   * alias: transactions(offset: { identifier: $v }) { block { height } transactionResult { status } }.
+   */
+  async graphql(body: string): Promise<{ data?: any; errors?: { message: string }[] }> {
+    this.stats.observes++;
+    let q: string, vars: Record<string, unknown>;
+    try { const j = JSON.parse(body); q = String(j.query); vars = j.variables ?? {}; } catch { return { errors: [{ message: 'lab indexer: body is not JSON' }] }; }
+    let fields: GqlField[];
+    try { fields = topFields(q); } catch (e: any) { return { errors: [{ message: `lab indexer: ${e.message}` }] }; }
+    // which view: a lagging replica every other request, or an indexer catching up (lookups first, block fields after)
+    let view = this.timeMs - this.headLagMs;
+    if (this.replicaLagMs && this.gqlSeq++ % 2 === 1) view = this.timeMs - this.replicaLagMs;
+    let lookupAt = view, blockAt = view;
+    if (this.catchUp) {
+      lookupAt = Math.min(view, this.catchUp.at);
+      if (fields.some((f) => f.name === 'block' && !/height/.test(f.args))) this.catchUp.at = Math.min(view, this.catchUp.at + this.catchUp.stepMs);
+      blockAt = Math.min(view, this.catchUp.at);
+    }
+    const data: Record<string, unknown> = {};
+    for (const f of fields) {
+      if (f.name === 'block') {
+        const m = /height:\s*(\d+)/.exec(f.args);
+        const head = this.hAt(blockAt); const h = m ? Number(m[1]) : head;
+        if (h > head) { data[f.alias] = null; continue; }
+        const b: Record<string, unknown> = {};
+        if (/\bheight\b/.test(f.sel)) b.height = h;
+        if (/\btimestamp\b/.test(f.sel)) b.timestamp = m ? this.t0 + h * this.blockMs : blockAt;
+        if (/\bhash\b/.test(f.sel)) b.hash = this.hash(h);
+        data[f.alias] = b;
+      } else if (f.name === 'transactions') {
+        const v = /identifier:\s*\$(\w+)/.exec(f.args);
+        const id = String(v ? vars[v[1]] : '').replace(/^0x/, '');
+        const r = this.recs.get(id);
+        const GQL: Record<TxStatus, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
+        data[f.alias] = !r ? [] : r.landings.filter((l) => l.at + r.staleMs <= lookupAt).map((l) => ({ hash: id, block: { height: this.hAt(l.at) }, transactionResult: { status: GQL[l.status], segments: [] }, contractActions: [] }));
+      } else return { errors: [{ message: `lab indexer: no field ${f.name}` }] };
+    }
+    this.timeMs += this.tickMs;
+    return { data };
+  }
+
   // ---- lab controls (never reachable from a device) ----
   advance(ms: number) { this.timeMs += ms; }
   /** Move chain time to `t` if it is not there yet. */
@@ -122,8 +182,8 @@ export class FakeChain implements Backend {
   restart() { this.genesisHash = hex(); this.recs.clear(); this.height = 1; }
   /** The last tx the chain accepted (its TTL and accept time: scene 4 chain variants step time around them). */
   lastAccepted() { let l: Rec | undefined; for (const r of this.recs.values()) if (!l || r.acceptedAt >= l.acceptedAt) l = r; return l && { id: l.tx.id, ttl: l.tx.ttl, acceptedAt: l.acceptedAt }; }
-  /** Calls of one private state whose effect is on the chain now (best result SucceedEntirely), as the chain (not the indexer) sees them. */
-  landed(contract: string, psid: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid && this.best(r, this.timeMs, false) === 'SucceedEntirely') n++; return n; }
+  /** Calls of one private state whose effect is on the chain now (best result SucceedEntirely), as the chain (not the indexer) sees them; of one wallet account if given (scene 19). */
+  landed(contract: string, psid: string, account?: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid && (account === undefined || r.tx.account === account) && this.best(r, this.timeMs, false) === 'SucceedEntirely') n++; return n; }
   /** Calls of one private state recorded as failed only (FailFallible / FailEntirely), as the chain sees them now. */
   failed(contract: string, psid: string) { let n = 0; for (const r of this.recs.values()) { const b = this.best(r, this.timeMs, false); if (r.tx.contract === contract && r.tx.psid === psid && b && b !== 'SucceedEntirely') n++; } return n; }
   accepted(contract: string, psid: string) { let n = 0; for (const r of this.recs.values()) if (r.tx.contract === contract && r.tx.psid === psid) n++; return n; }
@@ -132,6 +192,28 @@ export class FakeChain implements Backend {
 /** A Backend whose calls are counted per op (the R-6 check that a device used the chain only through its proxy). */
 export function countingBackend(b: Backend, counts: Record<string, number>): Backend {
   const out: any = {};
-  for (const k of ['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era'] as const) out[k] = (...a: any[]) => { counts[k] = (counts[k] ?? 0) + 1; return (b as any)[k](...a); };
+  for (const k of BACKEND_OPS) out[k] = (...a: any[]) => { counts[k] = (counts[k] ?? 0) + 1; return (b as any)[k](...a); };
+  return out;
+}
+
+interface GqlField { alias: string; name: string; args: string; sel: string }
+/** The top-level fields of a GraphQL query (alias, name, raw args, raw selection). Enough for the lab's fixed queries. */
+function topFields(q: string): GqlField[] {
+  let i = q.indexOf('{'); if (i < 0) throw new Error('no selection');
+  // skip `query (...)`: the first { after the variable list
+  const p = q.indexOf('('); if (p >= 0 && p < i && /^\s*query\b/.test(q)) { let d = 0, j = p; for (; j < q.length; j++) { if (q[j] === '(') d++; else if (q[j] === ')' && --d === 0) break; } i = q.indexOf('{', j); }
+  i++;
+  const out: GqlField[] = [];
+  const ws = () => { while (i < q.length && /[\s,]/.test(q[i])) i++; };
+  const ident = () => { const m = /^[A-Za-z_][\w]*/.exec(q.slice(i)); if (!m) throw new Error(`bad field at ${i}`); i += m[0].length; return m[0]; };
+  const group = (open: string, close: string) => { const s = i; let d = 0; for (; i < q.length; i++) { if (q[i] === open) d++; else if (q[i] === close && --d === 0) { i++; return q.slice(s + 1, i - 1); } } throw new Error('unbalanced'); };
+  for (;;) {
+    ws(); if (i >= q.length) throw new Error('unterminated'); if (q[i] === '}') break;
+    let alias = ident(); let name = alias; ws();
+    if (q[i] === ':') { i++; ws(); name = ident(); ws(); }
+    const args = q[i] === '(' ? group('(', ')') : ''; ws();
+    const sel = q[i] === '{' ? group('{', '}') : '';
+    out.push({ alias, name, args, sel });
+  }
   return out;
 }

@@ -39,6 +39,7 @@ export function officialBestSubject(stateHash: (s: unknown) => string): LabSubje
           }
         },
         async recover() { return { outcomes: [] }; },
+        async labSetState(s) { await view.set(privateStateId, s); }, // E12 (scene 25): another program writes the Level store
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : stateHash(s); },
         async exportBackup() { return JSON.stringify(await view.exportPrivateStates({ password: LAB_BACKUP_PASSWORD })); },
         async importBackup(file) {

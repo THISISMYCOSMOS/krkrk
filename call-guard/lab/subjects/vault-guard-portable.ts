@@ -12,10 +12,15 @@
 //     the lab indexer (the fake chain has no block hash or height to give: fixed lab values, the anchor is recorded,
 //     not judged).
 // caps { journal, durableStore, backup, tabs }: every scene is in caps, and the pass statements are asserted (ASSERTED).
+// LAB3: resolve() = the person's way out (E9): the reference call-guard subject's (journal entries), then, if the vault
+// says its store belongs to another network (VaultForeignNetworkError: "Use archive() and rebaseNetwork() to move
+// on"), exactly that: archive() then rebaseNetwork() with what network() shows. The vault's chain gets an anchor() with
+// fixed lab values (as portable's labAnchor: the fake chain has no block hash or height). labSetState (E12, scene 25).
 // No node: imports (the Chromium page bundles this file).
 import { createVault, type LockManagerLike } from '../../vault/index.ts';
 import { exportBackup, importBackup, fromVault, type AnchorReader } from '../../portable/index.ts';
 import type { LabContext, LabStorage, LabSubject } from '../engine/contract.ts';
+import { personSettles } from '../engine/reference/call-guard.ts';
 import { kvLevelFactory, levelName, LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './level-kv.ts';
 
 export interface VaultGuardEnv {
@@ -39,7 +44,7 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
       const locks = env.locksFor(ctx.storage);
       const vault = await createVault({
         name: levelName(ctx.storage, 'vault-guard-portable'), accountId: ctx.scope, password: () => LAB_STORE_PASSWORD,
-        networkId: ctx.network.networkId, chain: ctx.providers.indexer, levelFactory: kvLevelFactory(ctx.storage), ...(locks ? { locks } : {}),
+        networkId: ctx.network.networkId, chain: { ...ctx.providers.indexer, anchor: async () => ({ height: 0, blockHash: 'lab-fake-chain', chainTime: (await ctx.providers.indexer.observe([])).time.toISOString() }) }, levelFactory: kvLevelFactory(ctx.storage), ...(locks ? { locks } : {}),
         signingKeyDelegate: null, // the lab DApp never deploys
       });
       const view = vault.forContract(address);
@@ -56,6 +61,20 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
           catch (e: any) { return { ok: false, error: `${e?.name ?? 'Error'}${e?.outcome ? `(${e.outcome})` : ''}: ${String(e?.message ?? e).slice(0, 120)}` }; }
         },
         async recover() { return { outcomes: (await guard.reconcile()).map((r: any) => String(r.outcome)) }; },
+        async resolve(hint) { // E9
+          const { actions } = await personSettles(guard, hint);
+          try {
+            const n = await vault.network();
+            if (n.state === 'foreign-network' && n.current) {
+              // one decision (move this store to the new network), two calls: one person action
+              await vault.archive({ password: LAB_BACKUP_PASSWORD });
+              const archivedBackupId = (await vault.network()).archived?.backupId;
+              if (archivedBackupId) { await vault.rebaseNetwork({ network: n.current, archivedBackupId }); actions.push('archive-rebase'); } else actions.push('archive-only');
+            }
+          } catch { actions.push('refused'); }
+          return { actions };
+        },
+        async labSetState(s) { await view.set(privateStateId, s); }, // E12: another program writes the vault's view
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
         async exportBackup() { return (await exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
         async importBackup(file) {

@@ -6,12 +6,14 @@ import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nodeStorage } from '../engine/kv-node.ts';
-import type { Dev, DeviceSpec, Host, LabRun } from '../engine/host.ts';
+import { stateKv, type Dev, type DeviceSpec, type Host, type LabRun } from '../engine/host.ts';
+import { BACKEND_OPS } from '../engine/fake-chain.ts';
 import type { Probe } from '../engine/proxy.ts';
+import { corruptJournalFiles } from './corrupt.ts';
 
 // .ts from the source tree, .js from a built dist/ (same folder, same extension as this file)
 const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), `node-child${path.extname(fileURLToPath(import.meta.url))}`);
-const OPS = new Set(['prove', 'balance', 'submit', 'observe', 'genesis', 'queryTx', 'now', 'era']);
+const OPS = new Set<string>(BACKEND_OPS);
 
 export class NodeKillHost implements Host {
   readonly name = 'node-kill';
@@ -59,13 +61,16 @@ export class NodeKillHost implements Host {
       return new Promise((ok, bad) => { pending.set(id, { op, ok, bad }); child.send({ t: 'cmd', id, op, args }); });
     };
     await ready;
-    const has = await cmd('open', { subject: this.subjectName, subjectModule: this.subjectModule, storage: spec.storage, scope: spec.scope ?? lab.scope, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut });
+    const scope = spec.scope ?? lab.scope;
+    const has = await cmd('open', { subject: this.subjectName, subjectModule: this.subjectModule, storage: spec.storage, scope, kvName: stateKv(scope, lab.scope), reader: spec.reader, marker: lab.marker, genesis: lab.chain.genesisHash, era: lab.chain.eraNow, contract: lab.contract, timing: lab.timing, cut: spec.cut });
     return {
       call: () => cmd('call'),
       recover: () => cmd('recover'),
       stateHash: () => cmd('stateHash'),
       ...(has.exportBackup ? { exportBackup: () => cmd('export') } : {}),
       ...(has.importBackup ? { importBackup: (f: string) => cmd('import', f) } : {}),
+      ...(has.resolve ? { resolve: (h) => cmd('resolve', h) } : {}),
+      ...(has.labSetState ? { labSetState: (s: unknown) => cmd('labSetState', s) } : {}),
       close: async () => { await cmd('close'); await exited; },
       kill: async () => { child.kill('SIGKILL'); await exited; },
       probe: async () => { if (!dead) last = await cmd('probe'); const p = last ?? { reached: false, counts: { prove: 0, balance: 0, submit: 0, get: 0, set: 0, indexer: 0 }, sets: 0, outage: false }; return { ...p, reached: p.reached || reached }; },
@@ -74,5 +79,7 @@ export class NodeKillHost implements Host {
     };
   }
   async wipe(storage: string) { await nodeStorage(storage).kv('private-state').clear(); }
+  async setState(storage: string, scope: string, state: unknown) { await nodeStorage(storage).kv(stateKv(scope, this.lab.scope)).set(this.lab.contract.privateStateId, state); }
+  async corruptJournal(storage: string) { return corruptJournalFiles(storage); }
   async dispose() { for (const c of this.live) c.kill('SIGKILL'); this.live.clear(); rmSync(this.root, { recursive: true, force: true }); }
 }

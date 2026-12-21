@@ -1,6 +1,7 @@
-// lab grid: subjects × (baseline + scenes 1–9 × methods × variants + scenes 10–18 × variants) × runs.
-// Scenes 1–9 run on the host of their method (block: in-process, kill: child process, tab: Chromium); baseline and
-// scenes 10–18 run in-process. Every cell gets a fresh fake chain and contract address (scenes.ts runCell).
+// lab grid: subjects × (baseline + scenes 1–9 × methods × variants + scenes 10–18 × variants + scenes 19–26 × their
+// methods × variants) × runs. Scenes 1–9 and 19–26 run on the host of their method (block: in-process, kill: child
+// process, tab: Chromium; a 19–26 scene only for the methods it lists, e.g. 21 not @block); baseline and scenes 10–18
+// run in-process. Every cell gets a fresh fake chain and contract address (scenes.ts runCell).
 import { SCENES, type LabSubject, type Method } from './contract.ts';
 import { runCell, type CellRecord } from './scenes.ts';
 import type { Host, LabRun } from './host.ts';
@@ -8,7 +9,7 @@ import type { Host, LabRun } from './host.ts';
 export interface GridOptions {
   subjects: LabSubject[];
   methods: Method[];
-  /** Scene names to run (default all 18 and baseline). `name` = the scene with all its variants, `name#v` = one variant, `name#` = no variant. */
+  /** Scene names to run (default all and baseline). `name` = the scene with all its variants, `name#v` = one variant, `name#` = no variant (aliases: cli.ts resolves them). */
   scenes?: string[];
   runs: number;
   lab: LabRun;
@@ -32,7 +33,7 @@ export async function runGrid(o: GridOptions): Promise<CellRecord[]> {
           if (!want(s.name)) continue;
           for (const v of s.variants ?? ['']) {
             if (!wantV(s.name, v)) continue;
-            if (s.point) { for (const m of o.methods) push(await runCell({ lab: o.lab, host: await host(m), subject, table: o.table, spec: { scene: s, method: m, variant: v, run } })); }
+            if (s.point || s.methods) { for (const m of o.methods.filter((m) => !s.methods || s.methods.includes(m))) push(await runCell({ lab: o.lab, host: await host(m), subject, table: o.table, spec: { scene: s, method: m, variant: v, run } })); }
             else push(await runCell({ lab: o.lab, host: await host('block'), subject, table: o.table, spec: { scene: s, variant: v, run } }));
           }
         }

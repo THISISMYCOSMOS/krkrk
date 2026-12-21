@@ -3,10 +3,11 @@
 // folder (NodeKv + whatever the subject keeps under storage.dir), so "same storage" really is the same files.
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { corruptJournalFiles } from './corrupt.ts';
 import { makeProxy } from '../engine/proxy.ts';
 import { fakeSdk } from '../engine/fake-sdk.ts';
 import { nodeStorage } from '../engine/kv-node.ts';
-import { makeContext, type Dev, type DeviceSpec, type Host, type LabRun } from '../engine/host.ts';
+import { makeContext, stateKv, type Dev, type DeviceSpec, type Host, type LabRun } from '../engine/host.ts';
 import type { LabSubject } from '../engine/contract.ts';
 
 export class InProcessHost implements Host {
@@ -19,9 +20,9 @@ export class InProcessHost implements Host {
   newStorage(tag: string) { return path.join(this.root, `${this.subject.name.replace(/[^\w.-]/g, '_')}-${tag}-${++this.n}`); }
   async open(spec: DeviceSpec): Promise<Dev> {
     const lab = this.lab; const chain = lab.chain;
-    const storage = nodeStorage(spec.storage);
-    const px = makeProxy({ backend: chain, kv: storage.kv('private-state'), method: spec.cut?.method ?? 'block', point: spec.cut?.point, waitMs: lab.timing.waitMs, pollMs: lab.timing.pollMs });
-    const ctx = makeContext({ providers: px.providers, storage, scope: spec.scope ?? lab.scope, marker: lab.marker, genesis: chain.genesisHash, sdk: fakeSdk({ marker: lab.marker, era: chain.eraNow }), contract: lab.contract, timing: lab.timing, instrumentStore: px.instrumentStore });
+    const storage = nodeStorage(spec.storage); const scope = spec.scope ?? lab.scope;
+    const px = makeProxy({ backend: chain, kv: storage.kv(stateKv(scope, lab.scope)), method: spec.cut?.method ?? 'block', point: spec.cut?.point, waitMs: lab.timing.waitMs, pollMs: lab.timing.pollMs, account: scope, reader: spec.reader });
+    const ctx = makeContext({ providers: px.providers, storage, scope, marker: lab.marker, genesis: chain.genesisHash, sdk: fakeSdk({ marker: lab.marker, era: chain.eraNow }), contract: lab.contract, timing: lab.timing, instrumentStore: px.instrumentStore });
     const d = await this.subject.open(ctx);
     const { address, privateStateId, circuitId } = lab.contract;
     return {
@@ -30,13 +31,17 @@ export class InProcessHost implements Host {
       stateHash: () => d.stateHash(address, privateStateId),
       ...(d.exportBackup ? { exportBackup: () => d.exportBackup!() } : {}),
       ...(d.importBackup ? { importBackup: (f: string) => d.importBackup!(f) } : {}),
+      ...(d.resolve ? { resolve: (h) => d.resolve!(h) } : {}),
+      ...(d.labSetState ? { labSetState: (s: unknown) => d.labSetState!(s) } : {}),
       close: () => d.close(),
       kill: async () => { /* abandoned: no close(), nothing flushed */ },
       probe: async () => structuredClone(px.probe),
       endOutage: async () => px.endOutage(),
-      has: { exportBackup: !!d.exportBackup, importBackup: !!d.importBackup },
+      has: { exportBackup: !!d.exportBackup, importBackup: !!d.importBackup, resolve: !!d.resolve, labSetState: !!d.labSetState },
     };
   }
   async wipe(storage: string) { await nodeStorage(storage).kv('private-state').clear(); }
+  async setState(storage: string, scope: string, state: unknown) { await nodeStorage(storage).kv(stateKv(scope, this.lab.scope)).set(this.lab.contract.privateStateId, state); }
+  async corruptJournal(storage: string) { return corruptJournalFiles(storage); }
   async dispose() { rmSync(this.root, { recursive: true, force: true }); }
 }

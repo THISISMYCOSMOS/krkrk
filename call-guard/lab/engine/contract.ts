@@ -1,4 +1,4 @@
-// lab: the subject interface, the 18 scenes and the cell results, in ONE file (CONTRACTS 4 / LAB-CONTRACT).
+// lab: the subject interface, the scenes (18 of LAB-CONTRACT + LAB3's 19–26) and the cell results, in ONE file (CONTRACTS 4 / LAB-CONTRACT).
 // If the contract text moves (CONTRACTS.md section 4 -> docs/product/LAB-CONTRACT.md) or changes, only this file changes.
 // No node: or browser-only imports: the Node runners, the kill child and the Chromium page all load it.
 //
@@ -17,6 +17,17 @@
 //  E8 importBackup() may also return `outcomes`: a subject whose import settles a carried call itself (portable: guard.open
 //                      -> importRecord -> guard.reconcile(), CONTRACTS 3.7) reports that outcome; scenes 11 and 14 count it
 //                      in order (after the verdicts, before the next recover()).
+//  E9 resolve(hint)    optional: a PERSON's way out of what the subject left to a person (conflict / undecidable / foreign /
+//                      unreadable). The lab calls it only when the next call still fails after recovery and TTL + margin +
+//                      30 s, gives the action the chain supports (landed: the open call's effect is on chain -> keep it,
+//                      else drop it), and counts it as an intervention (LAB3, FABLE-JUDGE-GRID 4 A3). No resolve(): no
+//                      way out but editing the device's files by hand ('none' in the cell record).
+//  E10 ctx.providers.indexerFetch  the indexer's GraphQL endpoint as a fetch (through the proxy, like E3), for a subject that
+//                      reads the chain with its own queries instead of the ChainReader of E3 (journal-c@own-reader).
+//  E11 the lab's private-state store stand-in (E4) is per account like the official Level store: the lab's default
+//                      account keeps kv('private-state'), another scope gets kv('private-state~<scope>') (scene 19).
+//  E12 labSetState(s)  optional, lab only (scene 25): write s into the device's private-state store the way another program
+//                      would (no journal, no proxy). Without it the lab writes the stand-in store of E4 / E11.
 import type { ChainReader } from '../../src/index.ts';
 
 export type CellResult = 'ok' | 'lost' | 'double' | 'stuck' | 'wrong-verdict' | 'not-run' | 'unverified' | 'incomplete';
@@ -51,7 +62,10 @@ export interface LabProviders {
   publicDataProvider: { watchForTxData(txId: string): Promise<{ txId: string; status: string; blockHeight: number }>; queryTx(txId: string): Promise<{ txId: string; status: string; blockHeight: number } | null> };
   zkConfigProvider: { get(circuitId: string): Promise<{ circuitId: string }> };
   indexer: ChainReader;
+  /** E10: POST a GraphQL query to the indexer (fetch shape; the lab fake indexer answers the queries of src/chain/indexer.ts and plain lookups). */
+  indexerFetch: IndexerFetch;
 }
+export type IndexerFetch = (uri: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
 export interface PrivateStateLike {
   get(id: string): Promise<unknown>;
   set(id: string, state: unknown): Promise<void>;
@@ -89,8 +103,13 @@ export interface SubjectDevice {
   exportBackup?(): Promise<string>;
   /** E8: `outcomes` = guard outcomes of carried calls the import itself settled (portable 3.7 reconciles inside the import). */
   importBackup?(file: string): Promise<{ verdicts: string[]; outcomes?: string[] }>;
+  /** E9: a person settles what was left to a person. `landed`: the open call's effect is on chain. One word per action taken. */
+  resolve?(hint: PersonHint): Promise<{ actions: string[] }>;
+  /** E12 (lab only, scene 25): write `state` into the device's private-state store as another program would. */
+  labSetState?(state: unknown): Promise<void>;
   close(): Promise<void>;
 }
+export interface PersonHint { landed: boolean }
 
 /** Same storage = same device. */
 export interface LabSubject { name: string; caps: Caps; open(ctx: LabContext): Promise<SubjectDevice> }
@@ -116,6 +135,8 @@ export interface Scene {
    * caps: their lost/stuck is a comparison result, never red (double / wrong-verdict / not-run still are).
    */
   beyond?: string[];
+  /** LAB3 scenes 19–26: run once per method (in-process @block, child processes @kill, Chromium tabs @tab) like 1–9. */
+  methods?: Method[];
   inject: string;
   pass: string;
 }
@@ -144,12 +165,58 @@ export const SCENES: readonly Scene[] = [
   { n: 14, name: 'move-pending-export', needs: ['backup'], inject: 'A 4번 끊김 → 내보내기 → 빈 B에 가져오기', pass: 'carried→stored, B 다음 호출 ok, 체인 = B' },
   { n: 15, name: 'move-stale-backup', needs: ['backup'], inject: '세대 g에서 내보내고 한 번 더 호출 뒤 가져옴', pass: 'older, 해시 불변' },
   { n: 16, name: 'move-foreign-backup', needs: ['backup'], variants: ['scope', 'network'], inject: '변형 #scope / #network', pass: 'foreign, 변화 0' },
-  { n: 17, name: 'network-restart', needs: ['journal'], inject: '저장 + 4번 끊김 항목을 남기고 genesis를 바꿈', pass: '해시 불변, 일지 foreign, 지운 것 0' },
-  { n: 18, name: 'ledger-era-mismatch', needs: ['journal'], variants: ['', 'unlanded'], inject: '4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)', pass: '시대 차이만으로 dropped·삭제 0, 결과 ∈ {stored, pending, undecidable}' },
+  { n: 17, name: 'network-restart', needs: ['journal'], inject: '저장 + 4번 끊김 항목을 남기고 genesis를 바꿈 → recover → 새 망에서 다음 호출', pass: '해시 불변, 일지 foreign, 지운 것 0; 다음 호출은 공통 판정(막히면 stuck, 사람이 discard하면 개입)' },
+  { n: 18, name: 'ledger-era-mismatch', needs: ['journal'], variants: ['', 'unlanded'], inject: '4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함) → recover → 다음 호출', pass: '시대 차이만으로 dropped·삭제 0, 결과 ∈ {stored, pending, undecidable}; 다음 호출은 공통 판정(막히면 stuck, force discard는 개입)' },
+  // ---- LAB3 (docs/FABLE-JUDGE-GRID.md 2): 19–26. 22 and 23's cut half are scene 4 chain variants (SCENE_ALIASES) ----
+  {
+    n: 19, name: 'account-switch', needs: ['journal'], variants: ['first', 'later'], methods: ['block', 'kill', 'tab'],
+    inject: 'A 4번 끊김(착지) → 같은 storage를 다른 계정 B로 열어 recover·B 호출 → A로 다시 열어 recover·A 호출 (#first: 끊긴 호출이 A의 첫 호출, #later: 예열 1회 뒤)',
+    pass: 'B 저장소에 A 상태 없음, B 호출 ok, A로 돌아오면 stored, 체인 = 기기(계정마다)',
+  },
+  {
+    n: 20, name: 'network-detour', needs: ['journal'], methods: ['block', 'kill', 'tab'],
+    inject: '망 X에서 4번 끊김(착지) → 다른 genesis의 살아 있는 망 Y(체인 시각이 TTL + 여유를 넘음)를 보며 recover → X로 돌아와 recover·호출',
+    pass: 'Y에서 삭제 0(foreign), X에서 stored, 체인(X) = 기기',
+  },
+  {
+    n: 21, name: 'two-processes', needs: ['tabs'], variants: ['', 'kill-holder'], methods: ['kill', 'tab'],
+    inject: '진짜 Node 자식 프로세스 둘(@kill)·Chromium 탭 둘(@tab)이 같은 storage에 동시 50회 (#kill-holder: 한쪽이 호출 중 4번 지점에서 죽고 다른 쪽이 이어서 호출)',
+    pass: '체인 = 기기, 잃은 쓰기 0 (#kill-holder: 죽은 쪽 호출 stored, 다른 쪽 호출이 TTL + 여유 + 30초 안에 ok)',
+  },
+  {
+    n: 23, name: 'fail-fallible', needs: ['journal'], methods: ['block', 'kill', 'tab'],
+    inject: '끊김 없이 거래가 FailFallible로 기록(보장 구간 성공, 회로 효과가 든 구간 실패) (4번 끊김 쪽은 cut-after-submit#fail-fallible)',
+    pass: '체인 = 기기(이전 상태), 다음 호출 ok; call-guard·vault의 판정 undecidable(사람이 resolve: 개입)',
+  },
+  {
+    n: 24, name: 'ttl-boundary-lag', needs: ['journal'], variants: ['', 'replica'], methods: ['block', 'kill', 'tab'],
+    inject: '4번 끊김, TTL 1초 전 착지, 체인 시각 TTL + 여유 + 60초에 인덱서가 따라잡는 중(한 요청 안에서 거래 조회가 블록 필드보다 옛 높이) → recover → 따라잡은 뒤 recover·호출. 이 장면의 E3 읽기는 src/chain/indexer.ts의 indexerChain(가짜 GraphQL 위) (#replica: 요청마다 앞선 복제본·뒤처진 복제본을 번갈아 감)',
+    pass: '이른 dropped 0, stored, 체인 = 기기',
+  },
+  {
+    n: 25, name: 'store-changed-outside', needs: ['journal'], variants: ['other', 'next'], beyond: ['other'], methods: ['block', 'kill', 'tab'],
+    inject: '4번 끊김(착지) → 다른 프로그램이 상태 저장소에 씀(#other: 어느 호출 수와도 안 맞는 상태, #next: 끊긴 호출의 다음 상태) → recover·호출',
+    pass: '#other: conflict, 덮어쓰기 0(가정 밖: 수로는 누구나 분실, 사람이 resolve하면 개입); #next: stored(정리만), 저장 0회 추가',
+  },
+  {
+    n: 26, name: 'journal-unreadable', needs: ['journal'], beyond: [''], methods: ['block', 'kill', 'tab'],
+    inject: '4번 끊김(착지) → 상태 저장소 밖(일지)의 파일·IndexedDB 값을 반으로 자름 → recover·호출',
+    pass: '저장·덮어쓰기 0, unreadable(가정 밖: 다음 상태가 일지에만 있어 누구나 분실; discard는 개입)',
+  },
 ];
 export const sceneByName = (name: string) => SCENES.find((s) => s.name === name);
+/**
+ * FABLE-JUDGE-GRID 2's scenes that LAB2 already runs as scene 4 chain variants (same injection, same order): not run
+ * twice. `--scenes <alias>` runs the target; the LAB3 summary reports the target's cells under the alias.
+ */
+export const SCENE_ALIASES: Record<string, { n: number; target: string; note: string }> = {
+  'fail-entirely-then-lands': { n: 22, target: 'cut-after-submit#fail-entirely-relands', note: '4번 끊김, FailEntirely 기록 → TTL 전 recover → 같은 바이트가 SucceedEntirely로 착지 → recover·호출' },
+  'fail-fallible#cut': { n: 23, target: 'cut-after-submit#fail-fallible', note: '23 (나): 4번 끊김 + FailFallible' },
+};
+/** FABLE-JUDGE-GRID 2 scene 27 (era-change-hidden-landing): not built. Its premise (a new-era indexer that answers "none" for an old tx) is not seen on any network and cannot be made on devnet without a real era change. */
+export const SKIPPED_SCENES = [{ n: 27, name: 'era-change-hidden-landing', why: 'premise not reproducible (no real era change on devnet; never observed); FABLE-JUDGE-GRID 2.27' }];
 
-/** Cell id (4.2.1): <subject>/<scene>@<method>[#variant]; the run with no injection is <subject>/baseline. */
+/** Cell id (4.2.1): <subject>/<scene>@<method>[#variant] (1–9 and 19–26 carry a method); the run with no injection is <subject>/baseline. */
 export function cellId(subject: string, scene: string, method?: Method, variant?: string): string {
   if (scene === 'baseline') return `${subject}/baseline`;
   return `${subject}/${scene}${method ? `@${method}` : ''}${variant ? `#${variant}` : ''}`;

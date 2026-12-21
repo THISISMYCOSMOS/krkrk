@@ -1,7 +1,7 @@
-// call-guard lab: the loss tester. Runs subjects through the 18 scenes on a fake chain and writes the grid.
+// call-guard lab: the loss tester. Runs subjects through the scenes (1–21, 23–26; 22 = a scene 4 variant) on a fake chain and writes the grid.
 //
 //   node lab/cli.ts [lab] [options]            (npx call-guard lab, once bin/call-guard.ts dispatches "lab" here)
-//     --runner fake|kill|tab|all   fake (default) = scenes 1–9 @block in-process; kill = @kill (child processes);
+//     --runner fake|kill|tab|all   fake (default) = scenes 1–9 and 19–26 @block in-process; kill = @kill (child processes);
 //                                  tab = @tab (Chromium, needs Playwright: PLAYWRIGHT_PATH); all = the three
 //     --subjects a,b               built-in: plain-sdk, call-guard (default both); registered (lab/subjects): memory-sdk,
 //                                  journal-c, official-best, vault-guard-portable; every runner (fake, kill, tab) runs them
@@ -28,7 +28,7 @@ import { LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './subjects/passwords.ts
 import { LAB_MUTANTS, loadGuardCopy } from './engine/mutants.ts';
 import { InProcessHost } from './runners/fake.ts';
 import { NodeKillHost } from './runners/node-kill.ts';
-import { SCENES, type LabSubject, type Method } from './engine/contract.ts';
+import { SCENES, SCENE_ALIASES, type LabSubject, type Method } from './engine/contract.ts';
 import type { LabRun, Host } from './engine/host.ts';
 import type { CellRecord } from './engine/scenes.ts';
 import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.ts';
@@ -59,6 +59,8 @@ export function parseArgs(argv: string[]): LabOptions | string {
       else return `unknown option ${k}`;
     } catch (e: any) { return e.message; }
   }
+  // FABLE-JUDGE-GRID 2 names that LAB2 already runs as scene 4 chain variants (22, 23's cut half)
+  if (o.scenes) o.scenes = o.scenes.map((s) => SCENE_ALIASES[s]?.target ?? s);
   for (const s of o.scenes ?? []) {
     if (s === 'baseline') continue;
     const [n, v] = s.split('#'); const sc = SCENES.find((x) => x.name === n);
