@@ -1,0 +1,45 @@
+# node test/flow.table.ts (v22.23.5)
+ok  done                           done   stored (reconcile row)
+ok  dropped                        retry  dropped (reconcile row)
+ok  dropped                        retry  CallNotStoredError dropped
+ok  dropped.failed                 retry  dropped after FailEntirely
+ok  pending                        wait   pending (reconcile row)
+ok  pending                        wait   CallNotStoredError pending
+ok  pending                        wait   PendingCallError.settled pending (B1)
+ok  pending.failed-until-ttl       wait   pending FailEntirely before TTL
+ok  offline                        wait   offline
+ok  offline                        wait   CallNotStoredError offline
+ok  busy                           wait   busy
+ok  needs-decision.conflict        human  conflict
+ok  needs-decision.conflict        human  PendingCallError.settled conflict
+ok  needs-decision.undecidable     human  undecidable
+ok  locked.unreadable              human  unreadable row
+ok  locked.unreadable              human  JournalUnreadableError
+ok  foreign                        human  foreign
+ok  not-sent                       retry  NotSentError (foreign cause: indexer down before submit)
+ok  not-sent                       retry  NotSentError wrapping connector Disconnected
+ok  not-sent.coin-conflict         wait   CoinConflictError
+ok  not-sent.value                 human  JournalValueError
+ok  not-sent.insufficient-funds    human  InsufficientFunds marked not sent
+ok  not-sent.wallet-rejected       human  Rejected marked not sent
+ok  not-sent.wallet-rejected       human  PermissionRejected marked not sent
+ok  checking.stale                 wait   StaleDecisionError
+ok  checking.pending-call          wait   PendingCallError without settled
+ok  checking.pending-call          wait   PendingCallError.settled stored
+ok  checking.after-fail            wait   TxFailedError FailEntirely (midnight-js 6.0.0)
+ok  needs-decision.fail-fallible   human  TxFailedError FailFallible
+ok  needs-decision.not-stored      human  #1746 Ledger9PrivateStatesNotStoredError (name)
+ok  needs-decision.unconfirmed     human  #1746 Ledger9SubmittedTxUnconfirmedError (name)
+ok  halted.deploy-unsettled        human  Ledger8UnconfirmedError
+ok  halted.deploy-unsettled        human  Ledger8NotStoredError
+ok  halted.invariant               human  InvariantError
+ok  checking.unknown               wait   plain Error after the hand-over
+ok  checking.unknown               wait   InsufficientFunds NOT marked not sent
+ok  checking.unknown               wait   Rejected NOT marked not sent
+ok  checking.after-fail            wait   TxFailedError of a deploy (ui: any TX_FAILED but call+FailFallible)
+ok  checking.unknown               wait   thrown primitive
+ok  not-sent.no-entry              retry  resume() with no journal entry
+ok  done.no-entry                  done   resume() with no journal entry
+ok  needs-decision.not-comparable  human  resume() with no journal entry
+
+F3: 28 rows in flow/table.ts = flow/README.md; 42 inputs, every row walked (28/28); 9 outcomes covered; retry only on not-sent/dropped (I35)

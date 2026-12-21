@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X48 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X65 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -88,7 +88,9 @@ const MUTATIONS: Mutation[] = [
     // after discard(key, { force }) was added (T10): the foreign-network branch is taken for every readable entry
     alt: [[{ file: G, from: '    if (e.network && e.network !== here) {\n      await journal.remove(key, e.id);', to: '    if (true) {\n      await journal.remove(key, e.id);' }],
       // 0.1.1 (I32): the branch first checks that the entry is the one shown
-      [{ file: G, from: "    if (e.network && e.network !== here) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: "    if (true) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n" }]] },
+      [{ file: G, from: "    if (e.network && e.network !== here) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: "    if (true) {\n      checkSeen(e, undefined, { id: seenId }, 'discard');\n" }],
+      // 0.1.1-rc2 (FABLE-REVIEW-G): checkSeen also gets the optional storedHash
+      [{ file: G, from: "    if (e.network && e.network !== here) {\n      checkSeen(e, shownNow, seenNow, 'discard');\n", to: "    if (true) {\n      checkSeen(e, shownNow, seenNow, 'discard');\n" }]] },
 
   // Extra probes (not part of the 12).
   { id: 'X1', name: 'id 조건 없는 remove (MemoryJournalStore가 남의 항목도 지움)', inv: 'I9', patches: [
@@ -180,7 +182,15 @@ const MUTATIONS: Mutation[] = [
       { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
       { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
       { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
-      { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }]],
+      { file: G, from: "    checkSeen(e, undefined, { id: seenId }, 'discard');\n    stillHeld();\n", to: '    stillHeld();\n' }],
+      // 0.1.1-rc2 (FABLE-REVIEW-G): discard's checkSeen gets the optional storedHash (and the force path checks I38 after it)
+      [
+      { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
+      { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
+      { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n", to: '' },
+      { file: G, from: "    checkSeen(e, shownNow, seenNow, 'discard');\n    checkForce(", to: '    checkForce(' }]],
     note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
   { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
     { file: G, from: '      if (now !== seen.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
@@ -241,7 +251,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
     { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
   { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
-    { file: G, from: '        if (late !== null) { // B1: not looked at', to: '        if (false) { // B1: not looked at' }] },
+    { file: G, from: '        if (late !== null) { // B1: not looked at', to: '        if (false) { // B1: not looked at' }],
+    alt: [[{ file: G, from: '        if (late !== null) { // B1 / I40: not looked at', to: '        if (false) { // B1 / I40: not looked at' }]] },
   { id: 'X40', name: "멈출 때 판정 중이던 항목을 journal 'kept'로 보고 (백그라운드에서 지워질 수 있는데)", inv: 'I31/B1', patches: [
     { file: G, from: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown'", to: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'kept'" }] },
   { id: 'X41', name: "멈춘 뒤 백그라운드 판정이 끝나도 'settled' 사건 없음", inv: 'I22/B1', patches: [
@@ -252,7 +263,9 @@ const MUTATIONS: Mutation[] = [
     { file: D, from: '      if ((fastDrop || late) && !cross) return', to: '      if (fastDrop || late) return' }],
     note: 'runtime checkDecision의 I37도 (모든 변이처럼) 호출째 꺼짐' },
   { id: 'X43', name: 'open()이 자리를 잡지 않고 있던 항목을 지운 뒤 씀', inv: 'I6/I9/B7', patches: [
-    { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }] },
+    { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }],
+    // 0.1.1-rc2 (FABLE-REVIEW-G must-fix 1): the "same call" predicate is named
+    alt: [[{ file: G, from: '        const took = await takeSlot(entry, held, same);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }]] },
   { id: 'X44', name: "beforeSubmit을 'submitting' 기록 전에 보냄", inv: 'I22/B3', patches: [
     { file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }] },
   { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
@@ -263,6 +276,47 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '        emit(settledEvent(healed));\n', to: '' }] },
   { id: 'X48', name: '첫 create 전 잠금 확인 빼기 (잠금을 잃은 뒤 예약을 씀)', inv: 'I34', patches: [
     { file: G, from: '    if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled, not sent (I34)`);\n', to: '' }] },
+  // 0.1.1-rc2: FABLE-REVIEW-G must-fix 1-4 (X49-X52), its recommendations (X53-X62) and the new reason field (X63-X65).
+  { id: 'X49', name: 'open({ id })이 id만 같으면 같은 호출로 받음 (다른 거래가 일지 없이 나감, 필수 1)', inv: 'I42/I3/I4', patches: [
+    { file: G, from: "        const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id && !isPreSubmit(other)\n", to: "        const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id; const unused = (other: JournalEntry) => !isPreSubmit(other)\n" },
+    { file: G, from: '          checkOpened(cur, want); // I42 ①\n', to: '' }],
+    note: "runtime checkOpened('same' 길) 호출도 같이 뺌" },
+  { id: 'X50', name: "open({ phase: 'submitted' })을 바탕 없이 받음 (지금 저장값을 바탕으로, 필수 2)", inv: 'I42/I2', patches: [
+    { file: G, from: "      if (phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error(", to: "      if (false) throw new Error(" }] },
+  { id: 'X51', name: 'era만 다른 멀쩡한 항목을 TTL+여유 전에 force로 지움 (필수 3)', inv: 'I38/I21', patches: [
+    { file: G, from: '      if (broken === null && !(a.time instanceof Date && a.time.getTime() > Date.parse(e.ttl!) + margin)) throw new Error(', to: '      if (false) throw new Error(' },
+    { file: G, from: '    checkForce(e, eraNow(), a, margin); // I38\n', to: '' }],
+    note: 'runtime checkForce 호출도 같이 뺌' },
+  { id: 'X52', name: "기한에 걸려 안 본 항목을 journal 'kept'라고 함 (필수 4)", inv: 'I40/I31', patches: [
+    { file: G, from: "nothing read or written for it, reconcile() later`, ms: 0, journal: 'unknown',", to: "nothing read or written for it, reconcile() later`, ms: 0, journal: 'kept'," }] },
+  { id: 'X53', name: 'open()이 초 단위 TTL을 받음 (1970년으로 읽혀 바로 dropped)', inv: 'I42', patches: [
+    { file: G, from: '      if (ttlMs < 1e12) throw new Error(', to: '      if (false) throw new Error(' }] },
+  { id: 'X54', name: 'stored 뒤 결과 조립이 undefined 후보에서 던짐 (decode(encode(undefined)))', inv: 'I44/I31', patches: [
+    { file: G, from: '        private: { result: built?.result, nextPrivateState: copyNext() },', to: '        private: { result: built?.result, nextPrivateState: decode(encode(built?.next)) },' }] },
+  { id: 'X55', name: 'wrap()이 다른 era 핸들을 받음', inv: 'I43', patches: [
+    { file: G, from: '    if (deployed.era !== undefined && deployed.era !== eraNow()) throw new Error(', to: '    if (false) throw new Error(' }] },
+  { id: 'X56', name: 'wrap()이 circuitIds 밖 회로도 보냄', inv: 'I43', patches: [
+    { file: G, from: '        if (checked && !checked.has(circuitId)) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
+  { id: 'X57', name: 'open()이 옮겨 온 era를 버리고 guard의 era로 적음', inv: 'B8/I37', patches: [
+    { file: G, from: '      const era = spec.era ?? eraNow();', to: '      const era = eraNow();' }] },
+  { id: 'X58', name: 'eraNow가 SDK의 era를 그때그때 읽음 (만든 뒤 바뀐 era로 적고 판정)', inv: 'I46', patches: [
+    { file: G, from: '  const eraNow = () => ERA;', to: "  const eraNow = () => (typeof sdk?.era === 'string' && sdk.era ? sdk.era : LEDGER_ERA);" }] },
+  { id: 'X59', name: 'SDK의 두 번째 submitTx를 받음 (beforeSubmit 두 번, 두 번 보냄)', inv: 'I45', patches: [
+    { file: G, from: "        if (sent.handed) throw new Error('call-guard: submitTx was called a second time", to: "        if (false) throw new Error('call-guard: submitTx was called a second time" }] },
+  { id: 'X60', name: '이 실행 자신의 제출 전 잔여물을 살아 있다고 봄 (maxBuildMs 동안 busy)', inv: 'I20', patches: [
+    { file: G, from: 'ownerAlive: !ownRun(e.owner) && live.alive(e.owner, e.updatedAt)', to: 'ownerAlive: live.alive(e.owner, e.updatedAt)' }] },
+  { id: 'X61', name: "기한 뒤 백그라운드 InvariantError를 offline 사건으로만 냄 (warning·onError 없음)", inv: 'I40', patches: [
+    { file: G, from: "              if (err instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: err.message }); fail(err); }\n", to: '' }] },
+  { id: 'X62', name: 'discard({ storedHash })를 비교하지 않음', inv: 'I32', patches: [
+    { file: G, from: '      if (shownNow !== opts.storedHash) throw new StaleDecisionError(', to: '      if (false) throw new StaleDecisionError(' },
+    { file: 'src/core/invariants.ts', from: "invariant(seen.storedHash === undefined || storedHash === seen.storedHash, 'I32',", to: "invariant(true, 'I32'," }],
+    note: 'runtime checkSeen의 discard 저장값 비교도 같이 뺌' },
+  { id: 'X63', name: "TTL 전 FailEntirely에 reason 'not-on-chain' (화면이 실패를 '아직 안 보임'으로 앎)", inv: 'reason', patches: [
+    { file: D, from: "retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };", to: "retryAfterMs: deadline - time.getTime(), reason: 'not-on-chain' };" }] },
+  { id: 'X64', name: "era undecidable에 PendingCallError가 'resolve()로 정하라'고 안내", inv: 'B1/I38', patches: [
+    { file: G, from: "    if (x.reason === 'cross-era' || x.reason === 'no-tx-ids-or-ttl') return", to: "    if (false) return" }] },
+  { id: 'X65', name: 'reconcile이 InvariantError로 끝나면 watch가 다른 결과를 onChange에 안 줌', inv: 'B1/I40', patches: [
+    { file: G, from: '            if (rs) { told = ', to: '            if (false) { told = ' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

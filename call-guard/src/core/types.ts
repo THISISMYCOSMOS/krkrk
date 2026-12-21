@@ -8,6 +8,33 @@ export type Phase =
 
 export interface Owner { pid: number; host: string; run: string }
 
+/**
+ * Why a settle ended where it did: SettleResult.reason, CallNotStoredError.reason and the 'settled' event's reason
+ * (asked for by the ui lane, CONTRACTS 5.1: a screen must tell apart outcomes that share a name without parsing `detail`).
+ * Machine-readable and stable; `detail` stays the human text and may change wording. Absent where the outcome has one
+ * meaning only (stored, conflict, busy, foreign, unreadable) and on 'offline' from a chain or store that did not answer.
+ *  - 'fail-entirely-until-ttl' (pending): the chain recorded the tx as FailEntirely. That leaves no replay protection, so
+ *    the same bytes can still land until chain time passes TTL + ttlMarginMs (settlesAfter): kept until then, NOT a final
+ *    failure yet (no new request: wasNotSent is false). Becomes 'fail-entirely' (dropped) after that, or 'stored'.
+ *  - 'not-on-chain' (pending): none of its ids is on chain yet and chain time is before TTL + margin.
+ *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin (or fastDrop): final, nothing changed.
+ *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
+ *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
+ *  - 'fail-fallible' (undecidable): landed partly (FailFallible): resolve() decides.
+ *  - 'cross-era' (undecidable, I37): it would have been dropped, but the answer was read by another ledger era's code:
+ *    discard(key, { id, force: true, reason }) once sure (allowed exactly then, I38).
+ *  - 'no-tx-ids-or-ttl' (undecidable): submitted without tx ids or a parseable TTL (a damaged entry, I21): discard with force.
+ *  - 'not-looked-at' (offline, I40): reconcile({ deadlineMs, signal }) stopped before this entry: nothing was read or
+ *    written for it (journal 'unknown'); reconcile() again.
+ *  - 'invariant' (offline): a runtime invariant check (InvariantError) stopped this entry's settle before anything further
+ *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
+ */
+export type SettleReason =
+  | 'fail-entirely-until-ttl' | 'not-on-chain'
+  | 'fail-entirely' | 'expired' | 'never-sent'
+  | 'fail-fallible' | 'cross-era' | 'no-tx-ids-or-ttl'
+  | 'not-looked-at' | 'invariant';
+
 export interface JournalEntry {
   key: string;             // hash([scope,] contractAddress, privateStateId): the file name, one open call per pair (per account with scope)
   id: string;              // this call, for logs
