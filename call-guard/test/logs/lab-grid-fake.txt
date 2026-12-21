@@ -1,0 +1,1399 @@
+# node lab/cli.ts lab --runner fake --subject-module lab/subjects/index.ts --subjects plain-sdk,memory-sdk,journal-c,official-best,call-guard,vault-guard-portable --runs 10 --out test/logs/lab-grid/fake (2026-12-21T09:39:52Z, node v22.23.5, HEAD dfe54ef + wt-labgrid working tree: lab/subjects/**, lab/engine E7/E8, test/lab/subjects.*)
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    plain-sdk/baseline                                   ok
+    plain-sdk/cut-before-prove@block                     ok
+    plain-sdk/cut-during-prove@block                     ok
+    plain-sdk/cut-before-submit@block                    ok
+    plain-sdk/cut-after-submit@block                     lost
+    plain-sdk/cut-after-return@block                     lost
+    plain-sdk/cut-before-store@block                     lost
+    plain-sdk/cut-before-cleanup@block                   ok
+    plain-sdk/indexer-cut@block                          lost
+    plain-sdk/wallet-submit-error@block                  lost
+    plain-sdk/device-refresh                             ok
+    plain-sdk/device-store-wiped                         lost
+    plain-sdk/device-two-tabs                            lost
+    plain-sdk/device-force-kill                          ok
+    plain-sdk/move-pending-export                        lost  (no export/import: B starts empty)
+    plain-sdk/move-stale-backup                          ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    plain-sdk/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    plain-sdk/network-restart                            ok
+    plain-sdk/ledger-era-mismatch                        lost
+    plain-sdk/ledger-era-mismatch#unlanded               ok
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    memory-sdk/baseline                                  ok
+    memory-sdk/cut-before-prove@block                    lost
+    memory-sdk/cut-during-prove@block                    lost
+    memory-sdk/cut-before-submit@block                   lost
+    memory-sdk/cut-after-submit@block                    lost
+    memory-sdk/cut-after-return@block                    lost
+    memory-sdk/cut-before-store@block                    lost
+    memory-sdk/cut-before-cleanup@block                  lost
+    memory-sdk/indexer-cut@block                         lost  (during the outage: call not ok, device count 0)
+    memory-sdk/wallet-submit-error@block                 lost
+    memory-sdk/device-refresh                            lost
+    memory-sdk/device-store-wiped                        lost
+    memory-sdk/device-two-tabs                           lost
+    memory-sdk/device-force-kill                         lost
+    memory-sdk/move-pending-export                       lost  (no export/import: B starts empty)
+    memory-sdk/move-stale-backup                         ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    memory-sdk/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    memory-sdk/network-restart                           lost  (device count 0 after the restart, expected 1 (unchanged))
+    memory-sdk/ledger-era-mismatch                       lost
+    memory-sdk/ledger-era-mismatch#unlanded              lost
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    journal-c/baseline                                   ok
+    journal-c/cut-before-prove@block                     ok
+    journal-c/cut-during-prove@block                     ok
+    journal-c/cut-before-submit@block                    ok
+    journal-c/cut-after-submit@block                     ok
+    journal-c/cut-after-return@block                     ok
+    journal-c/cut-before-store@block                     ok
+    journal-c/cut-before-cleanup@block                   ok
+    journal-c/indexer-cut@block                          ok
+    journal-c/wallet-submit-error@block                  ok
+    journal-c/device-refresh                             ok
+    journal-c/device-store-wiped                         lost  (next call failed: journal-c: an earlier call is conflict)
+    journal-c/device-two-tabs                            lost
+    journal-c/device-force-kill                          ok
+    journal-c/move-pending-export                        lost  (no export/import: B starts empty)
+    journal-c/move-stale-backup                          ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#scope                  ok  (no export/import: nothing to import)
+    journal-c/move-foreign-backup#network                ok  (no export/import: nothing to import)
+    journal-c/network-restart                            ok
+    journal-c/ledger-era-mismatch                        ok
+    journal-c/ledger-era-mismatch#unlanded               ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    official-best/baseline                               ok
+    official-best/cut-before-prove@block                 ok
+    official-best/cut-during-prove@block                 ok
+    official-best/cut-before-submit@block                ok
+    official-best/cut-after-submit@block                 lost
+    official-best/cut-after-return@block                 lost
+    official-best/cut-before-store@block                 lost
+    official-best/cut-before-cleanup@block               ok
+    official-best/indexer-cut@block                      lost
+    official-best/wallet-submit-error@block              lost
+    official-best/device-refresh                         ok
+    official-best/device-store-wiped                     lost
+    official-best/device-two-tabs                        lost
+    official-best/device-force-kill                      ok
+    official-best/move-pending-export                    lost
+    official-best/move-stale-backup                      ok
+    official-best/move-foreign-backup#scope              ok
+    official-best/move-foreign-backup#network            ok
+    official-best/network-restart                        ok
+    official-best/ledger-era-mismatch                    lost
+    official-best/ledger-era-mismatch#unlanded           ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    call-guard/baseline                                  ok
+    call-guard/cut-before-prove@block                    ok
+    call-guard/cut-during-prove@block                    ok
+    call-guard/cut-before-submit@block                   ok
+    call-guard/cut-after-submit@block                    ok
+    call-guard/cut-after-return@block                    ok
+    call-guard/cut-before-store@block                    ok
+    call-guard/cut-before-cleanup@block                  ok
+    call-guard/indexer-cut@block                         ok
+    call-guard/wallet-submit-error@block                 ok
+    call-guard/device-refresh                            ok
+    call-guard/device-store-wiped                        lost  (next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl)
+    call-guard/device-two-tabs                           ok
+    call-guard/device-force-kill                         ok
+    call-guard/move-pending-export                       lost  (no export/import: B starts empty)
+    call-guard/move-stale-backup                         ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#scope                 ok  (no export/import: nothing to import)
+    call-guard/move-foreign-backup#network               ok  (no export/import: nothing to import)
+    call-guard/network-restart                           ok
+    call-guard/ledger-era-mismatch                       ok
+    call-guard/ledger-era-mismatch#unlanded              ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+    vault-guard-portable/baseline                        ok
+    vault-guard-portable/cut-before-prove@block          ok
+    vault-guard-portable/cut-during-prove@block          ok
+    vault-guard-portable/cut-before-submit@block         ok
+    vault-guard-portable/cut-after-submit@block          ok
+    vault-guard-portable/cut-after-return@block          ok
+    vault-guard-portable/cut-before-store@block          ok
+    vault-guard-portable/cut-before-cleanup@block        ok
+    vault-guard-portable/indexer-cut@block               ok
+    vault-guard-portable/wallet-submit-error@block       ok
+    vault-guard-portable/device-refresh                  ok
+    vault-guard-portable/device-store-wiped              ok
+    vault-guard-portable/device-two-tabs                 ok
+    vault-guard-portable/device-force-kill               ok
+    vault-guard-portable/move-pending-export             ok
+    vault-guard-portable/move-stale-backup               ok
+    vault-guard-portable/move-foreign-backup#scope       ok
+    vault-guard-portable/move-foreign-backup#network     ok
+    vault-guard-portable/network-restart                 ok
+    vault-guard-portable/ledger-era-mismatch             ok
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok
+
+    plain-sdk/baseline                                   ok 10/10
+    plain-sdk/cut-before-prove@block                     ok 10/10
+    plain-sdk/cut-during-prove@block                     ok 10/10
+    plain-sdk/cut-before-submit@block                    ok 10/10
+    plain-sdk/cut-after-submit@block                     lost 10/10
+    plain-sdk/cut-after-return@block                     lost 10/10
+    plain-sdk/cut-before-store@block                     lost 10/10
+    plain-sdk/cut-before-cleanup@block                   ok 10/10
+    plain-sdk/indexer-cut@block                          lost 10/10
+    plain-sdk/wallet-submit-error@block                  lost 10/10
+    plain-sdk/device-refresh                             ok 10/10
+    plain-sdk/device-store-wiped                         lost 10/10
+    plain-sdk/device-two-tabs                            lost 10/10
+    plain-sdk/device-force-kill                          ok 10/10
+    plain-sdk/move-pending-export                        lost 10/10
+    plain-sdk/move-stale-backup                          ok 10/10
+    plain-sdk/move-foreign-backup#scope                  ok 10/10
+    plain-sdk/move-foreign-backup#network                ok 10/10
+    plain-sdk/network-restart                            ok 10/10
+    plain-sdk/ledger-era-mismatch                        lost 10/10
+    plain-sdk/ledger-era-mismatch#unlanded               ok 10/10
+    memory-sdk/baseline                                  ok 10/10
+    memory-sdk/cut-before-prove@block                    lost 10/10
+    memory-sdk/cut-during-prove@block                    lost 10/10
+    memory-sdk/cut-before-submit@block                   lost 10/10
+    memory-sdk/cut-after-submit@block                    lost 10/10
+    memory-sdk/cut-after-return@block                    lost 10/10
+    memory-sdk/cut-before-store@block                    lost 10/10
+    memory-sdk/cut-before-cleanup@block                  lost 10/10
+    memory-sdk/indexer-cut@block                         lost 10/10
+    memory-sdk/wallet-submit-error@block                 lost 10/10
+    memory-sdk/device-refresh                            lost 10/10
+    memory-sdk/device-store-wiped                        lost 10/10
+    memory-sdk/device-two-tabs                           lost 10/10
+    memory-sdk/device-force-kill                         lost 10/10
+    memory-sdk/move-pending-export                       lost 10/10
+    memory-sdk/move-stale-backup                         ok 10/10
+    memory-sdk/move-foreign-backup#scope                 ok 10/10
+    memory-sdk/move-foreign-backup#network               ok 10/10
+    memory-sdk/network-restart                           lost 10/10
+    memory-sdk/ledger-era-mismatch                       lost 10/10
+    memory-sdk/ledger-era-mismatch#unlanded              lost 10/10
+    journal-c/baseline                                   ok 10/10
+    journal-c/cut-before-prove@block                     ok 10/10
+    journal-c/cut-during-prove@block                     ok 10/10
+    journal-c/cut-before-submit@block                    ok 10/10
+    journal-c/cut-after-submit@block                     ok 10/10
+    journal-c/cut-after-return@block                     ok 10/10
+    journal-c/cut-before-store@block                     ok 10/10
+    journal-c/cut-before-cleanup@block                   ok 10/10
+    journal-c/indexer-cut@block                          ok 10/10
+    journal-c/wallet-submit-error@block                  ok 10/10
+    journal-c/device-refresh                             ok 10/10
+    journal-c/device-store-wiped                         lost 10/10
+    journal-c/device-two-tabs                            lost 10/10
+    journal-c/device-force-kill                          ok 10/10
+    journal-c/move-pending-export                        lost 10/10
+    journal-c/move-stale-backup                          ok 10/10
+    journal-c/move-foreign-backup#scope                  ok 10/10
+    journal-c/move-foreign-backup#network                ok 10/10
+    journal-c/network-restart                            ok 10/10
+    journal-c/ledger-era-mismatch                        ok 10/10
+    journal-c/ledger-era-mismatch#unlanded               ok 10/10
+    official-best/baseline                               ok 10/10
+    official-best/cut-before-prove@block                 ok 10/10
+    official-best/cut-during-prove@block                 ok 10/10
+    official-best/cut-before-submit@block                ok 10/10
+    official-best/cut-after-submit@block                 lost 10/10
+    official-best/cut-after-return@block                 lost 10/10
+    official-best/cut-before-store@block                 lost 10/10
+    official-best/cut-before-cleanup@block               ok 10/10
+    official-best/indexer-cut@block                      lost 10/10
+    official-best/wallet-submit-error@block              lost 10/10
+    official-best/device-refresh                         ok 10/10
+    official-best/device-store-wiped                     lost 10/10
+    official-best/device-two-tabs                        lost 10/10
+    official-best/device-force-kill                      ok 10/10
+    official-best/move-pending-export                    lost 10/10
+    official-best/move-stale-backup                      ok 10/10
+    official-best/move-foreign-backup#scope              ok 10/10
+    official-best/move-foreign-backup#network            ok 10/10
+    official-best/network-restart                        ok 10/10
+    official-best/ledger-era-mismatch                    lost 10/10
+    official-best/ledger-era-mismatch#unlanded           ok 10/10
+    call-guard/baseline                                  ok 10/10
+    call-guard/cut-before-prove@block                    ok 10/10
+    call-guard/cut-during-prove@block                    ok 10/10
+    call-guard/cut-before-submit@block                   ok 10/10
+    call-guard/cut-after-submit@block                    ok 10/10
+    call-guard/cut-after-return@block                    ok 10/10
+    call-guard/cut-before-store@block                    ok 10/10
+    call-guard/cut-before-cleanup@block                  ok 10/10
+    call-guard/indexer-cut@block                         ok 10/10
+    call-guard/wallet-submit-error@block                 ok 10/10
+    call-guard/device-refresh                            ok 10/10
+    call-guard/device-store-wiped                        lost 10/10
+    call-guard/device-two-tabs                           ok 10/10
+    call-guard/device-force-kill                         ok 10/10
+    call-guard/move-pending-export                       lost 10/10
+    call-guard/move-stale-backup                         ok 10/10
+    call-guard/move-foreign-backup#scope                 ok 10/10
+    call-guard/move-foreign-backup#network               ok 10/10
+    call-guard/network-restart                           ok 10/10
+    call-guard/ledger-era-mismatch                       ok 10/10
+    call-guard/ledger-era-mismatch#unlanded              ok 10/10
+    vault-guard-portable/baseline                        ok 10/10
+    vault-guard-portable/cut-before-prove@block          ok 10/10
+    vault-guard-portable/cut-during-prove@block          ok 10/10
+    vault-guard-portable/cut-before-submit@block         ok 10/10
+    vault-guard-portable/cut-after-submit@block          ok 10/10
+    vault-guard-portable/cut-after-return@block          ok 10/10
+    vault-guard-portable/cut-before-store@block          ok 10/10
+    vault-guard-portable/cut-before-cleanup@block        ok 10/10
+    vault-guard-portable/indexer-cut@block               ok 10/10
+    vault-guard-portable/wallet-submit-error@block       ok 10/10
+    vault-guard-portable/device-refresh                  ok 10/10
+    vault-guard-portable/device-store-wiped              ok 10/10
+    vault-guard-portable/device-two-tabs                 ok 10/10
+    vault-guard-portable/device-force-kill               ok 10/10
+    vault-guard-portable/move-pending-export             ok 10/10
+    vault-guard-portable/move-stale-backup               ok 10/10
+    vault-guard-portable/move-foreign-backup#scope       ok 10/10
+    vault-guard-portable/move-foreign-backup#network     ok 10/10
+    vault-guard-portable/network-restart                 ok 10/10
+    vault-guard-portable/ledger-era-mismatch             ok 10/10
+    vault-guard-portable/ledger-era-mismatch#unlanded    ok 10/10
+
+plain-sdk: ok 120, lost 90; loses in: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch
+memory-sdk: ok 40, lost 170; loses in: cut-before-prove@block cut-during-prove@block cut-before-submit@block cut-after-submit@block cut-after-return@block cut-before-store@block cut-before-cleanup@block indexer-cut@block wallet-submit-error@block device-refresh device-store-wiped device-two-tabs device-force-kill move-pending-export network-restart ledger-era-mismatch ledger-era-mismatch#unlanded
+journal-c: ok 180, lost 30; loses in: device-store-wiped device-two-tabs move-pending-export
+official-best: ok 120, lost 90; loses in: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch
+call-guard: ok 190, lost 20; loses in: device-store-wiped move-pending-export
+vault-guard-portable: ok 210; loses in: -
+cells 1260: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 348.3 s
+report: test/logs/lab-grid/fake/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+
+exit 0; wall 349 s

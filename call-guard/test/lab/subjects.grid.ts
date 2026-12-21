@@ -102,6 +102,8 @@ say(`=> overturn condition 2 on the fake chain: journal-c matches call-guard in 
 say('   (the decision itself is D3 / M3 on devnet with ≥ 2 C-wrong cells at ≥ 80%; this grid is the fake-chain evidence only)');
 if (cDiffExc.length && cDiffExc.every((w) => w.startsWith('device-two-tabs'))) say('   note: the one difference is device-two-tabs, outside journal-c\'s caps (tabs: false): C takes no cross-tab lock. A lock (Web Locks / a lock file) is a few lines more for C, the case CRITERIA-V2-REVIEW M3 warns about; the fake chain records only SucceedEntirely (no FailFallible cell) and models no TTL-boundary landing.');
 say();
+say('   note: a non-asserted subject is judged on counts only (chain = device, next call). So (1) scene 11: a C that writes `next` over the wiped store without comparing would be ok there, where call-guard and this C refuse (conflict); (2) same result, different action: network-restart and ledger-era-mismatch#unlanded, where journal-c deletes its entry past TTL and call-guard keeps it (foreign / undecidable, I37) — see the outcome lines in section 3.');
+say();
 say('## 5. L3 (plain-sdk, journal-c, call-guard; ≥ 10 runs per cell)');
 const minRuns = (n: string) => Math.min(...keys.filter((w) => of(n, w).length).map((w) => of(n, w).length));
 for (const n of ['plain-sdk', 'journal-c', 'call-guard']) say(`  ${n}: fewest runs in a cell ${minRuns(n)}`);

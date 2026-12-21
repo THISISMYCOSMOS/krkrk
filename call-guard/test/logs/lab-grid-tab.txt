@@ -1,0 +1,407 @@
+# node test/lab/subjects.tab.ts --subjects memory-sdk,journal-c,official-best,vault-guard-portable --runs 10 --out test/logs/lab-grid/tab (2026-12-21T10:04:37Z, node v22.23.5, HEAD dfe54ef + wt-labgrid working tree: lab/subjects/**, lab/engine E7/E8, test/lab/subjects.*)
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    memory-sdk/cut-before-prove@tab                      lost
+    memory-sdk/cut-during-prove@tab                      lost
+    memory-sdk/cut-before-submit@tab                     lost
+    memory-sdk/cut-after-submit@tab                      lost
+    memory-sdk/cut-after-return@tab                      lost
+    memory-sdk/cut-before-store@tab                      lost
+    memory-sdk/cut-before-cleanup@tab                    lost
+    memory-sdk/indexer-cut@tab                           lost
+    memory-sdk/wallet-submit-error@tab                   lost
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    journal-c/cut-before-prove@tab                       ok
+    journal-c/cut-during-prove@tab                       ok
+    journal-c/cut-before-submit@tab                      ok
+    journal-c/cut-after-submit@tab                       ok
+    journal-c/cut-after-return@tab                       ok
+    journal-c/cut-before-store@tab                       ok
+    journal-c/cut-before-cleanup@tab                     ok
+    journal-c/indexer-cut@tab                            ok
+    journal-c/wallet-submit-error@tab                    ok
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    official-best/cut-before-prove@tab                   ok
+    official-best/cut-during-prove@tab                   ok
+    official-best/cut-before-submit@tab                  ok
+    official-best/cut-after-submit@tab                   lost
+    official-best/cut-after-return@tab                   lost
+    official-best/cut-before-store@tab                   lost
+    official-best/cut-before-cleanup@tab                 ok
+    official-best/indexer-cut@tab                        lost
+    official-best/wallet-submit-error@tab                lost
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+    vault-guard-portable/cut-before-prove@tab            ok
+    vault-guard-portable/cut-during-prove@tab            ok
+    vault-guard-portable/cut-before-submit@tab           ok
+    vault-guard-portable/cut-after-submit@tab            ok
+    vault-guard-portable/cut-after-return@tab            ok
+    vault-guard-portable/cut-before-store@tab            ok
+    vault-guard-portable/cut-before-cleanup@tab          ok
+    vault-guard-portable/indexer-cut@tab                 ok
+    vault-guard-portable/wallet-submit-error@tab         ok
+
+    memory-sdk/cut-before-prove@tab                      lost 10/10
+    memory-sdk/cut-during-prove@tab                      lost 10/10
+    memory-sdk/cut-before-submit@tab                     lost 10/10
+    memory-sdk/cut-after-submit@tab                      lost 10/10
+    memory-sdk/cut-after-return@tab                      lost 10/10
+    memory-sdk/cut-before-store@tab                      lost 10/10
+    memory-sdk/cut-before-cleanup@tab                    lost 10/10
+    memory-sdk/indexer-cut@tab                           lost 10/10
+    memory-sdk/wallet-submit-error@tab                   lost 10/10
+    journal-c/cut-before-prove@tab                       ok 10/10
+    journal-c/cut-during-prove@tab                       ok 10/10
+    journal-c/cut-before-submit@tab                      ok 10/10
+    journal-c/cut-after-submit@tab                       ok 10/10
+    journal-c/cut-after-return@tab                       ok 10/10
+    journal-c/cut-before-store@tab                       ok 10/10
+    journal-c/cut-before-cleanup@tab                     ok 10/10
+    journal-c/indexer-cut@tab                            ok 10/10
+    journal-c/wallet-submit-error@tab                    ok 10/10
+    official-best/cut-before-prove@tab                   ok 10/10
+    official-best/cut-during-prove@tab                   ok 10/10
+    official-best/cut-before-submit@tab                  ok 10/10
+    official-best/cut-after-submit@tab                   lost 10/10
+    official-best/cut-after-return@tab                   lost 10/10
+    official-best/cut-before-store@tab                   lost 10/10
+    official-best/cut-before-cleanup@tab                 ok 10/10
+    official-best/indexer-cut@tab                        lost 10/10
+    official-best/wallet-submit-error@tab                lost 10/10
+    vault-guard-portable/cut-before-prove@tab            ok 10/10
+    vault-guard-portable/cut-during-prove@tab            ok 10/10
+    vault-guard-portable/cut-before-submit@tab           ok 10/10
+    vault-guard-portable/cut-after-submit@tab            ok 10/10
+    vault-guard-portable/cut-after-return@tab            ok 10/10
+    vault-guard-portable/cut-before-store@tab            ok 10/10
+    vault-guard-portable/cut-before-cleanup@tab          ok 10/10
+    vault-guard-portable/indexer-cut@tab                 ok 10/10
+    vault-guard-portable/wallet-submit-error@tab         ok 10/10
+
+memory-sdk: lost 90; loses in: cut-before-prove@tab cut-during-prove@tab cut-before-submit@tab cut-after-submit@tab cut-after-return@tab cut-before-store@tab cut-before-cleanup@tab indexer-cut@tab wallet-submit-error@tab
+journal-c: ok 90; loses in: -
+official-best: ok 40, lost 50; loses in: cut-after-submit@tab cut-after-return@tab cut-before-store@tab indexer-cut@tab wallet-submit-error@tab
+vault-guard-portable: ok 90; loses in: -
+cells 360: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 472.2 s
+report: test/logs/lab-grid/tab/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+
+exit 0; wall 474 s

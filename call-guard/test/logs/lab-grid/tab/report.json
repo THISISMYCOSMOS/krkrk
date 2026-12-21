@@ -1,0 +1,9039 @@
+{
+  "schema": "call-guard-lab-report/1",
+  "createdAt": "2026-12-21T10:12:31.095Z",
+  "chain": "fake",
+  "runners": [
+    "chromium"
+  ],
+  "methods": [
+    "tab"
+  ],
+  "runs": 10,
+  "durationMs": 472210,
+  "subjects": [
+    {
+      "name": "memory-sdk",
+      "caps": {
+        "journal": false,
+        "durableStore": false,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "journal-c",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": false,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "official-best",
+      "caps": {
+        "journal": false,
+        "durableStore": true,
+        "backup": true,
+        "tabs": false
+      },
+      "asserted": false
+    },
+    {
+      "name": "vault-guard-portable",
+      "caps": {
+        "journal": true,
+        "durableStore": true,
+        "backup": true,
+        "tabs": true
+      },
+      "asserted": true
+    }
+  ],
+  "scenes": [
+    {
+      "n": 1,
+      "name": "cut-before-prove",
+      "point": "before-prove",
+      "needs": [],
+      "inject": "증명 요청 전 끊음",
+      "pass": "체인·기기 0, 복구 뒤 다음 호출 ok"
+    },
+    {
+      "n": 2,
+      "name": "cut-during-prove",
+      "point": "during-prove",
+      "needs": [],
+      "inject": "증명 응답 전",
+      "pass": "1과 같음"
+    },
+    {
+      "n": 3,
+      "name": "cut-before-submit",
+      "point": "before-submit",
+      "needs": [
+        "journal"
+      ],
+      "inject": "submitTx 진입 직후, 바이트 전",
+      "pass": "체인·기기 0, submitting이면 TTL+여유 뒤 dropped, 다음 호출 ok"
+    },
+    {
+      "n": 4,
+      "name": "cut-after-submit",
+      "point": "after-submit",
+      "needs": [
+        "journal"
+      ],
+      "inject": "바이트 뒤 반환 전",
+      "pass": "착지하면 복구 뒤 stored, 체인 1 = 기기 1"
+    },
+    {
+      "n": 5,
+      "name": "cut-after-return",
+      "point": "after-return",
+      "needs": [
+        "journal"
+      ],
+      "inject": "submitTx 반환 직후",
+      "pass": "4와 같음"
+    },
+    {
+      "n": 6,
+      "name": "cut-before-store",
+      "point": "before-store",
+      "needs": [
+        "journal"
+      ],
+      "inject": "블록 확인 뒤 set 직전",
+      "pass": "4와 같음"
+    },
+    {
+      "n": 7,
+      "name": "cut-before-cleanup",
+      "point": "before-cleanup",
+      "needs": [
+        "journal"
+      ],
+      "inject": "set 뒤 일지 삭제 전",
+      "pass": "저장 0회 추가, 일지 비움(I31 kept)"
+    },
+    {
+      "n": 8,
+      "name": "indexer-cut",
+      "point": "indexer-cut",
+      "needs": [
+        "journal"
+      ],
+      "inject": "제출 뒤 인덱서 N초 실패",
+      "pass": "그동안 offline·변화 0, 돌아오면 stored"
+    },
+    {
+      "n": 9,
+      "name": "wallet-submit-error",
+      "point": "wallet-submit-error",
+      "needs": [
+        "journal"
+      ],
+      "inject": "바이트 뒤 submitTx가 던짐",
+      "pass": "wasNotSent = false라 재전송 0, stored/dropped, 이중 0"
+    },
+    {
+      "n": 10,
+      "name": "device-refresh",
+      "needs": [
+        "durableStore"
+      ],
+      "inject": "저장 뒤 같은 storage로 다시 open",
+      "pass": "해시 = 기대, 다음 호출 ok"
+    },
+    {
+      "n": 11,
+      "name": "device-store-wiped",
+      "needs": [
+        "journal",
+        "backup"
+      ],
+      "inject": "4번 끊김 뒤 상태 저장소만 지움",
+      "pass": "conflict(빈 상태로 안 보냄), 백업 가져오면 풀리고 다음 호출 ok"
+    },
+    {
+      "n": 12,
+      "name": "device-two-tabs",
+      "needs": [
+        "tabs"
+      ],
+      "inject": "같은 storage 둘이 같은 키에 동시 50회",
+      "pass": "세대 +50, 잃은 쓰기 0, 체인 = 기기"
+    },
+    {
+      "n": 13,
+      "name": "device-force-kill",
+      "needs": [
+        "durableStore"
+      ],
+      "inject": "저장 직후 강제 종료",
+      "pass": "상태 해시·서명 키 같음"
+    },
+    {
+      "n": 14,
+      "name": "move-pending-export",
+      "needs": [
+        "backup"
+      ],
+      "inject": "A 4번 끊김 → 내보내기 → 빈 B에 가져오기",
+      "pass": "carried→stored, B 다음 호출 ok, 체인 = B"
+    },
+    {
+      "n": 15,
+      "name": "move-stale-backup",
+      "needs": [
+        "backup"
+      ],
+      "inject": "세대 g에서 내보내고 한 번 더 호출 뒤 가져옴",
+      "pass": "older, 해시 불변"
+    },
+    {
+      "n": 16,
+      "name": "move-foreign-backup",
+      "needs": [
+        "backup"
+      ],
+      "variants": [
+        "scope",
+        "network"
+      ],
+      "inject": "변형 #scope / #network",
+      "pass": "foreign, 변화 0"
+    },
+    {
+      "n": 17,
+      "name": "network-restart",
+      "needs": [
+        "journal"
+      ],
+      "inject": "저장 + 4번 끊김 항목을 남기고 genesis를 바꿈",
+      "pass": "해시 불변, 일지 foreign, 지운 것 0"
+    },
+    {
+      "n": 18,
+      "name": "ledger-era-mismatch",
+      "needs": [
+        "journal"
+      ],
+      "variants": [
+        "unlanded"
+      ],
+      "inject": "4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)",
+      "pass": "시대 차이만으로 dropped·삭제 0, 결과 ∈ {stored, pending, undecidable}"
+    }
+  ],
+  "cells": [
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1095
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1013
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1042
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1049
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1045
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1031
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1032
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1008
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 996
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1025
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1049
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1056
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1058
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1057
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1053
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1059
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1093
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1075
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1016
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1001
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1000
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1020
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1058
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1017
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1012
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1009
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1005
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1011
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 994
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1043
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1053
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1042
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1023
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1002
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1022
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 983
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 983
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 990
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 986
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 993
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1028
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1073
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1084
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1020
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1058
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1027
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1031
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1020
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 992
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1035
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1016
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1066
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1000
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1058
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 993
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1006
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 972
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 983
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 989
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 985
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1001
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 992
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 990
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 965
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 979
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 986
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1005
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 949
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1187
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1053
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1021
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 994
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 945
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 975
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 989
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 966
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 993
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1010
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1004
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 960
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 998
+    },
+    {
+      "id": "memory-sdk/cut-before-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 972
+    },
+    {
+      "id": "memory-sdk/cut-during-prove@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 994
+    },
+    {
+      "id": "memory-sdk/cut-before-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1011
+    },
+    {
+      "id": "memory-sdk/cut-after-submit@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1030
+    },
+    {
+      "id": "memory-sdk/cut-after-return@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1035
+    },
+    {
+      "id": "memory-sdk/cut-before-store@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1019
+    },
+    {
+      "id": "memory-sdk/cut-before-cleanup@tab",
+      "subject": "memory-sdk",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1039
+    },
+    {
+      "id": "memory-sdk/indexer-cut@tab",
+      "subject": "memory-sdk",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 991
+    },
+    {
+      "id": "memory-sdk/wallet-submit-error@tab",
+      "subject": "memory-sdk",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 1,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1029
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1044
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1059
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1013
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1008
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1074
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1059
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1061
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1023
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1023
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 999
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 994
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 980
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 989
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 965
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1072
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1320
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1391
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1183
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 986
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1050
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1052
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1106
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1045
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1089
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1079
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1001
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1034
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 997
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1013
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 988
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1092
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1120
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1070
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1066
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1064
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1106
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1112
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1130
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1165
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1082
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1019
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1022
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1100
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1059
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 987
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 981
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1063
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1002
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1028
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 982
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1001
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1023
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1005
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 987
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 983
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1037
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1041
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1021
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 985
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1022
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1006
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1021
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1019
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 988
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 978
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1070
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1075
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1084
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1079
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1155
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1093
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1054
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1063
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1036
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1042
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1054
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1129
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1112
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1112
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1079
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1078
+    },
+    {
+      "id": "journal-c/cut-before-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1041
+    },
+    {
+      "id": "journal-c/cut-during-prove@tab",
+      "subject": "journal-c",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1013
+    },
+    {
+      "id": "journal-c/cut-before-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1071
+    },
+    {
+      "id": "journal-c/cut-after-submit@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1051
+    },
+    {
+      "id": "journal-c/cut-after-return@tab",
+      "subject": "journal-c",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1088
+    },
+    {
+      "id": "journal-c/cut-before-store@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1060
+    },
+    {
+      "id": "journal-c/cut-before-cleanup@tab",
+      "subject": "journal-c",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1093
+    },
+    {
+      "id": "journal-c/indexer-cut@tab",
+      "subject": "journal-c",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1021
+    },
+    {
+      "id": "journal-c/wallet-submit-error@tab",
+      "subject": "journal-c",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1016
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1316
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1330
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1363
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1292
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1297
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1369
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1369
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1450
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 1,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1384
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1359
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1335
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1293
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1340
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1303
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1430
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1407
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1346
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 2,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1364
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1332
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1327
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1321
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1416
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1434
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1381
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1397
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1378
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 3,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1393
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1430
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1401
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1385
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1350
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1378
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1387
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1368
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1315
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 4,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1339
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1331
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1349
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1372
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1346
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1311
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1411
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1387
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1303
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 5,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1308
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1283
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1307
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1342
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1313
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1336
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1343
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1398
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1331
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 6,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1319
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1372
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1342
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1315
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1286
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1323
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1325
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1386
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1349
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 7,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1328
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1345
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1396
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1417
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1345
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1340
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1373
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1394
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1428
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 8,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1502
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1469
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1492
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1542
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1428
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1411
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1429
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1412
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1387
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 9,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1355
+    },
+    {
+      "id": "official-best/cut-before-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1356
+    },
+    {
+      "id": "official-best/cut-during-prove@tab",
+      "subject": "official-best",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1349
+    },
+    {
+      "id": "official-best/cut-before-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1351
+    },
+    {
+      "id": "official-best/cut-after-submit@tab",
+      "subject": "official-best",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1336
+    },
+    {
+      "id": "official-best/cut-after-return@tab",
+      "subject": "official-best",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1339
+    },
+    {
+      "id": "official-best/cut-before-store@tab",
+      "subject": "official-best",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1306
+    },
+    {
+      "id": "official-best/cut-before-cleanup@tab",
+      "subject": "official-best",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1321
+    },
+    {
+      "id": "official-best/indexer-cut@tab",
+      "subject": "official-best",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1286
+    },
+    {
+      "id": "official-best/wallet-submit-error@tab",
+      "subject": "official-best",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 10,
+      "result": "lost",
+      "inCaps": false,
+      "asserted": false,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [],
+      "verdicts": [],
+      "note": "",
+      "ms": 1338
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1734
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1678
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1698
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1722
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1799
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1893
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1805
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1754
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 1,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1822
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1787
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1742
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1796
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1737
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1772
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1762
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1741
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1737
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 2,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1834
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1850
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1872
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1762
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1820
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1809
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1873
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1865
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1722
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 3,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1853
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1828
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1842
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1864
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1821
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1770
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1787
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1843
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1852
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 4,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1833
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1822
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1814
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1945
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1910
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1902
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 2007
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1855
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1853
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 5,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1822
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1793
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1828
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1840
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1798
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1834
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1777
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1788
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1824
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 6,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1798
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1842
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1807
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1764
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1802
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1755
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1808
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1830
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1801
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 7,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1796
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1780
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1789
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1779
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1760
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1751
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1800
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1861
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1769
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 8,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1765
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1780
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1772
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1679
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1723
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1677
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1773
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1845
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1746
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 9,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1838
+    },
+    {
+      "id": "vault-guard-portable/cut-before-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-prove",
+      "n": 1,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1767
+    },
+    {
+      "id": "vault-guard-portable/cut-during-prove@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-during-prove",
+      "n": 2,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1795
+    },
+    {
+      "id": "vault-guard-portable/cut-before-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-submit",
+      "n": 3,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 2,
+        "device": 2,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "dropped"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1943
+    },
+    {
+      "id": "vault-guard-portable/cut-after-submit@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-submit",
+      "n": 4,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1906
+    },
+    {
+      "id": "vault-guard-portable/cut-after-return@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-after-return",
+      "n": 5,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1855
+    },
+    {
+      "id": "vault-guard-portable/cut-before-store@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-store",
+      "n": 6,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1830
+    },
+    {
+      "id": "vault-guard-portable/cut-before-cleanup@tab",
+      "subject": "vault-guard-portable",
+      "scene": "cut-before-cleanup",
+      "n": 7,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1856
+    },
+    {
+      "id": "vault-guard-portable/indexer-cut@tab",
+      "subject": "vault-guard-portable",
+      "scene": "indexer-cut",
+      "n": 8,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1793
+    },
+    {
+      "id": "vault-guard-portable/wallet-submit-error@tab",
+      "subject": "vault-guard-portable",
+      "scene": "wallet-submit-error",
+      "n": 9,
+      "method": "tab",
+      "run": 10,
+      "result": "ok",
+      "inCaps": true,
+      "asserted": true,
+      "red": false,
+      "reached": true,
+      "chain": "fake",
+      "counts": {
+        "chain": 3,
+        "device": 3,
+        "intended": 3
+      },
+      "outcomes": [
+        "pending",
+        "stored"
+      ],
+      "verdicts": [],
+      "note": "",
+      "ms": 1778
+    }
+  ],
+  "summary": {
+    "total": 360,
+    "byResult": {
+      "ok": 220,
+      "lost": 140,
+      "double": 0,
+      "stuck": 0,
+      "wrong-verdict": 0,
+      "not-run": 0,
+      "unverified": 0,
+      "incomplete": 0
+    },
+    "red": 0,
+    "redCells": [],
+    "unverified": 0,
+    "incomplete": 0,
+    "notRun": 0,
+    "exitCode": 0,
+    "subjects": {
+      "memory-sdk": {
+        "byResult": {
+          "ok": 0,
+          "lost": 90,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-before-prove@tab",
+          "cut-during-prove@tab",
+          "cut-before-submit@tab",
+          "cut-after-submit@tab",
+          "cut-after-return@tab",
+          "cut-before-store@tab",
+          "cut-before-cleanup@tab",
+          "indexer-cut@tab",
+          "wallet-submit-error@tab"
+        ],
+        "stuckIn": []
+      },
+      "journal-c": {
+        "byResult": {
+          "ok": 90,
+          "lost": 0,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [],
+        "stuckIn": []
+      },
+      "official-best": {
+        "byResult": {
+          "ok": 40,
+          "lost": 50,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [
+          "cut-after-submit@tab",
+          "cut-after-return@tab",
+          "cut-before-store@tab",
+          "indexer-cut@tab",
+          "wallet-submit-error@tab"
+        ],
+        "stuckIn": []
+      },
+      "vault-guard-portable": {
+        "byResult": {
+          "ok": 90,
+          "lost": 0,
+          "double": 0,
+          "stuck": 0,
+          "wrong-verdict": 0,
+          "not-run": 0,
+          "unverified": 0,
+          "incomplete": 0
+        },
+        "red": 0,
+        "losesIn": [],
+        "stuckIn": []
+      }
+    }
+  },
+  "plaintext": {
+    "files": [
+      "report.json",
+      "report.html",
+      "runs.jsonl"
+    ],
+    "hits": 0
+  }
+}

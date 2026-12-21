@@ -1,0 +1,207 @@
+# node lab/cli.ts lab --runner tab --subjects plain-sdk,call-guard --scenes cut-before-prove,cut-during-prove,cut-before-submit,cut-after-submit,cut-after-return,cut-before-store,cut-before-cleanup,indexer-cut,wallet-submit-error --runs 10 --out test/logs/lab-grid/tab-builtin (2026-12-21T10:03:21Z, node v22.23.5, HEAD dfe54ef + wt-labgrid working tree: lab/subjects/**, lab/engine E7/E8, test/lab/subjects.*)
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    plain-sdk/cut-before-prove@tab                       ok
+    plain-sdk/cut-during-prove@tab                       ok
+    plain-sdk/cut-before-submit@tab                      ok
+    plain-sdk/cut-after-submit@tab                       lost
+    plain-sdk/cut-after-return@tab                       lost
+    plain-sdk/cut-before-store@tab                       lost
+    plain-sdk/cut-before-cleanup@tab                     ok
+    plain-sdk/indexer-cut@tab                            lost
+    plain-sdk/wallet-submit-error@tab                    lost
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+    call-guard/cut-before-prove@tab                      ok
+    call-guard/cut-during-prove@tab                      ok
+    call-guard/cut-before-submit@tab                     ok
+    call-guard/cut-after-submit@tab                      ok
+    call-guard/cut-after-return@tab                      ok
+    call-guard/cut-before-store@tab                      ok
+    call-guard/cut-before-cleanup@tab                    ok
+    call-guard/indexer-cut@tab                           ok
+    call-guard/wallet-submit-error@tab                   ok
+
+    plain-sdk/cut-before-prove@tab                       ok 10/10
+    plain-sdk/cut-during-prove@tab                       ok 10/10
+    plain-sdk/cut-before-submit@tab                      ok 10/10
+    plain-sdk/cut-after-submit@tab                       lost 10/10
+    plain-sdk/cut-after-return@tab                       lost 10/10
+    plain-sdk/cut-before-store@tab                       lost 10/10
+    plain-sdk/cut-before-cleanup@tab                     ok 10/10
+    plain-sdk/indexer-cut@tab                            lost 10/10
+    plain-sdk/wallet-submit-error@tab                    lost 10/10
+    call-guard/cut-before-prove@tab                      ok 10/10
+    call-guard/cut-during-prove@tab                      ok 10/10
+    call-guard/cut-before-submit@tab                     ok 10/10
+    call-guard/cut-after-submit@tab                      ok 10/10
+    call-guard/cut-after-return@tab                      ok 10/10
+    call-guard/cut-before-store@tab                      ok 10/10
+    call-guard/cut-before-cleanup@tab                    ok 10/10
+    call-guard/indexer-cut@tab                           ok 10/10
+    call-guard/wallet-submit-error@tab                   ok 10/10
+
+plain-sdk: ok 40, lost 50; loses in: cut-after-submit@tab cut-after-return@tab cut-before-store@tab indexer-cut@tab wallet-submit-error@tab
+call-guard: ok 90; loses in: -
+cells 180: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); exit 0; 76.3 s
+report: test/logs/lab-grid/tab-builtin/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+
+exit 0; wall 76 s

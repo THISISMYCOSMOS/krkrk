@@ -1,0 +1,11 @@
+# node test/lab/subjects.unit.ts (2026-12-21T10:17:05.169Z, node v22.23.5)
+ok A vault-guard-portable  30 cells (baseline + 18 scenes @block, 1–9 @kill), reached 18/18 points; lost 0: -
+ok A vault-guard-portable verdicts: 11 conflict -> carried -> stored, 14 carried -> stored, 15 older, 16 foreign (scope, network)
+ok A journal-c             30 cells (baseline + 18 scenes @block, 1–9 @kill), reached 18/18 points; lost 3: device-store-wiped device-two-tabs move-pending-export
+ok A official-best         30 cells (baseline + 18 scenes @block, 1–9 @kill), reached 18/18 points; lost 14: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch cut-after-submit@kill cut-after-return@kill cut-before-store@kill indexer-cut@kill wallet-submit-error@kill
+ok A memory-sdk            30 cells (baseline + 18 scenes @block, 1–9 @kill), reached 18/18 points; lost 26: cut-before-prove@block cut-during-prove@block cut-before-submit@block cut-after-submit@block cut-after-return@block cut-before-store@block cut-before-cleanup@block indexer-cut@block wallet-submit-error@block device-refresh device-store-wiped device-two-tabs device-force-kill move-pending-export network-restart ledger-era-mismatch ledger-era-mismatch#unlanded cut-before-prove@kill cut-during-prove@kill cut-before-submit@kill cut-after-submit@kill cut-after-return@kill cut-before-store@kill cut-before-cleanup@kill indexer-cut@kill wallet-submit-error@kill
+ok B journal-c writes its entry before the bytes leave: tx ids, TTL, next state, previous state (+ fingerprints)
+ok B journal-c drops a never-sent call only past TTL + margin (chain time), then the next call is ok
+ok B journal-c refuses to write a landed call over a store that moved since (conflict, entry kept, store unchanged)
+ok C official-best backup = official PrivateStateExport (format, encryptedPayload, salt; marker absent), import skip keeps the device state
+lab subjects: 4 new adapters × (baseline + 18 scenes @block + 1–9 @kill) as designed; journal-c strong-C conditions hold; official-best uses the official export

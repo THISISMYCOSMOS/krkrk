@@ -1,0 +1,583 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>call-guard lab report</title>
+<style>body{font:14px system-ui,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;margin:8px 0 24px}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
+td[style]{color:#fff;font-weight:600;min-width:90px}td.red{outline:3px solid #000;outline-offset:-3px}td.out{opacity:.75}td.none{color:#999}.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:middle}small{font-weight:400;color:#555}</style></head><body>
+<h1>call-guard lab report</h1>
+<p>chain <b>fake</b> · runners fake, node-kill, chromium · methods block, kill, tab · runs per cell 10 · 1956.0 s · 2026-12-21T10:18:51.114Z · schema call-guard-lab-report/1</p>
+<p><b>exit 0</b> · cells 2340 · red 0 · not-run 0 · unverified 0 · incomplete 0 (R-6: counted apart, neither pass nor fail)</p>
+
+<ul><li><span class="sw" style="background:#1f7a3a"></span><b>ok</b>: chain = device, no double, next call ok, verdict right</li><li><span class="sw" style="background:#b3261e"></span><b>lost</b>: the device holds fewer landed calls than the chain</li><li><span class="sw" style="background:#7a1fa2"></span><b>double</b>: more landed calls than the lab made</li><li><span class="sw" style="background:#b35c00"></span><b>stuck</b>: next call still fails after chain time passed TTL + margin + 30 s</li><li><span class="sw" style="background:#8c1d18"></span><b>wrong-verdict</b>: the device holds a call the chain does not, or a scene verdict is wrong</li><li><span class="sw" style="background:#444"></span><b>not-run</b>: the subject went around the lab proxy (or could not run)</li><li><span class="sw" style="background:#6b6b00"></span><b>unverified</b>: the injection point was not reached (R-6: neither pass nor fail)</li><li><span class="sw" style="background:#555"></span><b>incomplete</b>: a value the verdict needs was missing or unreadable (R-6: neither pass nor fail)</li></ul>
+<p>Cell id <code>&lt;subject&gt;/&lt;scene&gt;@&lt;method&gt;[#variant]</code>. A black frame marks a red cell (asserted subject, a wrong result; lost/stuck only inside its caps). Faded cells are outside the subject's caps: their lost/stuck is a comparison result. Hover a cell for chain / device / call counts and the subject's outcome words.</p>
+<h2>plain-sdk <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore yes, backup no, tabs no. Loses in: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch cut-after-submit@kill cut-after-return@kill cut-before-store@kill indexer-cut@kill wallet-submit-error@kill cut-after-submit@tab cut-after-return@tab cut-before-store@tab indexer-cut@tab wallet-submit-error@tab. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="plain-sdk/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-before-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-before-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-before-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-during-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-during-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="plain-sdk/cut-during-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-submit@block
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-submit@kill
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-submit@tab
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-submit@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-submit@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-submit@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-return@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-return@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-after-return@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-before-store@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-before-store@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/cut-before-store@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-cleanup@block
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-cleanup@kill
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/cut-before-cleanup@tab
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#b3261e" class=" out" title="plain-sdk/indexer-cut@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/indexer-cut@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/indexer-cut@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#b3261e" class=" out" title="plain-sdk/wallet-submit-error@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/wallet-submit-error@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="plain-sdk/wallet-submit-error@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#1f7a3a" class="" title="plain-sdk/device-refresh
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#b3261e" class=" out" title="plain-sdk/device-store-wiped
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#b3261e" class=" out" title="plain-sdk/device-two-tabs
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#1f7a3a" class="" title="plain-sdk/device-force-kill
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#b3261e" class=" out" title="plain-sdk/move-pending-export
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+no export/import: B starts empty">lost 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/move-stale-backup
+chain 2 / device 2 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/network-restart
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#b3261e" class=" out" title="plain-sdk/ledger-era-mismatch
+chain 2 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#1f7a3a" class=" out" title="plain-sdk/ledger-era-mismatch#unlanded
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr></table>
+<h2>memory-sdk <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore no, backup no, tabs no. Loses in: cut-before-prove@block cut-during-prove@block cut-before-submit@block cut-after-submit@block cut-after-return@block cut-before-store@block cut-before-cleanup@block indexer-cut@block wallet-submit-error@block device-refresh device-store-wiped device-two-tabs device-force-kill move-pending-export network-restart ledger-era-mismatch ledger-era-mismatch#unlanded cut-before-prove@kill cut-during-prove@kill cut-before-submit@kill cut-after-submit@kill cut-after-return@kill cut-before-store@kill cut-before-cleanup@kill indexer-cut@kill wallet-submit-error@kill cut-before-prove@tab cut-during-prove@tab cut-before-submit@tab cut-after-submit@tab cut-after-return@tab cut-before-store@tab cut-before-cleanup@tab indexer-cut@tab wallet-submit-error@tab. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="memory-sdk/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#b3261e" class="" title="memory-sdk/cut-before-prove@block
+chain 2 / device 1 / calls 3">lost 10/10</td><td style="background:#b3261e" class="" title="memory-sdk/cut-before-prove@kill
+chain 2 / device 1 / calls 3">lost 10/10</td><td style="background:#b3261e" class="" title="memory-sdk/cut-before-prove@tab
+chain 2 / device 1 / calls 3">lost 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#b3261e" class="" title="memory-sdk/cut-during-prove@block
+chain 2 / device 1 / calls 3">lost 10/10</td><td style="background:#b3261e" class="" title="memory-sdk/cut-during-prove@kill
+chain 2 / device 1 / calls 3">lost 10/10</td><td style="background:#b3261e" class="" title="memory-sdk/cut-during-prove@tab
+chain 2 / device 1 / calls 3">lost 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-submit@block
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-submit@kill
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-submit@tab
+chain 2 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-submit@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-submit@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-submit@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-return@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-return@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-after-return@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-store@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-store@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-store@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-cleanup@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-cleanup@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/cut-before-cleanup@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#b3261e" class=" out" title="memory-sdk/indexer-cut@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+during the outage: call not ok, device count 0">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/indexer-cut@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/indexer-cut@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#b3261e" class=" out" title="memory-sdk/wallet-submit-error@block
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/wallet-submit-error@kill
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/wallet-submit-error@tab
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#b3261e" class=" out" title="memory-sdk/device-refresh
+chain 2 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#b3261e" class=" out" title="memory-sdk/device-store-wiped
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#b3261e" class=" out" title="memory-sdk/device-two-tabs
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#b3261e" class=" out" title="memory-sdk/device-force-kill
+chain 2 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#b3261e" class=" out" title="memory-sdk/move-pending-export
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+no export/import: B starts empty">lost 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class=" out" title="memory-sdk/move-stale-backup
+chain 2 / device 2 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class=" out" title="memory-sdk/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="memory-sdk/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#b3261e" class=" out" title="memory-sdk/network-restart
+chain 1 / device 0 / calls 2
+outside caps: lost/stuck is a comparison result
+device count 0 after the restart, expected 1 (unchanged)">lost 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#b3261e" class=" out" title="memory-sdk/ledger-era-mismatch
+chain 2 / device 0 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="memory-sdk/ledger-era-mismatch#unlanded
+chain 1 / device 0 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr></table>
+<h2>journal-c <small>(comparison)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs no. Loses in: device-store-wiped device-two-tabs move-pending-export. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="journal-c/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#1f7a3a" class="" title="journal-c/cut-during-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-during-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-during-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-submit@block
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-submit@kill
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-submit@tab
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-submit@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-submit@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-submit@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-return@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-return@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-after-return@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-store@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-store@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-store@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-cleanup@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-cleanup@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/cut-before-cleanup@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#1f7a3a" class="" title="journal-c/indexer-cut@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/indexer-cut@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/indexer-cut@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#1f7a3a" class="" title="journal-c/wallet-submit-error@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/wallet-submit-error@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/wallet-submit-error@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#1f7a3a" class="" title="journal-c/device-refresh
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#b3261e" class=" out" title="journal-c/device-store-wiped
+chain 2 / device 0 / calls 4
+outcomes: pending, conflict
+outside caps: lost/stuck is a comparison result
+next call failed: journal-c: an earlier call is conflict">lost 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#b3261e" class=" out" title="journal-c/device-two-tabs
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#1f7a3a" class="" title="journal-c/device-force-kill
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#b3261e" class=" out" title="journal-c/move-pending-export
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+no export/import: B starts empty">lost 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class=" out" title="journal-c/move-stale-backup
+chain 2 / device 2 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class=" out" title="journal-c/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="journal-c/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#1f7a3a" class="" title="journal-c/network-restart
+chain 1 / device 1 / calls 2
+outcomes: pending, dropped">ok 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#1f7a3a" class="" title="journal-c/ledger-era-mismatch
+chain 2 / device 2 / calls 2
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="journal-c/ledger-era-mismatch#unlanded
+chain 1 / device 1 / calls 2
+outcomes: pending, dropped">ok 10/10</td></tr></table>
+<h2>official-best <small>(comparison)</small></h2>
+<p>caps: journal no, durableStore yes, backup yes, tabs no. Loses in: cut-after-submit@block cut-after-return@block cut-before-store@block indexer-cut@block wallet-submit-error@block device-store-wiped device-two-tabs move-pending-export ledger-era-mismatch cut-after-submit@kill cut-after-return@kill cut-before-store@kill indexer-cut@kill wallet-submit-error@kill cut-after-submit@tab cut-after-return@tab cut-before-store@tab indexer-cut@tab wallet-submit-error@tab. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="official-best/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#1f7a3a" class="" title="official-best/cut-before-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="official-best/cut-before-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="official-best/cut-before-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#1f7a3a" class="" title="official-best/cut-during-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="official-best/cut-during-prove@kill
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="official-best/cut-during-prove@tab
+chain 2 / device 2 / calls 3">ok 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-submit@block
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-submit@kill
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-submit@tab
+chain 2 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-submit@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-submit@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-submit@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-return@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-return@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-after-return@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#b3261e" class=" out" title="official-best/cut-before-store@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-before-store@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/cut-before-store@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-cleanup@block
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-cleanup@kill
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="official-best/cut-before-cleanup@tab
+chain 3 / device 3 / calls 3
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#b3261e" class=" out" title="official-best/indexer-cut@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/indexer-cut@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/indexer-cut@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#b3261e" class=" out" title="official-best/wallet-submit-error@block
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/wallet-submit-error@kill
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#b3261e" class=" out" title="official-best/wallet-submit-error@tab
+chain 3 / device 2 / calls 3
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#1f7a3a" class="" title="official-best/device-refresh
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#b3261e" class=" out" title="official-best/device-store-wiped
+chain 3 / device 2 / calls 3
+verdicts: imported
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#b3261e" class=" out" title="official-best/device-two-tabs
+chain 50 / device 25 / calls 50
+outside caps: lost/stuck is a comparison result">lost 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#1f7a3a" class="" title="official-best/device-force-kill
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#b3261e" class="" title="official-best/move-pending-export
+chain 3 / device 2 / calls 3
+verdicts: imported">lost 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class="" title="official-best/move-stale-backup
+chain 2 / device 2 / calls 2
+verdicts: skipped">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class="" title="official-best/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+verdicts: skipped">ok 10/10</td><td style="background:#1f7a3a" class="" title="official-best/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+verdicts: skipped">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#1f7a3a" class=" out" title="official-best/network-restart
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#b3261e" class=" out" title="official-best/ledger-era-mismatch
+chain 2 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">lost 10/10</td><td style="background:#1f7a3a" class=" out" title="official-best/ledger-era-mismatch#unlanded
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result">ok 10/10</td></tr></table>
+<h2>call-guard <small>(pass statements asserted)</small></h2>
+<p>caps: journal yes, durableStore yes, backup no, tabs yes. Loses in: device-store-wiped move-pending-export. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="call-guard/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-prove@kill
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-prove@tab
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#1f7a3a" class="" title="call-guard/cut-during-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-during-prove@kill
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-during-prove@tab
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-submit@block
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-submit@kill
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-submit@tab
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-submit@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-submit@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-submit@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-return@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-return@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-after-return@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-store@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-store@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-store@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-cleanup@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-cleanup@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/cut-before-cleanup@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#1f7a3a" class="" title="call-guard/indexer-cut@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/indexer-cut@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/indexer-cut@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#1f7a3a" class="" title="call-guard/wallet-submit-error@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/wallet-submit-error@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/wallet-submit-error@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#1f7a3a" class="" title="call-guard/device-refresh
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#b3261e" class=" out" title="call-guard/device-store-wiped
+chain 2 / device 0 / calls 4
+outcomes: pending, conflict
+outside caps: lost/stuck is a comparison result
+next call failed: Error: call-guard: an earlier call on this private state was submitted and is not settled yet (confl">lost 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#1f7a3a" class="" title="call-guard/device-two-tabs
+chain 50 / device 50 / calls 100">ok 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#1f7a3a" class="" title="call-guard/device-force-kill
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#b3261e" class=" out" title="call-guard/move-pending-export
+chain 3 / device 1 / calls 3
+outside caps: lost/stuck is a comparison result
+no export/import: B starts empty">lost 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class=" out" title="call-guard/move-stale-backup
+chain 2 / device 2 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class=" out" title="call-guard/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td><td style="background:#1f7a3a" class=" out" title="call-guard/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+outside caps: lost/stuck is a comparison result
+no export/import: nothing to import">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#1f7a3a" class="" title="call-guard/network-restart
+chain 1 / device 1 / calls 2
+outcomes: foreign, foreign">ok 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#1f7a3a" class="" title="call-guard/ledger-era-mismatch
+chain 2 / device 2 / calls 2
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="call-guard/ledger-era-mismatch#unlanded
+chain 1 / device 1 / calls 2
+outcomes: pending, undecidable, undecidable">ok 10/10</td></tr></table>
+<h2>vault-guard-portable <small>(pass statements asserted)</small></h2>
+<p>caps: journal yes, durableStore yes, backup yes, tabs yes. Loses in: nowhere. Stuck in: nowhere. Red: 0.</p>
+<table><tr><th>#</th><th>scene</th><th>injection</th><th colspan="3">cells (@block @kill @tab / variants)</th></tr><tr><td>0</td><td>baseline</td><td>no injection</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/baseline
+chain 3 / device 3 / calls 3">ok 10/10</td></tr>
+<tr><td>1</td><td>cut-before-prove</td><td>증명 요청 전 끊음</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-prove@kill
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-prove@tab
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td></tr>
+<tr><td>2</td><td>cut-during-prove</td><td>증명 응답 전</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-during-prove@block
+chain 2 / device 2 / calls 3">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-during-prove@kill
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-during-prove@tab
+chain 2 / device 2 / calls 3
+outcomes: dropped">ok 10/10</td></tr>
+<tr><td>3</td><td>cut-before-submit</td><td>submitTx 진입 직후, 바이트 전</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-submit@block
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-submit@kill
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-submit@tab
+chain 2 / device 2 / calls 3
+outcomes: pending, dropped">ok 10/10</td></tr>
+<tr><td>4</td><td>cut-after-submit</td><td>바이트 뒤 반환 전</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-submit@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-submit@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-submit@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>5</td><td>cut-after-return</td><td>submitTx 반환 직후</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-return@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-return@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-after-return@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>6</td><td>cut-before-store</td><td>블록 확인 뒤 set 직전</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-store@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-store@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-store@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>7</td><td>cut-before-cleanup</td><td>set 뒤 일지 삭제 전</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-cleanup@block
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-cleanup@kill
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/cut-before-cleanup@tab
+chain 3 / device 3 / calls 3
+outcomes: stored">ok 10/10</td></tr>
+<tr><td>8</td><td>indexer-cut</td><td>제출 뒤 인덱서 N초 실패</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/indexer-cut@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/indexer-cut@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/indexer-cut@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>9</td><td>wallet-submit-error</td><td>바이트 뒤 submitTx가 던짐</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/wallet-submit-error@block
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/wallet-submit-error@kill
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/wallet-submit-error@tab
+chain 3 / device 3 / calls 3
+outcomes: pending, stored">ok 10/10</td></tr>
+<tr><td>10</td><td>device-refresh</td><td>저장 뒤 같은 storage로 다시 open</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/device-refresh
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>11</td><td>device-store-wiped</td><td>4번 끊김 뒤 상태 저장소만 지움</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/device-store-wiped
+chain 3 / device 3 / calls 3
+outcomes: pending, conflict, stored
+verdicts: carried">ok 10/10</td></tr>
+<tr><td>12</td><td>device-two-tabs</td><td>같은 storage 둘이 같은 키에 동시 50회</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/device-two-tabs
+chain 50 / device 50 / calls 100">ok 10/10</td></tr>
+<tr><td>13</td><td>device-force-kill</td><td>저장 직후 강제 종료</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/device-force-kill
+chain 2 / device 2 / calls 2">ok 10/10</td></tr>
+<tr><td>14</td><td>move-pending-export</td><td>A 4번 끊김 → 내보내기 → 빈 B에 가져오기</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/move-pending-export
+chain 3 / device 3 / calls 3
+outcomes: pending, pending, stored
+verdicts: carried">ok 10/10</td></tr>
+<tr><td>15</td><td>move-stale-backup</td><td>세대 g에서 내보내고 한 번 더 호출 뒤 가져옴</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/move-stale-backup
+chain 2 / device 2 / calls 2
+verdicts: older">ok 10/10</td></tr>
+<tr><td>16</td><td>move-foreign-backup</td><td>변형 #scope / #network</td><td class="none">—</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/move-foreign-backup#scope
+chain 1 / device 1 / calls 2
+verdicts: foreign">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/move-foreign-backup#network
+chain 1 / device 1 / calls 1
+verdicts: foreign">ok 10/10</td></tr>
+<tr><td>17</td><td>network-restart</td><td>저장 + 4번 끊김 항목을 남기고 genesis를 바꿈</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/network-restart
+chain 1 / device 1 / calls 2
+outcomes: foreign, foreign">ok 10/10</td></tr>
+<tr><td>18</td><td>ledger-era-mismatch</td><td>4번 끊김 뒤 체인의 ledger 시대를 바꿈 (#unlanded: 받았지만 착지 안 함)</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/ledger-era-mismatch
+chain 2 / device 2 / calls 2
+outcomes: pending, stored">ok 10/10</td><td style="background:#1f7a3a" class="" title="vault-guard-portable/ledger-era-mismatch#unlanded
+chain 1 / device 1 / calls 2
+outcomes: pending, undecidable, undecidable">ok 10/10</td></tr></table>
+</body></html>
