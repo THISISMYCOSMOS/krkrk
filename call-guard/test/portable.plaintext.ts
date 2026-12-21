@@ -5,8 +5,11 @@
 // its key cache invalidated and closed the same number of times on every path (1.3.4), and nothing reaches the disk.
 //   node test/portable.plaintext.ts
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { FakeNet, makeDevice, sk, test, finish, A1, A2, PW, BPW, H, backupOf, inspect, doImport, rowOf, forge, officialExport } from './portable.fixture.ts';
 import { stagingCounters, type ImportEvent } from '../portable/index.ts';
 
@@ -31,8 +34,9 @@ async function setup() {
 }
 
 test('P5: the backup file holds no marker (text, ciphertext bytes, hex, base64); exactly four outer fields', async () => {
-  const { a } = await setup();
+  const { a, s1 } = await setup();
   const { file, carried } = await backupOf(a, { includeSigningKeys: true });
+  const hashes = [H(s1), H({ secret: MARK.next, n: 2n }), H({ secret: MARK.other }), H(SIGNING)];
   assert.equal(carried, 1);
   const outer = JSON.parse(file);
   assert.deepEqual(Object.keys(outer).sort(), ['box', 'format', 'salt', 'v']);
@@ -43,7 +47,8 @@ test('P5: the backup file holds no marker (text, ciphertext bytes, hex, base64);
   const found = [...hits(file), ...hits(cipher)];
   console.log(`     file ${file.length} bytes; markers searched ${SECRETS.length} forms; found ${found.length}`);
   assert.deepEqual(found, []);
-  assert.ok(!/network|genesis|scope|vaultId|contractAddress/.test(file), 'no plain metadata outside the box');
+  assert.ok(!hashes.some((h) => file.includes(h) || cipher.includes(h)), 'no state hash outside the box');
+  assert.ok(!/network|genesis|scope|vaultId|contractAddress|acct-1|a1a1a1/.test(file), 'no plain metadata outside the box');
 });
 
 test('P5: events, rows and errors carry no marker, no password and no state hash', async () => {
@@ -80,7 +85,26 @@ test('P5: events, rows and errors carry no marker, no password and no state hash
   assert.ok(!all.includes('Weak-'), 'the refused password is not echoed');
 });
 
+// The disk check runs in a child process with its own empty working directory and TMPDIR: other processes on the machine
+// write to the shared temp directory, so "nothing new in /tmp" cannot be told apart there.
+const SANDBOX = process.env.PORTABLE_P5_SANDBOX === '1';
 test('P5 / 1.3.4: the staging store is memory only, its key cache invalidated and closed on every path', async () => {
+  if (!SANDBOX) {
+    const box = mkdtempSync(join(tmpdir(), 'cg-portable-p5-'));
+    const tmp = join(box, 'tmp'), cwd = join(box, 'cwd');
+    mkdirSync(tmp); mkdirSync(cwd);
+    try {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { cwd, encoding: 'utf8', timeout: 240_000, env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp, ONLY: 'staging store is memory only', PORTABLE_P5_SANDBOX: '1' } });
+      for (const l of `${r.stdout}${r.stderr}`.split('\n').filter((l) => /^\s+(staging|sandbox)|^FAIL|Error/.test(l))) console.log(`  ${l.trim().startsWith('FAIL') ? '' : '   '}${l.trim()}`);
+      assert.equal(r.status, 0, `sandboxed run failed:\n${r.stdout}\n${r.stderr}`);
+      assert.match(r.stdout, /1\/1 passed/);
+      assert.deepEqual(readdirSync(cwd), [], 'nothing written to the working directory');
+      assert.deepEqual(readdirSync(tmp), [], 'nothing written to the temp directory');
+      console.log(`     sandbox: working directory and TMPDIR empty after the run (0 files)`);
+    } finally { rmSync(box, { recursive: true, force: true }); }
+    return;
+  }
+  assert.equal(tmpdir(), process.env.TMPDIR, 'the sandbox temp directory is in use');
   const cwd = readdirSync('.').sort().join(','), tmp = readdirSync(tmpdir()).sort().join(',');
   const { net, a, b } = await setup();
   const { file } = await backupOf(a);

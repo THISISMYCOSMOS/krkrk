@@ -13,10 +13,12 @@ import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
 export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown' | 'carried';
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
+/** What portable reads of a device's journal entry (the guard's EntryInfo). */
+export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string }
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
-  pending(): Promise<{ entries: ReadonlyArray<{ key: string; id: string; contractAddress: string; privateStateId: string; scope?: string }>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted' }): Promise<{ key: string; opened: boolean }>;
+  pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -68,6 +70,15 @@ const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.ge
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
 const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0, 40);
 const ACCEPTED = new Set<Relation>(['same', 'fresh', 'newer']);
+/**
+ * 3.3 row 3 exception (3.7), as guard.open() tells it (I42 ①): the device's entry is the carried call itself only if it
+ * was sent and has every carried tx id, the TTL, the next-state hash, the start-state hash and the era. The same id
+ * with anything else is another call: busy, not resumed.
+ */
+const sameCall = (dev: DeviceEntry, e: JournalEntry) => (dev.phase === 'submitting' || dev.phase === 'submitted')
+  && (e.txIds ?? []).every((t) => dev.txIds?.some((d) => d.toLowerCase().replace(/^0x/, '') === t.toLowerCase().replace(/^0x/, '')))
+  && typeof dev.ttl === 'string' && Date.parse(dev.ttl) === Date.parse(e.ttl!) && dev.nextHash === e.nextHash && dev.prevHash === e.prevHash
+  && eraOf(dev as JournalEntry) === eraOf(e);
 const SAY: Record<Relation, string> = {
   same: 'the device already holds this state: nothing to write',
   fresh: 'the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part)',
@@ -98,8 +109,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
 
   // device facts for verdict 3
   const pend = await ctx.guard.pending();
-  const open = new Map<string, string | null>();
-  for (const e of pend.entries) open.set(e.key, e.id);
+  const open = new Map<string, DeviceEntry | null>();
+  for (const e of pend.entries) open.set(e.key, e);
   for (const u of pend.unreadable) open.set(u.key, null);
   const unscoped = new Set(pend.entries.filter((e) => e.scope === undefined).map((e) => `${e.contractAddress.toLowerCase()}\u0000${e.privateStateId}`));
   const vnet = await vault.network();
@@ -107,7 +118,12 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   const era = typeof ctx.era === 'string' && ctx.era ? ctx.era : LEDGER_ERA;
   const busyWhy = (key: string, pair: string | null, entry?: JournalEntry): string | null => {
     if (away) return 'this vault holds another network\'s states (foreign-network): archive() first';
-    if (open.has(key) && !(entry && open.get(key) === entry.id)) return open.get(key) === null ? 'this device has an unreadable journal entry on this key: fix or discard it first' : 'this device has an unsettled call on this key: reconcile() first';
+    if (open.has(key)) {
+      const dev = open.get(key)!;
+      if (dev === null) return 'this device has an unreadable journal entry on this key: fix or discard it first';
+      if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
+      if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
+    }
     if (pair !== null && unscoped.has(pair)) return 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first';
     if (entry && eraOf(entry) !== era) return `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`;
     return null;
@@ -192,11 +208,13 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       return false;
     }
   };
-  // 3.7: journal first (V-I13), then the state, outside any vault lock; reconcile() once at the end
+  // 3.7: journal first (V-I13), then the state, outside any vault lock; reconcile() once at the end. open() gets the
+  // carried prevHash (I42 ③: a 'submitted' entry states the state it was built on) and the carried era, which row 3
+  // already found equal to this guard's (I37); with the same id and the same call it writes nothing (I42 ①).
   const carry = async (x: Plan, expect: Expect | null, writeState: boolean) => {
     const e = x.entry!;
     let rec: { opened: boolean };
-    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted' }); }
+    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e) }); }
     catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; return; }
     x.row.carriedEntry = rec.opened ? 'written' : 'resumed';
     if (rec.opened) x.row.changed = true;

@@ -189,6 +189,34 @@ test('3 busy exception (3.7): the device already holds the carried call (same id
   assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
 });
 
+test('3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed', async () => {
+  const { net, a, b } = await pair();
+  const p = await pendingCall(a, A1, 's1', v(2));
+  const { file } = await backupOf(a);
+  const k = sk(b, A1, 's1');
+  const cut = { ...b, port: { ...b.port, importRecord: async () => { throw Object.assign(new Error('cut'), { name: 'Crash' }); } } };
+  await doImport(cut as Device, file).catch(() => {});
+  const held = (await b.guard.pending()).entries;
+  assert.equal(held.length, 1); assert.equal(held[0].id, p.id);
+  // the same id carrying another call: each field alone makes it another call
+  const forged: Array<[string, (e: any) => void]> = [
+    ['tx id', (e) => { e.txIds = ['ee' + e.txIds[0].slice(2)]; }],
+    ['TTL', (e) => { e.ttl = new Date(Date.parse(e.ttl) + 1000).toISOString(); }],
+    ['next state', (e) => { e.nextPrivateState = v(3); e.nextHash = stateHash(v(3)); }],
+    ['start state', (e) => { e.prevHash = stateHash(v(7)); }],
+  ];
+  for (const [what, change] of forged) {
+    const other = await forge(file, (q) => { change(q.journal[0]); });
+    const rep = await row(b, other, { key: k, verdict: 'busy', changed: false });
+    assert.match(rowOf(rep, k).detail, /another call under the carried call's id/, what);
+  }
+  // the device's own entry is untouched and still settles as itself
+  assert.deepEqual((await b.guard.pending()).entries.map((e) => [e.id, e.txIds, e.nextHash]), held.map((e) => [e.id, e.txIds, e.nextHash]));
+  net.landed.set(p.tx, 'SucceedEntirely');
+  const rep = await row(b, file, { key: k, verdict: 'carried', changed: true });
+  assert.equal(rowOf(rep, k).carriedEntry, 'resumed'); assert.equal(rowOf(rep, k).outcome, 'stored');
+});
+
 // ---------------------------------------------------------------- 4 same, 5 fresh, 6 newer
 test('5 fresh (empty device, sourceMayContinue) then 4 same (imported again)', async () => {
   const { a, b } = await pair();
