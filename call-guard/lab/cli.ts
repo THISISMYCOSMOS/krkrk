@@ -32,7 +32,7 @@ import { LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './subjects/passwords.ts
 import { LAB_MUTANTS, loadGuardCopy } from './engine/mutants.ts';
 import { InProcessHost } from './runners/fake.ts';
 import { NodeKillHost } from './runners/node-kill.ts';
-import { SCENES, SCENE_ALIASES, type LabSubject, type Method } from './engine/contract.ts';
+import { SCENE_ALIASES, sceneByName, type LabSubject, type Method } from './engine/contract.ts';
 import type { LabRun, Host } from './engine/host.ts';
 import type { CellRecord } from './engine/scenes.ts';
 import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.ts';
@@ -69,7 +69,7 @@ export function parseArgs(argv: string[]): LabOptions | string {
   if (o.scenes) o.scenes = o.scenes.map((s) => SCENE_ALIASES[s]?.target ?? s);
   for (const s of o.scenes ?? []) {
     if (s === 'baseline') continue;
-    const [n, v] = s.split('#'); const sc = SCENES.find((x) => x.name === n);
+    const [n, v] = s.split('#'); const sc = sceneByName(n); // opt-in scenes (28) only by name
     if (!sc) return `unknown scene ${s}`;
     if (v !== undefined && !(sc.variants ?? ['']).includes(v)) return `unknown variant ${s} (have: ${(sc.variants ?? ['']).map((x) => `${n}#${x}`).join(', ')})`;
   }

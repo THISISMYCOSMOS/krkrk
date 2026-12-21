@@ -7,6 +7,7 @@
 // an undecidable across eras / without ids or TTL -> discard(key, { id, force, reason }); another network ->
 // discard(key, { id }); unreadable -> discard(key). Another account's entry is not this person's: refused.
 import type { LabSubject, LabStorage, PersonHint } from '../contract.ts';
+import { officialJoin } from './join.ts';
 
 export interface GuardEnv {
   createCallGuard(providers: any, opts: any): any;
@@ -49,6 +50,7 @@ export function callGuardSubject(env: GuardEnv, name = 'call-guard'): LabSubject
         },
         async recover() { return { outcomes: (await guard.reconcile()).map((r: any) => String(r.outcome)) }; },
         resolve: (hint) => personSettles(guard, hint),
+        join: () => officialJoin(ctx.sdk, p, p.privateStateProvider, address.toLowerCase(), privateStateId), // E13: the guard does not change how the app joins
         async stateHash(_addr, id) { const s = await p.privateStateProvider.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
         async close() {},
       };

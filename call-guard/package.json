@@ -18,7 +18,7 @@
     "build": "node test/pack/build.mjs",
     "prepack": "node test/pack/build.mjs",
     "lab": "node lab/cli.ts lab",
-    "test:lab": "node test/lab/injection.unit.ts && node test/lab/report.unit.ts && node test/lab/subjects.unit.ts && tsc -p lab/tsconfig.json",
+    "test:lab": "node test/lab/injection.unit.ts && node test/lab/report.unit.ts && node test/lab/subjects.unit.ts && node test/lab/n1-join.ts && tsc -p lab/tsconfig.json",
     "test:flow": "node test/flow.grid.ts --runs 10 --log test/logs/flow-F1F2.txt",
     "test:pack": "node test/pack/smoke.mjs",
     "check:entry": "node test/pack/entry-graph.check.ts",

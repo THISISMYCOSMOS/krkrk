@@ -35,7 +35,7 @@ node lab/cli.ts lab --scenes 'cut-after-submit#fail-entirely-relands'  # 장면 
 
 ## 계약 글에 더한 것 (E1–E12, `contract.ts` 머리말)
 
-대상이 돌아가려면 계약 글의 `LabContext`에 없는 값이 필요해서 넣었어요: `ctx.sdk`, `ctx.contract`, `ctx.providers.indexer`(call-guard의 `chain`으로 넘김: 인덱서도 프록시를 지나야 4.1.1을 지킴), `ctx.storage.kv()`(장면 11이 지우는 곳), `ctx.instrumentStore()`, `ctx.timing`. LAB3에서 넷 더: E9 `resolve(hint)`(대상이 사람에게 남긴 것을 사람이 정하는 길, 선택), E10 `ctx.providers.indexerFetch`(인덱서 GraphQL을 fetch 모양으로, 프록시 경유), E11 lab의 상태 저장소 대역이 공식 Level 저장소처럼 계정마다 따로(`private-state` / `private-state~<계정>`), E12 `labSetState(s)`(장면 25: 다른 프로그램처럼 상태 저장소에 씀, 선택). 계약이 바뀌면 `contract.ts`와 이 줄만 고쳐요.
+대상이 돌아가려면 계약 글의 `LabContext`에 없는 값이 필요해서 넣었어요: `ctx.sdk`, `ctx.contract`, `ctx.providers.indexer`(call-guard의 `chain`으로 넘김: 인덱서도 프록시를 지나야 4.1.1을 지킴), `ctx.storage.kv()`(장면 11이 지우는 곳), `ctx.instrumentStore()`, `ctx.timing`. LAB3에서 넷 더: E9 `resolve(hint)`(대상이 사람에게 남긴 것을 사람이 정하는 길, 선택), E10 `ctx.providers.indexerFetch`(인덱서 GraphQL을 fetch 모양으로, 프록시 경유), E11 lab의 상태 저장소 대역이 공식 Level 저장소처럼 계정마다 따로(`private-state` / `private-state~<계정>`), E12 `labSetState(s)`(장면 25: 다른 프로그램처럼 상태 저장소에 씀, 선택). N1에서 하나 더: E13 `join(o?)`(골라야만 도는 장면 28: 앱이 시작할 때 하는 대로 계약에 붙음. `o.create`는 사람이 "새 참가자로 시작"을 고른 것, 선택. 가짜 SDK의 `findDeployedContract`는 midnight-js-contracts 6.0.0 `setOrGetInitialPrivateState`를 가지마다 그대로 옮겼어요). 계약이 바뀌면 `contract.ts`와 이 줄만 고쳐요.
 
 ## 장면 4의 체인 변형 (가짜 체인 사실감)
 
@@ -109,6 +109,23 @@ LAB3 격자(`test/logs/lab-grid3-summary.txt`): 아홉 대상 × 모든 장면 @
   `post`·`toggle`, flow, 3군 A/B 일지, 저장 쓰기 실패 감싸개). 가짜 체인에 `restart({ keepGenesis })`와 블록 1부터의
   인스턴스 해시를 더했어요(devnet 재생성 B1).
 - `test:lab`은 `test/lab/report.unit.ts` 끝에서 `bench.unit.ts`를 따로 된 프로세스로 불러요(package.json은 그대로).
+
+## N1: 골라야만 도는 장면 28 `join-fresh-secret` (FINDINGS 2026-12-22 H1–H4)
+
+기본 격자에는 없고 `--scenes join-fresh-secret`으로만 돌아요(장면 1–26의 칸 수·보고서·기록 숫자는 그대로). @block만.
+
+```sh
+node lab/cli.ts lab --scenes join-fresh-secret --subject-module lab/subjects/index.ts --subjects plain-sdk,official-best,call-guard,vault-guard-portable
+node test/lab/n1-join.ts --runs 10 --log test/logs/n1-repro.txt
+```
+
+| 변형 | 하는 일 | 공식 예제식 join(`existing ?? fresh`를 `initialPrivateState`로) |
+|---|---|---|
+| `#other-device` | A에서 새 참가자로 join, 2번 착지 → 같은 계정의 다른 기기 B(저장된 것 없음)가 시작할 때 join | 오류 없이 새 비밀(`silent-fresh`), 다음 호출 뒤 체인 3 / 기기 1 = `lost` |
+| `#store-wiped` | 같은 기기, A의 2번 착지 뒤 상태 저장소만 지움 → join | 같음 |
+| `#new-participant` | 아무도 호출하지 않은 새 참가자가 join | 새 비밀이 맞음, `ok`(비용 쪽: 묻는 앱은 사람 선택 1회) |
+
+사람 단계는 앱이 무엇이라도 말했을 때(join 거부)만: 체인에 참가자 호출이 있으면 원래 기기 백업 가져오기, 없으면 `join({ create: true })`. 말하지 않으면 사람은 모른 채로 지나가요. join이 없는 대상은 `unverified`.
 
 ## 알려진 한계
 

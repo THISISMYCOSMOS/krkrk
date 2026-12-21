@@ -1,6 +1,6 @@
 # lab 보고서 형식 (`call-guard-lab-report/2`)
 
-/1 → /2 (LAB3): 칸에 `interventions`·`human`, 최상위에 `aliases`·`skipped`, `scenes[]`에 `methods`·`beyond`, 집계에 개입 수가 붙었어요. 장면은 25개(1–26, 22는 별칭, 27은 뺌).
+/1 → /2 (LAB3): 칸에 `interventions`·`human`, 최상위에 `aliases`·`skipped`, `scenes[]`에 `methods`·`beyond`, 집계에 개입 수가 붙었어요. 장면은 25개(1–26, 22는 별칭, 27은 뺌). 골라야만 도는 장면 28(`join-fresh-secret`, N1)은 그 칸이 있는 보고서의 `scenes[]`에만 나와요(칸 `n` 최댓값 26 → 28, 형식 이름은 그대로).
 
 `call-guard lab`이 `--out` 폴더(기본 `./lab-report`)에 세 파일을 써요. 기계 검사용 스키마는 `lab/report/schema.json`(JSON Schema 2020-12)이고, `lab/report/validate.ts`가 의존성 없이 검사해요(`test/lab/report.unit.ts`).
 

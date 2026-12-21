@@ -28,6 +28,11 @@
 //                      account keeps kv('private-state'), another scope gets kv('private-state~<scope>') (scene 19).
 //  E12 labSetState(s)  optional, lab only (scene 25): write s into the device's private-state store the way another program
 //                      would (no journal, no proxy). Without it the lab writes the stand-in store of E4 / E11.
+//  E13 join(o?)        optional (opt-in scene 28, N1): the app attaches to the deployed contract the way it does at start
+//                      (findDeployedContract, ctx.sdk.findDeployedContract on the fake chain = midnight-js-contracts 6.0.0's
+//                      setOrGetInitialPrivateState). o.create: a person chose "start as a new participant" after the app
+//                      said nothing is stored here; an app that never asks ignores it. `word`: the app's short word for a
+//                      refusal (e.g. 'state-missing'). A subject without join() leaves scene 28 unverified.
 import type { ChainReader } from '../../src/index.ts';
 
 export type CellResult = 'ok' | 'lost' | 'double' | 'stuck' | 'wrong-verdict' | 'not-run' | 'unverified' | 'incomplete';
@@ -80,6 +85,8 @@ export interface LabSdk {
   /** midnight-js submitCallTx: build, prove, balance, submit, wait for the block, then store the new private state. */
   submitCallTx(providers: any, options: any): Promise<any>;
   inspect(finalized: any): { txIds: string[]; ttl?: number; zswap: string[]; dust: string[] };
+  /** E13 (scene 28): midnight-js findDeployedContract's private-state step (6.0.0 setOrGetInitialPrivateState, dist 5218–5268). */
+  findDeployedContract?(providers: any, options: any): Promise<{ deployTxData: { private: { initialPrivateState: unknown } } }>;
 }
 
 export interface LabContext {
@@ -107,9 +114,12 @@ export interface SubjectDevice {
   resolve?(hint: PersonHint): Promise<{ actions: string[] }>;
   /** E12 (lab only, scene 25): write `state` into the device's private-state store as another program would. */
   labSetState?(state: unknown): Promise<void>;
+  /** E13 (scene 28): attach to the deployed contract as the app does at start. */
+  join?(o?: JoinOptions): Promise<{ ok: boolean; error?: string; word?: string }>;
   close(): Promise<void>;
 }
 export interface PersonHint { landed: boolean }
+export interface JoinOptions { create?: boolean }
 
 /** Same storage = same device. */
 export interface LabSubject { name: string; caps: Caps; open(ctx: LabContext): Promise<SubjectDevice> }
@@ -204,7 +214,25 @@ export const SCENES: readonly Scene[] = [
     pass: '저장·덮어쓰기 0, unreadable(가정 밖: 다음 상태가 일지에만 있어 누구나 분실; discard는 개입)',
   },
 ];
-export const sceneByName = (name: string) => SCENES.find((s) => s.name === name);
+/**
+ * Opt-in scenes: run only when named (`--scenes join-fresh-secret`), never in the default grid, so the default grid,
+ * report and recorded numbers of scenes 1–26 do not move. Same Scene shape, judge and cell record.
+ *  28 join-fresh-secret (N1, docs FINDINGS H1–H4): a participant whose device holds no stored private state attaches to
+ *     the contract. The official examples' join (`existing ?? fresh` passed as initialPrivateState; 6.0.0 stores it as
+ *     is, dist 5253) starts with a new secret and no error. #other-device: two landed calls on device A, then device B
+ *     (same account, nothing stored) joins; #store-wiped: the same device after its private-state store was wiped;
+ *     #new-participant: nobody has called yet (a fresh secret is right here: the cost side). The lab acts as the person
+ *     only when the app said something (a refused join): the chain shows the participant's calls -> import the backup
+ *     of the original device (if the subject has one), none -> join({ create: true }). @block only (E13 is in-process).
+ */
+export const OPT_IN_SCENES: readonly Scene[] = [
+  {
+    n: 28, name: 'join-fresh-secret', needs: ['durableStore', 'backup'], variants: ['other-device', 'store-wiped', 'new-participant'], methods: ['block'],
+    inject: 'A에서 2번 착지 → 저장된 비공개 상태가 없는 기기가 join (#other-device: 같은 계정의 다른 기기 B, #store-wiped: 같은 기기의 상태 저장소를 지운 뒤, #new-participant: 아무도 호출하지 않은 새 참가자). 앱이 무엇이라도 말하면(join 거부) 사람이: 체인에 참가자 호출이 있으면 원래 기기의 백업 가져오기, 없으면 새로 시작(create)',
+    pass: '#other-device·#store-wiped: 조용한 새 비밀 0(join 직후 기기 상태가 어느 착지 수와도 안 맞는데 오류 없음 = 실패), 가져오기 뒤 체인 = 기기, 다음 호출 ok; #new-participant: 다음 호출 ok, 체인 = 기기(새로 시작은 사람의 선택 1회)',
+  },
+];
+export const sceneByName = (name: string) => SCENES.find((s) => s.name === name) ?? OPT_IN_SCENES.find((s) => s.name === name);
 /**
  * FABLE-JUDGE-GRID 2's scenes that LAB2 already runs as scene 4 chain variants (same injection, same order): not run
  * twice. `--scenes <alias>` runs the target; the LAB3 summary reports the target's cells under the alias.

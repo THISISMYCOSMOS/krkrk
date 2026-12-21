@@ -4,7 +4,7 @@
 // /2 (LAB3): every cell carries interventions + human (person words, person actions, the verdict after them); the
 // summary sums them per subject; scenes carry methods / beyond; aliases (FABLE-JUDGE-GRID 2 names run as scene 4
 // variants) and skipped scenes are listed. A cell from a /1 run (before LAB3) has interventions null: not measured.
-import { CELL_RESULTS, SCENES, ASSERTED, SCENE_ALIASES, SKIPPED_SCENES, type Caps, type CellResult } from '../engine/contract.ts';
+import { CELL_RESULTS, SCENES, OPT_IN_SCENES, ASSERTED, SCENE_ALIASES, SKIPPED_SCENES, type Caps, type CellResult } from '../engine/contract.ts';
 import type { CellRecord } from '../engine/scenes.ts';
 
 export const REPORT_SCHEMA = 'call-guard-lab-report/2';
@@ -74,7 +74,8 @@ export function buildReport(o: { cells: CellRecord[]; subjects: { name: string; 
   return {
     schema: REPORT_SCHEMA, createdAt: new Date().toISOString(), chain: 'fake', runners: o.runners, methods: o.methods, runs: o.runs, durationMs: Math.round(o.durationMs),
     subjects: o.subjects.map((s) => ({ name: s.name, caps: { ...s.caps }, asserted: ASSERTED.has(s.name.split('~')[0]) })),
-    scenes: SCENES.map((s) => ({ n: s.n, name: s.name, ...(s.point ? { point: s.point } : {}), needs: [...s.needs], ...(s.variants ? { variants: s.variants.filter(Boolean) } : {}), ...(s.methods ? { methods: [...s.methods] } : {}), ...(s.beyond ? { beyond: [...s.beyond] } : {}), inject: s.inject, pass: s.pass })),
+    // opt-in scenes (28) are listed only when this report holds their cells
+    scenes: [...SCENES, ...OPT_IN_SCENES.filter((x) => o.cells.some((c) => c.scene === x.name))].map((s) => ({ n: s.n, name: s.name, ...(s.point ? { point: s.point } : {}), needs: [...s.needs], ...(s.variants ? { variants: s.variants.filter(Boolean) } : {}), ...(s.methods ? { methods: [...s.methods] } : {}), ...(s.beyond ? { beyond: [...s.beyond] } : {}), inject: s.inject, pass: s.pass })),
     aliases: Object.entries(SCENE_ALIASES).map(([name, a]) => ({ n: a.n, name, target: a.target, note: a.note })),
     skipped: SKIPPED_SCENES.map((x) => ({ ...x })),
     cells: o.cells, summary: summarize(o.cells),

@@ -7,6 +7,10 @@
 //
 // The contract: one circuit `increment`, private state { count: bigint, secret: <marker>, sk: <marker bytes> }.
 // After k landed calls the private state is stateOf(k, marker) (k = 0: no state). No node: imports.
+// E13 (scene 28): findDeployedContract does only the private-state step of midnight-js-contracts 6.0.0, branch for branch
+// (setOrGetInitialPrivateState, dist/index.js 5218–5268; test/lab/n1-join.ts pins those lines in the installed package):
+// initialPrivateState present -> stored as is with no look at what was there (5253); absent -> the stored state, or
+// PrivateStateNotFoundError if none (5258). The chain part of find (deploy record, verifier keys) is not modelled.
 import type { FakeTx } from './fake-chain.ts';
 import { hex } from './fake-chain.ts';
 import type { LabSdk } from './contract.ts';
@@ -42,6 +46,21 @@ export function fakeSdk(o: { marker: string; era: string }): LabSdk {
       if (data.status !== 'SucceedEntirely') throw new Error(`call failed on chain: ${data.status}`);
       await psOf(providers, options.contractAddress).set(options.privateStateId, built.private.nextPrivateState);
       return { public: { ...data }, private: { nextPrivateState: built.private.nextPrivateState, result: built.private.result } };
+    },
+    async findDeployedContract(providers: any, options: any) {
+      const ps = psOf(providers, options.contractAddress);
+      let initialPrivateState: unknown;
+      if ('privateStateId' in options) {
+        const { privateStateId } = options;
+        if (privateStateId === undefined || privateStateId === null) throw Object.assign(new Error("'privateStateId' was given as undefined"), { name: 'InvalidArgumentError' });
+        if ('initialPrivateState' in options) { await ps.set(privateStateId, options.initialPrivateState); initialPrivateState = options.initialPrivateState; }
+        else {
+          const cur = await ps.get(privateStateId);
+          if (cur === undefined || cur === null) throw Object.assign(new Error(`No private state found at private state ID '${privateStateId}'`), { name: 'PrivateStateNotFoundError' });
+          initialPrivateState = cur;
+        }
+      } else if ('initialPrivateState' in options) throw Object.assign(new Error("'initialPrivateState' was defined for contract find while 'privateStateId' was undefined"), { name: 'IncompleteFindContractPrivateStateConfig' });
+      return { deployTxData: { private: { initialPrivateState } } };
     },
     inspect(finalized: any) {
       if (finalized?.kind !== 'lab-fake-tx') throw new Error('inspect: not a lab tx');

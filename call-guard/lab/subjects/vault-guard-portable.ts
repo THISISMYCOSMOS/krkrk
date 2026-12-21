@@ -22,6 +22,7 @@ import { exportBackup, importBackup, fromVault, type AnchorReader } from '../../
 import type { LabContext, LabStorage, LabSubject } from '../engine/contract.ts';
 import { personSettles } from '../engine/reference/call-guard.ts';
 import { kvLevelFactory, levelName, LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from './level-kv.ts';
+import { officialJoin } from '../engine/reference/join.ts';
 
 export interface VaultGuardEnv {
   createCallGuard(providers: any, opts: any): any;
@@ -82,6 +83,8 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
           return { actions };
         },
         async labSetState(s) { await view.set(privateStateId, s); }, // E12: another program writes the vault's view
+        // E13 (scene 28): the vault (df6f00f) has no open/create, so the app joins the official examples' way over the vault's view
+        join: () => officialJoin(sdk, p, view, address, privateStateId),
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
         async exportBackup() { return (await P.exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
         async importBackup(file) {

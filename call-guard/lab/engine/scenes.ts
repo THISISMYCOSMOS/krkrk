@@ -55,7 +55,8 @@ export interface CellRecord {
 export const CALL_TIMEOUT_MS = 20_000;
 const D_FAIL = -1, D_UNKNOWN = -2;
 /** Outcome words that leave an entry to a person (call-guard's OPEN_TO_PERSON, journal-c's conflict) + the lab's word for a recover() that threw. */
-export const PERSON_WORDS = new Set(['conflict', 'undecidable', 'foreign', 'unreadable', 'recover-failed']);
+// + scene 28 (opt-in, E13): a join the app refused (nothing stored here / the stored state does not match the chain) waits for a person.
+export const PERSON_WORDS = new Set(['conflict', 'undecidable', 'foreign', 'unreadable', 'recover-failed', 'state-missing', 'state-mismatch', 'join-refused']);
 
 export function isAsserted(subject: string) { return ASSERTED.has(subject.split('~')[0]); }
 export function inCaps(scene: Scene | undefined, caps: Caps) { return !scene || scene.needs.every((k) => caps[k]); }
@@ -527,6 +528,46 @@ async function otherScene(c: Cell, s: Scene, variant?: string): Promise<Facts> {
       const outcomes = await settle(c, d2);
       const { next, D, C } = await finish(c, d2, landed); await d2.close();
       return { reached, C, D, next, verdictOk: has(outcomes, 'unreadable') && !has(outcomes, 'stored'), verdictWhy: `expected unreadable (nothing stored), got [${outcomes}]`, outcomes, verdicts: [] };
+    }
+    // ---- opt-in 28 (N1, FINDINGS 2026-12-22 H1–H4): a participant attaches with no stored private state on this device
+    case 'join-fresh-secret': {
+      const noJoin = (): Facts => { c.notes.push('the subject has no join() (E13): scene 28 needs the app\'s join'); return { reached: false, C: null, D: D_FAIL, next: false, verdictOk: false, outcomes: [], verdicts: [] }; };
+      let file: string | undefined; let target = st;
+      if (variant !== 'new-participant') {
+        // device A: a new participant (the person chose "new" on this device: the same setup for every subject), two landed calls
+        const dA = await host.open({ storage: st });
+        if (!dA.has.join) { await dA.close(); return noJoin(); }
+        const jA = await dA.join!({ create: true });
+        if (!jA.ok) { await dA.close(); return fail(`join on device A failed: ${short(jA.error)}`); }
+        for (let i = 0; i < 2; i++) { const r = await call(c, dA); if (!r.ok) { await noteProbe(c, dA); await dA.close(); return fail(`call ${i + 1} on device A failed: ${short(r.error)}`); } }
+        await noteProbe(c, dA);
+        if (dA.has.exportBackup) file = await dA.exportBackup!();
+        await dA.close();
+        if (variant === 'store-wiped') await host.wipe(st); else target = host.newStorage(`${s.name}-B`);
+      }
+      const C0 = landed();
+      const d = await host.open({ storage: target });
+      if (!d.has.join) { await d.close(); return noJoin(); }
+      // the app at start, no person in the loop
+      const j1 = await d.join!();
+      const Dj = await readD(c, d);
+      // the chain holds the participant's calls and the device now holds a state of no landed count, with no error: a new secret
+      const silent = j1.ok && C0 > 0 && Dj === D_UNKNOWN;
+      const w1 = j1.ok ? (silent ? 'silent-fresh' : Dj === D_UNKNOWN ? 'joined-new' : 'joined') : words([j1.word ?? 'join-refused'])[0];
+      session(c, d).push(w1);
+      const outcomes = [w1]; let verdicts: string[] = [];
+      if (!j1.ok) {
+        // the lab as the person, by what the chain shows: the participant has calls -> bring the original device's backup; none -> start new
+        if (C0 > 0) {
+          if (file !== undefined && d.has.importBackup) { const ir = await d.importBackup!(file); verdicts = ir.verdicts; outcomes.push(...(ir.outcomes ?? [])); c.human.actions.push('import-backup'); }
+          else c.notes.push('the join was refused and there is no backup to bring');
+        } else c.human.actions.push('create-new');
+        const j2 = await d.join!(C0 > 0 ? undefined : { create: true });
+        outcomes.push(j2.ok ? 'joined' : words([j2.word ?? 'join-refused'])[0]);
+        if (!j2.ok) c.notes.push(`join after the person: ${short(j2.error)}`);
+      }
+      const { next, D, C } = await finish(c, d, landed); await d.close();
+      return { reached: null, C, D, next, verdictOk: !silent, verdictWhy: `the join started with a new secret and no error (chain ${C0} landed calls, the device state after the join matches none)`, outcomes, verdicts };
     }
   }
   throw new Error(`lab: no script for scene ${s.name}`);

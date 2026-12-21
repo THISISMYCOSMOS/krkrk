@@ -2,7 +2,7 @@
 // device in this process (runners/fake.ts), in a child process that is SIGKILLed at the point (runners/node-kill.ts)
 // or in a Chromium tab that is closed at the point (runners/chromium.ts). The chain always lives here, in the lab.
 import type { FakeChain } from './fake-chain.ts';
-import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike, PersonHint } from './contract.ts';
+import type { Method, Point, LabContext, LabProviders, LabStorage, LabSdk, PrivateStateLike, PersonHint, JoinOptions } from './contract.ts';
 import type { Probe, BenchCut } from './proxy.ts';
 
 export interface DeviceSpec {
@@ -31,6 +31,8 @@ export interface Dev {
   resolve?(hint: PersonHint): Promise<{ actions: string[] }>;
   /** E12: the subject's own store, written as another program would (scene 25). */
   labSetState?(state: unknown): Promise<void>;
+  /** E13 (scene 28, in-process host only): the app's join. */
+  join?(o?: JoinOptions): Promise<{ ok: boolean; error?: string; word?: string }>;
   close(): Promise<void>;
   /** Gone without close() (scene 13): in-process the device is abandoned, a child is SIGKILLed, a tab closed. */
   kill(): Promise<void>;
@@ -38,7 +40,7 @@ export interface Dev {
   endOutage(): Promise<void>;
   /** LAB4: the bench point after-call fired (the call returned ok); the bench script then kills a dead-kind device. */
   fireAfterCall(): Promise<void>;
-  readonly has: { exportBackup: boolean; importBackup: boolean; resolve: boolean; labSetState: boolean };
+  readonly has: { exportBackup: boolean; importBackup: boolean; resolve: boolean; labSetState: boolean; join?: boolean };
 }
 
 /** What every host reads at open time (the cell's chain and contract change per cell). */

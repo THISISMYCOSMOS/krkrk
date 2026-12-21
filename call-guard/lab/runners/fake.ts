@@ -33,12 +33,13 @@ export class InProcessHost implements Host {
       ...(d.importBackup ? { importBackup: (f: string) => d.importBackup!(f) } : {}),
       ...(d.resolve ? { resolve: (h) => d.resolve!(h) } : {}),
       ...(d.labSetState ? { labSetState: (s: unknown) => d.labSetState!(s) } : {}),
+      ...(d.join ? { join: (o) => d.join!(o) } : {}),
       close: () => d.close(),
       kill: async () => { /* abandoned: no close(), nothing flushed */ },
       probe: async () => structuredClone(px.probe),
       endOutage: async () => px.endOutage(),
       fireAfterCall: async () => px.fireAfterCall(),
-      has: { exportBackup: !!d.exportBackup, importBackup: !!d.importBackup, resolve: !!d.resolve, labSetState: !!d.labSetState },
+      has: { exportBackup: !!d.exportBackup, importBackup: !!d.importBackup, resolve: !!d.resolve, labSetState: !!d.labSetState, join: !!d.join },
     };
   }
   async wipe(storage: string) { await nodeStorage(storage).kv('private-state').clear(); }

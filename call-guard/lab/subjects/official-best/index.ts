@@ -17,6 +17,7 @@
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { LabSubject } from '../../engine/contract.ts';
 import { kvLevelFactory, levelName, LAB_STORE_PASSWORD, LAB_BACKUP_PASSWORD } from '../level-kv.ts';
+import { officialJoin } from '../../engine/reference/join.ts';
 
 export function officialBestSubject(stateHash: (s: unknown) => string): LabSubject {
   return {
@@ -40,6 +41,7 @@ export function officialBestSubject(stateHash: (s: unknown) => string): LabSubje
         },
         async recover() { return { outcomes: [] }; },
         async labSetState(s) { await view.set(privateStateId, s); }, // E12 (scene 25): another program writes the Level store
+        join: () => officialJoin(ctx.sdk, p, view, address, privateStateId), // E13: the official examples' join over the official Level store
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : stateHash(s); },
         async exportBackup() { return JSON.stringify(await view.exportPrivateStates({ password: LAB_BACKUP_PASSWORD })); },
         async importBackup(file) {

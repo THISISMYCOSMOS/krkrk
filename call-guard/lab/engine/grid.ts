@@ -1,8 +1,9 @@
 // lab grid: subjects × (baseline + scenes 1–9 × methods × variants + scenes 10–18 × variants + scenes 19–26 × their
 // methods × variants) × runs. Scenes 1–9 and 19–26 run on the host of their method (block: in-process, kill: child
 // process, tab: Chromium; a 19–26 scene only for the methods it lists, e.g. 21 not @block); baseline and scenes 10–18
-// run in-process. Every cell gets a fresh fake chain and contract address (scenes.ts runCell).
-import { SCENES, type LabSubject, type Method } from './contract.ts';
+// run in-process. Every cell gets a fresh fake chain and contract address (scenes.ts runCell). Opt-in scenes (contract.ts
+// OPT_IN_SCENES, 28) run only when `scenes` names them.
+import { SCENES, OPT_IN_SCENES, type LabSubject, type Method } from './contract.ts';
 import { runCell, type CellRecord } from './scenes.ts';
 import type { Host, LabRun } from './host.ts';
 
@@ -29,7 +30,7 @@ export async function runGrid(o: GridOptions): Promise<CellRecord[]> {
       for (let run = 1; run <= o.runs; run++) {
         const push = (r: CellRecord) => { out.push(r); o.onCell?.(r); };
         if (want('baseline')) push(await runCell({ lab: o.lab, host: await host('block'), subject, table: o.table, spec: { scene: 'baseline', run } }));
-        for (const s of SCENES) {
+        for (const s of [...SCENES, ...OPT_IN_SCENES.filter((x) => o.scenes && want(x.name))]) {
           if (!want(s.name)) continue;
           for (const v of s.variants ?? ['']) {
             if (!wantV(s.name, v)) continue;
