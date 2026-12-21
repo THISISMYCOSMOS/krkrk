@@ -22,3 +22,10 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 ## 남이 쓴 장면 (P3, T5·T3 출처, 격리 세션 2026-12-21, 원본 /home/user/iso-scenes·iso-ctrl)
 - 6b6295724af2c7f23eb2c28986aac04dcc1af6867b95d3e838529d2b7d4c3e04  BENCH-OTHERS.md
 - 74241a9e6d18edeccfb1c2ea44118a629f5b85a34585b77e7eec8ea1c79a4d84  BENCH-CONTROL-SIDE.md
+
+## T1 격리 측정 결과 (2026-12-21 17:42–21:35Z, 원자료는 저장소 밖 /home/user/iso-t1, 개발 갈래에는 합친 숫자만)
+- runs.jsonl 71b99c646362844efd584e1c740b4e0e8821625a5f064d3cb775853351f59b9d
+- RESULT.md 88231b3c55f76f2f74b8311f63d5bfbe779ad721e0b789ef56b557a28ee2e349
+- 통과선 (가)(나)(다)(라) 모두 예. 196/480회(capacity-exchange 120회 못 돌림: CES 서버 필요, 나머지 164회 예산 초과). B0 잘못 56/90, B1 잘못 65/106, 위험 구간 중앙값 21.75 s(15.74–29.62, n=192).
+
+## G3 대조군 독립 적격 확인 (devnet): 정상 5/5, 대기 중 재시작(afterSend SIGKILL) 5/5. 기록 /home/user/krkrk-g3e/ELIGIBILITY.md
