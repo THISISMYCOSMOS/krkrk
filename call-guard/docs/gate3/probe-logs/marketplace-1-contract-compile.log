@@ -1,0 +1,10 @@
+
+> @midnight-sealed-bid-marketplace/contract@1.0.0 build
+> npm run compact
+
+
+> @midnight-sealed-bid-marketplace/contract@1.0.0 compact
+> compact compile src/marketplace.compact src/managed/marketplace
+
+Exception: marketplace.compact line 1 char 1:
+  language version 0.29.0 mismatch

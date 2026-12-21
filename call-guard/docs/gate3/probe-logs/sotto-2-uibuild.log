@@ -1,0 +1,52 @@
+
+> sotto@0.1.0 ui:build
+> vite build --config ui/vite.config.ts
+
+vite v6.4.4 building for production...
+transforming...
+node_modules/@scure/base/index.js (2:0): A comment
+
+"// Freeze the result of a thunk. `/* @__PURE__ */ freeze(() => expr)` keeps the whole"
+
+in "node_modules/@scure/base/index.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/src.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/sink.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/codec-json.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/codec.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/util-internal-hex/lib/hex.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/util.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "assert" has been externalized for browser compatibility, imported by "/home/user/probe-src/sotto/node_modules/@subsquid/scale-codec/lib/types-codec.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 1452 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                     0.52 kB │ gzip:     0.33 kB
+dist/assets/saira-semi-condensed-600-latin-ext-Do67Nt_3.woff2      10.36 kB
+dist/assets/saira-semi-condensed-700-latin-ext-DCnDBnRG.woff2      10.38 kB
+dist/assets/saira-semi-condensed-500-latin-ext-M1t25Yzg.woff2      10.52 kB
+dist/assets/jetbrains-mono-latin-ext-Bnd2h4Br.woff2                11.60 kB
+dist/assets/saira-semi-condensed-700-latin-DqKIL09S.woff2          12.25 kB
+dist/assets/saira-semi-condensed-600-latin-3S4bwMnh.woff2          12.36 kB
+dist/assets/saira-semi-condensed-500-latin-Dh9H9-yK.woff2          12.55 kB
+dist/assets/nixie-one-400-latin-CFlNmKBi.woff2                     15.71 kB
+dist/assets/saira-latin-ext-B7chfSmx.woff2                         25.47 kB
+dist/assets/big-shoulders-display-latin-ext-BY4DA3f1.woff2         29.46 kB
+dist/assets/jetbrains-mono-latin-Db4Uuiha.woff2                    31.34 kB
+dist/assets/saira-latin-COc4NPG5.woff2                             32.99 kB
+dist/assets/big-shoulders-display-latin-CH3aOuT8.woff2             35.52 kB
+dist/assets/midnight_onchain_runtime_wasm_bg-DaBRBoKl.wasm      1,425.41 kB │ gzip:   404.69 kB
+dist/assets/midnight_onchain_runtime_wasm_bg-CdBJ2OTG.wasm      1,557.71 kB │ gzip:   450.89 kB
+dist/assets/midnight_ledger_wasm_bg-pDG2vxnk.wasm              10,391.44 kB │ gzip: 4,667.81 kB
+dist/assets/midnight_ledger_wasm_v9_bg-DoaPApXZ.wasm           10,641.80 kB │ gzip: 4,751.02 kB
+dist/assets/index-C0ek20LC.css                                     33.65 kB │ gzip:     7.01 kB
+dist/assets/_commonjs-dynamic-modules-BYkPuVXu.js                   0.94 kB │ gzip:     0.53 kB
+dist/assets/engine-Bl-PVr2b.js                                     80.14 kB │ gzip:    16.65 kB
+dist/assets/v8-DXSI3QVO.js                                        267.71 kB │ gzip:    33.65 kB
+dist/assets/index-LNffS3le.js                                     503.10 kB │ gzip:    97.77 kB
+dist/assets/compose-options-gHAniHZJ-CR5pwoLU.js                  669.83 kB │ gzip:   121.77 kB
+dist/assets/App-Cb4ceZ1Z.js                                     1,336.88 kB │ gzip:   206.77 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 12.25s

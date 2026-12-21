@@ -1,0 +1,109 @@
+src/App.tsx(17,46): error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+src/MyBattles.tsx(16,76): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/MyBattles.tsx(20,28): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/BattleshipGameBoard.tsx(8,29): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/components/BattleshipGameBoard.tsx(9,77): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/Board.tsx(4,73): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/components/Board.tsx(7,28): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/Game.tsx(27,8): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/components/Game.tsx(32,59): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(4,83): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(5,45): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(7,8): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'BalancedTransaction'.
+src/components/MidnightWallet.tsx(8,3): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'createBalancedTx'.
+src/components/MidnightWallet.tsx(12,8): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'UnbalancedTransaction'.
+src/components/MidnightWallet.tsx(18,55): error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(20,15): error TS2305: Module '"@midnightntwrk/dapp-connector-api"' has no exported member 'DAppConnectorWalletAPI'.
+src/components/MidnightWallet.tsx(20,39): error TS2305: Module '"@midnightntwrk/dapp-connector-api"' has no exported member 'ServiceUriConfig'.
+src/components/MidnightWallet.tsx(22,39): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/zk-config-provider' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(23,37): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/wallet-provider' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(24,39): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/midnight-provider' or its corresponding type declarations.
+src/components/MidnightWallet.tsx(45,18): error TS2315: Type 'ProofProvider' is not generic.
+src/components/MidnightWallet.tsx(133,9): error TS2739: Type 'WrappedPrivateStateProvider<string, any>' is missing the following properties from type 'PrivateStateProvider<GameId, BattleshipPrivateState>': forContract, clearAll, exportSigningKeys, importSigningKeys
+src/components/MidnightWallet.tsx(136,35): error TS2345: Argument of type '{ privateStateStoreName: string; }' is not assignable to parameter of type 'Partial<LevelPrivateStateProviderConfig> & Pick<LevelPrivateStateProviderConfig, "privateStoragePasswordProvider" | "accountId">'.
+  Type '{ privateStateStoreName: string; }' is missing the following properties from type 'Pick<LevelPrivateStateProviderConfig, "privateStoragePasswordProvider" | "accountId">': privateStoragePasswordProvider, accountId
+src/components/MidnightWallet.tsx(217,20): error TS7006: Parameter 'zswapTx' implicitly has an 'any' type.
+src/components/MidnightWallet.tsx(263,5): error TS2740: Type 'WrappedPublicDataProvider' is missing the following properties from type 'PublicDataProvider': queryBlock, queryUnshieldedBalances, watchForUnshieldedBalances, unshieldedBalancesObservable, and 3 more.
+src/components/MidnightWallet.tsx(324,20): error TS2345: Argument of type '(state: MidnightWalletState) => { walletAPI: WalletAPI | undefined; privateStateProvider: PrivateStateProvider<GameId, BattleshipPrivateState>; ... 11 more ...; callback: (action: ProviderCallbackAction) => void; }' is not assignable to parameter of type 'SetStateAction<MidnightWalletState>'.
+  Type '(state: MidnightWalletState) => { walletAPI: WalletAPI | undefined; privateStateProvider: PrivateStateProvider<GameId, BattleshipPrivateState>; ... 11 more ...; callback: (action: ProviderCallbackAction) => void; }' is not assignable to type '(prevState: MidnightWalletState) => MidnightWalletState'.
+    Call signature return types '{ walletAPI: WalletAPI | undefined; privateStateProvider: PrivateStateProvider<GameId, BattleshipPrivateState>; zkConfigProvider: CachedFetchZkConfigProvider<BattleshipCircuitKeys>; ... 10 more ...; callback: (action: ProviderCallbackAction) => void; }' and 'MidnightWalletState' are incompatible.
+      The types of 'publicDataProvider' are incompatible between these types.
+        Type 'WrappedPublicDataProvider' is missing the following properties from type 'PublicDataProvider': queryBlock, queryUnshieldedBalances, watchForUnshieldedBalances, unshieldedBalancesObservable, and 3 more.
+src/components/MintButton.tsx(5,42): error TS2307: Cannot find module '@bricktowers/token-contract' or its corresponding type declarations.
+src/components/MintButton.tsx(12,36): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/proof-provider' or its corresponding type declarations.
+src/components/MintButton.tsx(13,37): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/wallet-provider' or its corresponding type declarations.
+src/components/MintButton.tsx(14,39): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/midnight-provider' or its corresponding type declarations.
+src/components/MintButton.tsx(35,7): error TS2322: Type '(publicDataProvider: PublicDataProvider, walletProvider: WalletProvider, midnightProvider: MidnightProvider, walletAPI: WalletAPI, callback: (action: ProviderCallbackAction) => void) => { ...; }' is not assignable to type '(publicDataProvider: PublicDataProvider, walletProvider: WalletProvider, midnightProvider: MidnightProvider, walletAPI: WalletAPI, callback: (action: ProviderCallbackAction) => void) => BrickTowersCoinProviders'.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateState>; publicDataProvider: PublicDataProvider; zkConfigProvider: CachedFetchZkConfigProvider<...>; proofProvider: ProofProvider<...>; walletProvider: WalletProvider; midnightProvider: MidnightProvider; }' but required in type 'MidnightProviders<string, string, BrickTowersCoinPrivateState>'.
+src/components/MintButton.tsx(48,117): error TS2345: Argument of type '{ privateStateStoreName: string; }' is not assignable to parameter of type 'Partial<LevelPrivateStateProviderConfig> & Pick<LevelPrivateStateProviderConfig, "privateStoragePasswordProvider" | "accountId">'.
+  Type '{ privateStateStoreName: string; }' is missing the following properties from type 'Pick<LevelPrivateStateProviderConfig, "privateStoragePasswordProvider" | "accountId">': privateStoragePasswordProvider, accountId
+src/components/MintButton.tsx(94,54): error TS2339: Property 'set' does not exist on type 'PrivateStateProvider<string, BrickTowersCoinPrivateState>'.
+src/components/MintButton.tsx(98,11): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9FindDeployedContractOptionsStorePrivateState<Contract$1.Any>'.
+src/components/MintButton.tsx(127,54): error TS2339: Property 'set' does not exist on type 'PrivateStateProvider<string, BrickTowersCoinPrivateState>'.
+src/components/Setup.tsx(19,8): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.
+src/components/Setup.tsx(31,8): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/components/Setup.tsx(196,22): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(202,22): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(208,22): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(214,22): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(220,22): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(264,51): error TS7006: Parameter 'coord' implicitly has an 'any' type.
+src/components/Setup.tsx(276,28): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/Setup.tsx(329,26): error TS7006: Parameter 'prevValue' implicitly has an 'any' type.
+src/components/connectToWallet.ts(2,15): error TS2305: Module '"@midnightntwrk/dapp-connector-api"' has no exported member 'DAppConnectorAPI'.
+src/components/connectToWallet.ts(2,33): error TS2305: Module '"@midnightntwrk/dapp-connector-api"' has no exported member 'DAppConnectorWalletAPI'.
+src/components/connectToWallet.ts(2,57): error TS2305: Module '"@midnightntwrk/dapp-connector-api"' has no exported member 'ServiceUriConfig'.
+src/components/privateStateProvider.ts(5,14): error TS2420: Class 'WrappedPrivateStateProvider<PSI, PS>' incorrectly implements interface 'PrivateStateProvider<PSI, PS>'.
+  Type 'WrappedPrivateStateProvider<PSI, PS>' is missing the following properties from type 'PrivateStateProvider<PSI, PS>': forContract, clearAll, exportSigningKeys, importSigningKeys
+src/components/privateStateProvider.ts(15,37): error TS2339: Property 'set' does not exist on type 'PrivateStateProvider<PSI, PS>'.
+src/components/privateStateProvider.ts(20,37): error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<PSI, PS>'.
+src/components/privateStateProvider.ts(25,37): error TS2339: Property 'remove' does not exist on type 'PrivateStateProvider<PSI, PS>'.
+src/components/privateStateProvider.ts(30,37): error TS2339: Property 'clear' does not exist on type 'PrivateStateProvider<PSI, PS>'.
+src/components/proofClient.ts(1,30): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'UnbalancedTransaction'.
+src/components/proofClient.ts(3,36): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/proof-provider' or its corresponding type declarations.
+src/components/proofClient.ts(9,4): error TS2315: Type 'ProofProvider' is not generic.
+src/components/proofClient.ts(10,54): error TS2345: Argument of type 'string' is not assignable to parameter of type 'HttpClientProofProviderOptions<string>'.
+src/components/proofClient.ts(15,41): error TS2345: Argument of type 'UnprovenTransaction' is not assignable to parameter of type 'UnprovenTx'.
+  Type 'UnprovenTransaction' is missing the following properties from type 'LedgerTransaction<"Unproven", LedgerEra>': #private, era, stage, deserialize
+src/components/proofClient.ts(23,54): error TS2315: Type 'ProofProvider' is not generic.
+src/components/publicDataProvider.ts(5,3): error TS2724: '"@midnightntwrk/midnight-js-types"' has no exported member named 'FinalizedTxData'. Did you mean 'FinalizedTx'?
+src/components/publicDataProvider.ts(21,3): error TS2416: Property 'queryContractState' in type 'WrappedPublicDataProvider' is not assignable to the same property in base type 'PublicDataProvider'.
+  Type '(contractAddress: string, config?: BlockHeightConfig | BlockHashConfig | undefined) => Promise<ContractState | null>' is not assignable to type '(contractAddress: ContractAddress, config?: BlockHeightConfig | BlockHashConfig | undefined) => Promise<ContractStateAndParametersRead | null>'.
+    Type 'Promise<ContractState | null>' is not assignable to type 'Promise<ContractStateAndParametersRead | null>'.
+      Type 'ContractState | null' is not assignable to type 'ContractStateAndParametersRead | null'.
+        Type 'ContractState' is missing the following properties from type 'ContractStateAndParametersRead': ledgerParameters, protocolVersion, contractState
+src/components/publicDataProvider.ts(25,5): error TS2322: Type 'Promise<ContractStateAndParametersRead | null>' is not assignable to type 'Promise<ContractState | null>'.
+  Type 'ContractStateAndParametersRead | null' is not assignable to type 'ContractState | null'.
+    Type 'ContractStateAndParametersRead' is missing the following properties from type 'ContractState': operations, operation, setOperation, query, and 4 more.
+src/components/publicDataProvider.ts(32,3): error TS2416: Property 'queryZSwapAndContractState' in type 'WrappedPublicDataProvider' is not assignable to the same property in base type 'PublicDataProvider'.
+  Type '(contractAddress: string, config?: BlockHeightConfig | BlockHashConfig | undefined) => Promise<[ZswapChainState, ContractState] | null>' is not assignable to type '(contractAddress: ContractAddress, config?: BlockHeightConfig | BlockHashConfig | undefined) => Promise<PublicStatesRead | null>'.
+    Type 'Promise<[ZswapChainState, ContractState] | null>' is not assignable to type 'Promise<PublicStatesRead | null>'.
+      Type '[ZswapChainState, ContractState] | null' is not assignable to type 'PublicStatesRead | null'.
+        Type '[ZswapChainState, ContractState]' is not assignable to type 'PublicStatesRead'.
+src/components/publicDataProvider.ts(36,5): error TS2322: Type 'Promise<PublicStatesRead | null>' is not assignable to type 'Promise<[ZswapChainState, ContractState] | null>'.
+  Type 'PublicStatesRead | null' is not assignable to type '[ZswapChainState, ContractState] | null'.
+    Type 'PublicStatesRead' is not assignable to type '[ZswapChainState, ContractState]'.
+src/components/publicDataProvider.ts(43,3): error TS2416: Property 'queryDeployContractState' in type 'WrappedPublicDataProvider' is not assignable to the same property in base type 'PublicDataProvider'.
+  Type '(contractAddress: string) => Promise<ContractState | null>' is not assignable to type '(contractAddress: ContractAddress) => Promise<ContractStateRead | null>'.
+    Type 'Promise<ContractState | null>' is not assignable to type 'Promise<ContractStateRead | null>'.
+      Type 'ContractState | null' is not assignable to type 'ContractStateRead | null'.
+        Type 'ContractState' is missing the following properties from type 'ContractStateRead': protocolVersion, contractState
+src/components/publicDataProvider.ts(44,5): error TS2322: Type 'Promise<ContractStateRead | null>' is not assignable to type 'Promise<ContractState | null>'.
+  Type 'ContractStateRead | null' is not assignable to type 'ContractState | null'.
+    Type 'ContractStateRead' is missing the following properties from type 'ContractState': operations, operation, setOperation, query, and 4 more.
+src/components/publicDataProvider.ts(51,3): error TS2416: Property 'watchForContractState' in type 'WrappedPublicDataProvider' is not assignable to the same property in base type 'PublicDataProvider'.
+  Type '(contractAddress: string) => Promise<ContractState>' is not assignable to type '(contractAddress: ContractAddress, options?: WatchOptions | undefined) => Promise<ContractStateRead>'.
+    Type 'Promise<ContractState>' is not assignable to type 'Promise<ContractStateRead>'.
+      Type 'ContractState' is missing the following properties from type 'ContractStateRead': protocolVersion, contractState
+src/components/publicDataProvider.ts(52,5): error TS2322: Type 'Promise<ContractStateRead>' is not assignable to type 'Promise<ContractState>'.
+  Type 'ContractStateRead' is missing the following properties from type 'ContractState': operations, operation, setOperation, query, and 4 more.
+src/components/publicDataProvider.ts(80,3): error TS2416: Property 'contractStateObservable' in type 'WrappedPublicDataProvider' is not assignable to the same property in base type 'PublicDataProvider'.
+  Type '(address: string, config: ContractStateObservableConfig) => Observable<ContractState>' is not assignable to type '(address: ContractAddress, config: ContractStateObservableConfig) => Observable<PositionedRecord<ContractStateRead>>'.
+    Type 'Observable<ContractState>' is not assignable to type 'Observable<PositionedRecord<ContractStateRead>>'.
+      Type 'ContractState' is missing the following properties from type 'PositionedRecord<ContractStateRead>': value, blockHeight, blockHash
+src/components/publicDataProvider.ts(81,5): error TS2322: Type 'Observable<PositionedRecord<ContractStateRead>>' is not assignable to type 'Observable<ContractState>'.
+  Type 'PositionedRecord<ContractStateRead>' is missing the following properties from type 'ContractState': operations, operation, setOperation, query, and 4 more.
+src/components/zkConfigProvider.ts(15,20): error TS2559: Type '{ (input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>; (input: string | URL | Request, init?: RequestInit | undefined): Promise<...>; }' has no properties in common with type 'FetchZkConfigProviderOptions'.
+src/contexts/BrowserDeployedGameManager.ts(1,85): error TS2307: Cannot find module '@bricktowers/battleship-api' or its corresponding type declarations.

@@ -1,0 +1,40 @@
+• Packages in scope: @bricktowers/battleship-api, @bricktowers/battleship-east-contract, @bricktowers/battleship-indexer, @bricktowers/battleship-ui, @bricktowers/battleship-west-contract, @bricktowers/token-contract, @midnight-ntwrk/compact
+• Running compact in 7 packages
+• Remote caching disabled
+@bricktowers/battleship-west-contract:compact: cache miss, executing e10355daccba9a6f
+@bricktowers/battleship-west-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/battleship-west-contract:compact: Compiling 4 circuits:
+@bricktowers/battleship-east-contract:compact: cache miss, executing caa6a9df01376b73
+@bricktowers/battleship-east-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/battleship-east-contract:compact: Compiling 4 circuits:
+@bricktowers/token-contract:compact: cache hit, suppressing logs 9f6d70fe74e28908
+@bricktowers/battleship-west-contract:typecheck: cache miss, executing fa84f4aa7b64ab3d
+@bricktowers/battleship-west-contract:typecheck: src/index.ts(2,58): error TS2307: Cannot find module './managed/battleship_west/contract/index.cjs' or its corresponding type declarations.
+@bricktowers/battleship-west-contract:typecheck: src/index.ts(3,65): error TS2307: Cannot find module './managed/battleship_west/contract/index.cjs' or its corresponding type declarations.
+@bricktowers/battleship-west-contract:typecheck: src/index.ts(5,15): error TS2307: Cannot find module './managed/battleship_west/contract/index.cjs' or its corresponding type declarations.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(4,3): error TS2724: '"@midnight-ntwrk/compact-runtime"' has no exported member named 'constructorContext'. Did you mean 'ConstructorContext'?
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(8,3): error TS2724: '"@midnight-ntwrk/compact-runtime"' has no exported member named 'tokenType'. Did you mean 'TokenType'?
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(15,3): error TS2724: '"../index.js"' has no exported member named 'Ledger'. Did you mean 'ledger'?
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(17,3): error TS2459: Module '"../index.js"' declares 'Witnesses' locally, but it is not exported.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(18,3): error TS2459: Module '"../index.js"' declares 'Coord' locally, but it is not exported.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(19,3): error TS2724: '"../index.js"' has no exported member named 'Ships'. Did you mean 'SHIP'?
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(20,3): error TS2459: Module '"../index.js"' declares 'ShipState' locally, but it is not exported.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(21,3): error TS2305: Module '"../index.js"' has no exported member 'CoinInfo'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(23,50): error TS2307: Cannot find module '@midnight-ntwrk/onchain-runtime' or its corresponding type declarations.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(56,7): error TS2353: Object literal may only specify known properties, and 'currentPrivateState' does not exist in type 'CircuitContext<BattleshipPrivateState>'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(77,7): error TS2353: Object literal may only specify known properties, and 'currentPrivateState' does not exist in type 'CircuitContext<BattleshipPrivateState>'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(95,36): error TS2339: Property 'transactionContext' does not exist on type 'CircuitContext<BattleshipPrivateState>'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(99,29): error TS2339: Property 'currentPrivateState' does not exist on type 'CircuitContext<BattleshipPrivateState>'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west-setup.ts(116,56): error TS2339: Property 'currentPrivateState' does not exist on type 'CircuitContext<BattleshipPrivateState>'.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west.test.ts(3,31): error TS2459: Module '"../index.js"' declares 'Coord' locally, but it is not exported.
+@bricktowers/battleship-west-contract:typecheck: src/test/battleship-west.test.ts(3,74): error TS2724: '"../index.js"' has no exported member named 'Ships'. Did you mean 'SHIP'?
+@bricktowers/battleship-west-contract:typecheck: ERROR: command finished with error: command (/home/user/probe-src/midnight-seabattle/battleship-west-contract) /tmp/xfs-b66aac7c/yarn run typecheck exited (2)
+@bricktowers/token-contract:typecheck: cache miss, executing b60a2c591835ca95
+@bricktowers/battleship-west-contract#typecheck: command (/home/user/probe-src/midnight-seabattle/battleship-west-contract) /tmp/xfs-b66aac7c/yarn run typecheck exited (2)
+
+ Tasks:    3 successful, 5 total
+Cached:    1 cached, 5 total
+  Time:    1m4.95s 
+Failed:    @bricktowers/battleship-west-contract#typecheck
+
+ ERROR  run failed: command  exited (2)

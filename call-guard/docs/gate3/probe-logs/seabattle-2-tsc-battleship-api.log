@@ -1,0 +1,74 @@
+src/common-types.ts(13,8): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/commons.ts(9,8): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/commons.ts(57,44): error TS7006: Parameter 'ship' implicitly has an 'any' type.
+src/index.ts(1,32): error TS2724: '"@midnight-ntwrk/compact-runtime"' has no exported member named 'tokenType'. Did you mean 'TokenType'?
+src/index.ts(22,8): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/index.ts(28,43): error TS2307: Cannot find module '@midnightntwrk/midnight-js-types/dist/private-state-provider' or its corresponding type declarations.
+src/index.ts(29,33): error TS2307: Cannot find module '@midnight-ntwrk/onchain-runtime' or its corresponding type declarations.
+src/index.ts(79,61): error TS2339: Property 'data' does not exist on type 'PositionedRecord<ContractStateRead>'.
+src/index.ts(81,59): error TS2339: Property 'get' does not exist on type 'PrivateStateProvider<string, BattleshipPrivateState>'.
+src/index.ts(144,33): error TS2339: Property 'txHash' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'txHash' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(145,38): error TS2339: Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(174,33): error TS2339: Property 'txHash' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'txHash' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(175,38): error TS2339: Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(193,47): error TS2339: Property 'set' does not exist on type 'PrivateStateProvider<string, BattleshipPrivateState>'.
+src/index.ts(210,31): error TS2339: Property 'txHash' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'txHash' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(211,36): error TS2339: Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(221,31): error TS2339: Property 'txHash' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'txHash' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(222,36): error TS2339: Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic | Ledger9FinalizedCallTxPublicData'.
+  Property 'blockHeight' does not exist on type 'Ledger8CallResultPublic'.
+src/index.ts(238,40): error TS2769: No overload matches this call.
+  Overload 1 of 3, '(providers: Ledger8ContractProviders<Ledger8Contract<unknown>, string>, options: (Ledger8DeployContractOptionsBase<Ledger8Contract<unknown>> | Ledger8DeployContractOptionsWithPrivateState<...>) & { ...; }): Promise<...>', gave the following error.
+    Type '{ bytes: Uint8Array<ArrayBufferLike>; }' is not assignable to type 'never'.
+  Overload 2 of 3, '(providers: Ledger9ContractProviders<Contract<undefined>, Contract.ProvableCircuitId<C>, unknown>, options: Ledger9DeployContractOptionsBase<Contract<undefined>>): Promise<...>', gave the following error.
+    Type 'string' is not assignable to type 'undefined'.
+  Overload 3 of 3, '(providers: Ledger9ContractProviders<Contract.Any, Contract.ProvableCircuitId<C>, Contract.PrivateState<C>>, options: Ledger9DeployContractOptionsWithPrivateState<Contract.Any>): Promise<...>', gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9DeployContractOptionsWithPrivateState<Contract.Any>'.
+src/index.ts(275,7): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9FindDeployedContractOptionsStorePrivateState<Contract$1.Any>'.
+src/index.ts(308,25): error TS2339: Property 'data' does not exist on type 'ContractStateAndParametersRead'.
+src/test/commons.ts(16,8): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'BalancedTransaction'.
+src/test/commons.ts(17,3): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'createBalancedTx'.
+src/test/commons.ts(20,8): error TS2305: Module '"@midnightntwrk/midnight-js-types"' has no exported member 'UnbalancedTransaction'.
+src/test/commons.ts(27,55): error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+src/test/commons.ts(29,47): error TS2307: Cannot find module '@bricktowers/token-contract' or its corresponding type declarations.
+src/test/commons.ts(31,45): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/test/commons.ts(241,7): error TS2322: Type '(tx: UnbalancedTransaction, newCoins: CoinInfo[]) => Promise<BalancedTransaction>' is not assignable to type '(tx: UnboundTx, ttl?: Date | undefined) => Promise<FinalizedTx>'.
+  Types of parameters 'newCoins' and 'ttl' are incompatible.
+    Type 'Date | undefined' is not assignable to type 'CoinInfo[]'.
+      Type 'undefined' is not assignable to type 'CoinInfo[]'.
+src/test/commons.ts(266,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'HttpClientProofProviderOptions<string>'.
+src/test/commons.ts(279,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'HttpClientProofProviderOptions<string>'.
+src/test/config.ts(2,41): error TS2307: Cannot find module '@midnightntwrk/midnight-js-network-id' or its corresponding type declarations.
+src/test/game.api.test.ts(1,58): error TS2307: Cannot find module '@bricktowers/battleship-west-contract' or its corresponding type declarations.
+src/test/game.api.test.ts(8,26): error TS2307: Cannot find module '@bricktowers/token-contract' or its corresponding type declarations.
+src/test/game.api.test.ts(196,46): error TS2339: Property 'set' does not exist on type 'PrivateStateProvider<string, BrickTowersCoinPrivateState>'.
+src/test/game.api.test.ts(200,7): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9FindDeployedContractOptionsStorePrivateState<Contract$1.Any>'.
+src/test/game.api.test.ts(208,7): error TS2769: No overload matches this call.
+  Overload 3 of 3, '(providers: Ledger9ContractProviders<Contract.Any, Contract.ProvableCircuitId<C>, Contract.PrivateState<C>>, options: Ledger9DeployContractOptionsWithPrivateState<Contract.Any>): Promise<...>', gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9DeployContractOptionsWithPrivateState<Contract.Any>'.
+src/test/game.api.test.ts(219,5): error TS2741: Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BattleshipPrivateState>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BattleshipPrivateState>'.
+src/test/game.api.test.ts(220,5): error TS2741: Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BattleshipPrivateState>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BattleshipPrivateState>'.
+src/test/game.api.test.ts(225,18): error TS2345: Argument of type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' is not assignable to parameter of type 'BrickTowersCoinProviders'.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BrickTowersCoinPrivateState>'.
+src/test/game.api.test.ts(230,16): error TS2345: Argument of type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' is not assignable to parameter of type 'BrickTowersCoinProviders'.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BrickTowersCoinPrivateState>'.
+src/test/game.api.test.ts(231,16): error TS2345: Argument of type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' is not assignable to parameter of type 'BrickTowersCoinProviders'.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BrickTowersCoinPrivateState>'.
+src/test/in-memory-private-state-provider.ts(14,11): error TS2353: Object literal may only specify known properties, and 'set' does not exist in type 'PrivateStateProvider<PSI, PS>'.
+src/test/prepare-local-standalone-env.test.ts(15,26): error TS2307: Cannot find module '@bricktowers/token-contract' or its corresponding type declarations.
+src/test/prepare-local-standalone-env.test.ts(58,5): error TS2769: No overload matches this call.
+  Overload 3 of 3, '(providers: Ledger9ContractProviders<Contract.Any, Contract.ProvableCircuitId<C>, Contract.PrivateState<C>>, options: Ledger9DeployContractOptionsWithPrivateState<Contract.Any>): Promise<...>', gave the following error.
+    Object literal may only specify known properties, and 'contract' does not exist in type 'Ledger9DeployContractOptionsWithPrivateState<Contract.Any>'.
+src/test/prepare-local-standalone-env.test.ts(77,39): error TS2345: Argument of type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' is not assignable to parameter of type 'BrickTowersCoinProviders'.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<string, BrickTowersCoinPrivateStates>; publicDataProvider: IndexerPublicDataProvider; zkConfigProvider: NodeZkConfigProvider<...>; proofProvider: ProofProvider; walletProvider: WalletProvider & MidnightProvider; midnightProvider: WalletProvider & MidnightProvider; }' but required in type 'MidnightProviders<string, string, BrickTowersCoinPrivateState>'.

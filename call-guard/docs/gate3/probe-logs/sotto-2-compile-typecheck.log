@@ -1,0 +1,17 @@
+
+> sotto@0.1.0 compile
+> compact compile contract/sotto.compact contract/managed/sotto
+
+Compiling 7 circuits:
+
+> sotto@0.1.0 typecheck
+> tsc --noEmit -p .
+
+src/test/sotto.sim.test.ts(145,30): error TS2352: Conversion of type '{ memberPath: ({ privateState, ledger: l }: any) => any[]; secretKey(context: WitnessContext<Ledger, SottoPrivateState>): [SottoPrivateState, Uint8Array<...>]; }' to type 'Witnesses<SottoPrivateState>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  The types returned by 'memberPath(...)' are incompatible between these types.
+    Type 'any[]' is not comparable to type '[SottoPrivateState, { leaf: Uint8Array<ArrayBufferLike>; path: { sibling: { field: bigint; }; goes_left: boolean; }[]; }]'.
+      Target requires 2 element(s) but source may have fewer.
+src/test/sotto.sim.test.ts(164,41): error TS2352: Conversion of type '{ memberPath: ({ privateState }: any) => any[]; secretKey(context: WitnessContext<Ledger, SottoPrivateState>): [SottoPrivateState, Uint8Array<...>]; }' to type 'Witnesses<SottoPrivateState>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  The types returned by 'memberPath(...)' are incompatible between these types.
+    Type 'any[]' is not comparable to type '[SottoPrivateState, { leaf: Uint8Array<ArrayBufferLike>; path: { sibling: { field: bigint; }; goes_left: boolean; }[]; }]'.
+      Target requires 2 element(s) but source may have fewer.

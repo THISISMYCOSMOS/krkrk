@@ -1,0 +1,6 @@
+
+> sotto@0.1.0 compile
+> compact compile contract/sotto.compact contract/managed/sotto
+
+Exception: sotto.compact line 16 char 1:
+  language version 0.29.0 mismatch

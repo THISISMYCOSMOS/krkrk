@@ -1,0 +1,66 @@
+
+> frontend@0.1.0 build
+> npm run sync:assets && next build --webpack
+
+
+> frontend@0.1.0 sync:assets
+> node scripts/sync-zk-assets.mjs
+
+Successfully synced keys
+Successfully synced zkir
+▲ Next.js 16.2.11 (webpack)
+
+  Creating an optimized production build ...
+Failed to compile.
+
+../contracts/src/index.ts
+Module not found: Can't resolve '@midnightntwrk/compact-js'
+
+https://nextjs.org/docs/messages/module-not-found
+
+Import trace for requested module:
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/src/managed/marketplace/contract/index.js
+Attempted import error: 'copyCircuitContext' is not exported from '@midnight-ntwrk/compact-runtime' (imported as '__compactRuntime').
+
+Import trace for requested module:
+../contracts/src/managed/marketplace/contract/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/src/managed/marketplace/contract/index.js
+Attempted import error: 'finalizeCallProofData' is not exported from '@midnight-ntwrk/compact-runtime' (imported as '__compactRuntime').
+
+Import trace for requested module:
+../contracts/src/managed/marketplace/contract/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/src/managed/marketplace/contract/index.js
+Attempted import error: 'copyCircuitContext' is not exported from '@midnight-ntwrk/compact-runtime' (imported as '__compactRuntime').
+
+Import trace for requested module:
+../contracts/src/managed/marketplace/contract/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/src/managed/marketplace/contract/index.js
+Attempted import error: 'finalizeCallProofData' is not exported from '@midnight-ntwrk/compact-runtime' (imported as '__compactRuntime').
+
+Import trace for requested module:
+../contracts/src/managed/marketplace/contract/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+
+> Build failed because of webpack errors
+
+real	0m11.716s
+user	0m16.574s
+sys	0m1.632s

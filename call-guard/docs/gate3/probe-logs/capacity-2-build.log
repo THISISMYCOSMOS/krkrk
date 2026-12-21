@@ -1,0 +1,5 @@
+$ tsc -b tsconfig.build.json
+
+real	0m12.736s
+user	0m24.943s
+sys	0m1.084s

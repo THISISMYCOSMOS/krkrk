@@ -1,0 +1,127 @@
+
+> frontend@0.1.0 build
+> npm run sync:assets && next build --webpack
+
+
+> frontend@0.1.0 sync:assets
+> node scripts/sync-zk-assets.mjs
+
+Successfully synced keys
+Successfully synced zkir
+▲ Next.js 16.2.11 (webpack)
+
+  Creating an optimized production build ...
+⚠ Compiled with warnings in 18.6s
+
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+../contracts/node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/internal/ledger/v9.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/internal/ledger/current.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/Ledger.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/effect/ContractExecutable.js
+../contracts/node_modules/@midnightntwrk/compact-js/dist/esm/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+../contracts/node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm.js
+../contracts/node_modules/@midnight-ntwrk/compact-runtime/dist/index.js
+../contracts/src/index.ts
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm_bg.wasm
+./node_modules/@midnight-ntwrk/onchain-runtime-v3/midnight_onchain_runtime_wasm.js
+./node_modules/compact-runtime-ledger8/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/engine.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-indexer-public-data-provider/dist/index.js
+./src/lib/midnight.ts
+./src/context/WalletContext.tsx
+
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm_bg.wasm
+./node_modules/@midnightntwrk/ledger-v8/midnight_ledger_wasm.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/v8.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/shared/load-DnAHw4So.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/transaction.js
+./node_modules/@midnightntwrk/midnight-js-contracts/dist/index.js
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9_bg.wasm
+./node_modules/@midnightntwrk/ledger-v9/midnight_ledger_wasm_v9.js
+./src/lib/midnight.ts
+./src/context/WalletContext.tsx
+
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+The generated code contains 'async/await' because this module is using "asyncWebAssembly".
+However, your target environment does not appear to support 'async/await'.
+As a result, the code may not run as expected or may cause runtime errors.
+
+Import trace for requested module:
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm_bg.wasm
+./node_modules/@midnightntwrk/onchain-runtime-v4/midnight_onchain_runtime_wasm.js
+./node_modules/@midnight-ntwrk/compact-runtime/dist/index.js
+./node_modules/@midnightntwrk/midnight-js-protocol/dist/v9-compact-runtime.js
+./node_modules/@midnightntwrk/midnight-js-contracts/dist/index.js
+./src/lib/contract.ts
+./src/app/create/page.tsx
+
+  Running TypeScript ...
+Failed to type check.
+
+./src/lib/contract.ts:31:5
+Type error: No overload matches this call.
+  Overload 1 of 3, '(providers: Ledger8ContractProviders<any, string>, options: Ledger8UnprovenDeployTxOptionsBase<any> & { readonly args: never[]; }): Promise<...>', gave the following error.
+    Argument of type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' is not assignable to parameter of type 'Ledger8ContractProviders<any, string>'.
+      Type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' is missing the following properties from type 'MidnightProviders<string, string, unknown>': privateStateProvider, publicDataProvider, proofProvider, midnightProvider, config
+  Overload 2 of 3, '(providers: Ledger9UnprovenDeployTxProviders<Contract<undefined, Witnesses<undefined>>>, options: Ledger9DeployTxOptionsBase<Contract<undefined, Witnesses<undefined>>>): Promise<...>', gave the following error.
+    Argument of type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' is not assignable to parameter of type 'Ledger9UnprovenDeployTxProviders<Contract<undefined, Witnesses<undefined>>>'.
+      Property 'config' is missing in type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' but required in type 'Ledger9UnprovenDeployTxProviders<Contract<undefined, Witnesses<undefined>>>'.
+  Overload 3 of 3, '(providers: Ledger9UnprovenDeployTxProviders<Any>, options: Ledger9DeployTxOptionsWithPrivateState<Any>): Promise<...>', gave the following error.
+    Argument of type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' is not assignable to parameter of type 'Ledger9UnprovenDeployTxProviders<Any>'.
+      Property 'config' is missing in type '{ zkConfigProvider: FetchZkConfigProvider<any>; walletProvider: WalletProvider; }' but required in type 'Ledger9UnprovenDeployTxProviders<Any>'.
+
+  [90m29 |[0m   [36mconst[0m cc = [36mawait[0m makeCompiledContract();
+  [90m30 |[0m   [36mconst[0m deployTxData = [36mawait[0m createUnprovenDeployTx(
+[31m[1m>[0m [90m31 |[0m     {
+  [90m   |[0m     [31m[1m^[0m
+  [90m32 |[0m       zkConfigProvider: session.providers.zkConfigProvider,
+  [90m33 |[0m       walletProvider: session.providers.walletProvider,
+  [90m34 |[0m     },
+Next.js build worker exited with code: 1 and signal: null
+
+real	0m24.483s
+user	0m40.618s
+sys	0m3.385s

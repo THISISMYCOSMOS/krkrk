@@ -1,0 +1,25 @@
+➤ YN0000: · Yarn 4.9.2
+➤ YN0000: ┌ Resolution step
+➤ YN0000: └ Completed
+➤ YN0000: ┌ Post-resolution validation
+➤ YN0060: │ @types/node is listed by your project with version 18.19.103 (p3fc06), which doesn't satisfy what vite (via vitest) and other dependencies request (^20.19.0 || >=22.12.0).
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide @types/node (pa305b), requested by ts-node and other dependencies.
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide @typescript-eslint/eslint-plugin (pa8619), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide eslint-plugin-import (p7cf92), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide eslint-plugin-n (p5966a), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide eslint-plugin-promise (p4aa48), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-indexer@workspace:battleship-indexer doesn't provide webpack (pa9d1e), requested by ts-loader.
+➤ YN0002: │ @bricktowers/battleship-ui@workspace:battleship-ui doesn't provide @typescript-eslint/eslint-plugin (p0c705), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-ui@workspace:battleship-ui doesn't provide eslint-plugin-import (pd6958), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-ui@workspace:battleship-ui doesn't provide eslint-plugin-n (p92f16), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @bricktowers/battleship-ui@workspace:battleship-ui doesn't provide eslint-plugin-promise (p9a2a6), requested by eslint-config-standard-with-typescript.
+➤ YN0002: │ @midnight-ntwrk/compact@workspace:compact doesn't provide @types/node (p0494b), requested by ts-node.
+➤ YN0086: │ Some peer dependencies are incorrectly met by your project; run yarn explain peer-requirements <hash> for details, where <hash> is the six-letter p-prefixed code.
+➤ YN0086: │ Some peer dependencies are incorrectly met by dependencies; run yarn explain peer-requirements for details.
+➤ YN0000: └ Completed
+➤ YN0000: ┌ Fetch step
+➤ YN0013: │ 1059 packages were added to the project (+ 180.92 MiB).
+➤ YN0000: └ Completed in 18s 852ms
+➤ YN0000: ┌ Link step
+➤ YN0000: └ Completed in 18s 34ms
+➤ YN0000: · Done with warnings in 37s 198ms

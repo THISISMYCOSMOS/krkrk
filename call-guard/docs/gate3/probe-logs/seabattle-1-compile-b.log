@@ -1,0 +1,18 @@
+• Packages in scope: @bricktowers/battleship-api, @bricktowers/battleship-east-contract, @bricktowers/battleship-indexer, @bricktowers/battleship-ui, @bricktowers/battleship-west-contract, @bricktowers/token-contract, @midnight-ntwrk/compact
+• Running compact in 7 packages
+• Remote caching disabled
+@bricktowers/token-contract:compact: cache miss, executing 16f65a235d93772d
+@bricktowers/battleship-west-contract:compact: cache miss, executing b60ad8b447433f10
+@bricktowers/battleship-east-contract:compact: cache miss, executing 4b36d36cae5de7c1
+@bricktowers/token-contract:compact: 'COMPACT_HOME' env variable is set; using Compact from /tmp/compactc-dl
+@bricktowers/token-contract:compact: Exception: token.compact line 5 char 10:
+@bricktowers/token-contract:compact:   unbound identifier CoinInfo
+@bricktowers/token-contract:compact: ERROR: command finished with error: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-7cd36f98/yarn run compact exited (255)
+@bricktowers/token-contract#compact: command (/home/user/probe-src/midnight-seabattle/token-contract) /tmp/xfs-7cd36f98/yarn run compact exited (255)
+
+ Tasks:    0 successful, 3 total
+Cached:    0 cached, 3 total
+  Time:    1.286s 
+Failed:    @bricktowers/token-contract#compact
+
+ ERROR  run failed: command  exited (255)

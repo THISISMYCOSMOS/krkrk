@@ -1,0 +1,18 @@
+npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+npm warn EBADDEVENGINES Invalid devEngines.packageManager
+npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+npm warn EBADDEVENGINES {
+npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+npm warn EBADDEVENGINES }
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated formidable@1.2.6: Please upgrade to latest, formidable@v2 or formidable@v3! Check these notes: https://bit.ly/2ZEqIau
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn deprecated @substrate/connect@0.8.11: versions below 1.x are no longer maintained
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 832 packages in 23s
+
+real	0m23.424s
+user	0m11.700s
+sys	0m8.644s

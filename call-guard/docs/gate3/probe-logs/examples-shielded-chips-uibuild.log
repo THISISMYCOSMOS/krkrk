@@ -1,0 +1,53 @@
+npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+npm warn EBADDEVENGINES Invalid devEngines.packageManager
+npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+npm warn EBADDEVENGINES {
+npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+npm warn EBADDEVENGINES }
+
+> @midnight-ntwrk/example-shielded-chips-ui@0.1.0 build
+> npm run copy:zk && tsc -b && vite build
+
+npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+npm warn EBADDEVENGINES Invalid devEngines.packageManager
+npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+npm warn EBADDEVENGINES {
+npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+npm warn EBADDEVENGINES }
+
+> @midnight-ntwrk/example-shielded-chips-ui@0.1.0 copy:zk
+> node scripts/copy-zk.mjs
+
+[copy:zk] copied keys/, zkir/ and compiler/ of chips, roulette to public/managed
+vite v6.4.6 building for production...
+transforming...
+../../../node_modules/@scure/base/index.js (2:0): A comment
+
+"// Freeze the result of a thunk. `/* @__PURE__ */ freeze(() => expr)` keeps the whole"
+
+in "../../../node_modules/@scure/base/index.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 3238 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                  0.75 kB │ gzip:     0.37 kB
+dist/assets/midnight_onchain_runtime_wasm_bg-DaBRBoKl.wasm   1,425.41 kB │ gzip:   404.69 kB
+dist/assets/midnight_onchain_runtime_wasm_bg-Cp0Dferx.wasm   1,583.97 kB │ gzip:   462.01 kB
+dist/assets/midnight_ledger_wasm_bg-pDG2vxnk.wasm           10,391.44 kB │ gzip: 4,667.81 kB
+dist/assets/midnight_ledger_wasm_v9_bg-DwSSHW9y.wasm        10,830.77 kB │ gzip: 4,816.18 kB
+dist/assets/index-C8i0EowK.css                                  16.37 kB │ gzip:     4.08 kB
+dist/assets/index-DJLqS3Nk.js                                   28.23 kB │ gzip:     8.78 kB
+dist/assets/compose-options-gHAniHZJ-9fI16He1.js                29.86 kB │ gzip:     6.98 kB
+dist/assets/engine-0xPip3Lk.js                                  80.30 kB │ gzip:    16.66 kB
+dist/assets/index-D-mdiokD.js                                  229.27 kB │ gzip:    47.66 kB
+dist/assets/v8-Ds0ycbow.js                                     267.69 kB │ gzip:    33.64 kB
+dist/assets/index-DmZbc3Yj.js                                  311.76 kB │ gzip:    66.81 kB
+dist/assets/ZKConfigurationReadError-BXM4paqf.js               649.80 kB │ gzip:   117.41 kB
+dist/assets/index-CCZhztHI.js                                1,768.44 kB │ gzip:   268.35 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 23.78s

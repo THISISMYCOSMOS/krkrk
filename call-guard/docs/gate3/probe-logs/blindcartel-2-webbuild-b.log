@@ -1,0 +1,18 @@
+
+> blind-cartel@0.1.0 web:build
+> npm run sync:zk && cd web && npm run build
+
+
+> blind-cartel@0.1.0 sync:zk
+> node scripts/sync-zk-assets.mjs
+
+Synced ZK assets to /home/user/probe-src/blindcartel/web/public/zk/blind-cartel
+
+> blind-cartel-web@0.1.0 build
+> tsc --noEmit && vite build
+
+src/lib/BrowserBlindCartelManager.ts(134,21): error TS2352: Conversion of type '{ privateStateProvider: PrivateStateProvider<"blindCartelPrivateState", BlindCartelPrivateState>; zkConfigProvider: FetchZkConfigProvider<BlindCartelCircuitKeys>; proofProvider: ProofProvider; publicDataProvider: IndexerPublicDataProvider; walletProvider: { ...; }; midnightProvider: { ...; }; }' to type 'BlindCartelProviders' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'config' is missing in type '{ privateStateProvider: PrivateStateProvider<"blindCartelPrivateState", BlindCartelPrivateState>; zkConfigProvider: FetchZkConfigProvider<BlindCartelCircuitKeys>; proofProvider: ProofProvider; publicDataProvider: IndexerPublicDataProvider; walletProvider: { ...; }; midnightProvider: { ...; }; }' but required in type 'MidnightProviders<BlindCartelCircuitKeys, "blindCartelPrivateState", BlindCartelPrivateState>'.
+src/lib/midnight.ts(134,5): error TS2322: Type '(tx: any) => Promise<Transaction<Signaturish, Proofish, Bindingish>>' is not assignable to type '(tx: UnboundTx, ttl?: Date | undefined) => Promise<FinalizedTx>'.
+  Type 'Promise<Transaction<Signaturish, Proofish, Bindingish>>' is not assignable to type 'Promise<FinalizedTx>'.
+    Type 'Transaction<Signaturish, Proofish, Bindingish>' is missing the following properties from type 'LedgerTransaction<"Finalized", "v8" | "v9">': #private, era, stage, deserialize

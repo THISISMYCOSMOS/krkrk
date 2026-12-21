@@ -1,0 +1,23 @@
+npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+npm warn EBADDEVENGINES Invalid devEngines.packageManager
+npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+npm warn EBADDEVENGINES {
+npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+npm warn EBADDEVENGINES }
+
+> @midnight-ntwrk/example-battleship@0.1.0 compile
+> compact compile contract/battleship.compact contract/managed/battleship
+
+Compiling 5 circuits:
+npm warn EBADDEVENGINES The developer of this package has specified the following through devEngines
+npm warn EBADDEVENGINES Invalid devEngines.packageManager
+npm warn EBADDEVENGINES Invalid semver version ">=11.17.0" does not match "10.9.9" for "packageManager"
+npm warn EBADDEVENGINES {
+npm warn EBADDEVENGINES   current: { name: 'npm', version: '10.9.9' },
+npm warn EBADDEVENGINES   required: { name: 'npm', version: '>=11.17.0', onFail: 'warn' }
+npm warn EBADDEVENGINES }
+
+> @midnight-ntwrk/example-battleship@0.1.0 typecheck
+> tsc --noEmit -p .
+
