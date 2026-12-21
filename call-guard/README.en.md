@@ -202,7 +202,7 @@ Additions only; the API above is unchanged. Checked with the fake SDK (`npm test
 
 ## Fable review G fixes (`39b1e63`, `ada94e7`, version still 0.1.1-rc1)
 
-Fixes for the four must-fix items and the code-level recommendations of the Fable review G (`docs/FABLE-REVIEW-G.md` in the repository, Korean); conditions I38–I46 in [docs/INVARIANTS.md](docs/INVARIANTS.md). Checked with the fake SDK only (`npm test`: ok 325, not ok 0 at `e1bf292`); the 30 000-run model and the full mutation run (with X49–X65) are not re-run yet.
+Fixes for the four must-fix items and the code-level recommendations of the Fable review G (`docs/FABLE-REVIEW-G.md` in the repository, Korean); conditions I38–I46 in [docs/INVARIANTS.md](docs/INVARIANTS.md). Checked with the fake SDK only (`npm test`: ok 325, not ok 0 at `e1bf292`); the 30 000-run model (0 violations) and the full mutation run (12/12 named, 73/73 extra with X49–X65) were re-run by the coordinator at `934b23a` (no log file in the repo).
 
 - **`open()` rules (I42).** `ttl` is epoch **milliseconds** (or a `Date` / ISO string): a TTL before 2001-09-09 (epoch ms < 1e12) is refused whatever its form, since it is almost surely seconds read as milliseconds (1970), and it is never multiplied for you; pass `new Date(seconds * 1000)`. `phase: 'submitted'` needs `prevHash` or `prevPrivateState` (the state the carried call was built on); without either it is refused, because "the stored state now" would let an older candidate overwrite a newer state. The same `id` is "the same call" (`opened: false`) only with the same content (sent phase, every tx id, TTL, candidate hash, era, network, and starting-state hash when given); anything else is another call and goes the slot way (settled first; `PendingCallError` if still open). New `era?` carries a moved entry's ledger era (default: this guard's).
 - **Force discard across eras (I38).** An entry kept only because it was written for another ledger era (I37) can be force-discarded only once chain time is past its TTL + margin with no landing shown, exactly when `reconcile()` calls it `undecidable` (`reason: 'cross-era'`); before that it can still land and the discard is refused ("can still land"). `PendingCallError` then points to `discard(key, { id, force: true, reason })`, not `resolve()`.
@@ -216,7 +216,9 @@ Fixes for the four must-fix items and the code-level recommendations of the Fabl
 
 ## Other surfaces
 
-Tools built in the same repository next to the package. **None is in the npm package yet** (`files` is `dist` plus docs); run them with `node` from the repository.
+Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`) they ship inside the package: entry points `./flow`, `./ui`, `./support/schema`, `./vault`, `./portable`, and one command, `npx call-guard audit|lab|doctor [--bundle]`. The `.` entry point does not load any of them (checked by the pack smoke). The package is not published to npm yet (`private: true`).
+
+**Install:** `./vault` and `./portable` need the optional peer dependency `@midnightntwrk/midnight-js-level-private-state-provider@^6`; an app that uses them installs it (`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`). `memory-level` 3.x is a runtime dependency and comes with the package (vault's staging store).
 
 ### flow: error classes and safe retry
 
@@ -230,17 +232,46 @@ Tools built in the same repository next to the package. **None is in the npm pac
 - Builds a diagnostic bundle for support requests: Node `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, browser `browserBundle()` in `support/browser.ts`; both share the schema `call-guard-support/1` (`support/schema.json`).
 - Opens the journal read-only and includes only `EntryInfo` (no new private state); the password only as a length class.
 - `test/logs/support-unit.txt`: 24 checks, both producers validate, plaintext scan 0 over 4 markers.
-- **Honest status:** not wired into `npx call-guard doctor --bundle` yet; the Lace test page's export uses the new shape but was not run in a real browser.
+- Also runs as `npx call-guard doctor --bundle --journal <dir>` (see "One command" below).
+- **Honest status:** the Lace test page's export uses the new shape but was not run in a real browser.
 
 ### audit: places to check in a DApp's source
 
 - `node audit/cli.ts <folder> [--json] [--include-tests] [--notes]` reads source files only and reports, as file:line, the patterns found by hand in DAPP-SCAN (12 repositories). Rules, false positives and misses: Korean [audit/RULES.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/audit/RULES.md).
 - Results are places to check, not vulnerabilities: line-level patterns without context. No network calls.
-- **Honest status:** on 3 apps outside DAPP-SCAN (midnight-examples), precision was 13.6% untuned and 31.3% (15/48) after tuning, and the tuned number is in-sample (optimistic); on a held-out example (voting) it reported 5 places, 0 true (`test/logs/audit-outside-midnight-examples.txt`). Not wired into `npx call-guard audit` yet.
+- **Honest status:** on 3 apps outside DAPP-SCAN (midnight-examples), precision was 13.6% untuned and 31.3% (15/48) after tuning, and the tuned number is in-sample (optimistic); on a held-out example (voting) it reported 5 places, 0 true (`test/logs/audit-outside-midnight-examples.txt`). Also runs as `npx call-guard audit <folder>`.
 
-### vault, portable, lab
+### vault: a thin layer over the official Level store
 
-In preparation.
+- `createVault({ name, accountId, password, networkId, indexerUri, signingKeyDelegate })` from `@proof-kit/call-guard/vault` returns a `PrivateStateProvider` wrapping the official `levelPrivateStateProvider` (6.0.0). Encryption, account separation and password change are **Level's own**; no new crypto. Without the vault, a bare Level store with the same name, account and password reads every app state.
+- What it adds: a meta mark per write so an interrupted write is settled on the next access; `update(addr, id, fn)` (read-modify-write under Web Locks, two tabs writing at once lose nothing); the salt race closed on first open; a generation and lineage per key (for backup verdicts); a network anchor (if the genesis changes: `foreign-network`, reads only, writes refused, **nothing deleted**); `environment()`.
+- Tie it to the guard with `privateStateProvider: vault` and `scope: vault.scope`. Usage and all 8 limits (Korean): [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
+- Tests (real Chromium 1243, `test/logs/vault-*.txt`): V1 reload / tab close / renderer crash / browser kill × 20 = **80/80** with state and signing key equal. V2 two tabs × 50 `update()` → **3/3 rounds** with 100 applied and generation +100 (the unwrapped control lost writes in 2 of 3 rounds: 22 and 34). Salt race, state and signing keys: **0/10** each (control 10/10). V3 plaintext markers in all profile files: **0** (control found them). V4 the core browser trials on top of the vault: 8/8, all **14/14**. Network change Q4 20/20, mutant "network check removed" red in 20/20 (`test/logs/vault-q4.txt`).
+- **Honest status:** fake chain + real Chromium. Not run on devnet or with Lace; adoption in a third-party app (V5, bboard) is not done. The three signing-key members (`signingKeyMeta` etc.) are missing, so a backup that carries signing keys cannot be imported yet (next wave, VAULT3).
+
+### portable: backup export and import
+
+- From `@proof-kit/call-guard/portable`: `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })` makes a `.cgbackup` file (text); `inspectBackup(file, ctx)` gives a verdict per key; `importBackup(file, ctx, choices?)` also writes. Inside is the official `PrivateStateExport`, outside the `call-guard/seal` envelope: no new crypto. Pending calls' journal entries travel too, and the importing device settles them from the chain.
+- 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
+- Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
+- Tests (`test/logs/portable-*.txt`): P1 verdict table **20/20** (each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **31/31** caught. On the real vault 7/7 (`test/logs/portable-realvault.txt`).
+- **Honest status:** Node + memory-level only (no browser import, no real network). A profile copied so the same vault id lives in two places can get `newer` / `older` wrong. No device-move mode.
+
+### lab: the loss tester
+
+- `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 18 scenes and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner all` adds a child-process SIGKILL and a Chromium tab close; `--subject-module` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
+- **Honest status:** fake chain only (no devnet or testkit runner yet). The `@tab` runner runs only the two built-in subjects.
+
+### One command: `npx call-guard`
+
+```sh
+CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]                    # reads the journal only, one line per entry
+CALL_GUARD_PASSWORD=... npx call-guard doctor --bundle --journal <dir> [--indexer <url>] [--out f.json]  # support bundle
+npx call-guard audit <folder> [--json] [--include-tests] [--notes]                                   # reads source only
+npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]                               # loss tester
+```
+
+`audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 8 entry points from the installed package.
 
 ## The 9 outcomes
 
@@ -295,8 +326,12 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 14. **Account switch right before signing.** With `scopeNow`, the account is checked again right before submitting. A switch between that check and the wallet actually signing can still send A's call with B's submitter (A saved once, B pays the fee); that window is the wallet's. Not tested with Lace.
 15. **Upgrading without a format number** can store an old-unit candidate (see "Upgrading the app").
 16. **Node `worker_threads` are not supported** (see the G fixes above).
+17. **vault: an app that calls `get` then `set` separately is not protected from a read-modify-write race.** Use `update()`.
+18. **vault: an OS crash or power loss can lose the last write.** Write order between the journal DB (IndexedDB journal) and the Level DB is not guaranteed. V1's 80/80 covers reload, tab close, renderer crash and browser kill, not these two.
+19. **vault: writes that bypass the vault are only detected** on the next access (`outsideWrites + 1`, generation +1, `warning`, nothing deleted). They are not serialized with each other, and a change from one out-of-range (`'opaque'`) value to another is not detected (same hash).
+20. **vault: `deviceSecret()` keeps the password in IndexedDB in plaintext.** No protection against code or people on the same device. If that DB is lost the store stops as unreadable (nothing overwritten or deleted). It is not in backups.
 
-The Korean README lists all 19 limits plus every remaining gap from the invariants document.
+The Korean README lists all 23 limits plus every remaining gap from the invariants document.
 
 ## When not to use it
 
@@ -311,8 +346,8 @@ Log paths are in the repository (`test/` is not in the package).
 
 | Test | Result | Log |
 |---|---|---|
-| `npm test` (fake SDK/chain, properties, model) | G fixes + wave 5 part 1 (`e1bf292`): ok 325, not ok 0 (no log file in the repo; 30000-run model not re-run). B bundle (`0fdcda5`): ok 247, not ok 0 (no log file in the repo yet). 0.1.1-rc1: ok 216, not ok 0 (no log file in the repo yet; 30000-run model with 0 violations per commit `f34127f`). Earlier: ok 139 | `test/logs/npm-test-F5.txt`, `test/logs/npm-test-0.1.0.txt` |
-| Mutation test | G fixes: X49–X65 added (73 extra probes); full run not redone yet, CI still checks for 56/56. B bundle: CI requires 12/12 named and 56/56 extra probes (X36–X48 added); the merge commit `0fdcda5` records 56/56 (no log file in the repo). 0.1.1-rc1 (`--ref HEAD`): 12/12 named, 43/43 extra probes caught (incl. X22–X35, X30a–X30i; no log file in the repo yet). Earlier: 12/12 documented mutants caught (extra probes 21/21) | `test/logs/mutants-F5.txt` |
+| `npm test` (fake SDK/chain, properties, model) | G fixes + wave 5 part 1 (`e1bf292`): ok 325, not ok 0 (no log file in the repo; 30000-run model 0 violations at `934b23a`, coordinator's record). Whole wave 5 (`dfe54ef`): ok 369 per the merge commit. B bundle (`0fdcda5`): ok 247, not ok 0 (no log file in the repo yet). 0.1.1-rc1: ok 216, not ok 0 (no log file in the repo yet; 30000-run model with 0 violations per commit `f34127f`). Earlier: ok 139 | `test/logs/npm-test-F5.txt`, `test/logs/npm-test-0.1.0.txt` |
+| Mutation test | G fixes: X49–X65 added (73 extra probes); re-run by the coordinator at `934b23a`: 12/12 named, 73/73 extra (with the 30000-run model at 0 violations; no log file in the repo); CI requires 73/73. B bundle: CI requires 12/12 named and 56/56 extra probes (X36–X48 added); the merge commit `0fdcda5` records 56/56 (no log file in the repo). 0.1.1-rc1 (`--ref HEAD`): 12/12 named, 43/43 extra probes caught (incl. X22–X35, X30a–X30i; no log file in the repo yet). Earlier: 12/12 documented mutants caught (extra probes 21/21) | `test/logs/mutants-F5.txt` |
 | Two OS processes, same file journal | 3 cases × 50 rounds, all 50/50 on each of 7 seeds (1 seed on the final code, 6 on earlier builds): landed-state overwrite 0, landed tx dropped 0 | `test/logs/twoproc-F5.txt` and earlier |
 | Real Chromium (close, reload, renderer crash, kill, two tabs, two accounts) | 8/8 | `test/logs/browser-B3-F5.txt` |
 | Browser journal plaintext | 0 hits in IndexedDB and profile files (control run found them) | `test/logs/browser-plaintext-F5.txt` |
