@@ -1,0 +1,214 @@
+# A15 repro-resume  2026-12-21T09:28:38.579Z
+# commit dfe54ef; src/ working tree: clean
+# node v22.23.5, linux; store JSON file per private state; journal FileJournalStore
+# holdStaleMs 600 (both processes; refresh every 200 ms), waitMs 150, rounds 5, variants reconcile-before-held,calltx-before-held,leftover-before-held,resolve-before-held,reconcile-in-set,reconcile-in-remove; dir /tmp/resume-8I16bK
+# A pid 1774, B pid 1793 (separate OS processes)
+
+## reconcile-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 4 ms: busy/unknown — the cross-process lock of this private state was taken over by another process before saving its private state
+  r1: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [f4e255,c01469] -> total 2 [f4e255,c01469]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): stored
+  r1: final: store total 3 [f4e255,c01469,b3c1b7], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: PASS
+  r2: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 3 ms: busy/unknown — the cross-process lock of this private state was taken over by another process before saving its private state
+  r2: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [a6c785,055a85] -> total 2 [a6c785,055a85]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): stored
+  r2: final: store total 3 [a6c785,055a85,bfc873], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: PASS
+  r3: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r3: SIGCONT -> A answered in 2 ms: busy/unknown — the cross-process lock of this private state was taken over by another process before saving its private state
+  r3: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [a5d5fe,fdee70] -> total 2 [a5d5fe,fdee70]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: B's third call (built on total 2): stored
+  r3: final: store total 3 [a5d5fe,fdee70,599633], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: PASS
+  r4: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r4: SIGCONT -> A answered in 2 ms: busy/unknown — the cross-process lock of this private state was taken over by another process before saving its private state
+  r4: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [15c17d,931a6e] -> total 2 [15c17d,931a6e]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: B's third call (built on total 2): stored
+  r4: final: store total 3 [15c17d,931a6e,248a9a], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: PASS
+  r5: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r5: SIGCONT -> A answered in 2 ms: busy/unknown — the cross-process lock of this private state was taken over by another process before saving its private state
+  r5: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [6a9a4e,026e9b] -> total 2 [6a9a4e,026e9b]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: B's third call (built on total 2): stored
+  r5: final: store total 3 [6a9a4e,026e9b,5feae1], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: PASS
+
+## calltx-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 1 ms: CallNotStoredError busy/unknown — call-guard: busy: the cross-process lock of this private state was taken over by another process before saving
+  r1: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [bbca11,d21245] -> total 2 [bbca11,d21245]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): stored
+  r1: final: store total 3 [bbca11,d21245,06febe], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: PASS
+  r2: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 8 ms: CallNotStoredError busy/unknown — call-guard: busy: the cross-process lock of this private state was taken over by another process before saving
+  r2: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [f517a6,134814] -> total 2 [f517a6,134814]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): stored
+  r2: final: store total 3 [f517a6,134814,401528], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: PASS
+  r3: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r3: SIGCONT -> A answered in 2 ms: CallNotStoredError busy/unknown — call-guard: busy: the cross-process lock of this private state was taken over by another process before saving
+  r3: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [e951b4,576079] -> total 2 [e951b4,576079]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: B's third call (built on total 2): stored
+  r3: final: store total 3 [e951b4,576079,d6654d], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: PASS
+  r4: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r4: SIGCONT -> A answered in 2 ms: CallNotStoredError busy/unknown — call-guard: busy: the cross-process lock of this private state was taken over by another process before saving
+  r4: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [6f20a3,561e2d] -> total 2 [6f20a3,561e2d]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: B's third call (built on total 2): stored
+  r4: final: store total 3 [6f20a3,561e2d,e3ecec], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: PASS
+  r5: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r5: SIGCONT -> A answered in 2 ms: CallNotStoredError busy/unknown — call-guard: busy: the cross-process lock of this private state was taken over by another process before saving
+  r5: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [0bc8d8,b71c8d] -> total 2 [0bc8d8,b71c8d]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: B's third call (built on total 2): stored
+  r5: final: store total 3 [0bc8d8,b71c8d,de8f26], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: PASS
+
+## leftover-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 2 ms: PendingCallError — call-guard: an earlier call on this private state was submitted and is not settled yet (busy: the cross-proces
+  r1: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [3eb7e1,e01db1] -> total 2 [3eb7e1,e01db1]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): stored
+  r1: final: store total 3 [3eb7e1,e01db1,9baed6], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: PASS
+  r2: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 2 ms: PendingCallError — call-guard: an earlier call on this private state was submitted and is not settled yet (busy: the cross-proces
+  r2: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [0ecbb6,440cb5] -> total 2 [0ecbb6,440cb5]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): stored
+  r2: final: store total 3 [0ecbb6,440cb5,ccfbe9], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: PASS
+  r3: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r3: SIGCONT -> A answered in 3 ms: PendingCallError — call-guard: an earlier call on this private state was submitted and is not settled yet (busy: the cross-proces
+  r3: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [dff45f,93ee23] -> total 2 [dff45f,93ee23]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: B's third call (built on total 2): stored
+  r3: final: store total 3 [dff45f,93ee23,88a6e7], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: PASS
+  r4: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r4: SIGCONT -> A answered in 8 ms: PendingCallError — call-guard: an earlier call on this private state was submitted and is not settled yet (busy: the cross-proces
+  r4: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [769ab5,b8ad9f] -> total 2 [769ab5,b8ad9f]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: B's third call (built on total 2): stored
+  r4: final: store total 3 [769ab5,b8ad9f,c4f379], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: PASS
+  r5: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r5: SIGCONT -> A answered in 2 ms: PendingCallError — call-guard: an earlier call on this private state was submitted and is not settled yet (busy: the cross-proces
+  r5: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 2 [f9fa9c,109549] -> total 2 [f9fa9c,109549]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: B's third call (built on total 2): stored
+  r5: final: store total 3 [f9fa9c,109549,313dc6], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: PASS
+
+## resolve-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r1: SIGCONT -> A answered in 1 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r1: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,4f934a] -> total 51 [ext,4f934a]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 51): stored
+  r1: final: store total 52 [ext,4f934a,2b14ca], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: PASS
+  r2: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r2: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r2: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,5bda52] -> total 51 [ext,5bda52]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 51): stored
+  r2: final: store total 52 [ext,5bda52,cf6944], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: PASS
+  r3: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r3: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r3: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,284ddb] -> total 51 [ext,284ddb]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: B's third call (built on total 51): stored
+  r3: final: store total 52 [ext,284ddb,2fd341], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: PASS
+  r4: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r4: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r4: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,1b8043] -> total 51 [ext,1b8043]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: B's third call (built on total 51): stored
+  r4: final: store total 52 [ext,1b8043,00e241], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: PASS
+  r5: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r5: SIGCONT -> A answered in 2 ms: Error — call-guard: the cross-process lock of this private state was taken over by another process; resolve() wrote no
+  r5: after A resumed: A store writes 0, A journal ops 0, A submits 0; store total 51 [ext,5b552f] -> total 51 [ext,5b552f]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: B's third call (built on total 51): stored
+  r5: final: store total 52 [ext,5b552f,8c76cb], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: PASS
+
+## reconcile-in-set (outside the supported range: written down, not counted)
+  r1: A stopped in-set: after held() said still mine, before the store writes (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 3 ms: stored/unknown — landed in block 42727; saved; the cross-process lock of this private state was taken over by another process a
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [16de14,6be671] -> total 1 [16de14]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: RESIDUAL WINDOW: A's old candidate replaced B's newer value (B's landed call is no longer in the store; A reported stored/unknown); nothing tells B until its next call on this key
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [16de14,6be671,0ed94f], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: A stopped in-set: after held() said still mine, before the store writes (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 4 ms: stored/unknown — landed in block 44004; saved; the cross-process lock of this private state was taken over by another process a
+  r2: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [7ac8ca,effb21] -> total 1 [7ac8ca]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: RESIDUAL WINDOW: A's old candidate replaced B's newer value (B's landed call is no longer in the store; A reported stored/unknown); nothing tells B until its next call on this key
+  r2: B's third call (built on total 2): CallNotStoredError conflict
+  r2:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r2: final: store total 3 [7ac8ca,effb21,64d9ac], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: A stopped in-set: after held() said still mine, before the store writes (state T); B reconcile: stored
+  r3: SIGCONT -> A answered in 3 ms: stored/unknown — landed in block 45267; saved; the cross-process lock of this private state was taken over by another process a
+  r3: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [d5c1f0,32e574] -> total 1 [d5c1f0]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: RESIDUAL WINDOW: A's old candidate replaced B's newer value (B's landed call is no longer in the store; A reported stored/unknown); nothing tells B until its next call on this key
+  r3: B's third call (built on total 2): CallNotStoredError conflict
+  r3:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r3: final: store total 3 [d5c1f0,32e574,777d26], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: A stopped in-set: after held() said still mine, before the store writes (state T); B reconcile: stored
+  r4: SIGCONT -> A answered in 3 ms: stored/unknown — landed in block 46531; saved; the cross-process lock of this private state was taken over by another process a
+  r4: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [fcd9bd,472432] -> total 1 [fcd9bd]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: RESIDUAL WINDOW: A's old candidate replaced B's newer value (B's landed call is no longer in the store; A reported stored/unknown); nothing tells B until its next call on this key
+  r4: B's third call (built on total 2): CallNotStoredError conflict
+  r4:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r4: final: store total 3 [fcd9bd,472432,aec765], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: A stopped in-set: after held() said still mine, before the store writes (state T); B reconcile: stored
+  r5: SIGCONT -> A answered in 10 ms: stored/unknown — landed in block 47816; saved; the cross-process lock of this private state was taken over by another process a
+  r5: after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [13c36a,4fa340] -> total 1 [13c36a]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: RESIDUAL WINDOW: A's old candidate replaced B's newer value (B's landed call is no longer in the store; A reported stored/unknown); nothing tells B until its next call on this key
+  r5: B's third call (built on total 2): CallNotStoredError conflict
+  r5:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r5: final: store total 3 [13c36a,4fa340,7ee682], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+
+## reconcile-in-remove (outside the supported range: written down, not counted)
+  r1: A stopped in-remove: after the second held() re-check, before journal.remove (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 4 ms: stored/removed — landed in block 49107; saved
+  r1: after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [480f74,b95145] -> total 2 [480f74,b95145]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): stored
+  r1: final: store total 3 [480f74,b95145,d9aad7], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r2: A stopped in-remove: after the second held() re-check, before journal.remove (state T); B reconcile: stored
+  r2: SIGCONT -> A answered in 2 ms: stored/removed — landed in block 50418; saved
+  r2: after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [b27ab4,1cba72] -> total 2 [b27ab4,1cba72]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r2: B's third call (built on total 2): stored
+  r2: final: store total 3 [b27ab4,1cba72,cda449], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r3: A stopped in-remove: after the second held() re-check, before journal.remove (state T); B reconcile: stored
+  r3: SIGCONT -> A answered in 2 ms: stored/removed — landed in block 51702; saved
+  r3: after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [c259e7,b8e12a] -> total 2 [c259e7,b8e12a]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r3: B's third call (built on total 2): stored
+  r3: final: store total 3 [c259e7,b8e12a,b4745a], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r4: A stopped in-remove: after the second held() re-check, before journal.remove (state T); B reconcile: stored
+  r4: SIGCONT -> A answered in 2 ms: stored/removed — landed in block 52964; saved
+  r4: after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [c43057,fda76a] -> total 2 [c43057,fda76a]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r4: B's third call (built on total 2): stored
+  r4: final: store total 3 [c43057,fda76a,31203e], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r5: A stopped in-remove: after the second held() re-check, before journal.remove (state T); B reconcile: stored
+  r5: SIGCONT -> A answered in 2 ms: stored/removed — landed in block 54226; saved
+  r5: after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [c71b1e,abd641] -> total 2 [c71b1e,abd641]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r5: B's third call (built on total 2): stored
+  r5: final: store total 3 [c71b1e,abd641,4bd9c4], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+
+## MEASURE: 200/200 plain callTx stored in A (no stop), 200 timed
+held() before ps.set -> store set entered (guard side):        p50 0.011 / p99 0.063 / max 0.211 ms
+store set entered -> returned (file store):                 p50 0.328 / p99 3.935 / max 5.383 ms
+held() before ps.set -> store set returned (whole set window):  p50 0.341 / p99 3.956 / max 5.408 ms
+held() before remove -> journal.remove returned (remove window): p50 1.092 / p99 12.284 / max 14.578 ms
+documented (README 한계 16, INVARIANTS I34 지원 범위): "그 확인과 쓰기 사이의 밀리초 창" — a stop longer than holdStaleMs (default 30 min) that starts inside this window is outside the supported range
+
+## summary (store file, holdStaleMs 600)
+reconcile-before-held: 5/5 rounds PASS
+calltx-before-held: 5/5 rounds PASS
+leftover-before-held: 5/5 rounds PASS
+resolve-before-held: 5/5 rounds PASS
+reconcile-in-set: not counted (outside the supported range); after A resumed: A store writes 1 (total 1), A journal ops 0, A submits 0; store total 2 [16de14,6be671] -> total 1 [16de14]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+reconcile-in-remove: not counted (outside the supported range); after A resumed: A store writes 0, A journal ops 1 (remove), A submits 0; store total 2 [480f74,b95145] -> total 2 [480f74,b95145]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+measured: set window p50 0.341 / p99 3.956 / max 5.408 ms; remove window p50 1.092 / p99 12.284 / max 14.578 ms
+RESULT: PASS (supported variants: after SIGCONT A wrote 0, removed 0, submitted 0; B's value, entry and .hold unchanged)

@@ -1,0 +1,64 @@
+# A15 repro-resume  2026-12-21T09:29:18.061Z
+# commit dfe54ef; src/ working tree: clean
+# node v22.23.5, linux; store official Level store (@midnightntwrk/midnight-js-level-private-state-provider, classic-level on disk); journal FileJournalStore
+# holdStaleMs 600 (both processes; refresh every 200 ms), waitMs 150, rounds 1, variants reconcile-before-held,calltx-before-held,leftover-before-held,resolve-before-held; dir /tmp/resume-XIbZr1
+# SABOTAGE=held: A's held() always says "still mine"; the supported variants are expected to FAIL
+# A pid 3628, B pid 3648 (separate OS processes)
+
+## reconcile-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 13 ms: stored/removed — landed in block 60707; saved
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 1 (remove), A submits 0; store total 2 [8b53ed,929546] -> total 1 [8b53ed]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [8b53ed,929546,eaf890], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A's operation should end as I34 says, got {"kind":"results","results":[{"key":"055b05fbc8a76b6b33c7f45f429ecb76d433b58fcb242b57f6c59b28793dc060","outcome":"stored","journal":"removed","detail":"landed in block 60707; saved","id":"737c3fc6-2e8
+    A wrote the store 1 time(s) after SIGCONT
+    A changed the journal after SIGCONT: remove
+    stored value changed: total 2 [8b53ed,929546] -> total 1 [8b53ed]
+
+## calltx-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 16 ms: stored
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 1 (remove), A submits 0; store total 2 [81217b,07fe35] -> total 1 [81217b]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [81217b,07fe35,ac540e], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A's operation should end as I34 says, got {"kind":"stored","txId":"81217b6bd7ccaed0e8a072381c6c02a3f026e10f3bee7485af2997cce5aa2c3c","journal":"removed"}
+    A wrote the store 1 time(s) after SIGCONT
+    A changed the journal after SIGCONT: remove
+    stored value changed: total 2 [81217b,07fe35] -> total 1 [81217b]
+
+## leftover-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: stored
+  r1: SIGCONT -> A answered in 14 ms: PendingCallError — call-guard: another call on this private state is in progress (other tab, process or a concurrent call) ("inc"
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 2 (remove,create), A submits 0; store total 2 [f1e348,66790d] -> total 1 [f1e348]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 2): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 3 [f1e348,66790d,03e301], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A wrote the store 1 time(s) after SIGCONT
+    A changed the journal after SIGCONT: remove,create
+    stored value changed: total 2 [f1e348,66790d] -> total 1 [f1e348]
+
+## resolve-before-held (supported: counted)
+  r1: A stopped before-held: after the decision, before the held() re-check (state T); B reconcile: conflict
+  r1: SIGCONT -> A answered in 15 ms: resolved
+  r1: after A resumed: A store writes 1 (total 1), A journal ops 1 (remove), A submits 0; store total 51 [ext,fafbab] -> total 1 [f4acf1]; entry file unchanged (reserved, B's e3); .hold seen as B (1 distinct content, bytes identical)
+  r1: B's third call (built on total 51): CallNotStoredError conflict
+  r1:   -> the overwrite surfaced as B's conflict (I2), B resolve('store'): resolved
+  r1: final: store total 52 [ext,fafbab,11da6c], journal entries left 0, landed A 1 B 2; B's landed txs are the stored tail, in order
+  r1: FAIL
+    A's operation should end as I34 says, got {"kind":"resolved","rec":{"key":"697a655a8af72536179ed5ff7e3b44059701c1d38eef4a3edfdedf3ebe60ee51","action":"store","entry":{"key":"697a655a8af72536179ed5ff7e3b44059701c1d38eef4a3edfdedf3ebe60ee51","i
+    A wrote the store 1 time(s) after SIGCONT
+    A changed the journal after SIGCONT: remove
+    stored value changed: total 51 [ext,fafbab] -> total 1 [f4acf1]
+
+## summary (store level, holdStaleMs 600)
+reconcile-before-held: 0/1 rounds PASS
+calltx-before-held: 0/1 rounds PASS
+leftover-before-held: 0/1 rounds PASS
+resolve-before-held: 0/1 rounds PASS
+RESULT: FAIL
