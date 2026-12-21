@@ -9,7 +9,14 @@ import { buildBundle, vaultSection, type VaultProbe } from './schema.ts';
 
 export interface BundleOptions { journalDir: string; password: string; indexer?: string; vault?: VaultProbe; now?: Date; networkId?: string }
 
-const pkgVersion = () => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string; } catch { return 'unknown'; } };
+// From the source tree support/ -> ../package.json; from the built dist/support/ -> ../../package.json. The first file
+// whose name is (@scope/)call-guard wins (a stray package.json in dist/ must not answer).
+const pkgVersion = () => {
+  for (const rel of ['../package.json', '../../package.json']) {
+    try { const j = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')); if (/(^|\/)call-guard$/.test(String(j?.name)) && typeof j.version === 'string') return j.version as string; } catch { /* next */ }
+  }
+  return 'unknown';
+};
 
 export async function collectBundle(o: BundleOptions) {
   const checks: { name: string; status: 'ok' | 'warn' | 'fail' | 'unknown'; detail: string }[] = [];
