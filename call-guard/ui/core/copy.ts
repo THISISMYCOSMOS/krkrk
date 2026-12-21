@@ -45,6 +45,7 @@ export const COPY: Readonly<Record<Lang, Readonly<Record<string, string>>>> = {
     'operator.locked': '기록을 지우면 이 요청이 반영됐는지 더는 확인할 수 없어요. 되돌릴 수 없어요.',
     'operator.foreign': '다른 계정이나 네트워크의 기록이에요. 지우면 되돌릴 수 없어요.',
     'operator.confirm': '정말 할까요? 되돌릴 수 없어요.',
+    'operator.confirm.drop-landed': '이 요청은 이미 반영됐어요. 지금 값을 그대로 두면 이 요청이 만든 새 값을 잃을 수 있어요. 되돌릴 수 없어요. 보통은 \'새 값으로 저장\'을 권해요. 그래도 지금 값을 남길까요?',
     // action labels
     'action.call': '보내기',
     'action.retry': '다시 하기',
@@ -144,6 +145,7 @@ export const COPY: Readonly<Record<Lang, Readonly<Record<string, string>>>> = {
     'operator.locked': 'Removing the record means we can no longer check whether this request went through. This cannot be undone.',
     'operator.foreign': 'This record belongs to another account or network. Removing it cannot be undone.',
     'operator.confirm': 'Are you sure? This cannot be undone.',
+    'operator.confirm.drop-landed': 'This request already went through. If you keep the current value, you may lose the new value it made. This cannot be undone. We usually recommend \'Save the new value\'. Keep the current value anyway?',
     'action.call': 'Send',
     'action.retry': 'Do it again',
     'action.confirm': 'OK',

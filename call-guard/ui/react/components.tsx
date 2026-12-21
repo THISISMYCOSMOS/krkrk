@@ -54,6 +54,7 @@ export function DecisionDialog(p: { model: CallModel; lang?: Lang; act: (id: Cal
       {view.confirming && confirm ? (
         <div className="cg-decision-confirm">
           <p>{view.confirming.message}</p>
+          {view.confirming.landed ? <button type="button" data-action="resolve-store-instead" onClick={() => send('resolve', 'store', false)}>{view.confirming.recommendLabel}</button> : null}
           <p data-part="confirm-what">{confirm.action === 'resolve' ? t(lang, `action.resolve.${typeof confirm.choice === 'object' ? 'set' : confirm.choice}`) : t(lang, 'action.discard')}</p>
           <button type="button" data-action={`confirm-${confirm.action}`} onClick={() => send(confirm.action, confirm.choice, true)}>{t(lang, 'action.confirm')}</button>
           <button type="button" data-action="cancel" onClick={() => p.act('cancel', { key: m.key, role: 'operator' })}>{view.confirming.cancelLabel}</button>

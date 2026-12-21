@@ -58,7 +58,7 @@ export interface CallModel {
   /** Device ms when the time fields arrived (display only, 0.8): the countdown subtracts time since then. */
   at?: number;
   /** First step of a two-step operator action (5.2.2). The second step must repeat it with the same seen. */
-  confirm?: { action: 'resolve' | 'discard'; choice?: ResolveChoice; seen: SeenView };
+  confirm?: { action: 'resolve' | 'discard'; choice?: ResolveChoice; seen: SeenView; /** I32 (다): 'drop' over a landed call (conflict): the confirmation says so and the effect carries allowLanded. */ landed?: true };
   /** 5.2: import-applying blocks the call button. */
   importBlocking: boolean;
   /** 5.5: an official TxFailedError (FailEntirely) sent us to reconcile; if no entry turns up it was a call outside the guard. */
@@ -85,7 +85,7 @@ export type CallInput =
 export type CallEffect =
   | { kind: 'callTx'; key: string }
   | { kind: 'reconcile'; key: string }
-  | { kind: 'resolve'; key: string; action: ResolveChoice; seen: { id: string; storedHash: string } }
+  | { kind: 'resolve'; key: string; action: ResolveChoice; seen: { id: string; storedHash: string }; /** I32 (다): only 'drop' on a conflict, after the landed confirmation. */ allowLanded?: true }
   | { kind: 'discard'; key: string; opts: { id?: string; reason?: string } }
   | { kind: 'askPassword'; key: string }
   | { kind: 'switchAccount'; key: string }

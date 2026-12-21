@@ -36,7 +36,7 @@ const arbInput: fc.Arbitrary<CallInput> = fc.oneof(
 const arbDecide = fc.record({ action: fc.constantFrom('resolve', 'discard'), choice: arbChoice }).map((u) => ({ type: 'DECIDE', ...u } as unknown as CallInput));
 const arbStep = fc.oneof({ arbitrary: arbInput, weight: 8 }, { arbitrary: arbDecide, weight: 2 });
 
-let decisions = 0; let retries = 0; let steps = 0;
+let decisions = 0; let retries = 0; let steps = 0; let landedDrops = 0;
 const claims = (l: Lang, key: string) => RETRY_CLAIMS[l].some((re) => re.test(COPY[l][key] ?? COPY[l][key.split('.')[0]] ?? ''));
 
 await fc.assert(fc.property(fc.array(arbStep, { minLength: 5, maxLength: 40, size: 'medium' }), (inputs) => {
@@ -65,6 +65,10 @@ await fc.assert(fc.property(fc.array(arbStep, { minLength: 5, maxLength: 40, siz
       if (e.kind === 'resolve') {
         assert.ok(seenMatches(before.seen, e.seen, 'resolve') && seenMatches(before.seen, input.type === 'user' ? input.seen : undefined, 'resolve'), 'resolve seen = held seen = shown seen');
         assert.equal(before.state, 'needs-decision');
+        // I32 (다): allowLanded exactly on 'drop' over a conflict (landed), only after the step that said so; never otherwise
+        const landedDrop = e.action === 'drop' && before.reason === 'conflict';
+        assert.equal(e.allowLanded === true, landedDrop, 'allowLanded only for drop over a conflict');
+        if (landedDrop) { assert.equal(before.confirm?.landed, true); landedDrops++; }
       } else {
         assert.equal(e.opts.id, before.seen?.id); assert.ok(seenMatches(before.seen, input.type === 'user' ? input.seen : undefined, 'discard'));
         assert.ok(before.state === 'locked' || before.state === 'foreign');
@@ -82,6 +86,7 @@ await fc.assert(fc.property(fc.array(arbStep, { minLength: 5, maxLength: 40, siz
   }
 }), { numRuns: RUNS });
 
+assert.ok(landedDrops > 0, 'some runs dropped over a conflict');
 assert.ok(decisions > 0, 'some runs reached a decision (the property is not vacuous)');
 assert.ok(retries > 0, 'some runs retried');
-console.log(`ok ${RUNS} random sequences (${steps} steps): retry only in not-sent/dropped (${retries} retries sent), ${decisions} decisions all with the held seen after 2 steps, close warning only submitting/waiting, unmarked errors never not-sent`);
+console.log(`ok ${RUNS} random sequences (${steps} steps): retry only in not-sent/dropped (${retries} retries sent), ${decisions} decisions all with the held seen after 2 steps (${landedDrops} drops over a landed call, allowLanded only there), close warning only submitting/waiting, unmarked errors never not-sent`);

@@ -115,12 +115,14 @@ function onUser(m: CallModel, u: CallInput & { type: 'user' }): Step<CallModel, 
       const need = u.action;
       if (need === 'resolve' && u.choice === undefined) return same(m);
       if (!seenMatches(m.seen, u.seen, need)) return stale(m);
-      if (!u.confirm) return same({ ...m, confirm: { action: need, choice: u.choice, seen: { ...u.seen! } } }); // step 1 of 2
+      // I32 (다): a conflict means the call landed; 'drop' keeps the stored state without it, so step 1 says so (landed) and step 2 allows it.
+      const landed = need === 'resolve' && u.choice === 'drop' && m.state === 'needs-decision' && m.reason === 'conflict';
+      if (!u.confirm) return same({ ...m, confirm: { action: need, choice: u.choice, seen: { ...u.seen! }, ...(landed ? { landed: true as const } : {}) } }); // step 1 of 2
       const c = m.confirm;
-      if (!c || c.action !== need || !choiceEq(c.choice, u.choice) || !seenMatches(c.seen, u.seen, need)) return same(m); // no step 1: nothing
+      if (!c || c.action !== need || !choiceEq(c.choice, u.choice) || !seenMatches(c.seen, u.seen, need) || (c.landed === true) !== landed) return same(m); // no step 1: nothing
       const seen = m.seen!;
       const effect: CallEffect = need === 'resolve'
-        ? { kind: 'resolve', key: m.key, action: u.choice!, seen: { id: seen.id!, storedHash: seen.storedHash! } }
+        ? { kind: 'resolve', key: m.key, action: u.choice!, seen: { id: seen.id!, storedHash: seen.storedHash! }, ...(landed ? { allowLanded: true as const } : {}) }
         : { kind: 'discard', key: m.key, opts: { ...(seen.id !== undefined ? { id: seen.id } : {}), ...(u.reason ? { reason: u.reason } : {}) } };
       return { model: go(m, { state: 'checking', reason: 'deciding' }, 0), effects: [effect] };
     }
