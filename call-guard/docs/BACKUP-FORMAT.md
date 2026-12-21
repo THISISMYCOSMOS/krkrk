@@ -58,11 +58,11 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 | 시험 | 결과 | 로그 |
 |---|---|---|
-| P1 판정표 | 20/20 | `test/logs/portable-P1-verdicts.txt` |
+| P1 판정표 | 21/21 | `test/logs/portable-P1-verdicts.txt` |
 | P3 오래된 백업 덮기 | 20/20 거부, 상태 해시 그대로 | `test/logs/portable-P3-stale.txt` |
 | P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
-| P6 변이 | 이름 붙은 5/5, 덤 31/31을 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
+| P6 변이 | 이름 붙은 5/5, 덤 32/32를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
 ## 8. 이 문서가 주장하지 않는 것
 

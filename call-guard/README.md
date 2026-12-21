@@ -216,6 +216,7 @@ async function connect(account) {
     scope: providers.walletProvider.getCoinPublicKey(), // 계정마다 일지를 나눔 (I27)
     // scopeNow: () => currentCoinPublicKey(),         // 저장소나 제출자가 지갑의 지금 계정을 따라갈 때만 (I28)
   });
+  // 앱에 열린 flow 의도가 있으면, 아래 reconcile()·watch()보다 먼저 await flow.resume(key) (flow/README.md)
   await guard.reconcile(); // 이 계정의 끊긴 호출 정리
   return { providers, guard };
 }
