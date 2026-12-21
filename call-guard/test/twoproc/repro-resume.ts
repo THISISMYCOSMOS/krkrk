@@ -94,11 +94,14 @@ async function child() {
     process.kill(process.pid, 'SIGSTOP');
     event('events.jsonl', { ev: 'resumed', where });
   }
-  const store0 = await openStore(dir, () => { if (ctl.lockedOpenArmed) { ctl.lockedOpenArmed = false; stopHere('in-set-locked: inside ps.set, Level database open (LOCK held)'); } });
+  // the Level database was opened (LOCK taken): the first open inside a timed set is when another process can no longer
+  // write the store until this write is done (the residual window of the Level store ends there)
+  let openAt = 0; let inSet = false;
+  const store0 = await openStore(dir, () => { if (inSet && !openAt) openAt = performance.now(); if (ctl.lockedOpenArmed) { ctl.lockedOpenArmed = false; stopHere('in-set-locked: inside ps.set, Level database open (LOCK held)'); } });
   // timing for MEASURE (performance.now, ms)
   let lastLost = { tb: 0, ta: 0 };
-  const samples: { set?: [number, number, number]; rm?: [number, number, number] }[] = [];
-  let measuring = false; let cur: { set?: [number, number, number]; rm?: [number, number, number] } = {};
+  const samples: { set?: [number, number, number]; rm?: [number, number, number]; lock?: number }[] = [];
+  let measuring = false; let cur: { set?: [number, number, number]; rm?: [number, number, number]; lock?: number } = {};
   const store = {
     get: async (id: string) => {
       if (ctl.armOnGet) { ctl.armOnGet = false; ctl.stopNextLost = true; } // the settle's read of the stored state; held() is next
@@ -112,10 +115,11 @@ async function child() {
       if (ctl.stopInLockedOpen) { ctl.stopInLockedOpen = false; ctl.lockedOpenArmed = true; }
       const tEnter = performance.now();
       event('writes.jsonl', { id, total: v.total, last: v.txs.at(-1) ?? null, step: 'enter' });
-      await store0.set(id, v);
+      inSet = true; openAt = 0;
+      try { await store0.set(id, v); } finally { inSet = false; }
       const tDone = performance.now();
       event('writes.jsonl', { id, total: v.total, last: v.txs.at(-1) ?? null, step: 'done' });
-      if (measuring) cur.set = [lastLost.tb, tEnter, tDone];
+      if (measuring) { cur.set = [lastLost.tb, tEnter, tDone]; if (openAt) cur.lock = openAt; }
     },
   };
   const real = new FileJournalStore(path.join(dir, 'journal'), PASSWORD, { holdStaleMs: HOLD_STALE_MS });
@@ -224,7 +228,7 @@ async function parent() {
   const rounds = Number(process.env.ROUNDS ?? 3);
   const measureN = Number(process.env.MEASURE ?? 200);
   const all = [...SUPPORTED, ...OUTSIDE].filter((v) => STORE === 'level' || v !== 'reconcile-in-set-locked');
-  const variants = (process.env.VARIANTS ? process.env.VARIANTS.split(',') : all) as Variant[];
+  const variants = (process.env.VARIANTS === 'none' ? [] : process.env.VARIANTS ? process.env.VARIANTS.split(',') : all) as Variant[];
   const dir = mkdtempSync(path.join(tmpdir(), 'resume-'));
   for (const d of ['journal', 'chain']) mkdirSync(path.join(dir, d), { recursive: true });
   const logFile = process.env.LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'resume-log-')), 'repro-resume.txt');
@@ -268,7 +272,11 @@ async function parent() {
     resetting = false;
     log(`  (children restarted after a round error: A pid ${me.A.pid}, B pid ${me.B.pid})`);
   };
-  const procState = (pid: number) => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.[0] ?? '?'; } catch { return '?'; } };
+  // T = stopped. /proc on Linux; ps elsewhere (macOS). Windows has no SIGSTOP: this test does not run there.
+  const procState = (pid: number) => {
+    try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.[0] ?? '?'; }
+    catch { try { return execSync(`ps -o stat= -p ${pid}`, { encoding: 'utf8' }).trim()[0] ?? '?'; } catch { return '?'; } }
+  };
   const parentStore = await openStore(dir);
   const readStore = async (psId: string): Promise<{ v: PState | null; hash: string; raw?: string | null } | { locked: string }> => {
     try { const v = await parentStore.get(psId); return { v, hash: v ? stateHash(v) : 'none', ...(STORE === 'file' ? { raw: readRaw(path.join(dir, 'ps', psId)) } : {}) }; }
@@ -424,7 +432,9 @@ async function parent() {
     log(`store set entered -> returned (${STORE} store):                 ${stat(s.map((x) => x.set[2] - x.set[1]))}`);
     log(`held() before ps.set -> store set returned (whole set window):  ${stat(s.map((x) => x.set[2] - x.set[0]))}`);
     log(`held() before remove -> journal.remove returned (remove window): ${stat(s.map((x) => x.rm[2] - x.rm[0]))}`);
-    meas = `set window ${stat(s.map((x) => x.set[2] - x.set[0]))}; remove window ${stat(s.map((x) => x.rm[2] - x.rm[0]))}`;
+    const locked = s.filter((x) => x.lock);
+    if (locked.length) log(`held() before ps.set -> Level database open, LOCK held:          ${stat(locked.map((x) => x.lock - x.set[0]))}  (from here to the end of the write another process cannot open the store: see reconcile-in-set-locked)`);
+    meas = `set window ${stat(s.map((x) => x.set[2] - x.set[0]))}${locked.length ? `, of it before the Level LOCK ${stat(locked.map((x) => x.lock - x.set[0]))}` : ''}; remove window ${stat(s.map((x) => x.rm[2] - x.rm[0]))}`;
     log('documented (README 한계 16, INVARIANTS I34 지원 범위): "그 확인과 쓰기 사이의 밀리초 창" — a stop longer than holdStaleMs (default 30 min) that starts inside this window is outside the supported range');
   }
 
