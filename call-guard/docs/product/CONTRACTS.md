@@ -152,7 +152,7 @@ interface BackupPayload {
 
 ## 3. 가져오기 판정표
 
-3.1 `inspectBackup(file, ctx)` 판정만, `importBackup(file, ctx, choices?)` 쓰기까지. `ctx = { password, vault, guard, indexerUri | chain, networkId, verify? }`. 키마다 `{ key, verdict, base?, device?, backup, changed, outcome?, detail }`(`device`·`backup` = `Point & { stateHash }`). 파일 전체 판정(`unreadable`·`foreign`)은 `key` 없는 한 줄.
+3.1 `inspectBackup(file, ctx)` 판정만, `importBackup(file, ctx, choices?)` 쓰기까지. `ctx = { password, vault, guard, indexerUri | chain, networkId, contracts?, verify? }`. `contracts`는 앱이 가져올 계약 주소 목록(대상 칸, 3.3 2줄·3.3.5). 주소 꼴이 아니면 판정 전에 던져요. 키마다 `{ key, verdict, base?, device?, backup, changed, outcome?, detail }`(`device`·`backup` = `Point & { stateHash }`). 파일 전체 판정(`unreadable`·`foreign`)은 `key` 없는 한 줄.
 3.1.1 상태는 계약마다 새 임시 저장소에 공식 `importPrivateStates`로 푼 뒤 키마다 읽어 판정·`importRecord`(공식 전략은 계약에 하나라 키별 판정을 못 담음).
 3.2.1 지금 망을 새로 읽어요. 못 읽으면 `ImportOfflineError`, 바뀐 것 0.
 3.2.2 판정 전에 키마다 `vault.meta()`(키 잠금 안 1.2.2·1.2.5 전체)로 D를 확정해요(V-I11). 판정은 잠금 밖, `importRecord(…, expect)`가 잠금 안에서 비교. guard 키 잠금은 공개 면에 없어 끼어든 `callTx`는 `conflict`(I2)(남는 틈, ui가 `import-applying` 동안 호출을 막음).
@@ -164,7 +164,7 @@ interface BackupPayload {
 | # | 판정 | 조건 | 하는 일 |
 |---|---|---|---|
 | 1 | `unreadable` | 2.1.2·2.2.2 위반(파일 전체) | 아무것도 안 바꿈 |
-| 2 | `foreign` | genesis 다름, `networkId ≠ ctx.networkId`, 또는 `source.scope ≠ vault.scope`(파일 전체) | 거부, 바뀐 것 0. 망 차이면 "다른(재시작 전) 망의 백업" |
+| 2 | `foreign` | genesis 다름, `networkId ≠ ctx.networkId`, 또는 `source.scope ≠ vault.scope`(파일 전체). **그 키만:** 줄의 계약이 `ctx.contracts`에 없음, 또는 vault가 읽어 준 메타의 `key`가 `keyOf(백업 주소, id, scope)`와 다름(3.3.5) | 거부, 바뀐 것 0. 망 차이면 "다른(재시작 전) 망의 백업" |
 | 3 | `busy` | 기기 일지에 그 키의 항목(읽을 수 없는 것 포함, 단 같은 id이고 같은 호출이면 아님(I42 ①): 3.7), vault `foreign-network`, 실린 항목의 `eraOf` ≠ guard 시대(I37), 또는 `points`에 없는 키의 실린 항목 | 거부. 먼저 `reconcile()`(또는 `archive()`) |
 | 4 | `same` | R = same | 상태는 안 씀 |
 | 5 | `fresh` | R = fresh | `importRecord(…, null, 'copy')` |
@@ -179,6 +179,8 @@ interface BackupPayload {
 3.3.2 일지가 실렸는데 R이 older·diverged·unknown이면 그 판정이 남고 일지는 안 써요(`carriedEntry: 'not-written'`). `take: 'backup'`이면 그때 3.7로.
 3.3.3 서명 키는 같은 표에서 3의 일지·시대 조건과 10이 없어요.
 3.3.4 `changed`는 "정확히 이 키만" 또는 "없음"(P1이 키마다 확인, V-I12). 판정마다 `onImport({ backupId, key, verdict, changed, detail })` 사건(평문·해시 없음).
+3.3.5 **대상 칸(N3, FINDINGS H8).** 공식 `PrivateStateExport`에는 계약 주소가 없어요(상태 id만). 그래서 공식 예제처럼 "지금 칸"에 풀면 다른 계약의 백업이 조용히 들어가요. 여기서는 봉인 안의 `contracts[].contractAddress`가 그 상태의 칸을 정하고, 쓰기 전에 두 가지를 봐요. ① `ctx.contracts`가 있으면 그 밖의 계약 줄(상태·서명 키)은 그 키만 `foreign`이에요. ② 상태 줄에서 vault가 준 메타에 `key`가 있는데 `keyOf(백업 주소, id, scope)`와 다르면(한 계약에 묶인 port가 다른 칸을 읽음) 그 키만 `foreign`이고 `seen`은 없어요. 그 칸이 비어 있으면(메타 `null`) ②는 볼 것이 없어요(한계). `fromVault`는 상태 메타의 `key`를 넘기고, 서명 키 칸은 vault 고유 키라 비교하지 않아요.
+3.3.6 **전부 아니면 전무(N3).** `importBackup`이 쓰기로 정한 키(5·6·10, 선택이 있는 7·8·9)는 다 쓰거나 하나도 안 남겨요. 거부된 판정(1–3, 선택 없는 6–9)은 다른 키를 막지 않아요. ① 첫 쓰기 전에 그 키들의 `vault.meta()`(계보·세대·해시)와 상태를 다시 읽어요. 판정 때와 다르면 그 키 `race`, 나머지 `not-written`, 쓴 것 0. ② 쓰는 순서는 기기에 있는 키 → 새 키 → 실린 호출이에요. ③ 첫 실패(`race`·`error`·`guard.open` 실패)에서 멈춰요. 나머지는 `not-written`이고, 이미 쓴 키는 거꾸로 되돌려요(`'copy'`로 기기 점·상태 그대로, 그 키가 아직 백업 값일 때만). 기기에 있던 키는 `outcome: 'undone'`, `changed: false`예요. 새 키는 상태 없음으로 돌아가고 이 vault 계보의 지움 표시 점(`generation = B.gen + 1`, `ancestry` 맨 앞 = B)이 남아 `changed: true`예요. 그래서 다음 판정은 `older`예요. 되돌리기가 실패하면 `undo-failed`예요. ④ 보고서 `applied`: `'all'`(정한 키 다 씀, 0개 포함), `'none'`(파일 전체 판정, 또는 실패하고 다 되돌림), `'partial'`(되돌리기 실패, 또는 실패 전에 실린 호출이 일지에 들어감. 실린 호출은 guard 공개 면으로 못 지워서 3.7대로 체인에서 정해요). 프로세스가 죽으면 되돌리기도 못 해요(P4 그대로: 잃는 상태 0, 다시 가져오면 끝남).
 
 ### 3.5 상태 관계 R (기기 메타 D, 백업 점 B, 비교는 `H`)
 

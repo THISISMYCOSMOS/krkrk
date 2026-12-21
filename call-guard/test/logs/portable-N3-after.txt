@@ -1,0 +1,9 @@
+# node test/portable.verdicts.ts (ONLY=N3) — 2026-12-21T22:16:07Z, commit ea689ce (the fix): the same 5 tests as portable-N3-before.txt
+ok   N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports (2339 ms)
+ok   N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten (1671 ms)
+ok   N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all (2450 ms)
+ok   N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back (3061 ms)
+ok   N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind (2172 ms)
+
+portable P1 verdicts: 5/5 passed
+# exit 0

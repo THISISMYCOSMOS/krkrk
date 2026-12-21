@@ -1,11 +1,24 @@
 # CONTRACTS 바뀐 것
 
-- **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 바로 아래 절.
+- **3.2.1 → 3.2.2 메모**(N3, FINDINGS H8): 바로 아래 절.
+- **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 아래 절.
 - **3판 → 3.1 메모**(다섯째 물결 구현 뒤, D6): 바로 아래 절.
 - **2판 → 3판**(P1c, FABLE-REVIEW-CONTRACTS 필수 8·권고 14·열린 질문 7·암묵 불변 18 반영): 아래 첫 절.
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3.2.1 → 3.2.2 메모 (N3, FINDINGS H8)
+
+출처: `call-guard-hidden-errors-2026-12-22/FINDINGS.md` H8(example-bboard 가져오기가 백업의 계약 주소를 무시하고 지금 칸에 쓰고, 충돌하면 중간에 멈춰 일부만 씀) → N3(고쳐서 채택). 남의 백업 형식(`Uint8Array`가 객체로 바뀐 것)을 고쳐 들이는 일은 범위 밖이에요.
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 3.1 `ctx` | `contracts?`(앱이 가져올 계약 주소, 대상 칸) 더함. 주소 꼴이 아니면 판정 전에 던짐 | `portable/import.ts` `judge` |
+| 3.3 2줄 | `foreign`에 "그 키만" 조건 둘: `ctx.contracts` 밖의 계약, vault 메타의 `key` ≠ `keyOf(백업 주소, id, scope)` | `judgeOne`, `portable/vault-port.ts` `pick`(상태 메타의 `key`를 넘김) |
+| 3.3.5 새 | 대상 칸 규칙과 한계(빈 칸은 port 검사가 볼 것이 없음) | `test/portable.verdicts.ts` N3 (가) 두 시험 |
+| 3.3.6 새 | 전부 아니면 전무: 쓰기 전 다시 읽기, 순서(기기 키 → 새 키 → 실린 호출), 첫 실패에서 멈추고 쓴 키 되돌리기, `outcome` 셋(`not-written`·`undone`·`undo-failed`), 보고서 `applied` | `importBackup`, `test/portable.verdicts.ts` N3 (나) 세 시험, `test/portable.realvault.ts` N3 |
+| 시험 3.7 두 개 | "`guard.open` 뒤에 끊김" 준비를 s1만 담은 백업으로 바꿈. 실린 호출이 이제 마지막이라, 모든 키를 막는 `importRecord`는 s2에서 먼저 멈춰 일지가 안 생겨요. 판정과 단정은 그대로예요 | `test/portable.verdicts.ts` 3 busy 두 시험 |
 
 ## 3.2 → 3.2.1 메모 (DOCFIX)
 
