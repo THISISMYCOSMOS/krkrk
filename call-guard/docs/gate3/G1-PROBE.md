@@ -160,3 +160,10 @@
 - `marketplace-1-*`, `marketplace-2-*`(`-uibuild`부터 `-e`까지 고친 순서대로), `marketplace-port.numstat`
 - `blindcartel-1-*`, `blindcartel-2-*`(`-webbuild`부터 `-d`까지), `blindcartel-port.numstat`
 - `seabattle-1-*`, `seabattle-2-*`, `seabattle-port-partial.numstat`
+
+## 덧붙인 메모 (2026-12-21, 탐침 뒤. 위 글과 표는 고치지 않았어요)
+
+- battleship, shielded-chips: **봄(audit 규칙, `0a81547`·`d92ba13`)**. 두 커밋(2026-12-20 20:52·20:55 UTC)은 G1 탐침 병합 `78180c8`보다 먼저이고, 이 프로젝트의 개발 갈래(같은 Claude 세션, audit 갈래 C32·C3b)가 썼어요. 두 앱의 파일과 줄을 규칙 예로 적고 있어요(`audit/RULES.md`).
+- capacity-exchange, sotto는 DAPP-SCAN에서 이미 본 앱이에요. 그래서 **G1 네 곳은 모두 본 앱**이에요.
+- G1의 이름은 "본 앱에서의 동작 확인"이고, 일반화 주장에 쓰지 않아요(`docs/COMPLETION-CRITERIA-V2.md` 5절 G1).
+- N1 행은 battleship·shielded-chips에서 본 행이에요. 가치 주장은 그 두 곳을 뺀 숫자로 해요.

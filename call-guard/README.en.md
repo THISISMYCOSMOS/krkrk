@@ -1,5 +1,7 @@
 # call-guard (0.1.1-rc1) — English summary
 
+**It stops the moments that pass without an error, at run time, and proves it with the same tester.**
+
 A wrapper for midnight-js 6 that makes one Midnight contract call finish the whole path **prove → submit → block → save private state**, even if the app is interrupted in the middle.
 In this document an **interruption** (a "cut" in log names and code comments) means the tab closes, the process crashes or the network drops before the call is finished.
 This is a short English summary. The full documentation, with every limit and every log reference, is the Korean [README.md](README.md).
