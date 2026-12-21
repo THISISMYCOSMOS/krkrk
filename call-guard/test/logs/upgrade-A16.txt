@@ -1,16 +1,16 @@
-# A16 upgrade table 2026-12-21T09:35:04.768Z
-# old code: 0.1.0 = 0ae85da (src tree 34598ecd1735), run as its own process and killed at the row's point; new code: 7fbb729 through src/index.ts, src/browser.ts; node v22.23.5
+# A16 upgrade table 2026-12-21T10:57:56.820Z
+# old code: 0.1.0 = 0ae85da (src tree 34598ecd1735), run as its own process and killed at the row's point; new code: b74c489 through src/index.ts, src/browser.ts; node v22.23.5
 
 | 줄 | 0.1.0이 남긴 항목 | 새 판(0.1.1-rc1) | 기대(근거) | 결과 | 근거 |
 |---|---|---|---|---|---|
 | A16-U1 | 미저장 (submitting) | 호환(형식 그대로) | stored, 추가 저장 1회, 후속 호출 성공 (MASTER-PLAN A16) | stored/removed, 저장 1회, 후속 호출 stored, 값 v1 5 | README 앱을 올릴 때 1-3 |
 | A16-U2 | 미저장 | 형식 바뀜 · 정리 먼저 | 추가 저장 1회 뒤 이전 1회, 후속 호출 성공, 값이 새 단위 (A16, I36 ②) | stored, 저장 1회+이전 1회, 후속 stored, 값 v2 5000 (옛 호출 포함) | I36 ②, README 1-4 |
 | A16-U3a | 미저장 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('store', seen) | conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('store') → 옛 v1 후보 저장 → 시작 함수가 다시 이전 → 값 v2 5000 | I36 ①, I2 |
-| A16-U3b | 미저장 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('drop', seen) | conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('drop') → 항목만 지움 → 값 v2 4000 — 착지한 옛 호출 1회분이 빠짐(체인에는 있음) | README "앱을 올릴 때"의 drop 안내: 미저장 항목에는 맞지 않음 |
+| A16-U3b | 미저장 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('drop', seen) | conflict, 쓰기·삭제·제출 0; drop은 allowLanded 없이 거부(착지한 호출을 잃지 않음) (I32 다, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('drop') 거부(allowLanded 없음, 쓰기·삭제 0) → resolve('store') → 옛 v1 후보 저장 → 시작 함수가 다시 이전 → 값 v2 5000 | I32 다, I36 ① (예전 drop 안내는 여기서 v2 4000) |
 | A16-S1 | 저장 후 미삭제 (submitted) | 호환(형식 그대로) | stored, 추가 저장 0회, 후속 호출 성공 (MASTER-PLAN A16) | stored/removed, 저장 0회, 후속 호출 stored, 값 v1 5 | README 앱을 올릴 때 1-3 |
 | A16-S2 | 저장 후 미삭제 | 형식 바뀜 · 정리 먼저 | 추가 저장 0회 뒤 이전 1회, 후속 호출 성공, 값이 새 단위 (A16, I36 ②) | stored, 저장 0회+이전 1회, 후속 stored, 값 v2 5000 (옛 호출 포함) | I36 ②, README 1-4 |
 | A16-S3a | 저장 후 미삭제 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('store', seen) | conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('store') → 옛 v1 후보 저장 → 시작 함수가 다시 이전 → 값 v2 5000 | I36 ①, I2 |
-| A16-S3b | 저장 후 미삭제 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('drop', seen) | conflict, 쓰기·삭제·제출 0, resolve(…, seen)로 풀림 (A16, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('drop') → 항목만 지움 → 값 v2 5000 | I36 ①, I2 |
+| A16-S3b | 저장 후 미삭제 | 형식 바뀜 · 이전 먼저(형식 번호 있음) → resolve('drop', seen) | conflict, 쓰기·삭제·제출 0; drop은 allowLanded 없이 거부(착지한 호출을 잃지 않음) (I32 다, I36 ①) | conflict, 저장 0·삭제 0·제출 0 (이전 1회만), 후속 호출 PendingCallError(보내지 않음); resolve('drop') 거부(allowLanded 없음, 쓰기·삭제 0) → resolve('drop', seen, { allowLanded: true }) → 항목만 지움(이전한 값에 옛 호출이 이미 있음) → 값 v2 5000 | I32 다, I36 ① |
 | A16-G1 | 미저장 (형식 번호 없음) | 형식 바뀜(바이트 같음) · 이전 먼저 | 옛 단위 후보가 저장됨 = 문서에 적은 틈 (I36 남은 틈, README 한계 18) | stored, 값 4 (no v): 옛 단위 +1이 새 단위 값에 그대로 들어감 (틈 재현) | I36 남은 틈 |
 | A16-G2 | 미저장 (형식 번호 없음) | 형식 바뀜(바이트 바뀜) · 이전 먼저 | conflict (I2: 저장값이 prev·next 둘 다 아님) | conflict, 저장 0·삭제 0 (형식 번호가 없어도 바이트가 바뀌면 잡힘) | I2, I36 |
 | A16-R1a | 미저장 | 일지 폴더 이름을 바꾼 판, 시작 함수가 옛 위치를 안 봄 | (③ 위반의 결과를 적음) | reconcile() [] → 이전 → 값 v2 3000: 착지한 옛 호출이 숨음(옛 일지에 1건 남음) | I36 ③ |
