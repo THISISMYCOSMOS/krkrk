@@ -26,6 +26,8 @@ console.log(`packed ${tgz}`);
 // 2) install into a fresh folder (npm installs the peer dependencies too)
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'smoke-app', private: true, type: 'module' }));
 execFileSync(npm, ['install', '--no-audit', '--no-fund', tgz], { cwd: app, stdio: 'inherit' });
+// ./vault and ./portable need the optional peer (the official Level store); an app that uses them installs it
+execFileSync(npm, ['install', '--no-audit', '--no-fund', '@midnightntwrk/midnight-js-level-private-state-provider@^6.0.0'], { cwd: app, stdio: 'inherit' });
 for (const p of ['@proof-kit/call-guard', '@midnightntwrk/midnight-js-contracts', '@midnightntwrk/ledger-v9']) {
   const f = join(app, 'node_modules', p, 'package.json');
   console.log(`installed ${p}@${existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).version : '(not installed)'}`);
@@ -61,7 +63,7 @@ console.log('ok pack smoke: tarball installs; README.en.md example gives cut -> 
 const pkgDir = join(app, 'node_modules', '@proof-kit', 'call-guard');
 const pkgJson = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
 const ENTRIES = Object.keys(pkgJson.exports).filter((k) => k !== './package.json');
-const WANT = { '.': 'createCallGuard', './seal': 'encode', './browser': 'createCallGuard', './flow': 'createFlow', './ui': 'stepCall', './support/schema': 'buildBundle' };
+const WANT = { '.': 'createCallGuard', './seal': 'encode', './browser': 'createCallGuard', './flow': 'createFlow', './ui': 'stepCall', './support/schema': 'buildBundle', './vault': 'createVault', './portable': 'exportBackup' };
 for (const k of Object.keys(WANT)) assert.ok(ENTRIES.includes(k), `package.json exports has no ${k}`);
 for (const k of ENTRIES) {
   const spec = k === '.' ? '@proof-kit/call-guard' : `@proof-kit/call-guard/${k.slice(2)}`;
