@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X69 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X80 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -114,7 +114,9 @@ const MUTATIONS: Mutation[] = [
     { file: 'src/chain/indexer.ts', from: 'if (hashOf(d.at, `block ${h1}`) !== hash1) throw', to: 'if (false) throw' }] },
   { id: 'X9', name: '시간을 R2(조회와 같은 요청) 뒤에 읽기', inv: 'I1', patches: [
     // re-read R1 after R2, so the time comes from a head at least as new as the lookups' (the old single-request bug)
-    { file: 'src/chain/indexer.ts', from: '      return { time, found, network };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network };" }] },
+    { file: 'src/chain/indexer.ts', from: '      return { time, found, network };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network };" }],
+    // S7 (2026-12-21): the answer carries block 1 (origin, I14 / B1)
+    alt: [[{ file: 'src/chain/indexer.ts', from: '      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}) };" }]] },
   // T10 round 2: the cross-process file journal (T3 bugs 1 and 2) and the guard's cross-process hold (I18).
   { id: 'X10', name: 'callTx가 빈 일지 파일을 id 없이 지움 (T3 버그 1의 guard 쪽)', inv: 'I6/I9', patches: [
     { file: G, from: 'if (!other) { if (attempt < 3) continue; throw', to: 'if (!other) { await journal.remove(key); continue; } if (!other) { throw' }] },
@@ -190,6 +192,15 @@ const MUTATIONS: Mutation[] = [
       { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
       { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
       { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n", to: '' },
+      { file: G, from: "    checkSeen(e, shownNow, seenNow, 'discard');\n    checkForce(", to: '    checkForce(' }],
+      // S7 (2026-12-21): discard() has a second foreign branch (another instance of the network, I14 / B1)
+      [
+      { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
+      { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
+      { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n      stillHeld();\n      await journal.remove(key, e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network", to: "      stillHeld();\n      await journal.remove(key, e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network" },
+      { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n      stillHeld();\n      await journal.remove(key, e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `${elsewhere", to: "      stillHeld();\n      await journal.remove(key, e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `${elsewhere" },
       { file: G, from: "    checkSeen(e, shownNow, seenNow, 'discard');\n    checkForce(", to: '    checkForce(' }]],
     note: 'resolve·discard 둘 다; runtime checkSeen 호출도 같이 뺌' },
   { id: 'X28', name: "사람의 결정에서 storedHash 확인 빼기 (확인창 뒤 바뀐 저장값을 'store'가 덮음)", inv: 'I32', patches: [
@@ -329,6 +340,34 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      if (err instanceof PendingCallError) poke(err.settled ? (err.settled.retryAfterMs ?? 0) : 'busy');", to: '      if (err instanceof PendingCallError && err.settled) poke(err.settled.retryAfterMs ?? 0);' }] },
   { id: 'X69', name: '앱이 직접 부른 reconcile()(portable importBackup)의 열린 결과가 쉬는 watch를 깨우지 않음', inv: 'B1/I41', patches: [
     { file: G, from: '      saw(out, from);\n', to: '' }] },
+  // S7 (adversarial E2E 2026-12-21): F1 a wallet refusal inside submitTx, F2 a false 'kept' after a failed journal write,
+  // B1 a re-created network with the same genesis (block 1 as the chain instance, I14).
+  { id: 'X70', name: "지갑이 submitTx 안에서 거절(Rejected)해도 '안 보냄'으로 읽지 않음 (TTL+여유 동안 막힘, F1)", inv: 'I35', patches: [
+    { file: G, from: '      if (submitErr && walletRefused(submitErr.err)) { if (held()) await journal.remove(key, entry.id).catch(() => {}); throw refusedBy(submitErr.err); }\n', to: '' }] },
+  { id: 'X71', name: "지갑 오류의 code가 무엇이든 거절로 읽음 (Disconnected: 넘겼을 수 있는데 '안 보냄', 항목 지움)", inv: 'I35/I1', patches: [
+    { file: G, from: '&& WALLET_REFUSED.has(e.code) &&', to: "&& typeof e.code === 'string' &&" }] },
+  { id: 'X72', name: "callTx가 일지 항목을 다시 읽지 않고 'kept'라고 말함 (폴더가 지워져 항목이 없는데, F2)", inv: 'I31', patches: [
+    { file: G, from: "    if (r.journal !== 'kept') return r;\n    let now: JournalEntry | null | undefined;", to: "    if (true) return r;\n    let now: JournalEntry | null | undefined;" }] },
+  { id: 'X73', name: '같은 제네시스의 다른 체인 인스턴스(block 1이 다름)를 같은 체인으로 판정 (B1: 옛 체인에 착지한 후보를 dropped로 지움)', inv: 'I14', patches: [
+    { file: D, from: "  if (elsewhere !== null) return { outcome: 'foreign', action: 'none', detail: elsewhere };", to: "  if (false) return { outcome: 'foreign', action: 'none', detail: elsewhere };" }] },
+  { id: 'X74', name: 'block 1을 주지 않은 답으로 block 1을 적은 항목을 판정 (체인 인스턴스를 확인 못 했는데 dropped)', inv: 'I14', patches: [
+    { file: D, from: "  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline'", to: "  if (false) return { outcome: 'offline'" }] },
+  { id: 'X75', name: 'callTx가 새 항목에 block 1(origin)을 적지 않음', inv: 'I14', patches: [
+    { file: G, from: "phase: 'reserved', network, ...originField(here),", to: "phase: 'reserved', network," }] },
+  { id: 'X76', name: 'origin 없는 옛 항목에 block 1 시각 규칙을 쓰지 않음 (TTL+여유 뒤에 생긴 체인에서 dropped)', inv: 'I14 올리는 길', patches: [
+    { file: D, from: '  if (Number.isFinite(t) && validTtl(e.ttl) && t > Date.parse(e.ttl) + marginMs) return', to: '  if (false) return' }] },
+  { id: 'X77', name: 'R2가 block 1을 묻지 않음 (답에 origin 없음: origin 있는 항목이 끝내 offline)', inv: 'I14/I24', patches: [
+    { file: 'src/chain/indexer.ts', from: ' g: block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } ${fields', to: ' g: block(offset: { height: 0 }) { hash } ${fields' }] },
+  { id: 'X78', name: 'discard()가 다른 체인 인스턴스의 항목을 지우지 못함 (나갈 길 없음)', inv: 'I14/I21', patches: [
+    { file: G, from: "    if (elsewhere !== null) {\n      checkSeen(e, shownNow, seenNow, 'discard');", to: "    if (false) {\n      checkSeen(e, shownNow, seenNow, 'discard');" }] },
+  { id: 'X80', name: 'block 1이 아직 없는 답(같은 체인의 인덱서가 0번부터 다시 맞추는 중)을 다른 체인 인스턴스로 봄 (foreign: discard·force가 이 체인에서 정할 수 있는 항목을 지움)', inv: 'I14/I21', patches: [
+    { file: D, from: "  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline'", to: "  if (e.origin && o.chain.answer.origin === undefined) return { outcome: 'offline'" },
+    { file: D, from: '  if (now === undefined || now === null) return null;', to: '  if (now === undefined) return null;' },
+    { file: D, from: '  if (e.origin) return now.hash === e.origin ? null', to: '  if (e.origin) return now?.hash === e.origin ? null' },
+    { file: D, from: 'now ${short(now.hash)}): ${again}`;', to: "now ${now ? short(now.hash) : 'none'}): ${again}`;" },
+    { file: D, from: '  const t = now.time instanceof Date', to: '  const t = now?.time instanceof Date' }] },
+  { id: 'X79', name: "보냈을 수 있는 submit 오류(Disconnected 등)가 CallNotStoredError의 cause에 없음 (F1: 앱이 이유를 못 보임)", inv: 'I35', patches: [
+    { file: G, from: '...times(entry, r), ...reasonOf(r), cause });', to: '...times(entry, r), ...reasonOf(r) });' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

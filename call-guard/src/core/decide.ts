@@ -25,15 +25,23 @@ export type Outcome =
   | 'conflict'     // landed, but the stored private state changed meanwhile: the developer decides with resolve()
   | 'busy'         // another live call owns this pre-submit entry
   | 'unreadable'   // entry cannot be decrypted: discard() or fix the password
-  | 'foreign';     // entry was written on another network (genesis differs; discard() to remove), for another account (scope differs, I27) or without a scope while the guard has one (I29): kept, shown
+  | 'foreign';     // entry was written on another network (genesis differs, or block 1 differs / came after its TTL: a re-created network, I14; discard() to remove), for another account (scope differs, I27) or without a scope while the guard has one (I29): kept, shown
 
 export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 
 /**
  * One answer from the chain for a set of tx ids. found === null means the indexer explicitly answered "none of these".
  * time: chain time read BEFORE the lookups (indexer.ts). network: genesis hash read in the same request as the lookups.
+ * origin (I14): block 1 of the chain, read in the same request: null when the chain has no block 1 yet, absent when the
+ * reader does not give it.
  */
-export interface ChainAnswer { time: Date; found: { txId: string; status: TxStatus; blockHeight?: number; segments?: Segment[]; calls?: ContractCallInfo[] } | null; network?: string }
+export interface ChainAnswer { time: Date; found: { txId: string; status: TxStatus; blockHeight?: number; segments?: Segment[]; calls?: ContractCallInfo[] } | null; network?: string; origin?: ChainOrigin | null }
+/**
+ * I14 (B1, devnet 2026-12-21): which chain INSTANCE this is. A re-created network can keep its genesis (a local devnet
+ * `down` + `up` with CFG_PRESET=dev gives block 0 9bfc84eb…cd9c every time; block 0's time is fixed too), but block 1 is
+ * made when the chain starts: it carries that time, so its hash differs per instance.
+ */
+export interface ChainOrigin { hash: string; time: Date }
 /**
  * Read-only per-call detail from the indexer (src/chain/indexer.ts), when it gives it: which segments of the tx
  * succeeded and which contract entry points it called. Shown in event/result detail only; decide() never reads it.
@@ -44,6 +52,7 @@ export interface ContractCallInfo { kind: string; address: string; entryPoint?: 
 export interface EntryFacts {
   phase: 'reserved' | 'built' | 'submitting' | 'submitted';
   prevHash?: string; nextHash?: string; txIds?: string[]; ttl?: string; network?: string;
+  origin?: string; // I14: hash of block 1 of the chain the call was made on (absent: not known when it was written)
   scope?: string; // I27: the account the entry was written for
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
 }
@@ -81,6 +90,23 @@ const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'f
   ? `written without a scope (this guard: ${short(o.scope)}), so its account is unknown: kept; ${UNSCOPED_WAY}`
   : `written for another account (scope ${short(e.scope)}, this guard: ${short(o.scope)}): kept; it is settled when the guard runs with that account's scope` });
 
+/**
+ * I14: why an entry is not from the chain instance `now` (block 1 of the chain, as the reader gave it), or null.
+ * - the entry carries block 1's hash: another hash is another instance;
+ * - the entry carries none (written by 0.1.1-rc1 or earlier): block 1 made after its TTL + margin means the chain began
+ *   after the call could last land, so it was made on an earlier instance (the upgrade path for old entries).
+ * now undefined (the reader gives no block 1) or null (the indexer has no block 1: a network re-created a moment ago, or
+ * an indexer re-syncing from block 0): not compared, nothing is known; decide() reads an entry WITH an origin as offline.
+ */
+export function otherOrigin(e: { origin?: string; ttl?: string }, now: ChainOrigin | null | undefined, marginMs: number): string | null {
+  if (now === undefined || now === null) return null;
+  const again = 'the network was re-created with the same genesis; kept; discard() it if that chain is gone';
+  if (e.origin) return now.hash === e.origin ? null : `written on another instance of this network (block 1 ${short(e.origin)}, now ${short(now.hash)}): ${again}`;
+  const t = now.time instanceof Date ? now.time.getTime() : NaN;
+  if (Number.isFinite(t) && validTtl(e.ttl) && t > Date.parse(e.ttl) + marginMs) return `written before this chain began (its block 1 is from ${now.time.toISOString()}, past the entry's TTL ${e.ttl} + ${marginMs / 1000} s): ${again}`;
+  return null;
+}
+
 /** reason: see SettleReason (core/types.ts); set exactly where the table gives one (the prop test checks the pairs). */
 export interface Decision { outcome: Outcome; action: 'none' | 'delete' | 'save'; detail: string; retryAfterMs?: number; reason?: SettleReason }
 
@@ -105,6 +131,12 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   if (e.network && o.chain.network && e.network !== o.chain.network) {
     return { outcome: 'foreign', action: 'none', detail: `written on another network (genesis ${e.network.slice(0, 12)}…, now ${o.chain.network.slice(0, 12)}…): kept; discard() it if that network is gone` };
   }
+  // I14 (B1): the same genesis is not the same chain. An entry that names its block 1 is settled only on an answer that
+  // gives block 1 (else no answer: the chain instance cannot be confirmed), and only on that instance. No block 1 is not
+  // another instance: an indexer re-syncing from block 0 gives none for the same chain (a re-created one has it in seconds).
+  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline', action: 'none', detail: `no answer from the chain: ${o.chain.answer.origin === null ? 'the indexer has no block 1 yet (a network re-created a moment ago, or an indexer still syncing)' : 'the chain reader gave no block 1 with its answer'}, and this entry names the chain instance it was made on (I14)` };
+  const elsewhere = otherOrigin(e, o.chain.answer.origin, marginMs);
+  if (elsewhere !== null) return { outcome: 'foreign', action: 'none', detail: elsewhere };
   const { time, found } = o.chain.answer;
   const deadline = new Date(e.ttl).getTime() + marginMs;
   const late = time.getTime() > deadline;

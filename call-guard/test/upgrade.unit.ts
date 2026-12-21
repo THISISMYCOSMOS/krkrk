@@ -414,6 +414,44 @@ async function main() {
     row('A16-E5', 'FailEntirely, TTL+여유 지남', 'v9 / v10 guard (같은 일지의 사본)', 'v9 dropped / v10 undecidable(cross-era) (I37)', `v9 dropped (${r9.reason}) / v10 undecidable (${r10.reason})`, 'I37');
   }
 
+  // ======================= I14 / B1 (devnet 2026-12-21): the network re-created with the SAME genesis =======================
+  // 0.1.0 entries carry no block 1 (origin). This checkout's reader gives it (identity() / observe().origin): an old entry is
+  // judged by block 1's time against its TTL (I14 upgrade path), never by a hash it does not have.
+  const withB1 = (app: ReturnType<typeof fresh>, b1: { hash: string; time: Date }, recreated: boolean) => {
+    const c: any = app.f.chain;
+    // a re-created chain does not have the old chain's txs: its lookups are empty
+    const observe = async (ids: string[]) => ({ ...(recreated ? { time: new Date(Math.max(Date.now(), b1.time.getTime() + 1000)), found: null, network: NETWORK } : await c.observe(ids)), origin: b1 });
+    const chain = { genesis: c.genesis, observe, identity: async () => ({ network: NETWORK, origin: b1 }) };
+    const g = createCallGuard(app.f.providers, { journal: app.real, sdk: app.f.sdk, chain, waitMs: 100, pollMs: 10, ttlMarginMs: MARGIN_MS });
+    return g;
+  };
+  {
+    const L = await leave('b1-same-chain', UNSAVED, seedV1);
+    const g = withB1(fresh(L.dir), { hash: 'b1-this-chain', time: new Date(Date.parse(L.entry.createdAt) - 3_600_000) }, false);
+    const r = sawStored(await g.reconcile(), L.key)!;
+    assert.equal(r.outcome, 'stored'); assert.equal(val(L.ps()), 'v1 4');
+    row('A16-N1', '미저장 (origin 없음)', 'block 1을 주는 reader, 같은 체인 (block 1이 항목보다 앞)', 'stored (전과 같음)', `stored, 값 ${val(L.ps())}`, 'I14 올리는 길');
+  }
+  {
+    const L = await leave('b1-recreated-after-ttl', UNSAVED, seedV1);
+    const ttl = Date.parse(L.entry.ttl!);
+    const g = withB1(fresh(L.dir), { hash: 'b1-new-chain', time: new Date(ttl + MARGIN_MS + 1_000) }, true);
+    const r = sawStored(await g.reconcile(), L.key)!;
+    assert.equal(r.outcome, 'foreign', r.detail); assert.match(r.detail, /written before this chain began/); assert.equal(r.journal, 'kept'); assert.equal(val(L.ps()), 'v1 3');
+    const d = await g.discard(L.key, { id: L.entry.id, reason: 'devnet re-created' }); assert.equal(d?.action, 'discard');
+    assert.equal((await new FileJournalStore(path.join(L.dir, 'journal'), PW).list()).entries.length, 0);
+    row('A16-N2', '미저장 (옛 체인에 착지, origin 없음)', '같은 제네시스로 다시 만든 체인 (block 1이 TTL+여유 뒤)', 'foreign, 남김 (전: dropped로 후보 삭제); discard({ id })로 지움', `foreign (${r.journal}), 저장 0; discard → ${d?.action}`, 'I14 (B1)');
+  }
+  {
+    const L = await leave('b1-recreated-within-ttl', { ...UNSAVED, ttlMs: 300 }, seedV1);
+    const ttl = Date.parse(L.entry.ttl!);
+    const g = withB1(fresh(L.dir), { hash: 'b1-new-chain', time: new Date(ttl - 1_000) }, true);
+    await sleep(Math.max(0, ttl + MARGIN_MS + 1_100 - Date.now()));
+    const r = sawStored(await g.reconcile(), L.key)!;
+    assert.equal(r.outcome, 'dropped', r.detail); assert.equal(r.reason, 'expired');
+    row('A16-N3', '미저장 (옛 체인에 착지, origin 없음)', '같은 제네시스로 TTL 안에 다시 만든 체인', 'dropped = 문서에 적은 남은 틈 (origin 없는 옛 항목은 block 1 시각으로만 가림)', `dropped (${r.reason}): 틈 재현`, 'I14 남은 틈');
+  }
+
   // ======================= IndexedDB journal (browser entry): 0.1.0's store and guard in this process =======================
   {
     const oldIdx = await import(pathToFileURL(path.join(oldRoot, 'src', 'index.ts')).href);

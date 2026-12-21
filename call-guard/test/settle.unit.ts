@@ -884,3 +884,115 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   chainNow = new Date(t('12:00'));
   console.log('ok B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)');
 }
+
+// ───────────── I14 / B1 (devnet adversarial E2E 2026-12-21): a re-created network with the same genesis ─────────────
+// A local devnet `down` + `up` (CFG_PRESET=dev) keeps genesis 9bfc84eb…cd9c. Was: an old-chain entry that had landed was
+// read as "empty past TTL + margin" on the new chain and dropped with its candidate. Now block 1 (made when a chain
+// starts, so per instance) is recorded on each entry (origin) and read with every answer, through indexerChain itself.
+{
+  const { indexerChain } = await import('../src/chain/indexer.ts');
+  const { otherOrigin, decide } = await import('../src/core/decide.ts');
+  const { PendingCallError } = await import('../src/index.ts');
+  const G = '9bfc84eb42031c2406bb0eda8d3a397a4f81744b7124337a267205784b45cd9c', GT = Date.parse('2025-08-05T12:00:00Z'), BLOCK = 6000;
+  // One fake v4 indexer over a chain instance: block 0 = genesis (fixed), block h >= 1 made at start + (h - 1) * 6 s.
+  const W = { inst: 'a1', start: Date.parse('2026-12-21T11:51:12.001Z'), now: Date.parse('2026-12-21T12:17:00Z'), txs: new Map<string, { inst: string; status: string; h: number }>(), noB1: false, reqs: [] as string[] };
+  const head = () => (W.now < W.start ? 0 : Math.floor((W.now - W.start) / BLOCK) + 1);
+  const hashAt = (h: number) => (h === 0 ? G : `${W.inst}${h.toString(16).padStart(8, '0')}`.padEnd(64, 'f'));
+  const blk = (h: number, sel: string) => (h > head() ? null : { ...(/height/.test(sel) ? { height: h } : {}), ...(/hash/.test(sel) ? { hash: hashAt(h) } : {}), ...(/timestamp/.test(sel) ? { timestamp: h === 0 ? GT : W.start + (h - 1) * BLOCK } : {}) });
+  const fetchImpl = async (_u: string, init: { body: string }) => {
+    const { query: q, variables: v } = JSON.parse(init.body); W.reqs.push(q);
+    const data: Record<string, unknown> = {};
+    if (/^\{ block \{/.test(q)) data.block = blk(head(), 'height timestamp hash');
+    else if (!q.includes('head:')) data.block = blk(0, 'hash');
+    else {
+      data.head = { height: head() }; data.at = blk(Number(/at: block\(offset: \{ height: (\d+) \}\)/.exec(q)![1]), 'hash'); data.g = blk(0, 'hash');
+      for (const [k, id] of Object.entries(v ?? {})) { const r = W.txs.get(String(id)); data[`t${k.slice(1)}`] = r && r.inst === W.inst && r.h <= head() ? [{ block: { height: r.h }, transactionResult: { status: r.status, segments: null }, contractActions: [] }] : []; }
+    }
+    if (q.includes('b1: block(offset: { height: 1 })') && !W.noB1) data.b1 = blk(1, 'hash timestamp');
+    return { ok: true, status: 200, json: async () => ({ data }) };
+  };
+  const reader = indexerChain('http://fake-indexer', 1000, fetchImpl as any);
+  // the reader: block 1 comes with each answer and with identity() (one request, starting like genesis())
+  let a = await reader.observe(['ab01']);
+  assert.equal(a.network, G); assert.equal(a.origin?.hash, hashAt(1)); assert.equal(a.origin?.time.toISOString(), '2026-12-21T11:51:12.001Z');
+  const id0 = await reader.identity!(); assert.equal(id0.network, G); assert.equal(id0.origin?.hash, hashAt(1)); assert.match(W.reqs.at(-1)!, /^\{ block\(offset: \{ height: 0 \}\) \{ hash \} b1:/);
+  W.noB1 = true; a = await reader.observe(['ab01']); assert.equal('origin' in a, false, 'an indexer that leaves b1 out: no origin'); assert.equal('origin' in await reader.identity!(), false); W.noB1 = false;
+  { const s0 = W.start; W.start = W.now + 60_000; assert.equal((await reader.identity!()).origin, null, 'no block 1 yet'); assert.equal((await reader.observe(['ab01'])).origin, null); W.start = s0; }
+  console.log('ok I14 indexerChain reads block 1 (hash, time) in R2 and in identity() (one request); absent -> no origin, chain at height 0 -> null');
+
+  // the guard: an entry records the instance; on a re-created chain (same genesis) it is foreign, never dropped
+  let st: any = { v: 1n }; let submits = 0; let nextTx = 0x10;
+  const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { st = x; } },
+    midnightProvider: { submitTx: async (f: any) => { submits++; if (f.land) W.txs.set(f.id, { inst: W.inst, status: 'SUCCESS', h: head() }); return f.id; } } };
+  let land = true;
+  const sdk: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { v: st.v + 1n }, unprovenTx: { id: `ab${(nextTx++).toString(16)}`, ttl: W.now + 600_000, land } } }),
+    submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+  const jr = new MemoryJournalStore();
+  const gi = createCallGuard(prov, { journal: jr, sdk, chain: reader, waitMs: 5, pollMs: 1, ttlMarginMs: 120_000 });
+  const K = keyOf('ci', 'psi');
+  const call = () => gi.callTx({ contractAddress: 'ci', privateStateId: 'psi', circuitId: 'vote' } as any);
+  // 1. a call that is handed over (its wallet forwards it later); the app process dies before it lands: pending, origin = block 1
+  land = false;
+  const e1: any = await call().then(() => null, (x) => x);
+  assert.ok(e1 instanceof CallNotStoredError && e1.outcome === 'pending', String(e1)); assert.equal(e1.entry.origin, hashAt(1), 'the entry names its chain instance');
+  const ent1 = (await jr.get(K))!; assert.equal(ent1.origin, hashAt(1)); assert.equal(ent1.network, G);
+  W.txs.set(ent1.txIds![0], { inst: W.inst, status: 'SUCCESS', h: head() }); // it landed on the OLD chain
+  // 2. compose down + up: the same genesis, a new block 1 (made now); chain time passes the entry's TTL + margin
+  const oldB1 = hashAt(1); W.inst = 'b2'; W.start = W.now + 13_000; W.now = Date.parse(ent1.ttl!) + 121_000 + 60_000; const b2start = W.start;
+  assert.equal((await reader.observe(['ab01'])).network, G, 'same genesis'); assert.notEqual((await reader.observe(['ab01'])).origin?.hash, oldB1, 'another block 1');
+  let rs = await gi.reconcile(); assert.equal(rs.length, 1);
+  assert.equal(rs[0].outcome, 'foreign', `${rs[0].outcome}: ${rs[0].detail}`); assert.match(rs[0].detail, /another instance of this network.*re-created/); assert.equal(rs[0].journal, 'kept');
+  assert.equal((await jr.get(K))?.nextPrivateState !== undefined, true, 'the candidate of the call that landed on the old chain is kept');
+  await assert.rejects(call(), (e: any) => e instanceof PendingCallError && wasNotSent(e)); assert.equal(submits, 1, 'nothing sent on the new chain');
+  // the way out: discard(key, { id }) as for another network
+  const dr = await gi.discard(K, { id: ent1.id, reason: 'devnet re-created' }); assert.equal(dr?.action, 'discard'); assert.match(dr!.detail, /re-created network; reason: devnet re-created/); assert.equal(await jr.get(K), null);
+  console.log('ok I14/B1 re-created chain with the same genesis: an entry made on the old instance is foreign past TTL + margin (kept, never dropped), the next call is refused, discard({ id }) removes it');
+  // 3. re-created BEFORE the entry's TTL: still foreign (its block 1 differs), never pending-then-dropped
+  land = false; const e3: any = await call().then(() => null, (x) => x); assert.equal(e3?.outcome, 'pending', String(e3));
+  const ent3 = (await jr.get(K))!; assert.equal(ent3.origin, hashAt(1)); const t3 = W.now;
+  W.inst = 'c3'; W.start = W.now + 5_000; W.now += 20_000;
+  rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'foreign', rs[0].detail);
+  W.now = Date.parse(ent3.ttl!) + 200_000; rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'foreign', rs[0].detail); assert.ok(await jr.get(K));
+  await assert.rejects(gi.resolve(K, 'drop', { id: ent3.id, storedHash: stateHash(st) }), /another instance of this network/);
+  // the same entry on its own instance is settled as always (it landed there: stored)
+  W.inst = 'b2'; W.start = b2start; W.txs.set(ent3.txIds![0], { inst: 'b2', status: 'SUCCESS', h: Math.floor((t3 - b2start) / BLOCK) + 2 });
+  const v3 = st.v; rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'stored', rs[0].detail); assert.equal(st.v, v3 + 1n); assert.equal(await jr.get(K), null);
+  console.log('ok I14/B1 re-created before the TTL: foreign at once and after TTL + margin (kept, resolve refused); back on its own instance it is stored');
+  // 4. an answer without block 1 for an entry that names one: no answer (offline), never dropped
+  land = false; W.inst = 'd4'; W.start = W.now - 60_000; const e4: any = await call().then(() => null, (x) => x); assert.equal(e4?.outcome, 'pending');
+  W.noB1 = true; W.now = Date.parse((await jr.get(K))!.ttl!) + 200_000;
+  rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'offline', rs[0].detail); assert.match(rs[0].detail, /no block 1/); assert.ok(await jr.get(K));
+  W.noB1 = false;
+  { // the same chain, its indexer re-syncing from block 0 (or a network re-created a moment ago): no block 1 YET is no
+    // proof of another instance (was: foreign, and discard() removed it; found by the model, invariants.prop.ts)
+    const s0 = W.start; W.start = W.now + 600_000; const id4 = (await jr.get(K))!.id;
+    rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'offline', rs[0].detail); assert.match(rs[0].detail, /no block 1 yet/);
+    await assert.rejects(gi.discard(K, { id: id4 }), /cannot tell which instance of the network/);
+    await assert.rejects(gi.discard(K, { id: id4, force: true, reason: 'x' }), /cannot tell which instance of the network/);
+    assert.equal((await jr.get(K))?.id, id4, 'kept'); W.start = s0;
+  }
+  rs = await gi.reconcile(); assert.deepEqual([rs[0].outcome, rs[0].reason], ['dropped', 'expired'], 'on its own instance: dropped past TTL + margin as always');
+  console.log('ok I14 an answer without block 1 for an entry that names one (not given, or none yet: an indexer re-syncing): offline (kept, discard refused); on its own instance: dropped past TTL + margin as before');
+  // 5. upgrade: an entry written WITHOUT origin (0.1.1-rc1 and earlier). Chain began after its TTL + margin -> foreign;
+  //    began before it (re-created within the TTL: the residual of I14) -> settled as before.
+  const legacy = (id: string, tx: string, ttl: number) => ({ key: K, id, contractAddress: 'ci', privateStateId: 'psi', circuitId: 'vote', phase: 'submitted', owner: DEAD,
+    prevHash: stateHash(st), nextHash: stateHash({ v: 99n }), nextPrivateState: { v: 99n }, txIds: [tx], ttl: new Date(ttl).toISOString(), network: G, era: 'v9', createdAt: t('10:00'), updatedAt: t('10:00') } as any);
+  W.inst = 'e5'; W.start = W.now; W.now += 60_000;
+  await jr.put(legacy('old-1', 'ab77', W.start - 200_000)); // TTL + 120 s margin before block 1
+  rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'foreign', rs[0].detail); assert.match(rs[0].detail, /written before this chain began/);
+  const dl = await gi.discard(K, { id: 'old-1' }); assert.equal(dl?.action, 'discard');
+  W.now = W.start + 120_000; await jr.put(legacy('old-2', 'ab78', W.start - 60_000)); // TTL before block 1, but within the margin: not proof
+  rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'dropped', `residual: ${rs[0].detail}`);
+  await jr.put(legacy('old-3', 'ab79', W.now + 600_000)); rs = await gi.reconcile(); assert.equal(rs[0].outcome, 'pending', 'an old entry on its own chain: as before');
+  await jr.remove(K, 'old-3');
+  console.log('ok I14 upgrade: an entry without origin is foreign when the chain began after its TTL + margin (discard removes it); within it, settled as before (residual)');
+  // 6. pure: decide / otherOrigin
+  const facts: any = { phase: 'submitted', txIds: ['ab'], ttl: '2026-12-21T12:00:00.000Z', network: G, origin: 'o1' };
+  const obs = (origin: any): any => ({ pre: false, chain: { ok: true, answer: { time: new Date('2026-12-21T13:00:00Z'), found: null, network: G, ...(origin === 'absent' ? {} : { origin }) }, network: G } });
+  assert.equal(decide(facts, obs({ hash: 'o1', time: new Date(0) }), 120_000).outcome, 'dropped');
+  assert.equal(decide(facts, obs({ hash: 'o2', time: new Date(0) }), 120_000).outcome, 'foreign');
+  assert.equal(decide(facts, obs(null), 120_000).outcome, 'offline');
+  assert.equal(decide(facts, obs('absent'), 120_000).outcome, 'offline');
+  assert.equal(otherOrigin({ ttl: facts.ttl }, undefined, 0), null); assert.equal(otherOrigin(facts, null, 0), null);
+  console.log('ok I14 decide(): same block 1 -> as before; another -> foreign; none yet / not given -> offline');
+}

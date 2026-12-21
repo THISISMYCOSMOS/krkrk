@@ -9,8 +9,8 @@ import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode } from './core/codec.ts';
 import { NotSentError, wasNotSent } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
-import { decide, isPreSubmit, validTtl, otherScope, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
-import { indexerChain, type ChainReader } from './chain/indexer.ts';
+import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
@@ -115,13 +115,21 @@ export class CallNotStoredError extends Error {
    * ttlMarginMs. Compare it with chainTime, not with the device clock. Absent for an entry without a valid TTL.
    */
   settlesAfter?: string;
-  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string; reason?: SettleReason } = {}) {
+  /**
+   * I35 (F1): what the submit reported, as the wallet / node threw it (callTx sees it before midnight-js wraps it): an
+   * error the guard cannot read as "nothing was sent" (Disconnected, InternalError, a transport error, a node refusal).
+   * The call may still land, so it is settled from the chain; show the cause, and settlesAfter for how long it can last.
+   * Absent when the submit itself did not fail.
+   */
+  declare cause?: unknown;
+  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string; reason?: SettleReason; cause?: { err: unknown } } = {}) {
     super(`call-guard: ${outcome}: ${detail}`);
     Object.assign(this, { entry: entryInfo(entry as Partial<JournalEntry>), outcome, detail, retryAfterMs, journal: extra.journal ?? 'kept', cleanup: extra.cleanup ?? [] });
     if (extra.reason !== undefined) this.reason = extra.reason;
     if (extra.storedHash !== undefined) this.storedHash = extra.storedHash;
     if (extra.chainTime !== undefined) this.chainTime = extra.chainTime;
     if (extra.settlesAfter !== undefined) this.settlesAfter = extra.settlesAfter;
+    if (extra.cause) Object.defineProperty(this, 'cause', { value: extra.cause.err, writable: true, configurable: true, enumerable: false });
   }
 }
 /**
@@ -321,6 +329,18 @@ export interface GuardOptions {
 
 /** The node said the tx is invalid: it was not accepted and never will be. Transport errors are NOT this. */
 export const isNodeRejection = (e: any) => /Invalid Transaction|\b1010\b/i.test(String(e?.message ?? e)) && !/ECONN|ETIMEDOUT|socket|network/i.test(String(e?.message ?? e));
+/**
+ * I35 (F1, 2026-12-21): the wallet itself refused to send, before anything reached the node: a DApp connector APIError
+ * (@midnightntwrk/dapp-connector-api 4.x ErrorCodes) with code 'Rejected' ("the user rejected the request") or
+ * 'PermissionRejected' (the DApp may not call it), thrown by midnightProvider.submitTx; or an error the app's own
+ * submitTx marked NotSentError (it knows nothing was sent). Everything else may have reached the node and stays settled
+ * from the chain: 'Disconnected' (the wallet may have forwarded it before the connection went), 'InternalError',
+ * 'InvalidRequest' (can be a node refusal a wallet maps), 'InsufficientFunds', transport errors. The wallet SDK's
+ * lifecycle tag { _tag: 'Rejected' } is a chain verdict, not this (it has no `code`).
+ */
+const WALLET_REFUSED = new Set(['Rejected', 'PermissionRejected']);
+const walletRefused = (e: any) => wasNotSent(e)
+  || (typeof e === 'object' && e !== null && WALLET_REFUSED.has(e.code) && (e.type === undefined || e.type === 'DAppConnectorAPIError'));
 
 async function loadSdk(): Promise<Sdk> {
   const c: any = await import('@midnightntwrk/midnight-js-contracts');
@@ -587,6 +607,43 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return new NotSentError(String((err as Error).message ?? err), { cause: err });
   }
 
+  /**
+   * I35 (F1): the error callTx throws when the wallet refused to send (walletRefused): a NotSentError with the wallet's
+   * error as `cause` (an error the app's submitTx already marked passes unchanged).
+   */
+  function refusedBy(err: unknown): unknown {
+    if (wasNotSent(err)) return err;
+    const x = err as { code?: unknown; message?: unknown; reason?: unknown };
+    return new NotSentError(`call-guard: the wallet refused to send the transaction (${String(x.code)}: ${String(x.message ?? x.reason ?? '').slice(0, 160)}); not sent`, { cause: err });
+  }
+
+  /**
+   * I31 (F2): callTx settles its own entry from what it last wrote, not from a read, so 'kept' there is a guess until it
+   * is read back: the journal folder may be gone, or this call's 'submitted' write may have failed. Before callTx reports
+   * 'kept', the entry is read back: the same id is 'kept'; no entry, another entry or a failed read is 'unknown', with
+   * why (reconcile() can settle the call only while its entry is there). fault: this call's journal write that failed.
+   */
+  async function confirmKept(e: JournalEntry, r: Settled, fault: { err: unknown } | undefined): Promise<Settled> {
+    if (r.journal !== 'kept') return r;
+    let now: JournalEntry | null | undefined; let readFault: unknown;
+    try { now = await journal.get(e.key); } catch (x) { readFault = x; }
+    const there = now !== null && now !== undefined && now.id === e.id;
+    const wrote = fault ? `; this call's journal write after the hand-over failed (${why(fault.err)})` : '';
+    if (there) { checkCleanupClaim('kept', now, e.id); return wrote ? { ...r, detail: `${r.detail}${wrote}, its '${now!.phase}' entry is kept` } : r; }
+    const saw = readFault !== undefined ? `reading its journal entry back failed (${why(readFault)})` : now ? `the journal holds another entry (${String(now.id).slice(0, 8)})` : 'the journal holds no entry for it';
+    return { ...r, journal: 'unknown', detail: `${r.detail}${wrote}; ${saw}: whether its entry is still there is unknown, and reconcile() can settle the call only if it is (I31)` };
+  }
+
+  /** I14: genesis and block 1 in one read (identity()), or the genesis alone for a reader without it. */
+  async function identify(): Promise<ChainIdentity> {
+    if (typeof chain.identity !== 'function') return { network: await chain.genesis() };
+    const id = await chain.identity();
+    if (typeof id?.network !== 'string' || !id.network) throw new Error('call-guard: the chain reader gave no network (genesis hash)');
+    return id;
+  }
+  /** I14: the origin a new entry records: block 1's hash when the reader gave a well-formed one. */
+  const originField = (id: ChainIdentity) => (id.origin && typeof id.origin.hash === 'string' && id.origin.hash ? { origin: id.origin.hash } : {});
+
   /** A placeholder for PendingCallError when the slot's entry could not be read (I33: only used to name it). */
   const UNKNOWN_CALL = { id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry;
   /** B1: the result record of one settled entry, as reconcile() returns it and the 'settled' event carries it. */
@@ -699,12 +756,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       invariant((typeof loaded.era === 'string' && loaded.era ? loaded.era : LEDGER_ERA) === ERA, 'I46', `the SDK loaded for ledger era ${String(loaded.era)}, but this guard has read era ${ERA} since it was created; nothing reserved`);
       sdk ??= loaded;
     }
-    const network = await chain.genesis(); // before anything is reserved: no indexer, no call
+    const here = await identify(); // before anything is reserved: no indexer, no call
+    const network = here.network;
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
     const acct = await scopeHere('when the call starts');
     if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
     const entry: JournalEntry = {
-      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network,
+      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
     await legacyBlocks(contractAddress, privateStateId);
@@ -712,6 +770,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     await takeSlot(entry, held);
 
     let rejected = false;
+    let submitErr: { err: unknown } | undefined; // I35 (F1): what the wallet / node's submitTx threw, before midnight-js wraps it
+    let journalFault: { err: unknown } | undefined; // I31 (F2): this call's journal write after the hand-over that failed
     const t0 = performance.now(); let tSubmit = 0;
     let built: { result: unknown; pub: Record<string, unknown>; next: unknown } | undefined; // B2: what the SDK gave for the call
     // B2: the value callTx returns once stored (the next private state as a copy: nothing the caller holds aliases guard state, I25).
@@ -773,11 +833,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         let id: unknown;
         sent.handed = true; // I35: from here on no error of this call is "not sent" (the node may have the bytes)
         try { id = await inner.submitTx.call(inner, finalized); }
-        catch (err) { if (isNodeRejection(err)) rejected = true; throw err; }
+        catch (err) { if (isNodeRejection(err)) rejected = true; submitErr = { err }; throw err; }
         tSubmit = performance.now();
         // The node's own id is added only if it is hex (after stripping 0x); the inspected ids are already journaled (I21).
         const nid = normTxId(typeof id === 'string' ? id : String(id));
-        await update(entry, { phase: 'submitted', txIds: nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!] });
+        try { await update(entry, { phase: 'submitted', txIds: nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!] }); }
+        catch (err) { journalFault = { err }; throw err; }
         emit({ kind: 'submitted', entry: entryInfo(entry) });
         return id;
       };
@@ -788,20 +849,27 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // already landed), so it stays pending until chain time passes TTL + margin.
       await registry?.release(entry.id).catch(() => {});
       if (err instanceof InvariantError) throw err; // change nothing more; reconcile() decides from the chain
+      // I35 (F1): the wallet refused to send it (walletRefused: Rejected / PermissionRejected, or the app's submitTx said
+      // NotSentError): nothing reached the node. Not sent, so its entry goes while this process holds the key (I34), and
+      // the wallet's own error is the cause (the app can tell "you cancelled" from a failure).
+      if (submitErr && walletRefused(submitErr.err)) { if (held()) await journal.remove(key, entry.id).catch(() => {}); throw refusedBy(submitErr.err); }
       // (I34: a refused submitting entry is not removed once the lock is lost; the new holder's reconcile drops it after TTL.
       // A never-sent reservation of this call is always freed.)
       // I35: never handed over, or refused by the node under fastDrop (taken as final): the error says "not sent".
       if (isPreSubmit(entry) || (rejected && fastDrop)) { if (isPreSubmit(entry) || held()) await journal.remove(key, entry.id).catch(() => {}); throw notSent(err); }
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
-      const r = await settleOrKeep(entry, () => settle(entry, held));
+      const r = await confirmKept(entry, await settleOrKeep(entry, () => settle(entry, held)), journalFault);
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r), ...reasonOf(r) });
       if (r.outcome === 'stored') return done(r);
-      throw new CallNotStoredError(entry, r.outcome, rejected ? `${r.detail} (the node refused it: ${why(err)})` : r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r), ...reasonOf(r) });
+      // I35 (F1): not readable as "not sent" (Disconnected, a transport error, a node refusal...): it may still land. The
+      // error says what the submit reported and carries it as `cause`; settlesAfter says how long it can last.
+      const cause = submitErr ?? journalFault ?? { err };
+      throw new CallNotStoredError(entry, r.outcome, rejected ? `${r.detail} (the node refused it: ${why(err)})` : submitErr ? `${r.detail} (the submit reported: ${why(submitErr.err)})` : r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r), ...reasonOf(r), cause });
     }
 
     // 4. Wait for the block, bounded (the SDK waits forever). Then settle exactly as reconcile would.
     try {
-      const r = await settleOrKeep(entry, () => waitLanding(entry, held));
+      const r = await confirmKept(entry, await settleOrKeep(entry, () => waitLanding(entry, held)), undefined);
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: r.detail, ms: performance.now() - t0, windowMs: tSubmit ? performance.now() - tSubmit : undefined, journal: r.journal, ...shownHash(r), ...reasonOf(r) });
       if (r.outcome === 'stored') return done(r);
       throw new CallNotStoredError(entry, r.outcome, r.detail, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r), ...reasonOf(r) });
@@ -1026,6 +1094,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const c = await look(e);
     if (!c.ok) throw new Error(`call-guard: cannot ask the chain, so nothing is changed: ${c.why}`);
     if (c.network && e.network && c.network !== e.network) throw new Error('call-guard: entry is from another network; use discard()');
+    const elsewhere = otherOrigin(e, c.answer.origin, margin); // I14 (B1)
+    if (elsewhere !== null) throw new Error(`call-guard: entry is from another instance of this network (${elsewhere.replace(/: the network was re-created.*$/, '')}); use discard()`);
     const s = c.answer.found?.status;
     if (s !== 'SucceedEntirely' && s !== 'FailFallible') throw new Error(`call-guard: the chain shows ${s ?? 'no such tx yet'}; resolve() is only for landed calls (conflict or undecidable). Run reconcile().`);
     // I32 (가): every action, 'drop' too, applies only to the stored state the person saw ('drop' keeps it: if it changed,
@@ -1126,16 +1196,27 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       shownNow = st.hash;
       if (shownNow !== opts.storedHash) throw new StaleDecisionError(key, seenNow, { id: e.id, storedHash: shownNow }, 'the stored private state changed since the decision was shown');
     }
-    const here = await chain.genesis();
+    const chainNow = await identify();
+    const here = chainNow.network;
     if (e.network && e.network !== here) {
       checkSeen(e, shownNow, seenNow, 'discard');
       stillHeld();
       await journal.remove(key, e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network (genesis ${e.network.slice(0, 12)}…)${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
+    // I14 (B1): the same genesis, another instance of the network (block 1 differs, or came after the entry's TTL + margin)
+    const elsewhere = otherOrigin(e, chainNow.origin, margin);
+    if (elsewhere !== null) {
+      checkSeen(e, shownNow, seenNow, 'discard');
+      stillHeld();
+      await journal.remove(key, e.id);
+      return done({ key, action: 'discard', entry: entryInfo(e), detail: `${elsewhere.replace(/: the network was re-created.*$/, '')}: a re-created network${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
+    }
     // I37: a submitted entry of another ledger era is never dropped by reconcile(): force (with the checks below) is its way out
     const broken = stuckReason(e);
     const stuck = broken ?? (!isPreSubmit(e) && eraOf(e) !== eraNow() ? `written for ledger era ${eraOf(e)}, this guard reads era ${eraNow()}: reconcile() never drops it (I37)` : null);
+    // I14: no block 1 is no proof of another instance (an indexer re-syncing from block 0 has none for the same chain)
+    if (!stuck && e.origin && !chainNow.origin) throw new Error(`call-guard: cannot tell which instance of the network this is (${chainNow.origin === null ? 'the indexer has no block 1 yet: a network re-created a moment ago, or an indexer still syncing' : 'the chain reader gives no block 1'}), and this entry names the one it was made on; nothing is changed, try again`);
     if (!stuck) throw new Error('call-guard: entry is readable and from this network; use reconcile() or resolve()');
     if (!opts?.force) throw new Error(`call-guard: entry is readable and from this network; use reconcile() or resolve(). ${broken !== null ? `It can never be settled from the chain (${stuck})` : `It is not settled from the chain by this guard (${stuck})`}: only discard(key, { force: true, reason }) removes it, losing its candidate private state`);
     // I1 for force: if any id can be asked, the chain must answer and must not show it landed.
@@ -1144,6 +1225,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       try { a = await chain.observe(e.txIds); }
       catch (err) { throw new Error(`call-guard: cannot ask the chain about this entry's tx ids, so nothing is changed: ${why(err)}`); }
       if (e.network && a.network !== e.network) throw new Error('call-guard: the chain answer is not from this entry\'s network; nothing is changed');
+      if (e.origin && a.origin?.hash !== e.origin) throw new Error('call-guard: the chain answer is not from the instance of the network this entry was made on (block 1 differs or is not given); nothing is changed');
       const s = a.found?.status;
       if (s === 'SucceedEntirely' || s === 'FailFallible') throw new Error(`call-guard: the chain shows this tx landed (${s}); use resolve(), not discard()`);
       // I38 (FABLE-REVIEW-G must-fix 3): an entry only its era keeps from settling can still land until chain time passes
@@ -1199,7 +1281,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if ('prevPrivateState' in spec) assertJournalable(spec.prevPrivateState, 'open({ prevPrivateState })');
       const key = keyOf(contractAddress, privateStateId, scope);
       const r = await withLock(key, async (held) => {
-        const network = await chain.genesis(); // I14: no indexer, no entry
+        const here = await identify(); // I14: no indexer, no entry
+        const network = here.network, origin = originField(here).origin;
         const acct = await scopeHere('when open() starts'); // I28
         if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
         let prevHash = spec.prevHash;
@@ -1207,7 +1290,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (prevHash === undefined) { const st = await readStored({ contractAddress, privateStateId } as JournalEntry, 'open()'); if (!st.ok) throw new NotSentError(`call-guard: ${st.detail}; nothing journaled, do not submit`); if (st.outOfRange) throw st.outOfRange; prevHash = st.hash; }
         const ttl = new Date(ttlMs).toISOString();
         const entry: JournalEntry = {
-          key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network,
+          key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
           nextPrivateState: decode(encode(spec.nextPrivateState)), txIds: ids as string[], ttl, createdAt: iso(), updatedAt: iso(),
         };
@@ -1219,7 +1302,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const want = { id: entry.id, txIds: entry.txIds!, ttl, nextHash: entry.nextHash!, era, ...(given ? { prevHash } : {}) };
         const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id && !isPreSubmit(other)
           && entry.txIds!.every((t) => other.txIds?.includes(t)) && other.ttl === ttl && other.nextHash === entry.nextHash
-          && eraOf(other) === era && (other.network === undefined || other.network === network) && (!given || other.prevHash === prevHash);
+          && eraOf(other) === era && (other.network === undefined || other.network === network) && (other.origin === undefined || other.origin === origin) && (!given || other.prevHash === prevHash);
         const took = await takeSlot(entry, held, same);
         if (took === 'same') {
           const cur = await journal.get(key);

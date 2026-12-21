@@ -300,27 +300,44 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
 //     refusal under fastDrop, which fastDrop takes as final); false for everything thrown after the hand-over
 //     (CallNotStoredError, InvariantError) and for a thrown primitive (unknown). A fresh journal and guard per case.
 {
-  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex'; node?: 'reject' | 'lost' | 'never' | 'failEntirely'; genesisDown?: boolean; observeDown?: boolean;
-    failPut?: 'built' | 'submitting'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean };
+  // node: F1 (adversarial E2E 2026-12-21) wallet errors inside submitTx, DApp connector style (dapp-connector-api 4.x
+  // APIError: type 'DAppConnectorAPIError', code, reason): 'walletRejected' / 'permissionRejected' (nothing sent),
+  // 'bareRejected' (the F1 repro: an Error with code 'Rejected', no type), 'appNotSent' (the app's submitTx throws
+  // NotSentError), 'disconnected' (the wallet may have forwarded it), 'otherTypeRejected' (code 'Rejected' from another API).
+  // wrap: the SDK wraps the provider's error (midnight-js ProviderFailedError, cause redacted). wipe: F2, the journal
+  // folder is gone at the 'submitted' write (the entry is lost, the write fails with ENOENT).
+  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex'; node?: 'reject' | 'lost' | 'never' | 'failEntirely' | 'walletRejected' | 'permissionRejected' | 'bareRejected' | 'appNotSent' | 'disconnected' | 'otherTypeRejected'; genesisDown?: boolean; observeDown?: boolean;
+    failPut?: 'built' | 'submitting' | 'submitted'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean; wrap?: boolean; wipe?: boolean };
+  const apiError = (code: string, reason: string, type = 'DAppConnectorAPIError') => Object.assign(new Error(reason), { type, code, reason });
   const attempt = async (c: C) => {
     const jj = new MemoryJournalStore(); let submits = 0; const landed = new Set<string>(); let st: any = { total: 0n };
     if (c.failPut) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.phase === c.failPut) throw new Error('EIO: journal write failed'); return p0(e); }; }
+    if (c.wipe) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.phase === 'submitted') { jj.m.clear(); throw Object.assign(new Error("ENOENT: no such file or directory, open '/tmp/journal/x.tmp'"), { code: 'ENOENT' }); } return p0(e); }; }
     if (c.releaseFails || c.lose) (jj as any).hold = async () => { const rel: any = async () => { if (c.releaseFails) throw new Error('unlock EIO'); }; rel.lost = () => !!c.lose && landed.size > 0; return rel; };
     if (c.slot === 'pending') await jj.put({ key: keyOf('c', 'p'), id: 'open', contractAddress: 'c', privateStateId: 'p', circuitId: 'x', phase: 'submitted', owner: { pid: 2 ** 22 + 3, host: hostname(), run: 'gone' },
       prevHash: 'h', nextHash: 'h2', nextPrivateState: { total: 1n }, txIds: ['ab01'], ttl: new Date(Date.now() + 3_600_000).toISOString(), network: 'g', createdAt: 'x', updatedAt: new Date().toISOString() } as any);
     if (c.slot === 'unreadable') jj.m.set(keyOf('c', 'p'), 'not a journal entry');
     const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { if (c.setThrows) throw new Error('store locked'); if (!c.setNoop) st = x; } },
-      midnightProvider: { submitTx: async (f: any) => { submits++; if (c.node === 'reject') throw new Error('1010: Invalid Transaction: Custom error'); if (c.node === 'lost') throw new Error('socket hang up ECONNRESET'); if (c.node !== 'never') landed.add(f.id); return f.id; } } };
+      midnightProvider: { submitTx: async (f: any) => { submits++; if (c.node === 'reject') throw new Error('1010: Invalid Transaction: Custom error'); if (c.node === 'lost') throw new Error('socket hang up ECONNRESET');
+        if (c.node === 'walletRejected') throw apiError('Rejected', 'User rejected the transaction');
+        if (c.node === 'permissionRejected') throw apiError('PermissionRejected', 'The dApp has no permission to submit');
+        if (c.node === 'bareRejected') throw Object.assign(new Error('User rejected the transaction'), { code: 'Rejected', reason: 'User rejected' });
+        if (c.node === 'appNotSent') throw new NotSentError('my wallet: locked, nothing was sent', { cause: new Error('locked') });
+        if (c.node === 'disconnected') throw apiError('Disconnected', 'The connection to the wallet was lost');
+        if (c.node === 'otherTypeRejected') throw apiError('Rejected', 'rejected by the relay', 'RelayError');
+        if (c.node !== 'never') landed.add(f.id); return f.id; } } };
     const sdk2: any = {
       createUnprovenCallTx: async () => { if (c.build === 'throw') throw new Error('witness threw'); if (c.build === 'primitive') throw 'witness threw a string'; // eslint-disable-line no-throw-literal
         return { private: { nextPrivateState: c.build === 'map' ? { total: new Map() } : { total: st.total + 1n }, unprovenTx: { id: c.build === 'nonhex' ? 'not-hex!' : 'ab02', ttl: c.build === 'nottl' ? undefined : Date.now() + 600_000 } } }; },
-      submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: ['n1'], dust: [] }) };
+      submitTxAsync: async (p: any, o: any) => { try { return await p.midnightProvider.submitTx(o.unprovenTx); } catch (x) { if (c.wrap) throw Object.assign(new Error('Provider failed: midnightProvider.submitTx'), { code: 'PROVIDER_FAILED' }); throw x; } },
+      inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: ['n1'], dust: [] }) };
     const ch: any = { genesis: async () => { if (c.genesisDown) throw new Error('ECONNREFUSED indexer'); return 'g'; },
       observe: async (ids: string[]) => { if (c.observeDown) throw new Error('ECONNREFUSED'); const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: c.node === 'failEntirely' ? 'FailEntirely' : 'SucceedEntirely', blockHeight: 1 } : null }; } };
     const coinCheck = c.coin ? { claim: async () => [{ other: { label: 'other call', pid: 1 }, zswap: ['n1'], dust: [] }], release: async () => {} } : false;
     const gg = createGuardCore(prov, { journal: jj, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, fastDrop: !!c.fastDrop, coinCheck: coinCheck as any, ...(c.scopeNow ? { scope: 'A', scopeNow: () => c.scopeNow! } : {}) });
     const e = await gg.callTx({ contractAddress: 'c', privateStateId: c.noPs ? '' : 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
-    return { e, submits };
+    const again = () => { c.node = undefined; return gg.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any); };
+    return { e, submits, jj, again, count: () => submits };
   };
   const before: [string, C, RegExp, ((e: any) => boolean)?][] = [
     ['indexer down before the call', { genesisDown: true }, /ECONNREFUSED indexer/],
@@ -366,6 +383,64 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   const other = await import('../src/core/errors.ts?copy=b'); const { e: eb } = await attempt({ build: 'throw' });
   assert.equal(other.wasNotSent(eb), true, 'a second copy of the package reads the mark'); assert.equal(other.wasNotSent(new CallNotStoredError({}, 'pending', 'x')), false);
   console.log('ok I35 a thrown primitive stays as thrown (false: unknown); plain values and errors are false; a second copy of the package reads the same mark');
+
+  // F1 (adversarial E2E 2026-12-21): the wallet refused inside submitTx, before anything reached the node. Was: pending,
+  // wasNotSent false, no cause, the private state blocked for TTL + margin (721 s at TTL 600) with no way out.
+  const refused: [string, C, string][] = [
+    ['wallet Rejected (DApp connector APIError)', { node: 'walletRejected' }, 'Rejected'],
+    ['wallet Rejected, the SDK wraps the error (ProviderFailedError)', { node: 'walletRejected', wrap: true }, 'Rejected'],
+    ['wallet PermissionRejected', { node: 'permissionRejected' }, 'PermissionRejected'],
+    ['Error with code Rejected (F1 repro, no type)', { node: 'bareRejected' }, 'Rejected'],
+  ];
+  for (const [name, c, code] of refused) {
+    const { e, submits, jj, again, count } = await attempt(c);
+    assert.equal(submits, 1, name);
+    assert.equal(wasNotSent(e), true, `${name}: ${e?.constructor?.name} ${e?.message}`); assert.ok(e instanceof NotSentError, name);
+    assert.equal(e.cause?.code, code, `${name}: the wallet's error is the cause`); assert.match(e.message, /wallet refused/, name); assert.match(e.message, new RegExp(code), name);
+    assert.equal(jj.m.size, 0, `${name}: no journal entry left (the private state is not blocked)`);
+    const r = await again(); assert.equal(r.status, 'SucceedEntirely', `${name}: the next call goes through at once`); assert.equal(count(), 2, name);
+  }
+  { const { e, jj, again } = await attempt({ node: 'appNotSent', wrap: true }); assert.equal(wasNotSent(e), true); assert.match(e.message, /my wallet: locked/); assert.equal(e.cause?.message, 'locked', "the app's own NotSentError passes unchanged"); assert.equal(jj.m.size, 0); assert.equal((await again()).status, 'SucceedEntirely'); }
+  console.log(`ok I35/F1 wallet refused before sending (${refused.length} kinds + the app's own NotSentError from submitTx): NotSentError, wasNotSent true, the wallet's error as cause, no journal entry, the next call goes through`);
+  const unclear: [string, C, string][] = [
+    ['wallet Disconnected (it may have forwarded it)', { node: 'disconnected' }, 'Disconnected'],
+    ['wallet Disconnected, wrapped by the SDK', { node: 'disconnected', wrap: true }, 'Disconnected'],
+    ["code 'Rejected' from another API type", { node: 'otherTypeRejected' }, 'Rejected'],
+  ];
+  for (const [name, c, code] of unclear) {
+    const { e, jj } = await attempt(c);
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', `${name}: ${e?.constructor?.name} ${e?.message}`); assert.equal(wasNotSent(e), false, name);
+    assert.equal(e.cause?.code, code, `${name}: the submit's error is the cause`); assert.match(e.detail, /the submit reported/, name);
+    assert.ok(e.settlesAfter, `${name}: how long it can last`); assert.equal(e.journal, 'kept', name); assert.equal(jj.m.size, 1, name);
+  }
+  { const { e } = await attempt({ node: 'lost', wrap: true }); assert.match(e.cause?.message ?? '', /ECONNRESET/, 'a transport error is the cause too'); }
+  console.log(`ok I35/F1 a wallet error that may have reached the node (${unclear.length} kinds): pending, wasNotSent false, kept, with the submit's error as cause and settlesAfter`);
+
+  // F2 (adversarial E2E 2026-12-21): the journal folder is gone after the hand-over (the 'submitted' write fails, the
+  // entry is lost). Was: CallNotStoredError journal 'kept' with no trace of the ENOENT (I31: 'kept' only when read back).
+  { const { e, jj } = await attempt({ node: 'never', wipe: true });
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(wasNotSent(e), false);
+    assert.equal(jj.m.size, 0); assert.equal(e.journal, 'unknown', "not 'kept': the entry is not there");
+    assert.match(e.detail, /ENOENT/); assert.match(e.detail, /holds no entry/); assert.match(e.cause?.message ?? '', /ENOENT/); }
+  { const { e, jj } = await attempt({ node: 'never', failPut: 'submitted' });
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(jj.m.size, 1);
+    assert.equal(e.journal, 'kept', "the 'submitting' entry is there: kept"); assert.match(e.detail, /EIO: journal write failed/); assert.match(e.detail, /'submitting' entry is kept/); }
+  console.log("ok I31/F2 the 'submitted' write fails after the hand-over: journal 'unknown' when the entry is gone (ENOENT named, as cause too), 'kept' only when the 'submitting' entry reads back");
+
+  // F2 as found: a FileJournalStore whose folder is deleted at 'beforeSubmit' (a tmp reaper, rm -rf).
+  { const { FileJournalStore } = await import('../src/index.ts'); const { mkdtempSync, rmSync, existsSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'calltx-f2-')); const fj = new FileJournalStore(join(dir, 'journal'), 'f2 journal password');
+    let st: any = { total: 0n };
+    const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { st = x; } }, midnightProvider: { submitTx: async (f: any) => f.id } };
+    const sdk3: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: st.total + 1n }, unprovenTx: { id: 'ab09', ttl: Date.now() + 600_000 } } }),
+      submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+    const ch: any = { genesis: async () => 'g', observe: async () => ({ time: new Date(), network: 'g', found: null }) };
+    const gf = createGuardCore(prov, { journal: fj, chain: ch, sdk: sdk3, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, onEvent: (ev) => { if (ev.kind === 'beforeSubmit') rmSync(join(dir, 'journal'), { recursive: true, force: true }); } });
+    const e: any = await gf.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', String(e)); assert.equal(existsSync(join(dir, 'journal', 'x')), false);
+    assert.equal(e.journal, 'unknown', `F2: ${e.journal} — ${e.detail}`); assert.match(e.detail, /ENOENT/);
+    rmSync(dir, { recursive: true, force: true }); }
+  console.log("ok I31/F2 as found (FileJournalStore folder deleted at beforeSubmit): journal 'unknown', ENOENT in the detail");
 }
 
 // ───────────── B bundle (0.1.1): B1 auto-recovery, B2 wrap, B3 beforeSubmit / chain time, B7 open ─────────────

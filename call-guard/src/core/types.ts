@@ -49,6 +49,7 @@ export interface JournalEntry {
   txIds?: string[];        // every identifier of the finalized tx, known before submit
   ttl?: string;            // ISO; once CHAIN time passes it (plus a margin) the tx can no longer land
   network?: string;        // genesis hash of the network the call was made on
+  origin?: string;         // I14: hash of block 1 of the chain the call was made on (a re-created network can keep its genesis, B1 2026-12-21). Absent: written by 0.1.1-rc1 or earlier, on a chain with no block 1 yet, or through a reader without identity()
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an unscoped (rc3 or scope-less) entry
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent (0.1.1-rc1 and earlier): read as 'v9' (I37)
   createdAt: string;
@@ -64,7 +65,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'scope', 'era', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));

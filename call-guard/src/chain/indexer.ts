@@ -8,6 +8,7 @@
 //   R2  head: block { height }                                 -> H2, must be >= H1
 //       at: block(offset: { height: H1 }) { hash }             -> must equal hash1 (same chain, same block)
 //       g:  block(offset: { height: 0 }) { hash }              -> network (genesis), I14
+//       b1: block(offset: { height: 1 }) { hash timestamp }    -> origin (the chain instance, I14; null before block 1)
 //       t0..tn: transactions(offset: { identifier }) ...       -> the lookups
 // The answer's time is T1 (from R1); found: null is taken only from R2.
 //
@@ -29,13 +30,29 @@
 // contractActions { __typename address ... on ContractCall { entryPoint } } (field names checked against the Preview
 // v4 schema by introspection, 2026-12-20). They go into ChainAnswer.found as segments / calls, are shown in event and
 // result detail, and are never used to decide: a missing or malformed one is left out, never an error.
-import type { ChainAnswer, TxStatus, Segment, ContractCallInfo } from '../core/decide.ts';
+//
+// Chain instance (I14, B1 devnet 2026-12-21): a re-created network can keep its genesis (local devnet `down` + `up`:
+// block 0 9bfc84eb…cd9c, time 2025-08-05T12:00:00Z, every time), so block 0 alone does not tell two chains apart. Block 1
+// is made when the chain starts (its timestamp is that wall-clock time, e.g. 1797853872001 on the devnet of 2026-12-21),
+// so its hash names the instance. v4 `block(offset: { height: 1 }) { hash timestamp }`: Block.hash and Block.timestamp
+// (midnight-js-indexer-public-data-provider 4.x schema types). Not cached either.
+import type { ChainAnswer, ChainOrigin, TxStatus, Segment, ContractCallInfo } from '../core/decide.ts';
+
+/** I14: the network (genesis hash) and the chain instance (block 1; null: no block 1 yet; absent: not known). */
+export interface ChainIdentity { network: string; origin?: ChainOrigin | null }
 
 export interface ChainReader {
-  /** One explicit answer for these tx ids, with the chain time and the network (genesis hash) it was read on. Throws when there is no explicit answer. */
+  /** One explicit answer for these tx ids, with the chain time and the network (genesis hash) it was read on, and block 1 (origin) when the reader knows it. Throws when there is no explicit answer. */
   observe(txIds: string[]): Promise<ChainAnswer>;
-  /** Hash of block 0: tells networks apart (a devnet restart or a testnet reset changes it). Not cached. */
+  /** Hash of block 0: tells networks apart (a testnet reset changes it; a local devnet re-created from the same preset does NOT). Not cached. */
   genesis(): Promise<string>;
+  /**
+   * Optional (I14): genesis and block 1 in one read. A reader with it lets the guard record the chain instance on each new
+   * entry (JournalEntry.origin), so an entry from an earlier instance with the same genesis is foreign, never dropped.
+   * A reader without it: entries carry no origin (as before), and only the genesis is compared (plus the block-1 time
+   * rule of I14 when observe() gives block 1).
+   */
+  identity?(): Promise<ChainIdentity>;
 }
 
 const STATUS: Record<string, TxStatus> = { SUCCESS: 'SucceedEntirely', PARTIAL_SUCCESS: 'FailFallible', FAILURE: 'FailEntirely' };
@@ -66,6 +83,13 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
     return j.data;
   }
   const hashOf = (b: any, what: string) => { const h = b?.hash; if (typeof h !== 'string' || !h) throw new Error(`indexer returned no ${what} hash`); return h; };
+  const timeOf = (ts: unknown, what: string) => { if (typeof ts !== 'number' || !Number.isFinite(ts)) throw new Error(`indexer returned no ${what} timestamp`); return new Date(ts < 1e12 ? ts * 1000 : ts); };
+  /** I14: block 1 from a `b1` field: absent field: undefined (an indexer that left it out); null: the chain has no block 1 yet. */
+  const originOf = (d: any): ChainOrigin | null | undefined => {
+    if (!d || typeof d !== 'object' || !('b1' in d)) return undefined;
+    if (d.b1 === null) return null;
+    return { hash: hashOf(d.b1, 'block 1'), time: timeOf(d.b1?.timestamp, 'block 1') };
+  };
   return {
     async observe(txIds) {
       const ids = txIds.filter((id) => typeof id === 'string' && HEX.test(id));
@@ -74,18 +98,19 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
       const d1 = await post('{ block { height timestamp hash } }');
       const h1 = d1?.block?.height, ts = d1?.block?.timestamp;
       if (!Number.isSafeInteger(h1) || h1 < 0) throw new Error('indexer returned no block height');
-      if (typeof ts !== 'number' || !Number.isFinite(ts)) throw new Error('indexer returned no block timestamp');
+      const time = timeOf(ts, 'block');
       const hash1 = hashOf(d1.block, 'head block');
-      const time = new Date(ts < 1e12 ? ts * 1000 : ts);
       // R2: lookups, network and the head again, strictly after R1.
       const vars: Record<string, unknown> = {};
       const fields = ids.map((id, i) => { vars[`i${i}`] = id; return `t${i}: transactions(offset: { identifier: $i${i} }) { block { height } ... on RegularTransaction { transactionResult { status segments { id success } } contractActions { __typename address ... on ContractCall { entryPoint } } } }`; });
-      const q = `query (${ids.map((_, i) => `$i${i}: HexEncoded!`).join(', ')}) { head: block { height } at: block(offset: { height: ${h1} }) { hash } g: block(offset: { height: 0 }) { hash } ${fields.join(' ')} }`;
+      const q = `query (${ids.map((_, i) => `$i${i}: HexEncoded!`).join(', ')}) { head: block { height } at: block(offset: { height: ${h1} }) { hash } g: block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } ${fields.join(' ')} }`;
       const d = await post(q, vars);
       const h2 = d?.head?.height;
       if (!Number.isSafeInteger(h2) || h2 < h1) throw new Error(`indexer head went back (${h1} -> ${String(h2)}): no answer`);
       if (hashOf(d.at, `block ${h1}`) !== hash1) throw new Error(`indexer block ${h1} changed between two reads (network reset or reorg): no answer`);
       const network = hashOf(d.g, 'genesis');
+      const origin = originOf(d);
+      if (origin === null && h1 >= 1) throw new Error(`indexer has block ${h1} but no block 1: no answer`);
       let found: ChainAnswer['found'] = null;
       for (let i = 0; i < ids.length; i++) {
         const list = d[`t${i}`];
@@ -100,10 +125,16 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
           }
         }
       }
-      return { time, found, network };
+      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };
     },
     async genesis() {
       return hashOf((await post('{ block(offset: { height: 0 }) { hash } }'))?.block, 'genesis');
+    },
+    async identity() {
+      // one request; it starts like genesis() so an indexer stand-in that only knows that query still answers block 0
+      const d = await post('{ block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } }');
+      const origin = originOf(d);
+      return { network: hashOf(d?.block, 'genesis'), ...(origin !== undefined ? { origin } : {}) };
     },
   };
 }

@@ -33,6 +33,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.ttl || from.ttl === to.ttl, 'I13', 'a recorded TTL was changed');
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
+  invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
 }
 
 const HEX = /^[0-9a-fA-F]+$/;
@@ -81,6 +82,8 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  * - delete ⇒ dead pre-submit owner, or an explicit chain answer that proves it (already saved, empty past TTL+margin,
  *   FailEntirely past TTL+margin; FailEntirely before that only with fastDrop: it leaves no replay protection);
  * - no chain answer, foreign network, another account's entry (I27) ⇒ no action;
+ * - I14 (B1): an entry that names block 1 is acted on only on an answer giving that same block 1; one that names none,
+ *   not on an answer whose block 1 was made after the entry's TTL + margin (the chain began after the call could land);
  * - I37: a delete that is not "already saved" (the drop proofs above) only when the entry's ledger era is the guard's.
  */
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number, fastDrop = false) {
@@ -89,6 +92,9 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   if (o.pre) { invariant(d.action === 'delete' && !o.ownerAlive, 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
   invariant(o.chain.ok, 'I7', `${d.action} without a chain answer`);
   invariant(!(e.network && o.chain.network && e.network !== o.chain.network), 'I14', `${d.action} of a foreign-network entry`);
+  const b1 = o.chain.answer.origin;
+  invariant(!e.origin || (!!b1 && b1.hash === e.origin), 'I14', `${d.action} of an entry made on chain instance ${String(e.origin).slice(0, 12)} on an answer with block 1 ${b1 ? String(b1.hash).slice(0, 12) : String(b1)}`);
+  invariant(!!e.origin || !b1 || !e.ttl || !((b1.time instanceof Date ? b1.time.getTime() : NaN) > Date.parse(e.ttl) + marginMs), 'I14', `${d.action} of an entry whose TTL ${e.ttl} passed before this chain's block 1 (${b1 ? String(b1.time) : ''})`);
   const found = o.chain.answer.found;
   if (d.action === 'save') {
     invariant(found?.status === 'SucceedEntirely', 'I8', `save while the chain shows ${found?.status ?? 'nothing'}`);
@@ -159,6 +165,7 @@ export function checkForce(e: JournalEntry, era: string, a: ChainAnswer | undefi
   const s = a.found?.status;
   invariant(s !== 'SucceedEntirely' && s !== 'FailFallible', 'I38', `force discard while the chain shows it landed (${s})`);
   invariant(!(e.network && a.network !== e.network), 'I38', 'force discard on an answer from another network');
+  invariant(!e.origin || a.origin?.hash === e.origin, 'I38', 'force discard on an answer from another instance of the network (block 1 differs)');
   invariant(a.time instanceof Date && a.time.getTime() > Date.parse(e.ttl!) + marginMs, 'I38', `force discard before chain time passed its TTL ${e.ttl} + ${marginMs / 1000} s: it can still land`);
 }
 
