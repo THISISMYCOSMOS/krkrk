@@ -1,0 +1,12 @@
+A-B-A-B same device                                                older/refused/unchanged | {"flag":true} (gen 4) -> {"flag":true} ok
+A-B-A-B-A same device                                              older/refused/unchanged | {"flag":false} (gen 5) -> {"flag":false} ok
+  same file imported a second time                                 older/refused/unchanged | {"flag":false} (gen 5) -> {"flag":false} ok
+fresh second device takes the carried call                         carried/stored/changed | null (gen undefined) -> {"flag":true} (expected)
+second device after its own call (A-B-A)                           older/refused/unchanged | {"flag":false} (gen 3) -> {"flag":false} ok
+first device after its own call                                    older/refused/unchanged | {"flag":false} (gen 3) -> {"flag":false} ok
+counter mod 3 back at 0                                            older/refused/unchanged | {"n":0} (gen 4) -> {"n":0} ok
+import while another call is running                               older/refused/unchanged | {"flag":false} (gen 3) -> {"flag":true} (expected)
+  after that call ended                                            older/refused/unchanged | {"flag":true} (gen 4) -> {"flag":true} ok
+storage wiped, app re-created default {flag:false}, 2 more calls   diverged/refused/unchanged | {"flag":false} (gen 3) -> {"flag":false} ok
+two devices forked from one backup (diverged), equal value         diverged/refused/unchanged | {"flag":false} (gen 3) -> {"flag":false} ok
+HELD

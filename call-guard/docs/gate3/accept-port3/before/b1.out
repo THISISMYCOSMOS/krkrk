@@ -1,0 +1,31 @@
+mixed, contracts:[A1]                        applied=all fresh/written/changed, foreign/-/unchanged [{"v":"A1"},null]
+  import twice (no contracts)                applied=all same/-/unchanged, fresh/written/changed [{"v":"A1"},{"v":"A2"}]
+  third time                                 applied=all same/-/unchanged, same/-/unchanged
+contracts=upper                              applied=all fresh/written/changed, foreign/-/unchanged [{"v":"A1"},null]
+contracts=ox                                 applied=all fresh/written/changed, foreign/-/unchanged [{"v":"A1"},null]
+contracts=OXupper                            applied=all fresh/written/changed, foreign/-/unchanged [{"v":"A1"},null]
+contracts=padded                             THROW Error: call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged
+contracts=string                             THROW Error: call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged
+contracts=empty                              applied=all foreign/-/unchanged, foreign/-/unchanged [null,null]
+contracts=nullv                              THROW Error: call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged
+contracts=bech/short                         THROW Error: call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged
+crafted: A1 slot relabelled as A2, contracts [A2] applied=all fresh/written/changed [null,{"v":"A1"}]
+crafted: upper-case header address           applied=none unreadable/-/unchanged
+crafted: exports swapped between contracts   applied=none unreadable/-/unchanged [null,null]
+envelope box {"kdf":"scrypt"}                applied=all fresh/written/changed, fresh/written/changed
+envelope box {"it":1}                        applied=all fresh/written/changed, fresh/written/changed
+envelope box {"it":-5}                       applied=all fresh/written/changed, fresh/written/changed
+envelope box {}                              applied=all fresh/written/changed, fresh/written/changed
+envelope box {"v":4}                         applied=none unreadable/-/unchanged
+envelope box {"extra":1}                     applied=all fresh/written/changed, fresh/written/changed
+carried on A1, contracts:[A2]                applied=all foreign/-/unchanged, fresh/written/changed pending=0 [null,{"votes":9}]
+journal contract relabelled, key kept        applied=none unreadable/-/unchanged
+journal contract + key relabelled to A2      applied=all foreign/-/unchanged, carried/pending/changed [null,{"votes":9}] pend=b2b2
+journal A1 without a point, contracts [A2]   applied=all fresh/written/changed, busy/-/unchanged pend=0
+device has its own open call                 applied=all busy/-/unchanged, fresh/written/changed before [{"votes":0},null] after [{"votes":0},{"votes":9}] pend=1
+fail at write 1                              applied=none newer/error/unchanged, newer/not-written/unchanged, same/-/unchanged s1/s2=[{"n":1},{"n":1}] | retry: applied=all newer/written/changed, newer/written/changed, same/-/unchanged
+fail at write 2                              applied=none newer/undone/unchanged, newer/error/unchanged, same/-/unchanged s1/s2=[{"n":1},{"n":1}] | retry: applied=all newer/written/changed, newer/written/changed, same/-/unchanged
+fail at write 3                              applied=all newer/written/changed, newer/written/changed, same/-/unchanged s1/s2=[{"n":4},{"n":4}] | retry: applied=all same/-/unchanged, same/-/unchanged, same/-/unchanged
+fresh device, fail at write 1                applied=none fresh/error/unchanged, fresh/not-written/unchanged, fresh/not-written/unchanged | plain retry: applied=all fresh/written/changed, fresh/written/changed, fresh/written/changed | open(A1,s1): {"n":1}
+fresh device, fail at write 2                applied=none fresh/undone/changed, fresh/error/unchanged, fresh/not-written/unchanged | plain retry: applied=all older/refused/unchanged, fresh/written/changed, fresh/written/changed | open(A1,s1): VaultStateMissingError
+fresh device, fail at write 3                applied=none fresh/undone/changed, fresh/undone/changed, fresh/error/unchanged | plain retry: applied=all older/refused/unchanged, older/refused/unchanged, fresh/written/changed | open(A1,s1): VaultStateMissingError

@@ -15,7 +15,7 @@ vault가 더하는 것은 여섯이에요.
 앱 상태는 `forContract(앱 주소)`에 공식 형식 그대로 있어요. vault를 빼도 같은 `midnightDbName`·`accountId`·비밀번호의 맨 Level이 다 읽어요(V-I7). vault 메타는 고정 주소 `META`(32바이트 0)에 있고 Level이 같이 암호화해요.
 
 ```ts
-import { createVault, deviceSecret } from '@proof-kit/call-guard/vault'; // Node: locks: memoryLocks(), levelFactory: () => new Level(dir)도 넘겨요(9.1.3)
+import { createVault, deviceSecret } from '@proof-kit/call-guard/vault'; // Node: locks: memoryLocks(), levelFactory: () => new Level(dir)도 넘겨요(9.1.3). memoryLocks()는 프로세스에 하나라 vault마다 불러도 같은 표예요(1.2.6.1)
 const vault = await createVault({
   name: 'my-dapp', accountId: coinPublicKey,          // accountId = vault scope = guard scope (1.3.5)
   password: () => passphrase,                          // 또는 deviceSecret('my-dapp') (1.5.1, 기기 안 공격에 보호 0)
@@ -48,14 +48,15 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 10. `findDeployedContract`에 `initialPrivateState`를 넘기면 6.0.0은 저장된 값을 보지 않고 `set`해요(`dist/index.js` 5253행). vault에는 이것이 호출 뒤 저장과 같은 보통 쓰기라 **덮어쓰기를 막지 못해요.** `open()`/`create()` 뒤 `initialPrivateState` 없이 find를 부르세요. 그 줄은 audit `A-join-overwrite`·`A-silent-fresh`가 찾아요(정적 경고, 실행 중 막음은 `open()` 쪽만).
 11. `create()`는 사람이 "새 참가자"를 고른 때를 앱이 가려 불러야 해요. 기존 참가자에게 앱이 `create()`를 부르면 vault는 그것을 새 참가자와 구분하지 못해요(`open({ check })`의 체인 비교가 있을 때만 다음 열기에서 드러남).
+12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 디렉터리) 이 잠금은 닿지 않아요. Level 6.0.0은 연산마다 열고 닫아서 두 프로세스의 연산이 사이사이 끼어들 수 있고, vault는 그것을 막지 않아요.
 
 ## 시험
 
 | 시험 | 끝 기준 | 로그 |
 |---|---|---|
-| `node test/vault.unit.ts` | V-I1–V-I18(쓰기마다 끊김 표에 `create` 둘·`update({ mustExist })` 더함), 1.3 멤버 전부, 서명 키 두 방식, 점 있는 서명 키 멤버(`signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`: 쓰기마다 끊김, `expect`, 잠금 순서, `'off'` 거부), 1.6, 설정 오류, `changePassword` (Node, memory-level) | `test/logs/vault-unit.txt` |
+| `node test/vault.unit.ts` | V-I1–V-I18(쓰기마다 끊김 표에 `create` 둘·`update({ mustExist })` 더함), 1.3 멤버 전부, 서명 키 두 방식, 점 있는 서명 키 멤버(`signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`: 쓰기마다 끊김, `expect`, 잠금 순서, `'off'` 거부), 1.6, 설정 오류, `changePassword`, REPORT 2026-12-22 §2 바(vault 둘이 각자 `memoryLocks()`: `create()` 하나만 20/20, `update()` 잃음 0/20, 대조군 `isolatedLocks()` 20/20 잃음)·§2 사(`importRecord`의 `undone` 표시) (Node, memory-level) | `test/logs/vault-unit.txt` |
 | `node test/vault.prop.ts` | 무작위 100회(두 탭, 밖 쓰기, clear, 내보내기·가져오기, 무작위 끊김, N1 `open`·`create`) V-I1·V-I2·V-I4·V-I5·V-I7, `open`은 모형의 값 또는 `VaultStateMissingError`, `create`는 빈 키에만 씀 | — |
-| `node test/vault.open.ts` | N1(1.3.7) 14가지: `open` 없음·지움 표시 → 오류·쓴 것 0, `check` 참·거짓·던짐·잠금 밖, `create` 새 키·있는 키(밖 쓰기 포함)·지움 표시 뒤·`null` 거부, 두 탭 동시 `create` 20회 하나만, 다른 망, `update({ mustExist })`, 오류에 상태 0, 쓰기마다 끊김. 변이 넷(없음 숨김·덮어씀·`check` 무시·`mustExist` 무시) 모두 빨강 | `test/logs/vault-open.txt` |
+| `node test/vault.open.ts` | N1(1.3.7) 14가지 + REPORT §2 바 1가지(vault 둘이 각자 `memoryLocks()`, 10회): `open` 없음·지움 표시 → 오류·쓴 것 0, `check` 참·거짓·던짐·잠금 밖, `create` 새 키·있는 키(밖 쓰기 포함)·지움 표시 뒤·`null` 거부, 두 탭 동시 `create` 20회 하나만, 다른 망, `update({ mustExist })`, 오류에 상태 0, 쓰기마다 끊김. 변이 다섯(없음 숨김·덮어씀·`check` 무시·`mustExist` 무시·`memoryLocks()`가 부를 때마다 새 표) 모두 빨강 | `test/logs/vault-open.txt` |
 | `node test/vault.q4.ts` | 1.6 = Q4 20/20(제네시스 바뀜: `foreign-network`, H(S)·세대 불변, 쓰기 12종 거부, 바뀐 줄 0, 대기 항목 `foreign`·남음) + 변이 "망 검사 빼기" 20/20 빨강 | `test/logs/vault-q4.txt` |
 | `node test/vault.secret.ts` | 1.5.1 `device-secret`(fake-indexeddb): 정책 통과, 탭 셋 동시 → 비밀 하나, 잃으면 열기 거부·바뀐 줄 0 | — |
 | `node test/vault.browser.ts [v1 v2 race v3]` | V1 80/80 + META 받아들임, V2 두 탭 `update()` 50회씩 → 100·세대 +100(대조군 잃음), 소금 경주 상태·서명 키 각 0/10(대조군 10/10), V3 표식 0건(대조군은 보임) | `test/logs/vault-browser-{v1,v2,race,v3}.txt` |
@@ -73,7 +74,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 - V2 두 탭 `update()` 50회씩, 3/3회 100 반영·세대 +100. 감싸지 않은 맨 Level 대조군은 3회 모두 쓰기를 잃었어요(7개, 18개, 14개, `test/logs/vault-browser-v2.txt`).
 - 소금 경주 상태·서명 키 각 0/10, 맨 Level 대조군 10/10(`test/logs/vault-browser-race.txt`).
 - V3 프로필 파일 표식 0건, 평문 대조군은 찾힘(`test/logs/vault-browser-v3.txt`).
-- Q4 망 바뀜 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`). Node 단위 시험 41/41(`test/logs/vault-unit.txt`).
+- Q4 망 바뀜 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`). Node 단위 시험 43/43(`test/logs/vault-unit.txt`).
 - N1 lab 장면 28(`join-fresh-secret`, 가짜 체인 10회, `test/logs/n1-fix.txt`): 공식 예제식 join(plain-sdk·official-best·call-guard)은 #other-device·#store-wiped 60/60칸에서 오류 없이 새 비밀로 시작해 `lost`(체인 3 / 기기 1, 고치기 전 `test/logs/n1-repro.txt`는 vault 대상도 같았음). vault `open`/`create`로 붙는 vault-guard-portable은 30/30 `ok`, 조용한 새 비밀 0, 칸마다 사람 행동 1회(백업 가져오기, 새 참가자면 `create`). 새 참가자도 한 번 묻는 것이 이 방식의 비용이에요.
 - lab 격자에서 vault + portable 대상은, 강한 직접 일지 C와 call-guard가 함께 잃은 두 칸(`device-store-wiped`, `move-pending-export`)을 10/10씩 지켰어요(`test/logs/lab-grid-summary.txt` 3·4절). 가짜 체인의 2칸 × 10회이고, 장면은 우리 명세로 썼어요.
 

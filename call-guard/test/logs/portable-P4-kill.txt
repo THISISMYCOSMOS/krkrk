@@ -1,4 +1,4 @@
-# node test/portable.kill.ts — 2026-12-21T07:41:09Z, commit 54e7e35 (wt-portable), node v22.23.5
+# node test/portable.kill.ts — 2026-12-22T04:00:48Z, node v22.23.5, wt-port3 4956373 + working tree = the code of 64d722c (REPORT 2026-12-22 §2 라·바·사)
 steps (dry run): {"open:before":1,"open:after":1,"record:before":1,"index":2,"next":2,"level":2,"commit":2,"done":2,"record:after":1,"reconcile:before":1}
 ok   SIGKILL at open:before#1        s1=before entry=0 meta=settled | start-up reconcile - | re-import carried/stored -> expected
 ok   SIGKILL at open:after#1         s1=before entry=1 meta=settled | start-up reconcile conflict | re-import carried/stored -> expected
@@ -17,4 +17,22 @@ ok   SIGKILL at record:after#1       s1=backup entry=1 meta=settled | start-up r
 ok   SIGKILL at reconcile:before#1   s1=backup entry=1 meta=settled | start-up reconcile stored | re-import older/refused -> expected
 
 P4 (real kill): 15/15 SIGKILLs, lost 0 (threshold 0), wrong 0
+ok   write 2 fails, no kill: the failed import says applied=none fresh/undone,fresh/error,fresh/not-written
+ok   write 2 fails, no kill                       after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:before#1    after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:before#3    after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:after#1     after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:after#2     after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 3 fails, no kill: the failed import says applied=none fresh/undone,fresh/undone,fresh/error
+ok   write 3 fails, no kill                       after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#1    after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#2    after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#4    after: [vv-] | plain re-import applied=all same/-,same/-,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#5    after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:after#1     after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:after#2     after: [vv-] | plain re-import applied=all same/-,same/-,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:after#3     after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:after#4     after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+
+§2 사 (write fails, then SIGKILL): 12 SIGKILLs, 14 re-imports, not finished 0
 # exit 0

@@ -93,7 +93,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X17', name: '지움 표시 newer를 allowDelete 없이 씀', rule: '3.3 row 6, must-fix 4-3', patches: [
     { file: I, from: "        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; break; }\n", to: '' }] },
   { id: 'X32', name: '실린 백업의 위치 검사 빼기 (A→B→A로 해시만 같은 옛 점을 carried로, allowRollback 없이 되돌림)', rule: '3.3 row 7/10, E2E f1', patches: [
-    { file: I, from: "    const r: Relation = entry && r0 === 'same' && d && position(d, b) === 'older' ? 'older' : r0;", to: '    const r: Relation = r0;' }] },
+    { file: I, from: "    const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;", to: '    const r: Relation = r0;' }] },
+  { id: 'X40', name: '같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림)', rule: '3.3 row 8/10, REPORT 2026-12-22 §2 라', patches: [
+    { file: I, from: "  return at === 'newer' ? 'same' : at;", to: "  return at === 'newer' || at === 'diverged' || at === 'unknown' ? 'same' : at;" }] },
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
     { file: I, from: '  if (carried.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
 
@@ -112,6 +114,16 @@ const MUTATIONS: Mutation[] = [
     { file: I, from: "      if (!same) { x.row.outcome = 'race';", to: "      if (false) { x.row.outcome = 'race';" }] },
   { id: 'X39', name: '쓰는 순서 빼기 (파일 순서대로: 새 키를 먼저 써서 실패 뒤 지움 표시가 남음)', rule: 'N3 (나)', patches: [
     { file: I, from: '  for (const t of [...todo].sort((p, q) => rank(p) - rank(q))) {', to: '  for (const t of todo) {' }] },
+  { id: 'X41', name: '되돌린 지움 표시(undone)를 기록으로 봄 (같은 백업이 older: 다시 가져와도 안 끝남)', rule: '3.3.6 ③, REPORT 2026-12-22 §2 사', patches: [
+    { file: R, from: "  if (d === null || (d.tombstone === true && d.undone === true)) return 'fresh';", to: "  if (d === null) return 'fresh';" }] },
+  { id: 'X42', name: '새 키를 되돌릴 때 undone 표시를 안 함', rule: '3.3.6 ③, REPORT 2026-12-22 §2 사', patches: [
+    { file: I, from: "stateHash: 'absent', tombstone: true, undone: true };", to: "stateHash: 'absent', tombstone: true };" }] },
+  { id: 'X43', name: "fresh 쓰기를 expect null로 (되돌린 지움 표시 위에서 race)", rule: '1.3.2, REPORT 2026-12-22 §2 사', patches: [
+    { file: I, from: "      case 'fresh': todo.push({ x, act: 'copy', expect: expectOf(x.d), writeState: true }); break;", to: "      case 'fresh': todo.push({ x, act: 'copy', expect: null, writeState: true }); break;" }] },
+  { id: 'X44', name: 'fromVault가 vault 메타의 undone을 버림', rule: '1.3, REPORT 2026-12-22 §2 사', patches: [
+    { file: 'portable/vault-port.ts', from: " ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),", to: '' }] },
+  { id: 'X45', name: 'fromVault가 importRecord에 undone을 안 넘김', rule: '1.3.2, REPORT 2026-12-22 §2 사', patches: [
+    { file: 'portable/vault-port.ts', from: " ...(p.tombstone && p.undone ? { undone: true } : {}),", to: '' }] },
 
   // ---------------------------------------------------------------- extra probes: stale choices (0.10)
   { id: 'X19', name: '고를 때 본 기기 값(seen) 검사 빼기', rule: '0.10, 3.3.1, V-I15', patches: [

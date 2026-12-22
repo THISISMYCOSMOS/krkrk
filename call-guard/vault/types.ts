@@ -21,6 +21,8 @@ export interface KeyMeta {
   ancestry: Point[];          // most recent first, at most 16
   stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
   tombstone?: true; outsideWrites?: number; updatedAt: string; // updatedAt: display only (0.8)
+  /** REPORT §2 사: a tombstone portable's all-or-nothing put-back left on a key the device never held (CONTRACTS 3.3.6 ③). Judged as no record (fresh); any later write drops it. */
+  undone?: true;
   next?: { meta: KeyMeta; via: Via };
 }
 /** First write of a key that had no meta (1.2.4 step 3). */
@@ -34,7 +36,7 @@ export interface IndexEntry extends KeyRef { key: string }
 export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped';
 export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: string; generation?: number; detail: string }
 
-/** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there. */
+/** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there (one table per process). */
 export interface LockManagerLike {
   request<T>(name: string, options: { mode?: 'shared' | 'exclusive'; ifAvailable?: boolean }, cb: (lock: unknown) => Promise<T> | T): Promise<T>;
 }
@@ -59,7 +61,7 @@ export interface VaultOptions {
   signingKeys?: 'off' | 'include';
   signingKeyDelegate?: SigningKeyMembers | null;
   levelFactory?: LevelFactory;
-  /** Web Locks to use. Default navigator.locks. Node has none: pass memoryLocks() (one process only). */
+  /** Web Locks to use. Default navigator.locks. Node has none: pass memoryLocks() (one table per process: every vault of the process that uses it serializes with the others on the same store). A LockManager of your own must be the same object for every vault on one store. */
   locks?: LockManagerLike;
   /** Where the password comes from, shown by environment() (ui 5.4). deviceSecret() providers are recognised. */
   passwordSource?: PasswordSource;

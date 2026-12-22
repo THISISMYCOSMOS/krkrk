@@ -213,7 +213,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   // ---- meta arithmetic (1.2.1–1.2.3)
   const newLineage = () => `${vaultId}.${globalThis.crypto.randomUUID()}`;
   const now = () => new Date().toISOString();       // display only, never compared (0.8, V-I18)
-  const withHash = (m: KeyMeta, h: string): KeyMeta => { const o: KeyMeta = { ...m, stateHash: h, updatedAt: now() }; if (h === ABSENT) o.tombstone = true; else delete o.tombstone; delete o.next; return o; };
+  const withHash = (m: KeyMeta, h: string): KeyMeta => { const o: KeyMeta = { ...m, stateHash: h, updatedAt: now() }; if (h === ABSENT) o.tombstone = true; else delete o.tombstone; delete o.next; delete o.undone; return o; }; // undone: only importRecord('copy') sets it
   const fresh = (h: string): KeyMeta => { const l = newLineage(); return withHash({ v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, updatedAt: '' }, h); };
   const split = (m: KeyMeta): KeyMeta => ({ ...m, ancestry: [{ lineage: m.lineage, generation: m.generation }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage(), generation: m.generation + 1 });
   const ownLineage = (m: KeyMeta) => m.lineage.startsWith(vaultId + '.');
@@ -376,6 +376,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (mode === 'copy') {
         if (h !== point.stateHash) throw new InvalidArgumentError(`call-guard vault: ${what} point.stateHash does not match the state`);
         const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), stateHash: h, updatedAt: '' }, h);
+        // REPORT §2 사: portable's put-back of a key this device never held marks its tombstone, so the same backup is
+        // judged fresh again (not older); a mark on a live state is the caller's mistake
+        if (point.undone === true) { if (h !== ABSENT) throw new InvalidArgumentError(`call-guard vault: ${what} point.undone goes with a tombstone only`); nx.undone = true; }
         await writeSettled(slot, d, nx, 'copy', state);
       } else {
         if (!d) throw new InvalidArgumentError(`call-guard vault: ${what} 'rollback' needs a device record`);
@@ -415,7 +418,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     throw new VaultOfflineError('archive needs indexerUri (or a chain with anchor())');
   };
   const pointOf = (m: KeyMeta, privateStateId: string): KeyPoint => {
-    const { next: _n, updatedAt: _u, outsideWrites: _o, ...p } = m; return { ...p, privateStateId };
+    const { next: _n, updatedAt: _u, outsideWrites: _o, undone: _x, ...p } = m; return { ...p, privateStateId };
   };
 
   const vault: Vault = {

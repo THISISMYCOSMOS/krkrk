@@ -63,6 +63,31 @@ if (process.argv[2] === 'import') {
   process.exit(0);
 }
 
+// REPORT 2026-12-22 §2 사: a fresh device, three keys, the write #fail fails (all or nothing puts written keys back as
+// undone tombstones), and the child SIGKILLs itself at a vault write of the import or of the put-back.
+if (process.argv[2] === 'setup-fresh') {
+  const dir = process.argv[3];
+  const net = new FakeNet();
+  const a = await makeDevice('A', net);
+  for (const id of ['s1', 's2', 's3']) await a.vault.forContract(A1).set(id, v(1, id));
+  await deviceB(dir, net);
+  writeFileSync(join(dir, 'backup.cgbackup'), (await backupOf(a)).file);
+  writeFileSync(join(dir, 'net.json'), JSON.stringify({ genesis: net.genesisHash, time: net.time, landed: [] }));
+  process.exit(0);
+}
+if (process.argv[2] === 'import-fail') {
+  const [dir, step, nthS, failS] = process.argv.slice(3);
+  const nth = Number(nthS), fail = Number(failS);
+  const counts: Record<string, number> = {};
+  const hit = (s: string) => { counts[s] = (counts[s] ?? 0) + 1; if (s === step && counts[s] === nth) process.kill(process.pid, 'SIGKILL'); };
+  const dev = await deviceB(dir, netFrom(dir));
+  let n = 0;
+  const port = { ...dev.port, importRecord: async (...a: Parameters<Device['port']['importRecord']>) => { hit('record:before'); if (++n === fail) throw new Error('disk full'); await dev.port.importRecord(...a); hit('record:after'); } };
+  const rep = await doImport(dev, readFileSync(join(dir, 'backup.cgbackup'), 'utf8'), undefined, { vault: port } as Partial<ImportContext>);
+  process.stdout.write(`COUNTS ${JSON.stringify(counts)}\nREPORT ${JSON.stringify({ applied: rep.applied, rows: rep.rows.map((r) => `${r.verdict}/${r.outcome ?? '-'}`) })}\n`);
+  process.exit(0);
+}
+
 // ---------------------------------------------------------------- parent
 const self = fileURLToPath(import.meta.url);
 const run = (...args: string[]) => spawnSync(process.execPath, [self, ...args], { encoding: 'utf8', timeout: 120_000 });
@@ -107,3 +132,41 @@ for (const [step, nth] of points) {
 }
 console.log(`\nP4 (real kill): ${kills}/${points.length} SIGKILLs, lost ${lost} (threshold 0), wrong ${bad}`);
 if (bad || lost || kills !== points.length) process.exitCode = 1;
+
+// ---------------------------------------------------------------- REPORT §2 사: a write fails, then SIGKILL (or not)
+// Every case: a plain re-import (no choices) must finish: every row fresh or same, none older, applied 'all', all three
+// states = the backup's. Without a kill, the failed import's own report says 'none' and the re-import 'all'.
+let sKills = 0, sBad = 0, sCases = 0;
+const want = ['s1', 's2', 's3'].map((id) => H(v(1, id)));
+const finishes = async (dir: string, label: string) => {
+  const b = await deviceB(dir, netFrom(dir));
+  const mid = await Promise.all(['s1', 's2', 's3'].map(async (id) => (await b.vault.forContract(A1).get(id)) === null ? '-' : 'v'));
+  const rep = await doImport(b, readFileSync(join(dir, 'backup.cgbackup'), 'utf8'));
+  const fin = await Promise.all(['s1', 's2', 's3'].map(async (id) => H(await b.vault.forContract(A1).get(id))));
+  const rows = rep.rows.map((r) => `${r.verdict}/${r.outcome ?? '-'}`);
+  const ok = rep.applied === 'all' && rep.rows.every((r) => r.verdict === 'fresh' || r.verdict === 'same') && fin.every((h, i) => h === want[i]);
+  sCases++; if (!ok) sBad++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(44)} after: [${mid.join('')}] | plain re-import applied=${rep.applied} ${rows.join(',')} -> ${ok ? 'finished' : 'NOT FINISHED'}`);
+};
+for (const fail of [2, 3]) {
+  const sd = mkdtempSync(join(tmpdir(), 'cg-portable-kill-s-')); assert.equal(run('setup-fresh', sd).status, 0);
+  const dryS = run('import-fail', sd, 'none', '0', String(fail));
+  assert.equal(dryS.status, 0, dryS.stderr);
+  const sc = JSON.parse(dryS.stdout.split('COUNTS ')[1].split('\n')[0]) as Record<string, number>;
+  const first = JSON.parse(dryS.stdout.split('REPORT ')[1]) as { applied: string; rows: string[] };
+  const firstOk = first.applied === 'none'; if (!firstOk) sBad++;
+  console.log(`${firstOk ? 'ok  ' : 'FAIL'} write ${fail} fails, no kill: the failed import says applied=${first.applied} ${first.rows.join(',')}`);
+  await finishes(sd, `write ${fail} fails, no kill`);
+  rmSync(sd, { recursive: true, force: true });
+  for (const [step, n] of Object.entries(sc)) for (let k = 1; k <= n; k++) {
+    if (step === 'record:before' && k === fail) continue;                    // that write throws instead
+    const dir = mkdtempSync(join(tmpdir(), 'cg-portable-kill-s-')); assert.equal(run('setup-fresh', dir).status, 0);
+    const r = run('import-fail', dir, step, String(k), String(fail));
+    if (r.signal !== 'SIGKILL') { console.log(`FAIL write ${fail} fails, ${step}#${k}: child was not killed`); sBad++; rmSync(dir, { recursive: true, force: true }); continue; }
+    sKills++;
+    await finishes(dir, `write ${fail} fails, SIGKILL at ${step}#${k}`);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+console.log(`\n§2 사 (write fails, then SIGKILL): ${sKills} SIGKILLs, ${sCases} re-imports, not finished ${sBad}`);
+if (sBad) process.exitCode = 1;

@@ -1,0 +1,8 @@
+SIGKILL before vault write 1 (SIGKILL): after kill [null,null,null] | re-import applied=all fresh/written,fresh/written,fresh/written [1,1,1]
+SIGKILL after vault write 1 (SIGKILL): after kill [1,null,null] | re-import applied=all same/-,fresh/written,fresh/written [1,1,1]
+SIGKILL after vault write 2 (SIGKILL): after kill [1,1,null] | re-import applied=all same/-,same/-,fresh/written [1,1,1]
+SIGKILL before vault write 3 (SIGKILL): after kill [1,1,null] | re-import applied=all same/-,same/-,fresh/written [1,1,1]
+SIGKILL after vault write 3 (SIGKILL): after kill [1,1,1] | re-import applied=all same/-,same/-,same/- [1,1,1]
+write 3 fails, SIGKILL before vault write 4 (SIGKILL): after kill [1,1,null] | re-import applied=all same/-,same/-,fresh/written [1,1,1]
+write 3 fails, SIGKILL after vault write 4 (SIGKILL): after kill [1,null,null] | re-import applied=all same/-,older/refused,fresh/written [1,null,1]  <-- NOT RESTORED | with allowRollback: all [1,1,1]
+write 3 fails, SIGKILL after vault write 5 (SIGKILL): after kill [null,null,null] | re-import applied=all older/refused,older/refused,fresh/written [null,null,1]  <-- NOT RESTORED | with allowRollback: all [1,1,1]
