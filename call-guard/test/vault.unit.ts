@@ -6,7 +6,9 @@ import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/in
 import { deriveKey, unseal, decode } from '../src/seal.ts';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { META, H, VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
-import { PW, ADDR_A, ADDR_B, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, type Env } from './vault.helpers.ts';
+import { PW, ADDR_A, ADDR_B, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
+import { createVault, memoryLocks } from '../vault/index.ts';
+import { isolatedLocks } from '../vault/locks.ts';
 
 const key = (addr: string, id: string, scope = 'acct-1') => keyOf(addr.toLowerCase(), id, scope);
 const SK1 = { tag: 'schnorr', value: '11'.repeat(32) } as any;
@@ -545,6 +547,34 @@ await check('clear(): tombstones this contract\'s indexed keys, removes its othe
   await v.forContract(ADDR_A).clear();
   assert.equal(await bare(e).forContract(ADDR_A).get('a'), null); assert.equal(await bare(e).forContract(ADDR_A).get('unknown'), null);
   assert.equal(await v.forContract(ADDR_B).get('b'), 2); assert.equal((await v.meta(ADDR_A, 'a'))!.tombstone, true);
+});
+
+// ---------- REPORT 2026-12-22 §2 바 / 사
+await check('REPORT §2 바: two vaults on one store in one process, each made with its own memoryLocks() call (the README Node line): 20/20 one create() goes in, 0/20 update() lost; control: two isolated lock tables lose writes', async () => {
+  assert.equal(memoryLocks(), memoryLocks(), 'one lock table per process');
+  const round = async (mk: () => ReturnType<typeof memoryLocks>, i: number) => {
+    const db = new CrashLevel(); const chain = fakeChain(); const name = `vt-two-${i}-${Math.random().toString(36).slice(2, 8)}`;
+    const mkv = () => createVault({ name, accountId: 'acct-1', password: () => PW, networkId: 'undeployed', chain, locks: mk(), levelFactory: () => db as any, signingKeyDelegate: null });
+    const a = await mkv(), b = await mkv();
+    const rs = await Promise.allSettled([a.create(ADDR_A, 's', { sk: 'a' }), b.create(ADDR_A, 's', { sk: 'b' })]);
+    const won = rs.filter((r) => r.status === 'fulfilled') as PromiseFulfilledResult<{ sk: string }>[];
+    const stored = (await a.open<{ sk: string }>(ADDR_A, 's')).sk;
+    await a.create(ADDR_A, 'n', { n: 0 });
+    await Promise.all([a, b].map((v) => (async () => { for (let j = 0; j < 5; j++) await v.update<{ n: number }>(ADDR_A, 'n', (c) => ({ n: c!.n + 1 })); })()));
+    const n = (await b.open<{ n: number }>(ADDR_A, 'n')).n;
+    return { both: won.length === 2, wrong: won.some((r) => r.value.sk !== stored), lost: n !== 10 };
+  };
+  const tally = async (mk: () => ReturnType<typeof memoryLocks>) => {
+    const t = { both: 0, wrong: 0, lost: 0 };
+    for (let i = 0; i < 20; i++) { const r = await round(mk, i); t.both += +r.both; t.wrong += +r.wrong; t.lost += +r.lost; }
+    return t;
+  };
+  const shared = await tally(() => memoryLocks());
+  const control = await tally(() => isolatedLocks());
+  console.log(`  memoryLocks() per vault: both create() resolved ${shared.both}/20, a caller holds a secret not stored ${shared.wrong}/20, update() lost ${shared.lost}/20`);
+  console.log(`  control isolatedLocks() per vault: both ${control.both}/20, wrong ${control.wrong}/20, lost ${control.lost}/20`);
+  assert.deepEqual(shared, { both: 0, wrong: 0, lost: 0 });
+  assert.ok(control.both + control.lost > 0, 'the control (one table per vault, as before) loses');
 });
 
 summary('vault unit');

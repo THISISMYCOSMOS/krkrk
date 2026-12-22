@@ -1,6 +1,6 @@
 // N1 (FINDINGS 2026-12-22 H1–H4): vault open() / create() / update({ mustExist }), CONTRACTS 1.3.7. Opening never makes a
 // state, creating never writes over one, and a check against the chain runs only when the app gives one. Every check
-// runs on the shipped vault and on four mutants (a copy of vault/ with one line changed, as test/vault.q4.ts does);
+// runs on the shipped vault and on five mutants (a copy of vault/ with one line changed, as test/vault.q4.ts does);
 // each mutant must turn at least one check red.
 //   node test/vault.open.ts [--log test/logs/vault-open.txt]
 import assert from 'node:assert/strict';
@@ -182,6 +182,21 @@ const CHECKS: [string, (mod: VaultMod) => Promise<void>][] = [
       assert.equal((await v2.meta(ADDR_A, 'k'))!.generation, 1, `cut ${k}: generation 1 either way`);
     }
   }],
+  ['REPORT §2 바: two vaults on one store in one process, each with its own memoryLocks() call: two create() at once x 10 -> one goes in, the other VaultStateExistsError; 2 x 5 update() -> 10', async (mod) => {
+    assert.equal(mod.memoryLocks(), mod.memoryLocks(), 'one lock table per process');
+    for (let i = 0; i < 10; i++) {
+      const e = { db: new CrashLevel(), chain: fakeChain(), events: [] };
+      const name = `vt-two-${i}-${Math.random().toString(36).slice(2, 8)}`;
+      const mk = () => mod.createVault({ name, accountId: 'acct-1', password: () => PW, networkId: 'undeployed', chain: e.chain, locks: mod.memoryLocks(), levelFactory: () => e.db as any, signingKeyDelegate: null });
+      const a = await mk(), b = await mk();
+      const rs = await Promise.allSettled([a.create(ADDR_A, 'k', { s: 'a' }), b.create(ADDR_A, 'k', { s: 'b' })]);
+      assert.equal(rs.filter((r) => r.status === 'fulfilled').length, 1, `round ${i}: one create goes in`);
+      assert.ok(rs.some((r) => r.status === 'rejected' && Exists(r.reason)), `round ${i}: the other is refused`);
+      await a.create(ADDR_A, 'n', { n: 0 });
+      await Promise.all([a, b].map((v) => (async () => { for (let j = 0; j < 5; j++) await v.update<{ n: number }>(ADDR_A, 'n', (c) => ({ n: c!.n + 1 })); })()));
+      assert.equal((await b.open<{ n: number }>(ADDR_A, 'n')).n, 10, `round ${i}: no update lost`);
+    }
+  }],
 ];
 
 async function run(mod: VaultMod, label: string) {
@@ -199,6 +214,7 @@ const MUTANTS = [
   { name: 'create가 있는 상태를 덮어씀', from: 'if (state !== null && state !== undefined) throw new VaultStateExistsError(slot.key, meta?.generation ?? 0);', to: '' },
   { name: 'check 결과를 무시', from: 'if (o?.check && (await o.check(state as PS)) !== true) throw', to: 'if (false) throw' },
   { name: 'update mustExist 무시', from: 'if (o?.mustExist && (state === null || state === undefined)) throw', to: 'if (false) throw' },
+  { name: 'memoryLocks()가 부를 때마다 새 잠금 표 (REPORT §2 바)', file: 'locks.ts', from: 'return (g[SHARED] ??= isolatedLocks());', to: 'return isolatedLocks();' },
 ];
 async function mutantModule(m: (typeof MUTANTS)[number], i: number): Promise<{ mod: VaultMod; dir: string }> {
   const src = path.join(here, '..', 'vault');
@@ -207,7 +223,7 @@ async function mutantModule(m: (typeof MUTANTS)[number], i: number): Promise<{ m
   process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
   for (const f of readdirSync(src).filter((x) => x.endsWith('.ts'))) {
     let s = readFileSync(path.join(src, f), 'utf8').replaceAll("'../src/", "'../../src/").replaceAll("'../package.json'", "'../../package.json'").replaceAll("'../portable/", "'../../portable/");
-    if (f === 'vault.ts') {
+    if (f === ((m as { file?: string }).file ?? 'vault.ts')) {
       const n = s.split(m.from).length - 1;
       if (n !== 1) throw new Error(`mutant "${m.name}": site found ${n} times (must be exactly once)`);
       s = s.replace(m.from, m.to);
