@@ -1,0 +1,36 @@
+pos p01-nullish                        FLAGGED A-silent-fresh@2
+pos p02-or                             FLAGGED A-silent-fresh@3
+pos p03-ternary-present                FLAGGED A-silent-fresh@3
+pos p04-if-assign                      FLAGGED A-silent-fresh@3
+pos p05-then                           silent  
+pos p06-await-then                     silent  
+pos p07-try-catch                      silent  
+pos p08-catch-chain                    silent  
+pos p09-open-missing-auto-create       silent  
+pos p10-helper-hop                     silent  
+pos p11-destructure-default            silent  
+pos p12-vault-update                   silent  
+pos p13-boolean-flag                   silent  
+pos p14-set-in-if                      silent  
+pos p15-inline-if-get                  silent  
+pos p16-find-initial                   silent  A-join-overwrite@3
+pos p17-odd-name                       silent  
+pos p18-switch-exists                  silent  
+pos p19-assign-later                   silent  
+pos p20-lodash-isNil                   silent  
+== pos: A-silent-fresh 4/20; with A-join-overwrite 5/20
+neg n01-deploy-only                    silent  
+neg n02-throw                          silent  H-no-state-dead-end@2
+neg n03-user-confirmed                 silent  
+neg n04-get-user-confirmed             FLAGGED H-no-state-dead-end@2 A-silent-fresh@5
+neg n05-seed-derived                   silent  
+neg n06-ui-default                     silent  
+neg n07-provider-other                 FLAGGED A-silent-fresh@3
+neg n08-new-id-after-present-throw     silent  
+neg n09-throw-expr                     silent  
+neg n10-log-null                       silent  
+== neg: A-silent-fresh 2/10; with A-join-overwrite 2/10
+demo 3 files [ 'H-no-tab-lock page.ts:84', 'C-deploy-no-unload-guard page.ts:129' ]
+playground 9 files [ 'H-no-tab-lock vote/env.ts:17' ]
+lab 52 files [ 'A-join-overwrite engine/fake-sdk.ts:50' ]
+exit=0

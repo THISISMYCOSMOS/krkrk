@@ -1,0 +1,24 @@
+lab/subjects/t3/cg.ts(12,22): error TS2307: Cannot find module './node_modules/@proof-kit/call-guard/dist/src/index.js' or its corresponding type declarations.
+lab/subjects/t3/cg.ts(13,27): error TS2307: Cannot find module './node_modules/@proof-kit/call-guard/dist/vault/index.js' or its corresponding type declarations.
+lab/subjects/t3/cg.ts(14,30): error TS2307: Cannot find module './node_modules/@proof-kit/call-guard/dist/portable/index.js' or its corresponding type declarations.
+lab/t3/devnet.ts(20,23): error TS7016: Could not find a declaration file for module 'ws'. '/home/user/krkrk/call-guard/node_modules/ws/wrapper.mjs' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/ws` if it exists or add a new declaration (.d.ts) file containing `declare module 'ws';`
+lab/t3/devnet.ts(31,30): error TS2307: Cannot find module '../subjects/t3/node_modules/@proof-kit/call-guard/dist/src/chain/indexer.js' or its corresponding type declarations.
+lab/t3/devnet.ts(32,30): error TS2307: Cannot find module '../subjects/t3/node_modules/@proof-kit/call-guard/dist/src/core/nullifiers.js' or its corresponding type declarations.
+lab/t3/devnet.ts(64,121): error TS2345: Argument of type 'any' is not assignable to parameter of type 'never'.
+lab/t3/devnet.ts(139,3): error TS2416: Property 'advance' in type 'DevnetChain' is not assignable to the same property in base type 'DevnetChainLike'.
+  Type '(ms: number) => Promise<unknown>' is not assignable to type '(ms: number) => Promise<void>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+      Type 'unknown' is not assignable to type 'void'.
+lab/t3/devnet.ts(140,3): error TS2416: Property 'advanceTo' in type 'DevnetChain' is not assignable to the same property in base type 'DevnetChainLike'.
+  Type '(t: number) => Promise<unknown>' is not assignable to type '(t: number) => Promise<void>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+      Type 'unknown' is not assignable to type 'void'.
+lab/t3/devnet.ts(141,3): error TS2416: Property 'advancePastTtl' in type 'DevnetChain' is not assignable to the same property in base type 'DevnetChainLike'.
+  Type '(marginMs: number) => Promise<unknown>' is not assignable to type '(marginMs: number) => Promise<void>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+      Type 'unknown' is not assignable to type 'void'.
+lab/t3/devnet.ts(433,51): error TS2322: Type 'DevnetChain' is not assignable to type 'DevnetChainLike'.
+  The types returned by 'advance(...)' are incompatible between these types.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<void>'.
+      Type 'unknown' is not assignable to type 'void'.

@@ -1,0 +1,6 @@
+12 control, follow.ts without scopeNow, A->B after submit: stored:SucceedEntirely; A 0 (guard writes 0), B 1 (guard writes 1); journal 0
+12 follow.ts + scopeNow, A->B after submit: notstored:foreign; A 0 (guard writes 0), B 0 (guard writes 0), journal [submitted@A] -> back on A reconcile stored, A 1 (guard writes 1), again ''; B 0 (guard writes 0); submitted as [A]; journal 0
+13a stale decision across tabs: both tabs show conflict (A 99) -> tab 2 drop ok:removed, A 99, journal 0 -> tab 2 next call notstored:conflict (A 55, journal 1) -> tab 1 old 'store' stale, old 'drop' stale: A 55, guard writes 0->0, journal 1 -> tab 1 fresh conflict 'store' ok:removed: A 100, journal
+13b stale 'drop' after the stored state was restored (conflict shown at A 99, now A 0): old 'drop' stale, made-up seen stale: A 0, guard writes 0->0, journal 1 -> reconcile stored, A 1, journal 0
+14 A->B while proving: follow.ts + scopeNow: notsent, A 0 (guard writes 0), B 0 (guard writes 0), submitted as [], journal 0 | pinned: stored:SucceedEntirely, A 1 (guard writes 1), B 0 (guard writes 0), submitted as [A], journal 0 | control (pinned store, following submitter, no scopeNow): stored:Su
+ok browser: 14 trials passed (Chromium chromium-1243)

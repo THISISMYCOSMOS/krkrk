@@ -1,0 +1,10 @@
+call 1: Error offline
+reconcile: [ 'stored' ]
+after call 1: { flag: true } gen 2
+after call 2 (chain applied call1, call2): { flag: false } gen 3
+inspect old backup on the same device: older/-/unchanged the backup is an earlier point of the device's history: refused (allowRollback to go back; the chain may be ahead); the carried call is not journaled unless the backup side is taken
+import (no choices): older/refused/unchanged carriedEntry not-written
+state after import: { flag: false } gen 3 | pending 0
+expected {flag:false} (chain ran call1 then call2), got {"flag":false}
+PASS f1 old carried backup replayed on an A-B-A state rolls the device back to call 1's next state with no allowRollback
+exit=0

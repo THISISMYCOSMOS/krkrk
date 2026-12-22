@@ -1,0 +1,6 @@
+| A16-E5 | FailEntirely, TTL+여유 지남 | v9 / v10 guard (같은 일지의 사본) | v9 dropped / v10 undecidable(cross-era) (I37) | v9 dropped (fail-entirely) / v10 undecidable (cross-era) | I37 |
+| A16-N1 | 미저장 (origin 없음) | block 1을 주는 reader, 같은 체인 (block 1이 항목보다 앞) | stored (전과 같음) | stored, 값 v1 4 | I14 올리는 길 |
+| A16-N2 | 미저장 (옛 체인에 착지, origin 없음) | 같은 제네시스로 다시 만든 체인 (block 1이 TTL+여유 뒤) | foreign, 남김 (전: dropped로 후보 삭제); discard({ id })로 지움 | foreign (kept), 저장 0; discard → discard | I14 (B1) |
+| A16-N3 | 미저장 (옛 체인에 착지, origin 없음) | 같은 제네시스로 TTL 안에 다시 만든 체인 | dropped = 문서에 적은 남은 틈 (origin 없는 옛 항목은 block 1 시각으로만 가림) | dropped (expired): 틈 재현 | I14 남은 틈 |
+| A16-IDB | 미저장 + 저장 후 미삭제 (IndexedDB, 0.1.0 browser 진입점의 저장소) | 이 판의 IndexedDbJournalStore + guard | 읽기 실패 0(#id 기록 그대로), stored 둘, 추가 저장 1·0회 | unreadable 0, stored+stored, 저장 1회 | I33 나(IndexedDB #id), A16 |
+ok A16 upgrade table: 28 rows (0.1.0 entries from git code opened by this checkout)

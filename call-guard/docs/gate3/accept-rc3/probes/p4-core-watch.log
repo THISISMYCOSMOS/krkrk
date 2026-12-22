@@ -1,0 +1,2 @@
+press again after 0 ms: WalletRefusedError wasNotSent=true | 2nd RefusedCallLandedError | chain 1 stored 1 ok | events journal,beforeSubmit,settled:stored(refused)
+press again after 2500 ms: WalletRefusedError wasNotSent=true | 2nd stored | chain 2 stored 2 <-- ONE INTENT LANDED TWICE | events journal,beforeSubmit,settled:stored(refused),journal,beforeSubmit,submitted,settled:stored

@@ -1,0 +1,4 @@
+B: wait | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:done
+presses 2 | node received 1 | votes 1
+BROKEN: A is told "done", A was never sent
+exit=0

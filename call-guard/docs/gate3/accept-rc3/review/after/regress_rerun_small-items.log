@@ -1,0 +1,5 @@
+error names: CallNotStoredError -> Error | PendingCallError -> Error
+U3 fresh pending retryAfterMs: 720003 (tx normally visible in 10-20 s)
+U5 TTL 30 s: blocked until chain +151 s
+U2 leftover stored, new call fails in the contract: wasNotSent true | settled on error? false | state {"votes":1} | screen "요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." [ 'retry' ]
+exit=0

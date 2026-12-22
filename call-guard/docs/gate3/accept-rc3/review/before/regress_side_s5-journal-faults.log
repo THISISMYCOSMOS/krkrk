@@ -1,0 +1,18 @@
+on-chain journal=kept | after restart ["stored"] saved=true 
+     detail: not on chain yet; it can still land until 2026-12-22T09:10:50.451Z (chain time 2026-12-22T09:00:50.333Z); this call's journal write after the hand-over failed (EACCES: permission denied, open '/tmp/cgs5-s61446/journal/6327eb93a7152d2938909b01afa1246e8bb382bbc7
+chmod 000 folder (healed before restart)                   pending/not-on-chain journal=unknown | after restart ["stored"] saved=true 
+entry replaced by a directory                              pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+entry truncated to half                                    pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+entry emptied                                              pending/not-on-chain journal=unknown | after restart [] saved=false 
+entry deleted only                                         pending/not-on-chain journal=kept | after restart ["stored"] saved=true 
+folder renamed away and back                               pending/not-on-chain journal=unknown | after restart ["busy"] saved=false 
+salt deleted (age-based cleaner: salt is the oldest file)  pending/not-on-chain journal=kept | after restart ["unreadable"] saved=false <-- "kept" but the landed state is lost
+     detail: not on chain yet; it can still land until 2026-12-22T09:10:52.082Z (chain time 2026-12-22T09:00:51.966Z)
+folder deleted, another process reopens the journal        pending/not-on-chain journal=kept | after restart ["unreadable"] saved=false <-- "kept" but the landed state is lost
+     detail: not on chain yet; it can still land until 2026-12-22T09:10:52.402Z (chain time 2026-12-22T09:00:52.280Z)
+salt replaced                                              pending/not-on-chain journal=kept | after restart ["unreadable"] saved=false <-- "kept" but the landed state is lost
+     detail: not on chain yet; it can still land until 2026-12-22T09:10:52.820Z (chain time 2026-12-22T09:00:52.662Z)
+older copy ('built') restored, later writes blocked        pending/not-on-chain journal=kept | after restart ["dropped"] saved=false <-- "kept" but the landed state is lost
+     detail: not on chain yet; it can still land until 2026-12-22T09:10:53.123Z (chain time 2026-12-22T09:00:53.003Z); this call's journal write after the hand-over failed (EACCES: permission denied, open '/tmp/cgs5-w5k0Sl/journal/6327eb93a7152d2938909b01afa1246e8bb382bbc7
+BROKEN in 4 case(s)
+exit=0

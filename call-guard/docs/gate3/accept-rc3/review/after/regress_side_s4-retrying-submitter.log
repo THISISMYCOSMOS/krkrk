@@ -1,0 +1,5 @@
+1st callTx: WalletRefusedError: call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent. Its journal entry is kept until 2026-12-22T09:08:27.366Z in case it  | wasNotSent true | ALREADY ON CHAIN at that moment: 1 | journal entries 1 | chain lookups by guard 0
+reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"c0a8e600-02de-4b61-9760-d30e3914c76a","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac99
+user presses again: SucceedEntirely | on chain 2 | device votes 2
+BROKEN: wasNotSent=true for a tx that was on chain; second send landed, first private state lost
+exit=0

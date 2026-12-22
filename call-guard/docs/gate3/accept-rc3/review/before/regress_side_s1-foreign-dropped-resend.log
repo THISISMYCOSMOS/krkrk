@@ -1,0 +1,8 @@
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision reconcile dropped
+  step send  
+flow.resume -> done  sends: 1
+[resume] exit=0 on chain: tip,tip
+BROKEN: "tip" pressed once, landed 2 times (flow re-sent a landed call)
+exit=0

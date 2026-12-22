@@ -1,0 +1,5 @@
+original box header: {"v":3,"kdf":"pbkdf2-sha256","it":600000}
+import of file with box { kdf: "scrypt", it: 1 }: fresh/written/changed | B state {"votes":7}
+
+BROKEN f2 envelope kdf/it are decorative: altered values accepted
+exit=0

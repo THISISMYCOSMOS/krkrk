@@ -1,0 +1,9 @@
+0 {"who":"P1","r":"EXISTS","tries":17} {"who":"P2","r":"EXISTS","tries":13} final {"sk":"P2"}
+1 {"who":"P1","r":"EXISTS","tries":12} {"who":"P2","r":"CREATED","tries":3} final {"sk":"P2"}
+2 {"who":"P1","r":"EXISTS","tries":15} {"who":"P2","r":"CREATED","tries":5} final {"sk":"P2"}
+3 {"who":"P1","r":"CREATED","tries":9} {"who":"P2","r":"EXISTS","tries":11} final {"sk":"P1"}
+4 {"who":"P1","r":"EXISTS","tries":12} {"who":"P2","r":"CREATED","tries":5} final {"sk":"P2"}
+5 {"who":"P1","r":"EXISTS","tries":15} {"who":"P2","r":"CREATED","tries":10} final {"sk":"P2"}
+two processes: both told CREATED in 0/6
+one process, two vaults, separate memoryLocks(): both created 20/20 []
+exit=0

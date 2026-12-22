@@ -1,0 +1,12 @@
+[a_retry_wrapper] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+   ui: state=not-sent "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." actions=retry
+   after the advised retry: node received 2, landed 2, device {"votes":1} -> DOUBLE SEND + first landed state lost
+[b_popup_closed_after_relay] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+   ui: state=not-sent "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." actions=retry
+   after the advised retry: node received 2, landed 2, device {"votes":1} -> DOUBLE SEND + first landed state lost
+[c_permission_no_type] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+   ui: state=not-sent "Your request was not sent. Nothing changed, so it is fine to do it again." actions=retry
+   after the advised retry: node received 2, landed 2, device {"votes":1} -> DOUBLE SEND + first landed state lost
+[flow] call -> human not-sent.wallet-rejected; intent.sent=no
+[flow] retry -> done; landed on chain: 2, device {"votes":1}
+exit=0

@@ -1,0 +1,5 @@
+callTx error: Error: call-guard: private state value at stored private state.notes.c0ffee5ecretdeadbeef00112233445566778899aabbccddeeff0011223344.at is a Date, which the journal cannot store exactly (I26). Allowed: null, boolean, string, finite number, bigint, Uint8Array, a
+export skipped: [{"key":"dc7183318c917f38d97eb7efbb3c3f33e9a3e7de7783445d9625f1017e247b27","reason":"outside-range"}]
+secret key c0ffee5ecretdead… appears in the thrown error
+BROKEN f4 JournalValueError message / .path contains a secret object key of the private state
+exit=0

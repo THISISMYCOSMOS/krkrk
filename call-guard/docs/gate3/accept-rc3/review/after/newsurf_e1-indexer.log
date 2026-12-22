@@ -1,0 +1,16 @@
+(block 1 000000000000…, now 000000000000…): the network was re-created with the same genesis; kept; discar"]
+  state / entry              [null,"submitted origin=00000000000000000000000000000000000000000000000000000000000000b1"]
+  discard({id})              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is readable and from this network; use reconcile() or resolve()"}
+  discard force              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is readable and from this network; use reconcile() or resolve()"}
+  resolve store              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is from another instance of this network (written on another instance of this network (block 1 000000000000…, now 000000000000…)); use discard()"}
+  next callTx                {"ERR":"Error","notSent":true,"msg":"call-guard: an earlier call on this private state was submitted and is not settled yet (foreign: written on another instance of this network (block 1 000000000000…, now 0"}
+## identity none yet, then instance with LATE block 1 time (> TTL) 
+  callTx                     {"ERR":"Error","outcome":"offline","notSent":false,"msg":"no answer from the chain: indexer error: block 1 is pruned"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           ["foreign/kept: written before this chain began (its block 1 is from 2026-12-22T10:03:01.252Z, past the entry's TTL 2026-12-22T09:13:02.252Z + 120 s): the network was"]
+  state / entry              [null,"submitted origin=undefined"]
+  discard({id})              {"key":"cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35","action":"discard","entry":{"key":"cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35","id":"8a6c1976-692d-404d-a4e7-cb771a2029b3","contractAddress":"c1","privateStateId":"ps","circuitId":"v","phase":"submitted","prevHash":"74234e98afe7498fb5
+  discard force              null
+  resolve store              {"ERR":"StaleDecisionError","notSent":false,"msg":"call-guard: the journal entry that was shown is gone (I32); nothing was changed. Run reconcile() and decide again on what it shows now"}
+  next callTx                {"txId":"16326014d6c958aca6c60dc81f7fff2db92ed6167c7da0b090a82de8a455c518","status":"SucceedEntirely","blockHeight":502,"journal":"removed","cleanup":[],"private":{"nextPrivateState":{"votes":1}},"public":{"txId":"16326014d6c958aca6c60dc81f7fff2db92ed6167c7da0b090a82de8a455c518","status":"SucceedEntirely","blockHeight":502}}
+exit=0

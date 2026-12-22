@@ -1,0 +1,39 @@
+src CallNotStoredError           callTx -> auto checking sendAgain false
+src CoinConflictError            callTx -> show not-sent sendAgain true
+src InvariantError               callTx -> show stopped sendAgain false
+src JournalOwnershipError        callTx -> show not-sent sendAgain true
+src JournalUnreadableError       callTx -> show unreadable sendAgain false
+src JournalValueError            callTx -> show app-bug sendAgain false
+src NotSentError                 callTx -> show not-sent sendAgain true
+src PendingCallError             callTx -> auto previous-call-open sendAgain false
+src RefusedCallLandedError       callTx -> show refused-landed sendAgain false
+src StaleDecisionError           callTx -> auto unknown sendAgain false
+src WalletRefusedError           callTx -> show wallet-refused sendAgain true
+vault VaultConfigError             callTx -> auto unknown sendAgain false
+vault VaultForeignNetworkError     callTx -> auto unknown sendAgain false
+vault VaultOfflineError            callTx -> auto unknown sendAgain false
+vault VaultRaceError               callTx -> auto unknown sendAgain false
+vault VaultSigningKeysOffError     callTx -> auto unknown sendAgain false
+vault VaultStaleDecisionError      callTx -> auto unknown sendAgain false
+vault VaultStateExistsError        callTx -> auto unknown sendAgain false
+vault VaultStateMismatchError      callTx -> auto unknown sendAgain false
+vault VaultStateMissingError       callTx -> auto unknown sendAgain false
+codes 21 text missing 0
+stored       undefined          show saved false
+stored       double-landing     show double-landing false
+dropped      undefined          show did-not-land true
+dropped      double-landing     show double-landing false
+pending      undefined          auto checking false
+pending      double-landing     show double-landing false
+offline      undefined          auto offline false
+offline      double-landing     show double-landing false
+busy         undefined          auto checking false
+busy         double-landing     show double-landing false
+conflict     undefined          show landed-but-changed false
+conflict     double-landing     show double-landing false
+undecidable  undefined          show partly-landed false
+undecidable  double-landing     show double-landing false
+foreign      undefined          show other-network false
+foreign      double-landing     show double-landing false
+unreadable   undefined          show unreadable false
+unreadable   double-landing     show double-landing false

@@ -1,0 +1,5 @@
+1st callTx: NotSentError: call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent | wasNotSent true | ALREADY ON CHAIN at that moment: 1 | journal entries 0 | chain lookups by guard 0
+reconcile: []
+user presses again: SucceedEntirely | on chain 2 | device votes 1
+BROKEN: wasNotSent=true for a tx that was on chain; second send landed, first private state lost
+exit=0

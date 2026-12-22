@@ -1,0 +1,6 @@
+PASS guarded: profile files marker hits after SIGKILL = 0 (expect 0)
+PASS guarded: marker hits after restart+reconcile (dump + files) = 0 (expect 0)
+PASS guarded: IndexedDB files on disk are non-empty (127728 bytes)
+PASS control (plaintext store): in-page dump marker hits = 3 (expect >= 1)
+PASS control (plaintext store): profile-file marker hits alive/after SIGKILL = 9/9 (expect >= 1: the file scan can find them)
+ok browser plaintext: guarded 0 hits in IndexedDB dump, storages and profile files; control found markers

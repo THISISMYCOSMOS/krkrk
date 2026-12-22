@@ -1,0 +1,69 @@
+== doctor: exit=0 changed=false leaks=[]
+   call-guard doctor: /tmp/cgadv-pfwZEy/journal: 0 entries, 0 unreadable (read-only)
+   - nothing journaled: no unsettled calls. Private state and chain agree as far as this journal knows.
+   
+== bundle: exit=0 changed=false leaks=[]
+   call-guard doctor --bundle: wrote /tmp/cgadv-pfwZEy/b.json (0 entries; no private state, no password)
+   {
+     "format": "call-guard-support/1",
+     "producer": "cli",
+     "exportedAt": "2026-12-22T09:09:22.392Z",
+     "version": {
+       "callGuard": "0.1.1-rc2",
+       "node": "22.23.5"
+== bundle stdout: exit=0 changed=false leaks=[]
+   {
+     "format": "call-guard-support/1",
+     "producer": "cli",
+     "exportedAt": "2026-12-22T09:09:22.566Z",
+     "version": {
+       "callGuard": "0.1.1-rc2",
+       "node": "22.23.5"
+     },
+== wrong password: exit=0 changed=false leaks=[]
+   call-guard doctor: /tmp/cgadv-pfwZEy/journal: 0 entries, 0 unreadable (read-only)
+   - nothing journaled: no unsettled calls. Private state and chain agree as far as this journal knows.
+   
+== bundle wrong pw: exit=0 changed=false leaks=[]
+   {
+     "format": "call-guard-support/1",
+     "producer": "cli",
+     "exportedAt": "2026-12-22T09:09:22.876Z",
+     "version": {
+       "callGuard": "0.1.1-rc2",
+       "node": "22.23.5"
+     },
+== bundle short pw: exit=0 changed=false leaks=[]
+   {
+     "format": "call-guard-support/1",
+     "producer": "cli",
+     "exportedAt": "2026-12-22T09:09:23.026Z",
+     "version": {
+       "callGuard": "0.1.1-rc2",
+       "node": "22.23.5"
+     },
+== empty dir: exit=0 changed=false leaks=[]
+   call-guard doctor: /tmp/cgadv-pfwZEy/empty: 0 entries, 0 unreadable (read-only)
+   - nothing journaled: no unsettled calls. Private state and chain agree as far as this journal knows.
+   
+== missing dir bundle: exit=0 changed=false leaks=[]
+   {
+     "format": "call-guard-support/1",
+     "producer": "cli",
+     "exportedAt": "2026-12-22T09:09:23.155Z",
+     "version": {
+       "callGuard": "0.1.1-rc2",
+       "node": "22.23.5"
+     },
+node:path:1354
+      validateString(arg, 'path');
+      ^
+
+TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received undefined
+    at join (node:path:1354:7)
+    at file:///home/user/acc/before/e2e/around/p-doctor.mjs:44:15 {
+  code: 'ERR_INVALID_ARG_TYPE'
+}
+
+Node.js v22.23.5
+exit=1

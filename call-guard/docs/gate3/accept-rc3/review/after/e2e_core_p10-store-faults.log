@@ -1,0 +1,7 @@
+create          1st: NotSentError notSent=true | 2nd at once: SucceedEntirely | landed=1 votes=1 left=0 ok
+put:built       1st: NotSentError notSent=true | 2nd at once: SucceedEntirely | landed=1 votes=1 left=0 ok
+put:submitting  1st: NotSentError notSent=true | 2nd at once: SucceedEntirely | landed=1 votes=1 left=0 ok
+put:submitted   1st: stored journal=removed | 2nd at once: SucceedEntirely | landed=2 votes=2 left=0 ok
+remove          1st: stored journal=kept | 2nd at once: SucceedEntirely | landed=2 votes=2 left=0 ok
+PASS: every single write fault ends consistent
+exit=0

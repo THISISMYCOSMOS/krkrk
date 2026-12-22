@@ -1,0 +1,3 @@
+WalletRefusedError notSent=true cleanup=undefined msg="call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent. Its journal entry is kept until 2026-12-22T09:08:27.199Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it" entries=1 events=journal,beforeSubmit
+retry ok
+exit=0

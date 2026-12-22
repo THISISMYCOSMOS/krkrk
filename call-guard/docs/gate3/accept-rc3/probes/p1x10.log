@@ -1,0 +1,30 @@
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd ok (sent) | onChange saw [stored/refused-landed] | chain 2 stored 2 <-- ONE INTENT LANDED TWICE

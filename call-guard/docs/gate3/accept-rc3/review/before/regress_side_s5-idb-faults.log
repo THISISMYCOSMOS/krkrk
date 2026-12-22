@@ -1,0 +1,8 @@
+transaction aborted on put(submitted)                      pending journal=kept | after restart ["stored"] saved=true 
+QuotaExceededError on put(submitted)                       pending journal=kept | after restart ["stored"] saved=true 
+every write fails from now on (quota)                      pending journal=kept | after restart ["stored"] saved=true 
+connection closed by the browser                           pending journal=unknown | after restart ["stored"] saved=true 
+site data cleared (stores emptied by another connection)   pending journal=kept | after restart ["unreadable"] saved=false <-- "kept" but lost
+only meta (salt) cleared                                   pending journal=kept | after restart ["unreadable"] saved=false <-- "kept" but lost
+BROKEN in 2 case(s)
+exit=0

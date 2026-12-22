@@ -1,0 +1,9 @@
+test:pack exit 0 37 s
+test:lab exit 2 335 s
+test:portable exit 0 531 s
+test:upgrade exit 0 20 s
+test:twoproc exit 0 94 s
+test:browser exit 0 62 s
+test:browser-plaintext exit 0 7 s
+test:vault-browser exit 0 275 s
+done

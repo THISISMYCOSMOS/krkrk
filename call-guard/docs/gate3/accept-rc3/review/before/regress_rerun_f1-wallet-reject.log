@@ -1,0 +1,6 @@
+1st callTx (wallet Rejected): NotSentError: call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent
+   wasNotSent: true | CallNotStoredError: false | settlesAfter: undefined | e.cause? true
+retry at chain +5s: OK SucceedEntirely
+submitTx calls that reached the wallet: 1 | on chain: 1 | state: {"votes":1}
+PASS: freed at 5
+exit=0

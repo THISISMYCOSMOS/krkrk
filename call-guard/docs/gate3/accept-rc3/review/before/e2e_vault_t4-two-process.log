@@ -1,0 +1,6 @@
+child 1: {"ok":0,"err":40,"lastErr":"PrivateStateStorageError: Failed to open private state database \"app\": IO error: lock /home/user/acc/before/e2e/vault/w-t4/D/l"}
+child 2: {"ok":40,"err":0,"lastErr":""}
+acknowledged updates 40, final votes 40, generation 41, outsideWrites 0, warnings 
+lost 0 acknowledged updates
+PASS t4 two processes on one vault folder: every acknowledged update() kept
+exit=0

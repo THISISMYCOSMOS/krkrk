@@ -1,0 +1,8 @@
+baseline {"code":0,"why":"","last":"ok S8 REPORT §2 아 no block 1 below the head: callTx sends nothing (NotSentError); a call sent before is offline (never d"}
+H1 loadSdk().inspect gives the real tx TTL in SECONDS (dropped  {"code":1,"why":"AssertionError [ERR_ASSERTION]: the smallest intent TTL in epoch MILLISECONDS (REPORT §3 H1: not seconds) |     at file:///home/user/acc/r-hm1/call-guard/test/calltx.unit.ts:1229:10 {","last":"ok S8 I47 (T3-RESULT): a 
+H8 loadSdk().inspect journals only the first identifier {"code":1,"why":"AssertionError [ERR_ASSERTION]: every identifier of the tx (REPORT §3 H8: not only the first) |     at file:///home/user/acc/r-hm1/call-guard/test/calltx.unit.ts:1228:40 {","last":"ok S8 I47 (T3-RESULT): a cut-off call is sent
+H5b confirmKept does not compare the id (another call's entry is {"code":1,"why":"AssertionError [ERR_ASSERTION]: not on chain yet; it can still land until 2026-12-22T09:14:25.830Z (chain time 2026-12-22T09:04:25.830Z); this call's journal write after the hand-over failed (call-guard: journal entry 
+H6 waitLanding: a later failed look replaces the last explicit  {"code":1,"why":"AssertionError [ERR_ASSERTION]: no answer from the chain: ECONNRESET indexer |     at file:///home/user/acc/r-hm1/call-guard/test/calltx.unit.ts:1260:96 {","last":"ok S8 REPORT §3 real ledger-v9 txs (2 intents + a zswa
+H9 callTx does not journal the id the node returned (only the i {"code":1,"why":"AssertionError [ERR_ASSERTION]: the node's id is journaled and asked: call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:14:43.465Z (chain time 2026-12-22T09:04:43.495Z) |     at file:///home/u
+
+ok lines: 0

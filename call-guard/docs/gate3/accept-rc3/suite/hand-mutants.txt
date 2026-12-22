@@ -1,0 +1,15 @@
+H1 loadSdk().inspect gives the real tx TTL in SECONDS (dropped at once; the real-SDK adapter): npm test exit=1 21s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H8 loadSdk().inspect journals only the first identifier: npm test exit=1 22s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H5b confirmKept does not compare the id (another call's entry is 'kept'; its runtime check off): npm test exit=1 20s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H6 waitLanding: a later failed look replaces the last explicit answer: npm test exit=1 18s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H9 callTx does not journal the id the node returned (only the inspected ones): npm test exit=1 21s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H3 SITE NOT FOUND
+H4 SITE NOT FOUND
+H10 SITE NOT FOUND
+H2 lock lost AFTER the save: the entry is removed anyway (I34): npm test exit=1 1s caught: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+H5 confirmKept says 'kept' for ANOTHER call's entry (id not compared, runtime check too): npm test exit=1 14s caught: AssertionError [ERR_ASSERTION]: The input did not match the regular expression /EIO: journal write failed/. Input:
+H7 decide: late is >= deadline instead of > (checkDecision left on): npm test exit=1 23s caught: ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+H11 X10 as it was meant: callTx removes the unreadable-as-none slot without an id: npm test exit=1 8s caught: AssertionError [ERR_ASSERTION]: The error is expected to be an instance of "PendingCallError". Received "NotSentError"
+done H1,H8,H5b,H6,H9,H3,H4,H10,H2,H5,H7,H11
+
+ok lines: 0

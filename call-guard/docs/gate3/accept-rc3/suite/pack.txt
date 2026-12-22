@@ -1,0 +1,6 @@
+$ npx call-guard doctor --bundle --journal /tmp/call-guard-smoke-lOTtmG/journal  (exit 0)
+      ]
+    },
+    "redactions": 0
+  }
+ok pack smoke: 9 entry points import; "." reaches no CLI code; npx call-guard audit / lab --runs 1 / doctor / doctor --bundle work from the tarball

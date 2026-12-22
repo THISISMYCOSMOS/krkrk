@@ -1,0 +1,6 @@
+case 1 (concurrent callTx): 50/50 rounds clean
+case 2 (concurrent reconcile): 50/50 rounds clean
+case 3 (callTx in one process while the other reconciles): 50/50 rounds clean
+txs on chain 296 (SucceedEntirely 250); detector hits: none
+RESULT: PASS (landed-state overwrite 0, live peer entry removed 0, landed tx dropped 0)
+log: /tmp/twoproc-log-bR2gFz/twoproc.txt

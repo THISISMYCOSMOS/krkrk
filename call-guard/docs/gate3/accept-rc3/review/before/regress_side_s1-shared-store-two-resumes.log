@@ -1,0 +1,6 @@
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: done sends 2 decision:not-sent.no-entry > send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send
+presses 1 | node received 2 | on chain 2 | votes 2
+BROKEN: one intent in a SHARED store landed twice when two tabs resumed it
+exit=0

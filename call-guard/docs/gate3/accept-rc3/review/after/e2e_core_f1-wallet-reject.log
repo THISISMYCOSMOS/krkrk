@@ -1,0 +1,15 @@
+1st callTx (wallet Rejected): CallNotStoredError: call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:15:05.335Z (chain time 2026-12-22T09:05:05.331Z) (the submit reported: User rejecte [outcome=pending reason=not-on-chain retryAfterMs=720004]
+   wasNotSent: false | CallNotStoredError: true | settlesAfter: 2026-12-22T09:17:05.335Z | e.cause? true
+   way out discard({id}) : Error call-guard: entry is readable and from this network; use reconcile() or resolve()
+   way out discard({id,force,reason}) : Error call-guard: entry is readable and from this network; use reconcile() or resolve()
+   way out resolve(drop) : Error call-guard: resolve(key, 'drop', seen) needs seen.storedHash (the stored state the decisio
+retry at chain +5s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +60s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +300s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +600s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +700s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +719s: PendingCallError wasNotSent=true settled=pending/not-on-chain
+retry at chain +721s: OK SucceedEntirely
+submitTx calls that reached the wallet: 1 | on chain: 1 | state: {"votes":1}
+BROKEN (stuck/usability): a wallet-side "Rejected" (nothing sent) is reported as CallNotStoredError(pending), wasNotSent=false, and locks the private state 721s of chain time (TTL 600 s + margin); the DApp has no API signal that nothing was sent
+exit=0

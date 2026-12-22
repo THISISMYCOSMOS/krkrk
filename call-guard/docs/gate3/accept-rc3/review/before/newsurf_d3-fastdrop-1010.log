@@ -1,0 +1,11 @@
+fastDrop=true "request timed out after 1010 ms" -> NotSentError notSent=true saved=null
+fastDrop=false "request timed out after 1010 ms" -> stored notSent=false saved={"votes":1}
+fastDrop=true "gateway 504 (request id 1010)" -> NotSentError notSent=true saved=null
+fastDrop=false "gateway 504 (request id 1010)" -> stored notSent=false saved={"votes":1}
+fastDrop=true "disconnected at block 1010" -> NotSentError notSent=true saved=null
+fastDrop=false "disconnected at block 1010" -> stored notSent=false saved={"votes":1}
+fastDrop=true "1010: Invalid Transaction" -> NotSentError notSent=true saved=null
+fastDrop=false "1010: Invalid Transaction" -> stored notSent=false saved={"votes":1}
+fastDrop=true "ECONNRESET 1010" -> stored notSent=false saved={"votes":1}
+fastDrop=false "ECONNRESET 1010" -> stored notSent=false saved={"votes":1}
+exit=0

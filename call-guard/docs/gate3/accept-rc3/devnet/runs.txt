@@ -1,0 +1,815 @@
+#### after/d-race-now-1/1.txt
+2026-12-22T09:16:13.485Z START call 1 pid 13247
+2026-12-22T09:16:13.882Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:16:13.888Z PROVE start
+2026-12-22T09:16:14.025Z PROVE done
+2026-12-22T09:16:15.111Z EV beforeSubmit phase=submitting tx=007b6764e0dc237b102688247c0aa3ef90390a1cab3625089254661c9dbceb10de origin=ff88708fd30b   
+2026-12-22T09:16:15.111Z WALLET submit mode=race
+2026-12-22T09:16:15.425Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:28:13.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:16:15.425Z END 1.94s
+#### after/d-race-now-1/2.txt
+2026-12-22T09:16:16.156Z START call 1 pid 13282
+2026-12-22T09:16:16.290Z EV settled phase=submitting tx=007b6764e0dc237b102688247c0aa3ef90390a1cab3625089254661c9dbceb10de origin=ff88708fd30b pending the wallet said it refused to send it (2026-12-22T09:16:15.419Z) and it is not on chain; kept until 2026-12-22T09:26:13.000Z (+120 s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain ti
+2026-12-22T09:16:16.579Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:16:16.584Z PROVE start
+2026-12-22T09:16:16.729Z PROVE done
+2026-12-22T09:16:17.865Z EV beforeSubmit phase=submitting tx=004829013d7061e44efb03397bd7e6708cc3356c33f31eb67ab37274211947b690 origin=ff88708fd30b   
+2026-12-22T09:16:17.865Z WALLET submit mode=normal
+2026-12-22T09:16:31.332Z WALLET forwarded, id 0053df8aee5ca9ff412f831af605dd9f44fba76cc06e8c4b8492db4e2cc428e2b4
+2026-12-22T09:16:31.336Z EV submitted phase=submitted tx=004829013d7061e44efb03397bd7e6708cc3356c33f31eb67ab37274211947b690 origin=ff88708fd30b   
+2026-12-22T09:16:32.405Z EV settled phase=submitted tx=004829013d7061e44efb03397bd7e6708cc3356c33f31eb67ab37274211947b690 origin=ff88708fd30b stored landed in block 10751; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:16:32.405Z CALL OK SucceedEntirely block 10751 004829013d7061e44efb03397bd7e6708cc3356c33f31eb67ab37274211947b690
+2026-12-22T09:16:32.405Z END 16.25s
+#### after/d-race-now-1/z4.txt
+2026-12-22T09:16:51.556Z START reconcile  pid 13872
+2026-12-22T09:16:51.829Z EV settled phase=submitting tx=007b6764e0dc237b102688247c0aa3ef90390a1cab3625089254661c9dbceb10de origin=ff88708fd30b conflict landed in block 10751, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:16:51.830Z RECONCILE 1
+2026-12-22T09:16:51.830Z    {"outcome":"conflict","detail":"landed in block 10751, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:16:51.830Z END 0.27s
+#### after/d-race-now-1/z1.txt
+2026-12-22T09:16:33.244Z START reconcile  pid 13638
+2026-12-22T09:16:33.504Z EV settled phase=submitting tx=007b6764e0dc237b102688247c0aa3ef90390a1cab3625089254661c9dbceb10de origin=ff88708fd30b conflict landed in block 10751, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:16:33.504Z RECONCILE 1
+2026-12-22T09:16:33.504Z    {"outcome":"conflict","detail":"landed in block 10751, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:16:33.504Z END 0.26s
+#### after/d-race-now-1/txs.txt
+007b6764e0dc237b102688247c0aa3ef90390a1cab3625089254661c9dbceb10de
+004829013d7061e44efb03397bd7e6708cc3356c33f31eb67ab37274211947b690
+#### after/d-race-now-2/1.txt
+2026-12-22T09:17:08.211Z START call 1 pid 14322
+2026-12-22T09:17:08.565Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:17:08.570Z PROVE start
+2026-12-22T09:17:08.719Z PROVE done
+2026-12-22T09:17:09.818Z EV beforeSubmit phase=submitting tx=006ccd62a387edcfc0cb949582226a9b670f05219a51044429641f3e97f223ab95 origin=ff88708fd30b   
+2026-12-22T09:17:09.819Z WALLET submit mode=race
+2026-12-22T09:17:10.131Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:29:08.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:17:10.131Z END 1.92s
+#### after/d-race-now-2/2.txt
+2026-12-22T09:17:10.951Z START call 1 pid 14354
+2026-12-22T09:17:11.121Z EV settled phase=submitting tx=006ccd62a387edcfc0cb949582226a9b670f05219a51044429641f3e97f223ab95 origin=ff88708fd30b pending the wallet said it refused to send it (2026-12-22T09:17:10.127Z) and it is not on chain; kept until 2026-12-22T09:27:08.000Z (+120 s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain ti
+2026-12-22T09:17:11.508Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:17:11.515Z PROVE start
+2026-12-22T09:17:11.676Z PROVE done
+2026-12-22T09:17:12.902Z EV beforeSubmit phase=submitting tx=00c426fe30c43f8ec917be70a52e39d9ea23d7bb7827b2ba9b6bc576050025b16d origin=ff88708fd30b   
+2026-12-22T09:17:12.902Z WALLET submit mode=normal
+2026-12-22T09:17:31.382Z WALLET forwarded, id 0072b1d3bcfb7bc5bed5595483700173e77f97549f69bcca5899839c690f4fd54b
+2026-12-22T09:17:31.385Z EV submitted phase=submitted tx=00c426fe30c43f8ec917be70a52e39d9ea23d7bb7827b2ba9b6bc576050025b16d origin=ff88708fd30b   
+2026-12-22T09:17:32.441Z EV settled phase=submitted tx=00c426fe30c43f8ec917be70a52e39d9ea23d7bb7827b2ba9b6bc576050025b16d origin=ff88708fd30b stored landed in block 10761; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:17:32.442Z CALL OK SucceedEntirely block 10761 00c426fe30c43f8ec917be70a52e39d9ea23d7bb7827b2ba9b6bc576050025b16d
+2026-12-22T09:17:32.442Z END 21.49s
+#### after/d-race-now-2/z4.txt
+2026-12-22T09:17:51.351Z START reconcile  pid 15110
+2026-12-22T09:17:51.606Z EV settled phase=submitting tx=006ccd62a387edcfc0cb949582226a9b670f05219a51044429641f3e97f223ab95 origin=ff88708fd30b conflict landed in block 10760, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:17:51.606Z RECONCILE 1
+2026-12-22T09:17:51.606Z    {"outcome":"conflict","detail":"landed in block 10760, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:17:51.607Z END 0.26s
+#### after/d-race-now-2/z1.txt
+2026-12-22T09:17:33.271Z START reconcile  pid 14661
+2026-12-22T09:17:33.515Z EV settled phase=submitting tx=006ccd62a387edcfc0cb949582226a9b670f05219a51044429641f3e97f223ab95 origin=ff88708fd30b conflict landed in block 10760, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:17:33.515Z RECONCILE 1
+2026-12-22T09:17:33.515Z    {"outcome":"conflict","detail":"landed in block 10760, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:17:33.515Z END 0.24s
+#### after/d-race-now-2/txs.txt
+006ccd62a387edcfc0cb949582226a9b670f05219a51044429641f3e97f223ab95
+00c426fe30c43f8ec917be70a52e39d9ea23d7bb7827b2ba9b6bc576050025b16d
+#### after/d-race-now-3/1.txt
+2026-12-22T09:18:08.374Z START call 1 pid 15639
+2026-12-22T09:18:08.830Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:18:08.836Z PROVE start
+2026-12-22T09:18:08.986Z PROVE done
+2026-12-22T09:18:10.278Z EV beforeSubmit phase=submitting tx=008d1269affe9e44500214c26035aa80f573584a010e7f22b561a434d6df141f70 origin=ff88708fd30b   
+2026-12-22T09:18:10.278Z WALLET submit mode=race
+2026-12-22T09:18:10.598Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:30:08.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:18:10.598Z END 2.22s
+#### after/d-race-now-3/2.txt
+2026-12-22T09:18:11.413Z START call 1 pid 15674
+2026-12-22T09:18:11.568Z EV settled phase=submitting tx=008d1269affe9e44500214c26035aa80f573584a010e7f22b561a434d6df141f70 origin=ff88708fd30b pending the wallet said it refused to send it (2026-12-22T09:18:10.587Z) and it is not on chain; kept until 2026-12-22T09:28:08.000Z (+120 s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain ti
+2026-12-22T09:18:11.886Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:18:11.892Z PROVE start
+2026-12-22T09:18:12.037Z PROVE done
+2026-12-22T09:18:13.247Z EV beforeSubmit phase=submitting tx=006d731960838b1d5631f902f6d0cc46b6c67d4bc3fffd08a28360815b4ee93c84 origin=ff88708fd30b   
+2026-12-22T09:18:13.247Z WALLET submit mode=normal
+2026-12-22T09:18:31.412Z WALLET forwarded, id 007d68e2218073402502f3264d511608753f063362f456c7c954f53b43901e9a38
+2026-12-22T09:18:31.418Z EV submitted phase=submitted tx=006d731960838b1d5631f902f6d0cc46b6c67d4bc3fffd08a28360815b4ee93c84 origin=ff88708fd30b   
+2026-12-22T09:18:31.462Z EV settled phase=submitted tx=006d731960838b1d5631f902f6d0cc46b6c67d4bc3fffd08a28360815b4ee93c84 origin=ff88708fd30b stored landed in block 10771; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:18:31.463Z CALL OK SucceedEntirely block 10771 006d731960838b1d5631f902f6d0cc46b6c67d4bc3fffd08a28360815b4ee93c84
+2026-12-22T09:18:31.463Z END 20.05s
+#### after/d-race-now-3/z4.txt
+2026-12-22T09:18:50.749Z START reconcile  pid 16513
+2026-12-22T09:18:51.045Z EV settled phase=submitting tx=008d1269affe9e44500214c26035aa80f573584a010e7f22b561a434d6df141f70 origin=ff88708fd30b conflict landed in block 10770, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:18:51.045Z RECONCILE 1
+2026-12-22T09:18:51.045Z    {"outcome":"conflict","detail":"landed in block 10770, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:18:51.045Z END 0.30s
+#### after/d-race-now-3/z1.txt
+2026-12-22T09:18:32.315Z START reconcile  pid 16086
+2026-12-22T09:18:32.620Z EV settled phase=submitting tx=008d1269affe9e44500214c26035aa80f573584a010e7f22b561a434d6df141f70 origin=ff88708fd30b conflict landed in block 10770, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:18:32.620Z RECONCILE 1
+2026-12-22T09:18:32.620Z    {"outcome":"conflict","detail":"landed in block 10770, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:18:32.621Z END 0.31s
+#### after/d-race-now-3/txs.txt
+008d1269affe9e44500214c26035aa80f573584a010e7f22b561a434d6df141f70
+006d731960838b1d5631f902f6d0cc46b6c67d4bc3fffd08a28360815b4ee93c84
+#### after/d-race-now-4/1.txt
+2026-12-22T09:19:07.707Z START call 1 pid 16937
+2026-12-22T09:19:08.173Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:19:08.181Z PROVE start
+2026-12-22T09:19:08.339Z PROVE done
+2026-12-22T09:19:09.679Z EV beforeSubmit phase=submitting tx=0014293ac6029ab353f07fa52264c6e17d7534762d4dd38954258dc02f2a4d720d origin=ff88708fd30b   
+2026-12-22T09:19:09.680Z WALLET submit mode=race
+2026-12-22T09:19:09.999Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:31:08.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:19:09.999Z END 2.29s
+#### after/d-race-now-4/2.txt
+2026-12-22T09:19:10.812Z START call 1 pid 17004
+2026-12-22T09:19:10.934Z EV settled phase=submitting tx=0014293ac6029ab353f07fa52264c6e17d7534762d4dd38954258dc02f2a4d720d origin=ff88708fd30b pending the wallet said it refused to send it (2026-12-22T09:19:09.988Z) and it is not on chain; kept until 2026-12-22T09:29:08.000Z (+120 s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain ti
+2026-12-22T09:19:11.243Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:19:11.249Z PROVE start
+2026-12-22T09:19:11.404Z PROVE done
+2026-12-22T09:19:12.902Z EV beforeSubmit phase=submitting tx=00e5dddb4ad4b36bb48b9d5824400db5186d1678f32fa00cbd8b14c4e04a99f407 origin=ff88708fd30b   
+2026-12-22T09:19:12.903Z WALLET submit mode=normal
+2026-12-22T09:19:31.450Z WALLET forwarded, id 005baa5f1580714aab84a95594ad0ff8782f912ff5b8d578425c9b4f32a29fea5a
+2026-12-22T09:19:31.458Z EV submitted phase=submitted tx=00e5dddb4ad4b36bb48b9d5824400db5186d1678f32fa00cbd8b14c4e04a99f407 origin=ff88708fd30b   
+2026-12-22T09:19:32.525Z EV settled phase=submitted tx=00e5dddb4ad4b36bb48b9d5824400db5186d1678f32fa00cbd8b14c4e04a99f407 origin=ff88708fd30b stored landed in block 10781; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:19:32.525Z CALL OK SucceedEntirely block 10781 00e5dddb4ad4b36bb48b9d5824400db5186d1678f32fa00cbd8b14c4e04a99f407
+2026-12-22T09:19:32.525Z END 21.71s
+#### after/d-race-now-4/z4.txt
+2026-12-22T09:19:52.181Z START reconcile  pid 18013
+2026-12-22T09:19:52.491Z EV settled phase=submitting tx=0014293ac6029ab353f07fa52264c6e17d7534762d4dd38954258dc02f2a4d720d origin=ff88708fd30b conflict landed in block 10780, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:19:52.491Z RECONCILE 1
+2026-12-22T09:19:52.491Z    {"outcome":"conflict","detail":"landed in block 10780, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:19:52.491Z END 0.31s
+#### after/d-race-now-4/z1.txt
+2026-12-22T09:19:33.441Z START reconcile  pid 17484
+2026-12-22T09:19:33.706Z EV settled phase=submitting tx=0014293ac6029ab353f07fa52264c6e17d7534762d4dd38954258dc02f2a4d720d origin=ff88708fd30b conflict landed in block 10780, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:19:33.706Z RECONCILE 1
+2026-12-22T09:19:33.706Z    {"outcome":"conflict","detail":"landed in block 10780, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:19:33.706Z END 0.26s
+#### after/d-race-now-4/txs.txt
+0014293ac6029ab353f07fa52264c6e17d7534762d4dd38954258dc02f2a4d720d
+00e5dddb4ad4b36bb48b9d5824400db5186d1678f32fa00cbd8b14c4e04a99f407
+#### after/d-race-now-5/1.txt
+2026-12-22T09:20:09.212Z START call 1 pid 18472
+2026-12-22T09:20:09.641Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:20:09.646Z PROVE start
+2026-12-22T09:20:09.763Z PROVE done
+2026-12-22T09:20:10.812Z EV beforeSubmit phase=submitting tx=00731136eedb769b6bc6249623116994437b55d0682ff76d4177d9972d108caea8 origin=ff88708fd30b   
+2026-12-22T09:20:10.812Z WALLET submit mode=race
+2026-12-22T09:20:11.126Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:32:09.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:20:11.126Z END 1.91s
+#### after/d-race-now-5/2.txt
+2026-12-22T09:20:11.852Z START call 1 pid 18515
+2026-12-22T09:20:11.993Z EV settled phase=submitting tx=00731136eedb769b6bc6249623116994437b55d0682ff76d4177d9972d108caea8 origin=ff88708fd30b pending the wallet said it refused to send it (2026-12-22T09:20:11.121Z) and it is not on chain; kept until 2026-12-22T09:30:09.000Z (+120 s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain ti
+2026-12-22T09:20:12.409Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:20:12.414Z PROVE start
+2026-12-22T09:20:12.601Z PROVE done
+2026-12-22T09:20:14.082Z EV beforeSubmit phase=submitting tx=003cdab003c8f25fd99212a18707ff4da2bed86d6beab7941fc21ca130ce1d66d4 origin=ff88708fd30b   
+2026-12-22T09:20:14.082Z WALLET submit mode=normal
+2026-12-22T09:20:31.506Z WALLET forwarded, id 0011707e93da27b790d2ec71006e2866be6c31c6e042ffdc24cef9f85e37e627c2
+2026-12-22T09:20:31.509Z EV submitted phase=submitted tx=003cdab003c8f25fd99212a18707ff4da2bed86d6beab7941fc21ca130ce1d66d4 origin=ff88708fd30b   
+2026-12-22T09:20:32.567Z EV settled phase=submitted tx=003cdab003c8f25fd99212a18707ff4da2bed86d6beab7941fc21ca130ce1d66d4 origin=ff88708fd30b stored landed in block 10791; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:20:32.567Z CALL OK SucceedEntirely block 10791 003cdab003c8f25fd99212a18707ff4da2bed86d6beab7941fc21ca130ce1d66d4
+2026-12-22T09:20:32.568Z END 20.72s
+#### after/d-race-now-5/z4.txt
+2026-12-22T09:20:51.777Z START reconcile  pid 19469
+2026-12-22T09:20:52.032Z EV settled phase=submitting tx=00731136eedb769b6bc6249623116994437b55d0682ff76d4177d9972d108caea8 origin=ff88708fd30b conflict landed in block 10790, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:20:52.032Z RECONCILE 1
+2026-12-22T09:20:52.032Z    {"outcome":"conflict","detail":"landed in block 10790, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:20:52.032Z END 0.26s
+#### after/d-race-now-5/z1.txt
+2026-12-22T09:20:33.425Z START reconcile  pid 18968
+2026-12-22T09:20:33.710Z EV settled phase=submitting tx=00731136eedb769b6bc6249623116994437b55d0682ff76d4177d9972d108caea8 origin=ff88708fd30b conflict landed in block 10790, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with r
+2026-12-22T09:20:33.710Z RECONCILE 1
+2026-12-22T09:20:33.711Z    {"outcome":"conflict","detail":"landed in block 10790, although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?): both may have landed (a double landing); not saved: decide with resolve() which one the device keeps [indexer: calls ce581374314a…:add]","reason":"double-l
+2026-12-22T09:20:33.711Z END 0.29s
+#### after/d-race-now-5/txs.txt
+00731136eedb769b6bc6249623116994437b55d0682ff76d4177d9972d108caea8
+003cdab003c8f25fd99212a18707ff4da2bed86d6beab7941fc21ca130ce1d66d4
+#### after/d-send-reject-now-1/1.txt
+2026-12-22T09:13:35.772Z START call 1 pid 10231
+2026-12-22T09:13:36.260Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:13:36.266Z PROVE start
+2026-12-22T09:13:36.509Z PROVE done
+2026-12-22T09:13:37.894Z EV beforeSubmit phase=submitting tx=006f24165f282931f697a4be0efbcd87a084b4c7ce20af80332a1eefff9e017e27 origin=ff88708fd30b   
+2026-12-22T09:13:37.894Z WALLET submit mode=send-reject
+2026-12-22T09:13:55.210Z WALLET forwarded, id 00166744a55d040dcb139803b97d5bbcfb12c09ad348610be7f03f024f95cbeeb3
+2026-12-22T09:13:55.229Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:25:36.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:13:55.229Z END 19.46s
+#### after/d-send-reject-now-1/2.txt
+2026-12-22T09:13:56.158Z START call 1 pid 10679
+2026-12-22T09:13:56.448Z EV settled phase=submitting tx=006f24165f282931f697a4be0efbcd87a084b4c7ce20af80332a1eefff9e017e27 origin=ff88708fd30b stored landed in block 10725; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:13:56.449Z ERR RefusedCallLandedError call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: landed in block 10725; saved [indexer: calls ce581374314a…:add]); this call was not sent, so it is not done twice. Call again only if you want it a second time ("add", journal 54571429, phase submitting). wasNotSent=true outcome=undefined journal=un
+2026-12-22T09:13:56.449Z END 0.29s
+#### after/d-send-reject-now-1/z1.txt
+2026-12-22T09:13:57.309Z START reconcile  pid 10690
+2026-12-22T09:13:57.311Z RECONCILE 0
+2026-12-22T09:13:57.311Z END 0.00s
+#### after/d-send-reject-now-1/txs.txt
+006f24165f282931f697a4be0efbcd87a084b4c7ce20af80332a1eefff9e017e27
+#### after/d-send-reject-now-2/1.txt
+2026-12-22T09:14:08.743Z START call 1 pid 10910
+2026-12-22T09:14:09.239Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:14:09.246Z PROVE start
+2026-12-22T09:14:09.385Z PROVE done
+2026-12-22T09:14:10.547Z EV beforeSubmit phase=submitting tx=000e3bd9402b034cd307eb59bfe8f7bf399016111ba2a46c802bff6f0aab6c85b4 origin=ff88708fd30b   
+2026-12-22T09:14:10.547Z WALLET submit mode=send-reject
+2026-12-22T09:14:25.902Z WALLET forwarded, id 00c830d709328424bb30f1aad6d7c2bd80934e0391a95bd128bb1afd6b39010990
+2026-12-22T09:14:25.921Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:26:09.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:14:25.921Z END 17.18s
+#### after/d-send-reject-now-2/2.txt
+2026-12-22T09:14:26.595Z START call 1 pid 11267
+2026-12-22T09:14:26.883Z EV settled phase=submitting tx=000e3bd9402b034cd307eb59bfe8f7bf399016111ba2a46c802bff6f0aab6c85b4 origin=ff88708fd30b stored landed in block 10730; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:14:26.884Z ERR RefusedCallLandedError call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: landed in block 10730; saved [indexer: calls ce581374314a…:add]); this call was not sent, so it is not done twice. Call again only if you want it a second time ("add", journal 7b984b97, phase submitting). wasNotSent=true outcome=undefined journal=un
+2026-12-22T09:14:26.884Z END 0.29s
+#### after/d-send-reject-now-2/z1.txt
+2026-12-22T09:14:27.559Z START reconcile  pid 11278
+2026-12-22T09:14:27.561Z RECONCILE 0
+2026-12-22T09:14:27.561Z END 0.00s
+#### after/d-send-reject-now-2/txs.txt
+000e3bd9402b034cd307eb59bfe8f7bf399016111ba2a46c802bff6f0aab6c85b4
+#### after/d-send-reject-now-3/1.txt
+2026-12-22T09:14:39.595Z START call 1 pid 11501
+2026-12-22T09:14:40.031Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:14:40.037Z PROVE start
+2026-12-22T09:14:40.228Z PROVE done
+2026-12-22T09:14:41.569Z EV beforeSubmit phase=submitting tx=0090fb353207f89da2640c93a746e987e510b970160ad80311f69fa24533e5024d origin=ff88708fd30b   
+2026-12-22T09:14:41.570Z WALLET submit mode=send-reject
+2026-12-22T09:14:55.270Z WALLET forwarded, id 0026a89413da7309006aabdc8ab30267b85fcaf4270acec580e6cf216054773046
+2026-12-22T09:14:55.296Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:26:39.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:14:55.296Z END 15.70s
+#### after/d-send-reject-now-3/2.txt
+2026-12-22T09:14:55.974Z START call 1 pid 11790
+2026-12-22T09:14:56.292Z EV settled phase=submitting tx=0090fb353207f89da2640c93a746e987e510b970160ad80311f69fa24533e5024d origin=ff88708fd30b stored landed in block 10735; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:14:56.292Z ERR RefusedCallLandedError call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: landed in block 10735; saved [indexer: calls ce581374314a…:add]); this call was not sent, so it is not done twice. Call again only if you want it a second time ("add", journal 06196d4f, phase submitting). wasNotSent=true outcome=undefined journal=un
+2026-12-22T09:14:56.292Z END 0.32s
+#### after/d-send-reject-now-3/z1.txt
+2026-12-22T09:14:57.070Z START reconcile  pid 11834
+2026-12-22T09:14:57.077Z RECONCILE 0
+2026-12-22T09:14:57.077Z END 0.01s
+#### after/d-send-reject-now-3/txs.txt
+0090fb353207f89da2640c93a746e987e510b970160ad80311f69fa24533e5024d
+#### after/d-send-reject-now-4/1.txt
+2026-12-22T09:15:08.744Z START call 1 pid 12087
+2026-12-22T09:15:09.126Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:15:09.130Z PROVE start
+2026-12-22T09:15:09.288Z PROVE done
+2026-12-22T09:15:10.586Z EV beforeSubmit phase=submitting tx=0021ecd914275c6b5f761ad828090942a64a0174ca3afa6638f6918c1d762eef9d origin=ff88708fd30b   
+2026-12-22T09:15:10.587Z WALLET submit mode=send-reject
+2026-12-22T09:15:25.952Z WALLET forwarded, id 00e1a0b449c0df2a26468f21863ba8f1cd5724fd5d139a5c98dc5354aa3b8b0fb7
+2026-12-22T09:15:25.990Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:27:09.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:15:25.990Z END 17.25s
+#### after/d-send-reject-now-4/2.txt
+2026-12-22T09:15:26.941Z START call 1 pid 12329
+2026-12-22T09:15:27.283Z EV settled phase=submitting tx=0021ecd914275c6b5f761ad828090942a64a0174ca3afa6638f6918c1d762eef9d origin=ff88708fd30b stored landed in block 10740; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:15:27.284Z ERR RefusedCallLandedError call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: landed in block 10740; saved [indexer: calls ce581374314a…:add]); this call was not sent, so it is not done twice. Call again only if you want it a second time ("add", journal b241ad38, phase submitting). wasNotSent=true outcome=undefined journal=un
+2026-12-22T09:15:27.284Z END 0.34s
+#### after/d-send-reject-now-4/z1.txt
+2026-12-22T09:15:28.193Z START reconcile  pid 12361
+2026-12-22T09:15:28.196Z RECONCILE 0
+2026-12-22T09:15:28.196Z END 0.00s
+#### after/d-send-reject-now-4/txs.txt
+0021ecd914275c6b5f761ad828090942a64a0174ca3afa6638f6918c1d762eef9d
+#### after/d-send-reject-now-5/1.txt
+2026-12-22T09:15:39.740Z START call 1 pid 12696
+2026-12-22T09:15:40.203Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:15:40.209Z PROVE start
+2026-12-22T09:15:40.393Z PROVE done
+2026-12-22T09:15:41.701Z EV beforeSubmit phase=submitting tx=00d3b0f8b3aadfa878ade546eee7e8c6c16c11ae2e362f95de0f514cf1e9cb45a2 origin=ff88708fd30b   
+2026-12-22T09:15:41.702Z WALLET submit mode=send-reject
+2026-12-22T09:15:55.308Z WALLET forwarded, id 00712e197902efd9bd46ec721b65a33a97e87d92e952b3b2c5771589c5f00c369a
+2026-12-22T09:15:55.328Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:27:40.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:15:55.328Z END 15.59s
+#### after/d-send-reject-now-5/2.txt
+2026-12-22T09:15:56.171Z START call 1 pid 12924
+2026-12-22T09:15:56.449Z EV settled phase=submitting tx=00d3b0f8b3aadfa878ade546eee7e8c6c16c11ae2e362f95de0f514cf1e9cb45a2 origin=ff88708fd30b stored landed in block 10745; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:15:56.450Z ERR RefusedCallLandedError call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: landed in block 10745; saved [indexer: calls ce581374314a…:add]); this call was not sent, so it is not done twice. Call again only if you want it a second time ("add", journal a5f7f8c1, phase submitting). wasNotSent=true outcome=undefined journal=un
+2026-12-22T09:15:56.450Z END 0.28s
+#### after/d-send-reject-now-5/z1.txt
+2026-12-22T09:15:57.294Z START reconcile  pid 12935
+2026-12-22T09:15:57.298Z RECONCILE 0
+2026-12-22T09:15:57.299Z END 0.00s
+#### after/d-send-reject-now-5/txs.txt
+00d3b0f8b3aadfa878ade546eee7e8c6c16c11ae2e362f95de0f514cf1e9cb45a2
+#### after/d-send-reject-rec-1/1.txt
+2026-12-22T09:21:09.451Z START call 1 pid 19994
+2026-12-22T09:21:09.918Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:21:09.926Z PROVE start
+2026-12-22T09:21:10.075Z PROVE done
+2026-12-22T09:21:11.526Z EV beforeSubmit phase=submitting tx=009c84cdaf0541b6259e52f1998a831cc8393a81a892dc463ccc688314a4c5b687 origin=ff88708fd30b   
+2026-12-22T09:21:11.526Z WALLET submit mode=send-reject
+2026-12-22T09:21:24.865Z WALLET forwarded, id 005a1e35f161e2d9867bf02619aadd89b374633732083dde241351689126e0a495
+2026-12-22T09:21:24.885Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:33:09.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:21:24.885Z END 15.43s
+#### after/d-send-reject-rec-1/2.txt
+2026-12-22T09:21:26.638Z START call 1 pid 20318
+2026-12-22T09:21:27.035Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:21:27.042Z PROVE start
+2026-12-22T09:21:27.181Z PROVE done
+2026-12-22T09:21:28.309Z EV beforeSubmit phase=submitting tx=006f39814b71a08495731c7909bcc2780836b8c6594c65213b334850d9bb847b67 origin=ff88708fd30b   
+2026-12-22T09:21:28.309Z WALLET submit mode=normal
+2026-12-22T09:21:43.553Z WALLET forwarded, id 006e4f4ec62eb3b73d55f24cfce0f3ef6bf5546de6fb0f67c68daba38b2634f296
+2026-12-22T09:21:43.560Z EV submitted phase=submitted tx=006f39814b71a08495731c7909bcc2780836b8c6594c65213b334850d9bb847b67 origin=ff88708fd30b   
+2026-12-22T09:21:44.625Z EV settled phase=submitted tx=006f39814b71a08495731c7909bcc2780836b8c6594c65213b334850d9bb847b67 origin=ff88708fd30b stored landed in block 10803; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:21:44.626Z CALL OK SucceedEntirely block 10803 006f39814b71a08495731c7909bcc2780836b8c6594c65213b334850d9bb847b67
+2026-12-22T09:21:44.626Z END 17.99s
+#### after/d-send-reject-rec-1/z1.txt
+2026-12-22T09:21:45.342Z START reconcile  pid 20713
+2026-12-22T09:21:45.344Z RECONCILE 0
+2026-12-22T09:21:45.344Z END 0.00s
+#### after/d-send-reject-rec-1/r1.txt
+2026-12-22T09:21:25.621Z START reconcile  pid 20306
+2026-12-22T09:21:25.890Z EV settled phase=submitting tx=009c84cdaf0541b6259e52f1998a831cc8393a81a892dc463ccc688314a4c5b687 origin=ff88708fd30b stored landed in block 10800; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:21:25.890Z RECONCILE 1
+2026-12-22T09:21:25.890Z    {"outcome":"stored","detail":"landed in block 10800; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:33:09.000Z","chainTime":"2026-12-22T09:21:12.001Z","ms":147,"id":"c0360c9e"}
+2026-12-22T09:21:25.890Z END 0.27s
+#### after/d-send-reject-rec-1/txs.txt
+009c84cdaf0541b6259e52f1998a831cc8393a81a892dc463ccc688314a4c5b687
+006f39814b71a08495731c7909bcc2780836b8c6594c65213b334850d9bb847b67
+#### after/d-send-reject-rec-2/1.txt
+2026-12-22T09:21:57.997Z START call 1 pid 21071
+2026-12-22T09:21:58.455Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:21:58.461Z PROVE start
+2026-12-22T09:21:58.588Z PROVE done
+2026-12-22T09:21:59.788Z EV beforeSubmit phase=submitting tx=00476ece11ec8139d2fc35063e87442038eff31c83025c9d3349a9a8b091f72164 origin=ff88708fd30b   
+2026-12-22T09:21:59.788Z WALLET submit mode=send-reject
+2026-12-22T09:22:12.904Z WALLET forwarded, id 008a90bc36603839c965e241205cdf15acf30e23da1a0ca989aaff09b3cd24b86f
+2026-12-22T09:22:12.936Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:33:58.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:22:12.936Z END 14.94s
+#### after/d-send-reject-rec-2/2.txt
+2026-12-22T09:22:14.744Z START call 1 pid 21434
+2026-12-22T09:22:15.151Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:22:15.157Z PROVE start
+2026-12-22T09:22:15.299Z PROVE done
+2026-12-22T09:22:16.375Z EV beforeSubmit phase=submitting tx=00958eb289d2f2ebba38875c99e0fdb1f196a3d359610ee688f99bffc4ac8a9361 origin=ff88708fd30b   
+2026-12-22T09:22:16.375Z WALLET submit mode=normal
+2026-12-22T09:22:31.606Z WALLET forwarded, id 004533b243ff6b8e1c30b68d86f89c3e6f4d83c4e4d896c24e1c3d35af1fb2001b
+2026-12-22T09:22:31.613Z EV submitted phase=submitted tx=00958eb289d2f2ebba38875c99e0fdb1f196a3d359610ee688f99bffc4ac8a9361 origin=ff88708fd30b   
+2026-12-22T09:22:32.672Z EV settled phase=submitted tx=00958eb289d2f2ebba38875c99e0fdb1f196a3d359610ee688f99bffc4ac8a9361 origin=ff88708fd30b stored landed in block 10811; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:22:32.672Z CALL OK SucceedEntirely block 10811 00958eb289d2f2ebba38875c99e0fdb1f196a3d359610ee688f99bffc4ac8a9361
+2026-12-22T09:22:32.672Z END 17.93s
+#### after/d-send-reject-rec-2/z1.txt
+2026-12-22T09:22:33.411Z START reconcile  pid 21828
+2026-12-22T09:22:33.417Z RECONCILE 0
+2026-12-22T09:22:33.417Z END 0.01s
+#### after/d-send-reject-rec-2/r1.txt
+2026-12-22T09:22:13.643Z START reconcile  pid 21421
+2026-12-22T09:22:13.933Z EV settled phase=submitting tx=00476ece11ec8139d2fc35063e87442038eff31c83025c9d3349a9a8b091f72164 origin=ff88708fd30b stored landed in block 10808; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:22:13.933Z RECONCILE 1
+2026-12-22T09:22:13.933Z    {"outcome":"stored","detail":"landed in block 10808; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:33:58.000Z","chainTime":"2026-12-22T09:22:00.000Z","ms":170,"id":"27491cac"}
+2026-12-22T09:22:13.933Z END 0.29s
+#### after/d-send-reject-rec-2/txs.txt
+00476ece11ec8139d2fc35063e87442038eff31c83025c9d3349a9a8b091f72164
+00958eb289d2f2ebba38875c99e0fdb1f196a3d359610ee688f99bffc4ac8a9361
+#### after/d-send-reject-rec-3/1.txt
+2026-12-22T09:22:45.054Z START call 1 pid 22199
+2026-12-22T09:22:45.531Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:22:45.538Z PROVE start
+2026-12-22T09:22:45.690Z PROVE done
+2026-12-22T09:22:46.988Z EV beforeSubmit phase=submitting tx=0075ef54767eacc15502cac0437010f0a4d7ddfff192a1b9d2b6d8d7a51f8806d6 origin=ff88708fd30b   
+2026-12-22T09:22:46.989Z WALLET submit mode=send-reject
+2026-12-22T09:23:00.949Z WALLET forwarded, id 0051d79c9add6aa60331acd72b0b8c2013f0f0ca1a75b30db852c748636ecb804b
+2026-12-22T09:23:00.981Z ERR WalletRefusedError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent. Its journal entry is kept until 2026-12-22T09:34:45.000Z in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it wasNotSent=true outcome=undefined journal=kept cause=R
+2026-12-22T09:23:00.981Z END 15.93s
+#### after/d-send-reject-rec-3/2.txt
+2026-12-22T09:23:02.911Z START call 1 pid 22614
+2026-12-22T09:23:03.403Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:23:03.410Z PROVE start
+2026-12-22T09:23:03.547Z PROVE done
+2026-12-22T09:23:04.866Z EV beforeSubmit phase=submitting tx=007e179e6cf415e4a77b9bcc533b02d5d6e6806a2f8417f1768bc951f8768217f0 origin=ff88708fd30b   
+2026-12-22T09:23:04.867Z WALLET submit mode=normal
+2026-12-22T09:23:19.636Z WALLET forwarded, id 00e4d854f4d88136c1c620fcd23af35fb8261573193ffa04aa060d83cb3f2f6fb5
+2026-12-22T09:23:19.650Z EV submitted phase=submitted tx=007e179e6cf415e4a77b9bcc533b02d5d6e6806a2f8417f1768bc951f8768217f0 origin=ff88708fd30b   
+2026-12-22T09:23:20.702Z EV settled phase=submitted tx=007e179e6cf415e4a77b9bcc533b02d5d6e6806a2f8417f1768bc951f8768217f0 origin=ff88708fd30b stored landed in block 10819; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:23:20.703Z CALL OK SucceedEntirely block 10819 007e179e6cf415e4a77b9bcc533b02d5d6e6806a2f8417f1768bc951f8768217f0
+2026-12-22T09:23:20.703Z END 17.79s
+#### after/d-send-reject-rec-3/z1.txt
+2026-12-22T09:23:21.518Z START reconcile  pid 23059
+2026-12-22T09:23:21.521Z RECONCILE 0
+2026-12-22T09:23:21.521Z END 0.00s
+#### after/d-send-reject-rec-3/r1.txt
+2026-12-22T09:23:01.793Z START reconcile  pid 22577
+2026-12-22T09:23:02.141Z EV settled phase=submitting tx=0075ef54767eacc15502cac0437010f0a4d7ddfff192a1b9d2b6d8d7a51f8806d6 origin=ff88708fd30b stored landed in block 10816; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:23:02.141Z RECONCILE 1
+2026-12-22T09:23:02.141Z    {"outcome":"stored","detail":"landed in block 10816; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:34:45.000Z","chainTime":"2026-12-22T09:22:48.000Z","ms":228,"id":"c9849280"}
+2026-12-22T09:23:02.141Z END 0.35s
+#### after/d-send-reject-rec-3/txs.txt
+0075ef54767eacc15502cac0437010f0a4d7ddfff192a1b9d2b6d8d7a51f8806d6
+007e179e6cf415e4a77b9bcc533b02d5d6e6806a2f8417f1768bc951f8768217f0
+#### after/i47-cut-before-facade-1/1.txt
+2026-12-22T09:27:09.078Z START call 1 pid 27758
+2026-12-22T09:27:09.509Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:27:09.515Z PROVE start
+2026-12-22T09:27:09.679Z PROVE done
+2026-12-22T09:27:11.098Z EV beforeSubmit phase=submitting tx=00ee67911c5cc0e55f8743337e4827003d215159bb9bc5b0d843e23f2d6d07d2a7 origin=ff88708fd30b   
+2026-12-22T09:27:11.099Z WALLET submit mode=cut-before
+2026-12-22T09:27:11.099Z CUT before any byte left
+#### after/i47-cut-before-facade-1/rec.txt
+2026-12-22T09:27:11.886Z START reconcile  pid 27791
+2026-12-22T09:27:12.093Z WALLET submit mode=normal
+2026-12-22T09:27:31.803Z WALLET forwarded, id 00ac5ae8988356bee7f6b22e63dc5b7852d7eb46c66c7497ede1ac964477c61e9e
+2026-12-22T09:27:32.991Z EV settled phase=submitting tx=00ee67911c5cc0e55f8743337e4827003d215159bb9bc5b0d843e23f2d6d07d2a7 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10861; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:27:32.991Z RECONCILE 1
+2026-12-22T09:27:32.992Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10861; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:39:09.000Z","chainTime":"2026-12-22T09:27:18.000Z","ms":20974,"id":"4b5f9727"}
+2026-12-22T09:27:32.992Z END 21.11s
+#### after/i47-cut-before-facade-1/txs.txt
+00ee67911c5cc0e55f8743337e4827003d215159bb9bc5b0d843e23f2d6d07d2a7
+#### after/i47-cut-before-facade-2/1.txt
+2026-12-22T09:27:43.130Z START call 1 pid 28421
+2026-12-22T09:27:43.589Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:27:43.596Z PROVE start
+2026-12-22T09:27:43.750Z PROVE done
+2026-12-22T09:27:44.949Z EV beforeSubmit phase=submitting tx=0038a7c6e0eb6310f96a000464b4ac0fad95e4757c2b82c6df7e546145174e8d47 origin=ff88708fd30b   
+2026-12-22T09:27:44.950Z WALLET submit mode=cut-before
+2026-12-22T09:27:44.950Z CUT before any byte left
+#### after/i47-cut-before-facade-2/rec.txt
+2026-12-22T09:27:45.935Z START reconcile  pid 28457
+2026-12-22T09:27:46.155Z WALLET submit mode=normal
+2026-12-22T09:28:01.155Z WALLET forwarded, id 004b86640e81647ade6df9dd13378327413557620680a02b30f2268e53dec89c65
+2026-12-22T09:28:02.372Z EV settled phase=submitting tx=0038a7c6e0eb6310f96a000464b4ac0fad95e4757c2b82c6df7e546145174e8d47 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10866; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:28:02.372Z RECONCILE 1
+2026-12-22T09:28:02.373Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10866; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:39:43.000Z","chainTime":"2026-12-22T09:27:48.001Z","ms":16291,"id":"59e71c7e"}
+2026-12-22T09:28:02.373Z END 16.44s
+#### after/i47-cut-before-facade-2/txs.txt
+0038a7c6e0eb6310f96a000464b4ac0fad95e4757c2b82c6df7e546145174e8d47
+#### after/i47-cut-before-facade-3/1.txt
+2026-12-22T09:28:12.493Z START call 1 pid 29124
+2026-12-22T09:28:12.952Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:28:12.960Z PROVE start
+2026-12-22T09:28:13.120Z PROVE done
+2026-12-22T09:28:14.419Z EV beforeSubmit phase=submitting tx=00d178231b94d2a4a55a317e3c3f7cf264a2275277a95ef199a478b31ad081a849 origin=ff88708fd30b   
+2026-12-22T09:28:14.420Z WALLET submit mode=cut-before
+2026-12-22T09:28:14.420Z CUT before any byte left
+#### after/i47-cut-before-facade-3/rec.txt
+2026-12-22T09:28:15.161Z START reconcile  pid 29177
+2026-12-22T09:28:15.393Z WALLET submit mode=normal
+2026-12-22T09:28:31.845Z WALLET forwarded, id 00dd9dd34862654b610ee673cccd363560114099129c3c725a894abf9f3b6a3b2e
+2026-12-22T09:28:33.037Z EV settled phase=submitting tx=00d178231b94d2a4a55a317e3c3f7cf264a2275277a95ef199a478b31ad081a849 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10871; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:28:33.037Z RECONCILE 1
+2026-12-22T09:28:33.037Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10871; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:40:12.000Z","chainTime":"2026-12-22T09:28:18.000Z","ms":17762,"id":"824e123f"}
+2026-12-22T09:28:33.037Z END 17.88s
+#### after/i47-cut-before-facade-3/txs.txt
+00d178231b94d2a4a55a317e3c3f7cf264a2275277a95ef199a478b31ad081a849
+#### after/i47-cut-before-raw-1/1.txt
+2026-12-22T09:28:43.224Z START call 1 pid 29726
+2026-12-22T09:28:43.674Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:28:43.680Z PROVE start
+2026-12-22T09:28:43.821Z PROVE done
+2026-12-22T09:28:45.070Z EV beforeSubmit phase=submitting tx=0020b7709c3c855e9fec088add85f07b61b8a12e4268cc03e655f6ca44954525a3 origin=ff88708fd30b   
+2026-12-22T09:28:45.071Z WALLET submit mode=cut-before
+2026-12-22T09:28:45.071Z CUT before any byte left
+#### after/i47-cut-before-raw-1/rec.txt
+2026-12-22T09:28:45.887Z START reconcile  pid 29762
+2026-12-22T09:28:46.087Z WALLET submit mode=raw
+2026-12-22T09:28:47.234Z NODE raw answer {"ok":"0x50bcc2df200da584c0090218b4824e2d68ebcf7da52d85383740e6eb839f89fc"}
+2026-12-22T09:29:01.629Z EV settled phase=submitting tx=0020b7709c3c855e9fec088add85f07b61b8a12e4268cc03e655f6ca44954525a3 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10876; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:29:01.629Z RECONCILE 1
+2026-12-22T09:29:01.630Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); landed in block 10876; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:40:43.000Z","chainTime":"2026-12-22T09:28:48.000Z","ms":15615,"id":"1c22c75e"}
+2026-12-22T09:29:01.630Z END 15.74s
+#### after/i47-cut-before-raw-1/txs.txt
+0020b7709c3c855e9fec088add85f07b61b8a12e4268cc03e655f6ca44954525a3
+#### after/i47-cut-raw-facade-1/1.txt
+2026-12-22T09:30:42.064Z START call 1 pid 32089
+2026-12-22T09:30:42.419Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:30:42.428Z PROVE start
+2026-12-22T09:30:42.570Z PROVE done
+2026-12-22T09:30:43.837Z EV beforeSubmit phase=submitting tx=00184b1b586b539e92d36196a61c850c87ca5a63529c2c80679c7c2e98772b22a0 origin=ff88708fd30b   
+2026-12-22T09:30:43.837Z WALLET submit mode=cut-raw
+2026-12-22T09:30:44.792Z NODE raw answer {"ok":"0xfd810a42218ccbe96d3508db61cb5150f2c39e35e57aa9d0a3f16cea3b40d50d"}
+#### after/i47-cut-raw-facade-1/rec.txt
+2026-12-22T09:30:45.600Z START reconcile  pid 32144
+2026-12-22T09:30:45.748Z WALLET submit mode=normal
+2026-12-22T09:31:02.152Z EV settled phase=submitting tx=00184b1b586b539e92d36196a61c850c87ca5a63529c2c80679c7c2e98772b22a0 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: wallet: (FiberFailure) SubmissionError: Transaction submission error
+    at file:///home/user/acc/dev/after/node_modules; landed in block 10896; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:31:02.153Z RECONCILE 1
+2026-12-22T09:31:02.153Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: wallet: (FiberFailure) SubmissionError: Transaction submission error\n    at file:///home/user/acc/dev/after/node_modules; landed in block 10896; saved [indexer: calls ce581374314a…:add]","journal":"removed","sett
+2026-12-22T09:31:02.153Z END 16.55s
+#### after/i47-cut-raw-facade-1/txs.txt
+00184b1b586b539e92d36196a61c850c87ca5a63529c2c80679c7c2e98772b22a0
+#### after/i47-cut-raw-facade-2/1.txt
+2026-12-22T09:31:12.095Z START call 1 pid 445
+2026-12-22T09:31:12.502Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:31:12.507Z PROVE start
+2026-12-22T09:31:12.706Z PROVE done
+2026-12-22T09:31:13.988Z EV beforeSubmit phase=submitting tx=006cb6449be8f300c1c80a78d214c13926c06ce236ea1442307d26efa6b8e36593 origin=ff88708fd30b   
+2026-12-22T09:31:13.988Z WALLET submit mode=cut-raw
+2026-12-22T09:31:15.203Z NODE raw answer {"ok":"0x2e0b5b3125ec3cc456140238c552edfa1624f7434a9936222542032de57aa55e"}
+#### after/i47-cut-raw-facade-2/rec.txt
+2026-12-22T09:31:15.897Z START reconcile  pid 531
+2026-12-22T09:31:16.086Z WALLET submit mode=normal
+2026-12-22T09:31:32.526Z EV settled phase=submitting tx=006cb6449be8f300c1c80a78d214c13926c06ce236ea1442307d26efa6b8e36593 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: wallet: (FiberFailure) SubmissionError: Transaction submission error
+    at file:///home/user/acc/dev/after/node_modules; landed in block 10901; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:31:32.526Z RECONCILE 1
+2026-12-22T09:31:32.526Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: wallet: (FiberFailure) SubmissionError: Transaction submission error\n    at file:///home/user/acc/dev/after/node_modules; landed in block 10901; saved [indexer: calls ce581374314a…:add]","journal":"removed","sett
+2026-12-22T09:31:32.526Z END 16.63s
+#### after/i47-cut-raw-facade-2/txs.txt
+006cb6449be8f300c1c80a78d214c13926c06ce236ea1442307d26efa6b8e36593
+#### after/i47-cut-raw-raw-1/1.txt
+2026-12-22T09:29:11.746Z START call 1 pid 30378
+2026-12-22T09:29:12.168Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:29:12.174Z PROVE start
+2026-12-22T09:29:12.312Z PROVE done
+2026-12-22T09:29:13.792Z EV beforeSubmit phase=submitting tx=00e6864acc22ce699e5fd6e47121c9ba7d05cde8deac7ca92b4c89b2f179c75f67 origin=ff88708fd30b   
+2026-12-22T09:29:13.792Z WALLET submit mode=cut-raw
+2026-12-22T09:29:14.972Z NODE raw answer {"ok":"0xd967506f3e09f4d277137cfb27d8bd775458a00e2052faaa250914bddfe59c0b"}
+#### after/i47-cut-raw-raw-1/rec.txt
+2026-12-22T09:29:15.939Z START reconcile  pid 30514
+2026-12-22T09:29:16.191Z WALLET submit mode=raw
+2026-12-22 09:29:17        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:29:17.351Z NODE raw answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:29:32.725Z EV settled phase=submitting tx=00e6864acc22ce699e5fd6e47121c9ba7d05cde8deac7ca92b4c89b2f179c75f67 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10881; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:29:32.725Z RECONCILE 1
+2026-12-22T09:29:32.725Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10881; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:41:12.000Z","chainTime":"2026-12-22T09:29:18.001Z"
+2026-12-22T09:29:32.725Z END 16.79s
+#### after/i47-cut-raw-raw-1/txs.txt
+00e6864acc22ce699e5fd6e47121c9ba7d05cde8deac7ca92b4c89b2f179c75f67
+#### after/i47-cut-raw-raw-2/1.txt
+2026-12-22T09:29:42.364Z START call 1 pid 30947
+2026-12-22T09:29:42.763Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:29:42.769Z PROVE start
+2026-12-22T09:29:42.910Z PROVE done
+2026-12-22T09:29:44.524Z EV beforeSubmit phase=submitting tx=0020caefe41baa75ae843020062d2d4312d4658dbb81dbab683ca8b747aa98e99c origin=ff88708fd30b   
+2026-12-22T09:29:44.525Z WALLET submit mode=cut-raw
+2026-12-22T09:29:45.714Z NODE raw answer {"ok":"0x41608a79e43f00b921648d77529dd6c23fa69d888cde4a568a03737a3aa1a192"}
+#### after/i47-cut-raw-raw-2/rec.txt
+2026-12-22T09:29:46.521Z START reconcile  pid 31044
+2026-12-22T09:29:46.757Z WALLET submit mode=raw
+2026-12-22 09:29:48        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:29:48.048Z NODE raw answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:30:02.440Z EV settled phase=submitting tx=0020caefe41baa75ae843020062d2d4312d4658dbb81dbab683ca8b747aa98e99c origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10886; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:30:02.441Z RECONCILE 1
+2026-12-22T09:30:02.441Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10886; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:41:42.000Z","chainTime":"2026-12-22T09:29:48.001Z"
+2026-12-22T09:30:02.441Z END 15.92s
+#### after/i47-cut-raw-raw-2/txs.txt
+0020caefe41baa75ae843020062d2d4312d4658dbb81dbab683ca8b747aa98e99c
+#### after/i47-cut-raw-raw-3/1.txt
+2026-12-22T09:30:12.338Z START call 1 pid 31508
+2026-12-22T09:30:12.803Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:30:12.809Z PROVE start
+2026-12-22T09:30:12.955Z PROVE done
+2026-12-22T09:30:14.215Z EV beforeSubmit phase=submitting tx=00c0bb5da71c5ba9d98a03b0220899e924f2d05a367a22b698185e0347189ade23 origin=ff88708fd30b   
+2026-12-22T09:30:14.215Z WALLET submit mode=cut-raw
+2026-12-22T09:30:15.655Z NODE raw answer {"ok":"0xe3fff43cf86af3b39d860279f126fc6509e3b0c0a828eeff5477bc4aa7941940"}
+#### after/i47-cut-raw-raw-3/rec.txt
+2026-12-22T09:30:16.787Z START reconcile  pid 31595
+2026-12-22T09:30:16.971Z WALLET submit mode=raw
+2026-12-22 09:30:17        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:30:17.953Z NODE raw answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:30:32.285Z EV settled phase=submitting tx=00c0bb5da71c5ba9d98a03b0220899e924f2d05a367a22b698185e0347189ade23 origin=ff88708fd30b stored none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10891; saved [indexer: calls ce581374314a…:add] removed
+2026-12-22T09:30:32.285Z RECONCILE 1
+2026-12-22T09:30:32.285Z    {"outcome":"stored","detail":"none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (1 of 3, the same tx ids); the submit reported: 1013: Transaction Already Imported: Any { .. }; landed in block 10891; saved [indexer: calls ce581374314a…:add]","journal":"removed","settlesAfter":"2026-12-22T09:42:12.000Z","chainTime":"2026-12-22T09:30:18.000Z"
+2026-12-22T09:30:32.285Z END 15.50s
+#### after/i47-cut-raw-raw-3/txs.txt
+00c0bb5da71c5ba9d98a03b0220899e924f2d05a367a22b698185e0347189ade23
+#### after/fd0-1/1.txt
+2026-12-22T09:33:58.918Z START call 1 pid 4356
+2026-12-22T09:33:59.305Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:33:59.311Z PROVE start
+2026-12-22T09:33:59.449Z PROVE done
+2026-12-22T09:34:00.573Z EV beforeSubmit phase=submitting tx=001ed8b11689ba71f36aa3a71bede1275bfd78324085e010c765607af119ba32a9 origin=ff88708fd30b   
+2026-12-22T09:34:00.574Z WALLET submit mode=raw-twice
+2026-12-22T09:34:01.622Z NODE 1st answer {"ok":"0xc71c2047b318464d912bb7cae7532232465d33586f0fcf054b39040c4856d9d2"}
+2026-12-22 09:34:15        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:34:15.629Z NODE 2nd answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:34:15.656Z EV settled phase=submitting tx=001ed8b11689ba71f36aa3a71bede1275bfd78324085e010c765607af119ba32a9 origin=ff88708fd30b pending not on chain yet; it can still land until 2026-12-22T09:43:59.000Z (chain time 2026-12-22T09:34:00.001Z) (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) kept
+2026-12-22T09:34:15.657Z ERR CallNotStoredError call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:43:59.000Z (chain time 2026-12-22T09:34:00.001Z) (the submit reported: 1013: Transaction Already Imported: Any { .. }) wasNotSent=false outcome=pending journal=kept cause=1013: Transaction Already Imported: Any { .. } 
+2026-12-22T09:34:15.657Z END 16.74s
+#### after/fd0-1/txs.txt
+001ed8b11689ba71f36aa3a71bede1275bfd78324085e010c765607af119ba32a9
+#### after/fd0-2/1.txt
+2026-12-22T09:34:23.508Z START call 1 pid 4917
+2026-12-22T09:34:23.985Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:34:23.991Z PROVE start
+2026-12-22T09:34:24.147Z PROVE done
+2026-12-22T09:34:25.968Z EV beforeSubmit phase=submitting tx=00cff124e8781927355c3ee1e9678f14da8b351b231217b9c82218f88496ee35e3 origin=ff88708fd30b   
+2026-12-22T09:34:25.969Z WALLET submit mode=raw-twice
+2026-12-22T09:34:27.067Z NODE 1st answer {"ok":"0x29bbc6ffe6f9377fa29e335b29a5063b0a2e299f522e1c7881991b642b716d3f"}
+2026-12-22 09:34:41        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:34:41.074Z NODE 2nd answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:34:41.104Z EV settled phase=submitting tx=00cff124e8781927355c3ee1e9678f14da8b351b231217b9c82218f88496ee35e3 origin=ff88708fd30b pending not on chain yet; it can still land until 2026-12-22T09:44:23.000Z (chain time 2026-12-22T09:34:24.001Z) (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) kept
+2026-12-22T09:34:41.104Z ERR CallNotStoredError call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:44:23.000Z (chain time 2026-12-22T09:34:24.001Z) (the submit reported: 1013: Transaction Already Imported: Any { .. }) wasNotSent=false outcome=pending journal=kept cause=1013: Transaction Already Imported: Any { .. } 
+2026-12-22T09:34:41.104Z END 17.60s
+#### after/fd0-2/txs.txt
+00cff124e8781927355c3ee1e9678f14da8b351b231217b9c82218f88496ee35e3
+#### after/fd1-1/1.txt
+2026-12-22T09:33:13.473Z START call 1 pid 3359
+2026-12-22T09:33:13.881Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:33:13.887Z PROVE start
+2026-12-22T09:33:14.031Z PROVE done
+2026-12-22T09:33:15.132Z EV beforeSubmit phase=submitting tx=0012c96a27aa405120f81899e88a3e9b3918862cbc1e6a308e30beff83e3379e87 origin=ff88708fd30b   
+2026-12-22T09:33:15.132Z WALLET submit mode=raw-twice
+2026-12-22T09:33:16.208Z NODE 1st answer {"ok":"0xdac1adacdcfc687a0acfef05bd6379017b31167e17a534dc60efb221fccb9855"}
+2026-12-22 09:33:30        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:33:30.216Z NODE 2nd answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:33:30.241Z EV settled phase=submitting tx=0012c96a27aa405120f81899e88a3e9b3918862cbc1e6a308e30beff83e3379e87 origin=ff88708fd30b pending not on chain yet; it can still land until 2026-12-22T09:43:13.000Z (chain time 2026-12-22T09:33:12.000Z) (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) kept
+2026-12-22T09:33:30.242Z ERR CallNotStoredError call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:43:13.000Z (chain time 2026-12-22T09:33:12.000Z) (the submit reported: 1013: Transaction Already Imported: Any { .. }) wasNotSent=false outcome=pending journal=kept cause=1013: Transaction Already Imported: Any { .. } 
+2026-12-22T09:33:30.242Z END 16.77s
+#### after/fd1-1/txs.txt
+0012c96a27aa405120f81899e88a3e9b3918862cbc1e6a308e30beff83e3379e87
+#### after/fd1-2/1.txt
+2026-12-22T09:33:34.367Z START call 1 pid 3831
+2026-12-22T09:33:34.783Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:33:34.789Z PROVE start
+2026-12-22T09:33:34.930Z PROVE done
+2026-12-22T09:33:36.217Z EV beforeSubmit phase=submitting tx=006677753c2f09901743e16dae33d3a0795bc1c65b436a41d7fff3e0b329721c32 origin=ff88708fd30b   
+2026-12-22T09:33:36.217Z WALLET submit mode=raw-twice
+2026-12-22T09:33:37.269Z NODE 1st answer {"ok":"0x5de90bb881c557ef21b011fec576f63c5c35f9a14b4dc60c43d431a2a89d8440"}
+2026-12-22 09:33:51        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1013: Transaction Already Imported: Any { .. }
+2026-12-22T09:33:51.275Z NODE 2nd answer {"err":"1013: Transaction Already Imported: Any { .. }","code":1013,"data":"Any { .. }"}
+2026-12-22T09:33:51.297Z EV settled phase=submitting tx=006677753c2f09901743e16dae33d3a0795bc1c65b436a41d7fff3e0b329721c32 origin=ff88708fd30b pending not on chain yet; it can still land until 2026-12-22T09:43:34.000Z (chain time 2026-12-22T09:33:36.001Z) (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) kept
+2026-12-22T09:33:51.298Z ERR CallNotStoredError call-guard: pending: not on chain yet; it can still land until 2026-12-22T09:43:34.000Z (chain time 2026-12-22T09:33:36.001Z) (the submit reported: 1013: Transaction Already Imported: Any { .. }) wasNotSent=false outcome=pending journal=kept cause=1013: Transaction Already Imported: Any { .. } 
+2026-12-22T09:33:51.298Z END 16.93s
+#### after/fd1-2/txs.txt
+006677753c2f09901743e16dae33d3a0795bc1c65b436a41d7fff3e0b329721c32
+#### after/fdL0-1/1.txt
+2026-12-22T09:35:31.165Z START call 1 pid 6354
+2026-12-22T09:35:31.564Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:35:31.570Z PROVE start
+2026-12-22T09:35:31.718Z PROVE done
+2026-12-22T09:35:32.919Z EV beforeSubmit phase=submitting tx=00c1d6f6d05ee61369248f5e9fc251530e8d3ad6fbff03542da23a14b684b319f1 origin=ff88708fd30b   
+2026-12-22T09:35:32.919Z WALLET submit mode=raw-twice
+2026-12-22T09:35:34.157Z NODE 1st answer {"ok":"0x4745a26522e0cce5a37f57d0b7358b3aa63a3d8124161fe54dbde11160829778"}
+2026-12-22 09:36:00        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:36:00.185Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:36:00.236Z EV settled phase=submitting tx=00c1d6f6d05ee61369248f5e9fc251530e8d3ad6fbff03542da23a14b684b319f1 origin=ff88708fd30b stored landed in block 10944; saved [indexer: calls ce581374314a…:add] (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) removed
+2026-12-22T09:36:00.236Z CALL OK SucceedEntirely block 10944 00c1d6f6d05ee61369248f5e9fc251530e8d3ad6fbff03542da23a14b684b319f1
+2026-12-22T09:36:00.236Z END 29.07s
+#### after/fdL0-1/txs.txt
+00c1d6f6d05ee61369248f5e9fc251530e8d3ad6fbff03542da23a14b684b319f1
+#### after/fdL0-2/1.txt
+2026-12-22T09:36:37.583Z START call 1 pid 7745
+2026-12-22T09:36:37.978Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:36:37.983Z PROVE start
+2026-12-22T09:36:38.118Z PROVE done
+2026-12-22T09:36:39.342Z EV beforeSubmit phase=submitting tx=00a089cd60f77d9045da233535a1cf2ce7bb0526150075de3e00fe47df09893fda origin=ff88708fd30b   
+2026-12-22T09:36:39.342Z WALLET submit mode=raw-twice
+2026-12-22T09:36:40.323Z NODE 1st answer {"ok":"0xb1b267044adc2a2c47d852059a6b6be15521c5978b3e4292a430e0a292271038"}
+2026-12-22 09:37:06        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:37:06.360Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:37:06.406Z EV settled phase=submitting tx=00a089cd60f77d9045da233535a1cf2ce7bb0526150075de3e00fe47df09893fda origin=ff88708fd30b stored landed in block 10955; saved [indexer: calls ce581374314a…:add] (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) removed
+2026-12-22T09:37:06.407Z CALL OK SucceedEntirely block 10955 00a089cd60f77d9045da233535a1cf2ce7bb0526150075de3e00fe47df09893fda
+2026-12-22T09:37:06.407Z END 28.82s
+#### after/fdL0-2/txs.txt
+00a089cd60f77d9045da233535a1cf2ce7bb0526150075de3e00fe47df09893fda
+#### after/fdL0-3/1.txt
+2026-12-22T09:37:42.542Z START call 1 pid 9091
+2026-12-22T09:37:42.960Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:37:42.968Z PROVE start
+2026-12-22T09:37:43.095Z PROVE done
+2026-12-22T09:37:44.378Z EV beforeSubmit phase=submitting tx=00ba542b06e79b2256ffa7aef02e608732ce87681f3fd1ffa9f8baae02a74bfdd5 origin=ff88708fd30b   
+2026-12-22T09:37:44.378Z WALLET submit mode=raw-twice
+2026-12-22T09:37:45.326Z NODE 1st answer {"ok":"0x7e9aef622d7f21ffca17e15c7cd69c187651d8aab569d24e93f2a0bb6a28834c"}
+2026-12-22 09:38:11        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:38:11.358Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:38:11.410Z EV settled phase=submitting tx=00ba542b06e79b2256ffa7aef02e608732ce87681f3fd1ffa9f8baae02a74bfdd5 origin=ff88708fd30b stored landed in block 10966; saved [indexer: calls ce581374314a…:add] (submit reported: submitTx rejected the transaction (circuit 'add'). The provider's own failure is) removed
+2026-12-22T09:38:11.410Z CALL OK SucceedEntirely block 10966 00ba542b06e79b2256ffa7aef02e608732ce87681f3fd1ffa9f8baae02a74bfdd5
+2026-12-22T09:38:11.410Z END 28.87s
+#### after/fdL0-3/txs.txt
+00ba542b06e79b2256ffa7aef02e608732ce87681f3fd1ffa9f8baae02a74bfdd5
+#### after/fdL1-1/1.txt
+2026-12-22T09:34:57.703Z START call 1 pid 5706
+2026-12-22T09:34:58.141Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:34:58.147Z PROVE start
+2026-12-22T09:34:58.305Z PROVE done
+2026-12-22T09:34:59.631Z EV beforeSubmit phase=submitting tx=000344ca556bae14e31dc0beab36b541bcea1b215d494291c3470ebe087b294fa5 origin=ff88708fd30b   
+2026-12-22T09:34:59.632Z WALLET submit mode=raw-twice
+2026-12-22T09:35:00.518Z NODE 1st answer {"ok":"0x3fdccfa3fd00afbaecd1bc4268deded7291d1a1c1699a2adad87edcb309e320e"}
+2026-12-22 09:35:26        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:35:26.551Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:35:26.566Z ERR NotSentError submitTx rejected the transaction (circuit 'add'). The provider's own failure is on `cause`, with its message redacted of anything that could carry transaction or witness material; read the provider's own logs for the unredacted detail. wasNotSent=true outcome=undefined journal=undefined cause=MIDNIGHT_JS_C_PROVIDER_FAILED 
+2026-12-22T09:35:26.566Z END 28.86s
+#### after/fdL1-1/txs.txt
+000344ca556bae14e31dc0beab36b541bcea1b215d494291c3470ebe087b294fa5
+#### after/fdL1-2/1.txt
+2026-12-22T09:36:04.734Z START call 1 pid 7114
+2026-12-22T09:36:05.144Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:36:05.149Z PROVE start
+2026-12-22T09:36:05.295Z PROVE done
+2026-12-22T09:36:06.542Z EV beforeSubmit phase=submitting tx=0047b3ba481342bd699a10a878e254b244dbeb4a0e0fdbfcffa9b5a172788e43c0 origin=ff88708fd30b   
+2026-12-22T09:36:06.542Z WALLET submit mode=raw-twice
+2026-12-22T09:36:07.547Z NODE 1st answer {"ok":"0xc01da9d8f17078e06bb5180ff028c4ef88d5405ec3bc9d128fbbd251a714783b"}
+2026-12-22 09:36:33        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:36:33.579Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:36:33.591Z ERR NotSentError submitTx rejected the transaction (circuit 'add'). The provider's own failure is on `cause`, with its message redacted of anything that could carry transaction or witness material; read the provider's own logs for the unredacted detail. wasNotSent=true outcome=undefined journal=undefined cause=MIDNIGHT_JS_C_PROVIDER_FAILED 
+2026-12-22T09:36:33.591Z END 28.86s
+#### after/fdL1-2/txs.txt
+0047b3ba481342bd699a10a878e254b244dbeb4a0e0fdbfcffa9b5a172788e43c0
+#### after/fdL1-3/1.txt
+2026-12-22T09:37:10.031Z START call 1 pid 8496
+2026-12-22T09:37:10.406Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:37:10.411Z PROVE start
+2026-12-22T09:37:10.533Z PROVE done
+2026-12-22T09:37:11.364Z EV beforeSubmit phase=submitting tx=00a08a989b131302963ab35ddb69463d3efec0a66daddd3820cd312052baf36fbf origin=ff88708fd30b   
+2026-12-22T09:37:11.364Z WALLET submit mode=raw-twice
+2026-12-22T09:37:12.185Z NODE 1st answer {"ok":"0x00a9b1283a2acd2a7d5756ee33771febc7db04d6bf4f27581fe2f0681178ea8b"}
+2026-12-22 09:37:38        RPC-CORE: submitExtrinsic(extrinsic: Extrinsic): Hash:: 1010: Invalid Transaction: Custom error: 244
+2026-12-22T09:37:38.214Z NODE 2nd answer {"err":"1010: Invalid Transaction: Custom error: 244","code":1010,"data":"Custom error: 244"}
+2026-12-22T09:37:38.228Z ERR NotSentError submitTx rejected the transaction (circuit 'add'). The provider's own failure is on `cause`, with its message redacted of anything that could carry transaction or witness material; read the provider's own logs for the unredacted detail. wasNotSent=true outcome=undefined journal=undefined cause=MIDNIGHT_JS_C_PROVIDER_FAILED 
+2026-12-22T09:37:38.228Z END 28.20s
+#### after/fdL1-3/txs.txt
+00a08a989b131302963ab35ddb69463d3efec0a66daddd3820cd312052baf36fbf
+#### after/fdm-1/txs.txt
+00f78a65a3e8a4a21814225b83aa6c646eb495ab32493f993351019c061f8de8ae
+#### after/stale-1/1.txt
+2026-12-22T09:31:55.220Z START call 1 pid 1500
+2026-12-22T09:31:55.660Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:31:55.671Z PROVE start
+2026-12-22T09:31:55.819Z PROVE done
+2026-12-22T09:31:56.953Z EV beforeSubmit phase=submitting tx=00e5a33b12f70fda4a09a45bca2cfc8018e0424100b054240c9421f3891be06c39 origin=ff88708fd30b   
+2026-12-22T09:31:56.953Z WALLET submit mode=cut-raw
+2026-12-22T09:31:57.980Z NODE raw answer {"ok":"0xd3d1ddd1ac26508f51a30923710b096eea8698699769a176054f2f4a2658a1ab"}
+#### after/stale-1/txs.txt
+00e5a33b12f70fda4a09a45bca2cfc8018e0424100b054240c9421f3891be06c39
+#### after/stale-2/1.txt
+2026-12-22T09:32:34.834Z START call 1 pid 2458
+2026-12-22T09:32:35.265Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:32:35.272Z PROVE start
+2026-12-22T09:32:35.410Z PROVE done
+2026-12-22T09:32:36.453Z EV beforeSubmit phase=submitting tx=0003087022f4e938efd265d792b414f93e30f5ea6f3df5402be4b29e62d7e3333c origin=ff88708fd30b   
+2026-12-22T09:32:36.453Z WALLET submit mode=cut-raw
+2026-12-22T09:32:37.598Z NODE raw answer {"ok":"0xf66c4fa3b8772fddfedd08cf41f437840796b313ab64d83ea2081419bb80a922"}
+#### after/stale-2/txs.txt
+0003087022f4e938efd265d792b414f93e30f5ea6f3df5402be4b29e62d7e3333c
+#### before/d-race-now-1/1.txt
+2026-12-22T09:25:09.771Z START call 1 pid 25165
+2026-12-22T09:25:10.252Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:25:10.257Z PROVE start
+2026-12-22T09:25:10.394Z PROVE done
+2026-12-22T09:25:11.636Z EV beforeSubmit phase=submitting tx=00e467d449f2e001ce968b1ff6cf6e54ecda6401fec0ff32bde6ad622946112637 origin=ff88708fd30b   
+2026-12-22T09:25:11.636Z WALLET submit mode=race
+2026-12-22T09:25:11.949Z ERR NotSentError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent wasNotSent=true outcome=undefined journal=undefined cause=Rejected 
+2026-12-22T09:25:11.949Z END 2.18s
+#### before/d-race-now-1/2.txt
+2026-12-22T09:25:12.842Z START call 1 pid 25218
+2026-12-22T09:25:13.393Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:25:13.400Z PROVE start
+2026-12-22T09:25:13.586Z PROVE done
+2026-12-22T09:25:14.947Z EV beforeSubmit phase=submitting tx=0026a9a994a09902fa856a0b4d3a4e04451eff2447045fa3ae64260eb40a0a5655 origin=ff88708fd30b   
+2026-12-22T09:25:14.947Z WALLET submit mode=normal
+2026-12-22T09:25:31.719Z WALLET forwarded, id 003a6fc1016ec8c69c05dbe2b74e9286f4358d976be8feabf27fe5ccde01964a55
+2026-12-22T09:25:31.722Z EV submitted phase=submitted tx=0026a9a994a09902fa856a0b4d3a4e04451eff2447045fa3ae64260eb40a0a5655 origin=ff88708fd30b   
+2026-12-22T09:25:32.801Z EV settled phase=submitted tx=0026a9a994a09902fa856a0b4d3a4e04451eff2447045fa3ae64260eb40a0a5655 origin=ff88708fd30b stored landed in block 10841; saved [indexer: calls 313593795977…:add] removed
+2026-12-22T09:25:32.802Z CALL OK SucceedEntirely block 10841 0026a9a994a09902fa856a0b4d3a4e04451eff2447045fa3ae64260eb40a0a5655
+2026-12-22T09:25:32.802Z END 19.96s
+#### before/d-race-now-1/z1.txt
+2026-12-22T09:25:33.568Z START reconcile  pid 25625
+2026-12-22T09:25:33.570Z RECONCILE 0
+2026-12-22T09:25:33.570Z END 0.00s
+#### before/d-race-now-1/txs.txt
+00e467d449f2e001ce968b1ff6cf6e54ecda6401fec0ff32bde6ad622946112637
+0026a9a994a09902fa856a0b4d3a4e04451eff2447045fa3ae64260eb40a0a5655
+#### before/d-send-reject-now-1/1.txt
+2026-12-22T09:23:33.457Z START call 1 pid 23351
+2026-12-22T09:23:33.870Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:23:33.877Z PROVE start
+2026-12-22T09:23:34.035Z PROVE done
+2026-12-22T09:23:35.445Z EV beforeSubmit phase=submitting tx=00cc543e8ed34225c7d80ba54af049e184a0b8335f040496d2c359eaed597a9d57 origin=ff88708fd30b   
+2026-12-22T09:23:35.446Z WALLET submit mode=send-reject
+2026-12-22T09:23:48.987Z WALLET forwarded, id 00ea0faa166c729d7268cbfac559e59a73e6684a88137da021d62030646b257442
+2026-12-22T09:23:48.997Z ERR NotSentError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent wasNotSent=true outcome=undefined journal=undefined cause=Rejected 
+2026-12-22T09:23:48.997Z END 15.54s
+#### before/d-send-reject-now-1/2.txt
+2026-12-22T09:23:49.879Z START call 1 pid 23601
+2026-12-22T09:23:50.414Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:23:50.421Z PROVE start
+2026-12-22T09:23:50.599Z PROVE done
+2026-12-22T09:23:52.117Z EV beforeSubmit phase=submitting tx=00ea4449dc6eeb4ea0d8b72f022e6edead7d7610dbc1623ebec2cd66eeca9de481 origin=ff88708fd30b   
+2026-12-22T09:23:52.118Z WALLET submit mode=normal
+2026-12-22T09:24:07.668Z WALLET forwarded, id 0081bad01f81f9d4a8a517dd24b63843920465cfd2b68e7715b49ec9059cbe020c
+2026-12-22T09:24:07.673Z EV submitted phase=submitted tx=00ea4449dc6eeb4ea0d8b72f022e6edead7d7610dbc1623ebec2cd66eeca9de481 origin=ff88708fd30b   
+2026-12-22T09:24:08.729Z EV settled phase=submitted tx=00ea4449dc6eeb4ea0d8b72f022e6edead7d7610dbc1623ebec2cd66eeca9de481 origin=ff88708fd30b stored landed in block 10827; saved [indexer: calls 313593795977…:add] removed
+2026-12-22T09:24:08.730Z CALL OK SucceedEntirely block 10827 00ea4449dc6eeb4ea0d8b72f022e6edead7d7610dbc1623ebec2cd66eeca9de481
+2026-12-22T09:24:08.730Z END 18.85s
+#### before/d-send-reject-now-1/z1.txt
+2026-12-22T09:24:09.544Z START reconcile  pid 23963
+2026-12-22T09:24:09.547Z RECONCILE 0
+2026-12-22T09:24:09.547Z END 0.00s
+#### before/d-send-reject-now-1/txs.txt
+00cc543e8ed34225c7d80ba54af049e184a0b8335f040496d2c359eaed597a9d57
+00ea4449dc6eeb4ea0d8b72f022e6edead7d7610dbc1623ebec2cd66eeca9de481
+#### before/d-send-reject-now-2/1.txt
+2026-12-22T09:24:21.028Z START call 1 pid 24215
+2026-12-22T09:24:21.495Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:24:21.502Z PROVE start
+2026-12-22T09:24:21.740Z PROVE done
+2026-12-22T09:24:23.360Z EV beforeSubmit phase=submitting tx=003da7cafe88808d936b90ca405d66182c571654a7d520af5a1a811cab89d68fd8 origin=ff88708fd30b   
+2026-12-22T09:24:23.360Z WALLET submit mode=send-reject
+2026-12-22T09:24:37.027Z WALLET forwarded, id 007d2b7988370a99bfb5ffb7b85ef3e05fe662c442ee1a24d7bbffc22f3a399c3e
+2026-12-22T09:24:37.041Z ERR NotSentError call-guard: the wallet refused to send the transaction (Rejected: User rejected the transaction); not sent wasNotSent=true outcome=undefined journal=undefined cause=Rejected 
+2026-12-22T09:24:37.041Z END 16.01s
+#### before/d-send-reject-now-2/2.txt
+2026-12-22T09:24:37.840Z START call 1 pid 24556
+2026-12-22T09:24:38.258Z EV journal phase=built tx=undefined origin=ff88708fd30b   
+2026-12-22T09:24:38.264Z PROVE start
+2026-12-22T09:24:38.443Z PROVE done
+2026-12-22T09:24:39.641Z EV beforeSubmit phase=submitting tx=0073fcde1127bac11a050fe02d0dc8663ca394d66b0fc8e38e9b69647a18a6144e origin=ff88708fd30b   
+2026-12-22T09:24:39.642Z WALLET submit mode=normal
+2026-12-22T09:24:55.699Z WALLET forwarded, id 005e61489315261e8262e52e648c4f26bd95ecf6bfa41df20f360e29755ab0f0ca
+2026-12-22T09:24:55.702Z EV submitted phase=submitted tx=0073fcde1127bac11a050fe02d0dc8663ca394d66b0fc8e38e9b69647a18a6144e origin=ff88708fd30b   
+2026-12-22T09:24:56.756Z EV settled phase=submitted tx=0073fcde1127bac11a050fe02d0dc8663ca394d66b0fc8e38e9b69647a18a6144e origin=ff88708fd30b stored landed in block 10835; saved [indexer: calls 313593795977…:add] removed
+2026-12-22T09:24:56.756Z CALL OK SucceedEntirely block 10835 0073fcde1127bac11a050fe02d0dc8663ca394d66b0fc8e38e9b69647a18a6144e
+2026-12-22T09:24:56.756Z END 18.92s
+#### before/d-send-reject-now-2/z1.txt
+2026-12-22T09:24:57.623Z START reconcile  pid 24932
+2026-12-22T09:24:57.625Z RECONCILE 0
+2026-12-22T09:24:57.625Z END 0.00s
+#### before/d-send-reject-now-2/txs.txt
+003da7cafe88808d936b90ca405d66182c571654a7d520af5a1a811cab89d68fd8
+0073fcde1127bac11a050fe02d0dc8663ca394d66b0fc8e38e9b69647a18a6144e

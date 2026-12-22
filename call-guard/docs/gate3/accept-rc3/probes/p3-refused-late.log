@@ -1,0 +1,6 @@
+connector Rejected | landed before-press | WalletRefusedError wasNotSent=true | 2nd: RefusedCallLandedError | chain 1 stored 1 | reconcile [] entries 0
+connector Rejected | landed after-press | WalletRefusedError wasNotSent=true | 2nd: stored | chain 2 stored 1 | reconcile [conflict/double-landing/kept] entries 1
+connector Rejected | landed after-TTL-never-visible | WalletRefusedError wasNotSent=true | 2nd: stored | chain 1 stored 1 | reconcile [dropped/expired/removed] entries 0
+app NotSentError | landed before-press | WalletRefusedError wasNotSent=true | 2nd: RefusedCallLandedError | chain 1 stored 1 | reconcile [] entries 0
+app NotSentError | landed after-press | WalletRefusedError wasNotSent=true | 2nd: stored | chain 2 stored 1 | reconcile [conflict/double-landing/kept] entries 1
+app NotSentError | landed after-TTL-never-visible | WalletRefusedError wasNotSent=true | 2nd: stored | chain 1 stored 1 | reconcile [dropped/expired/removed] entries 0

@@ -1,0 +1,6 @@
+[flow events=true between=nothing] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=false between=nothing] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=true between=reconcile] call -> human not-sent.wallet-refused sent=maybe | retry -> human needs-decision.no-entry | chain 1 stored 1 ok
+[flow events=false between=reconcile] call -> human not-sent.wallet-refused sent=maybe | retry -> human needs-decision.no-entry | chain 1 stored 1 ok
+[flow events=true between=watch 2.5s] call -> human not-sent.wallet-refused sent=maybe | retry -> human needs-decision.no-entry | chain 1 stored 1 ok
+[flow events=false between=watch 2.5s] call -> human not-sent.wallet-refused sent=maybe | retry -> human needs-decision.no-entry | chain 1 stored 1 ok

@@ -1,0 +1,4 @@
+0 call-guard doctor: /tmp/cg-CzSnVd: 0 entries, 1 unreadable (read-only)
+- unreadable 6327eb93a715…: call-guard: journal entry 6327eb93a715… cannot be read (wrong password or damaged file): The operation failed for an operation-specific reason. Calls on this private state are blocked until it is fixe
+ 
+exit=0

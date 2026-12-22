@@ -1,0 +1,14 @@
+=== before
+in-flight call -> {"ok":true,"journal":"unknown"}
+press "다시 하기" -> not-sent notSent=true: Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.
+press "다시 하기" -> not-sent notSent=true: Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.
+press "다시 하기" -> not-sent notSent=true: Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.
+after reload -> {"ok":true,"journal":"removed"}
+BROKEN (usability): after site data is cleared the tab offers "fine to do it again" forever; every retry fails until reload
+=== after
+in-flight call -> {"ok":true,"journal":"unknown"}
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+after reload -> {"ok":true,"journal":"removed"}
+PASS

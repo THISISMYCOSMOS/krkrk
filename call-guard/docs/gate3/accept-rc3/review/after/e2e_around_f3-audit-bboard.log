@@ -1,0 +1,5 @@
+audit C-call-no-journal hits: api/src/index.ts:141, api/src/index.ts:163
+witnesses.ts:73: ] => [privateState, privateState.secretKey],  <- returns the same privateState: no call changes it
+audit/RULES.md:156: **실제 예:** example-bboard `api/src/index.ts:141`, sotto `ui/src/chain.ts:134`. (예전 예였던 shadowvault `src/deploy-and-serve.
+BROKEN (wrong guidance / contradicts own false-positive rule): bboard calls cannot lose a new private state; RULES.md cites it as a true example
+exit=0

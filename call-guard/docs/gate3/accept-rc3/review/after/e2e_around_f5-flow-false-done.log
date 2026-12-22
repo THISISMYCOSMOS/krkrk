@@ -1,0 +1,5 @@
+A: done sends 1 | B: done undefined sends 2
+B screen copy (ui COPY for B's row): "완료됐어요." / "Done."
+user pressed vote 2x; node received 2 tx; stored votes = 2
+PASS
+exit=0

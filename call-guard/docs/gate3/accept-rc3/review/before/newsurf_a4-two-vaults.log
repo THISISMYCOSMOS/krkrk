@@ -1,0 +1,3 @@
+separate memoryLocks()  : both create() resolved 20/20; a caller holds a secret that is not the stored one 20/20; update() lost 20/20
+one shared memoryLocks(): both create() resolved 0/20; a caller holds a secret that is not the stored one 0/20; update() lost 0/20
+exit=0

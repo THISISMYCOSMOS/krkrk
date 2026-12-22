@@ -1,0 +1,5 @@
+   seen: foreign 29178, pending 28401, callTx:wasNotSent 18914, callTx:error not marked 14753, dropped 13775, callTx:CallNotStoredError 12014, undecidable 10826, stored 10312, shown:nothing yet 9611, resolve:stale 8773, fastDrop 7986, callTx:NotSentError 7959, catchup 7598, I47 sent again 7361, call
+   seen: pending 366339, I47 sent again 94403, stored 89432, I47 sent again: already there (replay protection) 71323, intent:stored 60543, callTx:error not marked 49648, intent:CallNotStoredError -> reconcile 48033, callTx:wasNotSent 47238, dropped 44814, intent:new request after wasNotSent 41500, i
+exit=0 secs=443
+
+ok lines: 32

@@ -1,0 +1,15 @@
+c8cda159e"}},"outcome":"stored","detail":"landed in block 1; saved","ms":4.199027000000001,"journal":"removed","chainTime":"2026-12-22T08:56:21.060Z","settlesAfter":"2026-12-22T09:08:21.060Z"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve it, so the request was not sent. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+   after the advised retry: node received 2, landed 2, device {"votes":2} -> ok
+[b_popup_closed_after_relay] WalletRefusedError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"cba00874-6347-422a-ac9d-7d03cff42cf1","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote"
+   ui: state=not-sent "The wallet did not approve it, so the request was not sent. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+   after the advised retry: node received 2, landed 2, device {"votes":2} -> ok
+file:///home/user/acc/after/newsurf/d1-rejected-after-relay.mjs:23
+  console.log(`[${name}] ${e.name} wasNotSent=${wasNotSent(e)} | chain for that tx: ${chainSays} | journal entries: ${left} | reconcile: ${JSON.stringify(await g.reconcile())} | device: ${JSON.stringify(w.state.get('ps1') ?? null)}`);
+                             ^
+
+TypeError: Cannot read properties of undefined (reading 'name')
+    at file:///home/user/acc/after/newsurf/d1-rejected-after-relay.mjs:23:30
+
+Node.js v22.23.5
+exit=1

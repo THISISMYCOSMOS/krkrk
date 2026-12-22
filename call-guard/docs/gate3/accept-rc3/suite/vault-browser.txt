@@ -1,0 +1,6 @@
+  vault after 13a: - gen 1/writes 1, A gen 4/writes 4, B gen 0/writes 0
+  vault after 13b: - gen 1/writes 1, A gen 4/writes 4, B gen 0/writes 0
+  vault after 14: - gen 1/writes 1, A gen 1/writes 1, B gen 1/writes 1
+  vault after 14.2: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+  vault after 14.3: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
+ok V4: B3 set (trials 1–8) 8/8 on the vault; all trials 14/14 (failed blocks: none); vault meta after each block (V-I1/V-I2: generation = writes through the vault, outside writes 0): 17/17 blocks (Chromium chromium-1243)

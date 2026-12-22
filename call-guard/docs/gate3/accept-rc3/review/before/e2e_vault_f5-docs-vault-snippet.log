@@ -1,0 +1,6 @@
+1-readme-literal: Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/home/user/acc/before/e2e/vault/vault/index.ts' imported from /home/user/acc/before/e2e/vault/_f5-1-readme-literal.mjs
+2-package-path: throw new VaultConfigError('Web Locks are not available (browsers need https or localhost; Node: pass locks: memoryLocks())');
+3-plus-memoryLocks: throw new VaultConfigError('IndexedDB is not available (pass levelFactory outside a browser)');
+
+BROKEN f5 vault/README snippet does not run for an integrator in Node (wrong import path; locks / levelFactory needed but not documented in README/vault README)
+exit=0

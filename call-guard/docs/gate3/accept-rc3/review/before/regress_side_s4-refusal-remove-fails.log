@@ -1,0 +1,7 @@
+refused: NotSentError: call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent | wasNotSent true | mentions journal? false | events journal:,beforeSubmit:
+again at +1s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T09:06:08.6
+again at +600s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T09:06:08.6
+again at +719s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T09:06:08.6
+freed at 721 s
+SURPRISING: said "not sent", entry kept silently, private state locked 721 s, no warning
+exit=0

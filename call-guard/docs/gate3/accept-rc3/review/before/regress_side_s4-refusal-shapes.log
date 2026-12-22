@@ -1,0 +1,18 @@
+{type:DAppConnectorAPIError, code:'Rejected'}        wasNotSent=true  on chain=2 device votes=1 DOUBLE SEND + first state lost
+{code:'Rejected'} no type, message 'pool: tx known'  wasNotSent=true  on chain=2 device votes=1 DOUBLE SEND + first state lost
+{code:'PermissionRejected'}                          wasNotSent=true  on chain=2 device votes=1 DOUBLE SEND + first state lost
+plain object {code:'Rejected'}                       wasNotSent=true  on chain=2 device votes=1 DOUBLE SEND + first state lost
+app NotSentError                                     wasNotSent=true  on chain=2 device votes=1 DOUBLE SEND + first state lost
+{type:'OtherError', code:'Rejected'}                 wasNotSent=false on chain=1 device votes=1 ok
+name 'Rejected'                                      wasNotSent=false on chain=1 device votes=1 ok
+message 'User rejected the transaction'              wasNotSent=false on chain=1 device votes=1 ok
+{_tag:'Rejected'}                                    wasNotSent=false on chain=1 device votes=1 ok
+code 4001 (EIP-1193)                                 wasNotSent=false on chain=1 device votes=1 ok
+code 'rejected'                                      wasNotSent=false on chain=1 device votes=1 ok
+wrapped cause {code:'Rejected'}                      wasNotSent=false on chain=1 device votes=1 ok
+Disconnected                                         wasNotSent=false on chain=1 device votes=1 ok
+timeout                                              wasNotSent=false on chain=1 device votes=1 ok
+AbortError                                           wasNotSent=false on chain=1 device votes=1 ok
+node '1010: Invalid Transaction'                     wasNotSent=false on chain=1 device votes=1 ok
+string 'Rejected'                                    wasNotSent=false on chain=1 device votes=1 ok
+exit=0

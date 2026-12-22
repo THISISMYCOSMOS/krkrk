@@ -1,0 +1,6 @@
+ok   real vault (I35 S8): export skips a key with a refused call moved aside, a refused call in its slot, or one that went past refused calls (busy); round trip of the rest (1600 ms)
+ok   real vault (I35 S8): import onto a device with a refused call moved aside on that key -> busy, nothing written; once it settled -> carried (1404 ms)
+ok   real vault (I35 S8): a refused call moved aside on the key between the verdict and open() -> that key "race", the carried call not journaled (1392 ms)
+ok   real vault (I35 S8, limit): guard.open({ phase: 'submitted' }) beside a refused call moved aside does not mark it as passed (no passedRefused); both landing -> the opened call stored, the aside one conflict (not double-landing); portable does not reach this (busy above) (144 ms)
+
+portable over the real vault: 17/17 passed

@@ -1,0 +1,42 @@
+PASS Q4: 20/20 (foreign-network, H(S) and generations unchanged, every write refused, 0 rows changed, pending entry foreign and kept)
+PASS Q4 mutant (network check removed): red in 20/20 rounds
+PASS device-secret: base64url of 32 bytes, passes the Level policy, stored under call-guard-vault-secret:<name>, the same on every call and from a new provider
+PASS device-secret: two tabs drawing at once end with one secret
+PASS device-secret: a vault opened with it reads its states after a restart; environment() says device-secret
+PASS device-secret lost while the store remains: a new secret is drawn, the vault refuses to open, not one store row changes
+
+portable P1 verdicts: 28/28 passed
+
+portable export: 6/6 passed
+     attempt  1: backup gen 20 -> older/refused, device hash unchanged, gen 21
+     attempt  2: backup gen 19 -> older/refused, device hash unchanged, gen 21
+     attempt  3: backup gen 18 -> older/refused, device hash unchanged, gen 21
+     attempt  4: backup gen 17 -> older/refused, device hash unchanged, gen 21
+     attempt  5: backup gen 16 -> older/refused, device hash unchanged, gen 21
+     attempt  6: backup gen 15 -> older/refused, device hash unchanged, gen 21
+     attempt  7: backup gen 14 -> older/refused, device hash unchanged, gen 21
+     attempt  8: backup gen 13 -> older/refused, device hash unchanged, gen 21
+     attempt  9: backup gen 12 -> older/refused, device hash unchanged, gen 21
+     attempt 10: backup gen 11 -> older/refused, device hash unchanged, gen 21
+     attempt 11: backup gen 10 -> older/refused, device hash unchanged, gen 21
+     attempt 12: backup gen  9 -> older/refused, device hash unchanged, gen 21
+     attempt 13: backup gen  8 -> older/refused, device hash unchanged, gen 21
+     attempt 14: backup gen  7 -> older/refused, device hash unchanged, gen 21
+     attempt 15: backup gen  6 -> older/refused, device hash unchanged, gen 21
+     attempt 16: backup gen  5 -> older/refused, device hash unchanged, gen 21
+     attempt 17: backup gen  4 -> older/refused, device hash unchanged, gen 21
+     attempt 18: backup gen  3 -> older/refused, device hash unchanged, gen 21
+     attempt 19: backup gen  2 -> older/refused, device hash unchanged, gen 21
+     attempt 20: backup gen  1 -> older/refused, device hash unchanged, gen 21
+     P3: 20/20 refused with the state hash unchanged (threshold 20/20)
+
+portable P3 + stale decisions: 5/5 passed
+     file 5258 bytes; markers searched 28 forms; found 0
+     staging stores opened 8, key caches invalidated 8, closed 8
+     sandbox: working directory and TMPDIR empty after the run (0 files)
+
+portable P5 plaintext: 3/3 passed
+start unit: 18 ok
+exit=0 secs=425
+
+ok lines: 469

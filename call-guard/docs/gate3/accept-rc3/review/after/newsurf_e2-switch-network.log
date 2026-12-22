@@ -1,0 +1,6 @@
+cut: offline kept
+on Y, past TTL: [ 'foreign/kept' ] entries 
+call on Y: PendingCallError | UI/flow outcome foreign
+back on X: [ 'stored/removed' ] entries 
+state {"votes":1}
+exit=0

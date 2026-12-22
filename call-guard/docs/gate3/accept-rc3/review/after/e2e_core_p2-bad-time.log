@@ -1,0 +1,12 @@
+invalidDate  callTx: CallNotStoredError/offline/undefined wasNotSent=false | reconcile: offline/undefined retryAfterMs=undefined
+             watch: 1 chain lookups in 2.5 s
+isoString    callTx: CallNotStoredError/offline/undefined wasNotSent=false | reconcile: offline/undefined retryAfterMs=undefined
+             watch: 1 chain lookups in 2.5 s
+epochNumber  callTx: CallNotStoredError/offline/undefined wasNotSent=false | reconcile: offline/undefined retryAfterMs=undefined
+             watch: 1 chain lookups in 2.5 s
+secondsAsMs  callTx: CallNotStoredError/pending/not-on-chain wasNotSent=false | reconcile: pending/not-on-chain retryAfterMs=1796133247450
+             watch: 1 chain lookups in 2.5 s
+farFuture    callTx: CallNotStoredError/dropped/expired wasNotSent=false | reconcile: [] (entry gone)
+note: farFuture (a reader using a clock a year ahead) drops the accepted tx: expected, README:157 requires head-block time
+PASS: no malformed chain time drops an accepted tx or busy-loops watch
+exit=0

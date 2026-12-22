@@ -1,0 +1,31 @@
+# lab checker (lab/judge/check.ts): 360 runs, 36 cells; sources: others, control-side, upstream, surveyed (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: others
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+start-default         3      1      0      0     2     | 2     0     0     | 30    10    33.3%  [19.2%, 51.2%]                              0           10             0
+start-new             3      1      0      0     2     | 2     0     0     | 30    10    33.3%  [19.2%, 51.2%]                              0           0              0
+call-guard            3      1      0      0     2     | 2     0     0     | 30    10    33.3%  [19.2%, 51.2%]                              0           0              0
+void runs (not counted): 0
+
+## source: control-side
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+start-default         4      1      0      0     3     | 3     0     0     | 40    10    25.0%  [14.2%, 40.2%]                              0           11             0
+start-new             4      1      0      0     3     | 3     0     0     | 40    10    25.0%  [14.2%, 40.2%]                              0           1              0
+call-guard            4      1      0      0     3     | 3     0     0     | 40    10    25.0%  [14.2%, 40.2%]                              0           0              0
+void runs (not counted): 0
+
+## source: upstream
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+start-default         3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+start-new             3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+call-guard            3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+void runs (not counted): 0
+
+## source: surveyed
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+start-default         2      1      0      0     1     | 2     1     0     | 20    10    50.0%  [29.9%, 70.1%]                              0           1              0
+start-new             2      1      0      0     1     | 2     1     0     | 20    10    50.0%  [29.9%, 70.1%]                              0           1              0
+call-guard            2      1      0      0     1     | 2     1     0     | 20    10    50.0%  [29.9%, 70.1%]                              0           0              10
+void runs (not counted): 0

@@ -1,0 +1,10 @@
+B fresh import: fresh/written/changed
+C fresh import: fresh/written/changed
+(a) during build: busy/-/unchanged
+(a) call: {"ok":"SucceedEntirely"} state {"votes":11}
+(b) inspect before call: newer/-/unchanged; import while building: busy/-/unchanged
+(b) call: {"ok":"SucceedEntirely"} state {"votes":11} pending 0
+(c) import: newer/written/changed; call: {"err":"Error conflict landed in block 103, but the stored private state changed since the call began: not overwritten; decide with resolve()"} state {"votes":30} pending submitted
+final {"votes":30}
+PASS t2 import racing a guarded call: busy / conflict, imported value never silently overwritten
+exit=0

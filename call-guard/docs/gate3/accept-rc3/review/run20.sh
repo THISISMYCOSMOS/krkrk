@@ -1,0 +1,3 @@
+#!/bin/bash
+# 20 runs each, sequential, before and after; prints a tally of the scripts' own last/verdict lines
+for v in before after; do for s in newsurf/d1-rejected-after-relay regress/side/s4-retrying-submitter regress/side/s1-foreign-dropped-resend regress/side/s1-shared-store-two-resumes "regress/side/s2-false-done" "regress/side/s2-false-done shared-guard-call"; do set -- $s; b=$(basename $1)${2:+-$2}; o=logs/r20/$v-$b.txt; mkdir -p logs/r20; : > $o; for i in $(seq 20); do echo "## run $i" >> $o; (cd $v/$(dirname $1) && timeout 120 node $(basename $1).mjs $2 2>&1; echo "exit=$?") >> /home/user/acc/$o; done; done; done; echo done > logs/r20/DONE

@@ -1,0 +1,12 @@
+callTx threw: NotSentError | outcome: undefined | node received: 0
+[t+0s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+fromError reason: {"state":"not-sent","reason":"wallet-rejected"}
+[chain t+60s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+[chain t+300s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+[chain t+599s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+[chain t+600s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+[chain t+719s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+[chain t+721s] state=not-sent copy="지갑에서 승인하지 않아 요청이 보내지지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요." / "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." countdown=- actions=retry
+node received 0 tx; user was told "may still go through, do not send again" until chain t+nulls
+PASS
+exit=0

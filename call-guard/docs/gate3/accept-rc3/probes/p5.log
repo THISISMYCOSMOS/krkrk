@@ -1,0 +1,7 @@
+  join | show/state-missing <- VaultStateMissingError: call-guard vault: nothing is stored for this contract and private state id on this device;
+  join | joined
+device secret changed | startCallGuard THROWS, no advice: PrivateStateDecryptionError/PrivateStateDecryptionError: The password does not match this store
+  join | joined
+  call on other-net store | waiting/offline <- call-guard: offline: not settled: call-guard vault: this store belongs to another network (genesis or network id differs); nothing was written or deleted. (noth | landed 1
+  join | show/join-failed <- Error: contract not found on chain
+wallet not connected | startCallGuard THROWS, no advice: Error/Error: wallet locked

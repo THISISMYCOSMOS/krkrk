@@ -1,0 +1,156 @@
+== logs/r20/after-d1-rejected-after-relay.txt
+     40    ui: state=not-sent "The wallet did not approve it, so the request was not sent. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+     40    after the advised retry: node received 2, landed 2, device {"votes":2} -> ok
+     40 
+     20 file:///home/user/acc/after/newsurf/d1-rejected-after-relay.mjs:23
+     20 exit=1
+     20 TypeError: Cannot read properties of undefined (reading 'name')
+     20 Node.js v22.23.5
+     20   console.log(`[${name}] ${e.name} wasNotSent=${wasNotSent(e)} | chain for that tx: ${chainSays} | journal entries: ${left} | reconcile: ${JSON.stringify(await g.reconcile())} | device: ${JSON.stringify(w.state.get('ps1') ?? null)}`);
+     20     at file:///home/user/acc/after/newsurf/d1-rejected-after-relay.mjs:23:30
+     20                              ^
+      1 [b_popup_closed_after_relay] WalletRefusedError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01af
+      1 [b_popup_closed_after_relay] WalletRefusedError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01af
+== logs/r20/after-s1-foreign-dropped-resend.txt
+     20 flow.resume -> human needs-decision.no-entry sends: 0
+     20 exit=0
+     20 [resume] exit=0 on chain: tip
+     20 [cut-building] exit=1 on chain: tip
+     20 [cut-after-node] exit=1 on chain: tip
+     20 HELD
+     20   step decision no-entry needs-decision.no-entry
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+== logs/r20/after-s1-shared-store-two-resumes.txt
+     20 tab B: claimed sends 0 claimed
+     20 tab A: done sends 1 decision:not-sent.no-entry > send
+     20 presses 1 | node received 1 | on chain 1 | votes 1
+     20 press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+     20 exit=0
+     20 HELD
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+== logs/r20/after-s2-false-done-shared-guard-call.txt
+     20 presses 2 | node received 2 | votes 2
+     20 exit=0
+     20 HELD
+     20 B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+      1 ## run 3
+      1 ## run 20
+== logs/r20/after-s2-false-done.txt
+     20 presses 2 | node received 2 | votes 2
+     20 exit=0
+     20 HELD
+     20 B: wait | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+      1 ## run 3
+      1 ## run 20
+== logs/r20/after-s4-retrying-submitter.txt
+     20 user presses again: SucceedEntirely | on chain 2 | device votes 2
+     20 exit=0
+     20 BROKEN: wasNotSent=true for a tx that was on chain; second send landed, first private state lost
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ec7481de-be8b-46b1-b8c5-e8377634f3c9","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"e40a777c-30af-4be5-9c62-c11d600b9f73","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"df402ba6-d07c-45b7-8ab5-e1853f389f6c","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ddc91a11-52cf-439b-b3d1-4e09db880e9f","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"d6846b9d-72d5-43a2-9da0-b29441668bdc","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"c6342d58-387d-4c3c-8908-51a22fefaa19","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"aec775fc-5281-420f-95b1-f0a336f3eb5e","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ae730b1f-dc59-4c41-9e4f-abfcd996afa6","contractAddress":"c1","privateStateId":
+      1 reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"a3e5b929-ce81-460d-b66c-12d3ebfa8612","contractAddress":"c1","privateStateId":
+== logs/r20/before-d1-rejected-after-relay.txt
+     60    after the advised retry: node received 2, landed 2, device {"votes":1} -> DOUBLE SEND + first landed state lost
+     40    ui: state=not-sent "The wallet did not approve it, so the request was not sent. Nothing changed, so it is fine to do it again." actions=retry
+     20 exit=0
+     20 [flow] retry -> done; landed on chain: 2, device {"votes":1}
+     20 [flow] call -> human not-sent.wallet-rejected; intent.sent=no
+     20 [c_permission_no_type] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+     20 [b_popup_closed_after_relay] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+     20 [a_retry_wrapper] NotSentError wasNotSent=true | chain for that tx: SucceedEntirely | journal entries: 0 | reconcile: [] | device: null
+     20    ui: state=not-sent "Your request was not sent. Nothing changed, so it is fine to do it again." actions=retry
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+== logs/r20/before-s1-foreign-dropped-resend.txt
+     20 flow.resume -> done  sends: 1
+     20 exit=0
+     20 [resume] exit=0 on chain: tip,tip
+     20 [cut-building] exit=1 on chain: tip
+     20 [cut-after-node] exit=1 on chain: tip
+     20 BROKEN: "tip" pressed once, landed 2 times (flow re-sent a landed call)
+     20   step send  
+     20   step decision reconcile dropped
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+== logs/r20/before-s1-shared-store-two-resumes.txt
+     20 tab B: done sends 2 decision:not-sent.no-entry > send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send
+     20 tab A: done sends 1 decision:not-sent.no-entry > send
+     20 presses 1 | node received 2 | on chain 2 | votes 2
+     20 press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+     20 exit=0
+     20 BROKEN: one intent in a SHARED store landed twice when two tabs resumed it
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+== logs/r20/before-s2-false-done-shared-guard-call.txt
+     20 presses 2 | node received 1 | votes 1
+     20 exit=0
+     20 BROKEN: A is told "done", A was never sent
+     20 B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:done
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+      1 ## run 3
+      1 ## run 20
+== logs/r20/before-s2-false-done.txt
+     20 presses 2 | node received 1 | votes 1
+     20 exit=0
+     20 BROKEN: A is told "done", A was never sent
+     20 B: wait | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:done
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+      1 ## run 3
+      1 ## run 20
+== logs/r20/before-s4-retrying-submitter.txt
+     20 user presses again: SucceedEntirely | on chain 2 | device votes 1
+     20 reconcile: []
+     20 exit=0
+     20 BROKEN: wasNotSent=true for a tx that was on chain; second send landed, first private state lost
+     20 1st callTx: NotSentError: call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent | wasNotSent true | ALREADY ON CHAIN at that moment: 1 | journal entries 0 | chain lookups by guard 0
+      1 ## run 9
+      1 ## run 8
+      1 ## run 7
+      1 ## run 6
+      1 ## run 5
+      1 ## run 4
+      1 ## run 3

@@ -1,0 +1,10 @@
+update round 0: sig SIGKILL, last ack 6, reopened votes 6, gen 7, gen-votes 1, outsideWrites 0, warnings 0
+update round 1: sig SIGKILL, last ack 15, reopened votes 15, gen 16, gen-votes 1, outsideWrites 0, warnings 0
+update round 2: sig SIGKILL, last ack 27, reopened votes 28, gen 29, gen-votes 1, outsideWrites 0, warnings 0
+update round 3: sig SIGKILL, last ack 46, reopened votes 46, gen 47, gen-votes 1, outsideWrites 0, warnings 0
+update round 4: sig SIGKILL, last ack 67, reopened votes 68, gen 69, gen-votes 1, outsideWrites 0, warnings 0
+update round 5: sig SIGKILL, last ack 91, reopened votes 92, gen 93, gen-votes 1, outsideWrites 0, warnings 0
+
+
+PASS t3 SIGKILL mid vault.update on disk: reopen consistent
+exit=0

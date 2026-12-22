@@ -1,0 +1,10 @@
+building     kill:yes | restart:{"reconcile":["dropped"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=2 votes=2 ok
+journaled    kill:yes | restart:{"reconcile":["dropped"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=2 votes=2 ok
+beforeSubmit kill:yes | restart:{"reconcile":["pending"],"call":"PendingCallError","notSent":true,"pending":1} | later:{"reconcile":["dropped"],"call":"stored","journal":"removed","pending":0} | landed=1 votes=1 ok
+before-node  kill:yes | restart:{"reconcile":["pending"],"call":"PendingCallError","notSent":true,"pending":1} | later:{"reconcile":["dropped"],"call":"stored","journal":"removed","pending":0} | landed=1 votes=1 ok
+after-node   kill:yes | restart:{"reconcile":["stored"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=3 votes=3 ok
+submitted    kill:yes | restart:{"reconcile":["stored"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=3 votes=3 ok
+before-set   kill:yes | restart:{"reconcile":["stored"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=3 votes=3 ok
+after-set    kill:yes | restart:{"reconcile":["stored"],"call":"stored","journal":"removed","pending":0} | later:{"reconcile":[],"call":"stored","journal":"removed","pending":0} | landed=3 votes=3 ok
+PASS: every kill point ends with landed txs == device votes and an empty journal
+exit=0

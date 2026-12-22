@@ -1,0 +1,6 @@
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0

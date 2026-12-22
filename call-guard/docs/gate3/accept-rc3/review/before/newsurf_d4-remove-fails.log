@@ -1,0 +1,3 @@
+NotSentError notSent=true cleanup=undefined msg="call-guard: the wallet refused to send the transaction (Rejected: User rejected); not sent" entries=1 events=journal,beforeSubmit
+advised retry -> PendingCallError call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T09:06:08.367Z (chain time 2026-12-22T08:56:08.367Z
+exit=0

@@ -1,0 +1,7 @@
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
