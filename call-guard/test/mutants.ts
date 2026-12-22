@@ -599,7 +599,8 @@ function runOne(dir: string, file: string): Promise<Run> {
       const bad = lines.filter((l) => !/^ok\b/.test(l) && !/^seen:|^at |^\^|^node:internal/.test(l));
       const first = ok ? '' : (bad.find((l) => /^not ok|^FAIL|Error\b|violated|counterexample|Property failed/i.test(l)) ?? bad.at(-1) ?? lines.at(-1) ?? `exit ${code}`);
       const idx = lines.indexOf(first), lastOk = lines.slice(0, idx < 0 ? lines.length : idx).filter((l) => /^ok\b/.test(l)).at(-1);
-      const why = `${first.slice(0, 200)}${lastOk ? `  [last passing: ${lastOk.slice(0, 90)}]` : ''}`;
+      const seed = lines.find((l) => /^\{ seed: /.test(l)); // fast-check: what replays it
+      const why = `${first.slice(0, 200)}${seed ? ` ${seed.slice(0, 120)}` : ''}${lastOk ? `  [last passing: ${lastOk.slice(0, 90)}]` : ''}`;
       res({ file, ok, timeout, ms: performance.now() - t, first: timeout ? `timeout after ${TIMEOUT_MS} ms` : why });
     });
   });
@@ -679,6 +680,7 @@ async function main() {
     const after = (await Promise.all(dirs.map((d) => runSuite(d, every)))).flat();
     say();
     say(`after restoring the copies: ${after.every((r) => r.ok) ? 'all pass' : 'FAIL ' + after.filter((r) => !r.ok).map((r) => r.file).join(', ')}`);
+    for (const r of after.filter((r) => !r.ok)) say(`  ${r.file}: ${r.first}`); // a random counterexample is a finding: say which
     const named = res.filter((r) => r.m.id.startsWith('M')), extra = res.filter((r) => r.m.id.startsWith('X'));
     const count = (l: typeof res) => `${l.filter((r) => r.status === 'caught').length}/${l.length} caught` + (l.some((r) => r.status !== 'caught') ? ` (not caught: ${l.filter((r) => r.status !== 'caught').map((r) => `${r.m.id} ${r.status}`).join(', ')})` : '');
     say(`RESULT named (INVARIANTS.md, 12): ${count(named)}`);

@@ -1592,7 +1592,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const id = e.id; const storedHash = stateHash(W.stores.get(e.scope ?? 'A')!.get(e.privateStateId)); // the drainer is shown each entry and its stored state (I32)
       const crossEra = eraOf(e) !== W.era && (e.phase === 'submitting' || e.phase === 'submitted'); // I37: force is its way out
       const way = e.landed ? () => g.acknowledge(e.key, { id }) // ACCEPTANCE-RC3 #1
-        : foreignE(e) ? () => g.discard(e.key, { id }).catch((err) => { if (stuckReason(e) !== null && /only discard\(key, \{ force: true, reason \}\) removes it/.test(err.message)) { count('drain:force (another instance, but the entry has no origin and no ids to tell by)'); return g.discard(e.key, { id, force: true, reason: 'drain' }); } throw err; })
+        : foreignE(e) ? () => g.discard(e.key, { id }).catch((err) => { if ((stuckReason(e) !== null || crossEra) && /only discard\(key, \{ force: true, reason \}\) removes it/.test(err.message)) { count(stuckReason(e) !== null ? 'drain:force (another instance, but the entry has no origin and no ids to tell by)' : 'drain:force (another instance and era, but the entry has no origin to tell by)'); return g.discard(e.key, { id, force: true, reason: 'drain' }); } throw err; })
         : stuckReason(e) !== null || crossEra ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); throw err; })
         : () => g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); // the drainer accepts losing a landed candidate (I32 다)
       if (tag) W.human.add(tag);
@@ -1752,6 +1752,9 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // gave no block 1 carries no origin; damaged (no ids), then the chain is made again: the guard cannot tell it is another
   // instance's and asks for force, which is its way out
   [false, [{ t: 'recreate' }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'set:before', nth: 1 }, sw: null }, { t: 'damage', ps: 'b', how: 'noIds' }, { t: 'recreate' }] as Step[], false, true],
+  // I21 drain (the model's too; also on 980147d, seed -1488843016): the same without damage, but the ledger era changed before
+  // the chain was made again: the guard sees an entry of another era (I37) and asks for force
+  [false, [{ t: 'recreate' }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: { point: 'observe', nth: 1 } }, { t: 'era', blind: false }, { t: 'recreate' }] as Step[], true, false],
   // I20 (ACCEPTANCE-RC3 #2, found by FC_RUNS=30000 seed -599068399): a refused call lands while the next one holds its
   // bytes, and the store does not keep its state (I5): the held call ends and must leave no reservation
   [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
