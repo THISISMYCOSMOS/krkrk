@@ -47,7 +47,7 @@ jobs:
       - run: npm test
 
   mutants:
-    name: mutants (12 named + 134 extra probes)
+    name: mutants (12 named + 138 extra probes)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -68,7 +68,7 @@ jobs:
         # Adding or removing an X probe means changing this number in the same commit.
         run: |
           grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
-          grep -F 'RESULT extra probes: 134/134 caught' "$RUNNER_TEMP/mutants.txt"
+          grep -F 'RESULT extra probes: 138/138 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -141,7 +141,7 @@ jobs:
           if-no-files-found: ignore
 
   browser:
-    name: Chromium (15 trials + plaintext)
+    name: Chromium (16 trials + plaintext)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

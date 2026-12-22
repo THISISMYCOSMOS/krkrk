@@ -33,7 +33,7 @@ const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -292,7 +292,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X40', name: "멈출 때 판정 중이던 항목을 journal 'kept'로 보고 (백그라운드에서 지워질 수 있는데)", inv: 'I31/B1', patches: [
     { file: G, from: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown'", to: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'kept'" }] },
   { id: 'X41', name: "멈춘 뒤 백그라운드 판정이 끝나도 'settled' 사건 없음", inv: 'I22/B1', patches: [
-    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }] },
+    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }],
+    alt: [[{ file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY && !joined) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }]] },
   { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제 (시대를 넘은 답을 착지 안 함의 증거로 씀)', inv: 'I37', patches: [
     { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },
     { file: D, from: '      if (cross && late) return crossEra(', to: '      if (false) return crossEra(' },
@@ -308,7 +309,8 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }],
       [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }]] },
   { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
-    { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }] },
+    { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }],
+    alt: [[{ file: G, from: "        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ?", to: "        if (r.outcome === 'pending') continue;\n        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ?" }]] },
   { id: 'X46', name: '새 항목에 원장 시대를 적지 않음 (v10으로 만든 항목이 v9로 읽힘)', inv: 'B8/I37', patches: [
     { file: G, from: '      ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),', to: '      ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),' }] },
   { id: 'X47', name: "자리를 정리할 때 'settled' 사건 없음 (조용한 삭제)", inv: 'I22/B1', patches: [
@@ -432,7 +434,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' &&", to: "if (mayResend && d.outcome === 'pending' && (d.reason === 'not-on-chain' || d.reason === 'refused-until-ttl') &&" }],
     note: 'runtime checkResend의 거절 줄도 같이 뺌; S8: settle의 다시 보내기 문도 거절된 항목에 엶' },
   { id: 'X89', name: 'T3-RESULT: 다시 보내기 횟수 한도(RESEND_MAX) 없음', inv: 'I47', patches: [
-    { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }] },
+    { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }],
+    alt: [[{ file: G, from: '    if ((e.resent ?? 0) >= RESEND_MAX) return null;\n', to: '' }]] },
   { id: 'X90', name: 'T3-RESULT: 다시 보낼 바이트를 확인하지 않음 (일지의 바이트·id·TTL과 다른 거래도 보냄)', inv: 'I47', patches: [
     { file: G, from: '    checkResend(e, info, again);\n', to: '' }] },
   { id: 'X91', name: "REPORT §2 마: 재시작 뒤 못 여는 일지(salt 파일이 없어지거나 바뀜)도 'kept'", inv: 'I31', patches: [
@@ -519,6 +522,15 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "    const gone = r.journal === 'kept' ? await afterRestart(e) : null;\n    return gone === null ? r : { ...r,", to: "    const gone = null;\n    return gone === null ? r : { ...(r as Settled)," }] },
   { id: 'X125', name: "ACCEPTANCE-RC3 #7: 읽지 못한 항목(unreadable, 읽기 오류)도 'kept'", inv: 'I31', patches: [
     { file: G, from: "journal: read ? 'kept' : 'unknown'", to: "journal: 'kept'" }] },
+  // ACCEPTANCE-RC3 caution 2: this guard's own settle is not someone else's 'busy'; no lock is held while bytes sent again land
+  { id: 'X127', name: "ACCEPTANCE-RC3 주의 2: 이 세션 자신의 watch()가 정리 중인 것도 'busy' (다시 연 화면이 계속 busy, 누름도 거절)", inv: 'I18', patches: [
+    { file: G, from: '    settling.set(key, mine);\n', to: '' }] },
+  { id: 'X128', name: 'ACCEPTANCE-RC3 주의 2: 다시 보낸 뒤 블록을 기다리는 동안 잠금을 쥠 (waitMs 동안 busy)', inv: 'I47', patches: [
+    { file: G, from: "if (mayResend === 'after') {", to: "if ((mayResend as unknown) === 'never') {" }] },
+  { id: 'X129', name: 'ACCEPTANCE-RC3 주의 2: 방금 다시 보낸 호출도 바로 또 보냄 (몇 초 만에 RESEND_MAX를 다 씀)', inv: 'I47', patches: [
+    { file: G, from: 'if (ago >= 0 && ago < RESEND_GAP_MS) return', to: 'if (false as boolean) return' }] },
+  { id: 'X130', name: 'ACCEPTANCE-RC3 주의 2: 이 guard 자신의 정리를 기다리는 데 한도가 없음 (답 없는 인덱서면 누름이 끝나지 않음)', inv: 'I18', patches: [
+    { file: G, from: 'own && clock.mono() < end; own', to: 'own; own' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

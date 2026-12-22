@@ -83,6 +83,12 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   writes: async (a: string | undefined) => ({ init: Number(localStorage.getItem(wKey('init', a)) ?? 0), guard: Number(localStorage.getItem(wKey('guard', a)) ?? 0), app: Number(localStorage.getItem(wKey('app', a)) ?? 0) }),
   call: async () => { try { const r = await guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
   reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
+  /** case 16: a pass is settling (the slow indexer), then a second one and a press of the same page */
+  overlap: async () => {
+    const words = (p: Promise<{ outcome: string }[]>) => p.then((rs) => rs.map((r) => r.outcome).join(','));
+    const first = words(guard.reconcile()); await new Promise((r) => setTimeout(r, 150));
+    return Promise.all([first, words(guard.reconcile()), (window as any).cg.call()]);
+  },
   /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
   resolve: async (key: string, action: 'store' | 'drop', seen: Seen, opts?: { allowLanded?: boolean }) => { try { return 'ok:' + (await guard.resolve(key, action, seen, opts)).journal; } catch (e) { return outcome(e); } },
