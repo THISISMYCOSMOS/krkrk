@@ -1,7 +1,7 @@
-call-guard flow mutation check, 2026-12-22T04:07:59.309Z
-source: git HEAD (bf21fbe); node v22.23.5; copies: 3; stop at the first failing test
+call-guard flow mutation check, 2026-12-22T08:01:37.881Z
+source: git HEAD (22cd1cc); node v22.23.5; copies: 3; stop at the first failing test
 tests (in this order): flow.table.ts, flow.run.ts, flow.grid.ts --runs 2; each mutant must type-check first (tsc -p flow/tsconfig.json)
-copies: /tmp/call-guard-flow-mutants-VCcXOw, /tmp/call-guard-flow-mutants-BvUUUJ, /tmp/call-guard-flow-mutants-O8YBkG (real flow/ untouched)
+copies: /tmp/call-guard-flow-mutants-1xHkMN, /tmp/call-guard-flow-mutants-DwJ6IY, /tmp/call-guard-flow-mutants-l4wVWV (real flow/ untouched)
 
 baseline (unmutated copy): tsc -p flow/tsconfig.json ok 3s, flow.table.ts ok 1s, flow.run.ts ok 1s, flow.grid.ts --runs 2 ok 8s
 
@@ -40,9 +40,9 @@ F16 [§2 나 (임차)] 끝난 드라이브가 임차를 풀지 않음: caught by
 F17 [끝] done인데 의도를 안 지움: caught by flow.run.ts
     flow.run.ts (1s): FAIL REPORT §2 가: the entry recorded from the guard's events is stored -> done, 0 sends, intent gone :: Expected values to be strictly equal: | + actual - expected |
 F18 [항목 없음] sent 필드가 없는 예전 의도를 "안 보냄"으로 봄: caught by flow.table.ts
-    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: resume(), no entry, intent of an older flow (no sent field)
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: resume(), no entry, intent of an older flow (no sent field)
 F19 [항목 없음 (f1)] 항목 없음 + sent: 'maybe'도 다시 보냄: caught by flow.table.ts
-    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
 F20 [다시 보내기 문턱] 사람에게 넘긴 의도를 resume()이 스스로 보냄: caught by flow.run.ts
     flow.run.ts (1s): FAIL resume() after a person was asked: no entry and sent no -> still no send by itself (only retry(key) may) :: Expected values to be strictly equal: |  | 'done' !== 'human'
 F21 [다시 보내기 문턱] 보내기 예산 하나 더 (maxRetries + 1): caught by flow.run.ts
@@ -52,7 +52,17 @@ F22 [다시 보내기 문턱] 기다림 뒤에 묻지 않고 보냄: caught by f
 F23 [다시 보내기 문턱 (I35)] 표: pending을 다시 보내기로: caught by flow.table.ts
     flow.table.ts (1s): if (verdict === 'retry' && !RETRY_STATES.includes(t.state)) throw new Error(`flow: "${row}" may have reached the chain; retry refused (I35)`);
 F24 [§1 (flow 쪽)] 표: 전달을 본 뒤의 "안 보냄"을 다시 보내기로: caught by flow.table.ts
+    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+F25 [I35 S8] 지갑 거절(WalletRefusedError)을 "안 보냄" 증거로 받음 (sent: no): caught by flow.run.ts
+    flow.run.ts (1s): FAIL S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx :: a refusal is no evidence of "not sent" |  | 'no' !== 'maybe'
+F26 [I35 S8] 다른 호출의 거절 착지(RefusedCallLandedError)도 이 의도의 완료로 받음: caught by flow.table.ts
     flow.table.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+F27 [I35 S8] 거절된 항목 id를 의도에 안 적음 (refusedIds): caught by flow.run.ts
+    flow.run.ts (1s): FAIL S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx :: Expected values to be strictly deep-equal: | + actual - expected |
+F28 [I35 8] 옆 항목(<key>.r.<id>)의 두 번 착지 줄을 안 봄: caught by flow.run.ts
+    flow.run.ts (1s): FAIL S8: double landing -> a person: the slot row (conflict double-landing) and an aside row of this intent's refused entry both win over "done" :: Expected values to be strictly equal: |  | 'done' !== 'human'
+F29 [I35 S8] 표: 지갑 거절을 다시 보내기로: caught by flow.table.ts
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: flow/README.md table differs from flow/table.ts
 
 after restoring the copies: 2 patched files equal the source in every copy
-RESULT flow mutants: 24/24 caught
+RESULT flow mutants: 29/29 caught

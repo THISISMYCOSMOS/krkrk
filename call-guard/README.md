@@ -499,7 +499,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.
 - 형식 문서: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md). 규칙 원본: `docs/product/CONTRACTS.md` 2·3절.
 - **지갑 거절(S8)과 옮기기:** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출(`passedBy`·`passedRefused`)은 싣지 않아요. 두 번 착지를 지키는 것이 원래 기기 일지의 옆 항목이라서, 반만 옮기지 않고 분명히 거부해요: 내보내기는 그 키를 `busy`로 빼고, 그런 표시가 든 파일은 `unreadable`, 옆 항목이 있는 기기로 가져오면 그 키는 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절).
-- 시험(`test/logs/portable-*.txt`): P1 판정표 **28/28**(`test/logs/portable-P1-verdicts.txt`, 줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **39/39**를 시험이 잡음(`test/logs/portable-P6-mutants.txt`). 진짜 vault 위 **12/12**(서명 키 포함, `test/logs/portable-realvault.txt`).
+- 시험(`test/logs/portable-*.txt`): P1 판정표 **28/28**(`test/logs/portable-P1-verdicts.txt`, 줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **46/46**를 시험이 잡음(`test/logs/portable-P6-mutants.txt`). 진짜 vault 위 **17/17**(S8 넷 포함)(서명 키 포함, `test/logs/portable-realvault.txt`).
 - **정직한 상태:** Node + memory-level에서만 돌렸어요(브라우저 가져오기·실제 망 없음). 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older`가 틀릴 수 있어요(vault 한계 8). 기기 이동 모드는 없어요.
 
 ### lab: 손실 시험기
