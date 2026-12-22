@@ -19,8 +19,8 @@ const STOP = '멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 �
 
 export const ROWS: readonly Row[] = [
   // 9 outcomes of call-guard (reconcile() row, 'settled' event, CallNotStoredError, PendingCallError.settled)
-  { row: 'done', verdict: 'done', input: '`stored`, callTx 값', action: '의도 지움, 끝' },
-  { row: 'dropped', verdict: 'retry', input: '`dropped`(체인이 못 들어간다고 증명, I35)', action: SEND },
+  { row: 'done', verdict: 'done', input: '의도가 적어 둔 항목(`entryId`)의 `stored`, callTx 값', action: '의도 지움, 끝' },
+  { row: 'dropped', verdict: 'retry', input: '이 의도 항목의 `dropped`(체인이 못 들어간다고 증명, I35)', action: SEND },
   { row: 'dropped.failed', verdict: 'retry', input: '`dropped`, detail FailEntirely(TTL+여유 지남)', action: SEND },
   { row: 'pending', verdict: 'wait', input: '`pending`', action: WAIT },
   { row: 'pending.failed-until-ttl', verdict: 'wait', input: '`pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능)', action: WAIT },
@@ -46,8 +46,9 @@ export const ROWS: readonly Row[] = [
   { row: 'halted.invariant', verdict: 'human', input: 'InvariantError', action: `${STOP}: doctor --bundle` },
   { row: 'checking.unknown', verdict: 'wait', input: '그 밖의 오류(표시 없는 InsufficientFunds 포함): 노드에 갔을 수 있음', action: WAIT },
   // flow's own rows (the journal holds nothing for the key; not-comparable: call() start)
-  { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 항목 없음 + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: \'no\'`)', action: SEND },
-  { row: 'needs-decision.no-entry', verdict: 'human', input: '일지에 항목 없음 + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: \'maybe\'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든', action: `${STOP}: 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call()` },
+  { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄 포함) + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: \'no\'`)', action: SEND },
+  { row: 'needs-decision.no-entry', verdict: 'human', input: '일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄, 항목을 적어 두지 못한 의도 포함) + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: \'maybe\'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든', action: `${STOP}: 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call()` },
+  { row: 'checking.handed-over', verdict: 'wait', input: 'wasNotSent 표시(지갑 거절 포함)인데 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봄: 노드에 갔을 수 있음(REPORT §1)', action: `${WAIT}. 의도는 \`sent: 'maybe'\` 그대로` },
   { row: 'needs-decision.not-comparable', verdict: 'human', input: 'call() 시작 때 저장된 상태가 I26 밖(해시로 비교 불가)', action: STOP },
 ];
 

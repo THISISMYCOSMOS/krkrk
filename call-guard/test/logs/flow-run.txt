@@ -6,7 +6,9 @@ ok  wait budget: offline x4 -> status wait after 3 waits, one send
 ok  dropped from reconcile -> send again through callTx
 ok  conflict -> human, intent marked; resume() does not send even when no entry is left
 ok  retry(key) after a person: may send, only under I35 (no entry + flow saw its last send not sent)
-ok  resume after restart: entry stored by reconcile -> done, 0 sends
+ok  resume after restart: the recorded entry stored by reconcile -> done, 0 sends
+ok  resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human)
+ok  resume() after a person was asked: no entry and sent no -> still no send by itself (only retry(key) may)
 ok  resume after restart: no entry, state moved, send unanswered (killed between store and intent delete) -> human, 0 sends (a moved state is no evidence, f5)
 ok  one intent per key: a second call() while one is open -> open, nothing sent
 ok  concurrent call() on one key: serialized (never two drives of one key at once)
@@ -18,7 +20,21 @@ ok  f1: evidence kept across a restart: not-sent seen by flow -> resume with no 
 ok  f1: dropped seen by flow (its own reconcile row) -> after a restart with no entry, sends again
 ok  f5: two tabs, own intent stores: B refused (PendingCallError, not sent), state moved by A -> B is not "done"; B sends its own call
 ok  f5: B refused, then its reconcile() lists A's entry (journaled before B began) as stored -> that is A's, not B's
-ok  own entry stored by flow's reconcile (journaled after the send began) -> done, 0 more sends
+ok  REPORT §2 가: resume first; another call's entry (journaled after the intent) is dropped -> not this intent's: no send (human)
+ok  REPORT §2 가: the entry recorded from the guard's events is stored -> done, 0 sends, intent gone
+ok  REPORT §2 가: the recorded entry dropped (proven) -> sent no -> sends again through callTx
+ok  REPORT §2 가: an event of an entry journaled before the send began (an earlier call) is not taken as this send's
+ok  REPORT §2 가: two entries named during one send (a concurrent direct guard.callTx) -> neither is this intent's: no "done"
+ok  REPORT §2 다: refused (PendingCallError), then reconcile lists another entry NEWER than the intent as stored -> not "done"; sends its own
+ok  REPORT §2 나: two tabs share a compareAndSet store and both resume a sent:no intent -> one send; the other is "claimed"
+ok  REPORT §2 나: two tabs share a plain store under Web Locks and both resume -> one send; the other is "claimed"
+ok  REPORT §2 나: two tabs press at once on a shared store -> one intent, one send; the other is "open"
+ok  REPORT §2 나: a holder whose lease ran out (frozen in a wait) cannot send after another tab took the intent over
+ok  REPORT §2 나: the lease is renewed while a long send runs (another tab stays out)
+ok  REPORT §2 나: a finished drive releases its claim (the next tab is not kept out)
+ok  REPORT §2 나: a restart within the dead holder's lease -> "claimed" with retryAfterMs, nothing sent
+ok  REPORT §1 (flow side): "not sent" after flow saw this send's beforeSubmit -> not taken: wait, sent stays maybe, no send; the chain decides
+ok  claimMode: Web Locks, else the store's compareAndSet, else none
 ok  f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)
 
-flow.run: 21 cases
+flow.run: 37 cases ok

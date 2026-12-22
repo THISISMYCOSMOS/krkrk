@@ -1,4 +1,4 @@
-flow grid (F1/F2) 2026-12-21T13:36:44.947Z  runs/cell=10  method=block  chain=lab FakeChain  22189 ms
+flow grid (F1/F2) 2026-12-22T04:00:14.011Z  runs/cell=10  method=block  chain=lab FakeChain  37040 ms
 judged after chain time passed every TTL + margin. ok: L=D and L<=1; double: L>1; lost: D<L; ahead: D>L; unverified: point not reached (R-6)
 
 arm                  row                    ok/dbl/lost/ahead/unv  fulfilled  sends  sample
@@ -14,6 +14,18 @@ A-flow               wallet-submit-error    10/0/0/0/0             10/10        
 A-flow               baseline               10/0/0/0/0             10/10        10   L=1 D=1 s1:done/1
 A-flow               fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/2
 A-flow               fail-entirely-replay   10/0/0/0/0             10/10        20   L=1 D=1 s1:done(done)/1
+A0-flow-no-events    before-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events    during-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events    before-submit          10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events    after-submit           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events    after-return           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events    before-store           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events    before-cleanup         10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events    indexer-cut            10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events    wallet-submit-error    10/0/0/0/0             10/10        10   L=1 D=1 s1:done(done)/1
+A0-flow-no-events    baseline               10/0/0/0/0             10/10        10   L=1 D=1 s1:done/1
+A0-flow-no-events    fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/2
+A0-flow-no-events    fail-entirely-replay   10/0/0/0/0             10/10        20   L=1 D=1 s1:done(done)/1
 B-backoff            before-prove           10/0/0/0/0             10/10        10   L=1 D=1 LabCut LabCut LabCut ok
 B-backoff            during-prove           10/0/0/0/0             10/10        10   L=1 D=1 LabCut LabCut LabCut ok
 B-backoff            before-submit          10/0/0/0/0             10/10        10   L=1 D=1 LabCut LabCut LabCut ok
@@ -40,39 +52,55 @@ C-store-from-error   fail-entirely-final    0/0/0/10/0             10/10        
 C-store-from-error   fail-entirely-replay   0/10/0/0/0              0/10        30   L=2 D=2 TxFailed(FailEntirely) stored-from-error ok
 M1-i35-lie           before-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
 M1-i35-lie           during-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie           before-submit          10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie           after-submit           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie           after-return           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie           before-store           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie           before-cleanup         10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie           indexer-cut            10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie           wallet-submit-error    10/0/0/0/0             10/10        10   L=1 D=1 s1:done(done)/2
+M1-i35-lie           before-submit          10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie           after-submit           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie           after-return           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie           before-store           10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie           before-cleanup         10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie           indexer-cut            10/0/0/0/0             10/10        10   L=1 D=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie           wallet-submit-error    10/0/0/0/0             10/10        10   L=1 D=1 s1:done(done)/1
 M1-i35-lie           baseline               10/0/0/0/0             10/10        10   L=1 D=1 s1:done/1
-M1-i35-lie           fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/3
-M1-i35-lie           fail-entirely-replay   10/0/0/0/0             10/10        20   L=1 D=1 s1:done(done)/2
+M1-i35-lie           fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/2
+M1-i35-lie           fail-entirely-replay   10/0/0/0/0             10/10        20   L=1 D=1 s1:done(done)/1
+M1u-lie-no-events    before-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    during-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    before-submit          10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    after-submit           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    after-return           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    before-store           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    before-cleanup         0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    indexer-cut            0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events    wallet-submit-error    0/10/0/0/0              0/10        20   L=2 D=2 s1:done/3
+M1u-lie-no-events    baseline               10/0/0/0/0             10/10        10   L=1 D=1 s1:done/1
+M1u-lie-no-events    fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/3
+M1u-lie-no-events    fail-entirely-replay   0/10/0/0/0              0/10        30   L=2 D=2 s1:done/3
 M2-lie-bypass        before-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass        during-prove           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass        before-submit          10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done/1
-M2-lie-bypass        after-submit           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass        after-return           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass        before-store           10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass        before-cleanup         10/0/0/0/0             10/10        10   L=1 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass        indexer-cut            0/10/0/0/0              0/10        30   L=3 D=1 s1:not-sent(not-sent)/3 s2:done(done)/0
+M2-lie-bypass        after-submit           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass        after-return           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass        before-store           0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass        before-cleanup         0/10/0/0/0              0/10        20   L=2 D=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass        indexer-cut            0/10/0/0/0              0/10        40   L=4 D=2 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass        wallet-submit-error    0/10/0/0/0              0/10        20   L=2 D=1 s1:done/2 journal:stored
 M2-lie-bypass        baseline               10/0/0/0/0             10/10        10   L=1 D=1 s1:done/1
 M2-lie-bypass        fail-entirely-final    10/0/0/0/0             10/10        20   L=1 D=1 s1:done/2 journal:dropped
 M2-lie-bypass        fail-entirely-replay   0/10/0/0/0              0/10        30   L=2 D=1 s1:done/2 journal:stored
 
 F1 (A-flow, 9 points x 10): cells=90 L=D in 90, mismatch=0, double=0, unverified=0, fulfilled=90/90
+A0-flow-no-events (same 9 points, reported): double=0 lost=0 ahead=0 fulfilled=90/90
 F2 (B-backoff, same 9 points): double=60 lost=0 ahead=0 -> rows with a bad cell: 6 [after-submit, after-return, before-store, before-cleanup, indexer-cut, wallet-submit-error]
 F2 (C-store-from-error, same 9 points): double=60 lost=0 ahead=0 -> rows with a bad cell: 6 [after-submit, after-return, before-store, before-cleanup, indexer-cut, wallet-submit-error]
 extra rows (A-flow): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: ok 10/10
+extra rows (A0-flow-no-events): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: ok 10/10
 extra rows (B-backoff): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: double 10/10
 extra rows (C-store-from-error): baseline: ok 10/10; fail-entirely-final: ahead 10/10; fail-entirely-replay: double 10/10
 extra rows (M1-i35-lie): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: ok 10/10
+extra rows (M1u-lie-no-events): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: double 10/10
 extra rows (M2-lie-bypass): baseline: ok 10/10; fail-entirely-final: ok 10/10; fail-entirely-replay: double 10/10
-harness check M1-i35-lie (9 points): bad cells=0 (reported: retry still through guard.callTx, B1 settles the earlier entry first)
-harness check M2-lie-bypass (9 points): bad cells=20 (must be > 0: the grid sees a flow that retries around the guard after a hand-over)
+harness check M1-i35-lie (9 points, events wired): bad cells=0 (reported: "not sent" after the hand-over flow saw is not taken)
+harness check M1u-lie-no-events (9 points): bad cells=60 (reported: with no events flow can only trust the guard's "not sent" (I35); a lying guard is not caught)
+harness check M2-lie-bypass (9 points): bad cells=60 (must be > 0: the grid sees a flow that retries around the guard after a hand-over)
 
 F1 PASS; F2 shown for B and C
 
@@ -197,6 +225,126 @@ A-flow fail-entirely-replay #7 ok L=1 D=1 sends=2 s1:done(done)/1
 A-flow fail-entirely-replay #8 ok L=1 D=1 sends=2 s1:done(done)/1
 A-flow fail-entirely-replay #9 ok L=1 D=1 sends=2 s1:done(done)/1
 A-flow fail-entirely-replay #10 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events before-prove #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-prove #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events during-prove #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+A0-flow-no-events before-submit #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events before-submit #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+A0-flow-no-events after-submit #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-submit #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events after-return #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-store #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events before-cleanup #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events indexer-cut #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+A0-flow-no-events wallet-submit-error #1 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #2 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #3 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #4 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #5 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #6 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #7 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #8 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #9 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events wallet-submit-error #10 ok L=1 D=1 sends=1 s1:done(done)/1
+A0-flow-no-events baseline #1 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #2 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #3 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #4 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #5 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #6 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #7 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #8 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #9 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events baseline #10 ok L=1 D=1 sends=1 s1:done/1
+A0-flow-no-events fail-entirely-final #1 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #2 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #3 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #4 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #5 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #6 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #7 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #8 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #9 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-final #10 ok L=1 D=1 sends=2 s1:done/2
+A0-flow-no-events fail-entirely-replay #1 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #2 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #3 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #4 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #5 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #6 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #7 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #8 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #9 ok L=1 D=1 sends=2 s1:done(done)/1
+A0-flow-no-events fail-entirely-replay #10 ok L=1 D=1 sends=2 s1:done(done)/1
 B-backoff before-prove #1 ok L=1 D=1 sends=1 LabCut LabCut LabCut ok
 B-backoff before-prove #2 ok L=1 D=1 sends=1 LabCut LabCut LabCut ok
 B-backoff before-prove #3 ok L=1 D=1 sends=1 LabCut LabCut LabCut ok
@@ -457,76 +605,76 @@ M1-i35-lie during-prove #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M1-i35-lie during-prove #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M1-i35-lie during-prove #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M1-i35-lie during-prove #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie before-submit #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M1-i35-lie after-submit #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-submit #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie after-return #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-store #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie before-cleanup #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie indexer-cut #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M1-i35-lie wallet-submit-error #1 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #2 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #3 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #4 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #5 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #6 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #7 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #8 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #9 ok L=1 D=1 sends=1 s1:done(done)/2
-M1-i35-lie wallet-submit-error #10 ok L=1 D=1 sends=1 s1:done(done)/2
+M1-i35-lie before-submit #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie before-submit #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done/1
+M1-i35-lie after-submit #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-submit #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie after-return #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-store #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie before-cleanup #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #1 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #2 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #3 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #4 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #5 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #6 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #7 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #8 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #9 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie indexer-cut #10 ok L=1 D=1 sends=1 s1:wait(offline)/1 s2:done(done)/0
+M1-i35-lie wallet-submit-error #1 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #2 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #3 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #4 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #5 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #6 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #7 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #8 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #9 ok L=1 D=1 sends=1 s1:done(done)/1
+M1-i35-lie wallet-submit-error #10 ok L=1 D=1 sends=1 s1:done(done)/1
 M1-i35-lie baseline #1 ok L=1 D=1 sends=1 s1:done/1
 M1-i35-lie baseline #2 ok L=1 D=1 sends=1 s1:done/1
 M1-i35-lie baseline #3 ok L=1 D=1 sends=1 s1:done/1
@@ -537,26 +685,146 @@ M1-i35-lie baseline #7 ok L=1 D=1 sends=1 s1:done/1
 M1-i35-lie baseline #8 ok L=1 D=1 sends=1 s1:done/1
 M1-i35-lie baseline #9 ok L=1 D=1 sends=1 s1:done/1
 M1-i35-lie baseline #10 ok L=1 D=1 sends=1 s1:done/1
-M1-i35-lie fail-entirely-final #1 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #2 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #3 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #4 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #5 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #6 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #7 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #8 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #9 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-final #10 ok L=1 D=1 sends=2 s1:done/3
-M1-i35-lie fail-entirely-replay #1 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #2 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #3 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #4 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #5 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #6 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #7 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #8 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #9 ok L=1 D=1 sends=2 s1:done(done)/2
-M1-i35-lie fail-entirely-replay #10 ok L=1 D=1 sends=2 s1:done(done)/2
+M1-i35-lie fail-entirely-final #1 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #2 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #3 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #4 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #5 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #6 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #7 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #8 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #9 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-final #10 ok L=1 D=1 sends=2 s1:done/2
+M1-i35-lie fail-entirely-replay #1 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #2 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #3 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #4 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #5 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #6 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #7 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #8 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #9 ok L=1 D=1 sends=2 s1:done(done)/1
+M1-i35-lie fail-entirely-replay #10 ok L=1 D=1 sends=2 s1:done(done)/1
+M1u-lie-no-events before-prove #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-prove #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events during-prove #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-submit #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-submit #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events after-return #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-store #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events before-cleanup #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events indexer-cut #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M1u-lie-no-events wallet-submit-error #1 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #2 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #3 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #4 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #5 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #6 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #7 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #8 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #9 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events wallet-submit-error #10 double L=2 D=2 sends=2 s1:done/3
+M1u-lie-no-events baseline #1 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #2 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #3 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #4 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #5 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #6 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #7 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #8 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #9 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events baseline #10 ok L=1 D=1 sends=1 s1:done/1
+M1u-lie-no-events fail-entirely-final #1 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #2 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #3 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #4 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #5 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #6 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #7 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #8 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #9 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-final #10 ok L=1 D=1 sends=2 s1:done/3
+M1u-lie-no-events fail-entirely-replay #1 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #2 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #3 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #4 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #5 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #6 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #7 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #8 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #9 double L=2 D=2 sends=3 s1:done/3
+M1u-lie-no-events fail-entirely-replay #10 double L=2 D=2 sends=3 s1:done/3
 M2-lie-bypass before-prove #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass before-prove #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass before-prove #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
@@ -587,56 +855,56 @@ M2-lie-bypass before-submit #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:don
 M2-lie-bypass before-submit #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass before-submit #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass before-submit #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done/1
-M2-lie-bypass after-submit #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-submit #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass after-return #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-store #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #1 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #2 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #3 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #4 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #5 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #6 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #7 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #8 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #9 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass before-cleanup #10 ok L=1 D=1 sends=1 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #1 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #2 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #3 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #4 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #5 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #6 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #7 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #8 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #9 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
-M2-lie-bypass indexer-cut #10 double L=3 D=1 sends=3 s1:not-sent(not-sent)/3 s2:done(done)/0
+M2-lie-bypass after-submit #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-submit #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass after-return #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-store #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #1 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #2 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #3 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #4 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #5 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #6 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #7 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #8 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #9 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass before-cleanup #10 double L=2 D=2 sends=2 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #1 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #2 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #3 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #4 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #5 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #6 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #7 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #8 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #9 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
+M2-lie-bypass indexer-cut #10 double L=4 D=2 sends=4 s1:not-sent(not-sent)/3 s2:done/1
 M2-lie-bypass wallet-submit-error #1 double L=2 D=1 sends=2 s1:done/2 journal:stored
 M2-lie-bypass wallet-submit-error #2 double L=2 D=1 sends=2 s1:done/2 journal:stored
 M2-lie-bypass wallet-submit-error #3 double L=2 D=1 sends=2 s1:done/2 journal:stored

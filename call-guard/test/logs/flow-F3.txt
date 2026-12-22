@@ -43,6 +43,7 @@ ok  not-sent.no-entry              retry  resume(), no entry, sent 'no', state m
 ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
 ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state moved (f5: maybe not this call)
 ok  needs-decision.no-entry        human  resume(), no entry, intent of an older flow (no sent field)
+ok  checking.handed-over           wait   NotSentError after this send's beforeSubmit event (flow.onEvent)
 ok  needs-decision.not-comparable  human  call() on a stored state outside I26
 
-F3: 28 rows in flow/table.ts = flow/README.md; 45 inputs, every row walked (28/28); 9 outcomes covered; retry only on not-sent/dropped (I35)
+F3: 29 rows in flow/table.ts = flow/README.md; 46 inputs, every row walked (29/29); 9 outcomes covered; retry only on not-sent/dropped (I35)
