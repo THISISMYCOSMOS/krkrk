@@ -1583,7 +1583,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     }
     await checkAll('drain');
     // I21 drain: every entry left has a way out: discard (foreign), discard with force (stuck), resolve (landed).
+    const cleared = new Set<string>(); // ids whose marker was acknowledged: that clears the call's second copy too (R4, clearMark)
     for (const e of (await inner.list()).entries) {
+      if (cleared.has(e.id) && (await inner.get(e.key).catch(() => null)) === null) continue;
       // the way out of an account's entry is that account's guard; of an entry without scope, the guard without scope (I29)
       let g = P.guard; let done = () => {};
       if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
@@ -1597,6 +1599,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         : () => g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); // the drainer accepts losing a landed candidate (I32 다)
       if (tag) W.human.add(tag);
       const r = await op(way as () => Promise<unknown>); done();
+      if (e.landed && !r.e) cleared.add(id);
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
@@ -1767,6 +1770,11 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   [false, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'crash', point: 'remove:before', nth: 1 }, sw: null },
     { t: 'nearTtl', sec: 30 }, { t: 'reconcile2' }, { t: 'ack', ps: 'b', bySlot: false }] as Step[], false, true],
+  // the same two copies, the side one passed another refused call: a marker in the slot and a conflict aside, one
+  // acknowledge() clears both (seed -2066163740)
+  [false, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 60, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null }] as Step[], false, true],
 ];
 await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
