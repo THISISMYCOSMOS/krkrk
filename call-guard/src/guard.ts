@@ -332,14 +332,6 @@ export interface GuardOptions {
   lookupMs?: number;
   /** A pre-submit entry older than this is treated as abandoned whoever owns it. Default 30 min. */
   maxBuildMs?: number;
-  /**
-   * Delete at once when the node refuses the tx (1010 / Invalid Transaction) or the chain records it FailEntirely.
-   * Default false: such entries are kept and settled from the chain (dropped once chain time passes TTL + margin),
-   * because FailEntirely leaves no replay protection (the same bytes can still land) and a wallet that retries
-   * internally can report 1010 for a tx that already landed. Only if your wallet never retries and you accept the
-   * replay premise.
-   */
-  fastDrop?: boolean;
   /** Side check: refuse a tx that spends a coin another in-flight tx spends. Default off. Node entry accepts true. */
   coinCheck?: false | CoinRegistry;
   /** Who owns an entry and whether it is alive. Given by the entry point (Node: processes, browser: Web Locks). */
@@ -372,9 +364,11 @@ export interface GuardOptions {
 
 /**
  * The node said the tx is invalid: it was not accepted and never will be. Transport errors are NOT this. REPORT §1
- * (2026-12-22): a bare 1010 anywhere in the text was read as the node's code ("request timed out after 1010 ms" under
- * fastDrop dropped a landed call). Now only "Invalid Transaction" or 1010 as the code ("1010: ..."), and never with a
- * transport word in the text.
+ * (2026-12-22): a bare 1010 anywhere in the text was read as the node's code ("request timed out after 1010 ms"). Now only
+ * "Invalid Transaction" or 1010 as the code ("1010: ..."), and never with a transport word in the text.
+ * It only words the error (CallNotStoredError.detail): a 1010 is no proof that the call did not land. The node answers
+ * 1010 (Custom error: 244) for the copy of a tx that is already in a block (ACCEPTANCE-RC3 #4), so the entry is kept and
+ * settled from the chain like after any submit error.
  */
 export const isNodeRejection = (e: any) => {
   const m = String(e?.message ?? e);
@@ -430,7 +424,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const waitMs = opts.waitMs ?? 120_000;
   const lookupMs = opts.lookupMs ?? 10_000;
   const pollMs = opts.pollMs ?? 1_000;
-  const fastDrop = opts.fastDrop ?? false;
+  // ACCEPTANCE-RC3 #4 (2026-12-22): the option is gone. It removed an entry on the node's 1010 without asking the chain, and
+  // 1010 (Custom error: 244) is also the node's answer for a copy of a tx that already landed (devnet 3/3: chain +1, device
+  // 0). Refused, not ignored: an app that passes it expects entries to go at once.
+  if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw new Error("call-guard: the fastDrop option was removed: it deleted a call's journal entry when the node answered 1010, but the node also answers 1010 (Custom error: 244) for a transaction that already landed, so a landed call's private state was lost. Remove it from the options: a refused or failed call is settled from the chain (dropped once chain time passes its TTL + margin)");
   const scope = opts.scope;
   if (scope !== undefined && (typeof scope !== 'string' || !scope)) throw new Error('call-guard: scope must be a non-empty string (e.g. walletProvider.getCoinPublicKey())');
   const scopeNow = opts.scopeNow;
@@ -642,8 +639,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       o = { pre: false, chain: c, storedHash, scope, era: eraNow() };
     }
-    let d = decide(e, o, margin, fastDrop);
-    checkDecision(e, o, d, margin, fastDrop);
+    let d = decide(e, o, margin);
+    checkDecision(e, o, d, margin);
     let pre = ''; // I47: what a send again that did not happen says
     let unsure = false; // I31: a journal write of this settle failed, so 'kept' needs a read back
     if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' && !o.pre && o.chain.ok) {
@@ -1160,9 +1157,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       };
       await sdk.submitTxAsync({ ...providers, midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId });
     } catch (err) {
-      // Not handed over: nothing can land, drop. Refused by the node (1010): dropped at once only with fastDrop; by
-      // default it is settled from the chain like a transport error (a retrying wallet can report 1010 for a tx that
-      // already landed), so it stays pending until chain time passes TTL + margin.
+      // Not handed over: nothing can land, drop. Refused by the node (1010): settled from the chain like a transport error
+      // (1010 is also the answer for a copy of a tx that already landed, ACCEPTANCE-RC3 #4), so it stays pending until
+      // chain time passes TTL + margin.
       await registry?.release(entry.id).catch(() => {});
       // this guard's own refusal inside submitTx, as thrown (midnight-js may wrap it): its class and message reach the app
       const mine = !sent.handed && ownErr ? ownErr.err : undefined;
@@ -1177,9 +1174,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // may be sent again, I47) as any sent call's, so an app that offered a new request could land the action twice.
       let refusal = '';
       if (submitErr && walletRefused(submitErr.err)) { const w = await refusedCall(entry, held, submitErr.err); if ('refused' in w) throw w.refused; refusal = `; the wallet said it refused to send it, but ${w.unmarked}: it is settled from the chain as any sent call (I35)`; }
-      // I35: never handed over, or refused by the node under fastDrop (taken as final): the error says "not sent". A
-      // never-sent reservation of this call is always freed; a refused submitting one only while the key is held (I34).
-      if (isPreSubmit(entry) || (rejected && fastDrop)) { if (isPreSubmit(entry) || held()) await journal.remove(key, entry.id).catch(() => {}); throw notSent(mine ?? err); }
+      // I35: never handed over: the error says "not sent", and this call's own reservation is freed.
+      if (isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); throw notSent(mine ?? err); }
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
       const r = await confirmKept(entry, await settleOrKeep(entry, () => settle(entry, held)), journalFault);
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r), ...reasonOf(r) });
@@ -1451,7 +1447,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (now !== seen.storedHash) throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, 'the stored private state changed since the decision was shown');
     // I32 (나): only while it is still a person's decision: decide() on the same observation settle() would make. Anything
     // else (stored / already saved) is reconcile()'s to carry out; a seen made up from the current values does not pass.
-    const d = decide(e, { pre: false, chain: c, storedHash: now, scope, era: eraNow() }, margin, fastDrop);
+    const d = decide(e, { pre: false, chain: c, storedHash: now, scope, era: eraNow() }, margin);
     if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, `this call is not a person's decision now: reconcile() settles it by itself (${d.outcome}: ${d.detail.slice(0, 80)})`);
     // I32 (다) / I36 (A16-U3b): 'drop' over a call the chain shows landed (SucceedEntirely: every conflict) leaves the device
     // without that call unless the stored state already holds it (saved, then changed). call-guard cannot tell which: a

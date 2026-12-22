@@ -75,14 +75,6 @@ console.log('ok within margin after TTL: still pending (empty answer, and FailEn
 chainNow = new Date(t('13:03'));
 { const rr = await g.reconcile(); for (const id of ['missing-before-ttl', 'failed']) assert.equal(rr.find((x) => x.entry?.id === id)?.outcome, 'dropped'); }
 assert.deepEqual(store.get('failed'), v1); console.log('ok chain time past TTL + margin: dropped (empty answer, and FailEntirely by default)');
-// fastDrop: FailEntirely is dropped at once, before TTL.
-{
-  await add('failed-fast', 'submitted', { tx: 'tx-fail' }); chainNow = new Date(t('12:00'));
-  const gf = createCallGuard(providers, { journal: j, chain: fakeChain(() => chainNow) as any, sdk: {} as any, fastDrop: true });
-  assert.equal((await g.reconcile()).find((x) => x.entry?.id === 'failed-fast')?.outcome, 'pending');
-  assert.equal((await gf.reconcile()).find((x) => x.entry?.id === 'failed-fast')?.outcome, 'dropped');
-  console.log('ok FailEntirely before TTL: pending by default, dropped with fastDrop');
-}
 // The network must come with the answer (I14): a reader that leaves it out gets no decision for an entry with a network.
 {
   await add('no-net', 'submitted', { tx: 'tx-none7', ttl: t('11:00') }); chainNow = new Date(t('23:00'));

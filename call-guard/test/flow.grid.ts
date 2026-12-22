@@ -4,7 +4,7 @@
 // 'block' (in-process: at the point the device is cut off; then the device is opened again on the same durable
 // journal, private-state store and intent store). Fresh fake chain and contract per cell. Rows beyond the 9 points:
 // baseline (no cut), fail-entirely-final (the chain records FailEntirely, nothing more), fail-entirely-replay (the chain
-// records FailEntirely and the same bytes land later before TTL: the premise behind call-guard's fastDrop default,
+// records FailEntirely and the same bytes land later before TTL: why call-guard never drops a FailEntirely before TTL + margin,
 // a model assumption, reported apart from F1).
 //
 // Arms:

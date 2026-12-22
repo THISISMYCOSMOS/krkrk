@@ -5,7 +5,7 @@
 //  1. Never drop unless the chain proves the tx can't land: not handed to the node, or an EXPLICIT answer for its ids
 //     whose chain time is past TTL + margin (empty, or FailEntirely). A lookup that hangs, times out or errors is NOT
 //     "not found". FailEntirely before TTL + margin is not proof by default: it leaves no replay protection in the
-//     ledger, so the same bytes can still land. fastDrop (opt-in) drops FailEntirely at once.
+//     ledger, so the same bytes can still land. (The fastDrop option that dropped it at once is gone: ACCEPTANCE-RC3 #4.)
 //  2. If the chain can't be asked, don't decide (offline): keep the entry.
 //  3. Never overwrite a private state that changed since the call began (conflict).
 //  4. Never settle another account's entry (I27): an entry whose scope differs from the guard's is foreign, kept.
@@ -124,8 +124,7 @@ export const isPreSubmit = (e: EntryFacts) => e.phase === 'reserved' || e.phase 
 /** A TTL the decision can use: an ISO string Date.parse reads. A broken one is treated as missing (I17, I21). */
 export const validTtl = (ttl: unknown): ttl is string => typeof ttl === 'string' && ttl !== '' && Number.isFinite(Date.parse(ttl));
 
-/** fastDrop: drop a FailEntirely at once instead of waiting for TTL + margin (GuardOptions.fastDrop, default false). */
-export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop = false): Decision {
+export function decide(e: EntryFacts, o: Observation, marginMs: number): Decision {
   if (isPreSubmit(e)) {
     if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');
     if (otherScope(e, o.scope)) return foreignScope(e, o);
@@ -156,7 +155,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   const { time, found } = o.chain.answer;
   const deadline = new Date(e.ttl).getTime() + marginMs;
   const late = time.getTime() > deadline;
-  // I37: what would drop this entry (an empty answer or FailEntirely past TTL + margin, fastDrop) was read by another
+  // I37: what would drop this entry (an empty answer or FailEntirely past TTL + margin) was read by another
   // era's code than the entry's: no proof. Kept for a person (undecidable) once it would have been dropped.
   const eraNote = `written for ledger era ${eraOf(e)}, this guard reads era ${o.era}`;
   const crossEra = (what: string): Decision => ({ outcome: 'undecidable', action: 'none', detail: `${what}, but the entry was ${eraNote}: an answer across eras is no proof that it did not land (I37); kept: discard(key, { id, force: true, reason }) once you are sure`, reason: 'cross-era' });
@@ -165,7 +164,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
     const at = `block ${found.blockHeight ?? '?'}`;
     if (found.status === 'FailEntirely') {
       if (cross && late) return crossEra(`landed in ${at} as FailEntirely and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
-      if ((fastDrop || late) && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed${fastDrop && !late ? ' (fastDrop)' : `; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`}`, reason: 'fail-entirely' };
+      if (late && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`, reason: 'fail-entirely' };
       return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };
     }
     if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()`, reason: 'fail-fallible' };

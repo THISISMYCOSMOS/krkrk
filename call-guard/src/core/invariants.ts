@@ -89,7 +89,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  * I1/I2/I7/I8: an independent restatement of what decide() may do. Checked on every decision before it is carried out.
  * - save   ⇒ chain answered SucceedEntirely and the stored state is exactly the one the call started from;
  * - delete ⇒ dead pre-submit owner, or an explicit chain answer that proves it (already saved, empty past TTL+margin,
- *   FailEntirely past TTL+margin; FailEntirely before that only with fastDrop: it leaves no replay protection);
+ *   FailEntirely past TTL+margin; never before that: it leaves no replay protection);
  * - no chain answer, foreign network, another account's entry (I27) ⇒ no action;
  * - I14 (B1): an entry that names block 1 is acted on only on an answer giving that same block 1; one that names none,
  *   not on an answer whose block 1 was made after the entry's TTL + margin (the chain began after the call could land);
@@ -98,7 +98,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  * - I35 (S8): no save of a refused call a later call went past (passedBy), and no "already saved" delete of it or of a
  *   call that went past refused calls (passedRefused): those are a person's ('double-landing').
  */
-export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number, fastDrop = false) {
+export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number) {
   if (d.action === 'none') return;
   invariant(!otherScope(e, o.scope), 'I27', `${d.action} of another account's entry`);
   if (o.pre) { invariant(d.action === 'delete' && !o.ownerAlive, 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
@@ -120,7 +120,7 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   // I14 (REPORT §2 아): an incomplete history (no block 1 below the head) proves no absence and no failure
   invariant(!o.chain.answer.pruned || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
   const proven = found
-    ? (found.status === 'FailEntirely' && (late || fastDrop)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
+    ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
   // I35 (S8): "already saved" is no proof for a refused call a later call went past, or for a call that went past one

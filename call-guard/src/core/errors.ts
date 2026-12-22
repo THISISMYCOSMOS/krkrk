@@ -1,8 +1,7 @@
 /**
  * I35: "not sent" is a mark the guard puts only on errors after which this call's bytes are known not to have reached
- * the node: callTx failed before it handed the transaction to the node's submitTx (or, with fastDrop, the node refused
- * it, which fastDrop takes as final). Only then may an app offer a new request; for every other error it runs
- * reconcile() again (the call may still land).
+ * the node: callTx failed before it handed the transaction to the node's submitTx. Only then may an app offer a new
+ * request; for every other error it runs reconcile() again (the call may still land).
  *
  * The mark is a registry symbol on the prototype, so two copies of the package in one bundle agree (as HELD, I18).
  * PendingCallError, CoinConflictError, JournalValueError, JournalUnreadableError and JournalOwnershipError are

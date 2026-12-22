@@ -404,7 +404,7 @@ async function main() {
   }
   {
     const L = await leave('failentirely', { fmt: 'v1', land: 'fail', ttlMs: 300 }, seedV1);
-    assert.equal(L.said?.outcome, 'pending', '0.1.0 without fastDrop keeps a FailEntirely until TTL + margin');
+    assert.equal(L.said?.outcome, 'pending', '0.1.0 (its default) keeps a FailEntirely until TTL + margin');
     await sleep(Math.max(0, Date.parse(L.entry.ttl!) + MARGIN_MS + 60 - Date.now()));
     const L2dir = mkdtempSync(path.join(tmpdir(), 'upg-failentirely-copy-')); roots.push(L2dir);
     for (const d of ['journal', 'ps', 'chain']) { mkdirSync(path.join(L2dir, d)); for (const f of readdirSync(path.join(L.dir, d))) writeFileSync(path.join(L2dir, d, f), readFileSync(path.join(L.dir, d, f))); }

@@ -27,7 +27,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    while it was still open (JournalEntry.passedBy / passedRefused) both started from one stored state; this one landed,
  *    and the stored state may already hold the other's change (even when the two candidates are equal), or the other may
  *    still land. Never saved or "already saved" by itself: a person decides (resolve) which one the device keeps.
- *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin (or fastDrop): final, nothing changed.
+ *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin: final, nothing changed.
  *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
  *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
  *  - 'fail-fallible' (undecidable): landed partly (FailFallible): resolve() decides.

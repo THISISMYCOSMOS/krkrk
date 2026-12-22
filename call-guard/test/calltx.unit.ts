@@ -82,17 +82,15 @@ assert.equal(await open(), 1); console.log('ok node rejection (default): pending
 chainNow = new Date(TTL + 60_000); assert.equal((await g.reconcile())[0].outcome, 'pending');
 chainNow = new Date(TTL + 180_000); assert.equal((await g.reconcile())[0].outcome, 'dropped'); assert.equal(await open(), 0);
 chainNow = new Date('2026-12-19T12:00:00Z'); console.log('ok node rejection (default): dropped only after chain time passes TTL + margin');
-// 6b. fastDrop: the old behaviour, dropped at once
-const gFast = createCallGuard(providers, { journal: j, sdk, chain: fakeChain, waitMs: 5, pollMs: 1, fastDrop: true, onEvent: (e) => events.push(e) });
-const callFast = (...args: unknown[]) => caught(gFast.callTx({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', args }));
-await assert.rejects(callFast(1), /Invalid Transaction/); assert.equal(await open(), 0); console.log('ok node rejection (fastDrop): dropped at once, slot free');
+// 6b. ACCEPTANCE-RC3 #4: fastDrop deleted the entry on a 1010 without asking the chain (landed state lost, 6c). The option is
+// gone; passing it is refused with why, never ignored (true or false; undefined is "not passed").
+for (const v of [true, false]) assert.throws(() => createCallGuard(providers, { journal: j, sdk, chain: fakeChain, fastDrop: v } as any), /fastDrop option was removed.*already landed.*Remove it/s);
+createCallGuard(providers, { journal: j, sdk, chain: fakeChain, fastDrop: undefined } as any);
+console.log('ok ACCEPTANCE-RC3 #4 fastDrop is refused with the reason (not ignored)');
 // 6c. a wallet that retries internally: the first send landed, the retry got 1010. Default: the chain shows it, stored.
 nodeBehaviour = 'retry1010'; const t6 = store.get('ps').total;
 rec = await call(3); assert.equal(rec.status, 'SucceedEntirely'); assert.equal(store.get('ps').total, t6 + 3n); assert.equal(await open(), 0);
 console.log('ok 1010 from a retrying wallet after the tx landed (default): stored, nothing lost');
-// ... with fastDrop the landed state is lost: that is the premise fastDrop asks you to accept.
-await assert.rejects(callFast(4), /Invalid Transaction/); assert.equal(store.get('ps').total, t6 + 3n); assert.equal(await open(), 0);
-console.log('ok same with fastDrop: entry deleted although the tx landed (documented premise)');
 nodeBehaviour = 'accept';
 // 6d. the chain records FailEntirely. Default: pending until TTL + margin (the same bytes could land again), then dropped.
 nodeBehaviour = 'failEntirely'; const t6d = store.get('ps').total; const ev6d = events.length;
@@ -109,9 +107,6 @@ chainNow = new Date(TTL + 60_000); const pFE = (await g.reconcile())[0]; assert.
 chainNow = new Date(TTL + 180_000); const rFE = (await g.reconcile())[0]; assert.equal(rFE.outcome, 'dropped'); assert.match(rFE.detail, /block 8 as FailEntirely/); assert.equal(rFE.reason, 'fail-entirely');
 chainNow = new Date('2026-12-19T12:00:00Z'); assert.equal(store.get('ps').total, t6d + 1n);
 console.log('ok FailEntirely (default): dropped after TTL + margin, found record in detail');
-const eFast = await callFast(1).then(() => null, (e) => e);
-assert.ok(eFast instanceof CallNotStoredError && eFast.outcome === 'dropped' && eFast.reason === 'fail-entirely'); assert.equal(await open(), 0);
-console.log("ok FailEntirely (fastDrop): dropped at once; reason 'fail-entirely-until-ttl' (pending) / 'fail-entirely' (dropped) on CallNotStoredError, results and events");
 nodeBehaviour = 'accept';
 
 // 7. transport error after handing it over, but it did land: ask the chain, store
@@ -284,20 +279,20 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const ev: any = evs.find((x) => x.kind === 'settled'); assert.equal(ev.journal, 'unknown'); assert.match(ev.detail, /removed, but that could not be made durable \(EIO: fsync/); assert.doesNotMatch(ev.detail, /kept/);
     console.log("ok I31 remove throws with removed: true (unlinked, folder sync failed): value returned, journal 'unknown' without reading it back");
   }
-  // (e) dropped (FailEntirely, fastDrop) and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile drops it.
+  // (e) dropped (FailEntirely, chain time past TTL + margin when callTx asks) and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile drops it.
   {
     const jj = new MemoryJournalStore(); const evs: GuardEvent[] = []; const orig = jj.remove.bind(jj); let fail = true;
     jj.remove = async (k: string, id?: string) => { if (fail) { fail = false; throw new Error('EIO: remove'); } return orig(k, id); };
-    const gg = mkG(jj, evs, { fastDrop: true }); nodeBehaviour = 'failEntirely';
+    const gg = mkG(jj, evs); nodeBehaviour = 'failEntirely'; const was = chainNow; chainNow = new Date(TTL + 180_000);
     const e: any = await c15(gg).then(() => null, (x) => x); nodeBehaviour = 'accept';
     assert.ok(e instanceof CallNotStoredError && e.outcome === 'dropped', String(e)); assert.equal(e.journal, 'kept'); assert.match(e.detail, /the entry is kept/); assert.equal(jj.m.size, 1);
-    const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'dropped'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0);
+    const rr = await gg.reconcile(); assert.equal(rr[0].outcome, 'dropped'); assert.equal(rr[0].journal, 'removed'); assert.equal(jj.m.size, 0); chainNow = was;
     console.log("ok I31 dropped and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile removes it");
   }
 }
 
-// 16. I35: wasNotSent(e) is true only for errors thrown before this call's bytes reached the node's submitTx (or a node
-//     refusal under fastDrop, which fastDrop takes as final); false for everything thrown after the hand-over
+// 16. I35: wasNotSent(e) is true only for errors thrown before this call's bytes reached the node's submitTx; false for
+//     everything thrown after the hand-over
 //     (CallNotStoredError, InvariantError) and for a thrown primitive (unknown). A fresh journal and guard per case.
 {
   // node: F1 (adversarial E2E 2026-12-21) wallet errors inside submitTx, DApp connector style (dapp-connector-api 4.x
@@ -309,8 +304,8 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   // S8 (REPORT §1, 2026-12-22): 'relayRejected' (the wallet relays it, then answers Rejected: an app's retry wrapper, a
   // wallet answering a closed window), 'timeout1010' (a transport error whose text has 1010 in it), build 'secondsTtl'
   // (an app's inspect gives seconds), failRefused (the journal write of the refusal fails), skewMs (chain time ahead).
-  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex' | 'secondsTtl'; node?: 'reject' | 'lost' | 'never' | 'failEntirely' | 'walletRejected' | 'permissionRejected' | 'bareRejected' | 'appNotSent' | 'disconnected' | 'otherTypeRejected' | 'relayRejected' | 'timeout1010'; genesisDown?: boolean; observeDown?: boolean;
-    failPut?: 'built' | 'submitting' | 'submitted'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean; wrap?: boolean; wipe?: boolean;
+  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex' | 'secondsTtl'; node?: 'reject' | 'lost' | 'never' | 'failEntirely' | 'walletRejected' | 'permissionRejected' | 'bareRejected' | 'appNotSent' | 'disconnected' | 'otherTypeRejected' | 'relayRejected' | 'timeout1010' | 'dup244'; genesisDown?: boolean; observeDown?: boolean;
+    failPut?: 'built' | 'submitting' | 'submitted'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean; wrap?: boolean; wipe?: boolean;
     failRefused?: boolean; onBuild?: (n: number, landed: Set<string>) => void };
   const apiError = (code: string, reason: string, type = 'DAppConnectorAPIError') => Object.assign(new Error(reason), { type, code, reason });
   const attempt = async (c: C) => {
@@ -331,6 +326,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
         if (c.node === 'disconnected') throw apiError('Disconnected', 'The connection to the wallet was lost');
         if (c.node === 'otherTypeRejected') throw apiError('Rejected', 'rejected by the relay', 'RelayError');
         if (c.node === 'relayRejected') { landed.add(f.id); throw apiError('Rejected', 'User rejected the transaction'); }
+        if (c.node === 'dup244') { landed.add(f.id); throw new Error('1010: Invalid Transaction: Custom error: 244'); }
         if (c.node === 'timeout1010') throw new Error('request timed out after 1010 ms');
         if (c.node !== 'never') landed.add(f.id); return f.id; } } };
     const sdk2: any = {
@@ -342,7 +338,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const ch: any = { genesis: async () => { if (c.genesisDown) throw new Error('ECONNREFUSED indexer'); return 'g'; },
       observe: async (ids: string[]) => { if (c.observeDown) throw new Error('ECONNREFUSED'); const id = ids.find((i) => landed.has(i)); return { time: new Date(Date.now() + clock.skewMs), network: 'g', found: id ? { txId: id, status: c.node === 'failEntirely' ? 'FailEntirely' : 'SucceedEntirely', blockHeight: 1 } : null }; } };
     const coinCheck = c.coin ? { claim: async () => [{ other: { label: 'other call', pid: 1 }, zswap: ['n1'], dust: [] }], release: async () => {} } : false;
-    const gg = createGuardCore(prov, { journal: jj, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, fastDrop: !!c.fastDrop, coinCheck: coinCheck as any, ...(c.scopeNow ? { scope: 'A', scopeNow: () => c.scopeNow! } : {}) });
+    const gg = createGuardCore(prov, { journal: jj, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, coinCheck: coinCheck as any, ...(c.scopeNow ? { scope: 'A', scopeNow: () => c.scopeNow! } : {}) });
     const e = await gg.callTx({ contractAddress: 'c', privateStateId: c.noPs ? '' : 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
     const again = () => { c.node = undefined; return gg.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any); };
     return { e, submits, jj, again, count: () => submits, gg, landed, clock, state: () => st };
@@ -369,19 +365,22 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     else if (e.cause !== undefined) { assert.ok(e.cause instanceof Error, name); assert.equal(e.message, e.cause.message, `${name}: same message as the cause`); assert.equal(e.name, 'NotSentError'); }
   }
   console.log(`ok I35 wasNotSent table, before the hand-over: ${before.length} kinds -> true, submitTx never called (foreign errors become NotSentError with the same message and cause; guard errors keep their class)`);
-  { const { e, submits } = await attempt({ node: 'reject', fastDrop: true }); assert.equal(submits, 1); assert.equal(wasNotSent(e), true); assert.match(e.message, /1010/); assert.match(e.cause?.message, /1010/); }
-  console.log('ok I35 node refusal under fastDrop (taken as final, entry dropped): wasNotSent true');
+  // ACCEPTANCE-RC3 #4 (devnet 3/3: chain +1, device 0): the node answers 1010 Custom error 244 for the copy of a tx that is
+  // already in a block. Was, under fastDrop: the entry deleted unasked and "not sent". Now: the chain is asked, stored.
+  { const { e, submits, jj, state } = await attempt({ node: 'dup244' }); assert.equal(submits, 1); assert.equal(e, undefined, String(e?.message)); assert.equal(state().total, 1n); assert.equal(jj.m.size, 0); }
+  { const { e, jj, gg, state } = await attempt({ node: 'dup244', observeDown: true }); assert.ok(e instanceof CallNotStoredError && e.outcome === 'offline'); assert.equal(wasNotSent(e), false); assert.equal(jj.m.size, 1, 'kept'); assert.equal(state().total, 0n); assert.ok(gg); }
+  console.log('ok ACCEPTANCE-RC3 #4 1010 Custom error 244 (a copy of a landed tx): asked and stored; indexer down: kept, never "not sent"');
   const after: [string, C, (e: any) => boolean][] = [
     ['node connection lost, not landed', { node: 'lost' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
     ['node refused (default: settled from the chain)', { node: 'reject' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
     ['not seen in time', { node: 'never' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending'],
     ['indexer down after submit', { observeDown: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'offline'],
-    ['FailEntirely under fastDrop', { node: 'failEntirely', fastDrop: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'dropped'],
+    ['FailEntirely', { node: 'failEntirely' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'fail-entirely-until-ttl'],
     ['lock release fails while pending', { node: 'never', releaseFails: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.cleanup.length === 1],
     ['private-state write throws', { setThrows: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'offline'],
     ['private-state write does nothing (I5)', { setNoop: true }, (e) => e instanceof InvariantError && e.id === 'I5'],
     ['lock lost after landing (I34)', { lose: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'busy'],
-    ['a transport error naming 1010, under fastDrop (REPORT §1)', { node: 'timeout1010', fastDrop: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.journal === 'kept'],
+    ['a transport error naming 1010 (REPORT §1)', { node: 'timeout1010' }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.journal === 'kept' && /submit reported/.test(e.detail) && !/node refused/.test(e.detail)],
   ];
   for (const [name, c, ok] of after) {
     const { e, submits } = await attempt(c);

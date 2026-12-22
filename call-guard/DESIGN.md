@@ -55,7 +55,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 ## 예외 처리 (확정)
 
 원칙 세 개(자세한 순서표와 줄별 시험은 [docs/DECISIONS.md](docs/DECISIONS.md)):
-1. **체인이 증명하지 않으면 버리지 않는다.** "안 보임"은 "안 들어감"이 아니에요. 버리는 근거는 (가) 노드에 넘기기 전이었고 그 호출의 주인이 없음, (나) 인덱서가 그 거래 번호들에 명시적으로 답했고(빈 답 또는 `FailEntirely`) 그 답과 함께 읽은 **체인 시간**이 거래 TTL + 여유(`ttlMarginMs`, 기본 120초)를 넘음, 둘뿐이에요. 노드의 무효 거절(1010)과 TTL 전의 `FailEntirely`는 기본으로는 근거가 아니에요: `FailEntirely`는 재사용 방지 기록을 남기지 않아 같은 바이트가 TTL 전에 다시 들어갈 수 있고, 지갑이 안에서 다시 보내면 이미 들어간 거래에 1010이 올 수 있어요. 둘 다 `pending`으로 두고 TTL + 여유 뒤 버려요. `fastDrop: true`는 둘을 바로 버려요(지갑이 절대 다시 보내지 않고 재사용 전제를 받아들일 때만). 기기 시계나 고정 시간으로는 버리지 않아요.
+1. **체인이 증명하지 않으면 버리지 않는다.** "안 보임"은 "안 들어감"이 아니에요. 버리는 근거는 (가) 노드에 넘기기 전이었고 그 호출의 주인이 없음, (나) 인덱서가 그 거래 번호들에 명시적으로 답했고(빈 답 또는 `FailEntirely`) 그 답과 함께 읽은 **체인 시간**이 거래 TTL + 여유(`ttlMarginMs`, 기본 120초)를 넘음, 둘뿐이에요. 노드의 무효 거절(1010)과 TTL 전의 `FailEntirely`는 기본으로는 근거가 아니에요: `FailEntirely`는 재사용 방지 기록을 남기지 않아 같은 바이트가 TTL 전에 다시 들어갈 수 있고, 지갑이 안에서 다시 보내면 이미 들어간 거래에 1010이 올 수 있어요. 둘 다 `pending`으로 두고 TTL + 여유 뒤 버려요. 둘을 바로 버리던 `fastDrop` 옵션은 없앴어요(ACCEPTANCE-RC3 #4: 이미 착지한 거래의 사본에도 1010이 와서 상태를 잃었어요). 기기 시계나 고정 시간으로는 버리지 않아요.
 2. **물을 수 없으면 판정하지 않는다.** 인덱서가 답을 주지 않으면(연결 실패, **시간 초과**(`lookupMs`, 기본 10초), HTTP·GraphQL 오류, 이상한 데이터, 머리 높이가 뒤로 감, 망이 빠진 답) `offline`으로 두고 일지를 지켜요. 다음 `reconcile`이 다시 물어요.
 3. **기기 상태를 덮어쓰지 않는다.** 호출을 시작할 때와 지금의 저장 상태가 다르면 저장하지 않고 알려요.
 
@@ -66,7 +66,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 | 결과 | 언제 | 일지 | 비공개 상태 | 다음 호출 | 최대 잠김 |
 |---|---|---|---|---|---|
 | `stored` 들어감 | 체인에 `SucceedEntirely`. 저장 상태가 시작 때와 같으면 저장(저장 뒤 다시 읽어 확인, I5), 이미 새 상태면(저장 직후 죽은 경우) 그대로 끝 | 삭제 | 새 상태 | 허용 | 없음 |
-| `dropped` 안 들어감 | 넘기기 전에 끊기고 주인이 없음 / 만들다 실패 / 체인 시간 > TTL + 여유이고 빈 답 또는 `FailEntirely`(기록은 detail에) / `fastDrop`이면 노드 거절·`FailEntirely` 즉시 | 삭제 | 그대로 | 허용 | 없음 |
+| `dropped` 안 들어감 | 넘기기 전에 끊기고 주인이 없음 / 만들다 실패 / 체인 시간 > TTL + 여유이고 빈 답 또는 `FailEntirely`(기록은 detail에) | 삭제 | 그대로 | 허용 | 없음 |
 | `pending` 대기 | 체인에 안 보이거나 `FailEntirely`이고(노드가 거절한 경우 포함), 인덱서는 명시적으로 답했고, 체인 시간이 TTL + 여유 전(같으면 전) | 유지 | 그대로 | 막음(남은 시간 `retryAfterMs`) | TTL + 여유 |
 | `offline` 판정 불가: 물을 수 없음 | 체인 답이 없음: 연결 실패, 시간 초과, 오류, 이상한 데이터, 망이 적힌 항목인데 답에 망이 없음 | 유지 | 그대로 | 막음 | 연결이 돌아올 때까지 |
 | `foreign` 다른 망·다른 계정 | 항목의 망(제네시스 해시)과 답의 망이 둘 다 있고 서로 다름, 또는 항목의 `scope`가 guard의 `scope`와 다름(I27; 체인에 묻지도, 저장 상태와 비교하지도 않음) | 유지 | 그대로 | 막음 | 다른 망: 개발자가 망을 확인하고 `discard` 할 때까지. 다른 계정: 그 계정의 guard가 정리할 때까지(`resolve`·`discard` 거부) |
@@ -198,7 +198,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - **평문이 밖으로 안 나가요(I25).** 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), 사건(`journal`·`submitted`·`settled`), `reconcile()` 결과, `pending()`이 주는 항목은 `nextPrivateState`를 뺀 **동결 사본**(`EntryInfo`, `entryInfo()`)이에요. 호출자가 그 객체를 고쳐도 다음 일지 쓰기에 닿지 않아요.
 - **저장 뒤 다시 읽기를 `resolve`에도(I5).** `'store'`·`{ set }` 뒤 저장소를 다시 읽어 쓴 값의 해시와 같아야 일지를 지워요. 다르면 `InvariantError('I5')`, 일지 남음.
 - **파일 일지 `fsync`(I3).** `create`는 파일 fsync 뒤 디렉터리 fsync, `put`은 임시 파일 fsync → rename → 디렉터리 fsync, `remove`도 디렉터리 fsync. 디렉터리 fsync를 못 하는 곳(Windows의 `EISDIR`·`EPERM` 등)은 건너뛰어요.
-- `checkDecision`이 `fastDrop`을 알아요: 기본에서 TTL+여유 전 `FailEntirely` 삭제를 실행 중 검사가 막아요(I1).
+- `checkDecision`: TTL+여유 전 `FailEntirely` 삭제를 실행 중 검사가 막아요(I1).
 - 16진수 아닌 거래 번호는 일지에 안 적어요: `0x`를 떼서 16진수면 받아들이고, 아니면 보내지 않고 거부해요(I21). 노드가 돌려준 번호가 16진수가 아니면 그 번호만 안 적어요.
 - Node의 프로세스 안 잠금(`HELD`)은 `globalThis[Symbol.for('call-guard.held')]`라 패키지 사본 둘이 같이 써요(I18).
 - `callTx`가 정리하다 저장소 `set`(또는 `get`·일지 `remove`)이 던지면 날 오류 대신 `CallNotStoredError('offline')` + `settled` 사건, 일지 남음.

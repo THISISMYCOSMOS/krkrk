@@ -40,7 +40,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; inv: string; patches: Patch[]; alt?: Patch[][]; note?: string }
 
 const G = 'src/guard.ts', D = 'src/core/decide.ts';
-const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin, fastDrop);\n', to: '' };
+const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
 const MUTATIONS: Mutation[] = [
   { id: 'M1', name: 'TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림)', inv: 'I1', patches: [
@@ -82,7 +82,9 @@ const MUTATIONS: Mutation[] = [
       // S8 (passedRefused): the refused calls it went past are journaled with the same write
       [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', inv: 'I1', patches: [
-    { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }] },
+    { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }],
+    // 0.1.1-rc4 (ACCEPTANCE-RC3 #4): fastDrop is gone
+    alt: [[{ file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (true) { await journal.remove(key, entry.id)' }]] },
   { id: 'M10', name: 'update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중)', inv: 'I19', patches: [
     { file: G, from: '    await journal.put(next);\n    Object.assign(e, next);\n', to: '    Object.assign(e, next);\n    await journal.put(next);\n' }] },
   { id: 'M11', name: '착지 안 한 resolve (체인 상태 검사 없앰)', inv: 'I11', patches: [
@@ -285,7 +287,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제 (시대를 넘은 답을 착지 안 함의 증거로 씀)', inv: 'I37', patches: [
     { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },
     { file: D, from: '      if (cross && late) return crossEra(', to: '      if (false) return crossEra(' },
-    { file: D, from: '      if ((fastDrop || late) && !cross) return', to: '      if (fastDrop || late) return' }],
+    { file: D, from: '      if (late && !cross) return', to: '      if (late) return' }],
     note: 'runtime checkDecision의 I37도 (모든 변이처럼) 호출째 꺼짐' },
   { id: 'X43', name: 'open()이 자리를 잡지 않고 있던 항목을 지운 뒤 씀', inv: 'I6/I9/B7', patches: [
     { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }],
@@ -408,7 +410,7 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }]] },
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
-  { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (fastDrop이 착지한 호출을 지움)', inv: 'I35/I1', patches: [
+  { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
     { file: G, from: "  return /Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m);", to: '  return /Invalid Transaction|1010/i.test(m);' }] },
   { id: 'X87', name: 'T3-RESULT: 일지에 적은 바이트를 TTL 전에 다시 보내지 않음 (끊긴 호출이 앱이 짜지 않으면 착지 못 함)', inv: 'I47', patches: [
     { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (true || typeof e.tx !== 'string' || !e.tx || e.refused ||" }] },
@@ -470,6 +472,11 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    const stop = await asideStops(e.key);', to: '    const stop = null as string | null;' }] },
   { id: 'X110', name: "I32 + I35: resolve의 런타임 검사가 'double-landing' 충돌도 reconcile이 혼자 정리한다고 봄 (사람이 못 고름)", inv: 'I32/I35', patches: [
     { file: 'src/core/invariants.ts', from: '(storedHash === e.nextHash ? !touched : storedHash === e.prevHash && !e.passedBy)', to: '(storedHash === e.prevHash || storedHash === e.nextHash)' }] },
+  // 0.1.1-rc4 (ACCEPTANCE-RC3, the independent acceptance of 0.1.1-rc3)
+  { id: 'X111', name: "ACCEPTANCE-RC3 #4: 노드의 1010(244 = 이미 착지한 거래의 사본)에 체인을 묻지 않고 항목을 지우고 '안 보냄' (옛 fastDrop)", inv: 'I1/I35', patches: [
+    { file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (isPreSubmit(entry) || rejected) { await journal.remove(key, entry.id)' }] },
+  { id: 'X112', name: 'ACCEPTANCE-RC3 #4: 없앤 fastDrop 옵션을 조용히 무시함', inv: 'I1', patches: [
+    { file: G, from: '  if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw', to: '  if (false) throw' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

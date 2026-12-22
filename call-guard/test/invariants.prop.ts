@@ -5,7 +5,7 @@
 //  C. random scenarios: createGuardCore + MemoryJournalStore + fake SDK + the REAL indexer reader (src/chain/indexer.ts)
 //     over a fake GraphQL endpoint whose chain lands, never lands, fails, partly fails, fails then lands again (replay),
 //     lags, goes down, catches up (lookups answered from an older snapshot than block fields), changes network; a wallet
-//     that retries (1010 after the tx landed); fastDrop on in 1 of 4 scenarios (without replays/retries, its premise); calls cut at random points (crash = the call hangs forever and its process dies,
+//     that retries (1010 after the tx landed); calls cut at random points (crash = the call hangs forever and its process dies,
 //     or an injected throw); random reconcile / resolve / discard / restart / network reset; damaged entries (no tx ids,
 //     no TTL, broken TTL, no hex id) and discard(key, { force: true }); a person's resolve / discard on what an earlier result
 //     showed (I32); the cross-process lock taken over in the middle of an operation (I34); clean-up failures (I30 I31 I33);
@@ -65,7 +65,6 @@ const chainA = fc.oneof(
 const postObsA = fc.record({ pre: fc.constant(false as const), chain: chainA, storedHash: hashA, scope: scopeA, era: obsEraA });
 const preObsA = fc.record({ pre: fc.constant(true as const), ownerAlive: fc.boolean(), scope: scopeA, era: obsEraA });
 const marginA = fc.integer({ min: 0, max: 300_000 });
-const fastA = fc.boolean(); // GuardOptions.fastDrop
 // I27/I29, restated independently of src (decide.ts otherScope): not this guard's account, "no scope" being a value of its own.
 const notOurs = (e: EntryFacts, o: Observation) => e.scope !== o.scope;
 // I37, restated independently of src (decide.ts otherEra): the guard reads another ledger era than the entry was written
@@ -100,30 +99,30 @@ async function prop(name: string, arb: fc.Arbitrary<any>, p: (...a: any[]) => vo
 const asEntry = (e: EntryFacts) => ({ key: 'k', id: 'i', contractAddress: 'c', privateStateId: 'p', circuitId: 'x', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: '', updatedAt: '', ...e }) as JournalEntry;
 
 // I15: total (every well-formed input gets a decision from the table) and deterministic and pure.
-await prop('I15 decide is total, deterministic and pure', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I15 decide is total, deterministic and pure', fc.tuple(caseA, marginA), ([e, o], m) => {
   const e0 = structuredClone(e), o0 = structuredClone(o);
-  const d = decide(e, o, m, f);
+  const d = decide(e, o, m);
   assert.ok(OUTCOMES.has(d.outcome) && ACTIONS[d.outcome]?.includes(d.action) && typeof d.detail === 'string', JSON.stringify(d));
-  assert.deepEqual(decide(e, o, m, f), d);
+  assert.deepEqual(decide(e, o, m), d);
   assert.deepEqual(structuredClone(e), e0); assert.deepEqual(structuredClone(o), o0); // (fast-check records have a null prototype)
 });
 await prop('I15 an observation of the wrong kind is refused, never guessed', fc.tuple(fc.oneof(fc.tuple(preA, postObsA), fc.tuple(submittedA, preObsA)), marginA), ([e, o], m) => {
   assert.throws(() => decide(e as EntryFacts, o as Observation, m), /decide: /);
 });
 // I1: delete only with proof.
-await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tuple(caseA, marginA), ([e, o], m) => {
+  const d = decide(e, o, m);
   if (d.action !== 'delete') return;
   if (o.pre) { assert.equal(o.ownerAlive, false); return; }
   assert.ok(o.chain.ok, 'delete without an answer');
   const found = o.chain.answer.found;
   const late = o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m;
-  const proof = found ? (found.status === 'FailEntirely' && (f || late)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
+  const proof = found ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
   assert.ok(proof, JSON.stringify({ e, o, d }));
 });
 // I2 + I8: save only on SucceedEntirely over exactly the state the call started from.
-await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple(caseA, marginA), ([e, o], m) => {
+  const d = decide(e, o, m);
   if (o.pre) { assert.notEqual(d.action, 'save'); return; }
   if (d.action === 'save') {
     assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely');
@@ -134,53 +133,53 @@ await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple
   assert.equal(d.outcome === 'conflict', !!landed && !(o.storedHash === e.nextHash ? !touchedR(e) : o.storedHash === e.prevHash && !passedR(e)), JSON.stringify({ e, o, d }));
 });
 // I7: no answer, no change.
-await prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA), (e, o, m) => {
+  const d = decide(e, o, m);
   assert.equal(d.action, 'none'); assert.ok(d.outcome === 'offline' || d.outcome === 'undecidable' || (d.outcome === 'foreign' && notOurs(e, o)));
 });
 // I27/I29: an entry whose scope is not the guard's is foreign: no save, no delete, whatever the chain or the owner says
 // (pre-submit too). "No scope" counts as a scope of its own (I29): an unscoped entry is foreign to a scoped guard and a
 // scoped entry to a guard without scope.
-await prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I27/I29 e.scope != o.scope (none included) => foreign, no action', fc.tuple(caseA, marginA), ([e, o], m) => {
+  const d = decide(e, o, m);
   if (e.scope === o.scope) return;
   assert.equal(d.outcome, 'foreign'); assert.equal(d.action, 'none');
   assert.match(d.detail, e.scope === undefined ? /without a scope.*guard WITHOUT scope/ : /another account/);
 });
 // ... and when both have no scope, the decision is the one two equal scopes get (as before scope existed).
-await prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+await prop('I27/I29 both without scope => the same decision as for equal scopes', fc.tuple(caseA, marginA), ([e, o], m) => {
   if (e.scope !== undefined || o.scope !== undefined) return;
-  assert.deepEqual(decide(e, o, m, f), decide({ ...e, scope: 'sX' }, { ...o, scope: 'sX' } as Observation, m, f));
+  assert.deepEqual(decide(e, o, m), decide({ ...e, scope: 'sX' }, { ...o, scope: 'sX' } as Observation, m));
 });
 // I14: foreign entries are kept.
-await prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I14 another network => foreign, kept', fc.tuple(submittedA, postObsA, marginA), (e, o, m) => {
+  const d = decide(e, o, m);
   const foreign = o.chain.ok && e.network && o.chain.network && e.network !== o.chain.network;
   if (foreign) assert.equal(d.action, 'none');
   if (foreign && e.txIds?.length && e.ttl) assert.equal(d.outcome, 'foreign');
 });
 // I14 / B1: the same genesis is not the same chain. Another instance => foreign; an instance that cannot be confirmed =>
 // offline; either way no action. Otherwise block 1 changes nothing: the decision is the one without it.
-await prop('I14 another instance of the network (block 1) => foreign, unconfirmed => offline, no action; else as without', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I14 another instance of the network (block 1) => foreign, unconfirmed => offline, no action; else as without', fc.tuple(submittedA, postObsA, marginA), (e, o, m) => {
+  const d = decide(e, o, m);
   const other = otherInstance(e, o, m), unsure = unconfirmed(e, o);
   if (other || unsure) assert.equal(d.action, 'none', JSON.stringify({ e, o, d }));
   const before = !notOurs(e, o) && !!e.txIds?.length && validTtl(e.ttl) && !(e.network && o.chain.ok && o.chain.network && e.network !== o.chain.network);
   if (before && unsure) assert.equal(d.outcome, 'offline'); else if (before && other) assert.equal(d.outcome, 'foreign');
   if (before && other && !unsure) assert.match(d.detail, /re-created with the same genesis/);
-  if (!other && !unsure && o.chain.ok) assert.deepEqual(decide({ ...e, origin: undefined }, { ...o, chain: { ...o.chain, answer: { ...o.chain.answer, origin: undefined } } } as Observation, m, f), d);
+  if (!other && !unsure && o.chain.ok) assert.deepEqual(decide({ ...e, origin: undefined }, { ...o, chain: { ...o.chain, answer: { ...o.chain.answer, origin: undefined } } } as Observation, m), d);
 });
 // I17: retryAfterMs exactly for pending, never negative.
-await prop('I17 retryAfterMs defined iff pending, and >= 0', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I17 retryAfterMs defined iff pending, and >= 0', fc.tuple(caseA, marginA), ([e, o], m) => {
+  const d = decide(e, o, m);
   assert.equal(d.retryAfterMs !== undefined, d.outcome === 'pending');
   if (d.outcome === 'pending') assert.ok(Number.isFinite(d.retryAfterMs) && d.retryAfterMs! >= 0, String(d.retryAfterMs));
 });
 // reason (SettleReason, asked for by the ui lane): restated from the observation, independently of decide.ts. FailEntirely
 // kept before TTL + margin is 'fail-entirely-until-ttl' (never 'not-on-chain'); every drop and undecidable says why; the
 // other outcomes carry none.
-await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
-  const d = decide(e, o, m, f);
+await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA), ([e, o], m) => {
+  const d = decide(e, o, m);
   const st = !o.pre && o.chain.ok ? o.chain.answer.found?.status : undefined;
   const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : 'expired')
     : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
@@ -189,29 +188,29 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA, fas
     : undefined;
   assert.equal(d.reason, want, JSON.stringify({ e, o, d }));
   if (d.reason === 'cross-era') assert.ok(acrossEras(e, o) && !o.pre && o.chain.ok && o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m, 'cross-era only across eras, past TTL + margin');
-  // kept only while the same bytes can still land: chain time not past TTL + margin, and no fastDrop (or across eras)
-  if (d.reason === 'fail-entirely-until-ttl') assert.ok(!o.pre && o.chain.ok && o.chain.answer.time.getTime() <= Date.parse(e.ttl!) + m && (!f || acrossEras(e, o)));
+  // kept only while the same bytes can still land: chain time not past TTL + margin
+  if (d.reason === 'fail-entirely-until-ttl') assert.ok(!o.pre && o.chain.ok && o.chain.answer.time.getTime() <= Date.parse(e.ttl!) + m);
 });
 // I37 (B8): across ledger eras a submitted entry is never dropped; the only delete is "already saved" (the stored state
 // is its candidate). Pre-submit entries (never sent) are not compared.
-await prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
-  const d = decide(e, o, m, f);
+await prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA), (e, o, m) => {
+  const d = decide(e, o, m);
   if (!acrossEras(e, o) || d.action !== 'delete') return;
   assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e), JSON.stringify({ e, o, d }));
   assert.notEqual(d.outcome, 'dropped');
 });
 // ... and that is the only difference: the decision within the entry's own era, unless that one is a drop; a drop becomes
-// undecidable (past TTL + margin: a person's, with force discard) or pending (fastDrop before TTL + margin).
-await prop('I37 across eras: the same decision as within the era, a drop becomes undecidable / pending', fc.tuple(caseA, marginA, fastA), ([e, o], m, f) => {
+// undecidable (past TTL + margin: a person's, with force discard).
+await prop('I37 across eras: the same decision as within the era, a drop becomes undecidable', fc.tuple(caseA, marginA), ([e, o], m) => {
   if (!acrossEras(e, o)) return;
-  const d = decide(e, o, m, f); const same = decide(e, { ...o, era: e.era ?? 'v9' } as Observation, m, f);
+  const d = decide(e, o, m); const same = decide(e, { ...o, era: e.era ?? 'v9' } as Observation, m);
   if (o.pre || same.outcome !== 'dropped') { assert.deepEqual(d, same); return; }
-  assert.equal(d.action, 'none'); assert.ok(d.outcome === 'undecidable' || d.outcome === 'pending', d.outcome);
-  if (d.outcome === 'undecidable') assert.match(d.detail, /ledger era .*\(I37\).*force: true/);
+  assert.equal(d.action, 'none'); assert.equal(d.outcome, 'undecidable');
+  assert.match(d.detail, /ledger era .*\(I37\).*force: true/);
 });
 // Time only moves a missing tx towards dropped, never back: pending at t => pending at any earlier t; dropped => dropped later.
-await prop('I1 time-monotone: a later chain time never revives, an earlier one never drops', fc.tuple(submittedA, postObsA.filter((o) => o.chain.ok && (!o.chain.answer.found || o.chain.answer.found.status === 'FailEntirely')), marginA, fc.integer({ min: 0, max: 2 * H }), fastA), (e, o, m, dt, f) => {
-  const at = (ms: number) => decide(e, { ...o, chain: { ...(o.chain as any), answer: { ...(o.chain as any).answer, time: new Date(ms) } } }, m, f).outcome;
+await prop('I1 time-monotone: a later chain time never revives, an earlier one never drops', fc.tuple(submittedA, postObsA.filter((o) => o.chain.ok && (!o.chain.answer.found || o.chain.answer.found.status === 'FailEntirely')), marginA, fc.integer({ min: 0, max: 2 * H })), (e, o, m, dt) => {
+  const at = (ms: number) => decide(e, { ...o, chain: { ...(o.chain as any), answer: { ...(o.chain as any).answer, time: new Date(ms) } } }, m).outcome;
   const t = (o.chain as any).answer.time.getTime();
   if (at(t) === 'dropped') assert.equal(at(t + dt), 'dropped');
   if (at(t) === 'pending') assert.equal(at(t - dt), 'pending');
@@ -219,14 +218,14 @@ await prop('I1 time-monotone: a later chain time never revives, an earlier one n
 // The runtime restatement (src/core/invariants.ts checkDecision) accepts every decision decide() makes.
 // Domain: guard.ts always reads storedHash when the chain shows SucceedEntirely (decide's precondition, INVARIANTS.md I15).
 const guardDomain = ([e, o]: [EntryFacts, Observation]) => o.pre || !(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely') || o.storedHash !== undefined;
-await prop('runtime checkDecision accepts every decide() result', fc.tuple(caseA.filter(guardDomain), marginA, fastA), ([e, o], m, f) => {
-  checkDecision(asEntry(e), o, decide(e, o, m, f), m, f);
+await prop('runtime checkDecision accepts every decide() result', fc.tuple(caseA.filter(guardDomain), marginA), ([e, o], m) => {
+  checkDecision(asEntry(e), o, decide(e, o, m), m);
 });
-// FailEntirely (I1, review must-fix 4): before TTL + margin it is kept unless fastDrop; after, it is dropped either way.
-await prop('I1 FailEntirely: dropped before TTL + margin only with fastDrop', fc.tuple(submittedA.filter((e) => !!e.txIds?.length && !!e.ttl && !e.network && !e.origin && !e.scope), marginA, fc.integer({ min: -2 * H, max: 2 * H }), fastA), (e, m, dt, f) => {
+// FailEntirely (I1, review must-fix 4): before TTL + margin it is kept; after, it is dropped.
+await prop('I1 FailEntirely: never dropped before TTL + margin', fc.tuple(submittedA.filter((e) => !!e.txIds?.length && !!e.ttl && !e.network && !e.origin && !e.scope), marginA, fc.integer({ min: -2 * H, max: 2 * H })), (e, m, dt) => {
   const time = new Date(Date.parse(e.ttl!) + m + dt);
-  const d = decide(e, { pre: false, chain: { ok: true, answer: { time, found: { txId: 't1', status: 'FailEntirely', blockHeight: 5 } } } }, m, f);
-  assert.equal(d.outcome, f || dt > 0 ? 'dropped' : 'pending', d.detail);
+  const d = decide(e, { pre: false, chain: { ok: true, answer: { time, found: { txId: 't1', status: 'FailEntirely', blockHeight: 5 } } } }, m);
+  assert.equal(d.outcome, dt > 0 ? 'dropped' : 'pending', d.detail);
   assert.match(d.detail, /block 5 as FailEntirely/);
 });
 // ... and rejects the unsafe ones (a decision table edited by mistake).
@@ -239,21 +238,21 @@ if (!modelOnly) {
     [ok({ txId: 't1', status: 'FailFallible' }), { outcome: 'stored', action: 'save', detail: '' }],                     // save on FailFallible
     [ok({ txId: 't1', status: 'SucceedEntirely' }, 'h9'), { outcome: 'stored', action: 'save', detail: '' }],            // overwrite
     [{ pre: true, ownerAlive: true }, { outcome: 'dropped', action: 'delete', detail: '' }],                             // live owner
-    [ok({ txId: 't1', status: 'FailEntirely' }), { outcome: 'dropped', action: 'delete', detail: '' }],                  // FailEntirely before TTL+margin, no fastDrop
+    [ok({ txId: 't1', status: 'FailEntirely' }), { outcome: 'dropped', action: 'delete', detail: '' }],                  // FailEntirely before TTL+margin
   ];
   for (const [o, d] of bad) assert.throws(() => checkDecision({ ...e, phase: o.pre ? 'built' : 'submitted' }, o, d, 120_000), InvariantError);
-  // FailEntirely before TTL+margin is accepted only with fastDrop; after TTL+margin either way
+  // FailEntirely: accepted only after TTL+margin
   const fe = (time: number): Observation => ({ pre: false, chain: { ok: true, answer: { time: new Date(time), found: { txId: 't1', status: 'FailEntirely' } } } });
   const del: Decision = { outcome: 'dropped', action: 'delete', detail: '' };
-  checkDecision(e, fe(T0), del, 120_000, true); checkDecision(e, fe(T0 + 120_001), del, 120_000, false);
-  assert.throws(() => checkDecision(e, fe(T0 + 120_000), del, 120_000, false), (x: any) => x instanceof InvariantError && x.id === 'I1');
+  checkDecision(e, fe(T0 + 120_001), del, 120_000);
+  assert.throws(() => checkDecision(e, fe(T0 + 120_000), del, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I1');
   // I27: a save or delete of another account's entry (a decide() that lost its scope check), pre-submit too
   assert.throws(() => checkDecision({ ...e, scope: 'sA' }, { ...ok({ txId: 't1', status: 'SucceedEntirely' }, 'h0'), scope: 'sB' }, { outcome: 'stored', action: 'save', detail: '' }, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I27');
   assert.throws(() => checkDecision({ ...e, phase: 'built', scope: 'sA' }, { pre: true, ownerAlive: false }, { outcome: 'dropped', action: 'delete', detail: '' }, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I27');
   // I37: a drop across eras (a decide() that lost its era check); the already-saved delete across eras is accepted
   const late = (found: any, storedHash?: string): Observation => ({ pre: false, chain: { ok: true, answer: { time: new Date(T0 + 120_001), found } }, storedHash, era: 'v10' });
   assert.throws(() => checkDecision(e, late(null), del, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I37');
-  assert.throws(() => checkDecision({ ...e, era: 'v9' }, late({ txId: 't1', status: 'FailEntirely' }), del, 120_000, true), (x: any) => x instanceof InvariantError && x.id === 'I37');
+  assert.throws(() => checkDecision({ ...e, era: 'v9' }, late({ txId: 't1', status: 'FailEntirely' }), del, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I37');
   checkDecision(e, late({ txId: 't1', status: 'SucceedEntirely' }, 'h1'), { outcome: 'stored', action: 'delete', detail: '' }, 120_000);
   checkDecision({ ...e, era: 'v10' }, late(null), del, 120_000);
   // I14 / B1: a drop on an answer from another instance of the network (a decide() that lost its block-1 check)
@@ -261,7 +260,7 @@ if (!modelOnly) {
   for (const [ent, o] of [[{ ...e, origin: 'o1' }, b1({ hash: 'o2', time: new Date(T0) })], [{ ...e, origin: 'o1' }, b1(null)], [{ ...e, origin: 'o1' }, b1(undefined)], [e, b1({ hash: 'o2', time: new Date(T0 + 120_001) })]] as const)
     assert.throws(() => checkDecision(ent, o, del, 120_000), (x: any) => x instanceof InvariantError && x.id === 'I14');
   checkDecision({ ...e, origin: 'o1' }, b1({ hash: 'o1', time: new Date(0) }), del, 120_000); checkDecision(e, b1({ hash: 'o2', time: new Date(T0 + 120_000) }), del, 120_000);
-  console.log('ok runtime checkDecision rejects 14 unsafe decisions (FailEntirely before TTL+margin only with fastDrop; another account\'s entry, I27; a drop across ledger eras, I37; a drop on another instance of the network, I14)');
+  console.log('ok runtime checkDecision rejects 14 unsafe decisions (FailEntirely before TTL+margin; another account\'s entry, I27; a drop across ledger eras, I37; a drop on another instance of the network, I14)');
 }
 // Boundary noted in INVARIANTS.md (I17): exactly at TTL + margin the entry is still pending, with retryAfterMs 0.
 if (!modelOnly) assert.deepEqual(decide({ phase: 'submitted', txIds: ['t'], ttl: new Date(T0).toISOString() }, { pre: false, chain: { ok: true, answer: { time: new Date(T0 + 1000), found: null } } }, 1000).retryAfterMs, 0);
@@ -322,12 +321,12 @@ const damagedA = fc.record({
   txIds: fc.constantFrom(undefined, [] as string[], ['ab'], ['zz'], ['zz', 'ab'], ['0xab']),
   ttl: fc.oneof(isoA, fc.constantFrom(undefined, '', 'garbage', '2026-13-45')),
 }, { requiredKeys: ['phase'] });
-await prop('I21 every entry stuckReason() does not name has a way out once the chain answers', fc.tuple(damagedA, foundA, hashA, marginA, fastA), (e, found, storedHash, m, f) => {
+await prop('I21 every entry stuckReason() does not name has a way out once the chain answers', fc.tuple(damagedA, foundA, hashA, marginA), (e, found, storedHash, m) => {
   const ent = asEntry(e as EntryFacts);
-  if (e.phase === 'reserved' || e.phase === 'built') { assert.equal(decide(e as EntryFacts, { pre: true, ownerAlive: false }, m, f).action, 'delete'); return; }
+  if (e.phase === 'reserved' || e.phase === 'built') { assert.equal(decide(e as EntryFacts, { pre: true, ownerAlive: false }, m).action, 'delete'); return; }
   const ttlOk = typeof e.ttl === 'string' && Number.isFinite(Date.parse(e.ttl));
   const time = new Date((ttlOk ? Date.parse(e.ttl!) : T0) + m + 1);
-  const d = decide(e as EntryFacts, { pre: false, chain: { ok: true, answer: { time, found } }, storedHash }, m, f);
+  const d = decide(e as EntryFacts, { pre: false, chain: { ok: true, answer: { time, found } }, storedHash }, m);
   if (stuckReason(ent) === null) {
     const resolvable = (d.outcome === 'undecidable' || d.outcome === 'conflict') && (found?.status === 'SucceedEntirely' || found?.status === 'FailFallible');
     assert.ok(d.action !== 'none' || resolvable, `${JSON.stringify(e)} ${found?.status}: ${d.outcome}`);
@@ -654,7 +653,7 @@ const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on 
  * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
  * wallet's current account and the guards pass scopeNow (I28).
  */
-async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
+async function scenario(_window: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, step: 0, // step: the scenario step running (I35/S8: what a lookup showed in it)
@@ -833,7 +832,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
           if (shows) bad(`I35/I47 ${tx.tag} sent again although the refused call ${xt.tag} beside it shows landed`);
         }
         if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return tx.ids[0]; }
-        // the same bytes meet the same refusal: the node's 1010 is final for these bytes (fastDrop's premise), and a wallet
+        // the same bytes meet the same refusal: the node's 1010 is final for these bytes, and a wallet
         // that refused them asks again (here: refuses again)
         if (tx.node === 'reject') { count('I47 sent again: the node refuses it again'); throw new Error('1010: Invalid Transaction: Custom error'); }
         if (tx.node === 'refused') { count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
@@ -896,9 +895,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       await hook('build');
       const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
-      // fastDrop is only for wallets that never retry and chains without replays (its documented premise): no such worlds then
-      const fate: Fate = fastDrop && s.fate === 'failThenLand' ? 'fail' : s.fate; const nodeB = fastDrop && s.node === 'retry1010' ? 'reject' : s.node;
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: nodeB, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
@@ -990,7 +987,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (ev.kind === 'warning' && ev.code === 'invariant') bad(`runtime (background, I40) ${ev.detail}`);
     };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, fastDrop, onEvent, scope, scopeNow }) };
+    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
@@ -1090,11 +1087,11 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
-    // I35: "not sent" only when the node's submitTx was never called in this call (or it refused under fastDrop); every
+    // I35: "not sent" only when the node's submitTx was never called in this call ; every
     // other error object thrown before the hand-over carries the mark (CallNotStoredError / InvariantError never do)
     if (r.e !== undefined) {
       const marked = wasNotSent(r.e);
-      if (marked && W.submitCalled && !W.walletRefused && !(fastDrop && W.nodeRejected)) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
+      if (marked && W.submitCalled && !W.walletRefused) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
       // F1: the wallet refused before anything reached the node: "not sent", and its entry does not block the private state
       // (unless the lock was lost, I34, or the remove itself failed, I20's gap)
       // (S8: a refusal that could not be journaled, the lock lost or a write failed, is NOT "not sent": CallNotStoredError)
@@ -1178,7 +1175,6 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     if (took && !ev) bad(`B1/I22 ${what} went out over the slot's earlier entry ${slot0.id} (${slot0.phase}) without settling it ('settled' event)`);
   }
 
-  W.log.push(`fastDrop ${fastDrop}`); if (fastDrop) count('fastDrop');
   for (const s of steps) {
     W.step++;
     W.log.push(JSON.stringify(s));
@@ -1600,7 +1596,7 @@ const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
     { t: 'failGet', ps: 'a', on: true }, { ...landedCall, landSec: 0 }, { t: 'failGet', ps: 'a', on: false },
     { ...landedCall, landSec: 0 }, { t: 'call', ps: 'b', delta: 2, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null },
     { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
-  // the same with fastDrop, and the legacy entry still pending (not landed yet) when the scoped guard starts
+  // the same, and the legacy entry still pending (not landed yet) when the scoped guard starts
   [true, [{ ...landedCall, landSec: 30, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { ...landedCall, landSec: 0 },
     { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
   // upgrade -> account switch -> reconcile: account B's scoped guard sees A's legacy entry as foreign (B's store untouched,
@@ -1689,7 +1685,7 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
-console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, fastDrop on/off, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) + ${A9_EXAMPLES.length} rc1 (stale drop, made-up seen, unreadable / EIO entry, switch while proving) + ${B_EXAMPLES.length} B-bundle (callTx settles the slot first, reconcile aborted mid-way, era upgrade with a blind indexer, open()) scenarios first; resolve / discard on what an earlier result showed (I32, drop included); the cross-process lock taken over mid-operation (I34); clean-up failures (I30 I31, removed: true); account switches while proving (I28-1b); restores of the stored state; unreadable and EIO journal entries (I33); B1 callTx / open() settle the slot's earlier entry, reconcile({ signal }) aborted mid-way; B7 open() + the app's own submit; B8 ledger-era upgrades, the indexer blind to the other era (I37)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) + ${A9_EXAMPLES.length} rc1 (stale drop, made-up seen, unreadable / EIO entry, switch while proving) + ${B_EXAMPLES.length} B-bundle (callTx settles the slot first, reconcile aborted mid-way, era upgrade with a blind indexer, open()) scenarios first; resolve / discard on what an earlier result showed (I32, drop included); the cross-process lock taken over mid-operation (I34); clean-up failures (I30 I31, removed: true); account switches while proving (I28-1b); restores of the stored state; unreadable and EIO journal entries (I33); B1 callTx / open() settle the slot's earlier entry, reconcile({ signal }) aborted mid-way; B7 open() + the app's own submit; B8 ledger-era upgrades, the indexer blind to the other era (I37)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 
 // P-intent (FABLE-8229cb2 W1 9, Astra's first goal "one retry never runs finished work again"): an accumulating contract
