@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { decide, eraOf, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, WalletRefusedError, RefusedCallLandedError, wasNotSent, type GuardEvent, type Seen } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, WalletRefusedError, RefusedCallLandedError, wasNotSent, wasRefused, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -1090,17 +1090,19 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
     // I35: "not sent" only when the node's submitTx was never called in this call ; every
     // other error object thrown before the hand-over carries the mark (CallNotStoredError / InvariantError never do)
     if (r.e !== undefined) {
-      const marked = wasNotSent(r.e);
-      if (marked && W.submitCalled && !W.walletRefused) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
-      // F1: the wallet refused before anything reached the node: "not sent", and its entry does not block the private state
+      const marked = wasNotSent(r.e), refused = wasRefused(r.e);
+      if (marked && W.submitCalled) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
+      // F1: the wallet refused: WalletRefusedError, and its entry does not block the private state
       // (unless the lock was lost, I34, or the remove itself failed, I20's gap)
-      // (S8: a refusal that could not be journaled, the lock lost or a write failed, is NOT "not sent": CallNotStoredError)
-      if (W.walletRefused && !marked && !(r.e instanceof InvariantError)) {
-        if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) count('callTx:wallet refused, not journaled -> CallNotStoredError (not "not sent")');
-        else bad(`I35/F1 the wallet refused it, but callTx threw an unmarked ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
+      // (S8: a refusal that could not be journaled, the lock lost or a write failed: CallNotStoredError)
+      // ACCEPTANCE-RC3 #3: "refused" is not "not sent" (the wallet had the bytes): wasRefused exactly then
+      if (refused !== (r.e instanceof WalletRefusedError) || (refused && (marked || !W.walletRefused))) bad(`I35/RC3#3 wasRefused ${refused}, wasNotSent ${marked} on ${r.e?.constructor?.name} (wallet refused: ${W.walletRefused})`);
+      if (W.walletRefused && !refused && !(r.e instanceof InvariantError)) {
+        if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) count('callTx:wallet refused, not journaled -> CallNotStoredError');
+        else bad(`I35/F1 the wallet refused it, but callTx threw ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
       }
-      if (W.walletRefused && marked) {
-        count('callTx:wallet refused (not sent)');
+      if (W.walletRefused && refused) {
+        count('callTx:wallet refused (wasRefused)');
         // REPORT §1 (S8): the refused call's entry is KEPT (the wallet may have relayed it), marked refused so it does not
         // block the next call; only an entry the lock was lost for (I34) or whose mark could not be written waits instead
         const left = W.refusedEntry && [...(await inner.list()).entries, ...corruptEntries()].find((x) => x.id === W.refusedEntry);
@@ -1111,7 +1113,7 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
           if (left && !left.refused) bad('I35/S8 WalletRefusedError, but its entry is not marked refused');
           if (left?.refused) count('callTx:wallet refused, entry kept + marked');
         }
-        if (r.e?.cause?.code !== 'Rejected') bad("I35/F1 the wallet's refusal is not the cause of the NotSentError");
+        if (r.e?.cause?.code !== 'Rejected') bad("I35/F1 the wallet's refusal is not the cause of the WalletRefusedError");
       }
       if (!W.submitCalled && typeof r.e === 'object' && r.e !== null && !(r.e instanceof InvariantError) && !(r.e instanceof CallNotStoredError) && !marked) bad(`I35 a call that never reached the node threw an unmarked ${r.e.constructor?.name}: ${String(r.e.message).slice(0, 80)}`);
       if (r.e instanceof CallNotStoredError && marked) bad('I35 CallNotStoredError marked not sent');
@@ -1352,7 +1354,7 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
       if (r.e && (await snapshot()).s !== before.s) bad('I11 refused resolve changed the private state');
     } else if (s.t === 'intent') {
       // P-intent: a user of an accumulating contract (total += 1) who follows the README rule: a new request only after
-      // wasNotSent(e) or a proven 'dropped'; otherwise only reconcile() until this private state has no open entry, then
+      // wasNotSent(e), wasRefused(e) (the same journal's guard checks the refused call first) or a proven 'dropped'; otherwise only reconcile() until this private state has no open entry, then
       // the stored total says whether the intent is done (journal empty: every landed call is stored, I1).
       const target = W.intents + 1; const key = keyOf('c', 'a', sc());
       const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null };
@@ -1364,7 +1366,7 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
         await afterCall(r, c);
         if (r.v) { done = true; count('intent:stored'); break; }
         const proven = r.e instanceof CallNotStoredError && r.e.outcome === 'dropped';
-        if (!r.crashed && (wasNotSent(r.e) || proven) && !(r.e instanceof PendingCallError)) { count(`intent:new request after ${proven ? 'dropped' : 'wasNotSent'}`); continue; }
+        if (!r.crashed && (wasNotSent(r.e) || wasRefused(r.e) || proven) && !(r.e instanceof PendingCallError)) { count(`intent:new request after ${proven ? 'dropped' : wasRefused(r.e) ? 'wasRefused (same guard)' : 'wasNotSent'}`); continue; }
         // I35 (S8): a refused call that was relayed and landed after the next call went is a conflict beside the slot: a
         // person keeps the stored state (which holds the intent) and accepts the refused call's candidate is gone
         const st = r.e instanceof PendingCallError ? r.e.settled : undefined;
@@ -1718,5 +1720,5 @@ const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
   { numRuns: runs(1000), seed, examples: S8_INTENT_EXAMPLES });
-console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
+console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);

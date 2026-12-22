@@ -1,7 +1,7 @@
 // callTx() flow with a fake SDK and fake chain: every exception path. node test/calltx.unit.ts
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
-import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, wasRefused, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
 import { decode } from '../src/core/codec.ts';
 import { createGuardCore, loadSdk } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
@@ -408,7 +408,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   for (const [name, c, code] of refused) {
     const { e, submits, jj, again, count, gg } = await attempt(c);
     assert.equal(submits, 1, name);
-    assert.equal(wasNotSent(e), true, `${name}: ${e?.constructor?.name} ${e?.message}`); assert.ok(e instanceof WalletRefusedError && e instanceof NotSentError, name);
+    assert.deepEqual([wasRefused(e), wasNotSent(e)], [true, false], `${name}: ${e?.constructor?.name} ${e?.message}`); assert.ok(e instanceof WalletRefusedError && !(e instanceof NotSentError), name); // ACCEPTANCE-RC3 #3
     assert.equal(e.cause?.code, code, `${name}: the wallet's error is the cause`); assert.match(e.message, /wallet refused/, name); assert.match(e.message, new RegExp(code), name);
     assert.equal(e.entry, undefined, `${name}: no 'entry' (an app reads that as another call holding the slot)`); assert.equal(e.refusedEntry?.phase, 'submitting', name);
     assert.deepEqual([e.journal, typeof e.refusedEntry?.refused, e.settlesAfter > new Date().toISOString()], ['kept', 'string', true], name);
@@ -417,12 +417,12 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const r = await again(); assert.equal(r.status, 'SucceedEntirely', `${name}: the next call goes through at once`); assert.equal(count(), 2, `${name}: never sent again`);
     const left = (await jj.list()).entries; assert.deepEqual(left.map((x: any) => [x.key, x.slot, x.id]), [[sideKey(keyOf('c', 'p'), e.refusedEntry.id), keyOf('c', 'p'), e.refusedEntry.id]], `${name}: moved aside, kept`);
   }
-  { const { e, jj, again } = await attempt({ node: 'appNotSent', wrap: true }); assert.equal(wasNotSent(e), true); assert.ok(e instanceof WalletRefusedError); assert.match(e.message, /app's submitTx said nothing was sent \(my wallet: locked/); assert.ok(wasNotSent(e.cause) && e.cause.cause?.message === 'locked', "the app's own NotSentError is the cause"); assert.equal(jj.m.size, 1); assert.equal((await again()).status, 'SucceedEntirely'); }
-  console.log(`ok I35/F1+S8 wallet refused (${refused.length} kinds + the app's own NotSentError from submitTx): WalletRefusedError, wasNotSent true, the wallet's error as cause, entry KEPT (refused, reconcile: refused-until-ttl), the next call goes through and moves it aside`);
+  { const { e, jj, again } = await attempt({ node: 'appNotSent', wrap: true }); assert.deepEqual([wasRefused(e), wasNotSent(e)], [true, false]); assert.ok(e instanceof WalletRefusedError); assert.match(e.message, /app's submitTx said nothing was sent \(my wallet: locked/); assert.ok(wasNotSent(e.cause) && e.cause.cause?.message === 'locked', "the app's own NotSentError is the cause"); assert.equal(jj.m.size, 1); assert.equal((await again()).status, 'SucceedEntirely'); }
+  console.log(`ok I35/F1+S8 wallet refused (${refused.length} kinds + the app's own NotSentError from submitTx): WalletRefusedError, wasRefused true, wasNotSent false (ACCEPTANCE-RC3 #3), the wallet's error as cause, entry KEPT (refused, reconcile: refused-until-ttl), the next call goes through and moves it aside`);
   // S8 (REPORT §1): the wallet relayed it, then said Rejected. The next call asks the chain first: it landed, so the next
   // call is NOT sent (the action is not done twice) and the refused call's private state is stored.
   { const { e, again, count, jj, state } = await attempt({ node: 'relayRejected' });
-    assert.ok(e instanceof WalletRefusedError && wasNotSent(e), String(e)); assert.equal(jj.m.size, 1);
+    assert.ok(e instanceof WalletRefusedError && wasRefused(e) && !wasNotSent(e), String(e)); assert.equal(jj.m.size, 1);
     const x: any = await again().then(() => null, (y) => y);
     assert.ok(x instanceof RefusedCallLandedError && x instanceof PendingCallError && wasNotSent(x), String(x)); assert.equal(count(), 1, 'the next call was not sent');
     assert.deepEqual([x.settled?.outcome, x.entry?.id, state().total, jj.m.size], ['stored', e.refusedEntry.id, 1n, 0]);

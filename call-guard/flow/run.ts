@@ -30,7 +30,7 @@
 //
 // A wallet refusal (I35 S8, WalletRefusedError: the wallet said "refused" at submit; the guard keeps the entry until
 // TTL + margin because a wallet may relay first) stops the drive for a person (not-sent.wallet-refused; flow never
-// re-prompts the wallet by itself) and is no evidence of "not sent": the intent stays 'maybe' and records the entry as
+// re-prompts the wallet by itself) and is no evidence of "not sent" (wasNotSent is false, wasRefused true): the intent stays 'maybe' and records the entry as
 // one of its refusedIds. retry(key) then sends only through guard.callTx, which asks the chain about that entry first:
 // landed -> RefusedCallLandedError -> done.refused-landed (this intent's refused entry; another call's is a person's),
 // still not on chain -> moved aside and the new call goes, a double landing later -> a person (double-landing).
@@ -49,7 +49,7 @@
 // the journal entry id / tx ids of its last send.
 // Imports only call-guard's ./browser public entry (no node: modules), so './flow' bundles for the browser too; the
 // functions used are the same ones '.' exports.
-import { keyOf, stateHash, assertJournalable, wasNotSent } from '../src/browser.ts';
+import { keyOf, stateHash, assertJournalable, wasNotSent, wasRefused } from '../src/browser.ts';
 import type { CallResult, SettleResult } from '../src/browser.ts';
 import { classifyError, classifyResult, type Decision } from './classify.ts';
 
@@ -188,7 +188,7 @@ function hashOf(s: unknown): string | null {
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null;
 /** I35 S8: callTx threw WalletRefusedError (the wallet said it refused at submit; its entry is kept as refusedEntry). */
 const walletRefusal = (e: unknown): e is { refusedEntry: { id: string; txIds?: readonly string[] } } =>
-  isObj(e) && e.name === 'WalletRefusedError' && isObj(e.refusedEntry) && typeof e.refusedEntry.id === 'string';
+  isObj(e) && (wasRefused(e) || e.name === 'WalletRefusedError') && isObj(e.refusedEntry) && typeof e.refusedEntry.id === 'string';
 /**
  * The entry a callTx error names as its own: CallNotStoredError (handed over, not stored), or WalletRefusedError's kept
  * entry (S8: the wallet may have relayed it). Never a PendingCallError's.
@@ -386,12 +386,13 @@ export function createFlow(o: FlowOptions) {
         if (d.row === 'done.refused-landed' && !(isObj(err) && isObj((err as any).entry) && (h.it.refusedIds ?? []).includes((err as any).entry.id))) {
           d = { verdict: 'human', row: 'needs-decision.refused-landed-other', state: 'needs-decision', reason: 'refused-landed-other' };
         }
-        // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (a wallet that refuses after
-        // relaying, REPORT §1): not taken as evidence. The node may have the bytes: reconcile() decides from the chain.
+        // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (another guard, REPORT §1: this
+        // package's guard never says so after the hand-over): not taken as evidence. The node may have the bytes: reconcile() decides from the chain.
         const refusedLate = s.handed === true && wasNotSent(err);
         if (refusedLate && d.verdict === 'retry') d = { verdict: 'wait', row: 'checking.handed-over', state: 'checking', reason: 'handed-over' };
-        // a wallet refusal is no evidence either (S8: the wallet may have relayed it; the guard keeps its entry)
-        missed = !refusedLate && !walletRefusal(err) && (wasNotSent(err) || d.state === 'dropped');
+        // a wallet refusal is no evidence either (S8: the wallet may have relayed it; the guard keeps its entry, and says
+        // wasRefused, not wasNotSent; ACCEPTANCE-RC3 #3)
+        missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');
         step({ kind: 'decision', key, from: 'callTx', decision: d });
         const own = ownEntry(err);
         if ((wasNotSent(err) && !refusedLate) || own) {

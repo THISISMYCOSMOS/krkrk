@@ -54,7 +54,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'F3', name: '다른 항목의 끝난 줄(stored·dropped)을 그 줄대로 판정 (거짓 완료)', rule: '§2 다', patches: [
     { file: R, from: 'const d = row && !gone ? classifyResult(row) : noEntry(it);', to: 'const d = row ? classifyResult(row) : noEntry(it);' }] },
   { id: 'F4', name: '"안 보냄"(wasNotSent)을 sent: no로 안 적음', rule: '증거 (I35)', patches: [
-    { file: R, from: "missed = !refusedLate && !walletRefusal(err) && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && !walletRefusal(err) && d.state === 'dropped';" }] },
+    { file: R, from: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && d.state === 'dropped';" }] },
   { id: 'F5', name: '전달을 본 뒤의 "안 보냄"도 증거로 받음', rule: '§1 (flow 쪽)', patches: [
     { file: R, from: 'const refusedLate = s.handed === true && wasNotSent(err);', to: 'const refusedLate = false;' }] },
   { id: 'F6', name: '보내기 시작 전에 만들어진 항목의 이벤트도 이 보내기의 것으로 받음', rule: '§2 가 (이벤트)', patches: [
@@ -100,7 +100,7 @@ const MUTATIONS: Mutation[] = [
     { file: R, from: "d = { verdict: 'wait', row: 'checking.handed-over'", to: "d = { verdict: 'retry', row: 'checking.handed-over'" }] },
   // ------------------------------------------------ S8: wallet refusal (I35 S8 / I47, FIX12)
   { id: 'F25', name: '지갑 거절(WalletRefusedError)을 "안 보냄" 증거로 받음 (sent: no)', rule: 'I35 S8', patches: [
-    { file: R, from: "missed = !refusedLate && !walletRefusal(err) && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');" }] },
+    { file: R, from: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && (wasNotSent(err) || walletRefusal(err) || d.state === 'dropped');" }] },
   { id: 'F26', name: '다른 호출의 거절 착지(RefusedCallLandedError)도 이 의도의 완료로 받음', rule: 'I35 S8', patches: [
     { file: R, from: "if (d.row === 'done.refused-landed' && !(isObj(err)", to: "if (false && d.row === 'done.refused-landed' && !(isObj(err)" }] },
   { id: 'F27', name: '거절된 항목 id를 의도에 안 적음 (refusedIds)', rule: 'I35 S8', patches: [

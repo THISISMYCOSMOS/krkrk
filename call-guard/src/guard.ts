@@ -7,14 +7,14 @@
 import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, isSideKey } from './core/types.ts';
 import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
-import { NotSentError, wasNotSent } from './core/errors.ts';
+import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
-export { NotSentError, wasNotSent } from './core/errors.ts';
+export { NotSentError, wasNotSent, wasRefused } from './core/errors.ts';
 export type { Outcome } from './core/decide.ts';
 export type { SettleReason } from './core/types.ts';
 
@@ -100,28 +100,32 @@ export class PendingCallError extends NotSentError {
 }
 /**
  * I35 (REPORT §1, 2026-12-22): the wallet said it refused to send this call (walletRefused: a DApp connector APIError
- * Rejected / PermissionRejected, or the app's submitTx threw a NotSentError). A NotSentError: an app may offer a new
- * request at once. But a wallet can say "refused" after it relayed the bytes (an app's retry wrapper, a wallet that answers
- * a closed window with Rejected), so its journal entry is NOT removed: it is kept, marked refused (EntryInfo.refused), and
+ * Rejected / PermissionRejected, or the app's submitTx threw a NotSentError) after it was handed the bytes.
+ * NOT a NotSentError (ACCEPTANCE-RC3 #3: wasNotSent is false, wasRefused is true): a wallet can say "refused" after it
+ * relayed the bytes (an app's retry wrapper, a wallet that answers a closed window with Rejected), so the call may still
+ * land. Its journal entry is NOT removed: it is kept, marked refused (EntryInfo.refused), and
  * settled from the chain until chain time passes settlesAfter (TTL + margin), never sent again (I47). The next call on
  * this private state is not blocked by it: callTx (and open()) ask the chain about its ids first and again right before
  * the new bytes go; if it landed, the new call is not sent (RefusedCallLandedError). Thrown only once the refusal is
  * journaled and read back: when it cannot be (the write failed, the lock was lost) callTx throws CallNotStoredError
- * instead (NOT "not sent": the entry is settled, and its bytes may be sent again, as any sent call's). The wallet's (or
+ * instead (the entry is settled, and its bytes may be sent again, as any sent call's). The wallet's (or
  * the app's) error is `cause`.
  * No `entry` field (an app reads `entry` as "another call holds the slot"): the kept entry is `refusedEntry`.
  */
-export class WalletRefusedError extends NotSentError {
+export class WalletRefusedError extends Error {
+  declare cause?: unknown;
   refusedEntry: EntryInfo; journal: JournalState; settlesAfter?: string;
   constructor(err: unknown, entry: Partial<JournalEntry>, journal: JournalState, settlesAfter: string | undefined, note: string) {
     const x = err as { code?: unknown; message?: unknown; reason?: unknown } | null;
-    const said = wasNotSent(err) ? `the app's submitTx said nothing was sent (${String(x?.message ?? '').slice(0, 160)})` : `the wallet refused to send the transaction (${String(x?.code)}: ${String(x?.message ?? x?.reason ?? '').slice(0, 160)})`;
-    super(`call-guard: ${said}; not sent. Its journal entry is kept until ${settlesAfter ?? 'its TTL + margin'} in case it was relayed before the refusal (never sent again); the next call on this private state asks the chain about it first and is not blocked by it${note}`, { cause: err });
+    const said = wasNotSent(err) || wasRefused(err) ? `the app's submitTx said nothing was sent (${String(x?.message ?? '').slice(0, 160)})` : `the wallet refused to send the transaction (${String(x?.code)}: ${String(x?.message ?? x?.reason ?? '').slice(0, 160)})`;
+    super(`call-guard: ${said}. It may have been relayed before the refusal, so its journal entry is kept until ${settlesAfter ?? 'its TTL + margin'} and settled from the chain (never sent again); the next call on this private state asks the chain about it first and is not blocked by it${note}`);
+    Object.defineProperty(this, 'cause', { value: err, writable: true, configurable: true, enumerable: false });
     this.name = 'WalletRefusedError';
     this.refusedEntry = entryInfo(entry); this.journal = journal;
     if (settlesAfter !== undefined) this.settlesAfter = settlesAfter;
   }
 }
+markRefused(WalletRefusedError);
 /**
  * I35 (REPORT §1): a call on this private state that the wallet said it refused to send landed after all (the chain shows
  * it). This call was not sent, so the action is not done twice. `entry` is the refused call; `settled` what settling it
@@ -387,7 +391,7 @@ export const isNodeRejection = (e: any) => {
 // error with code 'Rejected' (an app's retry wrapper after a relayed first try) dropped the entry unasked. Both kinds now
 // keep the entry (WalletRefusedError); this only decides whether the next call waits for it.
 const WALLET_REFUSED = new Set(['Rejected', 'PermissionRejected']);
-const walletRefused = (e: any) => wasNotSent(e)
+const walletRefused = (e: any) => wasNotSent(e) || wasRefused(e)
   || (typeof e === 'object' && e !== null && WALLET_REFUSED.has(e.code) && e.type === 'DAppConnectorAPIError');
 
 /**
@@ -755,9 +759,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
   /**
    * I35 (F1, REPORT §1 2026-12-22): the wallet refused to send (walletRefused). Its entry is marked refused (journaled,
-   * then read back, I31) and kept, never removed here: { refused } is the WalletRefusedError (NotSentError, the wallet's
+   * then read back, I31) and kept, never removed here: { refused } is the WalletRefusedError (wasRefused, the wallet's
    * or the app's own NotSentError as `cause`). Not journaled (the lock was lost, the write failed, it does not read back):
-   * { unmarked } says why, and callTx settles it as any sent call (CallNotStoredError, not "not sent").
+   * { unmarked } says why, and callTx settles it as any sent call (CallNotStoredError).
    */
   async function refusedCall(entry: JournalEntry, held: () => boolean, err: unknown): Promise<{ refused: WalletRefusedError } | { unmarked: string }> {
     // I34: the lock was taken over: nothing is written; the new holder settles it as any sent call
@@ -1166,11 +1170,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (mine instanceof InvariantError) throw mine;
       if (err instanceof InvariantError) throw err; // change nothing more; reconcile() decides from the chain
       // I35 (F1, REPORT §1 2026-12-22): the wallet said it refused to send it (walletRefused: a DApp connector Rejected /
-      // PermissionRejected, or the app's submitTx said NotSentError). A NotSentError with the wallet's error as cause (the
+      // PermissionRejected, or the app's submitTx said NotSentError). WalletRefusedError with the wallet's error as cause (the
       // app can tell "you cancelled" from a failure), but the entry is KEPT, marked refused: a wallet may say so after it
       // relayed the bytes. The next call steps past it after asking the chain (checkAside); reconcile() drops it after
       // TTL + margin. Was: removed at once with no chain look (the action could land twice).
-      // Not journaled (the write failed, or the lock was lost): NOT "not sent". Unmarked, the entry is settled (and its bytes
+      // Not journaled (the write failed, or the lock was lost): CallNotStoredError. Unmarked, the entry is settled (and its bytes
       // may be sent again, I47) as any sent call's, so an app that offered a new request could land the action twice.
       let refusal = '';
       if (submitErr && walletRefused(submitErr.err)) { const w = await refusedCall(entry, held, submitErr.err); if ('refused' in w) throw w.refused; refusal = `; the wallet said it refused to send it, but ${w.unmarked}: it is settled from the chain as any sent call (I35)`; }

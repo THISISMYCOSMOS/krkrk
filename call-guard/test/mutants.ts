@@ -477,6 +477,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (isPreSubmit(entry) || rejected) { await journal.remove(key, entry.id)' }] },
   { id: 'X112', name: 'ACCEPTANCE-RC3 #4: 없앤 fastDrop 옵션을 조용히 무시함', inv: 'I1', patches: [
     { file: G, from: '  if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw', to: '  if (false) throw' }] },
+  { id: 'X113', name: "ACCEPTANCE-RC3 #3: 지갑이 바이트를 받은 뒤 거절한 호출(WalletRefusedError)도 wasNotSent 참", inv: 'I35', patches: [
+    { file: G, from: 'export class WalletRefusedError extends Error {', to: 'export class WalletRefusedError extends NotSentError {' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

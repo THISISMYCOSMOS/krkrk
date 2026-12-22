@@ -21,6 +21,12 @@ const NOT_SENT = Symbol.for('call-guard.notSent'); // the same registry mark cal
 const isObj = (x: unknown): x is Record<string | symbol, any> => typeof x === 'object' && x !== null;
 /** I35, by the package's registry mark: true only for errors call-guard marked "not sent". */
 export const markedNotSent = (e: unknown): boolean => isObj(e) && e[NOT_SENT] === true;
+const REFUSED = Symbol.for('call-guard.refused'); // the registry mark wasRefused() reads
+/**
+ * I35 (ACCEPTANCE-RC3 #3): the wallet was handed this call's bytes and said it refused (WalletRefusedError). Not "not
+ * sent": it may still land. (By name too: 0.1.1-rc3 marked the class not sent.)
+ */
+export const markedRefused = (e: unknown): boolean => isObj(e) && (e[REFUSED] === true || e.name === 'WalletRefusedError');
 
 const FAIL_ENTIRELY = /\bFailEntirely\b/; // decide.ts detail wording; changes only the copy reason, never the actions
 
@@ -73,13 +79,20 @@ const connectorCode = (e: unknown): string | undefined => causes(e).find((c) => 
 
 /**
  * Any error thrown by callTx, resolve()/discard() or an official midnight-js call. Order (5.1.4: guard first, then 5.5):
- * InvariantError → StaleDecisionError → CallNotStoredError → PendingCallError → JournalUnreadableError → other I35
+ * InvariantError → StaleDecisionError → WalletRefusedError → CallNotStoredError → PendingCallError → JournalUnreadableError → other I35
  * "not sent" errors → official errors → anything else (may still land: checking + reconcile, never "retry").
  */
 export function fromError(e: unknown): Target {
   if (!isObj(e)) return { state: 'checking', reason: 'unknown', reconcile: true };
   if (e.name === 'InvariantError') return { state: 'halted', reason: 'invariant' };
   if (e.name === 'StaleDecisionError') return { state: 'checking', reason: 'stale', reconcile: true };
+  // WalletRefusedError (I35 S8, ACCEPTANCE-RC3 #3): handed to the wallet, which said it refused. Its entry is KEPT
+  // (refusedEntry, until settlesAfter) in case the wallet relayed it first; a new request through the same guard is fine
+  // (that guard asks the chain about it first and does not send twice). Not "nothing changed": its late landing may show.
+  if (markedRefused(e)) {
+    const re = isObj(e.refusedEntry) ? e.refusedEntry : {};
+    return { state: 'not-sent', reason: 'wallet-refused', entryId: typeof re.id === 'string' ? re.id : undefined, settlesAfter: typeof e.settlesAfter === 'string' ? e.settlesAfter : undefined, journal: typeof e.journal === 'string' ? e.journal as JournalState : undefined };
+  }
   const notSent = markedNotSent(e);
   // CallNotStoredError: handed to the node, not stored (yet). Never marked not sent.
   if (!notSent && isOutcome(e.outcome) && isObj(e.entry) && typeof e.journal === 'string') return fromOutcome(e as any);
@@ -94,13 +107,6 @@ export function fromError(e: unknown): Target {
   }
   if (notSent && typeof e.key === 'string' && !('conflicts' in e) && !('path' in e)) return { state: 'locked', reason: 'unreadable', seen: {} }; // JournalUnreadableError
   if (notSent) {
-    // WalletRefusedError (I35 S8): the wallet said it refused at submit. Its entry is KEPT (refusedEntry, until
-    // settlesAfter) in case the wallet relayed it first; a new request through the same guard is fine (that guard asks
-    // the chain about it first and does not send twice). Not "nothing changed": its late landing may still show.
-    if (e.name === 'WalletRefusedError' || isObj(e.refusedEntry)) {
-      const re = isObj(e.refusedEntry) ? e.refusedEntry : {};
-      return { state: 'not-sent', reason: 'wallet-refused', entryId: typeof re.id === 'string' ? re.id : undefined, settlesAfter: typeof e.settlesAfter === 'string' ? e.settlesAfter : undefined, journal: typeof e.journal === 'string' ? e.journal as JournalState : undefined };
-    }
     if (Array.isArray(e.conflicts)) return { state: 'not-sent', reason: 'coin-conflict' };
     if (typeof e.path === 'string' && typeof e.kind === 'string') return { state: 'not-sent', reason: 'value' };
     const code = connectorCode(e);

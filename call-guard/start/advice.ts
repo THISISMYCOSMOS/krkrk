@@ -3,11 +3,11 @@
 // again, which the start path's watch already does) or 'show' (one plain sentence to show the person). sendAgain says
 // whether starting the same request again is safe: true only when call-guard knows the bytes never reached the node
 // (wasNotSent, I35) or the chain proved the call can no longer land (dropped).
-// S8 (I35 S8, I47): a wallet refusal (WalletRefusedError) is not "nothing was sent": the wallet may have relayed the
+// S8 (I35 S8, I47): a wallet refusal (WalletRefusedError: wasRefused, not wasNotSent) is not "nothing was sent": the wallet may have relayed the
 // bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
-import { CallNotStoredError, PendingCallError, RefusedCallLandedError, WalletRefusedError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, isSideKey, type SettleResult, type Outcome } from '../src/browser.ts';
+import { CallNotStoredError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, wasRefused, isSideKey, type SettleResult, type Outcome } from '../src/browser.ts';
 
 export type Lang = 'ko' | 'en';
 export type AdviceCode =
@@ -186,8 +186,8 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   }
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
-  // S8: before wasNotSent (WalletRefusedError is a NotSentError): not "nothing changed"; the entry is kept and checked
-  if (e instanceof WalletRefusedError) return pick({ advice: show('wallet-refused', c), sendAgain: true });
+  // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked
+  if (wasRefused(e)) return pick({ advice: show('wallet-refused', c), sendAgain: true });
   if (wasNotSent(e)) return pick({ advice: show('not-sent', c), sendAgain: true });
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
