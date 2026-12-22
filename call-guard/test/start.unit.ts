@@ -26,7 +26,7 @@ function device(io: WorldIo) {
   const finds = { n: 0 };
   const start = async (hooks: Hooks = {}, config?: Record<string, unknown>, extra: Partial<StartEnvironment> = {}) => {
     const chain = fakeChain(io);
-    const env: StartEnvironment = { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain, sdk: fakeSdk(io, hooks), find: fakeFind(finds), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000 }, ...extra };
+    const env: StartEnvironment = { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain, sdk: fakeSdk(io, hooks), find: fakeFind(finds), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra };
     return startCallGuard({ providers: fakeProviders(io, hooks, config), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, env);
   };
   return { db, journal, locks, finds, start };
@@ -224,7 +224,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('S8 b / ACCEPTANCE-RC3 #1: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), again after a restart; the press after it -> already-done, not sent, votes 2');
   // ... settled by the watch while the page is open and the app has no onChange; 20 times
   for (let i = 0; i < 20; i++) {
-    const w = memoryWorld(); const dv = device(w); const h: Hooks = {}; const sw = await dv.start(h, undefined, { timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 5 } });
+    const w = memoryWorld(); const dv = device(w); const h: Hooks = {}; const sw = await dv.start(h, undefined, { timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 5, refusedSettleMs: 5 } });
     await sw.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); const jw = await sw.join(SPEC); if (!jw.ok) throw new Error('join');
     h.refuse = 'after-relay'; assert.equal(notOk(await jw.contract.callTx.vote('yes')).advice.code, 'wallet-refused'); delete h.refuse;
     for (let k = 0; k < 400 && !(await sw.guard.pending()).entries.some((e) => e.landed); k++) await new Promise((r) => setTimeout(r, 5));

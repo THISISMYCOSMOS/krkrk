@@ -25,7 +25,7 @@ function world(o: { journal?: () => JournalStore; scope?: string } = {}) {
         privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { if (w.setFails) throw new Error('store locked'); w.state = x; } },
         midnightProvider: { submitTx: async (f: any) => { w.submits++; if (!w.refuse) { w.landed.add(f.id); return f.id; } if (w.relay) w.landed.add(f.id); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); } },
       } as any, {
-        journal: j, liveness: nodeLiveness(), waitMs: 20, pollMs: 2, onEvent: (e: GuardEvent) => { w.events.push(e); },
+        journal: j, liveness: nodeLiveness(), waitMs: 20, pollMs: 2, refusedSettleMs: 0 /* the settling window has its own tests: settling.unit.ts */, onEvent: (e: GuardEvent) => { w.events.push(e); },
         ...(o.scope ? { scope: o.scope } : {}),
         chain: { genesis: async () => 'g', observe: async (ids: string[]) => { w.asked++; const id = ids.find((i) => w.landed.has(i)); return { time: new Date(Date.now() + w.skewMs), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
         sdk: {

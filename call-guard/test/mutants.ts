@@ -33,7 +33,7 @@ const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -412,7 +412,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    const aside = await checkAside(key, held, entry);', to: '    const aside: string[] = [];' }] },
   { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
     { file: G, from: '        await recheckAside(aside, held);\n', to: '' }],
-    alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }]] },
+    alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }],
+      [{ file: G, from: '        const open = await recheckAside(aside, held, entry, began);\n', to: '        const open = [...aside];\n' }]] },
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
   { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
@@ -495,6 +496,15 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "        if (other.refused && r.outcome === 'stored') throw", to: "        if (other.refused && r.outcome === 'stored' && r.journal !== 'removed') throw" }] },
   { id: 'X118', name: 'ACCEPTANCE-RC3 #1: 옆 항목의 표시를 자리 항목을 다시 보낼 때 안 봄 (거절된 호출이 들어간 줄 모르는 사이 저절로 한 번 더)', inv: 'I35/I47', patches: [
     { file: G, from: "      if (isLandedMark(l)) return 'a call", to: "      if (isLandedMark(l)) continue;\n      if (isLandedMark(l)) return 'a call" }] },
+  // ACCEPTANCE-RC3 #2: the settling window of a refused call
+  { id: 'X119', name: 'ACCEPTANCE-RC3 #2: 거절 뒤 정착 창을 기다리지 않고 한 번만 묻고 보냄 (mempool에 있던 앞 호출과 둘 다 착지)', inv: 'I35', patches: [
+    { file: G, from: '      if (left <= 0) {\n', to: '      if (left <= 0 || true) {\n' }] },
+  { id: 'X120', name: 'ACCEPTANCE-RC3 #2: 다른 탭의 거절은 기기 시계만으로 잼 (시계가 앞으로 뛰면 창이 바로 끝남)', inv: 'I35', patches: [
+    { file: G, from: 'Math.min(wall, chainMs) - refused', to: 'wall - refused' }] },
+  { id: 'X121', name: 'ACCEPTANCE-RC3 #2: 창이 끝날 때 체인이 답하지 않아도 보냄', inv: 'I35', patches: [
+    { file: G, from: '        if (noAnswer !== undefined) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
+  { id: 'X122', name: 'ACCEPTANCE-RC3 #2: open()은 정착 창을 기다리지 않음 (앱이 바로 보내 둘 다 착지)', inv: 'I35', patches: [
+    { file: G, from: 'await markPassed(await recheckAside(aside, held, entry, began), entry, held);', to: 'await markPassed(aside, entry, held);' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

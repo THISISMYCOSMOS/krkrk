@@ -452,7 +452,7 @@ await t('RC3 #1 with a real guard: refused after relaying, reconcile() settles i
   let flow!: ReturnType<typeof createFlow>;
   const guard = createCallGuard({ privateStateProvider: { get: async () => state, set: async (_k: string, v: any) => { state = v; } },
     midnightProvider: { submitTx: async (f: any) => { submits++; landed.add(f.id); if (refuse) throw Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); return f.id; } } } as any, {
-    journal: new MemoryJournalStore(), waitMs: 20, pollMs: 2, onEvent: (e) => flow?.onEvent(e as any),
+    journal: new MemoryJournalStore(), waitMs: 20, pollMs: 2, refusedSettleMs: 5, onEvent: (e) => flow?.onEvent(e as any),
     chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
     sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: state.n + 1n }, unprovenTx: { id: `ab0${landed.size + 1}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any });
   flow = createFlow({ guard, readState: async () => state, sleep: async () => {} });

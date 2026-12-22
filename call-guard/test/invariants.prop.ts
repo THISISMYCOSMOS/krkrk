@@ -535,20 +535,20 @@ if (!modelOnly) {
 // ───────────────────────── C. random scenarios ─────────────────────────
 type Fate = 'land' | 'never' | 'fail' | 'partial' | 'failThenLand'; // failThenLand: FailEntirely, then the same bytes land SucceedEntirely (no replay protection)
 type Cut = { kind: 'crash' | 'fail' | 'lose'; point: string; nth: number } | null;
-const CRASH_POINTS = ['build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
+const CRASH_POINTS = ['hold', 'build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
   'put:submitted:before', 'put:submitted:after', 'observe', 'psget', 'set:before', 'set:after', 'remove:before', 'remove:after', 'create:after'];
 // remove:after: the entry is gone, then remove throws (a failed directory sync); release: the cross-process hold's release
 // throws (I30); get: one journal read throws (I33: the read again under the lock, the read-back after a failed remove, ...).
 // remove:flagged: the entry is gone and remove throws with removed: true (FileJournalStore: unlinked, the folder sync failed).
 // put:submitted:wipe (F2, adversarial E2E 2026-12-21): the journal folder is gone at the 'submitted' write after the
 // hand-over (a tmp reaper, rm -rf): the entry is lost and the write fails with ENOENT.
-const FAIL_POINTS = ['build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop',
+const FAIL_POINTS = ['hold', 'build', 'put:built:before', 'put:submitting:before', 'put:submitted:before', 'observe', 'psget', 'set:before', 'remove:before', 'set:noop',
   'remove:after', 'remove:flagged', 'release', 'get', 'put:submitted:wipe'];
 // a 'fail' cut at one of these makes hook() return true instead of throwing (the caller does the failure itself)
 const RETURN_POINTS = new Set(['set:noop', 'remove:flagged', 'put:submitted:wipe']);
 // I34: at one of these points another process takes the cross-process lock over (this one was frozen past holdStaleMs):
 // from then on this process must write nothing and remove nothing (set:before: inside the write, the documented ms window)
-const LOSE_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'get', 'scopeNow', 'remove:after']; // remove:after: B1, lost right after the slot's earlier entry was settled away
+const LOSE_POINTS = ['hold', 'observe', 'psget', 'set:before', 'set:after', 'get', 'scopeNow', 'remove:after']; // remove:after: B1, lost right after the slot's earlier entry was settled away
 const loseA = fc.record({ kind: fc.constant('lose' as const), point: fc.constantFrom(...LOSE_POINTS), nth: fc.integer({ min: 1, max: 2 }) });
 const cutA: fc.Arbitrary<Cut> = fc.option(fc.oneof(
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('crash' as const), point: fc.constantFrom(...CRASH_POINTS), nth: fc.integer({ min: 1, max: 2 }) }) },
@@ -570,7 +570,7 @@ const swA: fc.Arbitrary<Sw> = fc.option(fc.record({ point: fc.constantFrom(...SW
 const callA = fc.record({
   t: fc.constant('call' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
-  landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
+  landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
   ttlSec: fc.integer({ min: 30, max: 600 }), noTtl: fc.integer({ min: 0, max: 9 }).map((x) => x === 0), multiId: fc.boolean(),
   node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010', 'refused', 'relayRefused', 'disconnected'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
   // refused (F1): the wallet refuses inside submitTx before anything reaches the node (DApp connector APIError 'Rejected');
@@ -639,6 +639,8 @@ const stepA = fc.oneof(
   { weight: 2, arbitrary: fc.record({ t: fc.constant('era' as const), blind: fc.boolean() }) },
 );
 type Step = any;
+/** ACCEPTANCE-RC3 #2: the settling window of a refused call in the scenarios that use it (virtual time). */
+const WINDOW = 30_000;
 const MARGIN = 120_000;
 const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'refused-landed': 'stored', resent: 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
@@ -655,7 +657,7 @@ const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on 
  * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
  * wallet's current account and the guards pass scopeNow (I28).
  */
-async function scenario(_window: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
+async function scenario(window: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, step: 0, // step: the scenario step running (I35/S8: what a lookup showed in it)
@@ -868,25 +870,34 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
       // go (checkAside, takeSlot, recheckAside). Asked in this step: what the indexer answered then (a lagging indexer that
       // hid it is the residual of I35: it lands for the guard after the last look). Not asked: a caught-up indexer shows it.
       if (!tx.carried) for (const x of (await inner.list()).entries) if (x.landed && x.privateStateId === tx.ps && x.scope === tx.scope) bad(`RC3#1 ${tx.tag} went out while a refused call that landed (${x.id}) was not told yet`);
-      if (!W.down) for (const x of (await inner.list()).entries) {
+      // (a carried call, opened 'submitted', is no new send: its bytes went out before, from another device)
+      if (!W.down && !tx.carried) for (const x of (await inner.list()).entries) {
         const xt: any = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
         if (!xt || xt === tx) continue;
         const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
         if (shows) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
+        // ACCEPTANCE-RC3 #2: never within the settling window of the refusal, and so a refused call an indexer that keeps up
+        // shows within it is never followed by a second landing (one it hides is the residual counted below)
+        else if (window && xt.refusedAt !== undefined) {
+          if (W.now - xt.refusedAt < WINDOW) bad(`RC3#2 ${tx.tag} went out ${(W.now - xt.refusedAt) / 1000} s after the wallet refused ${xt.tag} (settling window ${WINDOW / 1000} s)`);
+          const at = xt.arrived ? xt.lands.find((l: any) => l.status === 'SucceedEntirely' && l.at <= xt.ttl)?.at + xt.lagSec * 1000 : NaN;
+          if (at <= xt.refusedAt + WINDOW && xt.network === W.genesis && xt.inst === W.inst && !(xt.askedStep === W.step && !xt.askedShown)) bad(`RC3#2 one action lands twice: ${xt.tag} was visible ${(at - xt.refusedAt) / 1000} s after its refusal, and ${tx.tag} went`);
+          count(Number.isFinite(at) ? `RC3#2 residual: a refused call lands after its window (or hidden by a lagging indexer)` : 'RC3#2 the next call went after the window, the refused one not on chain');
+        }
         else if (xt.askedStep === W.step && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely')) count('I35/S8 residual: a refused call landed, hidden by a lagging indexer at the last look');
         // I35 (S8): a refused call still open beside the slot when these bytes go is durably marked as passed by this call,
         // and this call journals it (both written before the send): either landing is then a person's ('double-landing')
         // (one that can no longer land, settled dropped but whose remove failed, needs no mark: 30000 runs, seed -1141068286)
         const gone = validTtl(x.ttl) && W.now > Date.parse(x.ttl) + MARGIN && !landed(xt);
         if (gone && x.slot !== undefined && x.passedBy !== e?.id) count('I35/S8 a call went out beside a refused call that can no longer land (not marked)');
-        if (x.slot !== undefined && e && !tx.carried && !gone) {
+        if (x.slot !== undefined && e && !gone) {
           if (x.passedBy !== e.id) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag}, which is not marked passed by it (passedBy ${x.passedBy})`);
           if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
           count('I35/S8 a call went out beside a refused call (both marked)');
         }
       }
       if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
-      if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+      if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; (tx as any).refusedAt = W.now; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       tx.arrived = true; tx.entryId = e?.id;
       const at = tx.landSec < 0 ? tx.ttl : W.now + tx.landSec * 1000;
@@ -895,7 +906,7 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
       await hook('submit:after');
       if (tx.node === 'arrivedErr') throw new Error('ECONNRESET after send');
       if (tx.node === 'disconnected') throw Object.assign(new Error('The connection to the wallet was lost'), { type: 'DAppConnectorAPIError', code: 'Disconnected', reason: 'Disconnected' });
-      if (tx.node === 'relayRefused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+      if (tx.node === 'relayRefused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; (tx as any).refusedAt = W.now; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
       if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)'); }
       return tx.ids[0];
     },
@@ -997,7 +1008,10 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
       if (ev.kind === 'warning' && ev.code === 'invariant') bad(`runtime (background, I40) ${ev.detail}`);
     };
     const chain = indexerChain('http://indexer.invalid/api/v4/graphql', 60_000, fakeFetch as any);
-    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow }) };
+    // RC3 #2: virtual time. Every process has its own monotonic origin (as performance.now()), so an entry refused by an
+    // earlier process is judged by the clocks in the entry and on the chain; a pause runs over (a throttled background tab)
+    const origin = pid * 1e13; const clock = { mono: () => W.now - origin, wall: () => W.now, sleep: async (ms: number) => { W.now += Math.max(ms, 1_700); count('RC3#2 held'); await hook('hold'); } };
+    return { run, guard: createGuardCore(providers, { journal: journalOf(run), chain, sdk, liveness, waitMs: 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock }) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); P = proc(); };
@@ -1168,7 +1182,9 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
         count(`callTx:refused call landed, not sent (${st.outcome})`);
         const tx = W.byId.get(st.entry?.txIds?.[0] ?? '');
         if (!st.entry?.refused) bad('I35/S8 RefusedCallLandedError for an entry the wallet did not refuse');
-        if (!tx || !listed(tx, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible')) bad(`I35/S8 RefusedCallLandedError but the chain does not show ${tx?.tag} landed`);
+        // (a marker, already settled: it landed on its own chain, whatever the chain is now or its ids were damaged to)
+        const shows = st.entry?.landed ? !tx || landed(tx) : !!tx && listed(tx, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+        if (!shows) bad(`I35/S8 RefusedCallLandedError but the chain does not show ${tx?.tag} landed`);
       }
     }
     if (r.e instanceof CallNotStoredError) {
@@ -1576,7 +1592,7 @@ async function scenario(_window: boolean, steps: Step[], scoped = false, pinned 
       const id = e.id; const storedHash = stateHash(W.stores.get(e.scope ?? 'A')!.get(e.privateStateId)); // the drainer is shown each entry and its stored state (I32)
       const crossEra = eraOf(e) !== W.era && (e.phase === 'submitting' || e.phase === 'submitted'); // I37: force is its way out
       const way = e.landed ? () => g.acknowledge(e.key, { id }) // ACCEPTANCE-RC3 #1
-        : foreignE(e) ? () => g.discard(e.key, { id })
+        : foreignE(e) ? () => g.discard(e.key, { id }).catch((err) => { if (stuckReason(e) !== null && /only discard\(key, \{ force: true, reason \}\) removes it/.test(err.message)) { count('drain:force (another instance, but the entry has no origin and no ids to tell by)'); return g.discard(e.key, { id, force: true, reason: 'drain' }); } throw err; })
         : stuckReason(e) !== null || crossEra ? () => g.discard(e.key, { id, force: true, reason: 'drain' }).catch((err) => { if (/use resolve/.test(err.message)) return g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); throw err; })
         : () => g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); // the drainer accepts losing a landed candidate (I32 다)
       if (tag) W.human.add(tag);
@@ -1647,7 +1663,7 @@ const UPGRADE_EXAMPLES: [boolean, Step[], boolean, boolean?][] = [
     { ...landedCall, landSec: 0 }, { t: 'call', ps: 'b', delta: 2, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null },
     { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
   // the same, and the legacy entry still pending (not landed yet) when the scoped guard starts
-  [true, [{ ...landedCall, landSec: 30, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { ...landedCall, landSec: 0 },
+  [false, [{ ...landedCall, landSec: 30, cut: { kind: 'crash', point: 'observe', nth: 1 } }, { t: 'upgrade' }, { ...landedCall, landSec: 0 },
     { t: 'advance', sec: 60 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }, { t: 'legacy' }, { ...landedCall, landSec: 0 }], false],
   // upgrade -> account switch -> reconcile: account B's scoped guard sees A's legacy entry as foreign (B's store untouched,
   // A's entry kept); back on A the legacy guard settles it into A's store
@@ -1718,22 +1734,26 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   [false, [{ ...openStep, fate: 'never', era: 'v10' }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }, { t: 'force', ps: 'a', seen: 'fresh' }, { ...openStep, era: 'v9', re: 'same' }], false, false],
   // I14 (found by this model, seed 874114412): on a re-created chain the indexer falls back to block 0 (re-syncing). No
   // block 1 is no proof of another instance: force discard removed an entry of THIS instance that reconcile() could settle
-  [true, [{ t: 'recreate' }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'observe', nth: 1 }, sw: null }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'force', ps: 'a', seen: 'shown' }, { t: 'reconcileA', point: 'observe', nth: 1 }], false, true],
+  [false, [{ t: 'recreate' }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'observe', nth: 1 }, sw: null }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'force', ps: 'a', seen: 'shown' }, { t: 'reconcileA', point: 'observe', nth: 1 }], false, true],
   // I35 residual (S8, found by FC_RUNS=30000 seed -545204372): a refused call relayed and landed, then the indexer
   // restarts 91 s behind. The next call's looks (slot settle, the last one right before its bytes go) are answered from
   // snapshots before that landing, so it goes: both land, and one of them is a conflict for a person (counted, not hidden)
-  [true, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+  [false, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'catchup', behindSec: 91, stepSec: 30 },
     { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] as Step[], false, true],
   // I32/I35 (S8, found by FC_RUNS=30000 seed 1719129635): a refused call relayed and landed is moved aside; the next call
   // lands FailFallible. One reconcile() settles both: the slot's undecidable showed the stored state, then the side entry
   // stored over it (a stale storedHash). Now the earlier result of that private state is settled once more
-  [true, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+  [false, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'b', delta: 1, fate: 'partial', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null },
     { t: 'advance', sec: 100 }, { t: 'reconcile', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: null, sw: null }] as Step[], false, true],
+  // I21 drain (the model's, not the guard's; also on 980147d, seed 1106979758): an entry journaled while the re-synced indexer
+  // gave no block 1 carries no origin; damaged (no ids), then the chain is made again: the guard cannot tell it is another
+  // instance's and asks for force, which is its way out
+  [false, [{ t: 'recreate' }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'set:before', nth: 1 }, sw: null }, { t: 'damage', ps: 'b', how: 'noIds' }, { t: 'recreate' }] as Step[], false, true],
 ];
-await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
+await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
 console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) + ${A9_EXAMPLES.length} rc1 (stale drop, made-up seen, unreadable / EIO entry, switch while proving) + ${B_EXAMPLES.length} B-bundle (callTx settles the slot first, reconcile aborted mid-way, era upgrade with a blind indexer, open()) scenarios first; resolve / discard on what an earlier result showed (I32, drop included); the cross-process lock taken over mid-operation (I34); clean-up failures (I30 I31, removed: true); account switches while proving (I28-1b); restores of the stored state; unreadable and EIO journal entries (I33); B1 callTx / open() settle the slot's earlier entry, reconcile({ signal }) aborted mid-way; B7 open() + the app's own submit; B8 ledger-era upgrades, the indexer blind to the other era (I37)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
@@ -1758,16 +1778,22 @@ const t1 = performance.now();
 // the next call (its remove failed after the save) both went to a person (seed 1370079937); ② a call that went past a
 // truly refused call, saved, remove failed: its "already saved" is a person's, who keeps the stored state (seed 1290668723)
 const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
-  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+  [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'restart' }] as Step[]],
-  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },
+  [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
   // ③ a refused call past its TTL + margin, settled dropped by the next call but its remove failed: the next call goes
   //    beside it unmarked, which is right (it can no longer land; FC_RUNS=30000, seed -1141068286)
-  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null }] }, { t: 'advance', sec: 151 },
+  [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null }] }, { t: 'advance', sec: 151 },
     { t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
+  // ACCEPTANCE-RC3 #2: relayed, "refused", on chain 6 s later and visible 14 s after that (the devnet's numbers); pressed again
+  // at once, after 10 s, after a restart (the process that saw the refusal is gone), and with the indexer down in between
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }] as Step[]],
+  [true, [{ t: 'intent', tries: [{ ...{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, gap: { sec: 10, rec: true } }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }] as Step[]],
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'crash', point: 'hold', nth: 2 }, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }] as Step[]],
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
 ];
-await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
+await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
   { numRuns: runs(1000), seed, examples: S8_INTENT_EXAMPLES });
 console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);

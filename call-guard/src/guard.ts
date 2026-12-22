@@ -326,6 +326,26 @@ export interface Sdk {
   era?: string;
 }
 
+/** @internal The clocks the settling window of a refused call reads (GuardOptions.refusedSettleMs), all in ms. */
+export interface SettleClock { mono(): number; wall(): number; sleep(ms: number): Promise<void> }
+const REAL_CLOCK: SettleClock = { mono: () => performance.now(), wall: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+/**
+ * GuardOptions.refusedSettleMs by default. "Two blocks" (12 s) is not enough on Midnight: the indexer shows only finalized
+ * blocks. Measured on a devnet of node 2.1 + indexer 4.4 (6 s blocks), 25 calls from the hand-over until the
+ * indexer showed them: 13.1 to 19.7 s, median 16.7 (into a block 0.2 to 5.9 s, then 13.0 to 14.2 s to be finalized and
+ * indexed); docs/gate3/ACCEPT-R3A.md. 30 s leaves room for one missed block.
+ */
+const REFUSED_SETTLE_MS = 30_000;
+/**
+ * When this page or process saw a wallet refuse a call (entry id -> monotonic ms). Shared by every guard here, because the
+ * wall clock can jump. Another tab or a restarted page has only the entry's own `refused` time (waitedSince).
+ */
+const REFUSED_AT = new Map<string, number>();
+const noteRefused = (id: string, at: number) => {
+  REFUSED_AT.delete(id); REFUSED_AT.set(id, at);
+  if (REFUSED_AT.size > 256) REFUSED_AT.delete(REFUSED_AT.keys().next().value!); // oldest first: its window is long over
+};
+
 export interface GuardOptions {
   journal: JournalStore;
   /** Indexer GraphQL URL (v4). Chain time and tx results come from it. Required unless chain is given. */
@@ -340,6 +360,19 @@ export interface GuardOptions {
   waitMs?: number;
   /** Timeout of one indexer request. Default 10 s. */
   lookupMs?: number;
+  /**
+   * I35 (ACCEPTANCE-RC3 #2): the settling window of a call the wallet said it refused. Default 30 s; 0 turns it off.
+   * A wallet can say "refused" after it relayed the bytes, and a relayed transaction is not visible at once: it waits in
+   * the node's pool, gets into a block and is finalized before the indexer shows it (devnet, 25 calls: 13 to 20 s).
+   * So the next callTx on that private state is built and proved as always, and right before its bytes go it waits until
+   * this much time has passed SINCE THE REFUSAL, asking the chain every pollMs. The refused one shows up: not sent,
+   * RefusedCallLandedError. It does not: sent. The time spent proving counts, so a real refusal costs at most the rest.
+   * open() waits the same way before it returns. A refused call that lands later still ends as a visible conflict
+   * ('double-landing'), never in silence. On a network that takes longer to show a transaction, raise it.
+   */
+  refusedSettleMs?: number;
+  /** @internal Tests only: the clocks and the pause of that window. */
+  clock?: SettleClock;
   /** A pre-submit entry older than this is treated as abandoned whoever owns it. Default 30 min. */
   maxBuildMs?: number;
   /** Side check: refuse a tx that spends a coin another in-flight tx spends. Default off. Node entry accepts true. */
@@ -434,6 +467,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const waitMs = opts.waitMs ?? 120_000;
   const lookupMs = opts.lookupMs ?? 10_000;
   const pollMs = opts.pollMs ?? 1_000;
+  const refusedSettleMs = opts.refusedSettleMs ?? REFUSED_SETTLE_MS;
+  if (typeof refusedSettleMs !== 'number' || !Number.isFinite(refusedSettleMs) || refusedSettleMs < 0) throw new Error('call-guard: refusedSettleMs must be a number of milliseconds, 0 or more (0: no settling window after a wallet refusal)');
+  const clock = opts.clock ?? REAL_CLOCK;
   // ACCEPTANCE-RC3 #4 (2026-12-22): the option is gone. It removed an entry on the node's 1010 without asking the chain, and
   // 1010 (Custom error: 244) is also the node's answer for a copy of a tx that already landed (devnet 3/3: chain +1, device
   // 0). Refused, not ignored: an app that passes it expects entries to go at once.
@@ -807,7 +843,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I34: the lock was taken over: nothing is written; the new holder settles it as any sent call
     if (!held()) return { unmarked: `${LOST}, so the refusal is not journaled (I34)` };
     let fault: unknown;
-    try { await update(entry, { refused: iso() }); } catch (x) { fault = x; }
+    noteRefused(entry.id, clock.mono());
+    try { await update(entry, { refused: new Date(clock.wall()).toISOString() }); } catch (x) { fault = x; }
     let back: JournalEntry | null | undefined; let readFault: unknown;
     try { back = await journal.get(entry.key); } catch (x) { readFault = x; }
     const there = back !== null && back !== undefined && back.id === entry.id;
@@ -913,27 +950,54 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return keys;
   }
   /**
+   * I35 (ACCEPTANCE-RC3 #2): how long ago, at least, the wallet refused `s`, as of `at` (monotonic) and `wall`. Refused in
+   * this page or process: the monotonic clock says it, no clock jump matters. Refused elsewhere (another tab, before a
+   * reload): what this call spent since it began counts (the refusal is older than that), and more only if the device
+   * clock AND the chain's own time both say so. A device clock that jumped ahead alone does not end the window; one set
+   * back, or ahead of the chain, costs the whole window from this call's start and no more.
+   */
+  function waitedSince(s: JournalEntry, began: number, at: number, wall: number, chainMs: number | undefined): number {
+    const here = REFUSED_AT.get(s.id);
+    if (here !== undefined && here <= at) return at - here;
+    const refused = Date.parse(s.refused ?? '');
+    const both = Number.isFinite(refused) && chainMs !== undefined ? Math.min(wall, chainMs) - refused : 0;
+    return Math.max(at - began, Number.isFinite(both) ? both : 0);
+  }
+  /**
    * I35 (REPORT §1): right before a new call's bytes go, the refused calls moved aside are asked once more. One the chain
    * now shows landed stops the new call (not sent: RefusedCallLandedError, settled first); no chain answer stops it too
-   * (not sent: try again). Under the slot's lock, so no other call moves anything meanwhile.
+   * (not sent: try again). Under the slot's lock, so no other call (or tab) moves or sends anything meanwhile.
+   * ACCEPTANCE-RC3 #2: "not on chain" is no answer while the refused one may still be on its way there, so it is asked
+   * every pollMs until refusedSettleMs has passed since the refusal (waitedSince). The time is read BEFORE the chain is
+   * asked: the look that lets the new call go was made after the window ended. began: when this call started (monotonic).
    */
-  async function recheckAside(keys: readonly string[], held: () => boolean): Promise<string[]> {
-    const open: string[] = [];
-    for (const k of keys) {
-      const s = await journal.get(k);
-      if (!s) continue;
-      open.push(k);
-      const c = await look(s);
-      if (!c.ok) throw new NotSentError(`call-guard: cannot ask the chain about the earlier call on this private state that the wallet refused, right before this call's bytes go (${c.why}); not submitted, try again`);
-      const st = c.answer.found?.status;
-      if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
-      const t = performance.now();
-      const r = await settleOrKeep(s, () => settle(s, held, c, false, true)); // told: it stops this call right below
-      const x = resultOf(s, r, performance.now() - t);
-      emit(settledEvent(x));
-      throw new RefusedCallLandedError(s, x);
+  async function recheckAside(keys: readonly string[], held: () => boolean, call: JournalEntry, began: number): Promise<string[]> {
+    for (;;) {
+      const at = clock.mono(), wall = clock.wall();
+      const open: string[] = [];
+      let left = 0; let noAnswer: string | undefined;
+      for (const k of keys) {
+        const s = await journal.get(k);
+        if (!s) continue;
+        open.push(k);
+        const c = await look(s);
+        left = Math.max(left, refusedSettleMs - waitedSince(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined));
+        if (!c.ok) { noAnswer = c.why; continue; }
+        const st = c.answer.found?.status;
+        if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
+        const t = performance.now();
+        const r = await settleOrKeep(s, () => settle(s, held, c, false, true)); // told: it stops this call right below
+        const x = resultOf(s, r, performance.now() - t);
+        emit(settledEvent(x));
+        throw new RefusedCallLandedError(s, x);
+      }
+      if (left <= 0) {
+        if (noAnswer !== undefined) throw new NotSentError(`call-guard: cannot ask the chain about the earlier call on this private state that the wallet refused, right before this call's bytes go (${noAnswer}); not submitted, try again`);
+        return open;
+      }
+      await clock.sleep(Math.min(pollMs, left));
+      if (!held()) throw new PendingCallError(call, `${LOST} while this call waited to see whether the earlier call the wallet refused gets onto the chain; not submitted (I34)`);
     }
-    return open;
   }
   /**
    * I35 (S8): the call `call` goes (its bytes are handed over next) while the refused calls moved aside under `keys` are
@@ -1092,6 +1156,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
   async function callTxLocked(options: CallOptions, key: string, held: () => boolean, cleanup: string[], sent: { handed: boolean }): Promise<CallResult> {
     const { contractAddress, privateStateId, circuitId } = options;
+    const began = clock.mono();
     const sdk = await sdkNow(); // I46: the loaded SDK reads the era this guard has used since it was created (LEDGER_ERA)
     const here = await identify(true); // before anything is reserved: no indexer (or one without block 1, I14), no call
     const network = here.network;
@@ -1185,7 +1250,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
         // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
         // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
-        const open = await recheckAside(aside, held);
+        // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
+        const open = await recheckAside(aside, held, entry, began);
         // I35 (S8): the refused calls still open are marked as passed by this call before its bytes go, and it journals them
         const past = open.length ? await markPassed(open, entry, held) : [];
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
@@ -1709,6 +1775,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if ('prevPrivateState' in spec) assertJournalable(spec.prevPrivateState, 'open({ prevPrivateState })');
       const key = keyOf(contractAddress, privateStateId, scope);
       const r = await withLock(key, async (held) => {
+        const began = clock.mono();
         const here = await identify(true); // I14: no indexer (or one without block 1 below its head), no entry
         const network = here.network, origin = originField(here).origin;
         const acct = await scopeHere('when open() starts'); // I28
@@ -1753,7 +1820,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // journals them (passedRefused). A write that fails: its own entry goes (nothing was sent), do not submit.
         if (phase === 'submitting' && aside.length) {
           try {
-            const past = await markPassed(aside, entry, held);
+            const past = await markPassed(await recheckAside(aside, held, entry, began), entry, held); // RC3 #2: its settling window first
             if (past.length) await update(entry, { passedRefused: past });
           } catch (err) {
             if (held() && !(err instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {});

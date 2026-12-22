@@ -45,7 +45,7 @@ export interface StartEnvironment {
   sdk?: Sdk;
   /** findDeployedContract (default: @midnightntwrk/midnight-js-contracts). */
   find?: (providers: any, options: any) => Promise<any>;
-  timing?: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number };
+  timing?: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -135,6 +135,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}),
     ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
     ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}),
+    ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
   const ctx = { lang, scope: vault.scope, recover: () => recover() };

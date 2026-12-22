@@ -55,7 +55,7 @@ async function run(e: CallEffect): Promise<void> {
 const copyOf = (x: CallModel) => copyKey(x);
 const settle = async () => { while (pending.length) await pending.shift(); };
 const events: GuardEvent[] = [];
-const g = createCallGuard(providers, { journal: new MemoryJournalStore(), sdk, chain: fakeChain, waitMs: 5, pollMs: 1, onEvent: (e) => { events.push(e); dispatch({ type: 'event', event: e }); } });
+const g = createCallGuard(providers, { journal: new MemoryJournalStore(), sdk, chain: fakeChain, waitMs: 5, pollMs: 1, refusedSettleMs: 5, onEvent: (e) => { events.push(e); dispatch({ type: 'event', event: e }); } });
 
 store.set('ps', { total: 0n });
 // 1. start: nothing open -> idle
