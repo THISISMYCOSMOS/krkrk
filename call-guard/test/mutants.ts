@@ -6,6 +6,7 @@
 //   node test/mutants.ts --ref HEAD      # copy src/ + test/ (+ portable/) as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
+//   node test/mutants.ts --jobs 1 --all  # one copy at a time; run every test even after one failed (names every catcher)
 //   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
 //
 // Rules:
@@ -16,7 +17,9 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X110 are extra probes (reported apart).
+//  - The tests run in the order of TESTS and, unless --all, stop at the first failure: that test is the catcher. --jobs copies
+//    run side by side (default 3). A probe of start/ names its own tests (Mutation.tests).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. the X ones are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -31,15 +34,21 @@ const LOG = opt('--log');
 const SITES_ONLY = args.includes('--check-sites'); // only check that every patch site is found (no test runs)
 const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
+const JOBS = Math.max(1, Number(opt('--jobs') ?? 3));
+const ALL = args.includes('--all');
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
 const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
-interface Mutation { id: string; name: string; inv: string; patches: Patch[]; alt?: Patch[][]; note?: string }
+// tests: other tests than TESTS (a probe outside src/, e.g. of start/).
+interface Mutation { id: string; name: string; inv: string; patches: Patch[]; alt?: Patch[][]; note?: string; tests?: string[] }
 
-const G = 'src/guard.ts', D = 'src/core/decide.ts';
+const G = 'src/guard.ts', D = 'src/core/decide.ts', SI = 'start/index.ts', SA = 'start/advice.ts';
+const START_TESTS = ['test/start.unit.ts'];
+/** What start/ needs beside src/ and test/ (its docs are type-checked by its test). */
+const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md'];
 const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
 const MUTATIONS: Mutation[] = [
@@ -531,6 +540,17 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'if (ago >= 0 && ago < RESEND_GAP_MS) return', to: 'if (false as boolean) return' }] },
   { id: 'X130', name: 'ACCEPTANCE-RC3 주의 2: 이 guard 자신의 정리를 기다리는 데 한도가 없음 (답 없는 인덱서면 누름이 끝나지 않음)', inv: 'I18', patches: [
     { file: G, from: 'own && clock.mono() < end; own', to: 'own; own' }] },
+  // ACCEPTANCE-RC3: the advice that was missing, and #9 (the start side)
+  { id: 'X131', name: 'ACCEPTANCE-RC3: 지갑이 잠겨도 권고 없이 그대로 던짐 (계정 이름 "undefined"로도 시작)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SI, from: "  const accountId = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const accountId = String(await wallet.getCoinPublicKey());' }] },
+  { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SA, from: 'if (typeof x.name === \'string\' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];', to: '' }] },
+  { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SA, from: "  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };\n", to: '' }] },
+  { id: 'X134', name: 'ACCEPTANCE-RC3 #9: 정리가 던진 오류의 이름을 결과에 안 실음 (앱이 까닭을 모름)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: G, from: "journal: 'kept', ...faultOf(err) };", to: "journal: 'kept' };" }] },
+  { id: 'X135', name: 'ACCEPTANCE-RC3: 없는 계약 주소를 먼저 묻지 않음 (join()이 끝없이 기다리거나 백업을 찾으라 함)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SI, from: "    if (typeof pdp?.queryContractState !== 'function') return;", to: '    if (true as boolean) return;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -546,11 +566,13 @@ function makeCopy(): string {
     // git archive of src/ and test/ at REF (paths relative to the package dir); portable/ too where REF has it
     // (calltx.unit.ts 30 (d) runs the real portable importBackup; portable/ imports only ../src/)
     const hasPortable = execFileSync('git', ['ls-tree', '--name-only', REF, '--', 'portable'], { cwd: PKG, encoding: 'utf8' }).trim() === 'portable';
-    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : [])], { cwd: PKG, maxBuffer: 1 << 30 });
+    const hasStart = execFileSync('git', ['ls-tree', '--name-only', REF, '--', ...START_DIRS], { cwd: PKG, encoding: 'utf8' }).trim().split('\n').length === START_DIRS.length;
+    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : []), ...(hasStart ? START_DIRS : [])], { cwd: PKG, maxBuffer: 1 << 30 });
     execFileSync('tar', ['-x', '--exclude=test/devnet', '--exclude=test/voting', '--exclude=test/logs', '-C', dir], { input: tar });
   } else {
     cpSync(join(PKG, 'src'), join(dir, 'src'), { recursive: true });
     if (existsSync(join(PKG, 'portable'))) cpSync(join(PKG, 'portable'), join(dir, 'portable'), { recursive: true });
+    for (const d of START_DIRS) if (existsSync(join(PKG, d))) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     cpSync(join(PKG, 'test'), join(dir, 'test'), { recursive: true, filter: (p) => !/\/test\/(devnet|voting|logs)(\/|$)|node_modules/.test(p) });
   }
   for (const f of ['package.json', 'tsconfig.core.json']) if (existsSync(join(PKG, f))) cpSync(join(PKG, f), join(dir, f));
@@ -583,7 +605,13 @@ function runOne(dir: string, file: string): Promise<Run> {
   });
 }
 
-async function runSuite(dir: string) { const r: Run[] = []; for (const f of TESTS) r.push(await runOne(dir, f)); return r; }
+async function runSuite(dir: string, tests: readonly string[], all = true) { const r: Run[] = []; for (const f of tests) { r.push(await runOne(dir, f)); if (!all && !r.at(-1)!.ok) break; } return r; }
+/** `jobs` workers over `items`, results in order; w: which worker (its own copy). */
+async function pool<T, R>(items: readonly T[], jobs: number, f: (x: T, w: number) => Promise<R>): Promise<R[]> {
+  const res: R[] = new Array(items.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async (_, w) => { while (next < items.length) { const i = next++; res[i] = await f(items[i], w); } }));
+  return res;
+}
 
 function apply(dir: string, m: Mutation): { restore: () => void; error?: string; variant?: number } {
   const sets = [m.patches, ...(m.alt ?? [])];
@@ -616,17 +644,19 @@ async function main() {
   say(`call-guard mutation check (C-A3), ${new Date().toISOString()}`);
   say(`source: ${src}; node ${process.version}; tests: ${TESTS.map((t) => t.replace('test/', '')).join(', ')}`);
   say(`every mutation also removes the checkDecision(...) call in src/guard.ts (runtime check off, as in INVARIANTS.md)`);
-  const dir = makeCopy();
-  say(`copy: ${dir} (real src/ untouched)`);
+  const chosen = MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id));
+  const dirs = Array.from({ length: SITES_ONLY ? 1 : Math.min(JOBS, Math.max(1, chosen.length)) }, makeCopy); const dir = dirs[0];
+  const every = [...new Set([...TESTS, ...chosen.flatMap((m) => m.tests ?? [])])];
+  say(`copies: ${dirs.join(', ')} (real src/ untouched)`);
   say();
   let exitCode = 0;
   try {
     if (SITES_ONLY) {
       let bad = 0;
-      for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
+      for (const m of chosen) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
       say(`patch sites: ${bad ? `${bad} not found` : 'all found'}`); exitCode = bad ? 1 : 0; return;
     }
-    const base = await runSuite(dir);
+    const base = await runSuite(dir, every);
     say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(1)}s`).join(', ')}`);
     if (base.some((r) => !r.ok)) {
       for (const r of base.filter((r) => !r.ok)) say(`  baseline failure ${r.file}: ${r.first}`);
@@ -634,29 +664,28 @@ async function main() {
       exitCode = 2; return;
     }
     say();
-    const res: { m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string }[] = [];
-    for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) {
-      const a = apply(dir, m);
-      if (a.error) { res.push({ m, status: 'ERROR', error: a.error }); say(`${m.id} [${m.inv}] ${m.name}: ERROR ${a.error}`); continue; }
+    const res = await pool(chosen, dirs.length, async (m, w): Promise<{ m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string }> => {
+      const a = apply(dirs[w], m);
+      if (a.error) { say(`${m.id} [${m.inv}] ${m.name}: ERROR ${a.error}`); return { m, status: 'ERROR', error: a.error }; }
       let runs: Run[];
-      try { runs = await runSuite(dir); } finally { a.restore(); }
+      try { runs = await runSuite(dirs[w], m.tests ?? TESTS, ALL); } finally { a.restore(); }
       const failed = runs.filter((r) => !r.ok);
       const status = failed.length ? 'caught' : 'SURVIVED';
-      res.push({ m, status, runs });
       say(`${m.id} [${m.inv}] ${m.name}${a.variant ? ` (patch site: alt ${a.variant})` : ''}: ${status}${failed.length ? ` by ${failed.map((r) => r.file.replace('test/', '') + (r.timeout ? '(timeout)' : '')).join(', ')}` : ''}${m.note ? `  (${m.note})` : ''}`);
       for (const r of failed) say(`    ${r.file.replace('test/', '')}: ${r.first}`);
-    }
-    // the copy must be back to the baseline after all patches were undone
-    const after = await runSuite(dir);
+      return { m, status, runs };
+    });
+    // the copies must be back to the baseline after all patches were undone
+    const after = (await Promise.all(dirs.map((d) => runSuite(d, every)))).flat();
     say();
-    say(`after restoring the copy: ${after.every((r) => r.ok) ? 'all pass' : 'FAIL ' + after.filter((r) => !r.ok).map((r) => r.file).join(', ')}`);
+    say(`after restoring the copies: ${after.every((r) => r.ok) ? 'all pass' : 'FAIL ' + after.filter((r) => !r.ok).map((r) => r.file).join(', ')}`);
     const named = res.filter((r) => r.m.id.startsWith('M')), extra = res.filter((r) => r.m.id.startsWith('X'));
     const count = (l: typeof res) => `${l.filter((r) => r.status === 'caught').length}/${l.length} caught` + (l.some((r) => r.status !== 'caught') ? ` (not caught: ${l.filter((r) => r.status !== 'caught').map((r) => `${r.m.id} ${r.status}`).join(', ')})` : '');
     say(`RESULT named (INVARIANTS.md, 12): ${count(named)}`);
     if (extra.length) say(`RESULT extra probes: ${count(extra)}`);
     if (res.some((r) => r.status !== 'caught') || !after.every((r) => r.ok)) exitCode = 1;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
     if (LOG) { mkdirSync(dirname(resolve(PKG, LOG)), { recursive: true }); writeFileSync(resolve(PKG, LOG), out.join('\n') + '\n'); }
     process.exitCode = exitCode;
   }

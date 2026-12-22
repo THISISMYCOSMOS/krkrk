@@ -9,10 +9,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
-import { startCallGuard, type StartEnvironment, type CallOutcome } from '../start/index.ts';
-import { adviceForOutcome, adviceForError, textOf, ADVICE_CODES, type Advice } from '../start/advice.ts';
+import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
+import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
+import * as V from '../vault/index.ts';
 import { memoryLocks } from '../vault/index.ts';
 import { ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
 
@@ -313,6 +314,83 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('watch: onChange called (first pass, [] on an empty device); stop() ends it');
 }
 
+// ---- 5b. ACCEPTANCE-RC3: startCallGuard() that cannot start says one thing to do (was: a bare throw)
+{
+  const cannot = async (what: string, run: () => Promise<unknown>, code: AdviceCode) => {
+    const e: any = await run().then((s: any) => { s?.stop?.(); return null; }, (x) => x);
+    assert.ok(e instanceof StartError, `${what}: ${e}`); assert.equal(e.advice.code, code, `${what}: ${e.message}`); assert.equal(e.advice.kind, 'show'); oneSentence(e.advice);
+    assert.ok(e.cause !== undefined && e.name === 'StartError', what); return e as StartError;
+  };
+  const io = memoryWorld(); const d = device(io);
+  const s = await d.start(); assert.ok((await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' })).ok); s.stop();
+  const withKey = (getCoinPublicKey: () => unknown) => startCallGuard({ providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
+    { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind() });
+  await cannot('locked wallet', () => withKey(() => { throw new Error('wallet locked'); }), 'wallet-locked');
+  for (const none of [undefined, null, '', ' ']) await cannot(`no account: ${none}`, () => withKey(() => none), 'wallet-locked');
+  await cannot('disconnected wallet', () => withKey(async () => { throw Object.assign(new Error('x'), { type: 'DAppConnectorAPIError', code: 'Disconnected' }); }), 'wallet-locked');
+  const other = await cannot('device secret changed', () => d.start({}, undefined, { password: () => 'Another-Device-Secret!7Kp' }), 'device-secret-changed');
+  assert.equal((other.cause as Error).name, 'PrivateStateDecryptionError'); assert.match(other.advice.text, /do not clear/);
+  await cannot('no IndexedDB (this is Node, no replacements given)', () => startCallGuard({ providers: fakeProviders(io), name: 'x', indexerUri: 'http://x', lang: 'en' }), 'storage-unavailable');
+  await cannot('the device secret cannot be stored', () => d.start({}, undefined, { password: async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } }), 'storage-unavailable');
+  await cannot('the journal does not open', () => d.start({}, undefined, { journal: Object.assign(new MemoryJournalStore(), { list: async () => { throw new Error('closed'); } }) }), 'start-failed');
+  const ko = await cannot('in Korean', () => startCallGuard({ providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey: () => undefined } }, name: 'x', indexerUri: 'http://x', lang: 'ko' }), 'wallet-locked'); assert.match(ko.advice.text, /지갑을 열고/);
+  const again = await d.start(); const j = await again.join(SPEC); assert.ok(j.ok, 'with the wallet and the secret back, the stored state opens: nothing was removed'); again.stop();
+  // I23: one entry that breaks an invariant does not keep the app from starting; its own row says so
+  const r = await (async () => { const x = await d.start({ afterSubmit: () => { edit(io, (w) => { w.offline = true; }); } }); const c = await x.join(SPEC); assert.ok(c.ok); if (c.ok) notOk(await c.contract.callTx.vote(1)); x.stop(); edit(io, (w) => { w.offline = false; });
+    const e = (await d.journal.list()).entries[0]; await d.journal.put({ ...e, nextHash: 'f'.repeat(64) }); const y = await d.start(); y.stop(); return y.recovered; })();
+  assert.deepEqual(r.map((x) => [x.outcome, x.reason, x.advice.code, x.sendAgain]), [['offline', 'invariant', 'stopped', false]], JSON.stringify(r)); assert.equal((await d.journal.list()).entries.length, 1, 'kept');
+  ok('ACCEPTANCE-RC3: cannot start -> StartError with one advice: locked / disconnected wallet or no account -> wallet-locked, changed device secret -> device-secret-changed, no storage -> storage-unavailable, else start-failed; nothing removed; an entry that breaks an invariant -> its row says stopped, the app starts');
+}
+
+// ---- 5c. ACCEPTANCE-RC3: join() that fails says what to do about that failure (was: join-failed, "try again in a moment", for all)
+{
+  const io = memoryWorld(); const d = device(io); const s = await d.start(); assert.ok((await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' })).ok);
+  const codeOf = (j: JoinResult) => { assert.equal(j.ok, false); const a = (j as Extract<JoinResult, { ok: false }>).advice; oneSentence(a); assert.equal(a.kind, 'show'); return a.code; };
+  const named = (name: string, more: object = {}) => Object.assign(new Error(`${name} (test)`), { name }, more);
+  const vault = s.vault as any; const open = vault.open;
+  const rows: [unknown, AdviceCode][] = [
+    [new V.VaultStateMismatchError('k', 1), 'state-mismatch'], [new V.VaultRaceError('k', null, null), 'changed-elsewhere'], [new V.VaultOfflineError('open()'), 'network-down'],
+    [new V.VaultConfigError('scope differs'), 'app-config'], [new V.VaultSigningKeysOffError('setSigningKey'), 'signing-keys-off'], [new V.VaultStateMissingError('k', false, null), 'state-missing'],
+    [named('VaultNetworkError', { storedNetwork: { networkId: 'a' }, currentNetwork: { networkId: 'b' } }), 'store-other-network'], [named('VaultForeignNetworkError'), 'store-other-network'],
+    [named('PrivateStateDecryptionError'), 'device-secret-changed'], [new Error('wrapped', { cause: named('VaultNetworkError') }), 'store-other-network'], [new TypeError('Failed to fetch'), 'network-down'], [new Error('anything else'), 'join-failed'],
+  ];
+  for (const [error, code] of rows) { vault.open = async () => { throw error; }; const j = await s.join(SPEC); assert.equal(codeOf(j), code, String(error)); assert.equal((j as any).error, error); }
+  vault.open = open; assert.equal(new Set(rows.map((r) => r[1])).size, 9);
+  for (const c of new Set(rows.map((r) => r[1]))) if (c !== 'join-failed') for (const lang of ['ko', 'en'] as const) assert.ok(!/try again in a moment|잠시 뒤 다시/.test(textOf(c, lang)), c);
+  s.stop();
+  // what midnight-js says about the contract
+  for (const [name, code] of [['ContractNotFoundError', 'wrong-contract'], ['ContractTypeError', 'wrong-contract'], ['VerifierKeyMismatchError', 'wrong-contract'], ['BlankVerifierKeySlotError', 'wrong-contract'], ['InvalidArgumentError', 'app-config'], ['PrivateStateNotFoundError', 'state-missing']] as const) {
+    const x = await d.start({}, undefined, { find: async () => { throw named(name); } }); assert.equal(codeOf(await x.join(SPEC)), code, name); x.stop();
+  }
+  // an address nobody deployed at: findDeployedContract would wait for ever, so it is asked first
+  const asked: string[] = []; let state: (n: number) => unknown = () => null; const finds = { n: 0 };
+  const at = async (dev = d) => startCallGuard({ providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async (a: string) => { asked.push(a); return state(asked.length); } } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
+    { journal: dev.journal, liveness: nodeLiveness(), locks: dev.locks, levelFactory: () => dev.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind(finds), timing: { watchMinMs: 60_000, contractWaitMs: 5 } });
+  let x = await at(); assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract'); assert.deepEqual([asked[0], finds.n], [ADDR, 0]); assert.ok(asked.length >= 2, 'asked again before saying so (a contract deployed moments ago)');
+  asked.length = 0; state = (n) => (n < 2 ? null : { data: 1 }); assert.ok((await x.join(SPEC)).ok, 'there after all'); assert.equal(finds.n, 1);
+  state = () => { throw named('InvalidArgumentError'); }; assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract');
+  state = () => { throw new TypeError('Failed to fetch'); }; assert.equal(codeOf(await x.join(SPEC)), 'network-down'); x.stop();
+  const fresh = device(io); x = await at(fresh); state = () => null; assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract', 'nothing stored and nothing deployed there: the address, not a lost backup');
+  assert.equal(codeOf(await x.joinAsNew(SPEC, { votes: 0, secret: 'new' })), 'wrong-contract'); assert.equal(await x.vault.forContract(ADDR).get(PSID), null, 'no first state is stored for it');
+  state = () => { throw new TypeError('Failed to fetch'); }; assert.equal(codeOf(await x.join(SPEC)), 'state-missing', 'no connection: what this device knows'); state = () => ({}); assert.equal(codeOf(await x.join(SPEC)), 'state-missing'); x.stop();
+  ok(`ACCEPTANCE-RC3: join() failures: ${rows.length} kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing`);
+}
+
+// ---- 5d. ACCEPTANCE-RC3 #9: a call that landed while the store refuses to save it: not "offline, goes on by itself"
+{
+  const io = memoryWorld(); const d = device(io); const s = await d.start(); const c = await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); assert.ok(c.ok);
+  const vault = s.vault as any; const fc = vault.forContract; const named = Object.assign(new Error('this store belongs to another network'), { name: 'VaultNetworkError', storedNetwork: { networkId: 'x' }, currentNetwork: { networkId: 'y' } });
+  s.providers.privateStateProvider = new Proxy(vault, { get: (t, k) => (k === 'forContract' ? (a: string) => ({ ...fc.call(t, a), get: (i: string) => fc.call(t, a).get(i), set: async () => { throw named; } }) : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+  if (c.ok) {
+    const r = notOk(await c.contract.callTx.vote(1)); assert.deepEqual([r.status, r.advice.code, r.advice.kind, r.sendAgain], ['needs-person', 'store-other-network', 'show', false], String((r.error as Error).message));
+    assert.equal((r.error as CallNotStoredError).fault, 'VaultNetworkError'); assert.equal((r.error as CallNotStoredError).journal, 'kept');
+    const [row] = await s.recover(); assert.deepEqual([row.outcome, row.advice.code, row.sendAgain], ['offline', 'store-other-network', false]);
+    const next = notOk(await c.contract.callTx.vote(1)); assert.deepEqual([next.advice.code, next.sendAgain], ['store-other-network', false], 'the next press too');
+  }
+  s.stop(); const back = await d.start(); assert.deepEqual(back.recovered.map((x) => x.advice.code), ['saved'], 'on its own network again: saved'); assert.equal((await back.vault.forContract(ADDR).get(PSID) as any).votes, 1); back.stop();
+  ok("ACCEPTANCE-RC3 #9: the store refuses to save a landed call (VaultNetworkError) -> needs-person / store-other-network (was: waiting / offline), entry kept, the same for recover() and the next press; saved once the store's own network is back");
+}
+
 // ---- 6. the table: one advice per outcome and per error class, in both languages
 {
   const ctx = (lang: 'ko' | 'en') => ({ lang, scope: COIN, recover: async () => [] });
@@ -357,6 +435,13 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   assert.deepEqual([e(rlc).status, e(rlc).advice.code, e(rlc).sendAgain], ['needs-person', 'double-landing', false]);
   const pdl = new PendingCallError({ id: 'p1', circuitId: 'vote', scope: COIN }, 'x', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: 'both', ms: 1, journal: 'kept' } as any);
   assert.deepEqual([e(pdl).advice.code, e(pdl).sendAgain], ['double-landing', false]);
+  // ACCEPTANCE-RC3: a settle that threw (fault), and why nothing was sent
+  assert.deepEqual(['VaultNetworkError', 'VaultConfigError', 'PrivateStateDecryptionError', 'VaultOfflineError', 'TypeError'].map((fault) => o('offline', { fault })[0]), ['store-other-network', 'app-config', 'device-secret-changed', 'offline', 'offline']);
+  assert.deepEqual(o('pending', { fault: 'VaultNetworkError' }), ['checking', false], 'only for a settle that did not run to its end'); assert.deepEqual(o('offline', { reason: 'invariant' }), ['stopped', false]);
+  const nse = (cause: unknown) => { const r = e(new NotSentError('x', { cause })); return [r.status, r.advice.code, r.sendAgain]; };
+  assert.deepEqual(nse(new V.VaultOfflineError('get')), ['not-sent', 'network-down', true]); assert.deepEqual(nse(new V.VaultConfigError('x')), ['not-sent', 'app-config', false]); assert.deepEqual(nse(new V.VaultStateMissingError('k', false, null)), ['not-sent', 'state-missing', false]);
+  assert.deepEqual(nse(new V.VaultRaceError('k', null, null)), ['not-sent', 'changed-elsewhere', true]); assert.deepEqual(nse(new Error('proof server said no')), ['not-sent', 'not-sent', true]);
+  { const loop: any = new Error('a'); loop.cause = loop; assert.equal(codeOfCause(loop), undefined); for (const x of [null, undefined, 'fetch failed', 7]) assert.equal(codeOfCause(x), undefined); assert.equal(codeOfCause({ name: 'constructor' }), undefined); }
   ok(`table: ${OUT.length} outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; ${ADVICE_CODES.length} codes have text`);
 }
 

@@ -44,7 +44,7 @@ export type GuardEvent =
    */
   | { kind: 'beforeSubmit'; entry: EntryInfo }
   | { kind: 'submitted'; entry: EntryInfo }
-  | { kind: 'settled'; entry: EntryInfo | { key: string }; outcome: Outcome; detail: string; ms: number; windowMs?: number; journal: JournalState; storedHash?: string; reason?: SettleReason }
+  | { kind: 'settled'; entry: EntryInfo | { key: string }; outcome: Outcome; detail: string; ms: number; windowMs?: number; journal: JournalState; storedHash?: string; reason?: SettleReason; fault?: string }
   | { kind: 'resolved'; key: string; action: string; entry?: EntryInfo; detail?: string; journal?: JournalState; droppedLanded?: true }
   | { kind: 'warning'; key: string; code: WarningCode; detail: string };
 
@@ -152,6 +152,8 @@ export class CallNotStoredError extends Error {
   entry!: EntryInfo; outcome!: Outcome; detail!: string; retryAfterMs?: number; journal!: JournalState; cleanup!: string[];
   /** Why, machine-readable (SettleReason, core/types.ts): e.g. 'fail-entirely-until-ttl' for a pending FailEntirely. */
   reason?: SettleReason;
+  /** 'offline' because something threw (often the private-state store), not because the chain did not answer: as SettleResult.fault. */
+  fault?: string;
   /** I32: for conflict / undecidable, the hash of the stored private state it was decided against (pass it to resolve()). */
   storedHash?: string;
   /** B3: the chain time (ISO) of the chain answer the decision was made on; absent when the chain gave none. */
@@ -168,10 +170,11 @@ export class CallNotStoredError extends Error {
    * Absent when the submit itself did not fail.
    */
   declare cause?: unknown;
-  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string; reason?: SettleReason; cause?: { err: unknown } } = {}) {
+  constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string; reason?: SettleReason; fault?: string; cause?: { err: unknown } } = {}) {
     super(`call-guard: ${outcome}: ${detail}`);
     Object.assign(this, { entry: entryInfo(entry as Partial<JournalEntry>), outcome, detail, retryAfterMs, journal: extra.journal ?? 'kept', cleanup: extra.cleanup ?? [] });
     if (extra.reason !== undefined) this.reason = extra.reason;
+    if (extra.fault !== undefined) this.fault = extra.fault;
     if (extra.storedHash !== undefined) this.storedHash = extra.storedHash;
     if (extra.chainTime !== undefined) this.chainTime = extra.chainTime;
     if (extra.settlesAfter !== undefined) this.settlesAfter = extra.settlesAfter;
@@ -213,6 +216,12 @@ export interface SettleResult {
   key: string; entry?: EntryInfo; outcome: Outcome; detail: string; ms: number; retryAfterMs?: number; journal: JournalState; storedHash?: string; chainTime?: string; settlesAfter?: string;
   /** Why, machine-readable (SettleReason, core/types.ts): e.g. 'fail-entirely-until-ttl' (pending FailEntirely), 'not-looked-at'. */
   reason?: SettleReason;
+  /**
+   * ACCEPTANCE-RC3 #9: 'offline' because something threw while this entry was settled (often the private-state store: another
+   * network's store, a changed password), not because the chain did not answer: that error's class name (its cause's when
+   * it is a plain Error), e.g. 'VaultNetworkError'. A name only, never a message. Waiting does not help with most of them.
+   */
+  fault?: string;
 }
 /**
  * B1: reconcile({ deadlineMs, signal }) does not hold app start-up: once deadlineMs passed or signal aborted, the
@@ -658,7 +667,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return gone === null ? r : { ...r, journal: 'unknown', detail: `${r.detail}; ${gone}, so whether reconcile() can settle the call then is unknown (I31)` };
   }
 
-  type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string; chainTime?: string; reason?: SettleReason;
+  type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string; chainTime?: string; reason?: SettleReason; fault?: string;
     /** I47: its bytes were just sent again: the caller waits (ms) with the lock released, then settles once more (afterResend with the note). */
     wait?: { ms: number; note: string } };
   /** B3: chain time of an answer as ISO (a custom reader may give anything: only a valid Date counts). */
@@ -1374,12 +1383,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * path removing was not attempted and the entry is still there (I31 'kept').
    */
   const shownHash = (r: Settled) => (r.storedHash !== undefined ? { storedHash: r.storedHash } : {});
-  const reasonOf = (r: { reason?: SettleReason }) => (r.reason !== undefined ? { reason: r.reason } : {});
+  const reasonOf = (r: { reason?: SettleReason; fault?: string }) => ({ ...(r.reason !== undefined ? { reason: r.reason } : {}), ...(r.fault !== undefined ? { fault: r.fault } : {}) });
+  /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). */
+  const faultOf = (err: unknown): { fault?: string } => {
+    for (let x = err as { name?: unknown; cause?: unknown } | null | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
+      if (typeof x.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: x.name };
+    }
+    return {};
+  };
   async function settleOrKeep(e: JournalEntry, run: () => Promise<Settled>): Promise<Settled> {
     try { return await run(); }
     catch (err) {
       if (err instanceof InvariantError) throw err;
-      return { outcome: 'offline', detail: `not settled: ${why(err)} (nothing was removed from the journal; reconcile() settles it)`, journal: 'kept' };
+      return { outcome: 'offline', detail: `not settled: ${why(err)} (nothing was removed from the journal; reconcile() settles it)`, journal: 'kept', ...faultOf(err) };
     }
   }
 
@@ -1431,7 +1447,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // read: this pass read the entry before it failed (the private-state store, the chain...), so it is still there
       const failed = (err: unknown, read: boolean): Settled => err instanceof JournalUnreadableError
         ? { outcome: 'unreadable', detail: why(err), journal: 'unknown' }
-        : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: read ? 'kept' : 'unknown', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : {}) };
+        : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: read ? 'kept' : 'unknown', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : faultOf(err)) };
       // I35 (S8): a slot's own entry is settled before the refused calls moved aside out of it, so a side entry's conflict
       // shows the stored state after its slot's call was stored (its storedHash is current when reconcile() returns)
       for (const e of [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))]) {

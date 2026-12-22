@@ -6,12 +6,13 @@ Midnight 브라우저 DApp을 처음 만드는 사람을 위한 길이에요. �
 
 **이 길이 노리는 것:** 직접 짜지 않고도, 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘 지킨다"는 말이 아니에요. 그리고 "같은 만큼"도 **아직 재지 않았어요**(측정 예정). 지금 있는 근거는 아래 "시험"에 적은 가짜 체인 시험뿐이에요.
 
-## 코드 (19줄)
+## 코드 (20줄)
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL });
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL })
+  .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함: 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text);          // 지난번에 끊긴 요청이 있었으면 문장 하나씩
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec);                           // 이 기기에 저장된 비공개 상태로 붙음
@@ -38,7 +39,8 @@ async function vote(choice: number) {
   - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
   - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 그리고 지갑이 거절했을 때(`wallet-refused`)만 참이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`).
   - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(거절됐다던 앞 요청이 들어가 있었음, 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
-- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`, 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫). `Recovery`에는 guard의 이유(`reason`)도 실려요. `refused-landed`인 `Recovery`에는 `acknowledge()`가 있어요: 그 문장을 사람에게 보였으면 불러도 돼요(안 불러도 안전해요. 다음 누름이 `already-done`으로 한 번 멈출 뿐이에요). 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
+- **시작을 못 하면** `startCallGuard`가 `StartError`를 던져요. 이때도 `advice`가 하나 있어요: `wallet-locked`(지갑이 잠겼거나 연결 안 됨), `device-secret-changed`(기기 비밀이 바뀌어 저장된 것을 못 엶), `storage-unavailable`(이 창에 저장할 수 없음), `store-other-network`, `network-down`, `app-config`, 그 밖은 `start-failed`. 아무것도 보내거나 지우지 않았고, 원래 오류는 `cause`에 있어요. 옵션을 잘못 준 것(`name`·`indexerUri`가 없음 등)은 개발자 몫이라 보통 `Error`예요.
+- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫). `Recovery`에는 guard의 이유(`reason`)도 실려요. `refused-landed`인 `Recovery`에는 `acknowledge()`가 있어요: 그 문장을 사람에게 보였으면 불러도 돼요(안 불러도 안전해요. 다음 누름이 `already-done`으로 한 번 멈출 뿐이에요). 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
 
 ## 시작 길이 대신 정한 것
 
@@ -51,6 +53,7 @@ async function vote(choice: number) {
 | 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`, **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
 | TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요 |
 | 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
+| 계약 주소 | `join()`·`joinAsNew()`는 그 주소에 계약이 있는지 먼저 물어요(`publicDataProvider.queryContractState`). 없으면 30초까지 다시 묻고(방금 배포한 계약) `wrong-contract`. midnight-js는 없는 주소를 끝없이 기다려요 |
 | 사람이 정할 결과 | `conflict`·`undecidable`·`foreign`·`unreadable`에는 고를 것을 주지 않고 문장 하나만 줘요. 아무것도 덮어쓰거나 지우지 않아요 |
 
 ## 지키는 것
@@ -61,14 +64,14 @@ async function vote(choice: number) {
 4. **비공개 데이터가 없는 기기에서 조용히 새 비밀로 시작하지 않아요**(N1). 공식 예제의 `existing ?? fresh`가 하는 일을 막아요.
 5. 같은 비공개 상태에 두 탭이 동시에 보내면 하나만 가요. 저장소 쓰기도 탭 사이에 잠가요.
 6. 다른 계정·다른 네트워크에서 하던 요청을 이 계정에 저장하거나 지우지 않아요.
-7. **지갑이 거절했다고 답해도 그 요청을 잊지 않아요**(I35 S8). 일지에 남겨 TTL+여유까지 체인에서 정하고, 사람이 다시 누르면 앞 요청이 들어갔는지 먼저 물어요. 들어갔으면 보내지 않고 `refused-landed`(한 번만 셈), 내장 살피기나 다음 시작이 먼저 알아챘어도 그 사실을 일지에 남겨 두었다가 **다음 누름을 한 번 멈추고** 알려요(위 19줄 그대로, `onChange` 없이도; ACCEPTANCE-RC3 #1). 거절 뒤 **바로** 다시 누르면 앞 거래가 아직 블록으로 가는 중일 수 있어서, 새 요청의 증명은 그대로 하되 보내기 직전에 거절부터 30초가 찰 때까지 앞 요청을 계속 물어요(ACCEPTANCE-RC3 #2; devnet에서 보이기까지 13–20초). 진짜 거절이면 그 나머지 시간만 더 걸려요. 그보다 늦게 들어가 둘 다 들어갔을 수 있으면 `double-landing`으로 사람에게 넘겨요.
+7. **지갑이 거절했다고 답해도 그 요청을 잊지 않아요**(I35 S8). 일지에 남겨 TTL+여유까지 체인에서 정하고, 사람이 다시 누르면 앞 요청이 들어갔는지 먼저 물어요. 들어갔으면 보내지 않고 `refused-landed`(한 번만 셈), 내장 살피기나 다음 시작이 먼저 알아챘어도 그 사실을 일지에 남겨 두었다가 **다음 누름을 한 번 멈추고** 알려요(위 20줄 그대로, `onChange` 없이도; ACCEPTANCE-RC3 #1). 거절 뒤 **바로** 다시 누르면 앞 거래가 아직 블록으로 가는 중일 수 있어서, 새 요청의 증명은 그대로 하되 보내기 직전에 거절부터 30초가 찰 때까지 앞 요청을 계속 물어요(ACCEPTANCE-RC3 #2; devnet에서 보이기까지 13–20초). 진짜 거절이면 그 나머지 시간만 더 걸려요. 그보다 늦게 들어가 둘 다 들어갔을 수 있으면 `double-landing`으로 사람에게 넘겨요.
 
 ## 지키지 않는 것
 
 1. **배포 자체는 감싸지 않아요.** `deployContract(cg.providers, …)`로 배포하면 서명 키와 첫 상태는 vault에 남지만, 배포 도중 끊김은 일반 SDK와 같아요.
 2. **기기 비밀은 이 기기의 코드·사람에게 보호가 없어요.** 브라우저 데이터를 지우면 비공개 상태·일지·비밀이 함께 사라져요. 시작 길에는 백업이 없어요(필요하면 `@proof-kit/call-guard/portable`, 직접 붙여야 해요). 시크릿 창은 닫으면 지워지고, Safari는 한동안 안 쓴 사이트 저장소를 지울 수 있어요.
 3. **이미 다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 옮기지 않아요.** 시작 길에서는 `state-missing`으로 보여요.
-4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요.
+4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 없어진 네트워크(다시 만든 테스트넷)의 `store-other-network`도 앱 쪽 일이에요: 저장소를 지우지 말고 다른 `name`으로 시작해 백업에서 가져오거나, `cg.vault`의 `archive()`·`rebaseNetwork()`를 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
 7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요.
@@ -77,7 +80,7 @@ async function vote(choice: number) {
 
 | 시험 | 무엇 | 결과 |
 |---|---|---|
-| `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict`, 지갑 거절 넷(전달 전 거절 → 다음 호출 감·만료 뒤 `refused-gone`, 전달 뒤 거절·착지 → `refused-landed`, 다시 누름 → `already-done`·안 보냄, 둘 다 착지 → `double-landing`) | 18/18(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
+| `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict`, 시작 실패(`StartError`: 지갑 잠김·비밀 바뀜·저장 못 함), `join` 실패 12가지(이름마다 제 권고), 없는 계약 주소, 다른 망의 저장소(F9), 지갑 거절 넷(전달 전 거절 → 다음 호출 감·만료 뒤 `refused-gone`, 전달 뒤 거절·착지 → `refused-landed`, 다시 누름 → `already-done`·안 보냄, 둘 다 착지 → `double-landing`) | 22/22(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
 | `node test/start.kill.ts` | 자식 프로세스(디스크의 Level 저장소·파일 일지·파일 가짜 체인). 노드가 받은 직후 SIGKILL → 다음 시작 `saved`, 증명 중 SIGKILL → `did-not-land`(`sendAgain: true`), 블록 전 정상 종료(새로고침) → `checking` → 블록 뒤 `saved` | 10회 × 3장면(`test/logs/start-kill.txt`, 기본 실행은 3회), 착지한 요청 분실 0, 두 번 셈 0 |
 
 **정직한 상태:** 둘 다 가짜 체인이고 Node예요. 시작 길을 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요. 브라우저의 IndexedDB·Web Locks 대신 시험은 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).

@@ -14,7 +14,10 @@ export type AdviceCode =
   | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
   | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
-  | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing';
+  | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
+  // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
+  | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
+  | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract';
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
 export type Advice =
@@ -83,12 +86,12 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device holds no private data for this contract. Please bring it from the device you used before, or from a backup.',
   },
   'store-other-network': {
-    ko: '이 기기의 저장소는 다른 네트워크에서 만든 것이라, 읽기만 하고 아무것도 쓰거나 지우지 않았어요. 앱 운영자에게 알려 주세요.',
-    en: 'This device\'s store was made on another network, so it was only read and nothing was written or removed. Please tell the app\'s team.',
+    ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라, 아무것도 쓰거나 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
+    en: 'The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.',
   },
   'wallet-refused': {
-    ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 보내면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고, 들어갔으면 두 번 보내지 않아요.',
-    en: 'The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all, and does not send it twice if it did.',
+    ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 보내면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
+    en: 'The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.',
   },
   'refused-landed': {
     ko: '지갑이 거절했다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요.',
@@ -106,7 +109,74 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '계약에 연결하지 못했어요. 비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요.',
     en: 'Could not connect to the contract. Your private data did not change; please try again in a moment.',
   },
+  'wallet-locked': {
+    ko: '지갑이 잠겨 있거나 이 페이지에 연결되지 않아서 시작하지 못했어요. 지갑을 열고 이 페이지를 새로 고쳐 주세요.',
+    en: 'The wallet is locked or not connected to this page, so nothing was started. Please unlock the wallet and reload this page.',
+  },
+  'device-secret-changed': {
+    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed; please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'storage-unavailable': {
+    ko: '이 브라우저 창에는 데이터를 저장할 수 없어서 시작하지 않았어요. 시크릿 창이 아닌 보통 창에서 이 페이지를 다시 열어 주세요.',
+    en: 'This browser window cannot save data, so nothing was started. Please open this page again in a normal window, not a private one.',
+  },
+  'start-failed': {
+    ko: '이 페이지를 시작하지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고쳐 주세요.',
+    en: 'This page could not start. Your saved data did not change; please reload this page.',
+  },
+  'network-down': {
+    ko: '네트워크에 연결할 수 없어서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'The network cannot be reached, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
+  },
+  'state-mismatch': {
+    ko: '이 기기에 저장된 비공개 데이터가 체인에 있는 것과 맞지 않아서 쓰지 않았어요. 원래 쓰던 기기나 백업에서 가져와 주세요.',
+    en: 'The private data saved on this device does not match what is on the chain, so it was not used. Please bring it from the device you used before, or from a backup.',
+  },
+  'changed-elsewhere': {
+    ko: '이 기기의 데이터가 방금 다른 탭이나 창에서 바뀌어서 아무것도 덮어쓰지 않았어요. 이 페이지를 새로 고쳐 주세요.',
+    en: 'This device\'s data was just changed in another tab or window, so nothing was overwritten. Please reload this page.',
+  },
+  'app-config': {
+    ko: '앱 설정이 잘못되어 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
+    en: 'A setting of this app is wrong, so this was stopped and nothing changed. Trying again will not help; please tell the app\'s team.',
+  },
+  'signing-keys-off': {
+    ko: '이 앱은 계약 관리용 서명 열쇠를 이 기기에 두지 않게 설정되어 있어서 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
+    en: 'This app is set not to keep contract signing keys on this device, so this was stopped and nothing changed. Trying again will not help; please tell the app\'s team.',
+  },
+  'wrong-contract': {
+    ko: '앱이 가리키는 계약이 이 네트워크에 없거나 이 앱과 맞지 않아요. 아무것도 바뀌지 않았고 다시 해도 같으니, 앱 운영자에게 알려 주세요.',
+    en: 'The contract this app points to is not on this network or does not fit this app. Nothing changed and trying again will not help; please tell the app\'s team.',
+  },
 };
+
+// ACCEPTANCE-RC3 (F9 and the missing advice): what an error says about itself, by the class name (its own or a cause's), so
+// that any copy of the vault or of midnight-js counts. Never by its message, except a failed connection: those have no
+// class of their own in a browser (TypeError 'Failed to fetch' / 'Load failed').
+const BY_NAME: Record<string, AdviceCode> = {
+  VaultNetworkError: 'store-other-network', VaultForeignNetworkError: 'store-other-network',
+  VaultStateMissingError: 'state-missing', PrivateStateNotFoundError: 'state-missing',
+  VaultStateMismatchError: 'state-mismatch', VaultRaceError: 'changed-elsewhere', VaultOfflineError: 'network-down',
+  VaultConfigError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
+  PrivateStateDecryptionError: 'device-secret-changed',
+  ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
+  InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
+  QuotaExceededError: 'storage-unavailable', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
+};
+const NO_CONNECTION = /fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
+/** The code for an error's own kind, or undefined when neither it nor its causes (at most 5 deep) say. */
+export function codeOfCause(err: unknown): AdviceCode | undefined {
+  let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined;
+  for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
+    if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];
+    if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return 'wallet-locked';
+    if (typeof x.message === 'string' && NO_CONNECTION.test(x.message)) return 'network-down';
+  }
+  return undefined;
+}
+/** A settle that threw (SettleResult.fault): waiting for the chain will not end these; the others stay 'offline'. */
+const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed', 'state-missing', 'state-mismatch', 'app-config', 'signing-keys-off']);
 
 export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
@@ -119,10 +189,11 @@ const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', co
  * What else a settle result says (S8): its reason, whether its entry is a wallet-refused one (entry.refused), and whether
  * it was moved aside (a later call stepped past it: key <slot>.r.<id>, entry.slot).
  */
-export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean }
+export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string }
 /** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
-export const detailOf = (r: Pick<SettleResult, 'key' | 'reason'> & { entry?: { refused?: unknown; slot?: unknown } }): OutcomeDetail => ({
+export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; slot?: unknown } }): OutcomeDetail => ({
   ...(r.reason !== undefined ? { reason: r.reason } : {}),
+  ...(r.fault !== undefined ? { fault: r.fault } : {}),
   ...(r.entry?.refused ? { refused: true } : {}),
   ...(isSideKey(r.key) || (typeof r.entry?.slot === 'string' && r.entry.slot !== '') ? { aside: true } : {}),
 });
@@ -139,6 +210,11 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
     if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show('wallet-refused', c), sendAgain: true };
   }
+  // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
+  if (d.reason === 'invariant') return { advice: show('stopped', c), sendAgain: false };
+  // ACCEPTANCE-RC3 #9: not the chain but the store (or the app) stopped it: "it goes on by itself" would be untrue
+  const fault = outcome === 'offline' && d.fault !== undefined && Object.hasOwn(BY_NAME, d.fault) ? BY_NAME[d.fault] : undefined;
+  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };
   switch (outcome) {
     case 'stored': return { advice: show('saved', c), sendAgain: false };
     case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
@@ -168,7 +244,7 @@ const statusOf = (code: AdviceCode): CallStatus =>
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
-  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.entry?.refused ? { refused: true } : {}) }));
+  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }));
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {
     const s = e.settled;
@@ -179,8 +255,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     const s: SettleResult | undefined = e.settled;
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
     // the earlier call settled into something a person must see: that call's advice; else wait for it
-    if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy' && s.outcome !== 'offline') {
-      return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)), sendAgain: false });
+    if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
+      const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));
+      if (r.advice.kind === 'show') return pick({ ...r, sendAgain: false });
     }
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
@@ -188,6 +265,11 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
   // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked
   if (wasRefused(e)) return pick({ advice: show('wallet-refused', c), sendAgain: true });
-  if (wasNotSent(e)) return pick({ advice: show('not-sent', c), sendAgain: true });
+  if (wasNotSent(e)) {
+    // nothing was sent; why decides what to do: try again, or first something else (ACCEPTANCE-RC3: one recommendation each)
+    const why = codeOfCause(e);
+    if (why === undefined) return pick({ advice: show('not-sent', c), sendAgain: true });
+    return { status: 'not-sent', advice: show(why, c), sendAgain: why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
+  }
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
