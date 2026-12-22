@@ -1,4 +1,4 @@
-# node test/vault.unit.ts — 2026-12-21T22:01:53Z, node v22.23.5, wt-n1 on bd5d65d + working tree (N1)
+# node test/vault.unit.ts — 2026-12-22T04:07:55Z, node v22.23.5, wt-port3 4956373 + working tree = the code of 64d722c (REPORT 2026-12-22 §2 라·바·사)
 PASS V1 pin: official Level 6.0.0 accepts META (32 zero bytes) as a contract address; vault rows live there
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "first set (no meta yet)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
 PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "overwrite set": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
@@ -41,5 +41,9 @@ PASS 1.6: offline at open -> unchecked, writes allowed; the next write reads the
 PASS createVault refuses a bad config before writing anything; environment() reports locks, signing mode, password source
 PASS changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused
 PASS clear(): tombstones this contract's indexed keys, removes its other Level states too, leaves other contracts
-ok vault unit: 41 passed
+  memoryLocks() per vault: both create() resolved 0/20, a caller holds a secret not stored 0/20, update() lost 0/20
+  control isolatedLocks() per vault: both 20/20, wrong 20/20, lost 20/20
+PASS REPORT §2 바: two vaults on one store in one process, each made with its own memoryLocks() call (the README Node line): 20/20 one create() goes in, 0/20 update() lost; control: two isolated lock tables lose writes
+PASS REPORT §2 사: importRecord copy keeps point.undone on a tombstone (portable's put-back mark), refuses it on a live state, and the next write drops it
+ok vault unit: 43 passed
 # exit 0

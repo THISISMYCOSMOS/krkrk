@@ -74,7 +74,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 - V2 두 탭 `update()` 50회씩, 3/3회 100 반영·세대 +100. 감싸지 않은 맨 Level 대조군은 3회 모두 쓰기를 잃었어요(7개, 18개, 14개, `test/logs/vault-browser-v2.txt`).
 - 소금 경주 상태·서명 키 각 0/10, 맨 Level 대조군 10/10(`test/logs/vault-browser-race.txt`).
 - V3 프로필 파일 표식 0건, 평문 대조군은 찾힘(`test/logs/vault-browser-v3.txt`).
-- Q4 망 바뀜 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`). Node 단위 시험 41/41(`test/logs/vault-unit.txt`).
+- Q4 망 바뀜 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`). Node 단위 시험 43/43(`test/logs/vault-unit.txt`).
 - N1 lab 장면 28(`join-fresh-secret`, 가짜 체인 10회, `test/logs/n1-fix.txt`): 공식 예제식 join(plain-sdk·official-best·call-guard)은 #other-device·#store-wiped 60/60칸에서 오류 없이 새 비밀로 시작해 `lost`(체인 3 / 기기 1, 고치기 전 `test/logs/n1-repro.txt`는 vault 대상도 같았음). vault `open`/`create`로 붙는 vault-guard-portable은 30/30 `ok`, 조용한 새 비밀 0, 칸마다 사람 행동 1회(백업 가져오기, 새 참가자면 `create`). 새 참가자도 한 번 묻는 것이 이 방식의 비용이에요.
 - lab 격자에서 vault + portable 대상은, 강한 직접 일지 C와 call-guard가 함께 잃은 두 칸(`device-store-wiped`, `move-pending-export`)을 10/10씩 지켰어요(`test/logs/lab-grid-summary.txt` 3·4절). 가짜 체인의 2칸 × 10회이고, 장면은 우리 명세로 썼어요.
 

@@ -1,0 +1,64 @@
+# REPORT 2026-12-22 §2 라·바·사 — the new tests run on the code before the fix (portable/ + vault/ at 4956373, tests from the working tree), 2026-12-22T03:53:42Z, node v22.23.5
+
+## node test/portable.verdicts.ts (ONLY="REPORT §2")
+FAIL REPORT §2 라: a carried backup on equal hashes but beside the device's own history is diverged, not carried (no silent re-apply)
+     AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (same); it is journaled here first and settled from the chain)
+     + actual - expected
+     
+     + 'carried'
+     - 'diverged'
+     
+         at row (file:///home/user/wt/port3/call-guard/test/portable.verdicts.ts:39:10)
+         at async file:///home/user/wt/port3/call-guard/test/portable.verdicts.ts:711:23
+FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all
+     AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+     + actual - expected
+     
+       [
+     +   'older',
+         'fresh',
+     -   'fresh'
+       ]
+
+portable P1 verdicts: 0/2 passed, FAILED: REPORT §2 라: a carried backup on equal hashes but beside the device's own history is diverged, not carried (no silent re-apply); REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all
+
+## node test/portable.realvault.ts (ONLY="§2")
+FAIL real vault (REPORT 2026-12-22 §2 라): a carried backup whose hash equals a device state on a history of its own (store wiped, default made again) is diverged, not carried
+     AssertionError [ERR_ASSERTION]: a call pending on the source device is carried (same); it is journaled here first and settled from the chain
+     + actual - expected
+     
+     + 'carried'
+     - 'diverged'
+     
+         at imp (file:///home/user/wt/port3/call-guard/test/portable.realvault.ts:47:10)
+         at async file:///home/user/wt/port3/call-guard/test/portable.realvault.ts:350:13
+
+portable over the real vault: 0/1 passed, FAILED: real vault (REPORT 2026-12-22 §2 라): a carried backup whose hash equals a device state on a history of its own (store wiped, default made again) is diverged, not carried
+
+## node test/vault.open.ts (#15 = §2 바)
+FAIL #15 REPORT §2 바: two vaults on one store in one process, each with its own memoryLocks() call: two create() at once x 10 -> one goes in, the other VaultStateExistsError; 2 x 5 update() -> 10: AssertionError [ERR_ASSERTION]: one lock table per process |  | {
+FAIL shipped vault: 14/15 checks
+PASS mutant "open이 없음을 숨김 (null을 돌려줌)": red 7/15 (#1 #2 #4 #12 #13 #14 #15)
+PASS mutant "create가 있는 상태를 덮어씀": red 5/15 (#7 #9 #12 #14 #15)
+PASS mutant "check 결과를 무시": red 3/15 (#4 #12 #15)
+PASS mutant "update mustExist 무시": red 2/15 (#11 #15)
+Error: mutant "memoryLocks()가 부를 때마다 새 잠금 표 (REPORT §2 바)": site found 0 times (must be exactly once)
+
+## node test/portable.kill.ts (§2 사 part)
+ok   write 2 fails, no kill: the failed import says applied=none fresh/undone,fresh/error,fresh/not-written
+FAIL write 2 fails, no kill                       after: [---] | plain re-import applied=all older/refused,fresh/written,fresh/written -> NOT FINISHED
+ok   write 2 fails, SIGKILL at record:before#1    after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:before#3    after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 2 fails, SIGKILL at record:after#1     after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+FAIL write 2 fails, SIGKILL at record:after#2     after: [---] | plain re-import applied=all older/refused,fresh/written,fresh/written -> NOT FINISHED
+ok   write 3 fails, no kill: the failed import says applied=none fresh/undone,fresh/undone,fresh/error
+FAIL write 3 fails, no kill                       after: [---] | plain re-import applied=all older/refused,older/refused,fresh/written -> NOT FINISHED
+ok   write 3 fails, SIGKILL at record:before#1    after: [---] | plain re-import applied=all fresh/written,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#2    after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:before#4    after: [vv-] | plain re-import applied=all same/-,same/-,fresh/written -> finished
+FAIL write 3 fails, SIGKILL at record:before#5    after: [v--] | plain re-import applied=all same/-,older/refused,fresh/written -> NOT FINISHED
+ok   write 3 fails, SIGKILL at record:after#1     after: [v--] | plain re-import applied=all same/-,fresh/written,fresh/written -> finished
+ok   write 3 fails, SIGKILL at record:after#2     after: [vv-] | plain re-import applied=all same/-,same/-,fresh/written -> finished
+FAIL write 3 fails, SIGKILL at record:after#3     after: [v--] | plain re-import applied=all same/-,older/refused,fresh/written -> NOT FINISHED
+FAIL write 3 fails, SIGKILL at record:after#4     after: [---] | plain re-import applied=all older/refused,older/refused,fresh/written -> NOT FINISHED
+§2 사 (write fails, then SIGKILL): 12 SIGKILLs, 14 re-imports, not finished 6

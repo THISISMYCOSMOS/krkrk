@@ -44,7 +44,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
-`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이라도 백업 점이 기기의 계보·세대보다 뒤면(3.5 표에서 해시 줄을 뺀 위치가 `older`, 상태가 A→B→A로 돌아온 경우) `carried`가 아니라 `older`예요(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀). 해시가 같아도 그 호출은 이미 정해졌을 수 있어서, 다시 열면 `allowRollback` 없이 B로 되돌아가요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
 
 **대상 칸과 전부 아니면 전무 (CONTRACTS 3.3.5–3.3.6, N3, 출처 FINDINGS H8).** 공식 내보내기에는 계약 주소가 없어서, 공식 예제(example-bboard)처럼 "지금 칸"에 풀면 다른 계약의 백업이 조용히 들어가고, 충돌하면 중간에 멈춰 일부만 써져요. 여기서는:
 
@@ -54,7 +54,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | vault 메타의 `key` ≠ `keyOf(백업 주소, id, scope)`(한 계약에 묶인 port) | 그 키만 `foreign`, `seen` 없음(그 칸 값으로 고를 수 없음) | 그 키 0 |
 | `ctx.contracts`가 주소 목록이 아님 | 판정 전에 던짐 | 0 |
 | 첫 쓰기 전 다시 읽은 기기 값이 판정 때와 다름 | 그 키 `race`, 쓸 키 나머지 `not-written`, `applied: 'none'` | 0 |
-| 쓰는 도중 한 키 실패(`race`·`error`·`guard.open` 실패) | 나머지 `not-written`, 이미 쓴 키 `undone`(되돌리기 실패면 `undo-failed`) | 기기에 있던 키는 점·상태 그대로(`changed: false`). 새 키는 상태 없음 + 이 vault 계보의 지움 표시 점(`changed: true`, 다음엔 `older`) |
+| 쓰는 도중 한 키 실패(`race`·`error`·`guard.open` 실패) | 나머지 `not-written`, 이미 쓴 키 `undone`(되돌리기 실패면 `undo-failed`) | 기기에 있던 키는 점·상태 그대로(`changed: false`). 새 키는 상태 없음 + 이 vault 계보의 지움 표시 점, `undone: true`(`changed: true`). 다음엔 `fresh`라 그대로 다시 가져오면 끝나요(REPORT §2 사) |
 | 실린 호출이 일지에 들어간 뒤 실패 | 그 호출은 남아 체인에서 정해짐(3.7), `applied: 'partial'` | 그 키의 일지 항목 |
 
 쓰는 순서는 기기에 있는 키 → 새 키 → 실린 호출이에요. 그래서 실패가 앞에서 나면 새 키와 일지는 손대지 않아요. 거부 판정(1–3, 선택 없는 6–9)은 다른 키의 쓰기를 막지 않아요. 남의 백업 형식(`Uint8Array`가 객체로 바뀐 것 등)을 고쳐 들이는 일은 하지 않아요.
@@ -71,12 +71,13 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 | 시험 | 결과 | 로그 |
 |---|---|---|
-| P1 판정표 | 26/26(N3 다섯 포함) | `test/logs/portable-P1-verdicts.txt` |
+| P1 판정표 | 28/28(N3 다섯, REPORT §2 라·사 둘 포함) | `test/logs/portable-P1-verdicts.txt` |
 | N3 대상 칸·전부 아니면 전무 | 고치기 전 0/5(재현), 고친 뒤 5/5. 실제 vault에서 되돌리기 1/1 | `test/logs/portable-N3-before.txt`, `test/logs/portable-N3-after.txt`, `test/logs/portable-realvault.txt` 5번 |
 | P3 오래된 백업 덮기 | 20/20 거부, 상태 해시 그대로 | `test/logs/portable-P3-stale.txt` |
-| P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
+| P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 다시 가져오면 14/14 끝남 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
-| P6 변이 | 이름 붙은 5/5, 덤 39/39(N3 X33–X39 포함)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
+| REPORT 2026-12-22 §2 라·사 | 고치기 전 0/2(재현), 고친 뒤 2/2(판정표), 실제 vault 2/2. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 그대로 다시 가져오면 14/14 끝남(`applied: 'all'`, `older` 0) | `test/logs/portable-R22-before.txt`, `test/logs/portable-P1-verdicts.txt`, `test/logs/portable-realvault.txt`, `test/logs/portable-P4-kill.txt` |
+| P6 변이 | 이름 붙은 5/5, 덤 45/45(N3 X33–X39, REPORT §2 라·사 X40–X45 포함)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
 ## 8. 이 문서가 주장하지 않는 것
 
@@ -85,4 +86,5 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 - 시험은 Node + memory-level에서만 했어요. 브라우저 가져오기와 실제 망은 안 돌렸어요.
 - 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older` 판정이 틀릴 수 있어요(vault 한계 8).
 - 대상 칸 검사(N3)는 비밀번호를 아는 사람이 봉인 안의 계약 주소를 바꿔 다시 봉인한 파일을 가려내지 못해요. 공식 내보내기에 주소가 없어서예요. 한 계약에 묶인 port가 **빈** 칸을 읽으면(메타 `null`) 볼 `key`가 없어 막지 못해요. 그래서 앱은 `ctx.contracts`를 주는 편이 안전해요.
-- 전부 아니면 전무는 한 프로세스 안의 실패까지예요. 쓰는 도중 프로세스가 죽으면 되돌리기도 못 하고 P4 보장(잃는 상태 0, 다시 가져오면 끝남)만 남아요. 여러 키를 한 번에 묶는 vault 트랜잭션은 없어요.
+- 전부 아니면 전무는 한 프로세스 안의 실패까지예요. 쓰는 도중 프로세스가 죽으면 되돌리기도 못 하고 P4 보장(잃는 상태 0, 다시 가져오면 끝남)만 남아요. 되돌리기 도중에 죽어도 같아요: 되돌린 새 키는 `undone` 지움 표시라 `fresh`, 못 되돌린 키는 `same`이라 그대로 다시 가져오면 끝나요(`test/portable.kill.ts` §2 사). 여러 키를 한 번에 묶는 vault 트랜잭션은 없어요.
+- `undone` 표시는 이 판의 vault가 받아 줘야 남아요. `importRecord`가 `point.undone`을 모르는 옛 vault 사본이면 보통 지움 표시가 남고 다음 판정은 예전처럼 `older`예요(`allowRollback`으로 끝냄).

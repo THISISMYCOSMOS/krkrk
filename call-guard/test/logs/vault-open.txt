@@ -1,4 +1,4 @@
-# vault open / create (N1, CONTRACTS 1.3.7), 2026-12-21T22:00:03.572Z, node v22.23.5
+# vault open / create (N1, CONTRACTS 1.3.7), 2026-12-22T04:09:00.066Z, node v22.23.5
 PASS #1 open: never-written key -> VaultStateMissingError (tombstone false, generation null), 0 db writes, get still null
 PASS #2 open: removed key -> VaultStateMissingError (tombstone true, generation 2), the tombstone kept
 PASS #3 open: stored key -> the state, generation unchanged, 0 db writes
@@ -13,9 +13,11 @@ PASS #11 update({ mustExist: true }): missing -> VaultStateMissingError, fn not 
 PASS #12 V-I16: the three errors carry no state (message, fields, JSON); the key is the guard key (0.3)
 PASS #13 N1 path: the official examples' `get() ?? fresh` over a vault silently gives a new secret; open() refuses on the same empty device
 PASS #14 create cut before each of its writes: after a restart S ∈ {absent, initial}, meta settled; open gives initial or VaultStateMissingError, a second create gives VaultStateExistsError or stores
-PASS shipped vault: 14/14 checks
-PASS mutant "open이 없음을 숨김 (null을 돌려줌)": red 6/14 (#1 #2 #4 #12 #13 #14)
-PASS mutant "create가 있는 상태를 덮어씀": red 4/14 (#7 #9 #12 #14)
-PASS mutant "check 결과를 무시": red 2/14 (#4 #12)
-PASS mutant "update mustExist 무시": red 1/14 (#11)
-PASS mutants caught 4/4
+PASS #15 REPORT §2 바: two vaults on one store in one process, each with its own memoryLocks() call: two create() at once x 10 -> one goes in, the other VaultStateExistsError; 2 x 5 update() -> 10
+PASS shipped vault: 15/15 checks
+PASS mutant "open이 없음을 숨김 (null을 돌려줌)": red 6/15 (#1 #2 #4 #12 #13 #14)
+PASS mutant "create가 있는 상태를 덮어씀": red 5/15 (#7 #9 #12 #14 #15)
+PASS mutant "check 결과를 무시": red 2/15 (#4 #12)
+PASS mutant "update mustExist 무시": red 1/15 (#11)
+PASS mutant "memoryLocks()가 부를 때마다 새 잠금 표 (REPORT §2 바)": red 1/15 (#15)
+PASS mutants caught 5/5

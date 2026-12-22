@@ -1,5 +1,6 @@
 # CONTRACTS 바뀐 것
 
+- **3.3 → 3.3.1 메모**(출처 `call-guard-adversarial-review-2026-12-22/REPORT.md` §2 라·바·사): 바로 아래 절.
 - **3.2.1 → 3.3 메모**(N1, 사용자 승인 기획 추가안, 출처 FINDINGS 2026-12-22 H1–H4): 바로 아래 절.
 - **3.2.1 → 3.2.2 메모**(N3, FINDINGS H8): 바로 아래 절.
 - **3.1 → 3.2 메모**(여섯째 물결 구현 뒤, D7): 바로 아래 절.
@@ -8,6 +9,17 @@
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3.3 → 3.3.1 메모 (REPORT 2026-12-22 §2 라·바·사)
+
+출처: `call-guard-adversarial-review-2026-12-22/REPORT.md` 2절 표의 라·바·사와 그 재현(`regress/side/s3-aba-variants.mjs`, `newsurf/a4-two-vaults.mjs`, `newsurf/b1-portable.mjs`, `newsurf/b2-kill.mjs`). 고치기 전·뒤 표는 `docs/gate3/ACCEPT-PORT3.md`.
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 3.3.0 (라) | 일지가 실리고 R = same일 때 `carried`는 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(위치 `newer`)일 때만. 위치가 `diverged`·`unknown`이면 8·9(`take` 필요), `older`면 7(전과 같음). 이전에는 `older`만 뺐어요 | `portable/import.ts` `carriedOnSame`, `test/portable.verdicts.ts` "REPORT §2 라", `test/portable.realvault.ts` §2 라, 변이 X40 |
+| 1.2.6.1 새 (바) | `memoryLocks()`가 프로세스마다 표 하나(같은 객체)를 돌려줌. 이전에는 부를 때마다 새 표라 vault마다 따로 부르면(README Node 줄) 한 저장소에서 `create()` 둘 다 성공, `update()` 잃음(20/20) | `vault/locks.ts`, `test/vault.unit.ts`·`test/vault.open.ts` #15, `vault.open` 변이 "부를 때마다 새 잠금 표" |
+| 1.2 `KeyMeta`·1.3.2.1·3.3.6 ③·3.5 첫 줄 (사) | 새 키를 되돌린 지움 표시에 `undone: true`. R은 그것을 기록 없음(`fresh`)으로 읽고, `fresh`의 `expect`는 그 지움 표시. vault `importRecord('copy')`는 지움 표시에만 `undone`을 받고 다른 쓰기는 지움. 이전에는 다음 판정이 `older`라 그대로 다시 가져와도 안 끝나고, 그 보고서는 `applied: 'all'`이라 했어요 | `portable/relation.ts`, `portable/import.ts`, `portable/vault-port.ts`, `vault/vault.ts` `importInto`·`withHash`, `test/portable.verdicts.ts` "REPORT §2 사", `test/portable.kill.ts` §2 사(SIGKILL 12곳), 변이 X41–X45 |
+| 3.3.6 ④ | 바꾸지 않음. `'all'`은 "정한 키 다 씀"이고, 거부된 줄(`refused`)은 `needs`로 보여요. 사의 거짓 `'all'`은 되돌린 키가 `older`로 거부된 탓이라, 그 키가 `fresh`로 써지면서 사라졌어요 | 위 시험의 `applied` 단정 |
 
 ## 3.2.1 → 3.3 메모 (N1: 조용한 새 비밀 막기)
 

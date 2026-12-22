@@ -1,99 +1,111 @@
-call-guard portable mutation check (P6), 2026-12-21T22:13:14.075Z
-source: git HEAD (ea689ce); node v22.23.5; copies: 2; stop at the first failing file
+call-guard portable mutation check (P6), 2026-12-22T04:14:52.090Z
+source: git HEAD (64d722c); node v22.23.5; copies: 2; stop at the first failing file
 tests (in this order): portable.export.ts, portable.plaintext.ts, portable.stale.ts, portable.verdicts.ts, portable.kill.ts, portable.crash.ts
-copies: /tmp/call-guard-portable-mutants-yiP4U9, /tmp/call-guard-portable-mutants-6YnZnM (real portable/ untouched)
+copies: /tmp/call-guard-portable-mutants-siNIx4, /tmp/call-guard-portable-mutants-EbXAfo (real portable/ untouched)
 
-baseline (unmutated copy): portable.export.ts ok 7s, portable.plaintext.ts ok 9s, portable.stale.ts ok 27s, portable.verdicts.ts ok 97s, portable.kill.ts ok 62s, portable.crash.ts ok 191s
+baseline (unmutated copy): portable.export.ts ok 8s, portable.plaintext.ts ok 11s, portable.stale.ts ok 36s, portable.verdicts.ts ok 134s, portable.kill.ts ok 128s, portable.crash.ts ok 232s
 
 P1 [3.5 R, P3] 세대 비교 뒤집기 (같은 계보에서 세대가 큰 쪽을 older로): caught by portable.stale.ts
-    portable.stale.ts (27s): FAIL 0.10 allowDelete: a stale seen on a deleting newer backup is refused; the right one deletes :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    portable.stale.ts (34s): FAIL 0.10 allowDelete: a stale seen on a deleting newer backup is refused; the right one deletes :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 P2 [3.5 R, 3.6] 계보 검사 빼기 (계보가 달라도 같은 계보처럼 세대만 비교): caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL 7 older: refused; allowRollback + reason + seen rolls back; afterwards the root's backups still relate (must-fix 4-2) :: AssertionError [ERR_ASSERTION]: verdict (the backup is an earlier point of the device's history: refused (allowRollback to go back; the chain may be ahead))
+    portable.verdicts.ts (129s): FAIL 7 older: refused; allowRollback + reason + seen rolls back; afterwards the root's backups still relate (must-fix 4-2) :: AssertionError [ERR_ASSERTION]: verdict (the backup is an earlier point of the device's history: refused (allowRollback to go back; the chain may be ahead))
 P3 [2.3.3, V-I13] 일지 싣기 빼기 (대기 중인 submitting·submitted 항목을 백업에 안 실음): caught by portable.export.ts
-    portable.export.ts (7s): FAIL 2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    portable.export.ts (8s): FAIL 2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 P4 [3.7, V-I13] 순서 바꾸기 (실린 호출: 상태를 먼저 쓰고 guard.open은 그 뒤): caught by portable.kill.ts
-    portable.kill.ts (63s): FAIL SIGKILL at commit#1             s1=backup entry=0 meta=settled | start-up reconcile - | re-import carried/stored -> expected LOST :: ok   SIGKILL at commit#2             s1=final entry=1 meta=settled | start-up reconcile stored | re-import older/refused -> expected
+    portable.kill.ts (134s): FAIL SIGKILL at commit#1             s1=backup entry=0 meta=settled | start-up reconcile - | re-import carried/stored -> expected LOST :: ok   SIGKILL at commit#2             s1=final entry=1 meta=settled | start-up reconcile stored | re-import older/refused -> expected
 P5 [0.5, 3.3 row 2, V-I14] 망 검사 빼기 (백업의 제네시스를 지금 망과 비교하지 않음): caught by portable.verdicts.ts
-    portable.verdicts.ts (98s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (this vault holds another network's states (foreign-network): archive() first)
+    portable.verdicts.ts (132s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (this vault holds another network's states (foreign-network): archive() first)
 X1 [3.3 row 2] networkId 검사 빼기 (다른 networkId의 백업을 받음): caught by portable.verdicts.ts
-    portable.verdicts.ts (95s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (this vault holds another network's states (foreign-network): archive() first)
+    portable.verdicts.ts (132s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (this vault holds another network's states (foreign-network): archive() first)
 X2 [3.3 row 2] 계정 검사 빼기 (다른 scope의 백업을 받음): caught by portable.verdicts.ts
-    portable.verdicts.ts (96s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (Error): nothing written for this key)
+    portable.verdicts.ts (133s): FAIL 2 foreign: another genesis (restarted network), another networkId, another account :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (Error): nothing written for this key)
 X3 [3.2.1, 0.10.1] 망을 못 읽어도 백업의 망으로 진행 (ImportOfflineError 없음): caught by portable.plaintext.ts
-    portable.plaintext.ts (10s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: BackupExportError: call-guard portable: no backup was made: the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs) {"name":"BackupE
+    portable.plaintext.ts (13s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: BackupExportError: call-guard portable: no backup was made: the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs) {"name":"BackupE
 X4 [3.3 row 3] vault foreign-network를 busy로 안 봄: caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (VaultForeignNetworkError): nothing written 
+    portable.verdicts.ts (135s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (VaultForeignNetworkError): nothing written 
 X5 [2.3.4] 다른 망 vault에서 backup(아카이브 아님)을 만듦: caught by portable.export.ts
-    portable.export.ts (7s): FAIL 2.3.4: a vault on another network makes only an archive, under the recorded network :: AssertionError [ERR_ASSERTION]: Missing expected rejection (BackupExportError).
+    portable.export.ts (9s): FAIL 2.3.4: a vault on another network makes only an archive, under the recorded network :: AssertionError [ERR_ASSERTION]: Missing expected rejection (BackupExportError).
 X6 [2.2.2] 실린 항목의 망 검사 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: another network: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
+    portable.verdicts.ts (139s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: another network: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
 X7 [2.2.2] 실린 항목의 계정 검사 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: another scope: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
+    portable.verdicts.ts (124s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: another scope: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
 X8 [0.4, 3.5] 'opaque'를 자기 자신과 같다고 봄: caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL 3.5 R table (pure relation()): every row, top to bottom; 'opaque' equals nothing, itself included :: AssertionError [ERR_ASSERTION]: opaque on both sides
+    portable.verdicts.ts (126s): FAIL 3.5 R table (pure relation()): every row, top to bottom; 'opaque' equals nothing, itself included :: AssertionError [ERR_ASSERTION]: opaque on both sides
 X9 [3.5 R] 루트 검사 빼기 (root가 달라도 diverged 아님): caught by portable.stale.ts
-    portable.stale.ts (28s): FAIL 0.10 take: the verdict moved (diverged -> same) or the device moved -> StaleImportChoiceError, nothing changed :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    portable.stale.ts (32s): FAIL 0.10 take: the verdict moved (diverged -> same) or the device moved -> StaleImportChoiceError, nothing changed :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 X10 [3.5 R] B.ancestry 경계 (D.gen = g를 diverged로): caught by portable.verdicts.ts
-    portable.verdicts.ts (96s): FAIL 6 newer: same lineage (source wrote on), and through the backup's ancestry (forked from the device) :: AssertionError [ERR_ASSERTION]: verdict (the device and the backup went separate ways: refused (a person takes one side))
+    portable.verdicts.ts (129s): FAIL 6 newer: same lineage (source wrote on), and through the backup's ancestry (forked from the device) :: AssertionError [ERR_ASSERTION]: verdict (the device and the backup went separate ways: refused (a person takes one side))
 X11 [3.5 R, must-fix 4-2] D.ancestry에 있는 백업을 newer로 (되돌리기 뒤의 옛 백업이 덮음): caught by portable.stale.ts
-    portable.stale.ts (27s): FAIL P3: 20 older backups, each refused, state hash unchanged after every attempt :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    portable.stale.ts (33s): FAIL P3: 20 older backups, each refused, state hash unchanged after every attempt :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 X12 [3.5 R] 두 ancestry의 같은 계보를 diverged로 안 봄 (unknown으로 떨어짐): caught by portable.verdicts.ts
-    portable.verdicts.ts (98s): FAIL 8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown :: AssertionError [ERR_ASSERTION]: verdict (no relation can be told (a cloned vault, or more than 16 forks): not judged, a person takes one side)
+    portable.verdicts.ts (122s): FAIL 8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown :: AssertionError [ERR_ASSERTION]: verdict (no relation can be told (a cloned vault, or more than 16 forks): not judged, a person takes one side)
 X13 [3.3 row 3] 기기의 미정 호출을 busy로 안 봄: caught by portable.verdicts.ts
-    portable.verdicts.ts (89s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: TypeError: Cannot read properties of undefined (reading 'txIds')
+    portable.verdicts.ts (121s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: TypeError: Cannot read properties of undefined (reading 'txIds')
 X14 [3.3 row 3, 3.7] 같은 id면 다른 호출이어도 이어 하기 (I42 ①): caught by portable.verdicts.ts
-    portable.verdicts.ts (91s): FAIL 3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain; the carried call could not be journaled here (Error): nothing writte
+    portable.verdicts.ts (125s): FAIL 3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain; the carried call could not be journaled here (Error): nothing writte
 X15 [3.3 row 3, I37] 시대 검사 빼기 (다른 ledger 시대의 실린 호출을 받음): caught by portable.verdicts.ts
-    portable.verdicts.ts (91s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain)
+    portable.verdicts.ts (129s): FAIL 3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain)
 X16 [3.3.2] older·diverged·unknown에서도 일지를 씀: caught by portable.verdicts.ts
-    portable.verdicts.ts (89s): FAIL 10 / 3.3.2: a carried call under older or diverged is not journaled; take backup journals it (3.7) :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (diverged); it is journaled here first and settled from the chain)
+    portable.verdicts.ts (115s): FAIL 10 / 3.3.2: a carried call under older or diverged is not journaled; take backup journals it (3.7) :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (diverged); it is journaled here first and settled from the chain)
 X17 [3.3 row 6, must-fix 4-3] 지움 표시 newer를 allowDelete 없이 씀: caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL 6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with seen :: AssertionError [ERR_ASSERTION]: changed (the backup is a later point of the device's history: it is copied; the backup deletes a state this device holds: only with allowDelete)
+    portable.verdicts.ts (122s): FAIL 6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with seen :: AssertionError [ERR_ASSERTION]: changed (the backup is a later point of the device's history: it is copied; the backup deletes a state this device holds: only with allowDelete)
 X32 [3.3 row 7/10, E2E f1] 실린 백업의 위치 검사 빼기 (A→B→A로 해시만 같은 옛 점을 carried로, allowRollback 없이 되돌림): caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL 10 / 7 (E2E f1): a carried backup replayed after the state went A -> B -> A is older, not carried (no silent rollback) :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (same); it is journaled here first and settled from the chain)
+    portable.verdicts.ts (111s): FAIL 10 / 7 (E2E f1): a carried backup replayed after the state went A -> B -> A is older, not carried (no silent rollback) :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (same); it is journaled here first and settled from the chain)
+X40 [3.3 row 8/10, REPORT 2026-12-22 §2 라] 같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림): caught by portable.verdicts.ts
+    portable.verdicts.ts (111s): FAIL REPORT §2 라: a carried backup on equal hashes but beside the device's own history is diverged, not carried (no silent re-apply) :: AssertionError [ERR_ASSERTION]: verdict (a call pending on the source device is carried (same); it is journaled here first and settled from the chain)
 X18 [3.7 ③] 끝의 guard.reconcile() 빼기: caught by portable.export.ts
-    portable.export.ts (7s): FAIL 2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    portable.export.ts (8s): FAIL 2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) :: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 X33 [N3 (가), 3.3 row 2] ctx.contracts 검사 빼기 (앱이 가져오지 않는 계약의 줄도 씀): caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports :: AssertionError [ERR_ASSERTION]: inspect shows it before anything is written
+    portable.verdicts.ts (116s): FAIL N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports :: AssertionError [ERR_ASSERTION]: inspect shows it before anything is written
 X34 [N3 (가), 3.3 row 2] vault가 읽은 칸의 key 검사 빼기 (한 계약에 묶인 port가 지금 칸에 씀): caught by portable.verdicts.ts
-    portable.verdicts.ts (92s): FAIL N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten :: AssertionError [ERR_ASSERTION]: the port read another slot (diverged: the device and the backup went separate ways: refused (a person takes one side))
+    portable.verdicts.ts (112s): FAIL N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten :: AssertionError [ERR_ASSERTION]: the port read another slot (diverged: the device and the backup went separate ways: refused (a person takes one side))
 X35 [N3 (가), 1.3] fromVault가 vault의 key를 버림 (칸 검사가 볼 것이 없음): caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten :: AssertionError [ERR_ASSERTION]: the port read another slot (diverged: the device and the backup went separate ways: refused (a person takes one side))
+    portable.verdicts.ts (113s): FAIL N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten :: AssertionError [ERR_ASSERTION]: the port read another slot (diverged: the device and the backup went separate ways: refused (a person takes one side))
 X36 [N3 (나)] 되돌리기 빼기 (실패 전에 쓴 키를 그대로 둠): caught by portable.verdicts.ts
-    portable.verdicts.ts (94s): FAIL N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    portable.verdicts.ts (118s): FAIL N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 X37 [N3 (나)] 첫 실패 뒤에도 나머지 키를 씀: caught by portable.verdicts.ts
-    portable.verdicts.ts (92s): FAIL N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    portable.verdicts.ts (120s): FAIL N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 X38 [N3 (나), V-I10] 쓰기 전 기기 값 다시 읽기 빼기 (판정 뒤 바뀐 기기를 쓰다가 알게 됨): caught by portable.verdicts.ts
-    portable.verdicts.ts (92s): FAIL N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back :: AssertionError [ERR_ASSERTION]: no write was tried
+    portable.verdicts.ts (119s): FAIL N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back :: AssertionError [ERR_ASSERTION]: no write was tried
 X39 [N3 (나)] 쓰는 순서 빼기 (파일 순서대로: 새 키를 먼저 써서 실패 뒤 지움 표시가 남음): caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    portable.verdicts.ts (123s): FAIL N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+X41 [3.3.6 ③, REPORT 2026-12-22 §2 사] 되돌린 지움 표시(undone)를 기록으로 봄 (같은 백업이 older: 다시 가져와도 안 끝남): caught by portable.verdicts.ts
+    portable.verdicts.ts (122s): FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+X42 [3.3.6 ③, REPORT 2026-12-22 §2 사] 새 키를 되돌릴 때 undone 표시를 안 함: caught by portable.verdicts.ts
+    portable.verdicts.ts (115s): FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+X43 [1.3.2, REPORT 2026-12-22 §2 사] fresh 쓰기를 expect null로 (되돌린 지움 표시 위에서 race): caught by portable.verdicts.ts
+    portable.verdicts.ts (119s): FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+X44 [1.3, REPORT 2026-12-22 §2 사] fromVault가 vault 메타의 undone을 버림: caught by portable.verdicts.ts
+    portable.verdicts.ts (119s): FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+X45 [1.3.2, REPORT 2026-12-22 §2 사] fromVault가 importRecord에 undone을 안 넘김: caught by portable.verdicts.ts
+    portable.verdicts.ts (119s): FAIL REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 X19 [0.10, 3.3.1, V-I15] 고를 때 본 기기 값(seen) 검사 빼기: caught by portable.plaintext.ts
-    portable.plaintext.ts (9s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: BackupExportError: call-guard portable: no backup was made: the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs) {"name":"BackupE
+    portable.plaintext.ts (11s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: BackupExportError: call-guard portable: no backup was made: the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs) {"name":"BackupE
 X20 [0.10] 선택이 지금 판정에 답하는지 검사 빼기: caught by portable.stale.ts
-    portable.stale.ts (26s): FAIL 0.10 allowRollback: stale seen, moved verdict and a bad choice are refused with nothing changed; the right seen applies :: AssertionError [ERR_ASSERTION]: Missing expected rejection (StaleImportChoiceError).
+    portable.stale.ts (31s): FAIL 0.10 allowRollback: stale seen, moved verdict and a bad choice are refused with nothing changed; the right seen applies :: AssertionError [ERR_ASSERTION]: Missing expected rejection (StaleImportChoiceError).
 X21 [2.1.1] 겉에 다른 칸이 있어도 받음: caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL 1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
+    portable.verdicts.ts (116s): FAIL 1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
 X22 [2.1.2] 안쪽 v와 겉 v 비교 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (93s): FAIL 1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
+    portable.verdicts.ts (121s): FAIL 1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
 X23 [2.2.2, must-fix 1-3] 공식 가져오기 개수 = points 수 검사 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (91s): FAIL 1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
+    portable.verdicts.ts (126s): FAIL 1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part))
 X24 [2.2.2] 상태 해시 = point.stateHash 검사 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (92s): FAIL 1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (Error): nothing written for this key)
+    portable.verdicts.ts (129s): FAIL 1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point :: AssertionError [ERR_ASSERTION]: verdict (the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part); the write failed (Error): nothing written for this key)
 X25 [2.2.2, must-fix 4-4] 가져올 때 실린 항목 검사 빼기 (조작된 항목을 받음): caught by portable.verdicts.ts
-    portable.verdicts.ts (86s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: planted under another key: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
+    portable.verdicts.ts (121s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: planted under another key: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
 X26 [2.2.2] 실린 항목의 nextHash 검사 빼기: caught by portable.verdicts.ts
-    portable.verdicts.ts (90s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: nextHash not matching: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
+    portable.verdicts.ts (130s): FAIL 1 unreadable (must-fix 4-4): forged carried entries :: AssertionError [ERR_ASSERTION]: nextHash not matching: a call pending on the source device is carried (fresh); it is journaled here first and settled from the chain
 X27 [2.3.2, V-I13] 내보낼 때 상태를 먼저 읽고 일지는 그 뒤 (PROBE-Q1 X8): caught by portable.export.ts
-    portable.export.ts (6s): FAIL 2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) :: AssertionError [ERR_ASSERTION]: journal before vault for dc7183: meta:dc7183 read:dc7183 meta:dc7183 journal:dc7183 journal:6e7372 meta:5b0147 read:5b0147 meta:5b0147 journal:5b0147 journal:aaeb4f meta:340213 read:340213
+    portable.export.ts (8s): FAIL 2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) :: AssertionError [ERR_ASSERTION]: journal before vault for dc7183: meta:dc7183 read:dc7183 meta:dc7183 journal:dc7183 journal:6e7372 meta:5b0147 read:5b0147 meta:5b0147 journal:5b0147 journal:aaeb4f meta:340213 read:340213
 X28 [2.3.1] 'opaque' 키를 outside-range로 빼지 않음: caught by portable.export.ts
-    portable.export.ts (6s): FAIL 2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried :: BackupExportError: call-guard portable: no backup was made: self-check failed: contract 0: a point's id is not in the export
+    portable.export.ts (9s): FAIL 2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried :: BackupExportError: call-guard portable: no backup was made: self-check failed: contract 0: a point's id is not in the export
 X29 [1.5.2] 백업 비밀번호 정책 검사 빼기: caught by portable.export.ts
-    portable.export.ts (5s): FAIL 2.2.1 / 1.5.2: offline -> ExportOfflineError; a weak backup password -> BackupExportError; chosen keys :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    portable.export.ts (8s): FAIL 2.2.1 / 1.5.2: offline -> ExportOfflineError; a weak backup password -> BackupExportError; chosen keys :: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 X30 [1.3.4, V-I16, must-fix 8] 임시 저장소의 유도 키 캐시를 비우지 않음: caught by portable.plaintext.ts  (P5 시험은 staging.ts의 셈으로 확인(Level의 모듈 안 캐시는 공개 면이 없음))
-    portable.plaintext.ts (8s): FAIL P5 / 1.3.4: the staging store is memory only, its key cache invalidated and closed on every path :: AssertionError [ERR_ASSERTION]: staging key cache invalidated each time: {"opened":3,"invalidated":0,"closed":3}
+    portable.plaintext.ts (11s): FAIL P5 / 1.3.4: the staging store is memory only, its key cache invalidated and closed on every path :: AssertionError [ERR_ASSERTION]: staging key cache invalidated each time: {"opened":3,"invalidated":0,"closed":3}
 X31 [V-I16] 오류 문구에 비밀번호를 실음: caught by portable.plaintext.ts
-    portable.plaintext.ts (9s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: the refused password is not echoed
+    portable.plaintext.ts (12s): FAIL P5: events, rows and errors carry no marker, no password and no state hash :: AssertionError [ERR_ASSERTION]: the refused password is not echoed
 
 after restoring the copies: 7 patched files equal the source in every copy
 RESULT P6 named (COMPLETION-CRITERIA-V2, 5): 5/5 caught
-RESULT extra probes: 39/39 caught
+RESULT extra probes: 45/45 caught

@@ -43,6 +43,7 @@ interface KeyMeta { v: 2; root: string; lineage: string; generation: number;
   ancestry: Point[];            // 최근부터 최대 16
   stateHash: string;            // H(S): 지움 표시 'absent', 범위 밖 'opaque'
   tombstone?: true; outsideWrites?: number; updatedAt: string;
+  undone?: true;                // 3.3.6 ③ 되돌린 지움 표시(이 기기가 가진 적 없는 키). 다음 쓰기에서 사라짐
   next?: { meta: KeyMeta /* next 없음 */; via: 'write' | 'remove' | 'copy' | 'rollback' } }
 interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   // 메타 없던 키의 첫 쓰기
 ```
@@ -53,6 +54,7 @@ interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   /
 1.2.4 **쓰기 순서**(줄 단위 쓰기라 순서로 원자성을 대신): 키 잠금 안에서 ① M·S 읽기, 1.2.2·1.2.5 ② 새 키면 `cg~index`에 더함 ③ M에 `next = { meta: 완성된 다음 KeyMeta, via }`(메타가 없으면 `ProvisionalMeta`) ④ Level `set`/`remove` ⑤ `next.meta`를 그대로 본값으로 ⑥ 반환. `importRecord`도 같은 ②–⑤. 색인에만 있고 메타가 없는 키는 `list()`가 걸러요.
 1.2.5 **풀기**(문자열 비교, `'opaque'` 포함): `next`가 있으면 `H(S) = next.meta.stateHash` → ⑤를 마저(본값과도 같으면, 즉 같은 값 쓰기여도 ⑤), `H(S) = 본값 stateHash`(임시 메타면 `'absent'`) → `next` 버림(임시 메타면 줄 삭제), 둘 다 아니면 `next`를 버리고 밖 쓰기로. `next`가 없고 `H(S) ≠ M.stateHash`면 **vault 밖 쓰기**: 지우지 않고 같은 계보에서 `generation + 1`, `outsideWrites + 1`, `stateHash = H(S)`, `warning`. 밖 쓰기의 직렬화와 `'opaque'`→`'opaque'` 밖 쓰기 감지는 보장 안 함(README). 메타만 고치므로 `foreign-network`에서도 해요.
 1.2.6 **잠금(Web Locks):** 키 연산 = `call-guard-vault:<name>:all`(shared) → `…:<키>` → `…:index`. 여러 키 연산(`clear`·`clearAll`·`importPrivateStates`·`changePassword`·`archive`·`rebaseNetwork`·초기화) = `…:all`(exclusive) 하나. 순서는 V-I17.
+1.2.6.1 **한 저장소 = 한 잠금 표(REPORT 2026-12-22 §2 바).** 같은 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요. 브라우저 `navigator.locks`는 출처마다 하나라 탭끼리 같아요. Node의 `memoryLocks()`는 **프로세스마다 표 하나**를 돌려줘요(부를 때마다 같은 객체, 꾸러미 사본이 둘이어도 `Symbol.for` 자리 하나). 그래서 vault마다 `memoryLocks()`를 따로 불러도 `create()`는 하나만 들어가고 `update()`는 잃지 않아요. 다른 저장소는 이름이 달라 서로 기다리지 않아요. 이름이 같은 다른 저장소끼리는 기다리기만 해요(잃는 쓰기 없음). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 주면 vault는 그것을 알아보지 못해요(한계, README 12).
 1.2.7 망이 다르면 1.6.
 
 ### 1.3 `PrivateStateProvider` 멤버 전부 (6.0.0 `index.d.ts` 1818·1940행)
@@ -94,7 +96,7 @@ interface Vault {                                   // 공식 밖 추가 면
 
 1.3.1 `update`의 `fn`은 키 잠금 안에서 돌아요. `fn` 안에서 vault를 부르면 안 되고(교착), `fn`이 던지면 쓴 것 0.
 1.3.2 `importRecord`는 portable 전용. 키 잠금 안에서 1.2.2·1.2.5 뒤 `(generation, H(S))`가 `expect`와 다르면(`null` = 메타·상태 둘 다 없음) `VaultRaceError`·쓴 것 0(V-I10). `'copy'`: 상태와 백업 점을 그대로(다음 로컬 쓰기에서 1.2.3). `'rollback'`(3.3 `older` + `allowRollback`): 상태는 백업, `ancestry = [{ 기기 lineage, 기기 gen }, { B.lineage, B.gen }, …B.ancestry].slice(0, 16)`, `lineage = vaultId.새uuid`, `generation = 기기 + 1`, `root` 유지. `state = null`은 지움 표시.
-1.3.2.1 **잘못된 `mode`:** `'copy'`·`'rollback'` 말고는 `InvalidArgumentError`, 쓴 것 0(`expect` 검사보다 먼저). `'copy'`에서 `point.stateHash`가 `state`의 `H`와 다르거나, `'rollback'`인데 기기 기록이 없으면 같은 오류.
+1.3.2.1 **잘못된 `mode`:** `'copy'`·`'rollback'` 말고는 `InvalidArgumentError`, 쓴 것 0(`expect` 검사보다 먼저). `'copy'`에서 `point.stateHash`가 `state`의 `H`와 다르거나, `'rollback'`인데 기기 기록이 없으면 같은 오류. `'copy'`의 `point.undone = true`는 지움 표시(`state = null`)에만 받아 메타에 남기고(3.3.6 ③), 살아 있는 상태에 붙으면 같은 오류예요. 다른 모든 쓰기는 `undone`을 지워요.
 1.3.6 **서명 키 점 멤버 셋(portable 전용):** `signingKeyMeta(addr)`·`listSigningKeys()`·`importSigningKeyRecord(addr, key, point, expect, mode)`. 서명 키도 메타(`cg~s~<주소>`)를 가져서 상태의 `meta`·`list`·`importRecord`와 같게 돌아요.
   - `signingKeyMeta`: 키 잠금 안에서 1.2.2·1.2.5를 돌린 뒤 `KeyMeta & { key }`, 메타 없으면 `null`.
   - `listSigningKeys`: `…:all`(shared) 안에서 서명 키 색인의 주소마다 풀기 뒤 **메타가 있는 것만** 주소 문자열 배열로(색인에만 있고 메타 없는 것은 걸러요, 1.2.4 끝 문장과 같음).
@@ -184,19 +186,19 @@ interface BackupPayload {
 | 9 | `unknown` | R = unknown | **판정 안 함.** 두 쪽 `Point`·`anchor`·`createdAt`과 `verify` 답을 보임. 쓰기는 8의 `choices`로만 |
 | 10 | `carried` | 일지 실림 + R ∈ {same, fresh, newer} (단 아래 3.3.0) | 3.7. `base`에 R, `outcome`에 guard 결과 |
 
-3.3.0 10의 예외: 일지가 실렸고 R = same이어도 백업 점이 기기의 계보·세대보다 뒤면(상태가 A→B→A로 돌아온 경우, 3.5 표에서 해시 줄을 뺀 위치가 `older`) `carried`가 아니라 `older`(7줄)예요. `allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 써요(`carriedEntry: 'not-written'`). 같은 해시라도 그 호출은 이미 정해졌을 수 있어서, 다시 열면 `allowRollback` 없이 기기가 B로 되돌아가기 때문이에요. 구현은 `portable/import.ts` `judgeOne`, 설명은 `docs/BACKUP-FORMAT.md` 5절.
+3.3.0 10의 예외: 일지가 실렸고 R = same이면, 백업 점이 **기기 점 그 자체**(같은 `root`·`lineage`·`generation`)이거나 기기 이력의 **뒤 점**(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 그 밖이면 그 위치가 판정이에요. ① 뒤처짐(`older`, 상태가 A→B→A로 돌아온 경우) → 7 `older`, `allowRollback`이 있어야 쓰고 그때도 실린 호출은 일지에 안 써요. ② 옆(`diverged`·`unknown`, REPORT 2026-12-22 §2 라: 저장소가 지워져 기본 상태를 다시 만든 기기처럼 root가 다르거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우) → 8·9, `take`가 있어야 써요(`'backup'`이면 그때 3.7). 둘 다 `carriedEntry: 'not-written'`. 같은 해시라도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌기 때문이에요. 구현은 `portable/import.ts` `judgeOne`·`carriedOnSame`, 설명은 `docs/BACKUP-FORMAT.md` 5절.
 3.3.1 `seen = { generation, stateHash }`(판정을 볼 때의 기기 값). 쓰기 직전 0.10이 아니면 `StaleImportChoiceError`, 바뀐 것 0.
 3.3.2 일지가 실렸는데 R이 older·diverged·unknown이면 그 판정이 남고 일지는 안 써요(`carriedEntry: 'not-written'`). `take: 'backup'`이면 그때 3.7로.
 3.3.3 서명 키는 같은 표에서 3의 일지·시대 조건과 10이 없어요.
 3.3.4 `changed`는 "정확히 이 키만" 또는 "없음"(P1이 키마다 확인, V-I12). 판정마다 `onImport({ backupId, key, verdict, changed, detail })` 사건(평문·해시 없음).
 3.3.5 **대상 칸(N3, FINDINGS H8).** 공식 `PrivateStateExport`에는 계약 주소가 없어요(상태 id만). 그래서 공식 예제처럼 "지금 칸"에 풀면 다른 계약의 백업이 조용히 들어가요. 여기서는 봉인 안의 `contracts[].contractAddress`가 그 상태의 칸을 정하고, 쓰기 전에 두 가지를 봐요. ① `ctx.contracts`가 있으면 그 밖의 계약 줄(상태·서명 키)은 그 키만 `foreign`이에요. ② 상태 줄에서 vault가 준 메타에 `key`가 있는데 `keyOf(백업 주소, id, scope)`와 다르면(한 계약에 묶인 port가 다른 칸을 읽음) 그 키만 `foreign`이고 `seen`은 없어요. 그 칸이 비어 있으면(메타 `null`) ②는 볼 것이 없어요(한계). `fromVault`는 상태 메타의 `key`를 넘기고, 서명 키 칸은 vault 고유 키라 비교하지 않아요.
-3.3.6 **전부 아니면 전무(N3).** `importBackup`이 쓰기로 정한 키(5·6·10, 선택이 있는 7·8·9)는 다 쓰거나 하나도 안 남겨요. 거부된 판정(1–3, 선택 없는 6–9)은 다른 키를 막지 않아요. ① 첫 쓰기 전에 그 키들의 `vault.meta()`(계보·세대·해시)와 상태를 다시 읽어요. 판정 때와 다르면 그 키 `race`, 나머지 `not-written`, 쓴 것 0. ② 쓰는 순서는 기기에 있는 키 → 새 키 → 실린 호출이에요. ③ 첫 실패(`race`·`error`·`guard.open` 실패)에서 멈춰요. 나머지는 `not-written`이고, 이미 쓴 키는 거꾸로 되돌려요(`'copy'`로 기기 점·상태 그대로, 그 키가 아직 백업 값일 때만). 기기에 있던 키는 `outcome: 'undone'`, `changed: false`예요. 새 키는 상태 없음으로 돌아가고 이 vault 계보의 지움 표시 점(`generation = B.gen + 1`, `ancestry` 맨 앞 = B)이 남아 `changed: true`예요. 그래서 다음 판정은 `older`예요. 되돌리기가 실패하면 `undo-failed`예요. ④ 보고서 `applied`: `'all'`(정한 키 다 씀, 0개 포함), `'none'`(파일 전체 판정, 또는 실패하고 다 되돌림), `'partial'`(되돌리기 실패, 또는 실패 전에 실린 호출이 일지에 들어감. 실린 호출은 guard 공개 면으로 못 지워서 3.7대로 체인에서 정해요). 프로세스가 죽으면 되돌리기도 못 해요(P4 그대로: 잃는 상태 0, 다시 가져오면 끝남).
+3.3.6 **전부 아니면 전무(N3).** `importBackup`이 쓰기로 정한 키(5·6·10, 선택이 있는 7·8·9)는 다 쓰거나 하나도 안 남겨요. 거부된 판정(1–3, 선택 없는 6–9)은 다른 키를 막지 않아요. ① 첫 쓰기 전에 그 키들의 `vault.meta()`(계보·세대·해시)와 상태를 다시 읽어요. 판정 때와 다르면 그 키 `race`, 나머지 `not-written`, 쓴 것 0. ② 쓰는 순서는 기기에 있는 키 → 새 키 → 실린 호출이에요. ③ 첫 실패(`race`·`error`·`guard.open` 실패)에서 멈춰요. 나머지는 `not-written`이고, 이미 쓴 키는 거꾸로 되돌려요(`'copy'`로 기기 점·상태 그대로, 그 키가 아직 백업 값일 때만). 기기에 있던 키는 `outcome: 'undone'`, `changed: false`예요. 새 키는 상태 없음으로 돌아가고 이 vault 계보의 지움 표시 점(`generation = B.gen + 1`, `ancestry` 맨 앞 = B, **`undone: true`**)이 남아 `changed: true`예요. R은 `undone` 지움 표시를 "기록 없음"으로 읽어(3.5 첫 줄) 다음 판정은 `fresh`이고, 그대로 다시 가져오면 끝나요(REPORT 2026-12-22 §2 사: 이전에는 `older`라 `allowRollback` 없이는 안 끝났어요). `fresh`의 `expect`는 그 지움 표시의 `{ generation, stateHash }`예요. 이 기기가 그 뒤 쓰거나 지우면 표시는 사라져 보통 기록이 돼요. 되돌리기가 실패하면 `undo-failed`예요. ④ 보고서 `applied`: `'all'`(정한 키 다 씀, 0개 포함), `'none'`(파일 전체 판정, 또는 실패하고 다 되돌림), `'partial'`(되돌리기 실패, 또는 실패 전에 실린 호출이 일지에 들어감. 실린 호출은 guard 공개 면으로 못 지워서 3.7대로 체인에서 정해요). 프로세스가 죽으면 되돌리기도 못 해요(P4 그대로: 잃는 상태 0, 다시 가져오면 끝남).
 
 ### 3.5 상태 관계 R (기기 메타 D, 백업 점 B, 비교는 `H`)
 
 | 조건(위에서부터) | R |
 |---|---|
-| 3.2.2 뒤에도 D 메타·상태 둘 다 없음 | fresh |
+| 3.2.2 뒤에도 D 메타·상태 둘 다 없음, 또는 D가 `undone` 지움 표시(3.3.6 ③) | fresh |
 | `D.stateHash = B.stateHash`(`'opaque'`는 늘 다름) | same |
 | `D.root ≠ B.root` | diverged |
 | `D.lineage = B.lineage`: `B.gen >` / `<` / `=` `D.gen` | newer / older / **unknown** |
@@ -334,7 +336,7 @@ interface BackupPayload {
 
 9.1.1 **`archive(opts)`.** 1.3의 `archive(): Promise<string>` 대신 `archive({ password, includeSigningKeys?, journal? })`예요. `password`는 백업 비밀번호(1.5.2, 저장소 비밀번호와 따로, 매번 받음). `journal`은 앱이 `archive()` **전에** 읽은 대기 일지 항목이고(2.3.2 일지 먼저), 보관되는 키의 `submitting`·`submitted` 항목만 실려요(`vault/vault.ts` `ArchiveOptions`).
 9.1.2 **`archive()`는 `'opaque'` 키를 건너뛰어요.** 범위 밖(I26 밖) 값을 가진 키는 싣지 않고 `warning` 사건(`code: 'archive-skipped'`, 건너뛴 개수)을 내요. 0.4(백업·판정은 I26 안)와 같은 규칙이에요.
-9.1.3 **1.3.3에 없는 선택 셋.** `locks?`(Web Locks 대신 쓸 잠금. Node에는 `navigator.locks`가 없어 `memoryLocks()`, 한 프로세스만), `passwordSource?`(`environment()`가 보여 줄 비밀번호 출처, `deviceSecret()`은 알아서 알아봄), `onEvent?`(사건 받기, 처리기가 던져도 쓰기는 안 깨짐).
+9.1.3 **1.3.3에 없는 선택 셋.** `locks?`(Web Locks 대신 쓸 잠금. Node에는 `navigator.locks`가 없어 `memoryLocks()`: 프로세스마다 표 하나, 1.2.6.1), `passwordSource?`(`environment()`가 보여 줄 비밀번호 출처, `deviceSecret()`은 알아서 알아봄), `onEvent?`(사건 받기, 처리기가 던져도 쓰기는 안 깨짐).
 9.1.4 **제네시스는 열 때, `network()`, 그리고 `unchecked`일 때 다음 쓰기 전에만 다시 읽어요.** 열린 vault가 쓰기마다 읽지 않아요. 망이 바뀐 것은 `network()`나 다음 열기에서 보여요(vault/README 한계 6).
 
 ### 9.2 portable (C6, `2eee838…b19bf3d`)
