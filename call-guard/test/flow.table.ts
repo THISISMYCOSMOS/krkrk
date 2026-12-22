@@ -5,12 +5,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TxFailedError, Ledger8UnconfirmedError, Ledger8NotStoredError } from '@midnightntwrk/midnight-js-contracts';
-import { NotSentError, PendingCallError, CallNotStoredError, StaleDecisionError, CoinConflictError, JournalValueError, InvariantError, JournalUnreadableError, wasNotSent, stateHash, type SettleResult, type Outcome } from '../src/index.ts';
+import { NotSentError, PendingCallError, WalletRefusedError, RefusedCallLandedError, CallNotStoredError, StaleDecisionError, CoinConflictError, JournalValueError, InvariantError, JournalUnreadableError, wasNotSent, stateHash, type SettleResult, type Outcome } from '../src/index.ts';
 import { classifyError, classifyResult, ROWS, VERDICTS, createFlow, MemoryIntentStore, type Decision } from '../flow/index.ts';
 import { OUTCOMES } from '../ui/core/index.ts';
 
 const entry = { key: 'k1', id: 'e-0001', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment', phase: 'submitted' as const, owner: { host: 'h', pid: 1, run: 'r' }, createdAt: 'x', updatedAt: 'x', txIds: ['aa'], ttl: '2026-12-19T13:00:00Z' };
 const settle = (outcome: Outcome, detail = 'd'): SettleResult => ({ key: 'k1', entry: { id: 'e-0001' } as any, outcome, detail, ms: 1, journal: 'kept', ...(outcome === 'conflict' || outcome === 'undecidable' ? { storedHash: 'h1' } : {}), ...(outcome === 'pending' ? { retryAfterMs: 5_000 } : {}) });
+// S8 (I35): an entry the wallet said it refused, and one of them moved aside
+const refusedEntry = { ...entry, refused: '2026-12-19T12:00:00.000Z' };
+const settleS8 = (outcome: Outcome, extra: Partial<SettleResult>, e: object = { id: 'e-0001', refused: refusedEntry.refused }): SettleResult => ({ ...settle(outcome), entry: e as any, ...extra });
 const connector = (code: string) => Object.assign(new Error(`connector ${code}`), { type: 'DAppConnectorAPIError', code, reason: code });
 const rec = (status: string) => ({ era: 'v9', status, tx: {}, txId: 'aa', txHash: 'bb', blockHeight: 3 }) as any;
 const named = (name: string) => Object.assign(new Error(name), { name });
@@ -18,18 +21,23 @@ const named = (name: string) => Object.assign(new Error(name), { name });
 // [row, input, how it reaches flow]
 const cases: [string, string, () => Decision][] = [
   ['done', 'stored (reconcile row)', () => classifyResult(settle('stored'))],
+  ['done.refused-landed', 'stored row of an entry the wallet refused (S8)', () => classifyResult(settleS8('stored', { journal: 'removed' }))],
+  ['done.refused-landed', 'RefusedCallLandedError (settled stored)', () => classifyError(new RefusedCallLandedError(refusedEntry, settleS8('stored', { journal: 'removed' })))],
   ['dropped', 'dropped (reconcile row)', () => classifyResult(settle('dropped', 'the indexer has none of its ids'))],
   ['dropped', 'CallNotStoredError dropped', () => classifyError(new CallNotStoredError(entry, 'dropped', 'gone', undefined, { journal: 'removed' }))],
   ['dropped.failed', 'dropped after FailEntirely', () => classifyResult(settle('dropped', 'landed in block 3 as FailEntirely: nothing changed'))],
   ['pending', 'pending (reconcile row)', () => classifyResult(settle('pending'))],
   ['pending', 'CallNotStoredError pending', () => classifyError(new CallNotStoredError(entry, 'pending', 'not on chain yet', 9_000))],
   ['pending', 'PendingCallError.settled pending (B1)', () => classifyError(new PendingCallError(entry, 'earlier', settle('pending')))],
+  ['pending.resent', 'pending, reason resent (I47)', () => classifyResult({ ...settle('pending'), reason: 'resent' })],
   ['pending.failed-until-ttl', 'pending FailEntirely before TTL', () => classifyResult(settle('pending', 'landed in block 3 as FailEntirely, which leaves no replay protection'))],
   ['offline', 'offline', () => classifyResult(settle('offline'))],
   ['offline', 'CallNotStoredError offline', () => classifyError(new CallNotStoredError(entry, 'offline', 'no answer'))],
   ['busy', 'busy', () => classifyResult(settle('busy'))],
   ['needs-decision.conflict', 'conflict', () => classifyResult(settle('conflict'))],
   ['needs-decision.conflict', 'PendingCallError.settled conflict', () => classifyError(new PendingCallError(entry, 'earlier', settle('conflict')))],
+  ['needs-decision.double-landing', 'conflict, reason double-landing (I35 S8)', () => classifyResult({ ...settle('conflict'), reason: 'double-landing' })],
+  ['needs-decision.double-landing', 'PendingCallError.settled conflict double-landing', () => classifyError(new PendingCallError(entry, 'earlier', { ...settle('conflict'), reason: 'double-landing' }))],
   ['needs-decision.undecidable', 'undecidable', () => classifyResult(settle('undecidable'))],
   ['locked.unreadable', 'unreadable row', () => classifyResult(settle('unreadable'))],
   ['locked.unreadable', 'JournalUnreadableError', () => classifyError(new JournalUnreadableError('k1', new Error('bad tag')))],
@@ -39,6 +47,9 @@ const cases: [string, string, () => Decision][] = [
   ['not-sent.coin-conflict', 'CoinConflictError', () => classifyError(new CoinConflictError([{ other: { label: 'o', pid: 2 }, zswap: [], dust: ['d1'] }]))],
   ['not-sent.value', 'JournalValueError', () => classifyError(new JournalValueError('$.m', 'Map'))],
   ['not-sent.insufficient-funds', 'InsufficientFunds marked not sent', () => classifyError(new NotSentError('no funds', { cause: connector('InsufficientFunds') }))],
+  ['not-sent.wallet-refused', 'WalletRefusedError (Rejected at submit, entry kept)', () => classifyError(new WalletRefusedError(connector('Rejected'), refusedEntry, 'kept', '2026-12-19T13:02:00.000Z', ''))],
+  ['not-sent.wallet-refused', "WalletRefusedError (the app's NotSentError from submitTx)", () => classifyError(new WalletRefusedError(new NotSentError('app: not sent'), refusedEntry, 'kept', undefined, ''))],
+  ['not-sent.refused-until-ttl', 'pending row, reason refused-until-ttl (in its slot)', () => classifyResult(settleS8('pending', { reason: 'refused-until-ttl' }))],
   ['not-sent.wallet-rejected', 'Rejected marked not sent', () => classifyError(new NotSentError('no', { cause: connector('Rejected') }))],
   ['not-sent.wallet-rejected', 'PermissionRejected marked not sent', () => classifyError(new NotSentError('no', { cause: connector('PermissionRejected') }))],
   ['checking.stale', 'StaleDecisionError', () => classifyError(new StaleDecisionError('k1', { id: 'e' }, { id: 'f' }, 'replaced'))],
@@ -108,6 +119,12 @@ for (const [row, state, start, sent, how] of [
   assert.equal(r.decision?.row, row); assert.equal(r.sends, 1); assert.equal((await intents.get(f.keyFor('c1', 'ps')))?.sent, 'maybe');
   seen.add(row); pass++;
   lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} NotSentError after this send's beforeSubmit event (flow.onEvent)`);
+}
+{ // S8: RefusedCallLandedError for a refused entry this intent did not record (another call's): a person decides
+  const r = await createFlow({ guard: { callTx: async () => { throw new RefusedCallLandedError({ ...refusedEntry, id: 'e-other' }, settleS8('stored', { journal: 'removed' }, { id: 'e-other', refused: refusedEntry.refused })); }, reconcile: async () => [] }, readState: async () => null, sleep: async () => {} }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
+  const row = 'needs-decision.refused-landed-other';
+  assert.equal(r.decision?.row, row); assert.equal(r.status, 'human'); seen.add(row); pass++;
+  lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} RefusedCallLandedError of an entry the intent did not record as refused`);
 }
 {
   const r = await createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => [] }, readState: async () => ({ m: new Map() }) }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });

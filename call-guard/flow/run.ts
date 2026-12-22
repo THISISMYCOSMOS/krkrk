@@ -28,6 +28,13 @@
 // "Not sent" after flow saw the send handed over (its beforeSubmit / submitted event) is no evidence either: flow waits
 // for reconcile() (checking.handed-over) and keeps 'maybe' (a wallet that refuses after relaying, REPORT §1).
 //
+// A wallet refusal (I35 S8, WalletRefusedError: the wallet said "refused" at submit; the guard keeps the entry until
+// TTL + margin because a wallet may relay first) stops the drive for a person (not-sent.wallet-refused; flow never
+// re-prompts the wallet by itself) and is no evidence of "not sent": the intent stays 'maybe' and records the entry as
+// one of its refusedIds. retry(key) then sends only through guard.callTx, which asks the chain about that entry first:
+// landed -> RefusedCallLandedError -> done.refused-landed (this intent's refused entry; another call's is a person's),
+// still not on chain -> moved aside and the new call goes, a double landing later -> a person (double-landing).
+//
 // One driver per intent (REPORT §2 나): tabs that share the intent store would each resume the same intent and send it
 // twice. Every drive (call / resume / retry) first claims the intent: a Web Lock named after the key where the platform
 // has one (navigator.locks: released when the tab dies), otherwise a lease in the intent written with the store's
@@ -79,6 +86,12 @@ export interface Intent {
   entryId?: string;
   /** That entry's tx ids (beforeSubmit / submitted), for the person deciding. */
   txIds?: string[];
+  /**
+   * I35 S8: entries of this intent's sends that the wallet said it refused (WalletRefusedError.refusedEntry). Kept across
+   * sends: such an entry may still land until TTL + margin (the guard keeps it, and moves it aside when the next send
+   * goes). Its landing is this intent's (RefusedCallLandedError -> done), its double landing a person's.
+   */
+  refusedIds?: string[];
   /** Intent id (random): with rev, what compareAndSet compares. Absent in an intent of an older flow. */
   id?: string;
   /** Revision: +1 on every write by flow. */
@@ -173,8 +186,15 @@ function hashOf(s: unknown): string | null {
   try { assertJournalable(s, 'stored private state'); return stateHash(s); } catch { return null; }
 }
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null;
-/** The entry a callTx error names as its own: CallNotStoredError (handed over, not stored). Never a PendingCallError's. */
+/** I35 S8: callTx threw WalletRefusedError (the wallet said it refused at submit; its entry is kept as refusedEntry). */
+const walletRefusal = (e: unknown): e is { refusedEntry: { id: string; txIds?: readonly string[] } } =>
+  isObj(e) && e.name === 'WalletRefusedError' && isObj(e.refusedEntry) && typeof e.refusedEntry.id === 'string';
+/**
+ * The entry a callTx error names as its own: CallNotStoredError (handed over, not stored), or WalletRefusedError's kept
+ * entry (S8: the wallet may have relayed it). Never a PendingCallError's.
+ */
 function ownEntry(e: unknown): { id: string; txIds?: string[] } | undefined {
+  if (walletRefusal(e)) return { id: e.refusedEntry.id, ...(Array.isArray(e.refusedEntry.txIds) ? { txIds: e.refusedEntry.txIds.map(String) } : {}) };
   if (!isObj(e) || wasNotSent(e) || typeof e.outcome !== 'string' || typeof e.journal !== 'string' || !isObj(e.entry) || typeof e.entry.id !== 'string') return undefined;
   return { id: e.entry.id, ...(Array.isArray(e.entry.txIds) ? { txIds: e.entry.txIds.map(String) } : {}) };
 }
@@ -317,6 +337,14 @@ export function createFlow(o: FlowOptions) {
     let rows: SettleResult[];
     try { rows = await guard.reconcile({ deadlineMs: maxWait }); }
     catch (e) { return { d: classifyError(e), mine: false }; } // InvariantError -> halted; the journal did not list -> wait
+    // I35 S8: a refused entry of this intent moved aside (<key>.r.<id>) that a person must decide (double landing) wins
+    const ids = it.refusedIds ?? [];
+    const asideRow = rows.find((r) => r.key !== it.key && r.entry && (r.entry as any).slot === it.key && ids.includes((r.entry as any).id) && (r.outcome === 'conflict' || r.outcome === 'undecidable'));
+    if (asideRow) {
+      const d = classifyResult(asideRow);
+      step({ kind: 'decision', key: it.key, from: 'reconcile', decision: d });
+      return { d, mine: false };
+    }
     const row = rows.find((r) => r.key === it.key);
     const id = row?.entry && typeof (row.entry as any).id === 'string' ? (row.entry as any).id as string : undefined;
     // this intent's row: the entry it recorded for its last send (never by time: REPORT §2 가/다)
@@ -353,17 +381,29 @@ export function createFlow(o: FlowOptions) {
         await h.q;
         if (!failed) { await finish(h); return { status: 'done', key, result, sends }; }
         d = classifyError(err);
+        // I35 S8: the refused call that landed (RefusedCallLandedError) is this intent's only if flow recorded it as one
+        // of its own refused sends; another call's landing says nothing of this intent (it was not sent): a person decides
+        if (d.row === 'done.refused-landed' && !(isObj(err) && isObj((err as any).entry) && (h.it.refusedIds ?? []).includes((err as any).entry.id))) {
+          d = { verdict: 'human', row: 'needs-decision.refused-landed-other', state: 'needs-decision', reason: 'refused-landed-other' };
+        }
         // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (a wallet that refuses after
         // relaying, REPORT §1): not taken as evidence. The node may have the bytes: reconcile() decides from the chain.
         const refusedLate = s.handed === true && wasNotSent(err);
         if (refusedLate && d.verdict === 'retry') d = { verdict: 'wait', row: 'checking.handed-over', state: 'checking', reason: 'handed-over' };
-        missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');
+        // a wallet refusal is no evidence either (S8: the wallet may have relayed it; the guard keeps its entry)
+        missed = !refusedLate && !walletRefusal(err) && (wasNotSent(err) || d.state === 'dropped');
         step({ kind: 'decision', key, from: 'callTx', decision: d });
         const own = ownEntry(err);
         if ((wasNotSent(err) && !refusedLate) || own) {
           // not sent: no entry of this send is on the chain (a PendingCallError names another call's entry); handed
           // over: the error names this send's entry, whatever the events said
-          const ok = await put(h, (c) => { const n: Intent = { ...c }; delete n.entryId; delete n.txIds; if (own) { n.entryId = own.id; if (own.txIds?.length) n.txIds = own.txIds; } return n; });
+          const refused = walletRefusal(err);
+          const ok = await put(h, (c) => {
+            const n: Intent = { ...c }; delete n.entryId; delete n.txIds;
+            if (own) { n.entryId = own.id; if (own.txIds?.length) n.txIds = own.txIds; }
+            if (refused && own && !(c.refusedIds ?? []).includes(own.id)) n.refusedIds = [...(c.refusedIds ?? []), own.id];
+            return n;
+          });
           if (!ok) return lost();
         }
       } else {

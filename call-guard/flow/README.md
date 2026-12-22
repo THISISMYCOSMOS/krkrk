@@ -32,6 +32,8 @@ const r = await flow.call({ contractAddress, privateStateId, circuitId: 'vote', 
 
 보낼 때마다 그 직전에 의도에 `sent: 'maybe'`를 적어요. flow가 그 보내기가 체인에 안 갔고 갈 수도 없다는 **증거를 직접 봤을 때만** `sent: 'no'`로 바꿔요: `callTx`가 guard의 "안 보냄"(`wasNotSent`, `PendingCallError` 포함)으로 실패했거나, guard가 `dropped`로 증명했을 때(`CallNotStoredError`, 또는 이 의도 항목의 `reconcile()` 줄). 단 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봤으면 그 뒤의 "안 보냄"은 증거로 치지 않아요(`checking.handed-over`: 보내지 않고 기다렸다가 체인으로 판정, 의도는 `'maybe'` 그대로). 전달한 뒤 거절로 답하는 지갑(REPORT §1)이 그 경우예요. `done`은 flow가 직접 본 것에서만 나와요: `callTx`의 값, 또는 이 의도 항목의 `stored` 줄.
 
+지갑이 거절했다고 답한 경우(S8, I35 S8)는 증거가 아니에요. `WalletRefusedError`가 오면 guard는 그 항목을 지우지 않고 `refusedEntry`로 남겨 두고(TTL+여유까지, `settlesAfter`), flow는 의도를 `sent: 'maybe'` 그대로 두고 그 항목 id를 `refusedIds`에 적은 뒤 사람에게 넘겨요(`not-sent.wallet-refused`). 다시 보내는 길은 `retry(key)`·새 `call()`뿐이고, 둘 다 `guard.callTx`로만 보내요. 같은 guard가 보내기 전에 그 거절된 항목을 먼저 체인에 묻고 옆(`<key>.r.<id>`)으로 옮겨요. 그 항목이 이미 착지했으면 보내지 않고 `RefusedCallLandedError`로 답하는데, flow는 그 항목이 `refusedIds`에 있을 때만 `done.refused-landed`(끝)로 받고, 아니면(앱이 같은 비공개 상태로 직접 부른 호출, 다른 탭) 사람에게 넘겨요(`needs-decision.refused-landed-other`). 거절된 호출과 그 뒤 호출이 둘 다 착지했을 수 있으면(`double-landing`, 그 키의 줄이든 이 의도의 옆 항목 줄이든) 사람이 정해요. 그래서 S8 뒤로는 `onEvent`를 이어 주는 것이 거의 필수예요: 이벤트가 없으면 flow는 자기 보내기를 알아보지 못해 이런 경우를 더 자주 사람에게 넘겨요.
+
 **어느 줄이 이 의도의 것인가(REPORT §2 가·다).** 의도는 마지막 보내기의 일지 항목 id(`entryId`)와 거래 id(`txIds`)를 적어 둬요. 출처는 그 보내기 동안 온 guard 이벤트(`journal`: 증명 전에 항목이 만들어질 때, `beforeSubmit`·`submitted`: 거래 id)와 그 보내기의 `CallNotStoredError.entry`예요. 이벤트는 그 보내기가 시작된 뒤 만들어진 항목만 받고, 한 보내기 동안 항목이 둘 보이면(같은 프로세스에서 앱이 같은 비공개 상태로 `guard.callTx`를 직접 부름) 어느 것도 적지 않아요. "안 보냄"이면 적은 id를 지워요(`PendingCallError`가 가리키는 항목은 다른 호출의 것). `reconcile()` 줄은 그 항목 id가 의도가 적은 것과 같을 때만 이 의도의 것이에요. 예전처럼 시각(`createdAt`)으로 견주지 않아요: 의도보다 뒤에 적힌 항목도 다른 호출(앱이 다른 회로로 부른 `guard.callTx`, 다른 탭)의 것일 수 있어서, 그 `dropped`를 "이 의도는 안 감"으로, 그 `stored`를 "이 의도 끝"으로 읽으면 두 번 보내기와 거짓 "완료"가 났어요. 적은 id가 없는 의도(이벤트를 안 이어 줌, 예전 flow의 의도)에는 어느 줄도 이 의도의 것이 아니에요.
 
 `resume(key)`는 먼저 `reconcile()`을 묻고 그 줄로 판정해요. 다른 항목의 줄 가운데 이미 끝난 것(`stored`·`dropped`)은 "이 의도의 항목 없음"으로 읽고, 아직 남은 것(`pending` 등)은 그 줄대로 기다려요(그 항목이 자리를 잡고 있으니까요). 일지에 이 의도의 항목이 없으면:
@@ -54,13 +56,16 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | 줄 | 판정 | 입력 | flow가 하는 일 |
 |---|---|---|---|
 | `done` | done | 의도가 적어 둔 항목(`entryId`)의 `stored`, callTx 값 | 의도 지움, 끝 |
+| `done.refused-landed` | done | 이 의도의 거절된 항목(`entry.refused`)의 `stored` 줄, 또는 RefusedCallLandedError(`settled` stored)이고 그 항목이 이 의도가 거절로 적어 둔 것(`refusedIds`): 지갑이 거절했다던 보내기가 결국 착지(I35 S8) | 의도 지움, 끝(다시 보내지 않음) |
 | `dropped` | retry | 이 의도 항목의 `dropped`(체인이 못 들어간다고 증명, I35) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `dropped.failed` | retry | `dropped`, detail FailEntirely(TTL+여유 지남) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `pending` | wait | `pending` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
+| `pending.resent` | wait | `pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.failed-until-ttl` | wait | `pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `offline` | wait | `offline` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `busy` | wait | `busy` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `needs-decision.conflict` | human | `conflict` | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): resolve(key, action, seen) |
+| `needs-decision.double-landing` | human | `conflict`, reason `double-landing`(거절된 호출과 그 뒤 호출이 둘 다 착지했을 수 있음, I35 S8). 이 의도가 거절로 적어 둔 옆 항목(`<key>.r.<id>`)의 줄도 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): resolve(key, action, seen)(`drop`이면 allowLanded) |
 | `needs-decision.undecidable` | human | `undecidable` | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): resolve(key, action, seen) |
 | `locked.unreadable` | human | `unreadable`, JournalUnreadableError | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 비밀번호 다시 또는 운영자 discard |
 | `foreign` | human | `foreign` | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 계정·망 바꾸기 또는 운영자 discard |
@@ -68,6 +73,8 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `not-sent.coin-conflict` | wait | CoinConflictError(보내지 않음, 다른 거래가 같은 코인) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `not-sent.value` | human | JournalValueError(같은 호출은 같은 이유로 또 실패) | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음) |
 | `not-sent.insufficient-funds` | human | DAppConnectorAPIError `InsufficientFunds`(4.1.0), wasNotSent일 때만 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 잔액 채우기 |
+| `not-sent.wallet-refused` | human | WalletRefusedError(지갑이 submitTx에서 거절했다고 답함, 항목은 `refusedEntry`로 TTL+여유까지 남음, I35 S8) | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 사람이 거절함. retry(key)·새 call()은 guard.callTx로만 보냄(같은 guard가 그 항목을 먼저 체인에 묻고, 착지했으면 보내지 않음). 의도는 `sent: 'maybe'` 그대로 |
+| `not-sent.refused-until-ttl` | retry | 이 의도 항목의 `pending`, reason `refused-until-ttl`(거절된 항목이 아직 체인에 없음, 다음 호출을 막지 않음) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회). guard가 그 항목을 먼저 체인에 묻고 옆으로 옮김(착지했으면 RefusedCallLandedError). 사람 판정 뒤의 resume()은 보내지 않음 |
 | `not-sent.wallet-rejected` | human | DAppConnectorAPIError `Rejected`·`PermissionRejected`, wasNotSent일 때만 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 사람이 거절함 |
 | `checking.stale` | wait | StaleDecisionError | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `checking.pending-call` | wait | PendingCallError(settled 없음 또는 stored·dropped) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
@@ -81,6 +88,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `not-sent.no-entry` | retry | 일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄 포함) + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: 'no'`) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `needs-decision.no-entry` | human | 일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄, 항목을 적어 두지 못한 의도 포함) + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: 'maybe'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call() |
 | `checking.handed-over` | wait | wasNotSent 표시(지갑 거절 포함)인데 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봄: 노드에 갔을 수 있음(REPORT §1) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정. 의도는 `sent: 'maybe'` 그대로 |
+| `needs-decision.refused-landed-other` | human | RefusedCallLandedError인데 그 거절된 항목이 이 의도가 적어 둔 것이 아님(앱이 같은 비공개 상태로 직접 부른 호출, 다른 탭): 이 의도는 보내지 않았음 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 이 동작을 한 번 더 원하는지 사람이 정함(retry(key)면 보냄, 아니면 abandon(key)) |
 | `needs-decision.not-comparable` | human | call() 시작 때 저장된 상태가 I26 밖(해시로 비교 불가) | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음) |
 
 - call-guard 결과 9종: `stored`→`done`, `dropped`→`dropped`(`.failed`), `pending`→`pending`(`.failed-until-ttl`), `offline`, `busy`, `conflict`·`undecidable`→`needs-decision.*`, `unreadable`→`locked.unreadable`, `foreign`.
@@ -94,7 +102,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 |---|---|
 | `node test/flow.table.ts` | F3: 표 줄 전부를 실제 입력이 지나감, README = 코드 |
 | `node test/flow.run.ts` | 드라이버 규칙: callTx로만 보냄, 기다림은 안 보냄, 사람 판정 뒤 resume은 안 보냄, 예산, 키당 의도 하나. 적대적 E2E 회귀: f1(항목 없음 + 증거 없음 → 안 보냄), f5(다른 탭 때문에 바뀐 상태·다른 탭 항목의 `stored`는 끝 아님), f4(`flow` 진입점이 브라우저 번들됨). 적대적 검토 2026-12-22 회귀: §2 가(의도보다 뒤에 적힌 다른 항목의 `dropped`로 다시 보내지 않음, 이벤트로 적은 항목만 이 의도의 것), 나(저장소를 함께 쓰는 두 탭 → 한 번만 보냄: compareAndSet 임차·Web Locks, 임차를 잃은 탭은 못 보냄, 임차 갱신·풀기), 다(거절 뒤 다른 항목의 `stored`는 "완료" 아님), §1의 flow 쪽(전달을 본 뒤의 "안 보냄"은 증거 아님). 실패한 경우가 있어도 끝까지 돌고 실패 목록을 적어요 |
-| `node test/flow.mutants.ts` (`npm run test:flow-mutants`) | flow 변이: `flow/`를 임시 사본에 복사해 변이를 하나씩 넣고 flow 시험(`flow.table`, `flow.run`, `flow.grid --runs 2`)을 돌려 잡히는지 봐요. 증거 규칙·임차·끝/항목 없음·다시 보내기 문턱 |
+| `node test/flow.mutants.ts` (`npm run test:flow-mutants`) | flow 변이: `flow/`를 임시 사본에 복사해 변이를 하나씩 넣고 flow 시험(`flow.table`, `flow.run`, `flow.grid --runs 2`)을 돌려 잡히는지 봐요. 증거 규칙·임차·끝/항목 없음·다시 보내기 문턱·지갑 거절(S8: 거절을 증거로 받기, 남의 거절 착지를 끝으로 받기, `refusedIds` 안 적기, 옆 항목 줄 무시, 표의 지갑 거절을 다시 보내기로). 29개 |
 | `node test/flow.grid.ts` | F1: 끊는 지점 9개 × 10회, 체인 반영 = 기기 반영, 이중 반영 0. F2: 같은 격자에 단순 백오프 재시도(B군)와 공식 오류의 상태를 바로 저장하고 다시 보내기(C군) |
 | `npm test` + `src/` diff | F4 |
 

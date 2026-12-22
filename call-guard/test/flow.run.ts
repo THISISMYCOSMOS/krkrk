@@ -2,7 +2,7 @@
 // waits never send, a person's verdict stops resume() from sending, budgets hold, one intent per key.
 // node test/flow.run.ts
 import assert from 'node:assert/strict';
-import { NotSentError, CallNotStoredError, PendingCallError, stateHash, type SettleResult } from '../src/index.ts';
+import { NotSentError, CallNotStoredError, PendingCallError, WalletRefusedError, RefusedCallLandedError, stateHash, type SettleResult } from '../src/index.ts';
 import { createFlow, MemoryIntentStore, type GuardLike, type FlowStep, type FlowGuardEvent, type Intent, type IntentStore, type LockManagerLike } from '../flow/index.ts';
 
 const entry = { key: 'k', id: 'e1', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc', phase: 'submitted' as const, owner: { host: 'h', pid: 1, run: 'r' }, createdAt: 'x', updatedAt: 'x' };
@@ -391,6 +391,75 @@ await t('REPORT §1 (flow side): "not sent" after flow saw this send\'s beforeSu
     const again = await createFlow({ guard: { callTx: async () => { log.push('callTx'); return ok; }, reconcile: async () => recs.shift()!() }, intents, readState: async () => null, sleep: async () => {}, ...LATER }).retry(key);
     assert.equal(log.length, 1, 'retry(key) sent again with no evidence'); assert.notEqual(again.status, 'done');
   }
+});
+// ---- S8 (I35, ACCEPT-S8 5 "flow 갈래"): after a wallet refusal. WalletRefusedError -> a person (never re-prompted by
+// itself), a new request only through guard.callTx (which asks the chain about the refused entry first);
+// RefusedCallLandedError -> done; a double landing -> a person.
+const REFUSED = '2026-12-19T12:00:00.000Z';
+const refusedErr = (id: string) => new WalletRefusedError(Object.assign(new Error('user rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected' }), { ...entry, id, txIds: ['aa'], refused: REFUSED }, 'kept', '2026-12-19T13:02:00.000Z', '');
+const landedErr = (id: string) => new RefusedCallLandedError({ ...entry, id, refused: REFUSED }, { key: '', entry: { id, refused: REFUSED } as any, outcome: 'stored', detail: 'landed; saved', ms: 1, journal: 'removed' });
+await t('S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx', async () => {
+  const key = keyOfFlow();
+  const { flow, log, intents } = setup({ calls: [async () => { throw refusedErr('eR'); }, async () => ok], recs: [async () => row('pending', { key, entry: { id: 'eR', refused: REFUSED } as any, reason: 'refused-until-ttl', retryAfterMs: 60_000 }), async () => row('pending', { key, entry: { id: 'eR', refused: REFUSED } as any, reason: 'refused-until-ttl', retryAfterMs: 60_000 })] }, { v: null });
+  const r = await flow.call(opts);
+  assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'not-sent.wallet-refused'); assert.equal(r.sends, 1);
+  const it = await intents.get(key);
+  assert.equal(it?.sent, 'maybe', 'a refusal is no evidence of "not sent"'); assert.equal(it?.entryId, 'eR'); assert.deepEqual(it?.refusedIds, ['eR']); assert.equal(it?.human, true);
+  const r2 = await flow.resume(key);
+  assert.equal(r2.status, 'human'); assert.equal(log.filter((x) => x === 'callTx').length, 1, 'resume() never re-prompts the wallet');
+  const r3 = await flow.retry(key);
+  assert.equal(r3.status, 'done'); assert.equal(log.filter((x) => x === 'callTx').length, 2, 'retry(key): one more send, through callTx');
+  assert.equal(await intents.get(key), null);
+});
+await t('S8: refused, then retry(key): the guard finds the refused send landed (RefusedCallLandedError) -> done.refused-landed, intent gone, the action once', async () => {
+  const key = keyOfFlow();
+  const { flow, log, intents } = setup({ calls: [async () => { throw refusedErr('eR'); }, async () => { throw landedErr('eR'); }], recs: [async () => row('pending', { key, entry: { id: 'eR', refused: REFUSED } as any, reason: 'refused-until-ttl' })] }, { v: null });
+  assert.equal((await flow.call(opts)).decision?.row, 'not-sent.wallet-refused');
+  const r = await flow.retry(key);
+  assert.equal(r.status, 'done'); assert.equal(r.decision?.row, 'done.refused-landed'); assert.equal(await intents.get(key), null);
+  assert.equal(log.filter((x) => x === 'callTx').length, 2);
+});
+await t('S8: refused, the watch saw it land -> resume(): the recorded refused entry stored -> done.refused-landed, 0 sends', async () => {
+  const key = keyOfFlow();
+  const { flow, log, intents } = setup({ calls: [async () => { throw refusedErr('eR'); }], recs: [async () => row('stored', { key, journal: 'removed', entry: { id: 'eR', refused: REFUSED } as any })] }, { v: null });
+  await flow.call(opts);
+  const r = await flow.resume(key);
+  assert.equal(r.status, 'done'); assert.equal(r.decision?.row, 'done.refused-landed'); assert.equal(r.sends, 0); assert.equal(await intents.get(key), null);
+  assert.equal(log.filter((x) => x === 'callTx').length, 1);
+});
+await t('S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)', async () => {
+  const key = keyOfFlow();
+  const { flow, log, intents } = setup({ calls: [async () => { throw landedErr('eOther'); }, async () => ok], recs: [async () => []] }, { v: null });
+  const r = await flow.call(opts);
+  assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.refused-landed-other');
+  assert.equal((await intents.get(key))?.sent, 'no', 'the guard did not send this call (wasNotSent)');
+  const r2 = await flow.retry(key);
+  assert.equal(r2.status, 'done'); assert.equal(log.filter((x) => x === 'callTx').length, 2);
+});
+await t('S8: double landing -> a person: the slot row (conflict double-landing) and an aside row of this intent\'s refused entry both win over "done"', async () => {
+  const key = keyOfFlow();
+  // the slot's call conflicts as a double landing
+  let { flow, intents } = setup({ calls: [], recs: [async () => row('conflict', { key, entry: { id: 'eN' } as any, reason: 'double-landing', storedHash: 'h' })] }, { v: null });
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', sent: 'maybe', entryId: 'eN', refusedIds: ['eR'], createdAt: 'x' });
+  let r = await flow.resume(key);
+  assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.double-landing'); assert.deepEqual(r.decision?.seen, { id: 'eN', storedHash: 'h' });
+  // the next call stored, but the refused one (moved aside, <key>.r.<id>) landed too: not "done", a person
+  ({ flow, intents } = setup({ calls: [], recs: [async () => [...row('stored', { key, journal: 'removed', entry: { id: 'eN' } as any }), ...row('conflict', { key: `${key}.r.eR`, entry: { id: 'eR', refused: REFUSED, slot: key } as any, reason: 'double-landing', storedHash: 'h2' })]] }, { v: null }));
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', sent: 'maybe', entryId: 'eN', refusedIds: ['eR'], createdAt: 'x' });
+  r = await flow.resume(key);
+  assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.double-landing'); assert.ok(await intents.get(key), 'intent kept for the person');
+  // an aside row of a refused entry that is NOT this intent's says nothing of it
+  ({ flow, intents } = setup({ calls: [], recs: [async () => [...row('stored', { key, journal: 'removed', entry: { id: 'eN' } as any }), ...row('conflict', { key: `${key}.r.eX`, entry: { id: 'eX', refused: REFUSED, slot: key } as any, reason: 'double-landing', storedHash: 'h2' })]] }, { v: null }));
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', sent: 'maybe', entryId: 'eN', refusedIds: ['eR'], createdAt: 'x' });
+  assert.equal((await flow.resume(key)).status, 'done');
+});
+await t('S8: WalletRefusedError after flow saw this send\'s beforeSubmit -> still the person\'s refusal (not a silent wait), sent maybe', async () => {
+  const key = keyOfFlow();
+  let f: any; const intents = new MemoryIntentStore(); const log: string[] = [];
+  f = createFlow({ guard: { callTx: async () => { log.push('callTx'); f.onEvent(jev(key, 'eR')); f.onEvent(jev(key, 'eR', undefined, 'beforeSubmit', ['aa'])); throw refusedErr('eR'); }, reconcile: async () => [] }, intents, readState: async () => null, sleep: async () => {} });
+  const r = await f.call(opts);
+  assert.equal(r.decision?.row, 'not-sent.wallet-refused'); assert.equal(r.status, 'human'); assert.equal(log.length, 1);
+  const it = await intents.get(key); assert.equal(it?.sent, 'maybe'); assert.equal(it?.entryId, 'eR'); assert.deepEqual(it?.refusedIds, ['eR']);
 });
 await t('claimMode: Web Locks, else the store\'s compareAndSet, else none', async () => {
   const base = { guard: counted(async () => [], []), readState: async () => null };
