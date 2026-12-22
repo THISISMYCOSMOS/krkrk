@@ -55,13 +55,13 @@ export const PSID = 'counterPrivateState';
 // On this devnet the wallet's submit returns once the tx is in a block, and the indexer shows it ~1 s later.
 export const DEVNET = { ttlSeconds: 60, ttlMarginMs: 30_000, waitMs: 15_000, pollMs: 1_000, callTimeoutMs: 300_000, blockMs: 6_000 };
 const INITIAL = { privateCounter: 0 };
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const short = (e: unknown) => String((e as any)?.message ?? e).replace(/\s+/g, ' ').slice(0, 160);
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const env = { walletNetworkId: 'undeployed', networkId: 'undeployed', indexer: INDEXER, indexerWS: INDEXER_WS, node: NODE, nodeWS: NODE.replace(/^http/, 'ws'), proofServer: PROOF, faucet: undefined };
 const app: any = await import(pathToFileURL(path.join(APP, 'index.js')).href);
-export const compiled: any = CompiledContract.make('counter', app.Counter.Contract).pipe(CompiledContract.withWitnesses(app.witnesses), CompiledContract.withCompiledFileAssets(ZK));
+export const compiled: any = CompiledContract.make('counter', app.Counter.Contract).pipe(CompiledContract.withWitnesses(app.witnesses as never), CompiledContract.withCompiledFileAssets(ZK));
 
 async function gql(query: string, variables: Record<string, unknown> = {}) {
   const r = await fetch(INDEXER, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(10_000) });
