@@ -123,7 +123,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `list()`: `.entry` 파일 전부. 못 읽는 항목은 던지지 않고 `unreadable`에 담아요. 항목은 `createdAt` 순. `listInfo()`는 같은 목록을 `EntryInfo`(평문 `nextPrivateState` 없는 동결 사본)로 돌려줘요.
 - `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 빈 파일이면 그대로 둬요. 저장된 항목의 `id`를 읽지 못하면 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
 - `hold(key)`: guard가 쓰는 프로세스 간 잠금. 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
-- `reopenable()`(S8, I31): 재시작 뒤 이 폴더의 항목을 읽을 수 있는지 봐요. 소금 파일을 다시 읽어, 없거나 못 읽거나 이 저장소가 열 때 읽은 소금과 다르면(다른 프로세스가 폴더를 지우고 다시 만듦) 그 이유를, 아니면 `null`을 돌려줘요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요. `JournalStore`의 선택 메서드라 IndexedDB·메모리 저장소에는 없어요.
+- `reopenable()`(S8, I31): 재시작 뒤 이 폴더의 항목을 읽을 수 있는지 봐요. 소금 파일을 다시 읽어, 없거나 못 읽거나 이 저장소가 열 때 읽은 소금과 다르면(다른 프로세스가 폴더를 지우고 다시 만듦) 그 이유를, 아니면 `null`을 돌려줘요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요. `JournalStore`의 선택 메서드라 메모리 저장소에는 없어요(IndexedDB는 아래).
 - 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid가 이 프로세스와 같은데 `run`이 다름(재시작), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 잠금 파일을 고유한 이름으로 `rename` 하고(원자적), 옮긴 내용이 버리기로 판단한 그 내용인지 확인해요. 그 사이 다른 쪽이 새 잠금을 잡았으면 `link()`로 되돌려 놓아요.
 - `FileJournalStore.open(dir, password, { readOnly: true })`: 폴더나 `salt`가 없으면 던지고, 폴더·소금·잠금을 만들지 않아요. `get`·`list`·`listInfo`만 되고 `create`·`put`·`remove`·`hold`는 던져요(`doctor`가 써요).
 - 남는 전제: 파일 시스템이 `link()`·`rename()`을 원자적으로 해야 해요(로컬 파일 시스템은 그래요. NFS 등 네트워크 파일 시스템은 전제 밖). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT)에서는 `create()`가 던져요.
@@ -137,6 +137,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `entries` | `<key>#id` | 그 항목의 `id`(평문). 같은 트랜잭션 안에서 주인을 확인하려고 봉투 옆에 둬요. 난수 UUID라 비공개 정보가 아니에요. |
 
 - 모든 쓰기는 `durability: 'strict'`인 readwrite 트랜잭션 하나이고, 트랜잭션이 끝난 뒤에 호출이 다음으로 가요.
+- `reopenable(key?, id?)`(0.1.1-rc4, I31, ACCEPTANCE-RC3 #7): 새로 고친 탭이 이 항목을 읽을 수 있는지 봐요. 데이터베이스를 이름으로 다시 열어(없으면 만들지 않음) `salt`가 이 저장소의 키를 만든 그 소금인지, `<key>#id`가 그 `id`인지 보고, 아니면 그 이유를 돌려줘요. 2초까지만 기다려요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요.
 - `create()`는 같은 트랜잭션 안에서 키를 확인하고 `add()`해요. `put()`·`remove()`도 같은 트랜잭션 안에서 `<key>#id`를 확인해서, 탭 사이에서도 정확해요.
 - `get()`·`list()`는 봉투를 푼 항목의 `id`를 `<key>#id`와 맞대요(0.1.1). `#id`가 없거나 다른 호출의 것이면 그 항목은 읽을 수 없음(`JournalUnreadableError`, `list()`는 `unreadable`)이에요. guard의 `reconcile()`은 `unreadable`로 알리고 `discard(key)`로 지워요.
 - 봉투는 있는데 `#id`가 없으면 `put()`·`remove(key, id)`는 아무것도 바꾸지 않고 던져요(I33 나). `#id`가 다른 호출의 것이면 주인 확인은 `#id`를 따라가요: `put()`은 `JournalOwnershipError`, `remove(key, id)`는 그대로 둬요. 시험: `test/idb.unit.ts` "#id: written with every entry …", `test/journal-contract.unit.ts` "[indexeddb] …" 7줄.

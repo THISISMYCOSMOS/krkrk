@@ -55,3 +55,50 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   await s.remove(k2); assert.equal(await raw('readonly', (os) => os.get(`${k2}#id`)), undefined);
   console.log('ok #id: written with every entry; a box without it -> get/list unreadable, put/remove(key, id) refused with nothing changed, guard reconcile says unreadable and discard(key) clears it; a #id of another call -> unreadable, owner check follows #id');
 }
+
+// ACCEPTANCE-RC3 #7 (s5-idb-faults): the site data was cleared, or only the salt, while this tab stays open. Its key is in
+// memory, so its entries still read fine here, and after a reload nobody can read them: that is not 'kept'. (The private
+// state such a call lands with is lost either way: the journal cannot bring back a cleared database; it must not promise to.)
+{
+  const { createCallGuard, CallNotStoredError, WalletRefusedError } = await import('../src/index.ts');
+  const PW = 'demo-password-123'; let n = 0;
+  const conn = (name: string) => new Promise<IDBDatabase>((ok, bad) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+  const edit = async (name: string, f: (t: IDBTransaction) => void) => { const db = await conn(name); const t = db.transaction(['entries', 'meta'], 'readwrite'); f(t); await new Promise<void>((ok) => { t.oncomplete = () => ok(); }); db.close(); };
+  const clearAll = (name: string) => edit(name, (t) => { t.objectStore('entries').clear(); t.objectStore('meta').clear(); });
+  const cases: [string, ((name: string) => Promise<void>) | null, RegExp | null][] = [
+    ['nothing happened', null, null],
+    ['site data cleared (both stores)', clearAll, /holds no salt any more/],
+    ['only the salt cleared', (name) => edit(name, (t) => { t.objectStore('meta').clear(); }), /holds no salt any more/],
+    ['cleared, then made again by another tab', async (name) => { await clearAll(name); await new IndexedDbJournalStore(name, PW).list(); }, /holds another salt/],
+  ];
+  const rows: string[] = [];
+  for (const [what, hit, says] of cases) for (const answer of ['accepted', 'refused'] as const) {
+    const name = `f7-${n++}`; const store = new IndexedDbJournalStore(name, PW); let state: any = { votes: 0 }; const landed = new Set<string>();
+    const mk = (journal: IndexedDbJournalStore) => createCallGuard({
+      privateStateProvider: { get: async () => state, set: async (_k: string, v: any) => { state = v; } },
+      midnightProvider: { submitTx: async (t: any) => { await hit?.(name); if (answer === 'refused') throw Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); return t.id; } },
+    }, { journal, waitMs: 20, pollMs: 5,
+      chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
+      sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { votes: 1 }, unprovenTx: { id: 'ab01', ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (t: any) => ({ txIds: [t.id], ttl: t.ttl, zswap: [], dust: [] }) } as any });
+    const g = mk(store); const err = await g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote' } as any).then(() => null, (x) => x);
+    assert.ok(answer === 'refused' ? err instanceof WalletRefusedError : err instanceof CallNotStoredError && err.outcome === 'pending', `${what}: ${err}`);
+    const [again] = await g.reconcile(); // the same tab looks again: the entry reads fine here
+    landed.add('ab01'); const after = await mk(new IndexedDbJournalStore(name, PW)).reconcile(); // a reload
+    const saved = state.votes === 1;
+    assert.equal(err.journal, says ? 'unknown' : 'kept', `${what}, ${answer}: callTx said ${err.journal}, and after a reload the call was ${saved ? 'saved' : 'lost'}`);
+    assert.equal(again.journal, says ? 'unknown' : 'kept', `${what}, ${answer}: reconcile said ${again.journal}`);
+    for (const text of [answer === 'refused' ? err.message : err.detail, again.detail]) if (says) assert.match(text, says); else assert.doesNotMatch(text, /reload/);
+    assert.equal(saved, says === null); if (says) assert.ok(after.every((r) => r.outcome === 'unreadable' && r.journal === 'unknown'), JSON.stringify(after));
+    if (answer === 'accepted') rows.push(`${what}: ${err.journal}`);
+  }
+  console.log(`ok ACCEPTANCE-RC3 #7 / I31 'kept' only when a reload can read the entry back (callTx, a wallet refusal, reconcile(); an unreadable row is 'unknown' too): ${rows.join('; ')}`);
+
+  // reopenable() itself: it never makes the database, never hangs behind a deletion, looks at the entry it is asked about
+  const s7 = new IndexedDbJournalStore('f7-r', PW); await s7.create({ ...e, id: 'r1' });
+  assert.deepEqual([await s7.reopenable(), await s7.reopenable(key, 'r1')], [null, null]); assert.match((await s7.reopenable(key, 'other'))!, /does not hold this entry/); assert.match((await s7.reopenable('00', 'r1'))!, /does not hold this entry/);
+  const del = indexedDB.deleteDatabase('f7-r'); await new Promise<void>((ok) => { del.onblocked = () => ok(); }); // waits for s7's connection
+  const t0 = performance.now(); assert.match((await s7.reopenable(key, 'r1'))!, /could not be opened again within 2 s/); assert.ok(performance.now() - t0 < 4_000);
+  const own: IDBDatabase = await (s7 as any).db; own.close(); await new Promise<void>((ok) => { del.onsuccess = () => ok(); }); await new Promise((r) => setTimeout(r, 20));
+  assert.match((await s7.reopenable(key, 'r1'))!, /is gone/); assert.ok(!(await indexedDB.databases()).some((d) => d.name === 'f7-r'), 'looking made the database again');
+  console.log('ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)');
+}

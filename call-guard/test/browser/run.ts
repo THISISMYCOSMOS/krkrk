@@ -343,6 +343,23 @@ const midProof = async (setup: (p: any) => Promise<void>) => {
   assert.equal(q.r, 'stored:SucceedEntirely'); assert.deepEqual(q.by, ['A']); assert.equal(q.A, '1'); assert.equal(q.wA, 1); assert.equal(q.B, '0'); assert.equal(q.wB, 0); assert.equal(q.n, 0);
   assert.equal(c.r, 'stored:SucceedEntirely'); assert.deepEqual(c.by, ['B']); assert.equal(c.A, '1'); assert.equal(c.wA, 1); assert.equal(c.B, '0'); assert.equal(c.wB, 0); assert.equal(c.n, 0);
 }
+// 15 (ACCEPTANCE-RC3 #7) a journal that a reload could not read is not called 'kept': reopenable() after the salt is cleared,
+//   both stores are cleared, a deletion waits for this tab, and the browser's own "clear site data" (CDP Storage.clearDataForOrigin).
+{
+  const { profile, b } = await fresh(); const p = await openPage(b.ctx); const seen: string[] = [];
+  const look = async (db: string, hit: () => Promise<unknown>, want: RegExp) => {
+    assert.equal(await cg(p, 'jOpen', db), null, 'a healthy journal reopens'); await hit(); const r = await cg(p, 'jLook', db);
+    assert.match(String(r.says), want, JSON.stringify(r)); assert.ok(r.ms < 4_000, `took ${r.ms} ms`); seen.push(`${db}: "${String(r.says).slice(0, 60)}" (${r.ms} ms, entry reads here: ${r.readsHere})`); return r;
+  };
+  assert.equal((await look('salt', () => cg(p, 'jClear', 'salt', ['meta']), /holds no salt any more/)).readsHere, 'yes');
+  await look('all', () => cg(p, 'jClear', 'all', ['meta', 'entries']), /holds no salt any more/);
+  const cdp = await b.ctx.newCDPSession(p);
+  const gone = await look('site', () => cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'indexeddb' }), /is gone|holds no salt/);
+  assert.equal(gone.exists, false, 'looking made the database again');
+  await look('deleting', () => cg(p, 'jDelete', 'deleting'), /could not be opened again within 2 s/);
+  report(`15 a reload could not read the journal: ${seen.join('; ')}`);
+  await stop(b, profile);
+}
 server.close();
 const cases = new Set(results.map((l) => /^\d+/.exec(l)![0])).size; // 12 and 13 report two lines each
 console.log(`ok browser: ${cases} trials passed (Chromium ${chromium.executablePath().split('/').slice(-3, -2)})`);

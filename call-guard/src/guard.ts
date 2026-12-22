@@ -22,7 +22,8 @@ export type { SettleReason } from './core/types.ts';
  * I31: what happened to the journal entry, told apart from the outcome ('stored' says only: landed and saved).
  * removed: gone. kept: still there, read (or written) under this operation's lock with the same id and not removed: the
  * next reconcile() finishes it. unknown: not confirmed either way: removing failed and reading it back did not show it,
- * it could not be read, another holder may be at it, or it was not looked at (I40: reconcile() stopped before it).
+ * it could not be read (outcome 'unreadable' too: ACCEPTANCE-RC3 #7), a restart could not read it (JournalStore
+ * reopenable()), another holder may be at it, or it was not looked at (I40: reconcile() stopped before it).
  */
 export type JournalState = 'removed' | 'kept' | 'unknown';
 /**
@@ -594,7 +595,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if ((err as { removed?: unknown } | null)?.removed === true) return { journal: 'unknown', note: `; its journal entry was removed, but that could not be made durable (${why(err)}): whether it is gone for good is unknown` };
       let back: JournalEntry | null | undefined; let readErr: unknown;
       try { back = await journal.get(e.key); } catch (x) { readErr = x; }
-      const gone = back?.id === e.id ? await afterRestart() : null; // I31 (REPORT §2 마): kept only if a restart can read it
+      const gone = back?.id === e.id ? await afterRestart(e) : null; // I31 (REPORT §2 마): kept only if a restart can read it
       const said: JournalState = back?.id === e.id && gone === null ? 'kept' : 'unknown';
       checkCleanupClaim(said, back, e.id);
       return { journal: said, note: said === 'kept'
@@ -615,10 +616,20 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * reopenable(): the salt file gone or replaced, the folder re-created by another process), or null. 'kept' is said only
    * when this is null: was "kept" for an entry that a restart reads as unreadable, so a landed call's state was lost.
    */
-  async function afterRestart(): Promise<string | null> {
+  async function afterRestart(e: JournalEntry): Promise<string | null> {
     if (typeof journal.reopenable !== 'function') return null;
-    try { const r = await journal.reopenable(); return r === null || r === undefined ? null : `the journal could not be read after a restart (${String(r).slice(0, 160)})`; }
+    try { const r = await journal.reopenable(e.key, e.id); return r === null || r === undefined ? null : `the journal could not be read after a restart (${String(r).slice(0, 160)})`; }
     catch (err) { return `whether the journal can be read after a restart cannot be told (${why(err)})`; }
+  }
+
+  /**
+   * I31 (ACCEPTANCE-RC3 #7): a result about to say 'kept' of an entry that was read and left there. Was said without this
+   * look, so an entry in an IndexedDB whose salt was cleared (site data cleared, then this call's own write put the entry
+   * back, sealed with a key no restart can derive) was 'kept' at every pass and unreadable after a reload.
+   */
+  async function reopened(e: JournalEntry, r: Settled): Promise<Settled> {
+    const gone = r.journal === 'kept' ? await afterRestart(e) : null;
+    return gone === null ? r : { ...r, journal: 'unknown', detail: `${r.detail}; ${gone}, so whether reconcile() can settle the call then is unknown (I31)` };
   }
 
   type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string; chainTime?: string; reason?: SettleReason };
@@ -642,7 +653,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I34 after a save: the entry is left to the process that holds the key now. 'kept' only if it reads back with this id (I31). */
   async function leftToHolder(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
     let back: JournalEntry | null = null; try { back = await journal.get(e.key); } catch { back = null; }
-    const gone = back !== null && back.id === e.id ? await afterRestart() : null; // I31 (REPORT §2 마)
+    const gone = back !== null && back.id === e.id ? await afterRestart(e) : null; // I31 (REPORT §2 마)
     const left: JournalState = back !== null && back.id === e.id && gone === null ? 'kept' : 'unknown'; checkCleanupClaim(left, back, e.id);
     return { journal: left, note: `; ${LOST} after the save, so its journal entry is left to that process (I34)${left === 'kept' ? ': the entry is kept, the next reconcile() removes it' : gone !== null ? `; ${gone}` : ''}` };
   }
@@ -758,7 +769,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I31 for a marker: 'kept' only if it reads back with its id and a restart can read it. */
   async function landedKept(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
     const r = await readBack(e);
-    const gone = r.journal === 'kept' ? await afterRestart() : null;
+    const gone = r.journal === 'kept' ? await afterRestart(e) : null;
     return gone === null ? r : { journal: 'unknown', note: `; ${gone} (I31)` };
   }
 
@@ -851,7 +862,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (fault !== undefined || !there || back!.refused !== entry.refused) {
       return { unmarked: fault !== undefined ? `journaling the refusal failed (${why(fault)})` : readFault !== undefined ? `reading the refusal back failed (${why(readFault)})` : there ? 'the refusal does not read back from the journal' : back ? 'the journal holds another entry' : 'the journal holds no entry for it' };
     }
-    const gone = await afterRestart();
+    const gone = await afterRestart(entry);
     const state: JournalState = gone === null ? 'kept' : 'unknown';
     if (state === 'kept') checkCleanupClaim('kept', back, entry.id);
     return { refused: new WalletRefusedError(err, entry, state, settlesAfterOf(entry), gone !== null ? `. But ${gone} (I31)` : '') };
@@ -871,7 +882,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const wrote = fault ? `; this call's journal write after the hand-over failed (${why(fault.err)})` : '';
     // I31 (REPORT §2 마, 2026-12-22): read back, but not something the next reconcile() finishes: an older copy of this
     // entry (restored from a backup: 'reserved' / 'built', read as never sent and dropped), or a journal a restart cannot read
-    const notKept = there ? (isPreSubmit(now!) && !isPreSubmit(e) ? `the journal holds an older copy of its entry (phase ${now!.phase}), which reconcile() reads as never sent` : await afterRestart()) : null;
+    const notKept = there ? (isPreSubmit(now!) && !isPreSubmit(e) ? `the journal holds an older copy of its entry (phase ${now!.phase}), which reconcile() reads as never sent` : await afterRestart(e)) : null;
     if (there && notKept !== null) return { ...r, journal: 'unknown', detail: `${r.detail}${wrote}; ${notKept}: whether reconcile() can settle the call is unknown (I31)` };
     if (there) { checkCleanupClaim('kept', now, e.id); return wrote ? { ...r, detail: `${r.detail}${wrote}, its '${now!.phase}' entry is kept` } : r; }
     const saw = readFault !== undefined ? `reading its journal entry back failed (${why(readFault)})` : now ? `the journal holds another entry (${String(now.id).slice(0, 8)})` : 'the journal holds no entry for it';
@@ -938,7 +949,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const s = await journal.get(l.key); // again under this slot's lock (I18); throws: blocked until fixed or discarded
       if (!s || s.id !== l.id) continue;
       const t = performance.now();
-      const r = await settleOrKeep(s, () => settle(s, held, undefined, false, true)); // told: it stops this call right below
+      const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, true))); // told: it stops this call right below
       const x = resultOf(s, r, performance.now() - t);
       emit(settledEvent(x));
       if (r.outcome === 'dropped') continue; // it can no longer land (its entry is gone, or the next pass removes it)
@@ -986,7 +997,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const st = c.answer.found?.status;
         if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
         const t = performance.now();
-        const r = await settleOrKeep(s, () => settle(s, held, c, false, true)); // told: it stops this call right below
+        const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, true))); // told: it stops this call right below
         const x = resultOf(s, r, performance.now() - t);
         emit(settledEvent(x));
         throw new RefusedCallLandedError(s, x);
@@ -1086,7 +1097,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!healed) {
         if (!held()) throw new PendingCallError(other, `${LOST}; nothing settled, not sent (I34)`);
         const t = performance.now();
-        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true)); // told: a refused one that landed stops this call below
+        const r = await reopened(other, await settleOrKeep(other, () => settle(other, held, undefined, true, true))); // told: a refused one that landed stops this call below
         healed = resultOf(other, r, performance.now() - t);
         emit(settledEvent(healed));
         // I35: the wallet said it refused that call, and it landed: the new call (likely the same action again) is not sent
@@ -1363,14 +1374,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const { entries, unreadable } = listed;
       const out: SettleResult[] = [];
       for (const u of unreadable) {
-        out.push({ key: u.key, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
-        emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
+        // nothing was removed, but an entry that cannot be read back is not 'kept' (I31, ACCEPTANCE-RC3 #7)
+        out.push({ key: u.key, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'unknown' });
+        emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'unknown' });
       }
       let broken: unknown; // I23: one entry's failure must not stop the others; an InvariantError is rethrown at the end
       const placed: { e: JournalEntry; at: number }[] = []; // I32 (S8): the results settled here, by their place in out
-      const failed = (err: unknown): Settled => err instanceof JournalUnreadableError
-        ? { outcome: 'unreadable', detail: why(err), journal: 'kept' }
-        : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: 'kept', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : {}) };
+      // read: this pass read the entry before it failed (the private-state store, the chain...), so it is still there
+      const failed = (err: unknown, read: boolean): Settled => err instanceof JournalUnreadableError
+        ? { outcome: 'unreadable', detail: why(err), journal: 'unknown' }
+        : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: read ? 'kept' : 'unknown', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : {}) };
       // I35 (S8): a slot's own entry is settled before the refused calls moved aside out of it, so a side entry's conflict
       // shows the stored state after its slot's call was stored (its storedHash is current when reconcile() returns)
       for (const e of [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))]) {
@@ -1385,9 +1398,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // is this entry's result (offline, or unreadable), kept, and the other entries go on.
         // I35: an entry moved aside out of a slot is settled under that slot's lock (lockKeyOf). I47: reconcile() may send
         // a sent call's journaled bytes again (mayResend).
+        let read = false;
         const run = withLock(lockKeyOf(e.key), async (held) => {
-          const cur = await journal.get(e.key); if (cur?.id !== e.id) return null;
-          try { return await settle(cur, held, undefined, true); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
+          const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
+          try { return await reopened(cur, await settle(cur, held, undefined, true)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
         });
         type Ran = { v: Settled | null | typeof BUSY } | { x: unknown };
         const raced = await Promise.race([run.then((v): Ran => ({ v }), (x: unknown): Ran => ({ x })), stop.at.then(() => null)]);
@@ -1395,14 +1409,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           out.push({ key: e.key, entry: info, outcome: 'busy', detail: `${stop.reason()} while this entry was being settled; that goes on in the background and sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown', ...times(e, {}) });
           run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },
             (err) => {
-              emit(settledEvent(resultOf(e, failed(err), performance.now() - t)));
+              emit(settledEvent(resultOf(e, failed(err, read), performance.now() - t)));
               // I40 / FABLE-REVIEW-G recommendation 6: an InvariantError is never swallowed, also after reconcile() returned
               if (err instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: err.message }); fail(err); }
             });
           continue;
         }
         let got: Settled | null | typeof BUSY;
-        if ('x' in raced) { if (raced.x instanceof InvariantError) broken ??= raced.x; got = failed(raced.x); } else got = raced.v;
+        if ('x' in raced) { if (raced.x instanceof InvariantError) broken ??= raced.x; got = failed(raced.x, read); } else got = raced.v;
         if (got === null) continue; // settled or replaced meanwhile
         const r: Settled = got === BUSY ? { outcome: 'busy', detail: 'another call or reconcile is working on this private state (this process or another tab)', journal: 'unknown' } : got;
         const x = resultOf(e, r, performance.now() - t);
@@ -1418,9 +1432,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const group = lockKeyOf(e.key);
         if (!placed.slice(i + 1).some((p) => lockKeyOf(p.e.key) === group && out[p.at].outcome === 'stored')) continue;
         const t = performance.now();
-        let got: Settled | null | typeof BUSY;
-        try { got = await withLock(group, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try { return await settle(cur, held); } finally { Object.assign(e, cur); } }); }
-        catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err); }
+        let got: Settled | null | typeof BUSY; let read = false;
+        try { got = await withLock(group, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try { return await reopened(cur, await settle(cur, held)); } finally { Object.assign(e, cur); } }); }
+        catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err, read); }
         if (got === null || got === BUSY) continue; // gone meanwhile, or held elsewhere: the result stays as it was
         const y = resultOf(e, got, performance.now() - t);
         emit(settledEvent(y)); out[at] = y;
@@ -1463,7 +1477,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const at = (ms: number) => { next = next === undefined ? ms : Math.min(next, ms); };
       for (const r of rs) {
         if ((r.outcome === 'stored' || r.outcome === 'dropped') && r.journal === 'removed') continue;
-        if (r.entry?.landed !== undefined && r.reason === 'refused-landed' && r.journal === 'kept') continue; // ACCEPTANCE-RC3 #1: settled; it waits to be told, not for the chain
+        if (r.entry?.landed !== undefined && r.reason === 'refused-landed') continue; // ACCEPTANCE-RC3 #1: settled; it waits to be told, not for the chain
         if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));
         else if (OPEN_TO_PERSON.has(r.outcome)) at(maxMs);
         else at(clamp(offlineMs)); // offline, busy, or settled with its entry not removed

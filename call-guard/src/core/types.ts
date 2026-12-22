@@ -141,8 +141,10 @@ export interface JournalStore {
    * object derived its key from (an age-based cleaner removed it; the folder was deleted and another process made it
    * again with a new salt): its entries read fine in this process but are unreadable after a restart. The guard calls it
    * before it says 'kept'. A store without it is taken as reopening what it reads.
+   * ACCEPTANCE-RC3 #7: IndexedDbJournalStore opens its database again by name and looks there: gone, no salt, another
+   * salt, or no entry `id` under `key`. key, id: the entry the guard is about to call kept (a store may ignore them).
    */
-  reopenable?(): Promise<string | null>;
+  reopenable?(key?: string, id?: string): Promise<string | null>;
 }
 
 /**

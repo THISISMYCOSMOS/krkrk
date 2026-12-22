@@ -226,7 +226,10 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }],
     // ACCEPTANCE-RC3 #1 (2026-12-22): the reads are now followed by a try (the result shows the entry as it was left)
     alt: [[{ file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null;\n', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null;\n' },
-      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; try {' }]] },
+      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; try {' }],
+      // ACCEPTANCE-RC3 #7: the read is noted (read = true)
+      [{ file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;\n', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; read = true;\n' },
+      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; read = true; try {' }]] },
   // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
   // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
   // could not sync says removed: true.
@@ -274,7 +277,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
     alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
-      [{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }]] },
+      [{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }],
+      [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, () => settle(other, held, undefined, true, true)));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }]] },
   { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
     { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
@@ -505,6 +509,14 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '        if (noAnswer !== undefined) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
   { id: 'X122', name: 'ACCEPTANCE-RC3 #2: open()은 정착 창을 기다리지 않음 (앱이 바로 보내 둘 다 착지)', inv: 'I35', patches: [
     { file: G, from: 'await markPassed(await recheckAside(aside, held, entry, began), entry, held);', to: 'await markPassed(aside, entry, held);' }] },
+  // ACCEPTANCE-RC3 #7: 'kept' only for an entry a reload can read back
+  { id: 'X123', name: "ACCEPTANCE-RC3 #7: IndexedDB의 salt가 지워지거나 바뀌어도 다시 열 수 있다고 함 ('kept'인데 새로 고치면 못 읽음)", inv: 'I31', patches: [
+    { file: 'src/journal/indexeddb.ts', from: "      if (!salt) return 'the journal", to: "      if (!salt) return null;\n      if (!salt) return 'the journal" },
+    { file: 'src/journal/indexeddb.ts', from: '      if (salt !== this.salt) return', to: '      if (false) return' }] },
+  { id: 'X124', name: "ACCEPTANCE-RC3 #7: reconcile()의 'kept'는 재시작 뒤 읽히는지 안 봄", inv: 'I31', patches: [
+    { file: G, from: "    const gone = r.journal === 'kept' ? await afterRestart(e) : null;\n    return gone === null ? r : { ...r,", to: "    const gone = null;\n    return gone === null ? r : { ...(r as Settled)," }] },
+  { id: 'X125', name: "ACCEPTANCE-RC3 #7: 읽지 못한 항목(unreadable, 읽기 오류)도 'kept'", inv: 'I31', patches: [
+    { file: G, from: "journal: read ? 'kept' : 'unknown'", to: "journal: 'kept'" }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
