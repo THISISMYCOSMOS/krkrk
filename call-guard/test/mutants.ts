@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X102 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X103 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -432,6 +432,8 @@ const MUTATIONS: Mutation[] = [
     { file: D, from: '  if (e.refused && !cross) return', to: '  if (e.refused) return' },
     { file: G, from: "      if (r.outcome === 'pending' && eraOf(s) === ERA && (", to: "      if (r.outcome === 'pending' && (" },
     { file: G, from: 'other.refused && eraOf(other) === ERA && healed!', to: 'other.refused && healed!' }] },
+  { id: 'X103', name: 'REPORT §1 + I32: 한 reconcile에서 자리와 옆 항목이 같은 비공개 상태인데, 뒤의 저장이 앞 결과의 storedHash를 낡게 해도 다시 정리하지 않음', inv: 'I32/I35', patches: [
+    { file: G, from: '        if (out[at].storedHash === undefined) continue;', to: '        if (true) continue;' }] },
   { id: 'X97', name: 'REPORT §3 H1: loadSdk().inspect가 진짜 원장 tx의 TTL을 초로 줌', inv: 'I42/I21', patches: [
     { file: G, from: 'map((i: any) => i.ttl.getTime());', to: 'map((i: any) => i.ttl.getTime() / 1000);' }] },
   { id: 'X98', name: 'REPORT §3 H8: loadSdk().inspect가 첫 tx id만 적음 (나머지 id로 착지하면 못 찾음)', inv: 'I21', patches: [

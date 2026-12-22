@@ -647,7 +647,7 @@ const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on 
 async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
-    now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0,
+    now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, step: 0, // step: the scenario step running (I35/S8: what a lookup showed in it)
     inst: 0, base: BASE, // I14 / B1: the chain instance (a 'recreate' keeps the genesis, makes a new block 1) and its block 0 time
     // I27: one private-state store per account (as levelPrivateStateProvider({ accountId })); `state` is the current account's.
     acct: 'A', stores: new Map<string, Map<string, any>>([['A', initStates()], ['B', initStates()]]),
@@ -838,11 +838,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       // (a carried entry was opened 'submitted': its bytes went out before, from another device; no submitting phase here)
       if (!e || (e.phase !== 'submitting' && !(tx.carried && e.phase === 'submitted')) || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
       if (e && !W.bs.has(e.id) && !tx.carried) bad(`B3 bytes of ${tx.tag} left without a 'beforeSubmit' event for its entry`);
-      // I35 (S8): a refused call of this private state that a caught-up indexer shows landed stops the next call before its
-      // bytes go (checkAside, takeSlot, recheckAside)
-      if (!W.down && W.behind === 0) for (const x of (await inner.list()).entries) {
-        const xt = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
-        if (xt && xt !== tx && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible')) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
+      // I35 (S8): a refused call of this private state that the indexer shows landed stops the next call before its bytes
+      // go (checkAside, takeSlot, recheckAside). Asked in this step: what the indexer answered then (a lagging indexer that
+      // hid it is the residual of I35: it lands for the guard after the last look). Not asked: a caught-up indexer shows it.
+      if (!W.down) for (const x of (await inner.list()).entries) {
+        const xt: any = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
+        if (!xt || xt === tx) continue;
+        const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+        if (shows) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
+        else if (xt.askedStep === W.step && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely')) count('I35/S8 residual: a refused call landed, hidden by a lagging indexer at the last look');
       }
       if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
@@ -904,6 +908,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
           const tx = W.byId.get(variables[v]);
           const blind = !!tx && W.blind && tx.era !== W.era; // B8: this era's code cannot see the other era's txs
           data[alias] = tx && !blind ? listed(tx, before).map((l) => ({ block: { height: hAt(l.at) }, transactionResult: { status: GQL[l.status] } })) : [];
+          // I35/S8: what the indexer last answered about this tx, and in which step (time does not move within a step)
+          if (tx) { (tx as any).askedStep = W.step; (tx as any).askedShown = !blind && listed(tx, before).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible'); }
           if (blind && tx.lands.length) count('era:blind lookup');
         }
       }
@@ -1141,6 +1147,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
 
   W.log.push(`fastDrop ${fastDrop}`); if (fastDrop) count('fastDrop');
   for (const s of steps) {
+    W.step++;
     W.log.push(JSON.stringify(s));
     const before = await snapshot();
     const foreignBefore = (await inner.list()).entries.filter((e) => foreignE(e) && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
@@ -1624,6 +1631,19 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // I14 (found by this model, seed 874114412): on a re-created chain the indexer falls back to block 0 (re-syncing). No
   // block 1 is no proof of another instance: force discard removed an entry of THIS instance that reconcile() could settle
   [true, [{ t: 'recreate' }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'observe', nth: 1 }, sw: null }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'force', ps: 'a', seen: 'shown' }, { t: 'reconcileA', point: 'observe', nth: 1 }], false, true],
+  // I35 residual (S8, found by FC_RUNS=30000 seed -545204372): a refused call relayed and landed, then the indexer
+  // restarts 91 s behind. The next call's looks (slot settle, the last one right before its bytes go) are answered from
+  // snapshots before that landing, so it goes: both land, and one of them is a conflict for a person (counted, not hidden)
+  [true, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'catchup', behindSec: 91, stepSec: 30 },
+    { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] as Step[], false, true],
+  // I32/I35 (S8, found by FC_RUNS=30000 seed 1719129635): a refused call relayed and landed is moved aside; the next call
+  // lands FailFallible. One reconcile() settles both: the slot's undecidable showed the stored state, then the side entry
+  // stored over it (a stale storedHash). Now the earlier result of that private state is settled once more
+  [true, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'b', delta: 1, fate: 'partial', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null },
+    { t: 'advance', sec: 100 }, { t: 'reconcile', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: null, sw: null }] as Step[], false, true],
 ];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });

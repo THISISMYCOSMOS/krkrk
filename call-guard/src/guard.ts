@@ -1208,6 +1208,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'kept' });
       }
       let broken: unknown; // I23: one entry's failure must not stop the others; an InvariantError is rethrown at the end
+      const placed: { e: JournalEntry; at: number }[] = []; // I32 (S8): the results settled here, by their place in out
       const failed = (err: unknown): Settled => err instanceof JournalUnreadableError
         ? { outcome: 'unreadable', detail: why(err), journal: 'kept' }
         : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: 'kept', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : {}) };
@@ -1244,6 +1245,23 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const r: Settled = got === BUSY ? { outcome: 'busy', detail: 'another call or reconcile is working on this private state (this process or another tab)', journal: 'unknown' } : got;
         const x = resultOf(e, r, performance.now() - t);
         emit(settledEvent(x)); out.push(x);
+        if (got !== BUSY) placed.push({ e, at: out.length - 1 });
+      }
+      // I32 (S8): a slot and the refused calls moved aside out of it are one private state. A store by a later entry of
+      // that group makes an earlier conflict / undecidable result's storedHash stale, so that entry is settled once more
+      // (never sent again): a person decides on the stored state as it is when reconcile() returns.
+      for (let i = 0; i < placed.length && stop.reason() === null; i++) {
+        const { e, at } = placed[i];
+        if (out[at].storedHash === undefined) continue;
+        const group = lockKeyOf(e.key);
+        if (!placed.slice(i + 1).some((p) => lockKeyOf(p.e.key) === group && out[p.at].outcome === 'stored')) continue;
+        const t = performance.now();
+        let got: Settled | null | typeof BUSY;
+        try { got = await withLock(group, async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null; }); }
+        catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err); }
+        if (got === null || got === BUSY) continue; // gone meanwhile, or held elsewhere: the result stays as it was
+        const y = resultOf(e, got, performance.now() - t);
+        emit(settledEvent(y)); out[at] = y;
       }
       // B1: a reconcile() the app calls itself (portable importBackup's, a start-up one) can leave entries open while a
       // watch is idle: every other running watch looks again when its own rules say (never sooner than minMs).
