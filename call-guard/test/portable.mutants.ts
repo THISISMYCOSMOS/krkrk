@@ -144,6 +144,8 @@ const MUTATIONS: Mutation[] = [
     { file: N, from: '    const fault = entryFault(e, p.source.scope, p.network.genesis);', to: '    const fault = null;' }] },
   { id: 'X26', name: '실린 항목의 nextHash 검사 빼기', rule: '2.2.2', patches: [
     { file: F, from: "  if (x.nextHash !== stateHash(x.nextPrivateState)) return 'an entry nextHash does not match its next state';\n", to: '' }] },
+  { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8 (FIX12)', patches: [
+    { file: F, from: '  if (x.refused !== undefined || x.slot !== undefined || x.passedBy !== undefined ||', to: '  if (false && x.refused !== undefined || x.slot !== undefined && false || x.passedBy !== undefined && false ||' }] },
 
   // ---------------------------------------------------------------- extra probes: export
   { id: 'X27', name: '내보낼 때 상태를 먼저 읽고 일지는 그 뒤 (PROBE-Q1 X8)', rule: '2.3.2, V-I13', patches: [

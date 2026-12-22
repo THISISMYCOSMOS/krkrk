@@ -29,7 +29,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
-| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era` 포함) |
+| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era` 포함). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 
@@ -38,13 +38,25 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 1. 겉: `format`, `v = 2`, 32바이트 `salt`, 봉투 `v = 3`, 칸 넷 밖의 칸 없음.
 2. 복호화(틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
-4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나. 점이 없는 키의 항목은 그 키만 `busy`.
+4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나, S8 표시(`refused`·`slot`·`passedBy`·비지 않은 `passedRefused`) 없음. 점이 없는 키의 항목은 그 키만 `busy`.
 
 내보내기는 봉인 전에 같은 검사를 스스로 돌려요. 그래서 이 코드가 쓴 파일이 이 검사에 걸리면 내보내기가 먼저 실패해요.
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
-`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+
+**지갑이 거절한 호출 (I35 S8, FIX12).** 지갑이 거절했다고 답한 호출은 일지에 남아 TTL+여유까지 체인에서 정해지고, 다음 호출이 그 옆을 지나가면 `<키>.r.<id>`로 옮겨져요. 그 호출과 뒤 호출이 둘 다 착지하는지를 지키는 것은 원래 기기 일지의 옆 항목과 `passedBy`·`passedRefused` 표시예요. 그래서 이런 키는 옮기지 않아요(되돌려 받기 시험 대신 분명한 거부):
+
+| 경우 | 결과 | 시험 |
+|---|---|---|
+| 내보낼 키의 항목이 거절된 것(`refused`), 옆으로 옮긴 것(`slot`), 거절된 호출을 지나간 것(`passedRefused`·`passedBy`) | 그 키 `skipped: 'busy'`, 항목도 상태도 안 실음 | `test/portable.realvault.ts` "export skips a key with a refused call moved aside…" |
+| 내보낼 키에 옆 항목(`<키>.r.<id>`)이 있음, 일지 목록을 못 읽음 | 그 키(목록을 못 읽으면 모든 키) `skipped: 'busy'` | 같은 시험 |
+| 파일에 S8 표시가 있는 항목(조작된 파일) | 파일 전체 `unreadable`. `vault.archive()`는 같은 규칙으로 그 항목을 버림 | `test/portable.verdicts.ts` "forged carried entries", `portable.realvault.ts` archive 시험 |
+| 가져올 기기에 그 키의 옆 항목이 있음 | 그 키 `busy`, 아무것도 안 씀. 옆 항목이 정해진 뒤(`reconcile()`)에는 평소 판정 | `portable.realvault.ts` "import onto a device with a refused call moved aside…" |
+| 판정 뒤 `guard.open` 직전에 옆 항목이 생김 | `open` 전에 다시 물어 그 키 `race`, 실린 호출은 안 씀 | `portable.realvault.ts` "between the verdict and open()" |
+
+`guard.open({ phase: 'submitted' })`는 옆의 거절된 호출을 지나간 것으로 적지 않아요(`passedRefused` 없음, ACCEPT-S8 "남은 틈"). 둘 다 착지하면 연 호출은 혼자인 듯 `stored`가 되고, 옆 호출은 `conflict`(이유 `double-landing`이 아님)로 사람에게 가요. portable은 위 `busy`·`race` 때문에 이 길에 들어가지 않아요. 앱이 `open({ phase: 'submitted' })`를 직접 부르는 경우는 README 한계 목록에 있어요.
 
 **대상 칸과 전부 아니면 전무 (CONTRACTS 3.3.5–3.3.6, N3, 출처 FINDINGS H8).** 공식 내보내기에는 계약 주소가 없어서, 공식 예제(example-bboard)처럼 "지금 칸"에 풀면 다른 계약의 백업이 조용히 들어가고, 충돌하면 중간에 멈춰 일부만 써져요. 여기서는:
 
@@ -77,6 +89,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 다시 가져오면 14/14 끝남 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
 | REPORT 2026-12-22 §2 라·사 | 고치기 전 0/2(재현), 고친 뒤 2/2(판정표), 실제 vault 2/2. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 그대로 다시 가져오면 14/14 끝남(`applied: 'all'`, `older` 0) | `test/logs/portable-R22-before.txt`, `test/logs/portable-P1-verdicts.txt`, `test/logs/portable-realvault.txt`, `test/logs/portable-P4-kill.txt` |
+| I35 S8 (FIX12) 지갑이 거절한 호출 | 내보내기 `busy` 1/1(옆 항목·거절·지나감 세 키), 조작된 S8 표시 4/4 `unreadable`, archive가 3/3 버림, 옆 항목 있는 기기로 가져오기 `busy` 뒤 정해지면 `carried` 1/1, `open` 직전 생긴 옆 항목 `race` 1/1, 한계(`open({ phase: 'submitted' })`) 확인 1/1 | `test/logs/portable-realvault.txt`, `test/logs/portable-P1-verdicts.txt` |
 | P6 변이 | 이름 붙은 5/5, 덤 45/45(N3 X33–X39, REPORT §2 라·사 X40–X45 포함)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
 ## 8. 이 문서가 주장하지 않는 것

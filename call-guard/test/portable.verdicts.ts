@@ -123,6 +123,11 @@ test('1 unreadable (must-fix 4-4): forged carried entries', async () => {
     ['another scope', (e) => { e.scope = 'acct-other'; }],
     ['another network', (e) => { e.network = 'cd'.repeat(32); }],
     ['two entries on one key', (_e, q) => { q.journal.push({ ...e0, id: 'second' }); }],
+    // I35 S8 (FIX12): S8's marks are never carried (the aside entries that guard a double landing stay on the source)
+    ['wallet-refused (refused)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; }],
+    ['moved aside (slot)', (e) => { e.slot = e.key; }],
+    ['passed by a later call (passedBy)', (e) => { e.passedBy = 'later'; }],
+    ['went past refused calls (passedRefused)', (e) => { e.passedRefused = ['r1']; }],
   ];
   for (const [name, f] of forgeries) {
     const forged = await forge(file, (q) => { f(q.journal[0], q); }, BPW, (t) => t.replace('"INF-MARK"', '1e999'));

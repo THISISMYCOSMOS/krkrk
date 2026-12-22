@@ -9,7 +9,7 @@
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
-import { keyOf, eraOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
+import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
 import { H, ADDRESS, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openFile, verifyContents, type Contents } from './inner.ts';
 import { anchorOf, type AnchorReader } from './anchor.ts';
@@ -21,7 +21,12 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
-export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string }
+export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string }
+/** I35 S8 (FIX12): the slot keys that have a refused call moved aside (<slot>.r.<id>), readable or not. */
+const asideOf = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }) => new Set([
+  ...list.entries.filter((e) => isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')).map((e) => lockKeyOf(e.key)),
+  ...list.unreadable.filter((u) => isSideKey(u.key)).map((u) => lockKeyOf(u.key)),
+]);
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
@@ -149,6 +154,10 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   const open = new Map<string, DeviceEntry | null>();
   for (const e of pend.entries) open.set(e.key, e);
   for (const u of pend.unreadable) open.set(u.key, null);
+  // I35 S8 (FIX12): a refused call moved aside on a slot (<slot>.r.<id>) is an open call on it too. guard.open({ phase:
+  // 'submitted' }) does not mark such a call as passed (passedRefused), so a carried call beside it could hide a double
+  // landing: the key is busy until it settled (ACCEPT-S8 "남은 틈")
+  const aside = asideOf(pend);
   const unscoped = new Set(pend.entries.filter((e) => e.scope === undefined).map((e) => `${e.contractAddress.toLowerCase()}\u0000${e.privateStateId}`));
   const vnet = await vault.network();
   const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId));
@@ -161,6 +170,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
       if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
       if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
     }
+    if (aside.has(key)) return 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first';
     if (pair !== null && unscoped.has(pair)) return 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first';
     if (entry && eraOf(entry) !== era) return `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`;
     return null;
@@ -315,6 +325,11 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   const carry = async (x: Plan, expect: Expect | null, writeState: boolean) => {
     const e = x.entry!;
     let rec: { opened: boolean };
+    // I35 S8 (FIX12): asked again right before open(): a wallet refusal on this device since the inspection moved a call
+    // aside on this key (narrows the window; guard.open() itself does not look aside for 'submitted')
+    let now: Set<string>;
+    try { now = asideOf(await ctx.guard.pending()); } catch { now = new Set([x.slot.key]); }
+    if (now.has(x.slot.key)) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
     try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e) }); }
     catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; failed ??= x; return; }
     x.row.carriedEntry = rec.opened ? 'written' : 'resumed';

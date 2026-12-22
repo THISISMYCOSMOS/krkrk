@@ -150,6 +150,10 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   if (x.scope !== scope) return 'an entry was written for another account';
   if (normGenesis(x.network) !== genesis || !genesis) return 'an entry was written on another network';
   if (x.phase !== 'submitting' && x.phase !== 'submitted') return 'an entry is not submitting / submitted';
+  // I35 S8 (FIX12): a call the wallet refused, one moved aside (<slot>.r.<id>), or one that went past refused calls
+  // (passedBy / passedRefused) is never carried: what guards its double landing is the aside entries beside it, which
+  // live in the source device's journal only. Settle it there first (reconcile()).
+  if (x.refused !== undefined || x.slot !== undefined || x.passedBy !== undefined || (x.passedRefused !== undefined && !(Array.isArray(x.passedRefused) && x.passedRefused.length === 0))) return 'an entry is a wallet-refused call, one moved aside, or one that went past refused calls (I35 S8): settle it on its own device first';
   if (!Array.isArray(x.txIds) || !x.txIds.length || x.txIds.some((t) => typeof t !== 'string' || !/^[0-9a-fA-F]+$/.test(t))) return 'an entry has no tx ids';
   if (typeof x.ttl !== 'string' || !Number.isFinite(Date.parse(x.ttl))) return 'an entry has no TTL';
   if (!isStr(x.prevHash)) return 'an entry has no prevHash';

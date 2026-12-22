@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { FakeNet, test, finish, A1, A2, PW, BPW, NETWORK_ID, H } from './portable.fixture.ts';
-import { createCallGuard, MemoryJournalStore, keyOf } from './portable.src.ts';
+import { createCallGuard, MemoryJournalStore, keyOf, sideKey } from './portable.src.ts';
 import { fromVault, exportBackup, inspectBackup, importBackup, type ImportContext, type ImportChoice, type ImportReport } from '../portable/index.ts';
 import { openFile, verifyContents } from '../portable/inner.ts';
 
@@ -325,6 +325,10 @@ test('real vault: archive() carries journal entries by portable\'s entryFault (o
     { ...good, key: k('s2'), privateStateId: 's2', scope: 'other' },
     { ...good, key: k('s2'), privateStateId: 's2', nextHash: '00'.repeat(32) },
     { ...good, id: 'second' },
+    // I35 S8 (FIX12): the same rule drops S8's marks (refused, moved aside, passed)
+    { ...good, key: k('s2'), privateStateId: 's2', refused: new Date(net.time).toISOString() },
+    { ...good, key: k('s2'), privateStateId: 's2', passedBy: 'later' },
+    { ...good, key: k('s2'), privateStateId: 's2', passedRefused: ['r1'] },
   ];
   const archived = await a.vault.archive({ password: BPW, journal: [good, ...bad] });
   const p = await openFile(archived, BPW);
@@ -354,6 +358,106 @@ test('real vault (REPORT 2026-12-22 §2 라): a carried backup whose hash equals
   const r2 = await imp(n, file, k('s1'), 'diverged', { [k('s1')]: { take: 'backup', seen: r.seen! } });
   assert.equal(r2.carriedEntry, 'written'); assert.equal(r2.outcome, 'stored');
   assert.deepEqual(await n.vault.forContract(A1).get('s1'), v(2));
+});
+
+// I35 S8 (FIX12): a refused call moved aside (<slot>.r.<id>) lives in this device's journal only. It is not exported (the
+// key is skipped busy), and an import onto a device holding one is busy for that key until it settled: guard.open({ phase:
+// 'submitted' }) does not mark it as passed (ACCEPT-S8 "남은 틈"), so a carried call beside it could hide a double landing.
+const refuseAside = async (d: Dev, id: string) => {
+  const e = await d.journal.get(k(id));
+  assert.ok(e, 'an entry to move aside');
+  const side = { ...e, key: sideKey(k(id), e.id), slot: k(id), refused: new Date(d.net.time).toISOString() };
+  assert.equal(await d.journal.create(side as any), true);
+  await d.journal.remove(k(id), e.id);
+  return side;
+};
+
+test('real vault (I35 S8): export skips a key with a refused call moved aside, a refused call in its slot, or one that went past refused calls (busy); round trip of the rest', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A');
+  for (const id of ['s1', 's2', 's3', 's4']) await a.vault.forContract(A1).set(id, v(1));
+  for (const [id, tx] of [['s1', 'cafe0101'], ['s2', 'cafe0102'], ['s3', 'cafe0103']]) {
+    await a.guard.open({ contractAddress: A1, privateStateId: id, circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  }
+  await refuseAside(a, 's1');                                            // s1: aside only, slot empty
+  const e2 = (await a.journal.get(k('s2')))!;                            // s2: refused, still in its slot
+  await a.journal.remove(k('s2'), e2.id); await a.journal.create({ ...e2, refused: new Date(net.time).toISOString() } as any);
+  const e3 = (await a.journal.get(k('s3')))!;                            // s3: went past a refused call
+  await a.journal.remove(k('s3'), e3.id); await a.journal.create({ ...e3, passedRefused: ['r0'] } as any);
+  const { file, skipped, carried } = await backup(a);
+  assert.deepEqual(skipped.map((x) => [x.key, x.reason]).sort(), [[k('s1'), 'busy'], [k('s2'), 'busy'], [k('s3'), 'busy']].sort());
+  assert.equal(carried, 0);
+  const p = await openFile(file, BPW);
+  assert.equal(p.journal.length, 0, 'no S8-marked entry is carried');
+  const b = await device(net, 'B');
+  assert.deepEqual((await inspectBackup(file, ctx(b))).rows.map((x) => x.key), [k('s4')], 'only the key with no S8 mark');
+  const r = await imp(b, file, k('s4'), 'fresh');
+  assert.equal(r.outcome, 'written');
+  assert.deepEqual(await b.vault.forContract(A1).get('s4'), v(1));
+});
+
+test('real vault (I35 S8): import onto a device with a refused call moved aside on that key -> busy, nothing written; once it settled -> carried', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A'), b = await device(net, 'B');
+  await a.vault.forContract(A1).set('s1', v(1));
+  const tx = 'cafe0201';
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  const { file, carried } = await backup(a);
+  assert.equal(carried, 1);
+  // B: a call of its own on s1 that the wallet refused, moved aside by a later call that has since settled
+  await b.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['beef0201'], ttl: new Date(net.time + 120_000), nextPrivateState: v(7) });
+  const side = await refuseAside(b, 's1');
+  assert.deepEqual((await b.guard.pending()).entries.map((e) => [e.key, e.slot]), [[side.key, k('s1')]]);
+  const r = await imp(b, file, k('s1'), 'busy');
+  assert.match(r.detail, /moved aside/); assert.equal(r.changed, false);
+  assert.equal(await b.vault.forContract(A1).get('s1'), null, 'nothing written');
+  assert.deepEqual((await b.guard.pending()).entries.map((e) => e.key), [side.key], 'the carried call is not journaled beside it');
+  // the refused call never lands: chain time passes its TTL + margin; reconcile() drops it; the import now carries
+  net.time += 600_000;
+  const rec = await b.guard.reconcile();
+  assert.deepEqual(rec.map((x) => [x.key, x.outcome]), [[side.key, 'dropped']]);
+  net.time -= 600_000; // the carried call's TTL is still ahead
+  net.landed.set(tx, 'SucceedEntirely');
+  const r2 = await imp(b, file, k('s1'), 'carried');
+  assert.equal(r2.carriedEntry, 'written'); assert.equal(r2.outcome, 'stored');
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+});
+
+test('real vault (I35 S8): a refused call moved aside on the key between the verdict and open() -> that key "race", the carried call not journaled', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A'), b = await device(net, 'B');
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0401'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  const { file } = await backup(a);
+  let calls = 0;
+  const guard = {
+    pending: async () => { const p = await b.guard.pending(); return ++calls === 1 ? p : { ...p, entries: [...p.entries, { key: sideKey(k('s1'), 'x1'), id: 'x1', contractAddress: A1, privateStateId: 's1', slot: k('s1') }] }; },
+    open: (spec: any) => b.guard.open(spec), reconcile: () => b.guard.reconcile(),
+  };
+  const rep = await importBackup(file, ctx(b, { guard }));
+  const r = rowOf(rep, k('s1'));
+  assert.equal(r.verdict, 'carried'); assert.equal(r.outcome, 'race'); assert.equal(r.carriedEntry, 'not-written'); assert.match(r.detail, /moved aside/);
+  assert.ok(calls >= 2, 'asked again before open()');
+  assert.equal((await b.guard.pending()).entries.length, 0, 'nothing journaled');
+  assert.equal(await b.vault.forContract(A1).get('s1'), null, 'nothing written');
+});
+
+test('real vault (I35 S8, limit): guard.open({ phase: \'submitted\' }) beside a refused call moved aside does not mark it as passed (no passedRefused); both landing -> the opened call stored, the aside one conflict (not double-landing); portable does not reach this (busy above)', async () => {
+  const net = new FakeNet();
+  const b = await device(net, 'B');
+  await b.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['beef0301'], ttl: new Date(net.time + 600_000), nextPrivateState: v(7) });
+  const side = await refuseAside(b, 's1');
+  const o = await b.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0301'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2), phase: 'submitted', prevHash: side.prevHash } as any);
+  assert.equal(o.opened, true);
+  const opened = (await b.journal.get(k('s1')))!;
+  assert.equal(opened.passedRefused, undefined, 'the src limit (ACCEPT-S8 "남은 틈"): the aside refused call is not recorded on the opened entry');
+  const asideNow = (await b.journal.get(side.key))!;
+  assert.equal(asideNow.passedBy, undefined, 'nor is the aside entry marked passedBy');
+  // both land: the opened call is saved as if alone; the refused one then reads conflict (no 'double-landing' reason)
+  net.landed.set('beef0301', 'SucceedEntirely'); net.landed.set('cafe0301', 'SucceedEntirely');
+  const rows = await b.guard.reconcile();
+  assert.deepEqual(rows.map((x) => [x.key === k('s1') ? 'slot' : 'aside', x.outcome, x.reason ?? null]), [['slot', 'stored', null], ['aside', 'conflict', null]]);
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
 });
 
 await finish('portable over the real vault');

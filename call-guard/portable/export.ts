@@ -1,7 +1,7 @@
 // exportBackup (CONTRACTS 2.3): per key the journal first, then the vault point and state (2.3.2, V-I13); pending
 // entries (submitting / submitted) carried whole (2.3.3); states moved into the in-memory staging store and exported
 // with the official exportPrivateStates per contract; the payload checked as an import would (2.2.2) and sealed.
-import { keyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, entryFault, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
@@ -86,10 +86,22 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const seenKeys = new Set<string>();
   targets = targets.filter((t) => (seenKeys.has(t.key) ? false : (seenKeys.add(t.key), true)));
 
+  // I35 S8 (FIX12): slots with a refused call moved aside (<slot>.r.<id>, readable or not) are not exported: the aside
+  // entry is not carried (entryFault), so a backup would lose what guards the double landing. A journal that cannot be
+  // listed: no key is exported (as an unreadable entry: reconcile() / discard first).
+  const asideSlots = new Set<string>();
+  let listed = true;
+  try {
+    const jl = await o.journal.list();
+    for (const e of jl.entries) if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) asideSlots.add(lockKeyOf(e.key));
+    for (const u of jl.unreadable) if (isSideKey(u.key)) asideSlots.add(lockKeyOf(u.key));
+  } catch { listed = false; }
+
   // per key: journal first (2.3.2), then point and state
   const taken: Taken[] = [];
   const journal: JournalEntry[] = [];
   for (const t of targets) {
+    if (!listed || asideSlots.has(t.key)) { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     let entry: JournalEntry | null, legacy: JournalEntry | null;
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
