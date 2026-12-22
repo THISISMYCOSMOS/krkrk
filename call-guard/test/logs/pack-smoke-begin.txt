@@ -1,0 +1,86 @@
+# node test/pack/smoke.mjs — 2026-12-22T04:13:38Z, on 4956373 + lane BEGIN (uncommitted at run time), node v22.23.5
+
+> @proof-kit/call-guard@0.1.1-rc2 prepack
+> node test/pack/build.mjs
+
+packed /tmp/call-guard-smoke-LPtMl5/pack/proof-kit-call-guard-0.1.1-rc2.tgz
+
+added 60 packages in 7s
+
+added 9 packages in 803ms
+installed @proof-kit/call-guard@0.1.1-rc2
+installed @midnightntwrk/midnight-js-contracts@6.0.0
+installed @midnightntwrk/ledger-v9@1.0.2
+$ node try-call-guard.mjs cut
+reconcile: []
+node accepted the tx → cutting the process here
+(exit 1)
+$ node try-call-guard.mjs
+reconcile: [ 'stored (landed in block 1; saved)' ]
+private state: { votes: 1 } / journal: 0 entries
+(exit 0)
+$ node try-call-guard.mjs call
+reconcile: []
+callTx: {
+  txId: '6bfdeb698484f4bb1001664e84e915ddf782f3115b685a8b7834f0c148428004',
+  status: 'SucceedEntirely',
+  blockHeight: 2,
+  journal: 'removed',
+  cleanup: [],
+  result: undefined,
+  private: { result: undefined, nextPrivateState: { votes: 2 } },
+  public: {
+    txId: '6bfdeb698484f4bb1001664e84e915ddf782f3115b685a8b7834f0c148428004',
+    status: 'SucceedEntirely',
+    blockHeight: 2
+  }
+}
+private state: { votes: 2 } / journal: 0 entries
+(exit 0)
+ok pack smoke: tarball installs; README.en.md example gives cut -> stored (votes 1) -> call (votes 2)
+import @proof-kit/call-guard: ok (26 exports, createCallGuard among them)
+import @proof-kit/call-guard/seal: ok (7 exports, encode among them)
+import @proof-kit/call-guard/browser: ok (22 exports, createCallGuard among them)
+import @proof-kit/call-guard/flow: ok (8 exports, createFlow among them)
+import @proof-kit/call-guard/ui: ok (39 exports, stepCall among them)
+import @proof-kit/call-guard/support/schema: ok (9 exports, buildBundle among them)
+import @proof-kit/call-guard/vault: ok (18 exports, createVault among them)
+import @proof-kit/call-guard/portable: ok (15 exports, exportBackup among them)
+import @proof-kit/call-guard/start: ok (1 exports)
+import graph .: 15 files in dist/, none under lab audit ui flow support bin
+import graph ./browser: 14 files in dist/, none under lab audit ui flow support bin
+import graph ./ui: 10 files in dist/, none under lab audit flow support bin
+$ npx call-guard --help  (exit 0)
+  usage: CALL_GUARD_PASSWORD=<journal password, 12+ chars> npx call-guard doctor --journal <dir> [--indexer <graphql url>]
+         CALL_GUARD_PASSWORD=<journal password, 12+ chars> npx call-guard doctor --bundle --journal <dir> [--indexer <graphql url>] [--out file.json]
+         npx call-guard audit <folder> [--json] [--include-tests] [--notes]
+         npx call-guard lab [--runner fake|kill|tab|all] [--subjects a,b] [--scenes a,b] [--runs N] [--out DIR] [--quiet]  (lab --help for all)
+$ npx call-guard audit /home/user/wt/begin/call-guard/audit/fixtures/no-private-state  (exit 0)
+    확인할 곳 0곳.
+  
+  필요 없음: 기기에 비공개 상태를 두는 흔적(privateStateId, 직접 만든 저장소, localStorage의 비밀)을 못 찾았어요.
+    call-guard가 필요 없는 경우는 docs/WHEN-NOT.md에 있어요. 정적 점검이라 놓친 곳이 있을 수 있어요.
+$ npx call-guard audit /home/user/wt/begin/call-guard/audit/fixtures/no-private-state --json  (exit 0)
+    "notNeeded": true,
+    "ms": 4.6406709999999975,
+    "whenNot": "docs/WHEN-NOT.md"
+  }
+$ npx call-guard lab --runs 1 --scenes baseline,cut-before-submit,cut-after-submit,network-restart --out /tmp/call-guard-smoke-LPtMl5/lab-report --quiet  (exit 0)
+  cells 24: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); interventions 2; exit 0; 5.3 s
+  report: /tmp/call-guard-smoke-LPtMl5/lab-report/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+$ npx call-guard lab --runner kill --runs 1 --scenes cut-after-submit --out /tmp/call-guard-smoke-LPtMl5/lab-kill --quiet  (exit 0)
+  cells 18: red 0, not-run 0, unverified 0, incomplete 0 (R-6: neither pass nor fail); interventions 1; exit 0; 8.4 s
+  report: /tmp/call-guard-smoke-LPtMl5/lab-kill/report.html (json, runs.jsonl beside it); plaintext check: 0 hit(s) in 3 files + terminal output
+$ npx call-guard doctor --journal /tmp/call-guard-smoke-LPtMl5/journal  (exit 0)
+  call-guard doctor: /tmp/call-guard-smoke-LPtMl5/journal: 1 entry, 0 unreadable (read-only)
+  - not checked: vote on c0ffeec0ffee… (journal smok0001, submitted, started 2026-12-22T04:14:12.519Z, network aaaaaaaaaaaa…): tx 1111111111111111…; no --indexer given; TTL 2026-12-22T05:14:12.520Z; run the DApp so guard.reconcile() can save or drop it
+$ npx call-guard doctor --bundle --journal /tmp/call-guard-smoke-LPtMl5/journal --out /tmp/call-guard-smoke-LPtMl5/bundle.json  (exit 0)
+  call-guard doctor --bundle: wrote /tmp/call-guard-smoke-LPtMl5/bundle.json (1 entry; no private state, no password)
+bundle: format call-guard-support/1, version.callGuard 0.1.1-rc2, 1 entry, checks node=ok journal-folder=ok password=ok journal-writable=ok journal-salt=ok
+$ npx call-guard doctor --bundle --journal /tmp/call-guard-smoke-LPtMl5/journal  (exit 0)
+      ]
+    },
+    "redactions": 0
+  }
+ok pack smoke: 9 entry points import; "." reaches no CLI code; npx call-guard audit / lab --runs 1 / doctor / doctor --bundle work from the tarball
+# exit 0

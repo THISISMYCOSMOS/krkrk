@@ -1,0 +1,17 @@
+# node test/start.unit.ts — 2026-12-22T04:06:38Z, on 4956373 + lane BEGIN (uncommitted at run time), node v22.23.5
+ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
+ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
+ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches
+ok landed: ok true, state saved through the vault, journal empty
+ok not sent (proving failed): status not-sent, sendAgain true, one sentence
+ok offline after submit: waiting (auto offline, sendAgain false); after a reload with the chain back: recovered stored / saved, votes 2
+ok pending: waiting (auto checking); a second call meanwhile: previous-call-open, sendAgain false; advice.run() after the block -> stored, votes 3
+ok expired unseen: recover -> dropped / did-not-land, sendAgain true, state unchanged
+ok JournalValueError: not sent, app-bug, sendAgain false
+ok conflict: recover -> show landed-but-changed, nothing overwritten; the next call is refused with the same advice
+ok another network: join still reads the stored state; joinAsNew -> store-other-network (show), nothing written
+ok watch: onChange called (first pass, [] on an empty device); stop() ends it
+ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 17 codes have text
+ok docs: START code is 19 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
+start unit: 14 ok
+# exit 0

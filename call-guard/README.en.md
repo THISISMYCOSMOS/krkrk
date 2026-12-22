@@ -1,4 +1,4 @@
-# call-guard (0.1.1-rc1) — English summary
+# call-guard (0.1.1-rc2) — English summary
 
 **It stops the moments that pass without an error, at run time, and proves it with the same tester.**
 
@@ -7,6 +7,28 @@ In this document an **interruption** (a "cut" in log names and code comments) me
 This is a short English summary. The full documentation, with every limit and every log reference, is the Korean [README.md](README.md).
 
 Design: [DESIGN.md](DESIGN.md) · Invariants: [docs/INVARIANTS.md](docs/INVARIANTS.md) · When not to use it: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Korean; summary below) · What we claim and what we don't: ["What is left, and its limits"](#what-is-left-and-its-limits), ["What we don't claim"](#what-we-dont-claim)
+
+## New to this? The start path (`@proof-kit/call-guard/start`)
+
+If you are building your first Midnight browser DApp, start here. One function, nothing to choose, attaches the guard, the vault (the official Level store), locks between tabs and N1 (no new private state when this device holds none).
+
+```ts
+import { startCallGuard } from '@proof-kit/call-guard/start';
+
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL }); // settles cut-off calls + watch
+const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });     // only opens the stored state
+if (!voting.ok) show(voting.advice.text);       // e.g. this device holds no private data (nothing written)
+else {
+  const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
+  if (!r.ok) { show(r.advice.text); sendButton.disabled = !r.sendAgain; }
+}
+```
+
+- Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
+- Install as under "Install" below; the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0 (the vault uses it).
+- The full example (19 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](docs/START.en.md).
+- **The claim is "the same protection as a well-written hand-made implementation, without writing it". It is not measured yet (measurement pending).** We do not claim "better than a hand-written implementation": T3 on 0.1.1-rc2 (any cell better than the sealed control?) found 0 better cells and FAILED ([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md), Korean). The start path's evidence today is fake-chain tests only (`test/start.unit.ts` 14/14, `test/start.kill.ts` SIGKILL and reload, 3 scenes × 10 rounds); it has not run in real Chromium, Lace or devnet.
+- The rest of this page is the guard on its own (Node, browser) and its limits.
 
 ## The gap it fills
 
@@ -26,8 +48,8 @@ Not published to npm yet. Build a tarball from the repository and install it. Bu
 cp -r /path/to/krkrk/call-guard /tmp/call-guard-build   # use the absolute path of your clone
 cd /tmp/call-guard-build
 npm install                                   # build tools (tsc etc.); an npm audit warning here is harmless
-npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.1-rc1.tgz
-cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.1-rc1.tgz   # npm creates package.json if the folder has none
+npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.1-rc2.tgz
+cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.1-rc2.tgz   # npm creates package.json if the folder has none
 ```
 
 - Import name is `@proof-kit/call-guard` (the file name `proof-kit-call-guard` is npm's rendering of it).
@@ -42,7 +64,7 @@ No wallet, proof server or indexer needed: this shows "interruption after submit
 // try-call-guard.mjs: run call-guard alone, without midnight-js.
 //   node try-call-guard.mjs cut   # call → kill the process right after the Midnight node accepted the tx (the interruption)
 //   node try-call-guard.mjs       # rerun → reconcile() asks the chain and saves the new state (stored)
-//   node try-call-guard.mjs call  # call without an interruption: callTx returns { txId, status, blockHeight, journal, cleanup }
+//   node try-call-guard.mjs call  # call without an interruption: callTx returns { txId, status, blockHeight, journal, cleanup, result, private, public }
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -104,7 +126,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('private state:', await providers.privateStateProvider.get('ps1'), '/ journal:', (await guard.pending()).entries.length, 'entries');
 ```
 
-Output (0.1.1-rc1 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
+Output (0.1.1-rc2 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
 
 ```text
 $ node try-call-guard.mjs cut
@@ -115,7 +137,7 @@ reconcile: [ 'stored (landed in block 1; saved)' ]
 private state: { votes: 1 } / journal: 0 entries
 $ node try-call-guard.mjs call
 reconcile: []
-callTx: { txId: '…', status: 'SucceedEntirely', blockHeight: 2, journal: 'removed', cleanup: [] }
+callTx: { txId: '…', status: 'SucceedEntirely', blockHeight: 2, journal: 'removed', cleanup: [], result: undefined, private: { result: undefined, nextPrivateState: { votes: 2 } }, public: { txId: '…', status: 'SucceedEntirely', blockHeight: 2 } }
 private state: { votes: 2 } / journal: 0 entries
 ```
 
@@ -158,7 +180,7 @@ try {
   // { txId, status: 'SucceedEntirely', blockHeight, journal, cleanup, result, private, public }, returned only after the new private state is saved
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
-  if (e instanceof PendingCallError) showBusy(e.message);                           // not sent: another call on the same state is open
+  if (e instanceof PendingCallError) showBusy(e.message, e.settled);               // not sent: another call on the same state is open (e.settled: what settling it once gave)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
   else if (e instanceof InvariantError) throw e;                                    // call-guard bug: stops, deletes nothing
   else if (wasNotSent(e)) showNotSent(e);                                           // known not to have reached the node (also the wallet refusing at submit, e.cause.code 'Rejected'): a new request is fine
@@ -257,14 +279,14 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 - From `@proof-kit/call-guard/portable`: `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })` makes a `.cgbackup` file (text); `inspectBackup(file, ctx)` gives a verdict per key; `importBackup(file, ctx, choices?)` also writes. Inside is the official `PrivateStateExport`, outside the `call-guard/seal` envelope: no new crypto. Pending calls' journal entries travel too, and the importing device settles them from the chain.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
 - Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
-- Tests (`test/logs/portable-*.txt`): P1 verdict table **20/20** (each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **31/31** caught. On the real vault 11/11, signing keys included (`test/logs/portable-realvault.txt`).
+- Tests (`test/logs/portable-*.txt`): P1 verdict table **26/26** (`test/logs/portable-P1-verdicts.txt`; each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **39/39** caught (`test/logs/portable-P6-mutants.txt`). On the real vault **12/12**, signing keys included (`test/logs/portable-realvault.txt`).
 - **Honest status:** Node + memory-level only (no browser import, no real network). A profile copied so the same vault id lives in two places can get `newer` / `older` wrong. No device-move mode.
 
 ### lab: the loss tester
 
-- `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 18 scenes and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner all` adds a child-process SIGKILL and a Chromium tab close; `--subject-module` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
+- `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 25 scenes (1–26, 22 is an alias; [lab/README.md](lab/README.md)) and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner all` adds a child-process SIGKILL and a Chromium tab close; `--subject-module` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
 - **Honest status:** fake chain only (no devnet or testkit runner yet). The `@tab` runner runs only the two built-in subjects.
-- The grid result (a strong hand journal tied call-guard in 38 of 39 cells) and what it means are in "Comparison with hand-written journals" below. Pass counts such as 390/390 are a conformance test against our own spec, not a comparative advantage.
+- There are three grids and their numbers differ (because the grids differ). Each one, with its log and what it measured, is under ["Three grid numbers"](#three-grid-numbers) below. Pass counts such as 390/390 are a conformance test against our own spec, not a comparative advantage.
 
 ### One command: `npx call-guard`
 
@@ -275,7 +297,7 @@ npx call-guard audit <folder> [--json] [--include-tests] [--notes]              
 npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]                               # loss tester
 ```
 
-`audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 8 entry points from the installed package.
+`audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 9 entry points (`./start` included) from the installed package.
 
 ## The 9 outcomes
 
@@ -325,7 +347,7 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 9. **Old entries written without `scope` are left alone by a scoped guard** (`foreign`, since 0.1.1). Settle them with a guard without `scope` on the account that wrote them (see "Switching to `scope`"). Changing or removing `scope` later is not blocked by code.
 10. **Virtual-user tests are a stand-in** for a human study, not one. Of 26 third-party DApps surveyed, 6 actually need a journal (their private state cannot be re-derived; see [docs/WHEN-NOT.md](docs/WHEN-NOT.md), Korean).
 11. **The comparisons with hand-written journals are thin, and they do not show that call-guard's code is needed.** On Preview (1–4 runs per cell) the call-guard arm was the 0.0.2 line and the hand journal C was the short 33-line one. On the fake-chain lab grid a strong hand journal tied call-guard in 38 of 39 cells. See "Comparison with hand-written journals" below.
-12. **Only `npm test`, the mutation test and the pack smoke were re-run on 0.1.1-rc1.** The repository CI (`ci-call-guard.yml`) runs `npm test`, mutants, two processes, Chromium and the pack smoke. The devnet, Preview and Chromium results below are from 0.1.0 and earlier. The Preview interruption runs used rc1 and rc4.
+12. **Only `npm test`, the pack smoke and T3 (lab grid + local devnet) were re-run on 0.1.1-rc2.** The repository CI (`ci-call-guard.yml`) runs `npm test`, mutants, two processes, Chromium and the pack smoke. The devnet, Preview and Chromium results below are from 0.1.0 and earlier. The Preview interruption runs used rc1 and rc4.
 13. **A process frozen longer than `holdStaleMs`** (default 30 min) while another process uses the same journal folder re-checks its lock right before saving or removing and writes nothing once it lost it. A freeze inside the milliseconds between that check and the write is outside the supported range; the real two-process freeze test is not done yet.
 14. **Account switch right before signing.** With `scopeNow`, the account is checked again right before submitting. A switch between that check and the wallet actually signing can still send A's call with B's submitter (A saved once, B pays the fee); that window is the wallet's. Not tested with Lace.
 15. **Upgrading without a format number** can store an old-unit candidate (see "Upgrading the app").
@@ -346,12 +368,12 @@ Details and a quick decision checklist: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Ko
 
 ## Test evidence (summary)
 
-Log paths are in the repository (`test/` is not in the package).
+Log paths are in the repository (`test/` is not in the package). CI (`.github/workflows/ci-call-guard.yml`) runs `npm test`, the mutation test (12/12 named and 88/88 extra probes required), two processes, Chromium and the pack smoke. **Re-run on 0.1.1-rc2: `npm test`, the pack smoke and T3 only.**
 
 | Test | Result | Log |
 |---|---|---|
-| `npm test` (fake SDK/chain, properties, model) | G fixes + wave 5 part 1 (`e1bf292`): ok 325, not ok 0 (no log file in the repo; 30000-run model 0 violations at `934b23a`, coordinator's record). Whole wave 5 (`dfe54ef`): ok 369 per the merge commit. B bundle (`0fdcda5`): ok 247, not ok 0 (no log file in the repo yet). 0.1.1-rc1: ok 216, not ok 0 (no log file in the repo yet; 30000-run model with 0 violations per commit `f34127f`). Earlier: ok 139 | `test/logs/npm-test-F5.txt`, `test/logs/npm-test-0.1.0.txt` |
-| Mutation test | G fixes: X49–X65 added (73 extra probes); re-run by the coordinator at `934b23a`: 12/12 named, 73/73 extra (with the 30000-run model at 0 violations; no log file in the repo); CI requires 73/73. B bundle: CI requires 12/12 named and 56/56 extra probes (X36–X48 added); the merge commit `0fdcda5` records 56/56 (no log file in the repo). 0.1.1-rc1 (`--ref HEAD`): 12/12 named, 43/43 extra probes caught (incl. X22–X35, X30a–X30i; no log file in the repo yet). Earlier: 12/12 documented mutants caught (extra probes 21/21) | `test/logs/mutants-F5.txt` |
+| `npm test` (fake SDK/chain, properties, model; vault, portable, flow, ui, audit, support) | **0.1.1-rc2 + the start path (on `4956373`, same commit as this README): ok 405, not ok 0.** The start-path tests `test/start.unit.ts` (14/14) and `test/start.kill.ts` (10 rounds × 3 scenes) are not in the `npm test` list yet and were run apart (`test/logs/start-unit.txt`, `test/logs/start-kill.txt`). The adversarial review (2026-12-22) saw ok 402 on a copy of the same rc2 source (two sealed folders left out). Earlier: 0.1.1-rc1 (`bd2afb7`) ok 216, 0.1.0-rc5 ok 139. The 30000-run model alone had 0 violations at `934b23a` (coordinator's record, no log file) | `test/logs/npm-test-begin.txt` (earlier: `test/logs/npm-test-F5.txt`) |
+| Mutation test | CI requires **12/12** named and **88/88** extra probes (`.github/workflows/ci-call-guard.yml`, since `98d2b69`). No log of an 88/88 run is in the repository. The last log there is 0.1.0-rc5: 12/12 named, 21/21 extra. Commit records in between: `934b23a` 73/73 extra, 0.1.1-rc1 (`bd2afb7`) 43/43 extra (no log files) | `test/logs/mutants-F5.txt` |
 | Two OS processes, same file journal | 3 cases × 50 rounds, all 50/50 on each of 7 seeds (1 seed on the final code, 6 on earlier builds): landed-state overwrite 0, landed tx dropped 0 | `test/logs/twoproc-F5.txt` and earlier |
 | Real Chromium (close, reload, renderer crash, kill, two tabs, two accounts) | 8/8 | `test/logs/browser-B3-F5.txt` |
 | Browser journal plaintext | 0 hits in IndexedDB and profile files (control run found them) | `test/logs/browser-plaintext-F5.txt` |
@@ -360,7 +382,8 @@ Log paths are in the repository (`test/` is not in the package).
 | Node + local devnet | 5/5; plain SDK lost the vote, call-guard `stored`/`dropped` as designed | `test/logs/devnet-F5.txt` |
 | Preview public network, random interruptions | Plain SDK lost 12/12 interrupted runs, call-guard recovered 13/13, wrong save 0 (pre-0.1.0 build). rc4 re-run: 12 interruptions, stored 10, dropped 2, wrong save 0, landed tx dropped 0, chain and device state match 15/15 | `test/logs/preview-RESULT.md`, `test/logs/v010/RESULT-rc4.md` |
 | Hand-written journals vs call-guard (Preview; call-guard = the 0.0.2 line, journal C = the short 33-line one) | After hand-off to the wallet: journals A·B lost 12/12, call-guard recovered 7/7. The short C stayed stuck over 7 min in 2/2 runs where the tx never reached the node. 1–4 runs per cell. Shows that *when you record* matters, not that call-guard's code is needed | `test/logs/3arm-RESULT.md` |
-| Strong hand journal vs call-guard (lab grid, fake chain, 6 subjects, 10 runs per cell) | Strong C (`lab/subjects/journal-c.ts`) tied call-guard in 38 of 39 cells. Separating cells so far: `device-two-tabs` (C lost) and the chain variant `fail-entirely-relands` (C lost, call-guard `stored`). Not a comparative advantage (see below) | `test/logs/lab-grid-summary.txt`, `test/logs/lab-chain-variants-summary.txt` |
+| Strong hand journal vs call-guard (lab grids, fake chain) | The numbers differ per grid: grid 1 tied in 38 of 39 cells; grid 3 differs in 23 of 64 (in 8 of them C is ok and call-guard waits for a person); bench/1 differs in 0 of 146. What each measured: ["Three grid numbers"](#three-grid-numbers). Not a comparative advantage | `test/logs/lab-grid-summary.txt`, `test/logs/lab-grid3-summary.txt`, `test/logs/gate3-bench-fake-summary.txt` |
+| T3: better than the sealed control? (0.1.1-rc2, 2026-12-22) | **FAIL**: 0 better cells (pass line: 3 or more); worse cells: 1 in the lab (BS4, a person's intervention) + 7 on devnet (time to the next call, 3 of them structural). Lab grid 146 cells + other-source scenes × 10 runs; local devnet 18 cells, 86 runs; control B4 = the sealed `official-best-real` | `docs/gate3/T3-RESULT.md`, `test/logs/gate3-T3/` |
 
 ## Comparison with hand-written journals
 
@@ -375,7 +398,19 @@ There are two comparisons. Neither shows that "you cannot do this without call-g
 
 Measured: after hand-off to the wallet, A and B lost 12 of 12 interrupted runs; call-guard (0.0.2 line) recovered 7 of 7 in the same cells; the plain SDK lost 8/8. The short C also recovered the same cells (4/4), but stayed stuck over 7 min in 2/2 runs where the tx never reached the node, because it had no drop rule. What this means: not knowing *when to record* loses state. It does not mean the call-guard code is required. Log: `test/logs/3arm-RESULT.md` (the per-cell table is in the Korean README).
 
-**Lab grid with a strong hand journal (fake chain, 2026-12-21).** The strong C is `lab/subjects/journal-c.ts`: the short C plus the drop rule, the already-stored check and compare-before-write. About 34 lines of logic (about 60 in normal formatting); it uses call-guard code that the lab hands it for chain reads, the value codec and tx-id extraction (`docs/FABLE-JUDGE-GRID.md` 1.2).
+### Three grid numbers
+
+There are three lab grids, and the numbers comparing the strong hand journal C with call-guard differ. They are not wrong numbers: the grids (scenes, cells, what is counted) differ. All three are fake chain.
+
+| Grid | Log | What it measured | C vs call-guard |
+|---|---|---|---|
+| Grid 1 (LABGRID, 2026-12-21) | `test/logs/lab-grid-summary.txt` section 4 | 18 scenes, 6 subjects, 10 runs per cell (@block). Counts lost / ok only; whether the next call is blocked or a person must act is not counted | 38 of 39 cells the same. Separating cell `device-two-tabs` (C lost). Chain variant `fail-entirely-relands` (C lost): `test/logs/lab-chain-variants-summary.txt` |
+| Grid 3 (LAB3, 2026-12-21) | `test/logs/lab-grid3-summary.txt` sections 1 and 3 | 25 scenes, 9 subjects, @block × 10 + @kill and @tab × 1 = 64 cells. Every scene makes the next call; blocked (stuck) runs and a person's interventions are counted | Differ in 23 of 64: 12 where C loses or is wrong and call-guard keeps the count; **8 where C is ok and call-guard waits for a person** (`fail-fallible`, `network-restart`, `ledger-era-mismatch#unlanded`); 3 where both needed a person and only C stayed blocked (`account-switch#later`). call-guard over 406 runs: ok 308, lost 54, stuck 44 |
+| bench/1 (LAB4, 2026-12-21) | `test/logs/gate3-bench-fake-summary.txt` "journal-c vs call-guard" | the 146 cells of `docs/gate3/BENCH.md` (cut point × cut kind × follow action), 10 runs per cell (@block), judged by the separate checker `lab/judge/check.ts` | Cell status differs in **0 of 146**. Both wrong in the same 38 cells (all after a backup import). Next call over 60 s in 2 cells for C only |
+
+The comparison with the sealed control (`official-best-real`) is T3 (the T3 row above, [docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)).
+
+**Grid 1: a strong hand journal (fake chain, 2026-12-21).** The strong C is `lab/subjects/journal-c.ts`: the short C plus the drop rule, the already-stored check and compare-before-write. About 34 lines of logic (about 60 in normal formatting); it uses call-guard code that the lab hands it for chain reads, the value codec and tx-id extraction (`docs/FABLE-JUDGE-GRID.md` 1.2).
 
 - **The strong C tied call-guard in 38 of 39 cells** (18 of 19 exception cells; 10 runs per cell; `test/logs/lab-grid-summary.txt` section 4).
 - "The short C stays locked forever when the tx never reached the node" was **not reproduced** with the strong C: it drops past TTL + margin, as call-guard does (`test/logs/lab-grid-summary.txt` section 5 (b)).
@@ -387,7 +422,7 @@ Measured: after hand-off to the wallet, A and B lost 12 of 12 interrupted runs; 
 
 Each item is backed by a measured result.
 
-1. **The rule list and the tests that it holds.** Record before hand-off, every tx id, chain time + margin, failure is not "absent", compare before write, account and network in the key and the verdict, locking (`docs/DECISIONS.md`, `docs/INVARIANTS.md`; Korean). Evidence: journals that did not know the rules lost 12/12 (`test/logs/3arm-RESULT.md`); a journal that knew them tied in 38/39 cells (`test/logs/lab-grid-summary.txt`). Limit: no proof that the list is complete; the two separating cells were seen on the fake chain only.
+1. **The rule list and the tests that it holds.** Record before hand-off, every tx id, chain time + margin, failure is not "absent", compare before write, account and network in the key and the verdict, locking (`docs/DECISIONS.md`, `docs/INVARIANTS.md`; Korean). Evidence: journals that did not know the rules lost 12/12 (`test/logs/3arm-RESULT.md`); a journal that knew them had the same verdict in 38/39 cells of grid 1 and 146/146 of bench/1 (grid 3: 23/64 differ, 8 of them where call-guard waits for a person; ["Three grid numbers"](#three-grid-numbers)). Limit: no proof that the list is complete; separating cells were seen on the fake chain only.
 2. **A tested implementation of that list.** Mutation tests (`test/logs/mutants-F5.txt`), 30 000-run model with 0 violations (`test/logs/npm-test-F5.txt:153`), local devnet browser 11/11 (`test/logs/browser-devnet-F.txt`) and Node 5/5 (`test/logs/devnet-F5.txt`). A hand-written journal does not come with these tests: you can write your own, and then you need to re-run the same tests. Limit: devnet and Preview records are from 0.1.0 and earlier.
 3. **The chain read order (`indexerChain`).** Chain time first, then the tx ids, and only an explicit empty answer counts as "absent". Real indexer assumptions held on Preview 8/8 and local devnet 8/8 (`test/logs/indexer-live-F5.txt`, `test/logs/indexer-live-devnet-F5.txt`). Limit: that a hand-written read in another order actually loses state has not been measured, so the value of this order is a hypothesis.
 4. **The lab itself**, a tool to measure where your own journal goes wrong. Limit: fake chain only; scenes and pass sentences were written from call-guard's own spec.
@@ -397,11 +432,12 @@ The grid says nothing about `flow`, `audit` or `support`.
 
 ## What we don't claim
 
-- **Not** "a hand-written journal can't do this": the strong C tied in 38 of 39 cells (`test/logs/lab-grid-summary.txt` section 4).
+- **Not** "better than a hand-written implementation". T3 on 0.1.1-rc2 found 0 cells better than the sealed control ([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). The claim now is "the same protection as a well-written hand-made implementation, without writing it" (the start path), and it is **not measured yet**.
+- **Not** "a hand-written journal can't do this": the strong C had the same verdict in 38 of 39 cells of grid 1 and all 146 of bench/1 (["Three grid numbers"](#three-grid-numbers)).
 - **Not** "C stays locked forever": that was the short 33-line C; the strong C did not reproduce it (same file, section 5 (b); `docs/COMPLETION-CRITERIA-V2.md` L3 note).
 - **Not** "without call-guard you lose state" as a general sentence. The true sentences: with midnight-js 6.0.x `submitCallTx` alone you lose state on an interruption after hand-off (15/15 fake-chain cells, `test/logs/lab-grid-summary.txt` section 5 (a)); two journals written without the trick lost 12/12 (`test/logs/3arm-RESULT.md`).
 - **Not** 390/390 as a comparative advantage. The grid's pass sentences were written from call-guard's spec, so it is a conformance test; scenes 17 and 18 do not measure call-guard's blocked next call (`docs/FABLE-JUDGE-GRID.md` section 4, A1–A2).
-- **Not** code volume as value. call-guard's code is much longer than the strong C, yet only two cells have separated so far (grid above).
+- **Not** code volume as value. call-guard's code is much longer than the strong C, yet only two cells separated in grid 1 and none in bench/1 (grids above).
 - **Not** conservative answers as gains. `undecidable` after `FailFallible`, and for entries of another ledger era (I37), lean safe and cost a human intervention.
 - **Not** the ≈21.5 s as a time counted from the wallet's submit call returning. The measured span is "handed to the wallet → stored", median over 5 uninterrupted runs; from the submit call returning to stored it was ≈0.4 s.
 

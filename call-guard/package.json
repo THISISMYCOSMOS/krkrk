@@ -91,6 +91,10 @@
       "types": "./dist/portable/index.d.ts",
       "default": "./dist/portable/index.js"
     },
+    "./start": {
+      "types": "./dist/start/index.d.ts",
+      "default": "./dist/start/index.js"
+    },
     "./package.json": "./package.json"
   },
   "types": "dist/src/index.d.ts",
@@ -110,7 +114,9 @@
     "support/schema.json",
     "docs/BACKUP-FORMAT.md",
     "vault/README.md",
-    "flow/README.md"
+    "flow/README.md",
+    "docs/START.md",
+    "docs/START.en.md"
   ],
   "dependencies": {
     "memory-level": "^3.1.0"

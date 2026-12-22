@@ -1,0 +1,81 @@
+# call-guard 시작하기: 고를 것 없는 기본 길
+
+> English: [START.en.md](START.en.md)
+
+Midnight 브라우저 DApp을 처음 만드는 사람을 위한 길이에요. 일지·잠금·복구·"비밀이 없을 때 새로 만들지 않기"를 직접 짜지 않고, 함수 하나로 붙여요.
+
+**이 길이 노리는 것:** 직접 짜지 않고도, 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘 지킨다"는 말이 아니에요. 그리고 "같은 만큼"도 **아직 재지 않았어요**(측정 예정). 지금 있는 근거는 아래 "시험"에 적은 가짜 체인 시험뿐이에요.
+
+## 코드 (19줄)
+
+```ts
+import { startCallGuard } from '@proof-kit/call-guard/start';
+
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL });
+for (const r of cg.recovered) show(r.advice.text);          // 지난번에 끊긴 요청이 있었으면 문장 하나씩
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+let voting = await cg.join(spec);                           // 이 기기에 저장된 비공개 상태로 붙음
+if (!voting.ok) show(voting.advice.text);                   // 예: "이 기기에는 … 비공개 데이터가 없어요"
+
+async function onNewParticipantButton() {                   // 사람이 "처음 참여"를 눌렀을 때만
+  voting = await cg.joinAsNew(spec, freshPrivateState());
+}
+
+async function vote(choice: number) {
+  if (!voting.ok) return;
+  const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
+  if (r.ok) return r.result;                                // 체인에 들어갔고 저장까지 끝남
+  show(r.advice.text);                                      // 결과마다 기본 권고 하나
+  sendButton.disabled = !r.sendAgain;                       // 다시 보내도 될 때만 켬
+}
+```
+
+- `providers`는 DApp이 이미 만드는 midnight-js providers 그대로예요(`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). `privateStateProvider`는 call-guard의 저장소(vault)로 바뀌어요. 다른 일(배포 등)에는 `cg.providers`를 써요.
+- `INDEXER_GRAPHQL_URL`은 `indexerPublicDataProvider`에 주는 http 주소(인덱서 GraphQL v4)예요.
+- `show`, `freshPrivateState`, `sendButton`은 앱 코드예요.
+- 결과는 둘 중 하나예요. `ok: true`면 끝. `ok: false`면 `advice`가 꼭 하나 있어요.
+  - `advice.kind === 'show'`: 사람에게 보일 문장 하나(`advice.text`).
+  - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
+  - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`)만 참이에요.
+- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`. 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
+
+## 시작 길이 대신 정한 것
+
+| 정한 것 | 값 |
+|---|---|
+| 비공개 상태 저장소 | vault(공식 Level 저장소를 감쌈), 탭 사이 Web Locks, 서명 키도 같이 보관(`signingKeys: 'include'`) |
+| 비밀번호 | 기기 비밀(`deviceSecret`): 이 기기의 IndexedDB에 평문으로 둬요. 묻지 않아요 |
+| 일지 | IndexedDB(`<name>-call-guard-journal`), 같은 기기 비밀로 암호화 |
+| 계정 | `walletProvider.getCoinPublicKey()` = 저장소 계정 = 일지 `scope` = `scopeNow` |
+| 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`, **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
+| TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요 |
+| 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
+| 사람이 정할 결과 | `conflict`·`undecidable`·`foreign`·`unreadable`에는 고를 것을 주지 않고 문장 하나만 줘요. 아무것도 덮어쓰거나 지우지 않아요 |
+
+## 지키는 것
+
+1. **보낸 뒤 탭이 닫히거나 새로고침되거나 죽어도**, 다음에 열 때 체인을 보고 새 비공개 상태를 저장해요(`saved`). 일반 SDK는 여기서 잃어요.
+2. **보내기 전에 끊기면** 다음에 열 때 버리고(`did-not-land`, `sendAgain: true`), 상태는 그대로예요.
+3. **체인 답을 기다리는 동안 같은 요청을 다시 보내지 않게** 해요(`checking`·`offline`·`previous-call-open`은 `sendAgain: false`).
+4. **비공개 데이터가 없는 기기에서 조용히 새 비밀로 시작하지 않아요**(N1). 공식 예제의 `existing ?? fresh`가 하는 일을 막아요.
+5. 같은 비공개 상태에 두 탭이 동시에 보내면 하나만 가요. 저장소 쓰기도 탭 사이에 잠가요.
+6. 다른 계정·다른 네트워크에서 하던 요청을 이 계정에 저장하거나 지우지 않아요.
+
+## 지키지 않는 것
+
+1. **배포 자체는 감싸지 않아요.** `deployContract(cg.providers, …)`로 배포하면 서명 키와 첫 상태는 vault에 남지만, 배포 도중 끊김은 일반 SDK와 같아요.
+2. **기기 비밀은 이 기기의 코드·사람에게 보호가 없어요.** 브라우저 데이터를 지우면 비공개 상태·일지·비밀이 함께 사라져요. 시작 길에는 백업이 없어요(필요하면 `@proof-kit/call-guard/portable`, 직접 붙여야 해요). 시크릿 창은 닫으면 지워지고, Safari는 한동안 안 쓴 사이트 저장소를 지울 수 있어요.
+3. **이미 다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 옮기지 않아요.** 시작 길에서는 `state-missing`으로 보여요.
+4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요.
+5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
+6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
+7. **아직 고치는 중인 깨짐이 있어요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번: 지갑이 "거절"이라고 답한 뒤 그 요청이 실제로는 들어갈 수 있는 경우가 있어, 그때 `not-sent`·`sendAgain: true`가 틀릴 수 있어요. 시작 길은 guard의 판정(`wasNotSent`)을 그대로 따르니, guard가 고쳐지면 같이 고쳐져요.
+
+## 시험
+
+| 시험 | 무엇 | 결과 |
+|---|---|---|
+| `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict` | 14/14(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
+| `node test/start.kill.ts` | 자식 프로세스(디스크의 Level 저장소·파일 일지·파일 가짜 체인). 노드가 받은 직후 SIGKILL → 다음 시작 `saved`, 증명 중 SIGKILL → `did-not-land`(`sendAgain: true`), 블록 전 정상 종료(새로고침) → `checking` → 블록 뒤 `saved` | 10회 × 3장면(`test/logs/start-kill.txt`, 기본 실행은 3회), 착지한 요청 분실 0, 두 번 셈 0 |
+
+**정직한 상태:** 둘 다 가짜 체인이고 Node예요. 시작 길을 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요. 브라우저의 IndexedDB·Web Locks 대신 시험은 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).

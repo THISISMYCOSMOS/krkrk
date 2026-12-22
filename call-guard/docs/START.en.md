@@ -1,0 +1,81 @@
+# Getting started with call-guard: the default path, nothing to choose
+
+> 한국어: [START.md](START.md)
+
+For people building their first Midnight browser DApp. You attach the journal, the locks, recovery and "do not make a new secret when none is stored" with one function instead of writing them.
+
+**What this path aims at:** the **same** protection as a well-written hand-made implementation, without writing it. It does not say "better". And "the same" is **not measured yet** (measurement pending). The only evidence today is the fake-chain tests under "Tests" below.
+
+## The code (19 lines)
+
+```ts
+import { startCallGuard } from '@proof-kit/call-guard/start';
+
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL });
+for (const r of cg.recovered) show(r.advice.text);          // one sentence per request cut off last time
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+let voting = await cg.join(spec);                           // attach with the private state this device holds
+if (!voting.ok) show(voting.advice.text);                   // e.g. "This device holds no private data …"
+
+async function onNewParticipantButton() {                   // only when the person pressed "I am new"
+  voting = await cg.joinAsNew(spec, freshPrivateState());
+}
+
+async function vote(choice: number) {
+  if (!voting.ok) return;
+  const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
+  if (r.ok) return r.result;                                // on chain and saved
+  show(r.advice.text);                                      // one default recommendation per result
+  sendButton.disabled = !r.sendAgain;                       // enabled only when sending again is safe
+}
+```
+
+- `providers` are the midnight-js providers the DApp already builds (`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). Their `privateStateProvider` is replaced by call-guard's store (the vault). Use `cg.providers` for anything else (deploying, for example).
+- `INDEXER_GRAPHQL_URL` is the http address you give `indexerPublicDataProvider` (indexer GraphQL v4).
+- `show`, `freshPrivateState` and `sendButton` are app code.
+- A result is one of two. `ok: true`: done. `ok: false`: it always carries exactly one `advice`.
+  - `advice.kind === 'show'`: one sentence for the person (`advice.text`).
+  - `advice.kind === 'auto'`: something the app may do without asking (`advice.run()`: look at the chain again). The watch the start path turns on already does it, so calling it is optional. `text` is what to show meanwhile.
+  - `sendAgain`: whether the same request may be sent again. True only when nothing was sent (`not-sent`) or the chain showed it can no longer land (`did-not-land`).
+- You can switch on `advice.code`: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`. Sentences are Korean when `navigator.language` starts with `ko`, English otherwise (`lang` overrides).
+
+## What the start path decides for you
+
+| Decided | Value |
+|---|---|
+| Private-state store | the vault (wraps the official Level store), Web Locks between tabs, signing keys kept too (`signingKeys: 'include'`) |
+| Password | a device secret (`deviceSecret`): kept in this device's IndexedDB in plaintext. Never asked for |
+| Journal | IndexedDB (`<name>-call-guard-journal`), encrypted with the same device secret |
+| Account | `walletProvider.getCoinPublicKey()` = the store's account = the journal `scope` = `scopeNow` |
+| Joining (N1) | `join()` only opens the stored state. Nothing stored: `state-missing`, **nothing written** (no new secret). The only way to create is `joinAsNew()` |
+| TTL | 600 s when `providers.config.ttlSeconds` is absent. An app's own value is kept |
+| At start | settles cut-off requests once (`cg.recovered`) and turns the watch on (`cg.stop()` ends it; `onChange`, if given, gets `Recovery[]` on every change). Asks once that storage not be cleared (`navigator.storage.persist()`; the browser may say no) |
+| A person's results | `conflict`, `undecidable`, `foreign`, `unreadable` get one sentence, no choices. Nothing is overwritten or removed |
+
+## What it protects
+
+1. **A tab closed, reloaded or killed after sending**: next time it opens, the chain is read and the new private state saved (`saved`). The plain SDK loses it here.
+2. **Cut off before sending**: dropped next time (`did-not-land`, `sendAgain: true`), state unchanged.
+3. **No second send while waiting for the chain** (`checking`, `offline`, `previous-call-open` have `sendAgain: false`).
+4. **No silent new secret on a device that holds no private data** (N1): what the official examples' `existing ?? fresh` does is refused.
+5. Two tabs sending on the same private state at once: one goes. Store writes are locked between tabs too.
+6. A request made with another account or on another network is never saved into, or removed from, this account.
+
+## What it does not protect
+
+1. **Deploying is not guarded.** `deployContract(cg.providers, …)` keeps the signing key and first state in the vault, but a cut during the deploy is as with the plain SDK.
+2. **The device secret gives no protection against code or people on this device.** Clearing browser data removes the private state, the journal and the secret together. The start path has no backup (`@proof-kit/call-guard/portable` exists, wired by hand). Private windows are cleared on close; Safari can clear storage of sites not used for a while.
+3. **Private state already in another store (e.g. the app's own `levelPrivateStateProvider`) is not moved.** The start path shows `state-missing` for it.
+4. **A person's decision is not made for them.** Only a sentence is shown; choosing (`cg.guard.resolve`) is outside the start path.
+5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
+6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).
+7. **A known break is being fixed.** 0.1.1-rc2 adversarial review (2026-12-22) item 1: after the wallet answers "rejected", the request can in some cases still land, so `not-sent` / `sendAgain: true` can be wrong then. The start path follows the guard's verdict (`wasNotSent`), so it is fixed when the guard is.
+
+## Tests
+
+| Test | What | Result |
+|---|---|---|
+| `node test/start.unit.ts` | one process; fake chain, wallet, SDK and `findDeployedContract` (same order as 6.0.0). Option checks, wiring, N1 (an empty device's `join` refused, nothing written; `joinAsNew` once, never over a stored state), one advice per result (9 outcomes × 2 languages), landed, not sent, cut then reload, pending, second call refused, expired, value error, `conflict` | 14/14 (with this page's code line count and type check, `test/logs/start-unit.txt`) |
+| `node test/start.kill.ts` | child processes (Level store on disk, file journal, fake chain in a file). SIGKILL right after the node accepted → next start `saved`; SIGKILL while proving → `did-not-land` (`sendAgain: true`); clean exit before the block (a reload) → `checking` → after the block `saved` | 10 rounds × 3 scenes (`test/logs/start-kill.txt`; 3 by default), landed requests lost 0, counted twice 0 |
+
+**Honest status:** both are a fake chain in Node. The start path has not run in real Chromium, Lace or devnet yet. In place of the browser's IndexedDB and Web Locks the tests pass a file journal, `memoryLocks()` and process liveness (`StartEnvironment`; a browser DApp passes none).
