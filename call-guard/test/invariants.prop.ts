@@ -704,6 +704,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const b1At = (h: number) => (h >= 1 ? { hash: bhash(1), timestamp: W.base + 1000 } : null);
   const entInst = new Map<string, number>(); // entry id -> the chain instance it was created on (the model's own record)
   /** I14: the entry was written on another network or another instance of this one (restated from the model's world). */
+  let racedAway = new Set<string>(); // 'race': entries the concurrent reconcile() removed after the call was done with them
   const untold = new Set<string>(); // I14 residual ①: entries nothing can tell from this chain instance's (see 'recreate'); their removal is not held against I14 either (seed 1711072283, also on 3c59421)
   const foreignE = (e: { id?: string; network?: string }) => (!!e.network && e.network !== W.genesis) || (entInst.get(e.id ?? '') ?? W.inst) !== W.inst;
   // What an indexer that has indexed up to time `at` lists for this tx (each landing shows lagSec after its block).
@@ -1174,7 +1175,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     if (r.e instanceof PendingCallError && r.e.settled) {
       const st = r.e.settled; checkResults([st]); remember(st); count(`callTx:PendingCallError after settling the slot (${st.outcome})`);
       const cur = await rawGet(st.key);
-      if (st.journal === 'kept' && cur?.id !== st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
+      if (st.journal === 'kept' && cur?.id !== st.entry?.id && !racedAway.has(st.entry?.id ?? '')) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
       if (st.journal === 'removed' && cur?.id === st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal removed, but it is there`);
       // settled away and removed: the slot is the call's, unless the lock was lost right then (I34)
       if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key) && !(r.e instanceof RefusedCallLandedError)) bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
@@ -1356,7 +1357,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     } else if (s.t === 'race') {
       W.submitCalled = false; W.nodeRejected = false; W.walletRefused = false; W.refusedEntry = undefined;
       const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call }), P.guard.reconcile()]);
-      await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call);
+      // the reconcile() beside it ran after the call and says it removed that entry: the call's 'kept' was true when said (seed 703, also on 3c59421)
+      racedAway = new Set(rc.status === 'fulfilled' ? rc.value.filter((x) => x.journal === 'removed').map((x) => x.entry?.id ?? '') : []);
+      await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call); racedAway = new Set();
       if (rc.status === 'fulfilled') checkResults(rc.value);
     } else if (s.t === 'resolve') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
@@ -1802,6 +1805,13 @@ const t1 = performance.now();
 // the next call (its remove failed after the save) both went to a person (seed 1370079937); ② a call that went past a
 // truly refused call, saved, remove failed: its "already saved" is a person's, who keeps the stored state (seed 1290668723)
 const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
+  // I31 (R4, seed 712): the second copy of a refused call cannot be removed when the next press is told: what is said about
+  // the slot's own entry stays true of the slot
+  [false, [{ t: 'intent', tries: [
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null, gap: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null, gap: { sec: 900, rec: true } },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null, gap: null }] },
+    { t: 'advance', sec: 1 }] as unknown as Step[]],
   [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'restart' }] as Step[]],
   [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },

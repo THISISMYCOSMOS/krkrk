@@ -834,7 +834,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const copy = twin?.id === e.id ? await removeEntry(twin) : null;
     if (copy && !held()) return null;
     const own = await removeEntry(e);
-    return copy && copy.journal !== 'removed' ? copy : own;
+    return copy && copy.journal !== 'removed' ? { journal: own.journal, note: `${own.note}; the second copy of this call's entry (left when a page died): ${copy.journal}${copy.note}` } : own; // journal is about e's own place (I31)
   }
   /** I31 for a marker: 'kept' only if it reads back with its id and a restart can read it. */
   async function landedKept(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
