@@ -13,7 +13,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 ```
 
 - `salt`: 파일마다 `newSalt()`. 키 = `deriveKey(백업 비밀번호, salt)`(PBKDF2-SHA256 600,000회).
-- `box`: `{ v: 3, kdf: 'pbkdf2-sha256', it, iv, data }`, AES-256-GCM. 안쪽 전체가 여기 들어가고 인증돼요.
+- `box`: `{ v: 3, kdf: 'pbkdf2-sha256', it: 600000, iv, data }`, AES-256-GCM. 안쪽 전체가 `data`에 들어가고 인증돼요. `kdf`와 `it`은 인증 밖이고 열쇠를 만들 때 쓰지 않아요. 그래서 저 두 값과 다르면 파일 전체 `unreadable`이에요.
 - 겉에는 망·계정·계약 주소·상태 해시·vault id가 없어요. 겉 `v`는 인증 밖이라 안쪽 `v`와 같은지 다시 봐요.
 - 백업 비밀번호는 vault 비밀번호와 따로이고, 봉인 전에 Level의 정책(16자 이상, 문자군 3/4, 반복·순차 금지)을 통과해야 해요(1.5.2).
 
@@ -24,7 +24,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `v: 2` | 겉 `v`와 같아야 함 |
 | `kind` | `'backup'`(고른 키 또는 전부) 또는 `'archive'`(vault 전부, 다른 망 vault는 이것만) |
 | `backupId`, `createdAt` | uuid, 기기 시각(표시용, 판정에 안 씀 0.8) |
-| `network` | `{ networkId, genesis }`. 판정 기준은 `genesis`(소문자, `0x` 없음) |
+| `network` | `{ networkId, genesis, origin? }`. 판정 기준은 `genesis`(소문자, `0x` 없음)와, 둘 다 알 때 `origin`(블록 1 해시: 다시 만든 devnet은 제네시스가 같아요). 0.1.1-rc3까지의 파일에는 `origin`이 없고, 옛 판은 새 파일의 `origin`을 보지 않고 열어요 |
 | `anchor` | `{ height, blockHash, chainTime }`. 인덱서 한 요청으로 읽음. 인덱서 id·커서는 없음(0.9) |
 | `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
@@ -35,8 +35,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
 
-1. 겉: `format`, `v = 2`, 32바이트 `salt`, 봉투 `v = 3`, 칸 넷 밖의 칸 없음.
-2. 복호화(틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
+1. 겉: `format`, `v = 2`, 32바이트 `salt`, 봉투 `v = 3`·`kdf`·`it`, 칸 넷 밖의 칸 없음.
+2. 복호화(비밀번호는 친 그대로, 안 되면 NFC, NFD 꼴로. 틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
 4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나, S8 표시(`refused`·`slot`·`passedBy`·비지 않은 `passedRefused`) 없음. 점이 없는 키의 항목은 그 키만 `busy`.
 
@@ -44,7 +44,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
-`unreadable` → `foreign`(제네시스·`networkId`·계정이 다름, 파일 전체) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+`unreadable` → `foreign`(제네시스·`networkId`·블록 1·계정이 다름, 파일 전체. `origin`이 없는 `backup` 파일은 `anchor.chainTime`이 지금 체인의 블록 1보다 앞서면 다시 만들기 전 망의 것으로 봐요) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
 
 **지갑이 거절한 호출 (I35 S8, FIX12).** 지갑이 거절했다고 답한 호출은 일지에 남아 TTL+여유까지 체인에서 정해지고, 다음 호출이 그 옆을 지나가면 `<키>.r.<id>`로 옮겨져요. 그 호출과 뒤 호출이 둘 다 착지하는지를 지키는 것은 원래 기기 일지의 옆 항목과 `passedBy`·`passedRefused` 표시예요. 그래서 이런 키는 옮기지 않아요(되돌려 받기 시험 대신 분명한 거부):
 

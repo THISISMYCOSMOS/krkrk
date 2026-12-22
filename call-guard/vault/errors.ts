@@ -6,15 +6,33 @@ export class VaultConfigError extends Error {
   readonly code = 'CALL_GUARD_VAULT_CONFIG';
   constructor(message: string) { super(`call-guard vault: ${message}`); this.name = 'VaultConfigError'; }
 }
-/** 1.6.2: the store was made on another network. Reads work; nothing was written and nothing is deleted. */
-export class VaultForeignNetworkError extends Error {
-  readonly code = 'CALL_GUARD_VAULT_FOREIGN_NETWORK';
-  recorded: NetworkIdentity; current: NetworkIdentity;
-  constructor(recorded: NetworkIdentity, current: NetworkIdentity) {
-    super('call-guard vault: this store belongs to another network (genesis or network id differs); nothing was written or deleted. Use archive() and rebaseNetwork() to move on.');
-    this.name = 'VaultForeignNetworkError'; this.recorded = recorded; this.current = current;
-  }
+/** 1.5.1: deviceSecret() could not make or store its secret. Nothing of the store was changed. */
+export class VaultSecretError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_SECRET';
+  constructor(message: string) { super(`call-guard vault: ${message}`); this.name = 'VaultSecretError'; }
 }
+/** A network as far as it is known: genesis / origin are absent when the chain was not read (then only networkId was compared). */
+export type KnownNetwork = Pick<NetworkIdentity, 'networkId'> & Partial<NetworkIdentity>;
+const say = (n: KnownNetwork) => [n.networkId, ...(n.genesis ? [`genesis ${n.genesis.slice(0, 12)}`] : []), ...(n.origin ? [`block 1 ${n.origin.slice(0, 12)}`] : [])].join(', ');
+/**
+ * 1.6.2: the store was made on another network (network id, genesis, or the chain instance = block 1 differs). open(),
+ * create() and every write refuse; plain reads (forContract().get(), exports, archive()) still work; nothing was written and
+ * nothing is deleted.
+ */
+export class VaultNetworkError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_FOREIGN_NETWORK';
+  storedNetwork: KnownNetwork; currentNetwork: KnownNetwork;
+  constructor(storedNetwork: KnownNetwork, currentNetwork: KnownNetwork) {
+    super(`call-guard vault: this store belongs to another network (stored: ${say(storedNetwork)}; now: ${say(currentNetwork)}); nothing was written or deleted. Connect to the stored network, or use archive() and rebaseNetwork() to move on.`);
+    this.name = 'VaultNetworkError'; this.storedNetwork = storedNetwork; this.currentNetwork = currentNetwork;
+  }
+  /** The field names up to 0.1.1-rc3. */
+  get recorded() { return this.storedNetwork; }
+  get current() { return this.currentNetwork; }
+}
+/** The class name up to 0.1.1-rc3: the same class (instanceof works with either). */
+export const VaultForeignNetworkError = VaultNetworkError;
+export type VaultForeignNetworkError = VaultNetworkError;
 /** 1.3.2 / V-I10: importRecord found another (generation, state hash) than expected. Nothing was written. */
 export class VaultRaceError extends Error {
   readonly code = 'CALL_GUARD_VAULT_RACE';

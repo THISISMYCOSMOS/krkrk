@@ -17,7 +17,7 @@
 // the members at all (an older copy) gets the noSigning error below. The journal rule archive() carries by is this
 // package's entryFault (format.ts), imported by vault/vault.ts: format.ts imports only src/, so no cycle.
 import type { NetworkIdentity } from './format.ts';
-import { PortRaceError } from './errors.ts';
+import { PortRaceError, PortableConfigError } from './errors.ts';
 
 /** A point in a key's history (CONTRACTS 1.2). lineage = `${vaultId}.${uuid}`. */
 export interface Point { lineage: string; generation: number }
@@ -81,7 +81,7 @@ const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMe
 const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
 /** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
 const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
-const noSigning = (what: string) => new Error(`call-guard portable: this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);
+const noSigning = (what: string) => new PortableConfigError(`this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);
 
 export function fromVault(v: Vault13): VaultPort {
   return {

@@ -118,13 +118,14 @@ const CHECKS: [string, (mod: VaultMod) => Promise<void>][] = [
       assert.deepEqual(await t1.open(ADDR_A, 'k'), ok[0].value); assert.equal((await t2.meta(ADDR_A, 'k'))!.generation, 1);
     }
   }],
-  ['foreign network: open reads; create -> VaultForeignNetworkError, not one raw row changed', async (mod) => {
+  ['foreign network (ACCEPTANCE-RC3 #9): open and create -> VaultNetworkError, a plain get still reads, not one raw row changed', async (mod) => {
     const h = harness(mod); const e = h.env(); const v = await h.open(e);
     await v.forContract(ADDR_A).set('k', { n: 1n });
     e.chain.g = G2; const v2 = await h.open(e);
-    assert.deepEqual(await v2.open(ADDR_A, 'k'), { n: 1n });
+    assert.deepEqual(await v2.forContract(ADDR_A).get('k'), { n: 1n });
     const before = await rawRows(e);
-    await assert.rejects(v2.create(ADDR_A, 'new', { n: 0n }), mod.VaultForeignNetworkError);
+    await assert.rejects(v2.open(ADDR_A, 'k'), mod.VaultNetworkError);
+    await assert.rejects(v2.create(ADDR_A, 'new', { n: 0n }), mod.VaultNetworkError);
     const after = await rawRows(e);
     assert.equal([...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k)).length, 0);
   }],

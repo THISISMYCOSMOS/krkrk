@@ -11,10 +11,10 @@
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
 import { H, ADDRESS, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
-import { openFile, verifyContents, type Contents } from './inner.ts';
-import { anchorOf, type AnchorReader } from './anchor.ts';
+import { openBox, verifyContents, type Contents } from './inner.ts';
+import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
-import { ImportOfflineError, StaleImportChoiceError, PortRaceError } from './errors.ts';
+import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
 import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown' | 'carried';
@@ -128,24 +128,29 @@ function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, head: Omit
 }
 
 async function judge(text: unknown, ctx: ImportContext): Promise<{ report: ImportReport; plans: Plan[] }> {
-  if (!ctx || typeof ctx.password !== 'string' || !ctx.vault || !ctx.guard || typeof ctx.networkId !== 'string') throw new Error('call-guard portable: import needs { password, vault, guard, networkId, indexerUri | anchor }');
+  if (!ctx || typeof ctx.password !== 'string' || !ctx.vault || !ctx.guard || typeof ctx.networkId !== 'string') throw new PortableConfigError('import needs { password, vault, guard, networkId, indexerUri | anchor }');
   // N3 (가): the target contracts, as contract addresses (lower case, no 0x); anything else is the app's mistake
   let allowed: Set<string> | null = null;
   if (ctx.contracts !== undefined) {
     const list = Array.isArray(ctx.contracts) ? ctx.contracts.map((a) => typeof a === 'string' ? a.toLowerCase().replace(/^0x/, '') : '') : null;
-    if (!list || list.some((a) => !ADDRESS.test(a))) throw new Error('call-guard portable: ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
+    if (!list || list.some((a) => !ADDRESS.test(a))) throw new PortableConfigError('ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
     allowed = new Set(list);
   }
   let p: BackupPayload, c: Contents;
-  try { p = await openFile(text, ctx.password); c = await verifyContents(p, ctx.password); }
+  try { const o = await openBox(text, ctx.password); p = o.payload; c = await verifyContents(p, o.password); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message); throw err; }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
-  let genesis: string;
-  try { genesis = normGenesis((await anchorOf(ctx).read()).genesis); } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
+  let genesis: string, origin: AnchorRead['origin'];
+  try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
   if (!genesis) throw new ImportOfflineError('no genesis hash');
   if (genesis !== p.network.genesis) return wholeFile('foreign', 'a backup of another (pre-restart) network: its genesis hash differs from this network\'s', head);
   if (p.network.networkId !== ctx.networkId) return wholeFile('foreign', `a backup of another network (${p.network.networkId.slice(0, 24)})`, head);
+  // ACCEPTANCE-RC3 #9: a re-created devnet keeps its networkId and its genesis; block 1 tells the two apart. A file without
+  // it (0.1.1-rc3 or earlier) was read at anchor.chainTime (a block >= 1 of its chain): before this chain's block 1 = another chain
+  if (origin && (p.network.origin ? p.network.origin !== origin.hash : p.kind === 'backup' && p.anchor.height >= 1 && Date.parse(p.anchor.chainTime) < Date.parse(origin.time))) {
+    return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', head);
+  }
   const vault = ctx.vault, scope = vault.scope;
   if (p.source.scope !== scope) return wholeFile('foreign', 'a backup of another account', head);
 
@@ -160,7 +165,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   const aside = asideOf(pend);
   const unscoped = new Set(pend.entries.filter((e) => e.scope === undefined).map((e) => `${e.contractAddress.toLowerCase()}\u0000${e.privateStateId}`));
   const vnet = await vault.network();
-  const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId));
+  const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId || (!!vnet.recorded.origin && !!origin && vnet.recorded.origin !== origin.hash)));
   const era = typeof ctx.era === 'string' && ctx.era ? ctx.era : LEDGER_ERA;
   const busyWhy = (key: string, pair: string | null, entry?: JournalEntry): string | null => {
     if (away) return 'this vault holds another network\'s states (foreign-network): archive() first';
@@ -253,7 +258,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     if (!x) throw new StaleImportChoiceError(key, 'the backup holds no such key');
     const okShape = ch && typeof ch === 'object' && ch.seen && typeof ch.seen === 'object' && Number.isSafeInteger(ch.seen.generation) && typeof ch.seen.stateHash === 'string'
       && ('allowRollback' in ch ? ch.allowRollback === true && typeof ch.reason === 'string' && ch.reason.length > 0 : 'take' in ch ? ch.take === 'device' || ch.take === 'backup' : 'allowDelete' in ch && ch.allowDelete === true);
-    if (!okShape) throw new Error(`call-guard portable: the choice for ${key.slice(0, 12)}… is not { allowRollback: true, reason, seen } | { take, seen } | { allowDelete: true, seen }; nothing was changed`);
+    if (!okShape) throw new PortableConfigError(`the choice for ${key.slice(0, 12)}… is not { allowRollback: true, reason, seen } | { take, seen } | { allowDelete: true, seen }; nothing was changed`);
     if (!answers(ch, x.row)) throw new StaleImportChoiceError(key, `the verdict is ${x.row.verdict} now`);
     if (!x.d || x.d.generation !== ch.seen.generation || x.d.stateHash !== ch.seen.stateHash) throw new StaleImportChoiceError(key, 'the device value changed');
   }

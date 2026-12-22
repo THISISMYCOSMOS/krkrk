@@ -5,6 +5,7 @@
 // vault stops as unreadable; nothing is overwritten.
 import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { withStage } from './stage.ts';
+import { VaultConfigError, VaultSecretError } from './errors.ts';
 
 const META = '0'.repeat(64);
 const b64url = (u: Uint8Array) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -30,7 +31,7 @@ async function policyOk(candidate: string): Promise<boolean> {
 export type DeviceSecretProvider = PrivateStoragePasswordProvider & { readonly passwordSource: 'device-secret' };
 
 export function deviceSecret(name: string): DeviceSecretProvider {
-  if (typeof indexedDB === 'undefined') throw new Error('call-guard vault: deviceSecret() needs IndexedDB (a browser)');
+  if (typeof indexedDB === 'undefined') throw new VaultConfigError('deviceSecret() needs IndexedDB (a browser)');
   const dbName = `call-guard-vault-secret:${name}`;
   let cached: Promise<string> | undefined;
   const load = async () => {
@@ -40,9 +41,9 @@ export function deviceSecret(name: string): DeviceSecretProvider {
       const s = b64url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
       if (!(await policyOk(s))) continue;
       try { await idb(dbName, 'readwrite', (st) => st.add(s, 'secret')); return s; }
-      catch { const other = await idb<string | undefined>(dbName, 'readonly', (st) => st.get('secret')); if (typeof other === 'string') return other; throw new Error('call-guard vault: device secret could not be stored'); }
+      catch { const other = await idb<string | undefined>(dbName, 'readonly', (st) => st.get('secret')); if (typeof other === 'string') return other; throw new VaultSecretError('the device secret could not be stored'); }
     }
-    throw new Error('call-guard vault: no device secret passed the password policy in 16 draws');
+    throw new VaultSecretError('no device secret passed the password policy in 16 draws');
   };
   const f = (() => (cached ??= load().catch((e) => { cached = undefined; throw e; }))) as DeviceSecretProvider;
   Object.defineProperty(f, 'passwordSource', { value: 'device-secret' });

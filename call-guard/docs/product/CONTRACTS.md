@@ -131,7 +131,7 @@ interface Vault {                                   // 공식 밖 추가 면
 ### 1.6 망 기준점 (Q4)
 
 1.6.1 `createVault`가 지금 망을 읽어 없으면 적고(`networkSince`), 못 읽으면 `unchecked`(읽기·쓰기 됨, 다음 쓰기 전에 다시 읽음).
-1.6.2 적힌 망 ≠ 지금 망이면 `foreign-network`: 읽기만 되고 쓰기는 `VaultForeignNetworkError`, **아무것도 지우지 않아요**. `warning`, ui 5.4.
+1.6.2 적힌 망 ≠ 지금 망이면 `foreign-network`: 읽기만 되고 `open()`과 쓰기는 `VaultNetworkError`(옛 이름 `VaultForeignNetworkError`), **아무것도 지우지 않아요**. `warning`, ui 5.4. 망은 `networkId`·`genesis`, 그리고 둘 다 알 때 `origin`(블록 1)이에요(3.3.2 메모).
 1.6.3 `archive()`는 `kind: 'archive'` 백업(모든 키)을 돌려주고 `cg~vault.archived = { backupId, at, digest }`를 적어요. `rebaseNetwork`는 운영자 2단 확인 뒤 0.10 조건으로만, `clearAll()`과 같이 지움 표시하고 새 망을 적어요(메타는 남음, V-I4).
 
 ## 2. 백업 파일 형식 (`portable`, M2: 공식 내보내기를 담는 봉투)

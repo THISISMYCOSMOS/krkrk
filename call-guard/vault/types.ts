@@ -3,14 +3,20 @@ import type { PrivateStateProvider } from '@midnightntwrk/midnight-js-types';
 import type { PrivateStoragePasswordProvider, LevelFactory } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { ChainReader, JournalEntry } from '../src/browser.ts';
 
-/** 0.5: tells networks apart. `genesis` (lower case, no 0x) decides; `networkId` alone cannot see a restart. */
-export interface NetworkIdentity { networkId: string; genesis: string }
+/**
+ * 0.5: tells networks apart. `genesis` (block 0, lower case, no 0x) decides; `networkId` alone cannot see a restart.
+ * `origin` (block 1, same form; I14, ACCEPTANCE-RC3 #9): the chain instance, where the reader gives it. A local devnet that
+ * is re-created keeps its networkId AND its block 0; only block 1 differs. Compared only when both sides know it.
+ */
+export interface NetworkIdentity { networkId: string; genesis: string; origin?: string }
 
 /** A place in a key's history. lineage = `${vaultId}.${uuid}`. */
 export interface Point { lineage: string; generation: number }
 
 export interface VaultHeader {
   v: 2; vaultId: string; scope: string; network?: NetworkIdentity;
+  /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: made by 0.1.1-rc3 or earlier. */
+  networkId?: string;
   networkSince?: 'created' | 'adopted';
   archived?: { backupId: string; at: string; digest: string };
 }

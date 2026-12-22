@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/index.ts';
 import { deriveKey, unseal, decode } from '../src/seal.ts';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
-import { META, H, VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
+import { META, H, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
 import { PW, ADDR_A, ADDR_B, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
@@ -208,7 +208,7 @@ await check('V-I9: foreign network refuses every write (nothing written, nothing
     ['set', () => v2.forContract(ADDR_A).set('k', { n: 9n })], ['remove', () => v2.forContract(ADDR_A).remove('k')], ['update', () => v2.update(ADDR_A, 'k', () => ({ n: 9n }))],
     ['clear', () => v2.forContract(ADDR_A).clear()], ['clearAll', () => v2.clearAll()], ['importRecord', () => v2.importRecord({ contractAddress: ADDR_A, privateStateId: 'z' }, { n: 1n }, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy')],
   ];
-  for (const [n, w] of writes) await assert.rejects(w(), VaultForeignNetworkError, n);
+  for (const [n, w] of writes) await assert.rejects(w(), VaultNetworkError, n);
   const after = await rawRows(e);
   assert.deepEqual([...after.keys()].sort(), [...before.keys()].sort(), 'no row added or deleted');
   for (const [k, val] of before) assert.equal(after.get(k), val, 'no row changed');
@@ -499,7 +499,7 @@ await check(`signing keys with points: expect checked under the key lock (VaultR
   const off = await open(env());
   for (const p of [off.signingKeyMeta(ADDR_A), off.listSigningKeys(), off.importSigningKeyRecord(ADDR_A, SK1, pt, null, 'copy')]) await assert.rejects(p, VaultSigningKeysOffError);
   e.chain.g = G2; const v3 = await open(e, SKO);
-  await assert.rejects(v3.importSigningKeyRecord(ADDR_A, SK1, { ...pt, stateHash: H(SK1) }, { generation: 3, stateHash: H(SK2) }, 'copy'), VaultForeignNetworkError);
+  await assert.rejects(v3.importSigningKeyRecord(ADDR_A, SK1, { ...pt, stateHash: H(SK1) }, { generation: 3, stateHash: H(SK2) }, 'copy'), VaultNetworkError);
   assert.equal((await v3.signingKeyMeta(ADDR_A))!.generation, 3, 'foreign-network: reads only');
 });
 
@@ -512,10 +512,10 @@ await check('1.6: offline at open -> unchecked, writes allowed; the next write r
   const n = await v.network(); assert.equal(n.state, 'same'); assert.equal(n.recorded!.genesis, 'ab'.repeat(32));
   assert.equal((await bare(e).forContract(META).get('cg~vault')).networkSince, 'adopted');
   const vOther = await open(e, { networkId: 'preview' }); assert.equal((await vOther.network()).state, 'foreign-network');
-  await assert.rejects(vOther.forContract(ADDR_A).set('k', { n: 2n }), VaultForeignNetworkError);
+  await assert.rejects(vOther.forContract(ADDR_A).set('k', { n: 2n }), VaultNetworkError);
   const e2 = env(); const v2 = await open(e2); assert.equal((await bare(e2).forContract(META).get('cg~vault')).networkSince, 'created');
   e2.chain.g = '0x' + G2.toUpperCase(); assert.equal((await v2.network()).state, 'foreign-network');
-  await assert.rejects(v2.forContract(ADDR_A).set('k', 1), VaultForeignNetworkError, 'a running vault sees the change on network()');
+  await assert.rejects(v2.forContract(ADDR_A).set('k', 1), VaultNetworkError, 'a running vault sees the change on network()');
 });
 
 // ---------- configuration and environment

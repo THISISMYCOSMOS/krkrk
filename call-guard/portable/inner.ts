@@ -14,14 +14,23 @@ export async function sealPayload(payload: BackupPayload, password: string): Pro
 }
 
 /** 2.1.2: anything wrong with the file, the box or the password is one verdict, unreadable (as the official import). */
-export async function openFile(text: unknown, password: string): Promise<BackupPayload> {
+export async function openFile(text: unknown, password: string): Promise<BackupPayload> { return (await openBox(text, password)).payload; }
+
+/**
+ * openFile, with the password form that opened it. The same letters typed on another system can be other code points
+ * (Korean or accented letters: NFC on Windows / Android, NFD from some macOS input). The password is tried as typed first,
+ * then in the two normal forms; the inner official exports were sealed with the same form, so the caller goes on with it.
+ */
+export async function openBox(text: unknown, password: string): Promise<{ payload: BackupPayload; password: string }> {
   const outer = parseOuter(text);
-  let plain: string;
-  try { plain = await unseal(await deriveKey(password, outer.salt), outer.box); }
-  catch { throw new Unreadable('wrong password or damaged file'); }
+  let plain: string | undefined, used = password;
+  for (const pw of new Set([password, password.normalize('NFC'), password.normalize('NFD')])) {
+    try { plain = await unseal(await deriveKey(pw, outer.salt), outer.box); used = pw; break; } catch { /* the next form */ }
+  }
+  if (plain === undefined) throw new Unreadable('wrong password or damaged file');
   let inner: unknown;
   try { inner = decode(plain); } catch { throw new Unreadable('the box does not hold a payload'); }
-  return checkPayloadShape(inner, outer.v);
+  return { payload: checkPayloadShape(inner, outer.v), password: used };
 }
 
 export interface Contents {

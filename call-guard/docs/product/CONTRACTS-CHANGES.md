@@ -1,5 +1,6 @@
 # CONTRACTS 바뀐 것
 
+- **3.3.1 → 3.3.2 메모**(출처 `docs/gate3/ACCEPTANCE-RC3.md` F9와 "그대로 남은 것"): 바로 아래 절.
 - **3.3 → 3.3.1 메모**(출처 `call-guard-adversarial-review-2026-12-22/REPORT.md` §2 라·바·사): 바로 아래 절.
 - **3.2.1 → 3.3 메모**(N1, 사용자 승인 기획 추가안, 출처 FINDINGS 2026-12-22 H1–H4): 바로 아래 절.
 - **3.2.1 → 3.2.2 메모**(N3, FINDINGS H8): 바로 아래 절.
@@ -9,6 +10,16 @@
 - 1판(`846b9a5`) → 2판(P1b): 그 아래 절, 그대로 보존.
 
 표기: "2판 조항 → 3판 조항: 무엇이, 왜(검토 번호)". 필 = 필수, 권 = 권고, 문 = 열린 질문.
+
+## 3.3.1 → 3.3.2 메모 (ACCEPTANCE-RC3 F9, 그대로 남은 것)
+
+| 조항 | 바뀐 것 | 근거 |
+|---|---|---|
+| 0.5·1.6 | `NetworkIdentity`에 `origin?`(블록 1 해시, I14와 같은 뜻). 둘 다 알 때만 견줌. 머리 줄에 `networkId?`를 늘 적음(오프라인에서 만들어도) | 다시 만든 devnet은 `networkId`와 제네시스가 같음(B1) |
+| 1.3.7·1.6.2 | `open()`이 망을 다시 읽고 다른 망이면 `VaultNetworkError`(이전: 읽기라 열림). `checkNetwork()` 새 멤버. 오류 필드 `storedNetwork`·`currentNetwork`(옛 이름·필드도 됨, `code` 그대로) | 시작 길 `join()`이 다른 망 저장소에 붙고 착지한 호출을 저장하지 못함(F9). `test/vault.network.ts` |
+| 1.6.1 | 옮기기: 망이 없는 옛 머리 줄은 처음 본 망을, 블록 1이 없는 머리 줄은 그 값을 한 번 적음. 적힌 값은 바꾸지 않음 | rc2·rc3 꾸러미가 쓴 저장소로 확인 |
+| 2.1·2.2 | `network.origin?`, 봉투 `kdf`·`it` 검사, 열 때 비밀번호 NFC·NFD 시도. 파일 판은 그대로 2 | e2e f2·f6, `test/portable.envelope.ts` |
+| 3.3 2줄 | 블록 1이 다르면 `foreign`. `origin`이 없는 `backup` 파일은 `anchor.chainTime` < 지금 블록 1 시각이면 `foreign` | `test/vault.network.ts` |
 
 ## 3.3 → 3.3.1 메모 (REPORT 2026-12-22 §2 라·바·사)
 

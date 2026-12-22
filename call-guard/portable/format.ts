@@ -1,6 +1,7 @@
 // Backup file format v2 (CONTRACTS 2): a sealed envelope around the official PrivateStateExport, plus points, pending
 // journal entries and an anchor with the network identity. Pure: no I/O, no crypto of its own.
 import { keyOf, stateHash, assertJournalable, type JournalEntry } from '../src/browser.ts';
+import { PBKDF2_ITERATIONS } from '../src/seal.ts';
 import type { PortMeta } from './vault-port.ts';
 
 export const FORMAT = 'call-guard-backup';
@@ -11,7 +12,8 @@ export const PORTABLE_SOURCE = 'call-guard-portable/0.1.1-rc1';
 export const MAX_STATES = 10_000;
 
 /** CONTRACTS 0.5: genesis decides; networkId alone cannot tell a restarted network. */
-export interface NetworkIdentity { networkId: string; genesis: string }
+/** origin (ACCEPTANCE-RC3 #9): block 1, the chain instance; files written up to 0.1.1-rc3 have none. */
+export interface NetworkIdentity { networkId: string; genesis: string; origin?: string }
 export interface Anchor { height: number; blockHash: string; chainTime: string }
 /** The official export of one contract (PROBE-Q1 1): exactly these three fields. */
 export interface PrivateStateExport { format: 'midnight-private-state-export'; encryptedPayload: string; salt: string }
@@ -81,6 +83,9 @@ export function parseOuter(text: unknown): BackupFile {
   let env: unknown;
   try { env = JSON.parse(f.box as string); } catch { bad('box is not an envelope'); }
   if (!isObj(env) || env.v !== 3) bad('box is not envelope v3');
+  // the two are outside the authenticated part and are not used to derive the key: any other value is a file this code did not write
+  const e = env as Record<string, unknown>;
+  if (e.kdf !== 'pbkdf2-sha256' || e.it !== PBKDF2_ITERATIONS) bad('box names another key derivation than pbkdf2-sha256 with this version\'s iteration count');
   return f as unknown as BackupFile;
 }
 
@@ -93,6 +98,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   if (!isStr(p.backupId) || !isStr(p.createdAt)) bad('backupId / createdAt missing');
   const n = p.network as Record<string, unknown>;
   if (!isObj(n) || !isStr(n.networkId) || !isStr(n.genesis) || n.genesis !== normGenesis(n.genesis)) bad('network { networkId, genesis } missing or not normalised');
+  if (n.origin !== undefined && (!isStr(n.origin) || n.origin !== normGenesis(n.origin))) bad('network.origin is not a normalised block hash');
   const a = p.anchor as Record<string, unknown>;
   if (!isObj(a) || !(Number.isSafeInteger(a.height) && (a.height as number) >= 0) || !isStr(a.blockHash) || !isStr(a.chainTime)) bad('anchor { height, blockHash, chainTime } missing');
   const s = p.source as Record<string, unknown>;

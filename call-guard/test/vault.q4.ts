@@ -3,7 +3,7 @@
 // 20 rounds, each with fresh random states (plain, bigint, 'opaque', a tombstone, a signing key):
 //   - the vault reads as 'foreign-network' (recorded = old genesis, current = new), a 'foreign-network' warning
 //   - every state hash and generation unchanged; reads still give the values
-//   - every write refused with VaultForeignNetworkError (set, remove, update, clear, clearAll, importPrivateStates,
+//   - every write refused with VaultNetworkError (set, remove, update, clear, clearAll, importPrivateStates,
 //     importRecord, setSigningKey, removeSigningKey, clearSigningKeys), and not one raw row changed (nothing written,
 //     nothing deleted, V-I9)
 //   - the guard's pending entry: reconcile -> 'foreign', kept in the journal
@@ -90,10 +90,10 @@ async function round(mod: VaultMod, i: number): Promise<{ broken: string[]; deta
   ];
   const refusedBy: string[] = [];
   for (const [name, f] of attempts) {
-    const res = await f().then(() => 'went through', (x) => x instanceof mod.VaultForeignNetworkError ? 'refused' : 'other:' + (x as Error).message.slice(0, 60));
+    const res = await f().then(() => 'went through', (x) => x instanceof mod.VaultNetworkError ? 'refused' : 'other:' + (x as Error).message.slice(0, 60));
     if (res !== 'refused') refusedBy.push(`${name} ${res}`);
   }
-  expect(refusedBy.length === 0, `every write refused with VaultForeignNetworkError (${refusedBy.join('; ')})`);
+  expect(refusedBy.length === 0, `every write refused with VaultNetworkError (${refusedBy.join('; ')})`);
   const rowsAfter = await rawRows(e);
   const changed = [...new Set([...rowsBefore.keys(), ...rowsAfter.keys()])].filter((k) => rowsBefore.get(k) !== rowsAfter.get(k));
   expect(changed.length === 0, `not one raw row changed (${changed.length} changed)`);
@@ -121,7 +121,7 @@ async function run(mod: VaultMod, label: string) {
 }
 
 // ---- the mutant: a temporary copy of vault/ (imports re-pointed), the network check in the write path removed
-const MUTANT = { file: 'vault.ts', from: 'if (current && header.network && !sameNet(header.network, current))', to: 'if (false)' };
+const MUTANT = { file: 'vault.ts', from: 'if (other)', to: 'if (false)' };
 async function mutantModule(): Promise<{ mod: VaultMod; dir: string }> {
   const src = path.join(here, '..', 'vault');
   const dir = path.join(here, `.vault-q4-mutant-${process.pid}`);

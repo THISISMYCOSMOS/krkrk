@@ -28,6 +28,11 @@ export class BackupExportError extends Error {
   readonly name = 'BackupExportError';
   constructor(why: string, options?: { cause?: unknown }) { super(`call-guard portable: no backup was made: ${why}`, options); }
 }
+/** importBackup / inspectBackup (or fromVault) was called wrongly: a missing or malformed argument or choice. Nothing was changed. */
+export class PortableConfigError extends Error {
+  readonly name = 'PortableConfigError';
+  constructor(why: string) { super(`call-guard portable: ${why}`); }
+}
 /** The vault saw another write between the verdict and the write (V-I10): nothing was written for that key. */
 export class PortRaceError extends Error {
   readonly name = 'PortRaceError';

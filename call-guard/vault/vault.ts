@@ -20,7 +20,7 @@ import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { entryFault } from '../portable/format.ts';
-import { VaultConfigError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError } from './errors.ts';
+import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry } from './types.ts';
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
@@ -32,7 +32,7 @@ interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
 type AnyMeta = KeyMeta | ProvisionalMeta;
 const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
 const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
-const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId;
+const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId && !(a.origin && b.origin && a.origin !== b.origin);
 const normGenesis = (g: string) => String(g).toLowerCase().replace(/^0x/, '');
 
 export type NetworkState = 'same' | 'foreign-network' | 'unchecked';
@@ -66,7 +66,8 @@ export interface Vault extends SigningKeyMembers {
   clearAll(): Promise<void>;
   /**
    * N1: the stored state of a key that must exist. Nothing stored (or removed) -> VaultStateMissingError, nothing written,
-   * never a new state. `check` (optional): the app's comparison with the chain; false -> VaultStateMismatchError.
+   * never a new state. The network is read again first: a store of another network -> VaultNetworkError (ACCEPTANCE-RC3
+   * #9: a call could land and then not be saved). `check` (optional): the app's comparison with the chain; false -> VaultStateMismatchError.
    */
   open<PS>(contractAddress: string, privateStateId: string, o?: OpenOptions<PS>): Promise<PS>;
   /** N1: store the first state of a key (a new participant / a deploy the app names). A state already stored -> VaultStateExistsError, nothing written. */
@@ -85,6 +86,12 @@ export interface Vault extends SigningKeyMembers {
   listSigningKeys(): Promise<string[]>;
   /** importRecord for the signing key of one contract (1.3.2). key = null writes a tombstone. */
   importSigningKeyRecord(contractAddress: string, key: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
+  /**
+   * ACCEPTANCE-RC3 #9: VaultNetworkError if this store belongs to another network than the one the chain shows now (read
+   * again; unreadable: the last network read, else the networkId alone). Writes nothing but a network it learns for the
+   * first time. For whoever is about to do something that must be saved here afterwards (a guard, before it proves).
+   */
+  checkNetwork(): Promise<void>;
   network(): Promise<{ recorded?: NetworkIdentity; current?: NetworkIdentity; state: NetworkState; archived?: VaultHeader['archived'] }>;
   archive(opts: ArchiveOptions): Promise<string>;
   rebaseNetwork(seen: { network: NetworkIdentity; archivedBackupId: string }): Promise<void>;
@@ -139,7 +146,27 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   // ---- network (1.6). current = last successful read; never a decision on a failed read (0.5).
   let current: NetworkIdentity | undefined;
   const readNet = async (): Promise<NetworkIdentity | undefined> => {
-    try { return { networkId: opts.networkId, genesis: normGenesis(await chain.genesis()) }; } catch { return undefined; }
+    try {
+      if (typeof chain.identity !== 'function') return { networkId: opts.networkId, genesis: normGenesis(await chain.genesis()) };
+      const id = await chain.identity(); const o = id.origin?.hash;   // block 1: the chain instance (I14), where it is given
+      return { networkId: opts.networkId, genesis: normGenesis(id.network), ...(typeof o === 'string' && o ? { origin: normGenesis(o) } : {}) };
+    } catch { return undefined; }
+  };
+  /**
+   * What the header learns from the network read now, or null. A store with no network (made offline, or by an older
+   * version) takes the one seen first, unless its networkId says otherwise; one without the chain instance (0.1.1-rc3 or
+   * earlier, or made before block 1) takes that. Never replaces anything recorded.
+   */
+  const learn = (h: VaultHeader, c: NetworkIdentity): VaultHeader | null => {
+    if (!h.network) return h.networkId === undefined || h.networkId === c.networkId ? { ...h, network: c, networkSince: 'adopted' } : null;
+    return c.origin && !h.network.origin && sameNet(h.network, c) ? { ...h, network: { ...h.network, origin: c.origin } } : null;
+  };
+  /** The two networks when the store belongs to another one than now, else null. Another networkId needs no chain read. */
+  const otherNet = (h: VaultHeader, cur: NetworkIdentity | undefined): { stored: KnownNetwork; now: KnownNetwork } | null => {
+    const stored: KnownNetwork | undefined = h.network ?? (h.networkId !== undefined ? { networkId: h.networkId } : undefined);
+    if (!stored) return null;
+    if (stored.networkId !== opts.networkId || (cur && h.network && !sameNet(h.network, cur))) return { stored, now: cur ?? { networkId: opts.networkId } };
+    return null;
   };
   current = await readNet();
   try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* a refusal shows only in environment() */ }
@@ -151,34 +178,41 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (signingMode === 'include') await lvl.getSigningKey(META); // the signing-key sub-store's salt (read is enough)
     let h = await readRow<VaultHeader>(ROW.header);
     if (!h) {
-      h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope, ...(current ? { network: current, networkSince: 'created' as const } : {}) };
+      h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope, networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' as const } : {}) };
       await writeRow(ROW.header, h);
     } else {
       if (h.scope !== scope) throw new VaultConfigError('this store was made for another account (scope differs)');
-      if (!h.network && current) { h = { ...h, network: current, networkSince: 'adopted' }; await writeRow(ROW.header, h); }
+      const l = current && learn(h, current); if (l) { h = l; await writeRow(ROW.header, h); }
     }
     return h;
   });
   const vaultId = header.vaultId;
-  const netState = (h: VaultHeader = header, cur: NetworkIdentity | undefined = current): NetworkState => !cur || !h.network ? 'unchecked' : sameNet(h.network, cur) ? 'same' : 'foreign-network';
-  const warnForeign = (h: VaultHeader) => emit({ kind: 'warning', code: 'foreign-network', detail: `store recorded network ${h.network?.networkId}/${h.network?.genesis.slice(0, 12)}…, current ${current?.networkId}/${current?.genesis.slice(0, 12)}…; reads only, nothing deleted` });
+  const stateOf = (h: VaultHeader, cur: NetworkIdentity | undefined): NetworkState => otherNet(h, cur) ? 'foreign-network' : !cur || !h.network ? 'unchecked' : 'same';
+  const netState = () => stateOf(header, current);
+  const sayNet = (n?: KnownNetwork) => `${n?.networkId}/${n?.genesis?.slice(0, 12) ?? '?'}…${n?.origin ? ` (block 1 ${n.origin.slice(0, 12)}…)` : ''}`;
+  const warnForeign = (h: VaultHeader) => emit({ kind: 'warning', code: 'foreign-network', detail: `store recorded network ${sayNet(otherNet(h, current)?.stored)}, current ${sayNet(otherNet(h, current)?.now)}; reads only, nothing deleted` });
   if (netState() === 'foreign-network') warnForeign(header);
 
   const recordNetwork = (c: NetworkIdentity) => allExcl(async () => {
     const h = (await readRow<VaultHeader>(ROW.header))!;
-    if (!h.network) { header = { ...h, network: c, networkSince: 'adopted' }; await writeRow(ROW.header, header); } else header = h;
+    const l = learn(h, c); if (l) await writeRow(ROW.header, l); header = l ?? h;
   });
+  /** Reads the network again (open, create, checkNetwork, network()); an unreadable one keeps the last read. */
+  const refreshNet = async (): Promise<NetworkIdentity | undefined> => {
+    const c = await readNet();
+    if (c) { current = c; if (learn(header, c)) await recordNetwork(c); }
+    return c;
+  };
   /** Before a write (outside locks): an unchecked vault reads the network again (1.6.1). */
   const beforeWrite = async () => {
-    if (current) return;
-    const c = await readNet(); if (!c) return;
-    current = c; if (!header.network) await recordNetwork(c);
+    if (!current) await refreshNet();
   };
-  /** Inside the write's lock: the header as stored now (another tab may have rebased), against the current network. */
-  const assertWritable = async () => {
+  /** Inside the lock of a write or an open(): the header as stored now (another tab may have rebased), against the current network. */
+  const assertNetwork = async () => {
     const h = await readRow<VaultHeader>(ROW.header);
     if (h) header = h;
-    if (current && header.network && !sameNet(header.network, current)) { warnForeign(header); throw new VaultForeignNetworkError(header.network, current); }
+    const other = otherNet(header, current);
+    if (other) { warnForeign(header); throw new VaultNetworkError(other.stored, other.now); }
   };
 
   // ---- index (V-I5: index ⊇ keys with meta; it only grows, so a positive cache is safe across tabs).
@@ -277,7 +311,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const writeSlot = async (slot: Slot, value: unknown, via: Via) => {
     await beforeWrite();
     return withKey(slot, async () => {
-      await assertWritable();
+      await assertNetwork();
       const { meta } = await settle(slot);
       return writeSettled(slot, meta, nextOf(meta, H(value)), via, value);
     });
@@ -308,7 +342,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       get: async (id) => { const slot = stateSlot(addr, id); return withKey(slot, async () => { const { state } = await settle(slot); return state === undefined ? null : state; }); },
       set: async (id, state) => { await writeSlot(stateSlot(addr, id), state, state === null || state === undefined ? 'remove' : 'write'); },
       remove: async (id) => { await writeSlot(stateSlot(addr, id), null, 'remove'); },
-      clear: async () => { await beforeWrite(); await allExcl(async () => { await assertWritable(); await tombstoneAll(contractSlots(await readIndex(), addr), () => lv.clear()); }); },
+      clear: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(contractSlots(await readIndex(), addr), () => lv.clear()); }); },
       exportPrivateStates: async (o?: ExportPrivateStatesOptions): Promise<PrivateStateExport> => allShared(async () => {
         for (const slot of contractSlots(await readIndex(), addr)) await keyLock(slot.lock, () => settle(slot));
         return lv.exportPrivateStates(o);
@@ -316,7 +350,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       importPrivateStates: async (d: PrivateStateExport, o?: ImportPrivateStatesOptions): Promise<ImportPrivateStatesResult> => {
         await beforeWrite();
         return allExcl(async () => {
-          await assertWritable();
+          await assertNetwork();
           const slots = contractSlots(await readIndex(), addr);
           for (const slot of slots) await settle(slot);                        // ①
           try { return await lv.importPrivateStates(d, o); }                      // ② official, as is
@@ -346,7 +380,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     getSigningKey: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => (await settle(slot)).state as any); },
     setSigningKey: async (a, k) => { await writeSlot(signingSlot(addrOf(a)), k, 'write'); },
     removeSigningKey: async (a) => { await writeSlot(signingSlot(addrOf(a)), null, 'remove'); },
-    clearSigningKeys: async () => { await beforeWrite(); await allExcl(async () => { await assertWritable(); await tombstoneAll(signingSlots(await readIndex()), () => lvl.clearSigningKeys()); }); },
+    clearSigningKeys: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(signingSlots(await readIndex()), () => lvl.clearSigningKeys()); }); },
     exportSigningKeys: async (o?: ExportSigningKeysOptions): Promise<SigningKeyExport> => allShared(async () => {
       for (const slot of signingSlots(await readIndex())) await keyLock(slot.lock, () => settle(slot));
       return lvl.exportSigningKeys(o);
@@ -354,7 +388,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     importSigningKeys: async (d: SigningKeyExport, o?: ImportSigningKeysOptions): Promise<ImportSigningKeysResult> => {
       await beforeWrite();
       return allExcl(async () => {
-        await assertWritable();
+        await assertNetwork();
         const slots = signingSlots(await readIndex());
         for (const slot of slots) await settle(slot);
         try { return await lvl.importSigningKeys(d, o); } finally { for (const slot of slots) await settle(slot, 'import'); }
@@ -367,7 +401,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (mode !== 'copy' && mode !== 'rollback') throw new InvalidArgumentError(`call-guard vault: ${what} mode must be 'copy' or 'rollback'`);
     await beforeWrite();
     await withKey(slot, async () => {
-      await assertWritable();
+      await assertNetwork();
       const { meta: d, state: s } = await settle(slot);
       const cur = d ? { generation: d.generation, stateHash: H(s) } : s === null ? null : { generation: 0, stateHash: H(s) };
       const ok = expect === null ? d === null && s === null : !!cur && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
@@ -428,7 +462,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     clearAll: async () => {
       await beforeWrite();
       await allExcl(async () => {
-        await assertWritable();
+        await assertNetwork();
         const idx = await readIndex();
         for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
       });
@@ -439,7 +473,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     open: async <PS>(contractAddress: string, privateStateId: string, o?: OpenOptions<PS>): Promise<PS> => {
       if (o?.check !== undefined && typeof o.check !== 'function') throw new InvalidArgumentError('call-guard vault: open() check must be a function');
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
-      const { meta, state } = await withKey(slot, () => settle(slot));
+      await refreshNet();
+      const { meta, state } = await withKey(slot, async () => { await assertNetwork(); return settle(slot); });
       if (state === null || state === undefined) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
       if (o?.check && (await o.check(state as PS)) !== true) throw new VaultStateMismatchError(slot.key, meta?.generation ?? 0);
       return state as PS;
@@ -447,9 +482,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     create: async <PS>(contractAddress: string, privateStateId: string, initial: PS): Promise<PS> => {
       if (initial === null || initial === undefined) throw new InvalidArgumentError('call-guard vault: create() needs a state (null / undefined would be a removal)');
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
-      await beforeWrite();
+      await refreshNet();
       return withKey(slot, async () => {
-        await assertWritable();
+        await assertNetwork();
         const { meta, state } = await settle(slot);
         if (state !== null && state !== undefined) throw new VaultStateExistsError(slot.key, meta?.generation ?? 0);
         await writeSettled(slot, meta, nextOf(meta, H(initial)), 'write', initial);   // after a removal: the same lineage, +1
@@ -460,7 +495,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       await beforeWrite();
       return withKey(slot, async () => {
-        await assertWritable();
+        await assertNetwork();
         const { meta, state } = await settle(slot);
         if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
         const next = await fn((state ?? null) as PS | null);          // fn throws -> nothing written
@@ -485,13 +520,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     },
     importRecord: (ref, state, point, expect, mode) => importInto(stateSlot(addrOf(ref.contractAddress), ref.privateStateId), state, point, expect, mode, 'importRecord'),
     ...signingRecords,
+    checkNetwork: async () => { await refreshNet(); await allShared(assertNetwork); },
     network: async () => {
-      const cur = await readNet();
-      current = cur;
-      if (cur && !header.network) await recordNetwork(cur);
+      const cur = await refreshNet();
       const h = await allShared(async () => (await readRow<VaultHeader>(ROW.header))!);
       header = h;
-      const state = netState(h, cur);
+      const state = stateOf(h, cur);   // about now: a failed read is 'unchecked'; writes keep the last network read
       if (state === 'foreign-network') warnForeign(h);
       return { ...(h.network ? { recorded: h.network } : {}), ...(cur ? { current: cur } : {}), state, ...(h.archived ? { archived: h.archived } : {}) };
     },
@@ -501,6 +535,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const anchor = await readAnchor();
       return allExcl(async () => {
         const h = (await readRow<VaultHeader>(ROW.header))!;
+        const other = otherNet(h, current);
+        if (!h.network && other) throw new VaultNetworkError(other.stored, other.now);   // its genesis was never recorded: open it with its own networkId first
         const network = h.network ?? current;
         if (!network) throw new VaultOfflineError('archive (no network recorded and none readable)');
         const idx = await readIndex();
@@ -556,7 +592,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (!cur) throw new VaultOfflineError('rebaseNetwork');
       const h = (await readRow<VaultHeader>(ROW.header))!;
       if (!seen || !sameNet(cur, seen.network)) throw new VaultStaleDecisionError('the network read now is not the one you saw');
-      if (h.network && sameNet(seen.network, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
+      if (h.network && sameNet(cur, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
       if (!h.archived || h.archived.backupId !== seen.archivedBackupId) throw new VaultStaleDecisionError('the archive you saw is not the one recorded');
       const idx = await readIndex(); const lines: string[] = [];
       for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) lines.push(lineOf(e.key, meta)); }

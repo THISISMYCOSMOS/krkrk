@@ -8,7 +8,7 @@ vault가 더하는 것은 여섯이에요.
 - **소금 경주 막기(PROBE L3).** 처음 열 때 `…:all`(exclusive) 안에서 `cg~canary`를 써서 상태 하위 저장소의 소금을 정하고, `signingKeys: 'include'`면 서명 키 하위 저장소의 소금도 정해요.
 - **세대·계보.** 키마다 `generation`(끝난 쓰기·지우기·가져오기마다 정확히 +1)과 `lineage`·`ancestry`(백업 판정용, 3절).
   서명 키도 같은 메타(`cg~s~<주소>`)를 가져요. `signingKeys: 'include'`면 portable 전용 `signingKeyMeta(addr)`·`listSigningKeys()`·`importSigningKeyRecord(addr, key, point, expect, mode)`가 상태의 `meta`·`list`·`importRecord`와 같은 쓰기 순서(1.2.4)·잠금(1.2.6)·`expect` 검사(1.3.2)로 돌아요. `'off'`면 셋 다 `VaultSigningKeysOffError`.
-- **망 기준점(Q4).** 제네시스 해시를 적고, 다르면 `foreign-network`: 읽기만 되고 쓰기는 `VaultForeignNetworkError`, **아무것도 지우지 않아요**(1.6).
+- **망 기준점(Q4, ACCEPTANCE-RC3 #9).** 저장소가 만들어진 망을 머리 줄에 적어요: `networkId`, 제네시스(블록 0) 해시, 그리고 리더가 주면 블록 1 해시(`origin`, 체인 인스턴스). 로컬 devnet은 다시 만들어도 `networkId`와 제네시스가 같아서 블록 1로 가려요. 하나라도 다르면 `foreign-network`예요: `open()`·`create()`·모든 쓰기가 `VaultNetworkError`(`storedNetwork`, `currentNetwork`)로 멈추고, `forContract().get()`·내보내기·`archive()`는 되고, **아무것도 지우지 않아요**(1.6). `open()`은 그때마다 망을 다시 읽고, `networkId`가 다르면 체인을 못 읽어도 거부해요. 앱이 직접 물을 때는 `checkNetwork()`. 옛 이름 `VaultForeignNetworkError`(`recorded`, `current`)는 같은 클래스예요.
 - **`environment()`.** Web Locks·IndexedDB·`persist()`·서명 키 방식·망 상태·비밀번호 출처·범위 밖(`'opaque'`) 키.
 - **열기와 만들기 나누기(N1, CONTRACTS 1.3.7).** `open(addr, id, { check? })`은 저장된 상태를 돌려주고, 없으면(쓴 적 없음·저장소가 지워짐·지움 표시) `VaultStateMissingError`로 멈춰요. **새 상태를 만들지 않고 아무것도 쓰지 않아요.** `create(addr, id, initial)`은 아무것도 없을 때만 첫 상태를 쓰고, 있으면 `VaultStateExistsError`(쓴 것 0). 읽기와 판단은 쓰기와 같은 키 잠금 안이라 두 탭이 동시에 만들어도 하나만 들어가요. `check`(선택)는 앱이 주는 체인 비교 함수예요(예: 저장된 비밀에서 만든 공개 키 = 계약 원장의 주인). vault가 체인을 직접 읽어 비교하지는 않고, `false`면 `VaultStateMismatchError`(쓴 것 0).
 
@@ -42,13 +42,17 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 3. vault를 거치지 않은 쓰기(맨 Level, 다른 코드)는 다음 접근에서 **감지만** 해요(`outsideWrites + 1`, 세대 +1, `warning`, 지우지 않음). 그런 쓰기끼리의 직렬화는 없고, `'opaque'` 값에서 `'opaque'` 값으로 바뀐 밖 쓰기는 해시가 같아 감지하지 못해요.
 4. 소금 경주는 vault가 여는 저장소만 막아요. 같은 저장소를 vault 밖 코드가 처음 쓰면 Level 그대로의 경주가 남아요.
 5. `device-secret`은 비밀번호를 IndexedDB에 평문으로 둬요. 같은 기기의 코드·사람에게 보호가 없어요(ui가 늘 표시, 5.4). 그 DB를 잃으면 새 비밀을 뽑지만 Level이 거부해 저장소는 읽기 불가로 멈추고, vault는 아무것도 덮어쓰거나 지우지 않아요. 백업에 실리지 않아요.
-6. 망 검사는 열 때, `network()`, 그리고 `unchecked`일 때 다음 쓰기 전에 읽어요. 열린 vault가 쓰기마다 제네시스를 다시 읽지는 않아요(망이 바뀐 것은 `network()`나 다음 열기에서 보여요).
+6. 망은 vault를 만들 때, `open()`·`create()`·`checkNetwork()`·`network()`마다, 그리고 `unchecked`일 때 다음 쓰기 전에 읽어요. 열린 vault가 보통 쓰기(`set`·`update`)마다 다시 읽지는 않아요. **`open()` 없이 `forContract().get()`만 거치는 길**(guard를 직접 붙이고 `findDeployedContract`를 바로 부름)은 읽기라서 막지 않아요: 다른 망의 저장소로 부른 호출이 착지한 뒤 저장이 거부될 수 있으니 join 앞에 `open()`이나 `checkNetwork()`를 부르세요(시작 길 `join()`은 그렇게 해요).
 7. `archive()`는 범위 밖(`'opaque'`, I26 밖) 키를 싣지 못해요. 빠진 키는 `archive-skipped` 경고로 알려요(0.4: 백업·판정은 I26 안).
 8. 프로필 복사·동기화로 같은 `vaultId`가 두 곳에 있으면 portable의 `newer`·`older` 판정이 틀릴 수 있어요(3.6).
 9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 10. `findDeployedContract`에 `initialPrivateState`를 넘기면 6.0.0은 저장된 값을 보지 않고 `set`해요(`dist/index.js` 5253행). vault에는 이것이 호출 뒤 저장과 같은 보통 쓰기라 **덮어쓰기를 막지 못해요.** `open()`/`create()` 뒤 `initialPrivateState` 없이 find를 부르세요. 그 줄은 audit `A-join-overwrite`·`A-silent-fresh`가 찾아요(정적 경고, 실행 중 막음은 `open()` 쪽만).
 11. `create()`는 사람이 "새 참가자"를 고른 때를 앱이 가려 불러야 해요. 기존 참가자에게 앱이 `create()`를 부르면 vault는 그것을 새 참가자와 구분하지 못해요(`open({ check })`의 체인 비교가 있을 때만 다음 열기에서 드러남).
 12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 디렉터리) 이 잠금은 닿지 않아요. Level 6.0.0은 연산마다 열고 닫아서 두 프로세스의 연산이 사이사이 끼어들 수 있고, vault는 그것을 막지 않아요.
+
+13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
+14. **비밀번호는 vault 저장소에서는 글자 그대로 견줘요.** 같은 한글·악센트 글자를 NFC와 NFD로 쳐서 넣으면 Level이 다른 비밀번호로 봐요(`PrivateStateDecryptionError`, 지우는 것 없음). 앱이 `password`에서 `.normalize('NFC')`를 하세요. 백업 파일을 열 때는 portable이 두 꼴을 다 시도해요.
+15. **앱이 끝난 호출의 상태를 스스로 덮어쓰면 막지 못해요(ACCEPTANCE-RC3 #8, 장면 H13).** `set()`은 언제나 써요: 앱이 정한 새 값과 실수로 새로 만든 값을 vault가 가릴 근거가 없어요. 첫 값은 `create()`로 쓰면 이미 있는 상태를 `VaultStateExistsError`로 지켜요. 호출이 **아직 열려 있을 때** 덮어쓴 것은 guard가 `conflict`로 알리고, 착지한 다음 상태는 일지에 남아 있어요(`test/vault.h13.ts`).
 
 ## 시험
 
@@ -58,6 +62,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 | `node test/vault.prop.ts` | 무작위 100회(두 탭, 밖 쓰기, clear, 내보내기·가져오기, 무작위 끊김, N1 `open`·`create`) V-I1·V-I2·V-I4·V-I5·V-I7, `open`은 모형의 값 또는 `VaultStateMissingError`, `create`는 빈 키에만 씀 | — |
 | `node test/vault.open.ts` | N1(1.3.7) 14가지 + REPORT §2 바 1가지(vault 둘이 각자 `memoryLocks()`, 10회): `open` 없음·지움 표시 → 오류·쓴 것 0, `check` 참·거짓·던짐·잠금 밖, `create` 새 키·있는 키(밖 쓰기 포함)·지움 표시 뒤·`null` 거부, 두 탭 동시 `create` 20회 하나만, 다른 망, `update({ mustExist })`, 오류에 상태 0, 쓰기마다 끊김. 변이 다섯(없음 숨김·덮어씀·`check` 무시·`mustExist` 무시·`memoryLocks()`가 부를 때마다 새 표) 모두 빨강 | `test/logs/vault-open.txt` |
 | `node test/vault.q4.ts` | 1.6 = Q4 20/20(제네시스 바뀜: `foreign-network`, H(S)·세대 불변, 쓰기 12종 거부, 바뀐 줄 0, 대기 항목 `foreign`·남음) + 변이 "망 검사 빼기" 20/20 빨강 | `test/logs/vault-q4.txt` |
+| `node test/vault.network.ts` | ACCEPTANCE-RC3 #9: 제네시스·`networkId`·블록 1만 다름 → `open`·`create`·쓰기·`checkNetwork` 거부, 바뀐 줄 0, 읽기 됨; 오프라인; 옛 판 저장소 네 가지 열기(망 없음, 블록 1 없음, 머리 줄 없음, 오프라인); 시작 길 `join`·`joinAsNew` → `store-other-network`, 보낸 것 0; 다시 만든 devnet을 넘는 백업 → `foreign` | — |
 | `node test/vault.secret.ts` | 1.5.1 `device-secret`(fake-indexeddb): 정책 통과, 탭 셋 동시 → 비밀 하나, 잃으면 열기 거부·바뀐 줄 0 | — |
 | `node test/vault.browser.ts [v1 v2 race v3]` | V1 80/80 + META 받아들임, V2 두 탭 `update()` 50회씩 → 100·세대 +100(대조군 잃음), 소금 경주 상태·서명 키 각 0/10(대조군 10/10), V3 표식 0건(대조군은 보임) | `test/logs/vault-browser-{v1,v2,race,v3}.txt` |
 | `node test/vault.v4.ts` | V4: 본체 브라우저 시험(`test/browser/run.ts`) 1–8 8/8, 전체 14/14를 vault 위에서. 블록마다 세대 = vault 쓰기 수, 밖 쓰기 0 | `test/logs/vault-browser-v4.txt` |

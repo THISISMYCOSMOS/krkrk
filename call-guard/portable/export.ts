@@ -63,10 +63,11 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   try { anchor = await anchorOf(o).read(); } catch (err) { throw new ExportOfflineError(String((err as Error)?.message ?? err)); }
   const vault = o.vault, scope = vault.scope;
   const vnet = await vault.network();
-  const here: NetworkIdentity = { networkId: o.networkId, genesis: normGenesis(anchor.genesis) };
-  const rec = vnet.recorded ? { networkId: vnet.recorded.networkId, genesis: normGenesis(vnet.recorded.genesis) } : undefined;
-  const away = vnet.state === 'foreign-network' || (rec !== undefined && (rec.genesis !== here.genesis || rec.networkId !== here.networkId));
+  const here: NetworkIdentity = { networkId: o.networkId, genesis: normGenesis(anchor.genesis), ...(anchor.origin ? { origin: anchor.origin.hash } : {}) };
+  const rec = vnet.recorded ? { networkId: vnet.recorded.networkId, genesis: normGenesis(vnet.recorded.genesis), ...(vnet.recorded.origin ? { origin: vnet.recorded.origin } : {}) } : undefined;
+  const away = vnet.state === 'foreign-network' || (rec !== undefined && (rec.genesis !== here.genesis || rec.networkId !== here.networkId || (rec.origin !== undefined && here.origin !== undefined && rec.origin !== here.origin)));
   if (away && kind !== 'archive') throw new BackupExportError('the vault holds another network\'s states (foreign-network): only an archive can be made (2.3.4)');
+  if (away && !rec) throw new BackupExportError('the vault was made on another network that it never read: open it with its own networkId first');
   const network: NetworkIdentity = away ? rec! : here;
 
   // targets
