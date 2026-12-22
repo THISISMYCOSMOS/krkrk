@@ -79,6 +79,7 @@ G 고침(`39b1e63`·`ada94e7`, 판 번호는 아직 0.1.1-rc1): 2절 표의 줄�
 | G14 | `wrap(deployed, …)`의 회로에 거래 문맥(여러 호출을 한 거래로)을 넘김 (B2). G 고침(I43): `circuitIds`를 줬는데 그 밖의 회로를 부름 | `NotSentError`, 아무것도 적지 않음. 핸들의 `era`가 guard와 다르면 `wrap()` 자체가 던짐 | 그대로 | calltx.unit "B2 wrap(deployed): …", "FABLE-G rec 3 / 4 / 5 / 7: …" |
 | G15 | `callTx()`: SDK가 한 호출 안에서 `submitTx`를 두 번 부름 (G 고침, I45) | 둘째는 거부(노드에 안 감, `beforeSubmit` 하나). 첫 거래는 일지에 있고 체인으로 정리 | 첫 거래 그대로 | calltx.unit "FABLE-G rec 2 / 9: …"; invariants.prop "I12/I13 + I45: …" |
 | G16 | `callTx()`·`reconcile()`: 주인이 **이 실행**인 제출 전 항목, 키 잠금을 이 실행이 쥠 (G 고침, I20) | 2번 줄처럼 `dropped`(`reason: 'never-sent'`, `settled` 사건). `maxBuildMs`를 기다리지 않음 | 지움 | calltx.unit "FABLE-G rec 3 / 4 / 5 / 7: … this run's own 'built' leftover is dropped …" |
+| G17 | 지갑이 거절했다던 호출이 뒤늦게 착지 (ACCEPTANCE-RC3 #1, I35) | `reconcile()`·`watch()`: `stored`, `reason: 'refused-landed'`, `journal: 'kept'`. 다음 `callTx()`·`open()`: `RefusedCallLandedError` 한 번(보내기 전). `acknowledge(key, { id })`: `null` 또는 지운 표시 | 상태는 저장, 항목은 `landed` 표시로 남음. 다음 호출이나 `acknowledge()`가 지움 | refused.unit; start.unit "ACCEPTANCE-RC3 #1 …" |
 | G10 | 어디서든 `InvariantError` | 그대로 던짐 | 그 뒤로 아무것도 바꾸지 않음 | invariants.prop "I5 runtime: save that did not persist -> InvariantError, journal entry kept", "I12/I13 runtime: second submit refused before it leaves; journal stays submitted with the first tx id"; settle.unit "I5 resolve: a store that did not keep the written state -> InvariantError, entry kept; a real save removes it" |
 
 ## 4. 사람이 정하는 경우

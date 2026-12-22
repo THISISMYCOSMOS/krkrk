@@ -48,6 +48,7 @@ async function run(e: CallEffect): Promise<void> {
     case 'reconcile': await g.reconcile().then((results) => dispatch({ type: 'reconciled', results }), (error) => dispatch({ type: 'callFailed', error })); break;
     case 'resolve': await g.resolve(e.key, e.action, e.seen).then(() => {}, (error) => dispatch({ type: 'decisionFailed', error })); break;
     case 'discard': await g.discard(e.key, e.opts as any).then(() => {}, (error) => dispatch({ type: 'decisionFailed', error })); break;
+    case 'acknowledge': assert.equal((await g.acknowledge(e.key, { id: e.id }))?.entry.id ?? e.id, e.id); break;
     default: break;
   }
 }
@@ -144,8 +145,10 @@ chain.set(relayed.pop()!, { status: 'SucceedEntirely', blockHeight: 40 });
 dispatch({ type: 'start' }); await settle();
 assert.equal(m.state, 'done'); assert.equal(m.reason, 'refused-landed'); assert.match(callView(m).message, /결국 반영됐어요/); assert.deepEqual(callActions(m), ['confirm']);
 assert.equal(store.get('ps').total, total0 + 1n, 'its state saved once');
-dispatch({ type: 'user', action: 'confirm' });
-console.log('ok real WalletRefusedError: not-sent.wallet-refused (entry kept, retry) -> it lands -> reconcile -> done.refused-landed');
+assert.equal((await g.pending()).entries[0]?.landed !== undefined, true, 'the guard keeps the marker until the person knows (ACCEPTANCE-RC3 #1)');
+dispatch({ type: 'user', action: 'confirm' }); await settle();
+assert.deepEqual([m.state, (await g.pending()).entries.length], ['idle', 0], 'confirmed: acknowledged');
+console.log('ok real WalletRefusedError: not-sent.wallet-refused (entry kept, retry) -> it lands -> reconcile -> done.refused-landed; confirm -> acknowledge(): the marker is gone');
 
 // 8. refused after relaying, it lands, the person presses retry: the same guard asks the chain first ->
 // RefusedCallLandedError -> done.refused-landed; the action is applied once, the new call never reaches the node

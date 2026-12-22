@@ -82,7 +82,7 @@ const MUTATIONS: Mutation[] = [
     { file: R, from: 'if (lease && !h.lost && !h.gone) await put(', to: 'if (false) await put(' }] },
   // ------------------------------------------------ done / no-entry
   { id: 'F17', name: 'done인데 의도를 안 지움', rule: '끝', patches: [
-    { file: R, from: "case 'done': await finish(h); return", to: "case 'done': return" }] },
+    { file: R, from: "case 'done': await finish(h); await acknowledge(marker); return", to: "case 'done': return" }] },
   { id: 'F18', name: 'sent 필드가 없는 예전 의도를 "안 보냄"으로 봄', rule: '항목 없음', patches: [
     { file: R, from: "if (it.sent === 'no') return { verdict: 'retry'", to: "if (it.sent !== 'maybe') return { verdict: 'retry'" }] },
   { id: 'F19', name: "항목 없음 + sent: 'maybe'도 다시 보냄", rule: '항목 없음 (f1)', patches: [
@@ -107,6 +107,10 @@ const MUTATIONS: Mutation[] = [
     { file: R, from: 'if (refused && own && !(c.refusedIds ?? []).includes(own.id)) n.refusedIds', to: 'if (refused && own && (c.refusedIds ?? []).includes(own.id)) n.refusedIds' }] },
   { id: 'F28', name: '옆 항목(<key>.r.<id>)의 두 번 착지 줄을 안 봄', rule: 'I35 8', patches: [
     { file: R, from: 'const asideRow = rows.find((r) => r.key !== it.key', to: 'const asideRow = rows.find((r) => false && r.key !== it.key' }] },
+  { id: 'F30', name: '들어간 거절 요청의 표시를 확인(acknowledge)하지 않음', rule: 'I35 (RC3 #1)', patches: [
+    { file: R, from: 'await finish(h); await acknowledge(marker); return', to: 'await finish(h); return' }] },
+  { id: 'F31', name: '옆으로 옮긴 거절 항목이 들어간 표시를 안 봄', rule: 'I35 (RC3 #1)', patches: [
+    { file: R, from: " || (r.outcome === 'stored' && r.reason === 'refused-landed')));", to: '));' }] },
   { id: 'F29', name: '표: 지갑 거절을 다시 보내기로', rule: 'I35 S8', patches: [
     { file: T, from: "{ row: 'not-sent.wallet-refused', verdict: 'human'", to: "{ row: 'not-sent.wallet-refused', verdict: 'retry'" }] },
 ];

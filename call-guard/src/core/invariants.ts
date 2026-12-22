@@ -37,6 +37,9 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
   // tx bytes never change, and the count of sends again never goes down
   invariant(!from.refused || from.refused === to.refused, 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
+  // ACCEPTANCE-RC3 #1: only a refused, sent call is ever marked landed, and the mark is never taken back
+  invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this refused call landed was changed or dropped');
+  invariant(!to.landed || (!!to.refused && RANK[to.phase] >= RANK.submitting && !to.passedBy), 'I35', 'marked as a refused call that landed, but the wallet did not refuse it, it was never sent, or a later call went past it');
   invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
   invariant(!from.tx || from.tx === to.tx, 'I13', 'the journaled tx bytes changed');
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');

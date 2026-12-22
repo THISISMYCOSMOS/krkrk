@@ -33,7 +33,7 @@ const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -223,7 +223,10 @@ const MUTATIONS: Mutation[] = [
     // (I32 S8). Both reads swallow the error. The S8 full run on 784ed57 reported SURVIVED: the old single patch matched
     // only the re-settle loop's read, so the main loop was never broken.
     { file: G, from: "const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;", to: "const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;" },
-    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }],
+    // ACCEPTANCE-RC3 #1 (2026-12-22): the reads are now followed by a try (the result shows the entry as it was left)
+    alt: [[{ file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null;\n', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null;\n' },
+      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; try {' }]] },
   // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
   // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
   // could not sync says removed: true.
@@ -270,11 +273,13 @@ const MUTATIONS: Mutation[] = [
   { id: 'X36', name: '자리의 이전 항목을 판정 없이 지우고 새 호출 진행 (착지한 이전 호출의 후보 상태를 잃음)', inv: 'I1/B1', patches: [
     { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }]] },
+    alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
+      [{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }]] },
   { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
     { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }]] },
+    alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }],
+      [{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true, true))" }]] },
   { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
     { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
   { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
@@ -479,6 +484,17 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '  if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw', to: '  if (false) throw' }] },
   { id: 'X113', name: "ACCEPTANCE-RC3 #3: 지갑이 바이트를 받은 뒤 거절한 호출(WalletRefusedError)도 wasNotSent 참", inv: 'I35', patches: [
     { file: G, from: 'export class WalletRefusedError extends Error {', to: 'export class WalletRefusedError extends NotSentError {' }] },
+  // ACCEPTANCE-RC3 #1: a refused call that landed is told before its entry goes
+  { id: 'X114', name: 'ACCEPTANCE-RC3 #1: 거절됐다던 호출이 들어가 저장되면 알리지 않고 항목을 지움 (다시 누르면 두 번 들어감)', inv: 'I35', patches: [
+    { file: G, from: '    const mark = after && !told;\n', to: '    const mark = false;\n' }] },
+  { id: 'X115', name: 'ACCEPTANCE-RC3 #1: 다음 호출이 표시(landed)를 알리고도 지우지 않음 (누를 때마다 막힘, 한 번이 아님)', inv: 'I35', patches: [
+    { file: G, from: '      const m = told ? await removeEntry(e) : await landedKept(e);\n', to: '      const m = await landedKept(e);\n' }] },
+  { id: 'X116', name: 'ACCEPTANCE-RC3 #1: acknowledge()가 아직 안 들어간 거절 항목도 지움 (늦게 들어가면 상태를 잃음)', inv: 'I35/I1', patches: [
+    { file: G, from: '      if (!isLandedMark(e)) throw new Error(`call-guard: this call is not a refused call that landed', to: '      if (false) throw new Error(`call-guard: this call is not a refused call that landed' }] },
+  { id: 'X117', name: 'ACCEPTANCE-RC3 #1: 표시를 봐도 다음 호출을 막지 않고 지우고 보냄', inv: 'I35', patches: [
+    { file: G, from: "        if (other.refused && r.outcome === 'stored') throw", to: "        if (other.refused && r.outcome === 'stored' && r.journal !== 'removed') throw" }] },
+  { id: 'X118', name: 'ACCEPTANCE-RC3 #1: 옆 항목의 표시를 자리 항목을 다시 보낼 때 안 봄 (거절된 호출이 들어간 줄 모르는 사이 저절로 한 번 더)', inv: 'I35/I47', patches: [
+    { file: G, from: "      if (isLandedMark(l)) return 'a call", to: "      if (isLandedMark(l)) continue;\n      if (isLandedMark(l)) return 'a call" }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

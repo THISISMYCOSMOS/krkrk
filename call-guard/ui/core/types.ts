@@ -87,6 +87,8 @@ export type CallEffect =
   | { kind: 'reconcile'; key: string }
   | { kind: 'resolve'; key: string; action: ResolveChoice; seen: { id: string; storedHash: string }; /** I32 (다): only 'drop' on a conflict, after the landed confirmation. */ allowLanded?: true }
   | { kind: 'discard'; key: string; opts: { id?: string; reason?: string } }
+  /** ACCEPTANCE-RC3 #1: the person confirmed that a refused call landed: guard.acknowledge(key, { id }) (null when gone already). */
+  | { kind: 'acknowledge'; key: string; id: string }
   | { kind: 'askPassword'; key: string }
   | { kind: 'switchAccount'; key: string }
   | { kind: 'doctorBundle'; key: string };

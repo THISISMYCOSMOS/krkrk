@@ -38,7 +38,7 @@ async function vote(choice: number) {
   - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
   - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 그리고 지갑이 거절했을 때(`wallet-refused`)만 참이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`).
   - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(거절됐다던 앞 요청이 들어가 있었음, 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
-- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`, 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫). `Recovery`에는 guard의 이유(`reason`)도 실려요. 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
+- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`, 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫). `Recovery`에는 guard의 이유(`reason`)도 실려요. `refused-landed`인 `Recovery`에는 `acknowledge()`가 있어요: 그 문장을 사람에게 보였으면 불러도 돼요(안 불러도 안전해요. 다음 누름이 `already-done`으로 한 번 멈출 뿐이에요). 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
 
 ## 시작 길이 대신 정한 것
 
@@ -61,7 +61,7 @@ async function vote(choice: number) {
 4. **비공개 데이터가 없는 기기에서 조용히 새 비밀로 시작하지 않아요**(N1). 공식 예제의 `existing ?? fresh`가 하는 일을 막아요.
 5. 같은 비공개 상태에 두 탭이 동시에 보내면 하나만 가요. 저장소 쓰기도 탭 사이에 잠가요.
 6. 다른 계정·다른 네트워크에서 하던 요청을 이 계정에 저장하거나 지우지 않아요.
-7. **지갑이 거절했다고 답해도 그 요청을 잊지 않아요**(I35 S8). 일지에 남겨 TTL+여유까지 체인에서 정하고, 사람이 다시 누르면 앞 요청이 들어갔는지 먼저 물어요. 들어갔으면 보내지 않고 `refused-landed`(한 번만 셈), 둘 다 들어갔을 수 있으면 `double-landing`으로 사람에게 넘겨요.
+7. **지갑이 거절했다고 답해도 그 요청을 잊지 않아요**(I35 S8). 일지에 남겨 TTL+여유까지 체인에서 정하고, 사람이 다시 누르면 앞 요청이 들어갔는지 먼저 물어요. 들어갔으면 보내지 않고 `refused-landed`(한 번만 셈), 내장 살피기나 다음 시작이 먼저 알아챘어도 그 사실을 일지에 남겨 두었다가 **다음 누름을 한 번 멈추고** 알려요(위 19줄 그대로, `onChange` 없이도; ACCEPTANCE-RC3 #1). 둘 다 들어갔을 수 있으면 `double-landing`으로 사람에게 넘겨요.
 
 ## 지키지 않는 것
 

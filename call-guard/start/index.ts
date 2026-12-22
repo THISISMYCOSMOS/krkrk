@@ -56,6 +56,12 @@ export interface Recovery {
   /** Safe to start the same request again (after dropped; S8: a refused call still in its slot, through this start path only). */
   sendAgain: boolean;
   advice: Advice;
+  /**
+   * Only with advice 'refused-landed' (a request the wallet said it refused got onto the chain after all): the person has
+   * seen it. Until then it is shown again at every start and the next call on this private state is not sent, once
+   * ('already-done'): nothing is done twice when an app never calls this. Never throws.
+   */
+  acknowledge?: () => Promise<void>;
 }
 
 export type CallOutcome =
@@ -134,7 +140,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const ctx = { lang, scope: vault.scope, recover: () => recover() };
   const view = (r: SettleResult): Recovery => {
     const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r));
-    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice };
+    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
+      ...(r.reason === 'refused-landed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next call stops once */ } } } : {}) };
   };
   async function recover(): Promise<Recovery[]> { return (await guard.reconcile({ deadlineMs: 20_000 })).map(view); }
   const recovered = await recover();

@@ -212,7 +212,33 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   const brec = await s.recover();
   assert.deepEqual(brec.map((r) => [r.outcome, r.advice.code, r.sendAgain]), [['stored', 'refused-landed', false]]);
   assert.equal(await votes(), 2, 'the refused call that landed is saved once');
-  ok('S8 b: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), votes 2');
+  // ACCEPTANCE-RC3 #1 (unit 20/20, devnet 3/3: chain 2, device 2 after one refusal and one press): the recovery had
+  // settled it and nothing was left. Now the app that only shows r.advice (the START.md example, no onChange) is safe:
+  // shown at every start until known, and the next press is not sent, once.
+  const landedNow = () => Object.keys(io.read().landed).length; const n0 = landedNow();
+  const s1 = await d.start(hooks); assert.deepEqual(s1.recovered.map((r) => [r.outcome, r.advice.code, r.sendAgain, typeof r.acknowledge]), [['stored', 'refused-landed', false, 'function']], 'after a restart it is shown again');
+  const j1 = await s1.join(SPEC); if (!j1.ok) throw new Error('join');
+  const p1 = notOk(await j1.contract.callTx.vote('yes'));
+  assert.deepEqual([p1.status, p1.advice.code, p1.sendAgain, landedNow(), await votes()], ['already-done', 'refused-landed', false, n0, 2], 'the press after a settled refusal is not sent');
+  assert.deepEqual(await s1.recover(), [], 'told: nothing left'); s1.stop();
+  ok('S8 b / ACCEPTANCE-RC3 #1: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), again after a restart; the press after it -> already-done, not sent, votes 2');
+  // ... settled by the watch while the page is open and the app has no onChange; 20 times
+  for (let i = 0; i < 20; i++) {
+    const w = memoryWorld(); const dv = device(w); const h: Hooks = {}; const sw = await dv.start(h, undefined, { timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 5 } });
+    await sw.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); const jw = await sw.join(SPEC); if (!jw.ok) throw new Error('join');
+    h.refuse = 'after-relay'; assert.equal(notOk(await jw.contract.callTx.vote('yes')).advice.code, 'wallet-refused'); delete h.refuse;
+    for (let k = 0; k < 400 && !(await sw.guard.pending()).entries.some((e) => e.landed); k++) await new Promise((r) => setTimeout(r, 5));
+    assert.ok((await sw.guard.pending()).entries.some((e) => e.landed), 'the watch settled it');
+    const again = notOk(await jw.contract.callTx.vote('yes')); const st: any = await sw.vault.forContract(SPEC.contractAddress).get(PSID);
+    assert.deepEqual([again.status, Object.keys(w.read().landed).length, st.votes], ['already-done', 1, 1]);
+    if (i === 0) { // told by the app itself: acknowledge() of the recovery, then the next press is a new action
+      h.refuse = 'after-relay'; notOk(await jw.contract.callTx.vote('yes')); delete h.refuse;
+      const [rec] = await sw.recover(); await rec.acknowledge!(); await rec.acknowledge!(); assert.deepEqual(await sw.recover(), []);
+      assert.equal((await jw.contract.callTx.vote('yes')).ok, true); assert.equal(Object.keys(w.read().landed).length, 3);
+    }
+    sw.stop();
+  }
+  ok('ACCEPTANCE-RC3 #1: settled by the built-in watch, no onChange, then pressed again, 20 times: already-done, chain 1 = device 1 every time; recovery.acknowledge() lets the next press through');
 
   // c) refused after relaying, landed, the person presses again: RefusedCallLandedError -> already-done, sent once
   hooks.refuse = 'after-relay';

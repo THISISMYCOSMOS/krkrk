@@ -4,7 +4,7 @@
 //
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
-import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, isSideKey } from './core/types.ts';
+import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, isSideKey, isLandedMark } from './core/types.ts';
 import { keyOf, stateHash } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
@@ -78,6 +78,8 @@ export interface DiscardOptions {
    */
   storedHash?: string;
 }
+/** What acknowledge() removed; the same record is emitted as a 'resolved' event. */
+export interface AcknowledgeRecord { key: string; action: 'acknowledge'; entry: EntryInfo; journal: JournalState }
 /** What discard() removed; the same record is emitted as a 'resolved' event. */
 export interface DiscardRecord { key: string; action: 'discard' | 'force-discard'; entry?: EntryInfo; detail: string }
 
@@ -106,7 +108,8 @@ export class PendingCallError extends NotSentError {
  * land. Its journal entry is NOT removed: it is kept, marked refused (EntryInfo.refused), and
  * settled from the chain until chain time passes settlesAfter (TTL + margin), never sent again (I47). The next call on
  * this private state is not blocked by it: callTx (and open()) ask the chain about its ids first and again right before
- * the new bytes go; if it landed, the new call is not sent (RefusedCallLandedError). Thrown only once the refusal is
+ * the new bytes go; if it landed, the new call is not sent (RefusedCallLandedError, also when reconcile() / watch() had
+ * settled it meanwhile: SettleReason 'refused-landed', acknowledge()). Thrown only once the refusal is
  * journaled and read back: when it cannot be (the write failed, the lock was lost) callTx throws CallNotStoredError
  * instead (the entry is settled, and its bytes may be sent again, as any sent call's). The wallet's (or
  * the app's) error is `cause`.
@@ -130,6 +133,9 @@ markRefused(WalletRefusedError);
  * I35 (REPORT §1): a call on this private state that the wallet said it refused to send landed after all (the chain shows
  * it). This call was not sent, so the action is not done twice. `entry` is the refused call; `settled` what settling it
  * did (stored: its private state is saved now). Call again only if the action is wanted a second time.
+ * ACCEPTANCE-RC3 #1: thrown once per refused call that landed, whoever saw it land: this call, or a reconcile() / watch()
+ * before it (also before a restart, or in another tab). Those leave the entry as a marker (reason 'refused-landed'); it is
+ * removed under this private state's lock when this error is thrown, or by acknowledge() when the app told the user itself.
  */
 export class RefusedCallLandedError extends PendingCallError {
   constructor(entry: Partial<JournalEntry>, settled: SettleResult) {
@@ -628,11 +634,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * mayResend (I47, T3-RESULT): reconcile() and B1 (callTx / open() settling the slot's earlier entry) send a sent call's
    * journaled bytes again when the chain shows none of its ids before its TTL (resend), then wait for them as callTx does;
    * callTx's own settles never do (it has just handed them over).
+   * told (ACCEPTANCE-RC3 #1): the caller tells the app at once if this is a refused call that landed (RefusedCallLandedError,
+   * or callTx's own result), so its entry goes; otherwise it stays as a marker (markLanded).
    */
-  async function settle(e: JournalEntry, held: () => boolean, ans?: Extract<Observation, { pre: false }>['chain'], mayResend = false): Promise<Settled> {
+  async function settle(e: JournalEntry, held: () => boolean, ans?: Extract<Observation, { pre: false }>['chain'], mayResend = false, told = false): Promise<Settled> {
     let o: Observation;
     let outOfRange: JournalValueError | undefined;
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
+    // ACCEPTANCE-RC3 #1: a refused call already seen landed and saved is not asked about again: it waits to be told
+    if (!other && isLandedMark(e)) {
+      if (told && !held()) return lostHold('before removing its journal entry');
+      const m = told ? await removeEntry(e) : await landedKept(e);
+      return { outcome: 'stored', reason: 'refused-landed', journal: m.journal, detail: `the wallet said it refused this call (${e.refused}), but it landed (seen ${e.landed}) and its private state is saved${told ? '' : `; ${TELL}`}${m.note}` };
+    }
     if (isPreSubmit(e)) o = { pre: true, ownerAlive: !ownRun(e.owner) && live.alive(e.owner, e.updatedAt), scope, era: eraNow() };
     else {
       const c = other ? { ok: false as const, why: 'entry of another account' } : !e.txIds?.length || !validTtl(e.ttl) ? { ok: false as const, why: 'no tx ids or no valid TTL' } : ans ?? await look(e);
@@ -650,7 +664,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' && !o.pre && o.chain.ok) {
       const again = await resend(e, held, o.chain.answer.time);
       if (again?.sent) {
-        const r = await settle(e, held, await waitFor(e));
+        const r = await settle(e, held, await waitFor(e), false, told);
         return { ...r, detail: `${again.note}; ${r.detail}`, ...(r.outcome === 'pending' && r.reason === 'not-on-chain' ? { reason: 'resent' as const, retryAfterMs: Math.min(r.retryAfterMs ?? waitMs, waitMs) } : {}) };
       }
       if (again) { pre = `${again.note}; `; unsure = !!again.fault; }
@@ -680,10 +694,36 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const lost = d.action !== 'none' && !held();
     if (lost && d.action !== 'save') return lostHold('before removing its journal entry');
     // I31: from here the outcome stands (saved and read back, or proven dropped); the journal remove only sets `journal`.
-    const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : await removeEntry(e);
+    // ACCEPTANCE-RC3 #1: a refused call that landed is not removed in silence: unless the caller tells it right now (told),
+    // its entry stays as a marker until acknowledge() or the next call on this private state
+    const after = d.outcome === 'stored' && !!e.refused; // it landed although the wallet said it refused it
+    const mark = after && !told;
+    const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
     return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs: d.retryAfterMs, found,
-      ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(d.reason !== undefined ? { reason: d.reason } : {}) };
+      ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(after ? { reason: 'refused-landed' as const } : d.reason !== undefined ? { reason: d.reason } : {}) };
+  }
+
+  /** ACCEPTANCE-RC3 #1: what a person / an app does about a refused call that landed. */
+  const TELL = 'tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)';
+  /**
+   * ACCEPTANCE-RC3 #1 (devnet 3/3, unit 20/20: chain +2 after one "refused" and one more press): a refused call landed, its
+   * private state is saved, and nobody was told: the entry becomes a marker (JournalEntry.landed, journaled) instead of
+   * going away. A write that fails leaves the refused entry as it was: the next settle finds it already saved and marks
+   * it again, and the next call is stopped by it either way.
+   */
+  async function markLanded(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
+    let fault = '';
+    try { await update(e, { landed: iso() }); }
+    catch (err) { if (err instanceof InvariantError) throw err; fault = `; marking it as landed failed (${why(err)}): the next reconcile() does it`; }
+    const k = await landedKept(e);
+    return { journal: k.journal, note: `; the wallet had said it refused this call: ${TELL}${fault}${k.note}` };
+  }
+  /** I31 for a marker: 'kept' only if it reads back with its id and a restart can read it. */
+  async function landedKept(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
+    const r = await readBack(e);
+    const gone = r.journal === 'kept' ? await afterRestart() : null;
+    return gone === null ? r : { journal: 'unknown', note: `; ${gone} (I31)` };
   }
 
   /** Ask the chain every pollMs until the tx shows up or waitMs passes (the SDK waits forever); the last answer. */
@@ -835,6 +875,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // Not caught (Fable F4 must-fix 1): an unreadable legacy entry or a failed read blocks this call, as on the own slot
       // below; discard(legacy key) or a working read lets it go on. Reading it as "none" would open a second call.
       const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded
+      if (legacy && legacy.scope === undefined && isLandedMark(legacy)) throw new PendingCallError(legacy, `an earlier call on this private state, journaled without a scope, landed although the wallet said it refused it (seen ${legacy.landed}): tell the user, then clear it on the account that made it with acknowledge(key, { id }) of a guard WITHOUT scope, and pass scope again`);
       if (legacy && legacy.scope === undefined) throw new PendingCallError(legacy, `an earlier call on this private state, journaled without a scope, is not settled yet; ${UNSCOPED_WAY}`);
     }
   }
@@ -860,7 +901,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const s = await journal.get(l.key); // again under this slot's lock (I18); throws: blocked until fixed or discarded
       if (!s || s.id !== l.id) continue;
       const t = performance.now();
-      const r = await settleOrKeep(s, () => settle(s, held));
+      const r = await settleOrKeep(s, () => settle(s, held, undefined, false, true)); // told: it stops this call right below
       const x = resultOf(s, r, performance.now() - t);
       emit(settledEvent(x));
       if (r.outcome === 'dropped') continue; // it can no longer land (its entry is gone, or the next pass removes it)
@@ -887,7 +928,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const st = c.answer.found?.status;
       if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
       const t = performance.now();
-      const r = await settleOrKeep(s, () => settle(s, held, c));
+      const r = await settleOrKeep(s, () => settle(s, held, c, false, true)); // told: it stops this call right below
       const x = resultOf(s, r, performance.now() - t);
       emit(settledEvent(x));
       throw new RefusedCallLandedError(s, x);
@@ -930,6 +971,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (listed.unreadable.some((u) => isSideKey(u.key) && lockKeyOf(u.key) === slot)) return 'a call the wallet refused on this private state, moved aside, cannot be read';
     for (const l of listed.entries) {
       if (!isSideKey(l.key) || lockKeyOf(l.key) !== slot) continue;
+      if (isLandedMark(l)) return 'a call the wallet refused on this private state landed (it was relayed), and that is not acknowledged yet';
       const c = await look(l);
       if (!c.ok) return `the chain could not be asked about a call the wallet refused on this private state (${c.why})`;
       const st = c.answer.found?.status;
@@ -980,7 +1022,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!healed) {
         if (!held()) throw new PendingCallError(other, `${LOST}; nothing settled, not sent (I34)`);
         const t = performance.now();
-        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));
+        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true)); // told: a refused one that landed stops this call below
         healed = resultOf(other, r, performance.now() - t);
         emit(settledEvent(healed));
         // I35: the wallet said it refused that call, and it landed: the new call (likely the same action again) is not sent
@@ -1181,7 +1223,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I35: never handed over: the error says "not sent", and this call's own reservation is freed.
       if (isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); throw notSent(mine ?? err); }
       // Handed over but the submit call failed (transport error or node refusal): it may still land. Ask the chain once.
-      const r = await confirmKept(entry, await settleOrKeep(entry, () => settle(entry, held)), journalFault);
+      const r = await confirmKept(entry, await settleOrKeep(entry, () => settle(entry, held, undefined, false, true)), journalFault);
       emit({ kind: 'settled', entry: entryInfo(entry), outcome: r.outcome, detail: `${r.detail} (submit reported: ${String((err as Error)?.message ?? err).slice(0, 80)})`, ms: performance.now() - t0, journal: r.journal, ...shownHash(r), ...reasonOf(r) });
       if (r.outcome === 'stored') return done(r);
       // I35 (F1): not readable as "not sent" (Disconnected, a transport error, a node refusal...): it may still land. The
@@ -1277,7 +1319,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // is this entry's result (offline, or unreadable), kept, and the other entries go on.
         // I35: an entry moved aside out of a slot is settled under that slot's lock (lockKeyOf). I47: reconcile() may send
         // a sent call's journaled bytes again (mayResend).
-        const run = withLock(lockKeyOf(e.key), async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null; });
+        const run = withLock(lockKeyOf(e.key), async (held) => {
+          const cur = await journal.get(e.key); if (cur?.id !== e.id) return null;
+          try { return await settle(cur, held, undefined, true); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
+        });
         type Ran = { v: Settled | null | typeof BUSY } | { x: unknown };
         const raced = await Promise.race([run.then((v): Ran => ({ v }), (x: unknown): Ran => ({ x })), stop.at.then(() => null)]);
         if (raced === null) { // B1: stopped while this entry was being settled: it goes on in the background, under its lock
@@ -1308,7 +1353,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!placed.slice(i + 1).some((p) => lockKeyOf(p.e.key) === group && out[p.at].outcome === 'stored')) continue;
         const t = performance.now();
         let got: Settled | null | typeof BUSY;
-        try { got = await withLock(group, async (held) => { const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null; }); }
+        try { got = await withLock(group, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try { return await settle(cur, held); } finally { Object.assign(e, cur); } }); }
         catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err); }
         if (got === null || got === BUSY) continue; // gone meanwhile, or held elsewhere: the result stays as it was
         const y = resultOf(e, got, performance.now() - t);
@@ -1352,6 +1397,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const at = (ms: number) => { next = next === undefined ? ms : Math.min(next, ms); };
       for (const r of rs) {
         if ((r.outcome === 'stored' || r.outcome === 'dropped') && r.journal === 'removed') continue;
+        if (r.entry?.landed !== undefined && r.reason === 'refused-landed' && r.journal === 'kept') continue; // ACCEPTANCE-RC3 #1: settled; it waits to be told, not for the chain
         if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));
         else if (OPEN_TO_PERSON.has(r.outcome)) at(maxMs);
         else at(clamp(offlineMs)); // offline, busy, or settled with its entry not removed
@@ -1435,6 +1481,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const e = await journal.get(key);
     if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen, { id: e?.id }, e ? `the journal entry of this private state is another call now (${String(e.id).slice(0, 8)}, shown: ${seen.id.slice(0, 8)})` : 'the journal entry that was shown is gone');
     if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; resolve() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
+    if (isLandedMark(e)) throw new StaleDecisionError(key, seen, { id: e.id }, 'this call, which the wallet said it refused, landed and its private state is saved: there is nothing to decide; acknowledge(key, { id }) once the user knows');
     if (isPreSubmit(e) || !e.txIds?.length) throw new Error('call-guard: resolve() is only for submitted calls the chain has answered; this one was never sent (reconcile drops it)');
     const c = await look(e);
     if (!c.ok) throw new Error(`call-guard: cannot ask the chain, so nothing is changed: ${c.why}`);
@@ -1557,6 +1604,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       await journal.remove(key, e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `${elsewhere.replace(/: the network was re-created.*$/, '')}: a re-created network${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
+    // ACCEPTANCE-RC3 #1: a refused call that landed: its marker goes when it is told, not as "cannot be settled"
+    if (isLandedMark(e)) throw new Error('call-guard: this call, which the wallet said it refused, landed and its private state is saved: acknowledge(key, { id }) clears its entry once the user knows; nothing is changed');
     // I37: a submitted entry of another ledger era is never dropped by reconcile(): force (with the checks below) is its way out
     // REPORT §2 아 (2026-12-22): so is one the indexer cannot settle because it has no block 1 below its head (its history
     // is not complete): was refused by every way out. Force needs the same as for another era (I38, checkForce).
@@ -1587,6 +1636,35 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     stillHeld();
     await journal.remove(key, e.id);
     return done({ key, action: 'force-discard', entry: entryInfo(e), detail: `${stuck}; reason: ${opts.reason!.trim()}` });
+  }
+
+  /**
+   * ACCEPTANCE-RC3 #1: the app told the user that a call the wallet refused landed after all (SettleResult.reason
+   * 'refused-landed', shown by reconcile() / watch()), so its marker goes and the next call on this private state is not
+   * stopped by it. id: the entry that was shown (EntryInfo.id). Under the private state's lock, like the next callTx that
+   * would take the marker itself, so of two tabs exactly one clears it. null: it is gone already (acknowledged or told by
+   * another tab, or another call has the place). An entry that is not such a marker is refused, nothing changed: a
+   * refused call that did not land yet is still being settled from the chain.
+   * key: SettleResult.key, or the private state's own key (keyOf) when the refused call was moved aside out of it.
+   * Call it when the person has seen it (a button, a closed notice), never from onChange by itself: that is as good as
+   * no marker.
+   */
+  async function acknowledge(key: string, seen: { id: string }): Promise<AcknowledgeRecord | null> {
+    if (typeof key !== 'string' || !key || !seen || typeof seen.id !== 'string' || !seen.id) throw new Error("call-guard: acknowledge(key, { id }) needs the key and entry.id of the 'refused-landed' result that was shown; nothing is changed");
+    const r = await withLock(lockKeyOf(key), async (held): Promise<AcknowledgeRecord | null> => {
+      let e = await journal.get(key);
+      if (e?.id !== seen.id && !isSideKey(key)) e = await journal.get(sideKey(key, seen.id));
+      if (!e || e.id !== seen.id) return null;
+      if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; acknowledge() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
+      if (!isLandedMark(e)) throw new Error(`call-guard: this call is not a refused call that landed (phase ${e.phase}${e.refused ? ', refused, not seen landed yet' : ''}): there is nothing to acknowledge; reconcile() or watch() settles it. Nothing is changed`);
+      if (!held()) throw new Error(`call-guard: ${LOST}; acknowledge() removed nothing (I34). Nothing is changed`);
+      const rm = await removeEntry(e);
+      const rec: AcknowledgeRecord = { key: e.key, action: 'acknowledge', entry: entryInfo(e), journal: rm.journal };
+      emit({ kind: 'resolved', ...rec, detail: `the user knows this refused call landed${rm.note}` });
+      return rec;
+    });
+    if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
+    return r;
   }
 
   /**
@@ -1734,5 +1812,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
   const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
 
-  return { callTx, reconcile, resolve, discard, pending, watch, wrap, open };
+  return { callTx, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
 }
