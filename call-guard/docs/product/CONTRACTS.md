@@ -237,7 +237,7 @@ interface BackupPayload {
 | `foreign` | `foreign` | 계정 바꾸기. 운영자 `discard` |
 | `halted` | `InvariantError`, 5.5 배포 줄, `halted.unguarded-call` | `doctor --bundle` |
 
-5.1.1 닫기 경고는 `submitting`·`waiting`에서만. "다시 하기"는 체인 효과 없음이 확인된 `not-sent`·`dropped`에서만(I35), 나머지는 `reconcile()`만. `FailEntirely`는 TTL + 여유 전에는 같은 바이트가 아직 착지할 수 있어 `pending`이에요(`fastDrop`을 켠 앱만 바로 `dropped`).
+5.1.1 닫기 경고는 `submitting`·`waiting`에서만. "다시 하기"는 체인 효과 없음이 확인된 `not-sent`·`dropped`에서만(I35), 나머지는 `reconcile()`만. `FailEntirely`는 TTL + 여유 전에는 같은 바이트가 아직 착지할 수 있어 `pending`이에요.
 5.1.2 `journal: 'kept'|'unknown'`이어도 `done`, 뒤에서 `reconcile()`이 비워요. `warning`은 상태를 안 바꾸고 운영자 기록에만.
 5.1.3 문구는 ui 문구 표(한·영, 키 = `상태` 또는 `상태.이유`, 1판 문구가 출발점). `detail`은 화면에 안 나가요.
 5.1.4 전이는 표의 입력으로만, 뒤집혀 온 사건은 `entry.id`·단계 순서로 버려요. guard 결과가 5.5보다 우선. `beforeSubmit`은 `submitting`이 지속 저장된 뒤·`submitTx` 전에 한 번 오는 **기다리지 않는** 사건(`open()`도 같음, README 한 줄).

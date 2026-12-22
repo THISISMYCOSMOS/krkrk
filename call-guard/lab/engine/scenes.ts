@@ -52,7 +52,12 @@ export interface CellRecord {
   obs?: { v: 'scene/1'; reached: boolean | null; C: number | null; D: number; I: number; okCalls: number; submits: number; next: boolean; verdictOk: boolean };
 }
 
-export const CALL_TIMEOUT_MS = 20_000;
+/**
+ * How long the lab waits for one call / recover() / resolve() of a device before it says the app hangs. Longer than any
+ * wait a subject has by default: call-guard waits up to 30 s after a wallet refusal (refusedSettleMs) before it says so,
+ * and a call queued behind it waits with it. It was 20 s, which cut such calls off and scored the lab's own impatience.
+ */
+export const CALL_TIMEOUT_MS = 60_000;
 const D_FAIL = -1, D_UNKNOWN = -2;
 /** Outcome words that leave an entry to a person (call-guard's OPEN_TO_PERSON, journal-c's conflict) + the lab's word for a recover() that threw. */
 // + scene 28 (opt-in, E13): a join the app refused (nothing stored here / the stored state does not match the chain) waits for a person.

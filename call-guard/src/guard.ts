@@ -97,7 +97,7 @@ export class PendingCallError extends NotSentError {
   constructor(entry: Partial<JournalEntry> | EntryInfo, why: string, settled?: SettleResult) {
     const info = entryInfo(entry as Partial<JournalEntry>);
     super(`call-guard: ${why} ("${info.circuitId}", journal ${String(info.id).slice(0, 8)}, phase ${info.phase}).`);
-    this.entry = info;
+    this.name = 'PendingCallError'; this.entry = info;
     if (settled) this.settled = settled;
   }
 }
@@ -172,6 +172,7 @@ export class CallNotStoredError extends Error {
   declare cause?: unknown;
   constructor(entry: Partial<JournalEntry> | EntryInfo, outcome: Outcome, detail: string, retryAfterMs?: number, extra: { journal?: JournalState; cleanup?: string[]; storedHash?: string; chainTime?: string; settlesAfter?: string; reason?: SettleReason; fault?: string; cause?: { err: unknown } } = {}) {
     super(`call-guard: ${outcome}: ${detail}`);
+    this.name = 'CallNotStoredError';
     Object.assign(this, { entry: entryInfo(entry as Partial<JournalEntry>), outcome, detail, retryAfterMs, journal: extra.journal ?? 'kept', cleanup: extra.cleanup ?? [] });
     if (extra.reason !== undefined) this.reason = extra.reason;
     if (extra.fault !== undefined) this.fault = extra.fault;
@@ -311,7 +312,7 @@ export class CoinConflictError extends NotSentError { // I35: refused before sub
   constructor(conflicts: Conflict[]) {
     const c = conflicts[0];
     super(`call-guard: this transaction spends the same ${c.dust.length ? 'DUST' : 'shielded'} coin as "${c.other.label}" (pid ${c.other.pid}). Only one can land; not submitted.`);
-    this.conflicts = conflicts;
+    this.name = 'CoinConflictError'; this.conflicts = conflicts;
   }
 }
 
@@ -345,7 +346,9 @@ const REAL_CLOCK: SettleClock = { mono: () => performance.now(), wall: () => Dat
  * indexer showed them: 13.1 to 19.7 s, median 16.7 (into a block 0.2 to 5.9 s, then 13.0 to 14.2 s to be finalized and
  * indexed); docs/gate3/ACCEPT-R3A.md. 30 s leaves room for one missed block.
  */
-const REFUSED_SETTLE_MS = 30_000;
+export const REFUSED_SETTLE_MS = 30_000;
+/** By then a sent call has normally shown up (the same measurement): when callTx's own 'pending' is worth asking again (askSoon). */
+const SHOWN_BY_MS = 30_000;
 /**
  * When this page or process saw a wallet refuse a call (entry id -> monotonic ms). Shared by every guard here, because the
  * wall clock can jump. Another tab or a restarted page has only the entry's own `refused` time (waitedSince).
@@ -581,6 +584,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     checkStoreScope(scope, now, where);
     return null;
   }
+  /**
+   * ACCEPTANCE-RC3 #9: a store that knows its network (vault checkNetwork(), optional) is asked before anything is
+   * journaled or proved: a call on a store of another network could land and never be saved here. It throws what the
+   * store threw (vault: VaultNetworkError), as the cause of a NotSentError. A store without it is not checked.
+   */
+  async function storeNetwork(): Promise<void> {
+    const store = providers.privateStateProvider as { checkNetwork?: unknown } | undefined;
+    if (typeof store?.checkNetwork === 'function') await store.checkNetwork();
+  }
   /** I27/I29: why an entry is not this guard's, for refusals. */
   const notOurs = (e: JournalEntry) => e.scope === undefined
     ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
@@ -697,7 +709,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /**
    * Read the stored private state's hash, only while this guard's account is current (I28: looked at before and after
    * the read). I26: a stored state outside the journalable range can't be compared by hash (a Map hashes as {}). It can't
-   * be the journaled prev or next (both are in range), so it is marked "out-of-range:<path>": decide() gives 'conflict'
+   * be the journaled prev or next (both are in range), so it is marked "out-of-range:<path>" (a place, never a key name: it is shown and logged): decide() gives 'conflict'
    * (nothing written, entry kept, resolve() decides). Never 'already saved', never a save over it.
    */
   async function readStored(e: JournalEntry, what: string): Promise<{ ok: true; hash: string; outOfRange?: JournalValueError } | { ok: false; outcome: 'foreign' | 'offline'; detail: string }> {
@@ -788,7 +800,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const mark = after && !told;
     const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
-    return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs: d.retryAfterMs, found,
+    const retryAfterMs = !mayResend && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
+    return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs, found,
       ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(after ? { reason: 'refused-landed' as const } : d.reason !== undefined ? { reason: d.reason } : {}) };
   }
 
@@ -816,6 +829,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const gone = r.journal === 'kept' ? await afterRestart(e) : null;
     return gone === null ? r : { journal: 'unknown', note: `; ${gone} (I31)` };
   }
+
+  /**
+   * I17: a fresh call that callTx left 'pending' (not on chain) need not wait for its TTL + margin: the next reconcile() finds
+   * it, or sends its journaled bytes again (I47, resend()). So retryAfterMs is at most SHOWN_BY_MS while that can happen;
+   * settlesAfter still says how long it can last. Not for one that cannot be sent again: only the chain time ends it.
+   */
+  const askSoon = (e: JournalEntry, time: Date, ms: number | undefined) =>
+    ms !== undefined && typeof e.tx === 'string' && e.tx !== '' && !e.refused && !e.resent && eraOf(e) === ERA && validTtl(e.ttl) && time.getTime() < Date.parse(e.ttl) ? Math.min(ms, SHOWN_BY_MS) : ms;
 
   /** Ask the chain every pollMs until the tx shows up, forMs passes (the SDK waits forever) or halt() says so; the last answer. */
   async function waitFor(e: JournalEntry, forMs = waitMs, halt: () => boolean = () => false) {
@@ -872,6 +893,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { s = await sdkNow(); } catch (err) { if (err instanceof InvariantError) throw err; return null; }
     if (typeof s.fromBytes !== 'function' || typeof s.txBytes !== 'function') return null;
     const gate = await scopeHere('before its journaled transaction is sent again'); if (!gate.ok) return null;
+    try { await storeNetwork(); } // the store cannot save it if it lands: not sent again
+    catch (err) { return { sent: false, left: 0, note: `the private-state store refused (${why(err)}), so its journaled transaction was not sent again` }; }
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
     try { f = await s.fromBytes(fromHex(e.tx), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
     catch (err) { return { sent: false, left: 0, note: `its journaled transaction could not be read back (${why(err)}), so it was not sent again` }; }
@@ -1227,6 +1250,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
     const acct = await scopeHere('when the call starts');
     if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
+    await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
     const entry: JournalEntry = {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),
@@ -1877,6 +1901,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const network = here.network, origin = originField(here).origin;
         const acct = await scopeHere('when open() starts'); // I28
         if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
+        await storeNetwork(); // as callTx: a store of another network journals nothing, so the app sends nothing
         let prevHash = spec.prevHash;
         if (prevHash === undefined && 'prevPrivateState' in spec) prevHash = stateHash(spec.prevPrivateState);
         if (prevHash === undefined) { const st = await readStored({ contractAddress, privateStateId } as JournalEntry, 'open()'); if (!st.ok) throw new NotSentError(`call-guard: ${st.detail}; nothing journaled, do not submit`); if (st.outOfRange) throw st.outOfRange; prevHash = st.hash; }

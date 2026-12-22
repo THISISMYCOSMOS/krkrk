@@ -85,7 +85,15 @@ const s2 = new FileJournalStore(stuckDir, PW);
 assert.ok(await s2.create(entry('bad-ttl', { id: 'sttl0001', phase: 'submitted', txIds: [tx('4')], ttl: 'not-a-date', network: G1 })));
 assert.ok(await s2.create(entry('no-ids', { id: 'snid0001', phase: 'submitted', ttl, network: G1 })));
 
-const dirs = [full, empty, nosalt, stuckDir];
+// --- I35: a refused call that landed and was saved, kept as a marker until the app has told the user
+const landedDir = path.join(root, 'landed'); mkdirSync(landedDir);
+const s3 = new FileJournalStore(landedDir, PW);
+const MARKER = { phase: 'submitted', txIds: [tx('5')], ttl: '2026-12-20T01:00:00.000Z', network: G1, refused: 'User rejected the transaction', landed: '2026-12-20T00:10:00.000Z' };
+assert.ok(await s3.create(entry('told-later', { ...MARKER, id: 'mark0001' })));
+// the same without `landed`: refused, not seen on chain yet; it is an ordinary open call
+assert.ok(await s3.create(entry('refused-open', { ...MARKER, id: 'rfsd0001', landed: undefined, ttl })));
+
+const dirs = [full, empty, nosalt, stuckDir, landedDir];
 const before = dirs.map(snapshot);
 const noLeak = (r: { out: string; err: string }, what: string) => {
   for (const needle of [MARK, 'nextPrivateState', 'secret', '5n']) assert.ok(!(r.out + r.err).includes(needle), `${what}: printed ${needle}`);
@@ -174,11 +182,28 @@ try {
     assert.match(lines.find((l) => l.includes('snid0001'))!, new RegExp(`^- stuck: .*without tx ids.*guard\\.discard\\('${keyOf('c', 'no-ids')}', \\{ force: true`));
     console.log('ok doctor on stuck entries (broken TTL, no tx ids): one line each with the reason and the discard(key, { force: true, reason }) hint');
   }
+  // 6c. I35 marker: "saved, the app has not told the user yet" with the acknowledge() call, never "run reconcile()" or
+  //     "discard", with or without an indexer (which has none of its ids here)
+  for (const args of [['doctor', '--journal', landedDir, '--indexer', indexer], ['doctor', '--journal', landedDir]]) {
+    const r = await run(args);
+    assert.equal(r.code, 0, r.err); noLeak(r, 'landed run');
+    const lines = entryLines(r.out); assert.equal(lines.length, 2, r.out);
+    const m = lines.find((l) => l.includes('mark0001'))!;
+    assert.match(m, new RegExp(`^- saved, the app has not told the user yet: .*landed \\(seen 2026-12-20T00:10:00\\.000Z\\).*guard\\.acknowledge\\('${keyOf('c', 'told-later')}', \\{ id: 'mark0001' \\}\\)$`));
+    assert.doesNotMatch(m, /reconcile|discard|not on chain|not checked/);
+    assert.match(lines.find((l) => l.includes('rfsd0001'))!, args.length > 3 ? /^- not on chain: .*guard\.reconcile\(\)/ : /^- not checked: .*guard\.reconcile\(\)/);
+  }
+  {
+    const r = await run(['doctor', '--bundle', '--journal', landedDir]); assert.equal(r.code, 0, r.err); noLeak(r, 'landed bundle');
+    const es: any[] = JSON.parse(r.out).entries; const m = es.find((x) => x.id === 'mark0001');
+    assert.deepEqual([m.refused, m.landed], [MARKER.refused, MARKER.landed]); assert.equal('landed' in es.find((x) => x.id === 'rfsd0001'), false);
+    console.log('ok I35 doctor on a refused call that landed: "saved, the app has not told the user yet" and guard.acknowledge(key, { id }), with and without --indexer; --bundle carries refused / landed');
+  }
   // 7. read-only: every file and folder under each journal has the same bytes, size, mode and mtime as before
   {
     const after = dirs.map(snapshot);
     for (let i = 0; i < dirs.length; i++) assert.deepEqual(after[i], before[i], `${dirs[i]} changed`);
     const n = before.reduce((a, b) => a + b.length, 0);
-    console.log(`ok read-only: ${n} paths in 4 journal folders unchanged (sha256, size, mode, mtime) after ${runs} doctor runs`);
+    console.log(`ok read-only: ${n} paths in ${dirs.length} journal folders unchanged (sha256, size, mode, mtime) after ${runs} doctor runs`);
   }
 } finally { srv.close(); }

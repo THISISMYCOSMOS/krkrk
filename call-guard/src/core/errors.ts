@@ -25,7 +25,7 @@ export class NotSentError extends Error {
   declare cause?: unknown;
   constructor(message: string, options?: { cause?: unknown }) {
     super(message);
-    if (new.target === NotSentError) this.name = 'NotSentError'; // subclasses keep their own name as before
+    if (new.target === NotSentError) this.name = 'NotSentError'; // every subclass sets its own
     if (options && 'cause' in options) Object.defineProperty(this, 'cause', { value: options.cause, writable: true, configurable: true, enumerable: false });
   }
 }

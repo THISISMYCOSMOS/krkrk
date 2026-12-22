@@ -17,12 +17,12 @@ const ok: unknown[] = [undefined, null, true, false, 0, 1.5, -3, 'a', '', 'é\u{
 for (const v of ok) assert.doesNotThrow(() => assertJournalable(v), `should accept ${encode(v)}`);
 const bad: [unknown, RegExp][] = [
   [new Map([[1, 2]]), /^state$/], [new Set([1]), /^state$/], [new Date(1), /^state$/], [new Point(), /^state$/],
-  [{ votes: new Map() }, /^state\.votes$/], [{ a: [1, new Date(0)] }, /^state\.a\[1\]$/], [{ 'x y': new Set() }, /^state\["x y"\]$/],
+  [{ votes: new Map() }, /^state\{#1\}$/], [{ a: [1, new Date(0)] }, /^state\{#1\}\[1\]$/], [{ 'x y': new Set() }, /^state\{#1\}$/],
   [NaN, /^state$/], [Infinity, /^state$/], [-0, /^state$/], [() => 1, /^state$/], [Symbol('s'), /^state$/],
   [new Uint16Array(1), /^state$/], [Buffer.from([1]), /^state$/], [new ArrayBuffer(1), /^state$/],
-  [{ a: undefined }, /^state\.a$/], [[1, undefined], /^state\[1\]$/], [[1, , 3], /^state$|^state\[1\]$/],
-  [{ $b: '5' }, /^state$/], [{ $u: 'ff' }, /^state$/], [{ n: { $u: 'ff' } }, /^state\.n$/],
-  [Object.defineProperty({}, 'h', { value: 1, enumerable: false }), /^state\.h$/], [Object.defineProperty({}, 'g', { get: () => 1, enumerable: true }), /^state\.g$/],
+  [{ a: undefined }, /^state\{#1\}$/], [{ a: 1, b: { c: 0, d: NaN } }, /^state\{#2\}\{#2\}$/], [[1, undefined], /^state\[1\]$/], [[1, , 3], /^state$|^state\[1\]$/],
+  [{ $b: '5' }, /^state$/], [{ $u: 'ff' }, /^state$/], [{ n: { $u: 'ff' } }, /^state\{#1\}$/],
+  [Object.defineProperty({}, 'h', { value: 1, enumerable: false }), /^state\{#1\}$/], [Object.defineProperty({}, 'g', { get: () => 1, enumerable: true }), /^state\{#1\}$/],
   [{ [Symbol('k')]: 1 }, /^state$/], [Object.assign([1], { extra: 2 }), /^state$/],
 ];
 for (const [v, path] of bad) assert.throws(() => assertJournalable(v), (e: any) => e instanceof JournalValueError && path.test(e.path) && /Nothing was sent/.test(e.message), `should refuse ${Object.prototype.toString.call(v)} at ${path}`);
@@ -66,11 +66,11 @@ const open = async () => (await j.list()).entries.length;
 // the reviewer's case 1: the call only changes a Map inside the state (prevHash would equal nextHash -> "already saved")
 store.set('ps', { votes: {} });
 for (const [what, mk, at] of [
-  ['Map', (c: any) => ({ ...c, votes: new Map([['r1', true]]) }), 'nextPrivateState.votes'],
-  ['Set', (c: any) => ({ ...c, seen: new Set([1]) }), 'nextPrivateState.seen'],
-  ['Date', (c: any) => ({ ...c, at: new Date(5) }), 'nextPrivateState.at'],
+  ['Map', (c: any) => ({ ...c, votes: new Map([['r1', true]]) }), 'nextPrivateState{#1}'],
+  ['Set', (c: any) => ({ ...c, seen: new Set([1]) }), 'nextPrivateState{#2}'],
+  ['Date', (c: any) => ({ ...c, at: new Date(5) }), 'nextPrivateState{#2}'],
   ['class instance', () => new Point(), 'nextPrivateState'],
-  ['NaN', (c: any) => ({ ...c, score: NaN }), 'nextPrivateState.score'],
+  ['NaN', (c: any) => ({ ...c, score: NaN }), 'nextPrivateState{#2}'],
 ] as [string, (c: any) => any, string][]) {
   nextOf = mk; const s0 = sent, e0 = events.length;
   await assert.rejects(call(), (e: any) => e instanceof JournalValueError && e.path === at, what);
@@ -79,11 +79,11 @@ for (const [what, mk, at] of [
 }
 nextOf = (c) => ({ ...c, votes: { r1: true } });
 const r = await call(); assert.equal(r.status, 'SucceedEntirely'); assert.deepEqual(store.get('ps'), { votes: { r1: true } }); assert.equal(await open(), 0);
-console.log('ok I26 callTx: Map/Set/Date/class/NaN in nextPrivateState -> JournalValueError naming the path, node never called, journal empty, no event; the slot is free and a plain-object call then lands and is stored');
+console.log('ok I26 callTx: Map/Set/Date/class/NaN in nextPrivateState -> JournalValueError naming the place, node never called, journal empty, no event; the slot is free and a plain-object call then lands and is stored');
 
 // out-of-range STORED state: refused before building
 store.set('ps', { votes: new Map() }); const b0 = built, s1 = sent;
-await assert.rejects(call(), (e: any) => e instanceof JournalValueError && e.path === 'stored private state.votes');
+await assert.rejects(call(), (e: any) => e instanceof JournalValueError && e.path === 'stored private state{#1}');
 assert.equal(built, b0); assert.equal(sent, s1); assert.equal(await open(), 0);
 console.log('ok I26 callTx: Map in the stored private state -> refused before building, nothing sent, journal empty');
 
@@ -93,15 +93,15 @@ await assert.rejects(call(), (e: any) => e.outcome === 'pending');
 const pend = (await j.list()).entries[0]; chain.set(pend.txIds![0], { status: 'SucceedEntirely', blockHeight: 9 });
 const appState = { votes: new Map([['r2', false]]) }; store.set('ps', appState); // the app wrote a Map meanwhile
 const rec = await g.reconcile();
-assert.equal(rec[0].outcome, 'conflict'); assert.match(rec[0].detail, /I26/); assert.match(rec[0].detail, /stored private state\.votes/);
+assert.equal(rec[0].outcome, 'conflict'); assert.match(rec[0].detail, /I26/); assert.match(rec[0].detail, /stored private state\{#1\}/);
 assert.equal(store.get('ps'), appState); assert.equal(await open(), 1);
 // resolve({ set }) with a Map: refused, nothing changed; resolve('store') saves the journaled (plain) candidate
 // I32: the result shows the out-of-range mark as storedHash; the decision is bound to it
-assert.equal(rec[0].storedHash, 'out-of-range:stored private state.votes'); const seen = { id: pend.id, storedHash: rec[0].storedHash! };
-await assert.rejects(g.resolve(pend.key, { set: { votes: new Map() } }, seen), (e: any) => e instanceof JournalValueError && e.path === 'resolve({ set }).votes');
+assert.equal(rec[0].storedHash, 'out-of-range:stored private state{#1}'); const seen = { id: pend.id, storedHash: rec[0].storedHash! };
+await assert.rejects(g.resolve(pend.key, { set: { votes: new Map() } }, seen), (e: any) => e instanceof JournalValueError && e.path === 'resolve({ set }){#1}');
 assert.equal(store.get('ps'), appState); assert.equal(await open(), 1);
 await g.resolve(pend.key, 'store', seen); assert.deepEqual(store.get('ps'), { votes: { r2: false } }); assert.equal(await open(), 0);
-console.log('ok I26 settle: stored state holding a Map is not decided by hash -> conflict (detail names the path), nothing written, entry kept; resolve({ set: Map }) refused, resolve("store") saves the plain candidate');
+console.log('ok I26 settle: stored state holding a Map is not decided by hash -> conflict (detail names the place), nothing written, entry kept; resolve({ set: Map }) refused, resolve("store") saves the plain candidate');
 
 // key order: a store that hands keys back in another order still recognises "already saved" / prev
 landOnSubmit = false; store.set('ps', { a: 1, b: 2 }); nextOf = (c) => ({ a: c.a + 1, b: c.b });
@@ -127,4 +127,21 @@ console.log('ok key order: stored state with reordered keys still matches prevHa
   await g.resolve(e.key, 'store', { id: e.id, storedHash: shown.storedHash! }); // no InvariantError
   assert.deepEqual(store.get('ps'), { secretKey: new Uint8Array([7]), voterState: 1n, vote: true }); assert.equal(await open(), 0);
   console.log('ok rc1 entry: rc1-style hashes -> conflict, nothing written; resolve("store") saves the candidate and removes the entry (no false I5)');
+}
+
+// a key name can be the secret (a code or an address used as a key): no error, detail, storedHash or event says it
+{
+  const SECRET = 'voter-code-7f3a91'; const texts: string[] = [];
+  const deep = (e: any): string => { const o: any = { name: e.name, message: e.message, stack: e.stack, path: e.path, kind: e.kind, string: String(e), json: JSON.stringify(e) }; for (const k of Reflect.ownKeys(e)) o[String(k)] = String(e[k]); return JSON.stringify(o); };
+  store.set('ps', { codes: { a: 1 } }); landOnSubmit = true;
+  for (const bad of [{ codes: { [SECRET]: new Map() } }, { codes: { [SECRET]: { x: undefined } } }, { [SECRET]: [new Date(0)] }]) {
+    nextOf = () => bad; const e: any = await call().then(() => assert.fail('refused'), (x) => x);
+    assert.ok(e instanceof JournalValueError); assert.equal(e.name, 'JournalValueError'); assert.match(e.path, /^nextPrivateState\{#1\}/); texts.push(deep(e));
+  }
+  landOnSubmit = false; nextOf = (c) => ({ ...c, n: 2 }); await assert.rejects(call(), (e: any) => e.outcome === 'pending' && e.name === 'CallNotStoredError');
+  const p = (await j.list()).entries[0]; chain.set(p.txIds![0], { status: 'SucceedEntirely', blockHeight: 10 }); store.set('ps', { codes: { [SECRET]: new Set() } });
+  const at = events.length; const [r2] = await g.reconcile(); assert.equal(r2.outcome, 'conflict'); texts.push(JSON.stringify(r2), JSON.stringify(events.slice(at)));
+  await g.resolve(p.key, 'store', { id: p.id, storedHash: r2.storedHash! });
+  for (const t of texts) assert.ok(!t.includes(SECRET), t);
+  console.log(`ok JournalValueError (name set) says where a bad value sits, never an object's key names: ${texts.length} errors, results and event lists hold no key name`);
 }

@@ -101,7 +101,7 @@ export class JournalUnreadableError extends NotSentError { // I35: callTx is blo
   key: string;
   constructor(key: string, cause: unknown) {
     super(`call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${String((cause as Error)?.message ?? cause).slice(0, 120)}. Calls on this private state are blocked until it is fixed or removed with discard().`);
-    this.key = key;
+    this.name = 'JournalUnreadableError'; this.key = key;
   }
 }
 
@@ -168,7 +168,7 @@ export const isLandedMark = (e: { refused?: unknown; landed?: unknown }): boolea
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };
 
 export class JournalOwnershipError extends NotSentError {
-  constructor(key: string) { super(`call-guard: journal entry ${key.slice(0, 12)}… now belongs to another call; not written`); }
+  constructor(key: string) { super(`call-guard: journal entry ${key.slice(0, 12)}… now belongs to another call; not written`); this.name = 'JournalOwnershipError'; }
 }
 
 

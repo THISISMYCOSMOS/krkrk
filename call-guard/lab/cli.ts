@@ -40,6 +40,8 @@ import { buildReport, textGrid, toJsonl, type LabReport } from './report/report.
 import { renderHtml } from './report/html.ts';
 import { secretsOf, scanFiles, scanText } from './report/plaintext.ts';
 
+/** This file. Set before main() runs below: `node lab/cli.ts lab` reads it at once (repoOnly). */
+export const LAB_CLI = fileURLToPath(import.meta.url);
 const USAGE = 'usage: call-guard lab [--runner fake|kill|tab|all] [--subjects plain-sdk,call-guard,...] [--subject-module file] [--subject-page file] [--scenes a,b[#variant]] [--runs N] [--out DIR] [--mutants [ids]] [--bench [--bench-cells a,b]] [--quiet]';
 const RUNNERS: Record<string, Method[]> = { fake: ['block'], kill: ['kill'], tab: ['tab'], all: ['block', 'kill', 'tab'] };
 
@@ -226,4 +228,3 @@ export async function main(argv: string[]): Promise<number> {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { console.error(`call-guard lab: ${e?.stack ?? e}`); process.exitCode = 4; });
 }
-export const LAB_CLI = fileURLToPath(import.meta.url);

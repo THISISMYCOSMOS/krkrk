@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { FakeNet, makeDevice, pendingCall, sk, test, finish, A1, A2, BPW, NETWORK_ID, backupOf, doImport, rowOf, openPayload, type Device } from './portable.fixture.ts';
-import { keyOf } from './portable.src.ts';
+import { keyOf, sideKey, stateHash } from './portable.src.ts';
 
 const v = (n: number, tag = 'v') => ({ votes: BigInt(n), tag });
 
@@ -88,6 +88,41 @@ test('2.3.2 / V-I13: per key the journal is read before the vault; a call settle
   assert.equal(rowOf(rep, sk(b, A1, 's1')).outcome, 'stored');
   assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(10));
   assert.equal((await b.guard.pending()).entries.length, 0);
+});
+
+// ACCEPT-R3A (accept-r3a/probes/portable-marker.ts): a wallet-refused call that landed and was saved leaves a marker
+// (JournalEntry.landed) until the app has told its user. Its state is saved and nothing is open, so the key is exported
+// (it was skipped 'busy' until acknowledge()); on import the marker still blocks its key, with the way out named.
+test('I35: a landed marker (in the slot, moved aside, unscoped) does not keep a key out of the backup and is not carried; a refused call not seen landed still does', async () => {
+  const { net, a } = await source();
+  const at = new Date(net.time).toISOString();
+  const mark = (key: string, psid: string, addr: string, st: unknown, over: object = {}) => a.journal.m.set(key, JSON.stringify({ circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, key, id: `m-${psid}`,
+    contractAddress: addr, privateStateId: psid, phase: 'submitted', scope: a.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: stateHash(st), nextPrivateState: null, refused: 'User rejected', landed: at, ...over }));
+  const k1 = sk(a, A1, 's1'), k2 = sk(a, A1, 's2'), kx = sk(a, A2, 'x');
+  mark(k1, 's1', A1, v(1));                                                                   // in its slot
+  mark(sideKey(k2, 'm-s2'), 's2', A1, v(2), { slot: k2 });                                    // moved aside by a later call
+  mark(keyOf(A2, 'x'), 'x', A2, v(3), { scope: undefined });                                  // journaled without a scope
+  const r = await backupOf(a);
+  assert.deepEqual(r.skipped, []); assert.equal(r.carried, 0);
+  const p = await openPayload(r.file); assert.deepEqual(p.journal, []);
+  assert.deepEqual(p.contracts.flatMap((c: any) => c.points.map((pt: any) => pt.privateStateId)).sort(), ['s1', 's2', 'x']);
+  // the same three without `landed`: refused, maybe still landing -> skipped as before
+  mark(k1, 's1', A1, v(1), { landed: undefined }); mark(sideKey(k2, 'm-s2'), 's2', A1, v(2), { slot: k2, landed: undefined }); mark(keyOf(A2, 'x'), 'x', A2, v(3), { scope: undefined, landed: undefined });
+  assert.deepEqual((await backupOf(a)).skipped.map((x) => [x.key, x.reason]).sort(), [[k1, 'busy'], [k2, 'busy'], [kx, 'busy']].sort());
+});
+test('I35: importing onto a key with a landed marker (in the slot or moved aside) is busy, says to tell the user and acknowledge(), never "reconcile() it"; after acknowledge() it imports', async () => {
+  const net = new FakeNet(); const src = await makeDevice('S', net); await src.vault.forContract(A1).set('s1', v(5)); const { file } = await backupOf(src);
+  for (const where of ['slot', 'aside']) {
+    const b = await makeDevice(`B-${where}`, net); const key = sk(b, A1, 's1'); const at = new Date(net.time).toISOString();
+    const e = { circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', nextPrivateState: null, refused: 'User rejected', landed: at };
+    const at2 = where === 'slot' ? key : sideKey(key, 'mk1');
+    b.journal.m.set(at2, JSON.stringify({ ...e, key: at2, ...(where === 'aside' ? { slot: key } : {}) }));
+    const r = rowOf(await doImport(b, file), key);
+    assert.equal(r.verdict, 'busy', where); assert.match(r.detail, /landed after all.*guard\.acknowledge\(\)/); assert.doesNotMatch(r.detail, /reconcile\(\)/); assert.equal(r.changed, false);
+    assert.equal(await b.vault.forContract(A1).get('s1'), null, `${where}: nothing written`);
+    assert.equal((await b.guard.acknowledge(key, { id: 'mk1' }))?.action, 'acknowledge');
+    assert.equal(rowOf(await doImport(b, file), key).verdict, 'fresh', where); assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(5));
+  }
 });
 
 test('2.3.4: a vault on another network makes only an archive, under the recorded network', async () => {

@@ -27,6 +27,9 @@ const asideOf = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: Readon
   ...list.entries.filter((e) => isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')).map((e) => lockKeyOf(e.key)),
   ...list.unreadable.filter((u) => isSideKey(u.key)).map((u) => lockKeyOf(u.key)),
 ]);
+/** I35 (ACCEPTANCE-RC3 #1): slots whose moved-aside refused call landed and is saved; only its user was not told yet. */
+const toldAsideOf = (entries: ReadonlyArray<DeviceEntry>) => new Set(entries.filter((e) => isSideKey(e.key) && e.landed !== undefined).map((e) => lockKeyOf(e.key)));
+const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
@@ -162,7 +165,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   // I35 S8 (FIX12): a refused call moved aside on a slot (<slot>.r.<id>) is an open call on it too. guard.open({ phase:
   // 'submitted' }) does not mark such a call as passed (passedRefused), so a carried call beside it could hide a double
   // landing: the key is busy until it settled (ACCEPT-S8 "남은 틈")
-  const aside = asideOf(pend);
+  const aside = asideOf(pend), toldAside = toldAsideOf(pend.entries);
   const unscoped = new Set(pend.entries.filter((e) => e.scope === undefined).map((e) => `${e.contractAddress.toLowerCase()}\u0000${e.privateStateId}`));
   const vnet = await vault.network();
   const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId || (!!vnet.recorded.origin && !!origin && vnet.recorded.origin !== origin.hash)));
@@ -172,10 +175,11 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     if (open.has(key)) {
       const dev = open.get(key)!;
       if (dev === null) return 'this device has an unreadable journal entry on this key: fix or discard it first';
-      if (dev.landed !== undefined) return 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
+      if (dev.landed !== undefined) return TELL_FIRST;
       if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
       if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
     }
+    if (toldAside.has(key)) return TELL_FIRST; // reconcile() alone never clears a marker
     if (aside.has(key)) return 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first';
     if (pair !== null && unscoped.has(pair)) return 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first';
     if (entry && eraOf(entry) !== era) return `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`;

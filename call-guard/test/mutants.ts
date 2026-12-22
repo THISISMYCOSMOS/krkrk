@@ -92,7 +92,7 @@ const MUTATIONS: Mutation[] = [
       [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', inv: 'I1', patches: [
     { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }],
-    // 0.1.1-rc4 (ACCEPTANCE-RC3 #4): fastDrop is gone
+    // 0.1.1-rc3 (ACCEPTANCE-RC3 #4): fastDrop is gone
     alt: [[{ file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (true) { await journal.remove(key, entry.id)' }]] },
   { id: 'M10', name: 'update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중)', inv: 'I19', patches: [
     { file: G, from: '    await journal.put(next);\n    Object.assign(e, next);\n', to: '    Object.assign(e, next);\n    await journal.put(next);\n' }] },
@@ -134,7 +134,7 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: 'src/chain/indexer.ts', from: "      return { time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };", to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };" }], [{ file: 'src/chain/indexer.ts', from: '      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}) };" }]] },
   // T10 round 2: the cross-process file journal (T3 bugs 1 and 2) and the guard's cross-process hold (I18).
   { id: 'X10', name: 'callTx가 빈 일지 파일을 id 없이 지움 (T3 버그 1의 guard 쪽)', inv: 'I6/I9', patches: [
-    { file: G, from: 'if (!other) { if (attempt < 3) continue; throw', to: 'if (!other) { await journal.remove(key); continue; } if (!other) { throw' }] },
+    { file: G, from: 'if (!other) { if (attempt < 3) continue; throw', to: 'if (!other) { await journal.remove(entry.key); continue; } if (!other) { throw' }] },
   { id: 'X11', name: 'remove의 잠금 안 id 재확인 없앰 (T3 버그 2)', inv: 'I9', patches: [
     { file: 'src/journal/file.ts', from: '      if (id !== undefined) { const cur = await this.read(key).catch(() => undefined); if (cur && cur.id !== id) return; }\n', to: '' }],
     // A10 (I33 나): the check under the lock reads current() and fails closed
@@ -494,7 +494,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    const stop = await asideStops(e.key);', to: '    const stop = null as string | null;' }] },
   { id: 'X110', name: "I32 + I35: resolve의 런타임 검사가 'double-landing' 충돌도 reconcile이 혼자 정리한다고 봄 (사람이 못 고름)", inv: 'I32/I35', patches: [
     { file: 'src/core/invariants.ts', from: '(storedHash === e.nextHash ? !touched : storedHash === e.prevHash && !e.passedBy)', to: '(storedHash === e.prevHash || storedHash === e.nextHash)' }] },
-  // 0.1.1-rc4 (ACCEPTANCE-RC3, the independent acceptance of 0.1.1-rc3)
+  // 0.1.1-rc3 (ACCEPTANCE-RC3, the independent acceptance of 0.1.1-rc3)
   { id: 'X111', name: "ACCEPTANCE-RC3 #4: 노드의 1010(244 = 이미 착지한 거래의 사본)에 체인을 묻지 않고 항목을 지우고 '안 보냄' (옛 fastDrop)", inv: 'I1/I35', patches: [
     { file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (isPreSubmit(entry) || rejected) { await journal.remove(key, entry.id)' }] },
   { id: 'X112', name: 'ACCEPTANCE-RC3 #4: 없앤 fastDrop 옵션을 조용히 무시함', inv: 'I1', patches: [
@@ -551,6 +551,29 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "journal: 'kept', ...faultOf(err) };", to: "journal: 'kept' };" }] },
   { id: 'X135', name: 'ACCEPTANCE-RC3: 없는 계약 주소를 먼저 묻지 않음 (join()이 끝없이 기다리거나 백업을 찾으라 함)', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "    if (typeof pdp?.queryContractState !== 'function') return;", to: '    if (true as boolean) return;' }] },
+  // R4 (0.1.1-rc3): the seams between the two lanes that fixed ACCEPTANCE-RC3
+  { id: 'X136', name: 'callTx가 저장소의 망을 안 물음 (연 뒤 망이 바뀐 화면이 저장 못 할 호출을 증명해 보냄)', inv: 'I48', patches: [
+    { file: G, from: '    await storeNetwork(); // before anything is reserved, built or proved', to: '    // not asked: before anything is reserved, built or proved' }] },
+  { id: 'X137', name: 'open()이 저장소의 망을 안 물음 (앱이 저장 못 할 호출을 보냄)', inv: 'I48', patches: [
+    { file: G, from: '        await storeNetwork(); // as callTx', to: '        // not asked: as callTx' }] },
+  { id: 'X138', name: '끊긴 호출을 다시 보내기 전에 저장소의 망을 안 물음', inv: 'I47/I48', patches: [
+    { file: G, from: '    try { await storeNetwork(); } // the store cannot save it', to: '    try { /* not asked */ } // the store cannot save it' }] },
+  { id: 'X139', name: 'JournalValueError가 비공개 상태의 키 이름을 문구에 실음', inv: 'I25/I26', patches: [
+    { file: 'src/core/codec.ts', from: 'const k = names[i], at = nth(path, i);', to: 'const k = names[i], at = `${path}.${k}`;' }] },
+  { id: 'X140', name: '일지 비밀번호를 친 그대로만 씀 (NFC로 만든 일지가 NFD 입력으로 안 열림)', inv: '일지 비밀번호', patches: [
+    { file: 'src/core/seal.ts', from: "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", to: '[password]' }] },
+  { id: 'X141', name: '일지를 친 그대로가 아니라 NFC로 봉함 (옛 판이 새 항목을 못 엶)', inv: '일지 비밀번호', patches: [
+    { file: 'src/core/seal.ts', from: "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", to: "[...new Set([password.normalize('NFC'), password, password.normalize('NFD')])]" }] },
+  { id: 'X142', name: '봉투의 kdf·it 형식 검사 빼기 (다른 방식이라 적힌 상자를 그대로 엶)', inv: 'I6', patches: [
+    { file: 'src/core/seal.ts', from: "if (o.kdf !== 'pbkdf2-sha256' || !Number.isSafeInteger(o.it) || o.it <= 0) throw", to: 'if (false as boolean) throw' }] },
+  { id: 'X143', name: '봉투의 반복 횟수를 일지의 횟수와 안 견줌', inv: 'I6', patches: [
+    { file: 'src/core/seal.ts', from: 'if (iterations !== undefined && o.it !== iterations) throw', to: 'if (false as boolean) throw' }] },
+  { id: 'X144', name: '다시 보낼 수 있는 새 호출에도 retryAfterMs가 TTL + 여유(약 12분)', inv: 'I17', patches: [
+    { file: G, from: '? Math.min(ms, SHOWN_BY_MS) : ms;', to: '? ms : ms;' }] },
+  { id: 'X145', name: '다시 보낼 수 없는 호출(일지에 바이트 없음)에도 30초 뒤 물으라 함', inv: 'I17', patches: [
+    { file: G, from: "ms !== undefined && typeof e.tx === 'string' && e.tx !== '' && !e.refused", to: 'ms !== undefined && !e.refused' }] },
+  { id: 'X146', name: 'CallNotStoredError의 이름이 "Error"', inv: '오류 이름', patches: [
+    { file: G, from: "    this.name = 'CallNotStoredError';\n", to: '' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

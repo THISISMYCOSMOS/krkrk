@@ -27,8 +27,8 @@ else {
 
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 아래 "설치"와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
-- 전체 예시(19줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](docs/START.md).
-- **주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 이 주장은 아직 재지 않았어요(측정 예정).** "직접 짠 것보다 더 지킨다"는 주장하지 않아요. 0.1.1-rc2로 잰 T3(봉인 대조군보다 나은 칸이 있나)는 나은 칸 0으로 FAIL이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 시작 길의 지금 근거는 가짜 체인 시험(`test/start.unit.ts` 18/18, `test/start.kill.ts` SIGKILL·새로고침 3장면 × 10회)뿐이고, 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요.
+- 전체 예시(20줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](docs/START.md).
+- **주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 이 주장은 아직 재지 않았어요(측정 예정).** "직접 짠 것보다 더 지킨다"는 주장하지 않아요. 0.1.1-rc2로 잰 T3(봉인 대조군보다 나은 칸이 있나)는 나은 칸 0으로 FAIL이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 시작 길의 지금 근거는 가짜 체인 시험(`test/start.unit.ts` 22/22, `test/start.kill.ts` SIGKILL·새로고침 3장면 × 10회)과, 로컬 devnet에서 Node로 돌린 지갑 거절 장면 12회([docs/gate3/ACCEPT-R3A.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절)예요. 실제 Chromium·Lace에서는 아직 돌리지 않았어요.
 - 아래부터는 guard를 직접 붙이는 길(Node·브라우저)과 모든 한계예요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
@@ -56,7 +56,7 @@ else {
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |
 | `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음) | `show` | – |
-| `store-other-network` | `join`·`joinAsNew`: 저장소가 다른 망의 것(`VaultNetworkError`) | `show` | – |
+| `store-other-network` | 저장소가 다른 망의 것(`VaultNetworkError`). `join`·`joinAsNew`는 열지 않고, 연 뒤에 망이 바뀌었으면 호출이 증명하기 전에 멈춰요(아무것도 안 보냄). 이미 보낸 호출을 저장하지 못한 까닭일 때도 있어요 | `show` | 아니요 |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
@@ -251,13 +251,13 @@ try {
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // 보내지 않음: 같은 상태에 진행 중이거나 정리 안 된 호출 있음(e.settled: 앞 호출을 정리해 본 결과)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // 노드에 넘겼지만 아직 저장 전. 일지가 지킴(dropped 제외)
   else if (e instanceof InvariantError) throw e;                                    // call-guard 버그: 아무것도 지우지 않고 멈춤. 일지는 남음
-  else if (e instanceof WalletRefusedError) showRefused(e); // 지갑이 거절했다고 답함(e.cause.code 'Rejected'). 항목은 e.refusedEntry로 남음. 같은 guard로 다시 하면 앞 호출을 먼저 물음
+  else if (e instanceof WalletRefusedError) showRefused(e); // 지갑이 거절했다고 답함(e.cause.code 'Rejected'). 항목은 e.refusedEntry로 남음. 같은 guard로 다시 하면 앞 호출을 먼저 물음. wasRefused(e)로 갈라도 됨(wasNotSent는 거짓)
   else if (wasNotSent(e)) showNotSent(e); // 노드에 넘기지 않았음이 확인됨(인덱서 못 닿음, 증명·지갑 오류, 일지 못 읽음 등). 새 요청을 권해도 됨
   else showCheckAgain(e); // 넘겼는지 모름: 새 요청을 권하지 말고 reconcile()만
 }
 ```
 
-- **새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요**(I35). `wasNotSent`는 이 호출의 바이트가 노드에 가기 **전에** 난 오류에만 참이에요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·`JournalUnreadableError`도 참이에요. 노드에 넘기기 전에 난 남의 오류(인덱서, 증명, 지갑, 일지 쓰기)는 같은 문장의 `NotSentError`로 감싸 나오고, 원래 오류는 `e.cause`에 있어요. `midnightProvider.submitTx` 안에서 지갑이 **명시적으로 거절**한 것(`type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected` 또는 `PermissionRejected`)도 참이지만, 0.1.1-rc3(S8)부터는 `WalletRefusedError`(`NotSentError`의 하위)예요. 지갑이 바이트를 넘긴 **뒤에** 거절이라고 답할 수 있어서 그 항목은 **지우지 않고** 거절 표시(`refused`)를 적어 `e.refusedEntry`로 남겨요. TTL + 여유(`e.settlesAfter`)까지 체인에서 정하고 다시 보내지 않아요(I47). 다음 호출을 막지는 않아요: 같은 guard의 다음 `callTx`·`open()`이 먼저 그 항목을 체인에 묻고, 착지했으면 보내지 않고 `RefusedCallLandedError`(`PendingCallError`의 하위, `settled`가 보통 `stored`)를 던져요. 그래서 "다시 해도 괜찮아요"는 **같은 일지를 쓰는 guard로** 다시 할 때만 맞는 말이에요(다른 기기·지운 일지로 다시 하면 이 확인이 없어요). 지갑의 오류가 `e.cause`예요("취소했어요"를 보일 수 있음). 지갑이 다른 모양으로 거절을 알리면 앱의 `submitTx`가 `NotSentError`를 던지면 같아요. `type` 없는 `{ code: 'Rejected' }`는 거절로 읽지 않아요: 모호한 쪽(`CallNotStoredError`, `pending`, `cause` 있음)이라 TTL + 여유까지 기다려요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던져요. 넘겼을 수 있는 지갑 오류(`Disconnected`, `InternalError`, `InvalidRequest`, 전송 오류)는 `CallNotStoredError`(`pending` 등)이고, 그 오류가 `e.cause`, 언제까지 기다리는지가 `e.settlesAfter`예요(`watch()`가 그때 정리). `CallNotStoredError`와 `InvariantError`는 거짓이에요. 그 밖에는 `reconcile()`만 다시 해요. 같은 요청을 두 번 보내면 두 번 반영되는 계약이면 아래 "같은 요청을 두 번 보내면" 절도 읽어요.
+- **새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때, 그리고 `wasRefused(e)`가 참이고 같은 guard로 다시 할 때뿐이에요**(I35). `wasNotSent`는 이 호출의 바이트가 노드에 가기 **전에** 난 오류에만 참이에요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·`JournalUnreadableError`도 참이에요. 노드에 넘기기 전에 난 남의 오류(인덱서, 증명, 지갑, 일지 쓰기)는 같은 문장의 `NotSentError`로 감싸 나오고, 원래 오류는 `e.cause`에 있어요. `midnightProvider.submitTx` 안에서 지갑이 **명시적으로 거절**한 것(`type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected` 또는 `PermissionRejected`)은 `WalletRefusedError`예요. **`NotSentError`가 아니고, `wasNotSent(e)`는 거짓, `wasRefused(e)`가 참이에요.** 지갑이 바이트를 넘긴 **뒤에** 거절이라고 답할 수 있어서 그 항목은 **지우지 않고** 거절 표시(`refused`)를 적어 `e.refusedEntry`로 남겨요. TTL + 여유(`e.settlesAfter`)까지 체인에서 정하고 다시 보내지 않아요(I47). 다음 호출을 막지는 않아요: 같은 guard의 다음 `callTx`·`open()`이 먼저 그 항목을 체인에 묻고, 착지했으면 보내지 않고 `RefusedCallLandedError`(`PendingCallError`의 하위, `settled`가 보통 `stored`)를 던져요. 거절 바로 뒤라 아직 안 보일 수 있으면, 새 바이트가 나가기 직전에 거절부터 30초(`refusedSettleMs`)가 찰 때까지 계속 물어요. 그래서 "다시 해도 괜찮아요"는 **같은 일지를 쓰는 guard로** 다시 할 때만 맞는 말이에요(다른 기기·지운 일지로 다시 하면 이 확인이 없어요). 지갑의 오류가 `e.cause`예요("취소했어요"를 보일 수 있음). 지갑이 다른 모양으로 거절을 알리면 앱의 `submitTx`가 `NotSentError`를 던지면 같아요. `type` 없는 `{ code: 'Rejected' }`는 거절로 읽지 않아요: 모호한 쪽(`CallNotStoredError`, `pending`, `cause` 있음)이라 TTL + 여유까지 기다려요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던져요. 넘겼을 수 있는 지갑 오류(`Disconnected`, `InternalError`, `InvalidRequest`, 전송 오류)는 `CallNotStoredError`(`pending` 등)이고, 그 오류가 `e.cause`, 언제까지 기다리는지가 `e.settlesAfter`예요(`watch()`가 그때 정리). `CallNotStoredError`와 `InvariantError`는 거짓이에요. 그 밖에는 `reconcile()`만 다시 해요. 같은 요청을 두 번 보내면 두 번 반영되는 계약이면 아래 "같은 요청을 두 번 보내면" 절도 읽어요.
 - 성공 값의 `journal`은 일지 정리 결과예요: `removed`(지움), `kept`(지우기 실패, 다시 읽어 남은 것을 확인함), `unknown`(지웠는지 확인 못 함). 셋 다 새 상태는 저장된 뒤라 `stored`예요. `kept`·`unknown`이면 다음 `reconcile()`이 쓰기·제출 없이 일지만 정리해요(I31). `cleanup`은 끝난 뒤 실패한 정리 단계(지금은 프로세스 간 잠금 해제 실패) 목록이고, 결과를 바꾸지 않아요(I30, `warning` 사건도 나감).
 - **저장 뒤의 앱 뒤처리는 call-guard가 다시 해 주지 않아요.** 끊긴 호출을 `reconcile()`이 `stored`로 저장해도, 앱이 `submitCallTx` 뒤에 하던 일(화면 캐시, "내 기록" 목록, 알림)은 아무도 다시 안 해요. 뒤처리는 비공개 상태에서 다시 계산하거나, 두 번 해도 같게 짜요.
 - `reconcile()`은 끊긴 호출이 착지했으면 그 자리에서 새 비공개 상태를 저장해요. 그래서 명령마다 시작할 때 부르면 `state` 같은 읽기 전용 명령에서도 저장이 일어날 수 있어요.
@@ -303,14 +303,14 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 |---|---|---|---|
 | 값 `{ txId, status: 'SucceedEntirely', blockHeight, journal, cleanup, result, private, public }` | 체인에 완전히 들어갔고 새 상태를 저장함. `result`는 회로의 반환값, `private`은 `{ result, nextPrivateState }`(저장한 상태의 사본), `public`은 SDK가 빌드에서 준 공개 호출 정보(예: `nextContractState`)에 체인의 `txId`·`status`·`blockHeight`를 더한 것(B2) | 지움(`journal`이 `kept`면 다음 `reconcile()`이 지움, `unknown`이면 지워졌는지 확인 못 함, I31) | 새 상태 |
 | `PendingCallError` | 보내지 않음(`wasNotSent` 참). 같은 (계약, 비공개 상태)에 다른 호출·정리가 진행 중이거나, 앞선 호출이 아직 정리되지 않음. `callTx`는 자리에 남은 앞 호출을 먼저 한 번 정리해 보고(B1, 아래), 그래도 자리가 비지 않을 때만 이 오류예요. `e.settled`에 그 정리 결과(`reconcile()` 결과와 같은 모양, `conflict`·`undecidable`이면 `storedHash`)가 있어요. 잠금이 바빴으면 `settled`가 없어요 | 앞 호출의 것: 정리 결과대로. 이 호출의 것: 만들지 않음 | 앞 호출이 착지했으면 그 상태가 저장될 수 있음. 이 호출은 그대로 |
-| `RefusedCallLandedError`(`PendingCallError`의 하위) | 보내지 않음(`wasNotSent` 참). 이 비공개 상태에서 지갑이 거절했다던 앞 호출이 결국 착지했어요(S8, I35). `e.entry`가 그 거절된 호출, `e.settled`가 그 정리 결과(보통 `stored`: 그 상태가 저장됨). 같은 동작을 한 번 더 원할 때만 다시 불러요 | 거절된 호출의 것: 정리 결과대로(`stored`면 지움). 이 호출의 것: 만들지 않음 | 거절된 호출의 새 상태 |
-| `CallNotStoredError` | 노드에 넘긴 뒤 저장하지 못함(`wasNotSent` 거짓: 새 요청을 권하지 말고 `reconcile()`). `outcome`은 `pending`·`offline`·`dropped`·`undecidable`·`conflict`·`foreign`·`busy` 중 하나(아래 결과 9종), `retryAfterMs`는 `pending`일 때 다시 볼 때까지의 시간, `storedHash`는 `conflict`·`undecidable`일 때 판정에 쓴 저장값(`resolve`에 넘김), `cleanup`은 실패한 정리 단계, `reason`은 이유를 기계가 읽는 꼴(아래 "`reason` 칸") | `e.journal`이 말함: 다시 읽어 그 항목이 있으면 `kept`, 없거나 못 읽으면 `unknown`(예: 일지 폴더가 지워짐, 이유는 `detail`; 그 항목이 없으면 `reconcile()`도 정리 못 함), `dropped`는 `removed`. 제출이 오류로 끝났으면 그 원래 오류가 `e.cause` | 그대로 |
+| `RefusedCallLandedError`(`PendingCallError`의 하위) | 보내지 않음(`wasNotSent` 참). 이 비공개 상태에서 지갑이 거절했다던 앞 호출이 결국 착지했어요(S8, I35). `e.entry`가 그 거절된 호출, `e.settled`가 그 정리 결과(보통 `stored`: 그 상태가 저장됨). 같은 동작을 한 번 더 원할 때만 다시 불러요 | 거절된 호출의 것: 정리 결과대로(`stored`면 지움). `reconcile()`·`watch()`가 먼저 정리해 표식만 남았어도 한 번은 이 오류로 멈추고 그때 표식을 지워요. 이 호출의 것: 만들지 않음 | 거절된 호출의 새 상태 |
+| `CallNotStoredError` | 노드에 넘긴 뒤 저장하지 못함(`wasNotSent` 거짓: 새 요청을 권하지 말고 `reconcile()`). `outcome`은 `pending`·`offline`·`dropped`·`undecidable`·`conflict`·`foreign`·`busy` 중 하나(아래 결과 9종), `retryAfterMs`는 `pending`일 때 다시 볼 때까지의 시간(일지의 바이트를 다시 보낼 수 있는 새 호출이면 길어야 30초, 아니면 TTL + 여유까지. 언제까지 걸릴 수 있는지는 `settlesAfter`), `storedHash`는 `conflict`·`undecidable`일 때 판정에 쓴 저장값(`resolve`에 넘김), `cleanup`은 실패한 정리 단계, `reason`은 이유를 기계가 읽는 꼴(아래 "`reason` 칸"), `fault`는 정리가 던진 오류의 이름(예: 저장소가 다른 망의 것이면 `VaultNetworkError`. `offline`이지만 기다려도 안 풀리는 것을 갈라요) | `e.journal`이 말함: 다시 읽어 그 항목이 있으면 `kept`, 없거나 못 읽으면 `unknown`(예: 일지 폴더가 지워짐, 이유는 `detail`; 그 항목이 없으면 `reconcile()`도 정리 못 함), `dropped`는 `removed`. 제출이 오류로 끝났으면 그 원래 오류가 `e.cause` | 그대로 |
 | `CoinConflictError` | Node에서 `coinCheck: true`일 때, 같은 지갑의 다른 진행 중 거래와 같은 코인을 써서 보내지 않음(`wasNotSent` 참) | 지움 | 그대로 |
 | `JournalUnreadableError` | 이 상태의 일지 항목을 복호화하지 못함(비밀번호 틀림, 파일 손상). 고치거나 `discard()`할 때까지 이 상태의 호출이 막혀요(`wasNotSent` 참) | 그대로 | 그대로 |
-| `JournalValueError` | 저장된 상태나 새 상태에 일지가 정확히 되살리지 못하는 값(`Map`·`Set`·`Date`·클래스 인스턴스 등)이 있어 **보내지 않음**(I26). `e.path`가 자리(예: `nextPrivateState.votes`), `e.kind`가 종류. 상태를 평범한 객체·배열로 바꾸세요(위 전제 셋째) | 지움 | 그대로 |
+| `JournalValueError` | 저장된 상태나 새 상태에 일지가 정확히 되살리지 못하는 값(`Map`·`Set`·`Date`·클래스 인스턴스 등)이 있어 **보내지 않음**(I26). `e.path`가 자리(예: `nextPrivateState{#1}[0]`), `e.kind`가 종류. `{#n}`은 그 객체의 n번째 열쇠예요: 열쇠 이름은 비밀일 수 있어 적지 않아요(`Object.keys(상태)[n - 1]`로 찾아요). 상태를 평범한 객체·배열로 바꾸세요(위 전제 셋째) | 지움 | 그대로 |
 | `InvariantError` | 불변 조건 위반(버그). 아무것도 지우지 않고 멈춤. 다음 `reconcile()`이 체인으로 정해요 | 남김 | 그대로 |
-| `WalletRefusedError`(`NotSentError`의 하위, `wasNotSent` 참) | 제출 때 지갑이 거절했다고 답함(`type: 'DAppConnectorAPIError'`, `Rejected`·`PermissionRejected`, 또는 앱의 `submitTx`가 던진 `NotSentError`). 메시지는 "the wallet refused to send…", 지갑의 오류는 `e.cause`. `entry` 칸은 없고(앱이 `entry`를 "다른 호출이 자리를 쥠"으로 읽으니) 남긴 항목은 `e.refusedEntry`, `e.settlesAfter`까지 정해요. 새 요청을 권해도 되지만 **같은 guard로**: 그 guard가 먼저 앞 호출을 물어요 | **남김**(`refused` 표시, 다음 호출이 옆 `<자리>.r.<id>`로 옮김). 거절을 적지 못하면 이 오류가 아니라 `CallNotStoredError` | 그대로(앞 호출이 착지하면 그 상태가 저장됨) |
-| `NotSentError`(그 밖의 오류, `wasNotSent(e)` 참) | **노드에 넘기기 전에** 실패: 인덱서 못 닿음, 앞을 잘라 낸 인덱서(block 1이 없음: "Point indexerUri at an indexer with the whole chain"), 증명·witness 오류, TTL 없는 거래, 초 단위로 보이는 TTL(`< 1e12`), 지금 계정이 `scope`와 다름(`scopeNow`), 거절된 앞 호출을 마지막에 물을 수 없음 등. 원래 오류는 `e.cause`예요. 이 호출은 노드에 가지 않았으니 새 요청을 권해도 돼요 | 지움(또는 만들지 않음) | 그대로 |
+| `WalletRefusedError`(`NotSentError`가 아님: `wasNotSent` **거짓**, `wasRefused` 참) | 제출 때 지갑이 거절했다고 답함(`type: 'DAppConnectorAPIError'`, `Rejected`·`PermissionRejected`, 또는 앱의 `submitTx`가 던진 `NotSentError`). 메시지는 "the wallet refused to send…", 지갑의 오류는 `e.cause`. `entry` 칸은 없고(앱이 `entry`를 "다른 호출이 자리를 쥠"으로 읽으니) 남긴 항목은 `e.refusedEntry`, `e.settlesAfter`까지 정해요. 새 요청을 권해도 되지만 **같은 guard로**: 그 guard가 먼저 앞 호출을 물어요 | **남김**(`refused` 표시, 다음 호출이 옆 `<자리>.r.<id>`로 옮김). 거절을 적지 못하면 이 오류가 아니라 `CallNotStoredError` | 그대로(앞 호출이 착지하면 그 상태가 저장됨) |
+| `NotSentError`(그 밖의 오류, `wasNotSent(e)` 참) | **노드에 넘기기 전에** 실패: 인덱서 못 닿음, 앞을 잘라 낸 인덱서(block 1이 없음: "Point indexerUri at an indexer with the whole chain"), 증명·witness 오류, TTL 없는 거래, 초 단위로 보이는 TTL(`< 1e12`), 지금 계정이 `scope`와 다름(`scopeNow`), 거절된 앞 호출을 마지막에 물을 수 없음, 비공개 상태 저장소가 다른 망의 것(vault의 `VaultNetworkError`, I48: 증명 전에 물어요) 등. 원래 오류는 `e.cause`예요. 이 호출은 노드에 가지 않았으니 새 요청을 권해도 돼요 | 지움(또는 만들지 않음) | 그대로 |
 | 그 밖의 값(`wasNotSent(e)` 거짓) | 넘겼는지 알 수 없음(예: 원시값을 던진 경우). 새 요청을 권하지 말고 `reconcile()`만 다시 해요 | 모름 | 모름 |
 
 **인덱서에 못 닿을 때.** `callTx`는 일지에 아무것도 만들기 전에 인덱서에 망(0번 블록 해시)을 먼저 물어요. 그래서 인덱서가 꺼져 있으면 증명도 하지 않고 바로 인덱서 쪽 오류를 던져요. `PendingCallError`도 `CallNotStoredError`도 아니에요. 0.1.1부터는 `NotSentError`로 감싸 나와요: 메시지는 아래와 같고, 원래 오류는 `e.cause`(예: `e.cause.cause.code === 'ECONNREFUSED'`)이고, `wasNotSent(e)`가 참이에요. 아래 메시지는 0.1.0 꾸러미를 새 폴더에 설치해 확인한 값이에요(0.1.1-rc1에서는 같은 메시지가 감싸여 나오는 것을 단위 시험으로만 봤어요):
@@ -334,7 +334,8 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 - 오류와 사건(`onEvent`: `journal`, `beforeSubmit`, `submitted`, `settled`, `resolved`, `warning`)에는 `EntryInfo`가 붙어요(`warning`은 키와 `code`(`'hold-release-failed'` 또는 `'invariant'`)만). `settled`에는 `journal` 칸, `conflict`·`undecidable`이면 `storedHash`, 이유가 있으면 `reason`도 있어요. 일지 항목에서 새 비공개 상태(평문)를 뺀 고정 사본이에요. `scope`(있으면)도 들어 있어요. 화면에서 지금 계정의 항목만 보이려면 `entry.scope === myScope`로 걸러요.
 - 옵션 `scope?: string`(기본 없음): 이 guard의 계정. 항목에 적고 일지 키에 섞어요. 항목의 `scope`가 다르면 `foreign`(저장·삭제 안 함), `resolve()`·`discard()`는 거부. 다른 계정의 항목은 `discard(key, { force: true, reason, allowOtherScope: true })`로만 지울 수 있고(0.1.0-rc5부터; `force`만으로는 거부), 그때는 다른 망 항목·손상된 항목 규칙 그대로예요. 빈 문자열은 오류. `scope` 없이 적힌 항목도 `scope` 있는 guard에게는 `foreign`이에요(I29, 0.1.1).
 - 옵션 `scopeNow?: () => string | Promise<string>`(기본 없음, `scope`가 있어야 함): 저장소·지갑이 **지금** 가리키는 계정. 주면 `callTx`는 시작할 때와 제출 직전에 지금 계정이 `scope`인지 보고, 아니면 보내지 않아요(`NotSentError`). `reconcile`·`resolve`는 저장소를 읽고 쓰기 직전에 보고, 다른 계정이면 읽기·쓰기 없이 `foreign`(항목 남김), 함수가 던지면 `offline`이에요. 쓰는 도중 바뀌면 `InvariantError('I28')`이고 항목은 남아요. providers를 계정마다 새로 만들면 필요 없어요.
-- `guard.reconcile()`: 일지의 항목마다 `{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash?, chainTime?, settlesAfter?, reason? }`를 담은 배열을 돌려줘요(`unreadable`이면 `entry` 없음). 결과 값은 아래 9종이에요. `storedHash`는 `conflict`·`undecidable`일 때만 있고 `resolve`에 넘겨요. **`[]`는 지금 열린 항목이 없다는 뜻일 뿐, 방금 한 작업이 됐다는 증거가 아니에요**(I33).
+- `guard.reconcile()`: 일지의 항목마다 `{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash?, chainTime?, settlesAfter?, reason?, fault? }`를 담은 배열을 돌려줘요(`unreadable`이면 `entry` 없음). 결과 값은 아래 9종이에요. `storedHash`는 `conflict`·`undecidable`일 때만 있고 `resolve`에 넘겨요. **`[]`는 지금 열린 항목이 없다는 뜻일 뿐, 방금 한 작업이 됐다는 증거가 아니에요**(I33).
+- **거절됐다던 호출이 착지했으면** `reconcile()`은 `outcome: 'stored'`, `reason: 'refused-landed'`, `journal: 'kept'`를 줘요. 상태는 저장됐고, 항목은 **사용자에게 알릴 때까지** 표식(`entry.landed`)으로 남아서 새로고침 뒤에도 계속 나와요. 다음 `callTx`·`open()`은 보내지 않고 `RefusedCallLandedError`로 한 번 멈춰요(그때 표식을 지움). 앱이 먼저 알렸으면 `guard.acknowledge(key, { id: r.entry.id })`로 지워요: 사람이 본 다음에만 부르세요(`onChange`에서 바로 부르면 표식이 없는 것과 같아요). 시작 길에서는 권고의 `acknowledge()`예요.
 - `guard.pending()`: 지금 일지에 있는 항목 `{ entries: EntryInfo[], unreadable: { key, error }[] }`(읽기만 함).
 - `guard.resolve(key, 'store' | 'drop' | { set }, seen)`: `conflict`·`undecidable`을 개발자가 정해요. `seen = { id: r.entry.id, storedHash: r.storedHash }`는 화면에 보여 준 그 결과(`reconcile()` 결과나 `CallNotStoredError`)에서 가져와요. **세 행동 모두 둘 다 필수예요**(`drop`도: "지금 저장된 값을 둔다"는 결정이라 그 값이 바뀌면 낡은 결정이에요, I32). 잠금 안에서 항목 id와 저장값을 다시 보고, 체인이 착지를 보여 주는지, 지금도 사람이 정할 일(`conflict`·`undecidable`)인지 다시 판정해요. 하나라도 어긋나면 아무것도 바꾸지 않고 `StaleDecisionError`(`e.current.storedHash`에 지금 값)를 던져요. 지금은 `reconcile()`이 스스로 정리할 수 있는 호출이면(예: 저장값이 호출 전 값으로 돌아감) 메시지가 "reconcile() settles it by itself"예요. 그러면 `reconcile()`을 다시 하고 새 결과로 화면을 다시 그려요. `{ set }`의 값도 값 범위(I26) 밖이면 아무것도 하기 전에 `JournalValueError`. 돌려주는 기록에도 `journal` 칸이 있어요.
   - **체인이 착지(`SucceedEntirely`)를 보이는 호출의 `'drop'`은 `resolve(key, 'drop', seen, { allowLanded: true })`로만 받아요**(I32 다). `conflict`는 모두 여기에 들어요. `'drop'`은 저장값을 그대로 두고 항목과 후보를 지워서, 저장값에 그 호출이 이미 들어 있지 않으면 착지한 호출이 기기에서 사라져요. call-guard는 그것을 가리지 못해요. 그래서 `allowLanded` 없이는 아무것도 바꾸지 않고 거부해요(`StaleDecisionError`가 아닌 `Error`, 메시지에 `allowLanded`). `allowLanded: true`는 "보여 준 저장값에 이 호출이 이미 들어 있다(저장한 뒤 바뀐 값)" 또는 "이 호출의 비공개 상태를 잃어도 된다"는 사람의 말이에요. 받은 기록과 `resolved` 사건에는 `droppedLanded: true`가 붙어요. 확인할 수 없으면 `'store'`(이 호출의 후보)나 `{ set }`(합친 값)을 써요. `FailFallible`(`undecidable`)의 `'drop'`에는 필요 없어요(아래). `allowLanded`는 `'drop'`에만 받아요.
@@ -344,7 +345,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 - `guard.discard(key, { id, force: true, reason })`: 파일 손상이나 다른 작성자 때문에 거래 번호·TTL이 빠지거나 깨져서 체인으로는 영원히 정할 수 없는 항목을 사람이 지우는 탈출구예요. `reason`(비지 않은 문자열)이 꼭 있어야 하고, 체인이 정할 수 있는 항목이나 체인이 착지를 보여 주는 항목은 거부해요. 다른 원장 시대의 멀쩡한 항목(아래 `era`)도 이 길로 나가지만, 체인 시간이 TTL + 여유를 넘고 착지가 안 보일 때만이에요(I38). 그 전에는 "can still land"로 거부해요. 지우면 `resolved` 사건과 같은 기록(`DiscardRecord`)을 돌려줘요. `doctor`가 이런 항목마다 `stuck:` 줄로 이 명령을 안내해요.
 - **`discard`와 `force` discard는 되돌릴 수 없어요.** 항목에 들어 있던 새 비공개 상태(예: 투표 비밀, 새 잔액 비밀)가 함께 영구히 사라져요. 그 호출이 이미 체인에 들어갔다면, 기기에는 옛 상태가 남아 이 상태로 하는 다음 호출이 계속 실패할 수 있어요. 최종 사용자에게 맡길 때는 이 결과를 그대로 적은 확인창을 거쳐요.
 - 기다림 상한: SDK는 블록까지 무한정 기다리지만 `callTx`는 `waitMs`(기본 120초) 뒤 `CallNotStoredError('pending')`를 던지고 일지를 지켜요.
-- 내보내는 오류 판별: `wasNotSent(e)`, `NotSentError`(그 부모 클래스), `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`.
+- 내보내는 오류 판별: `wasNotSent(e)`, `wasRefused(e)`, `NotSentError`(보내지 않은 오류의 부모 클래스), `WalletRefusedError`, `RefusedCallLandedError`, `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`. 클래스마다 `name`이 제 이름이에요.
 - 곁 검사(Node, 기본 꺼짐 `coinCheck: true`): 계약 호출의 코인은 증명 뒤 잔액 맞추기에서 정해져서 증명 시간은 못 아끼고, 노드 거부와 지갑 코인 잠김만 막아요.
 
 ### 0.1.1 B 묶음: 스스로 정리, `watch`, `wrap`, `open`
@@ -390,10 +391,11 @@ B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이
 | `reason` | 결과 | 뜻 |
 |---|---|---|
 | `refused-until-ttl` | `pending` | 지갑이 거절했다고 답한 항목(`entry.refused`)이고 아직 체인에 안 보여요. TTL + 여유까지 남지만 다음 호출을 막지 않아요(다음 호출이 옆으로 옮기고 먼저 물어요). 그 사이 `stored`가 되면 "결국 됐어요"예요(`entry.refused`가 있는 `stored`) |
+| `refused-landed` | `stored` | 지갑이 거절했다던 호출이 착지해서 저장했어요. 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, 위 `acknowledge()`) |
 | `resent` | `pending` | 번호가 TTL 전에 체인에 없어서, 일지에 적은 **같은 바이트**를 다시 넘겼어요(I47: 다시 만들거나 다시 증명하지 않음, 최대 3번, 거절된 항목은 안 함). 아직 안 보여요 |
 | `fail-entirely-until-ttl` | `pending` | 체인이 `FailEntirely`로 적었지만, 같은 바이트가 TTL + 여유(`settlesAfter`)까지 아직 착지할 수 있어요. 아직 최종 실패가 아니에요(새 요청 금지, `wasNotSent` 거짓) |
 | `not-on-chain` | `pending` | 거래 번호가 아직 체인에 없고, 체인 시간이 TTL + 여유 전이에요 |
-| `fail-entirely` | `dropped` | `FailEntirely`이고 TTL + 여유가 지났어요(또는 `fastDrop`). 끝, 바뀐 것 없음 |
+| `fail-entirely` | `dropped` | `FailEntirely`이고 TTL + 여유가 지났어요. 끝, 바뀐 것 없음 |
 | `expired` | `dropped` | 번호가 체인에 없고 TTL + 여유가 지났어요. 이제 들어갈 수 없어요 |
 | `never-sent` | `dropped` | 제출 전 항목이고 그 호출이 끝났어요. 노드에 넘긴 것이 없어요 |
 | `fail-fallible` | `undecidable` | 일부만 성공(`FailFallible`). `resolve()`로 정해요 |
@@ -412,9 +414,22 @@ B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이
 - **같은 바이트를 다시 보내요(I47).** `submitting`을 적을 때 노드에 넘길 바이트(`tx`, `Sdk.txBytes`)도 적어요. 끊긴 호출의 번호가 TTL 전에 체인에 없으면 `reconcile()`과 B1 자리 정리가 그 바이트를 그대로 다시 넘겨요(`reason: 'resent'`, 최대 3번, 다시 만들거나 다시 증명하지 않음, 거절된 항목은 안 함). 이미 들어간 사본은 원장이 두 번 받지 않아요.
 - **앞을 잘라 낸 인덱서(I14).** 머리는 있는데 block 1이 없는 인덱서로는 보내지 않아요(`NotSentError`: "Point indexerUri at an indexer with the whole chain"). 그 전에 보낸 항목은 그런 답의 "없음"으로 지우지 않고(`offline`), 체인 시간이 TTL + 여유를 넘으면 `discard(key, { id, force: true, reason })`가 나갈 길이에요.
 - **초 단위 TTL을 거부해요(I42).** `sdk.inspect`가 준 TTL이 `< 1e12`면 `submitting`을 적기 전에 `NotSentError`예요.
-- **노드 거절 판정을 좁혔어요(I35 7).** `fastDrop`의 노드 거절은 "Invalid Transaction" 또는 `1010:` 꼴이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요.
-- **일지 항목은 24칸이에요.** `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`가 더해졌어요([docs/JOURNAL-FORMAT.md](docs/JOURNAL-FORMAT.md)). 예전 항목은 그대로 읽어요.
+- **노드 거절 판정을 좁혔어요(I35 7).** 노드 거절이라는 말(오류 문장에만 써요)은 "Invalid Transaction" 또는 `1010:` 꼴이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요.
+- **일지 항목은 25칸이에요.** `refused`·`landed`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`가 더해졌어요([docs/JOURNAL-FORMAT.md](docs/JOURNAL-FORMAT.md)). 예전 항목은 그대로 읽어요.
 - **옆 도구도 따라왔어요(FIX12).** ui는 `WalletRefusedError`(`not-sent.wallet-refused`, 보낼 수 있지만 "앞 요청을 먼저 확인해요")와 `RefusedCallLandedError`(`done.refused-landed`)를 따로 보이고, `entry.refused`가 붙은 `stored`는 "결국 반영됐어요"로 바꿔요. 시작 길(`start`)은 `wallet-refused`·`refused-landed`·`refused-gone`·`double-landing` 권고를 줘요([docs/START.md](docs/START.md)). flow는 지갑 거절을 "안 보냄" 증거로 받지 않고 사람에게 넘기며, 다시 보내기는 `guard.callTx`로만 해요. portable은 S8 표시가 있는 항목과 옆 항목이 있는 키를 옮기지 않아요(분명한 거부, [docs/BACKUP-FORMAT.md](docs/BACKUP-FORMAT.md) 5절).
+
+### 0.1.1-rc3 고침(독립 인수): 다시 누름, 표식, 다른 망의 저장소
+
+독립 인수가 rc3에서 찾은 것을 고쳤어요([ACCEPTANCE-RC3](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3.md), 고친 뒤의 재기 [ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md)). 고친 뒤의 독립 인수는 아직이에요.
+
+- **거절은 "안 보냄"이 아니에요.** `WalletRefusedError`는 `NotSentError`가 아니고 `wasNotSent`가 거짓, 새 `wasRefused`가 참이에요.
+- **거절 뒤 바로 다시 누르면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
+- **착지한 거절 호출은 표식으로 남아요.** 위 `reason: 'refused-landed'`와 `guard.acknowledge()`예요. `doctor`는 이런 항목을 "saved, the app has not told the user yet"이라고 말해요. 표식은 백업을 막지 않아요.
+- **노드의 `1010`을 보고 항목을 바로 지우던 선택 사항을 없앴어요.** 이미 착지한 거래의 사본에도 `1010`이 와서 상태를 잃었어요. 그 옵션을 넘기면 `createCallGuard`가 까닭을 말하고 던져요.
+- **다른 망의 저장소로는 보내지 않아요(I48).** `callTx`·`open()`은 증명·일지 전에, 끊긴 호출을 다시 보내기 전에도 `privateStateProvider.checkNetwork?.()`를 불러요(vault에 있어요). 던지면 아무것도 보내지 않고 `NotSentError`(`cause`가 그 오류)예요. 이 메서드가 없는 저장소는 묻지 않아요.
+- **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등).
+- **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.
+- **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 예전 일지도 그대로 열려요. 봉투의 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 "unsupported journal envelope"라고 말해요.
 
 ### doctor
 
@@ -450,7 +465,7 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 
 call-guard는 같은 인자의 두 번째 `callTx`를 **새 작업**으로 봐요. 막지 않아요. 앞 호출이 끝난 뒤(`stored`·`dropped`) 같은 요청을 또 보내면, 누적형 계약(잔액 더하기, 카운터, 같은 사람의 여러 표를 받는 계약)에서는 두 번 반영돼요.
 
-- 새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요. 이때는 앞 거래가 체인에 들어가지 않았음이 확인된 거예요.
+- 새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요(지갑 거절 `wasRefused(e)`는 같은 guard로 다시 할 때만). 이때는 앞 거래가 체인에 들어가지 않았음이 확인된 거예요.
 - `CallNotStoredError`(`pending`·`offline`·`busy` 등)나 넘겼는지 모르는 오류 뒤에는 새 요청을 권하지 말고 `reconcile()`만 다시 해요. 앞 거래가 아직 들어갈 수 있어요.
 - 응답을 잃은 뒤에도 "같은 작업"임을 알아봐야 하면 call-guard 밖에서 풀어야 해요. 앱이 작업 식별자와 결과를 따로 보관하거나, 계약이 같은 작업을 두 번 받지 않게(일회용 값, 순번) 만들어요.
 - 모델 시험은 이 규칙대로만 다시 요청하는 모의 사용자로 이것을 봐요: N번 의도하면 체인 반영 N = 기기 합계 N, 남은 일지 0(`P-intent`, 1000명). 사람 사용자로는 재지 않았어요.
@@ -511,7 +526,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 
 ### support: `doctor --bundle`
 
-- 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 저장소의 `support/browser.ts`에 있는 `browserBundle()`이에요(꾸러미의 공개 진입점이 아니에요, 한계 30). 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
+- 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 저장소의 `support/browser.ts`에 있는 `browserBundle()`이에요(꾸러미의 공개 진입점이 아니에요, 한계 29). 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
 - 일지를 읽기 전용으로 열고 `EntryInfo`(새 비공개 상태 없음)만 담아요. 비밀번호는 길이 등급만 적어요.
 - 시험(`test/logs/support-unit.txt`): 24개 검사, 두 생산자 모두 스키마 통과, 표식 4개로 찾은 평문 0건.
 - `npx call-guard doctor --bundle --journal <dir>`로도 돌아요(아래 "명령 하나").
@@ -537,13 +552,13 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - `@proof-kit/call-guard/portable`의 `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })`가 `.cgbackup` 파일(글자)을 만들고, `inspectBackup(file, ctx)`이 키마다 판정만, `importBackup(file, ctx, choices?)`가 쓰기까지 해요. 안은 공식 `PrivateStateExport`, 겉은 `call-guard/seal` 봉투라 새 암호가 없어요. 대기 중인 호출의 일지 항목도 실려서 가져온 기기가 체인에 물어 마저 정해요.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.
 - 형식 문서: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md). 규칙 원본: `docs/product/CONTRACTS.md` 2·3절.
-- **지갑 거절(S8)과 옮기기:** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출(`passedBy`·`passedRefused`)은 싣지 않아요. 두 번 착지를 지키는 것이 원래 기기 일지의 옆 항목이라서, 반만 옮기지 않고 분명히 거부해요: 내보내기는 그 키를 `busy`로 빼고, 그런 표시가 든 파일은 `unreadable`, 옆 항목이 있는 기기로 가져오면 그 키는 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절).
+- **지갑 거절(S8)과 옮기기:** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출(`passedBy`·`passedRefused`)은 싣지 않아요. 두 번 착지를 지키는 것이 원래 기기 일지의 옆 항목이라서, 반만 옮기지 않고 분명히 거부해요: 내보내기는 그 키를 `busy`로 빼고, 그런 표시가 든 파일은 `unreadable`, 옆 항목이 있는 기기로 가져오면 그 키는 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절). 거절됐다던 호출이 착지해 저장까지 끝난 표식은 내보내기를 막지 않고 싣지도 않아요. 표식이 있는 기기로 가져오면 `busy`이고, 사용자에게 알리고 `acknowledge()`하라고 말해요.
 - 시험(`test/logs/portable-*.txt`): P1 판정표 **28/28**(`test/logs/portable-P1-verdicts.txt`, 줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **46/46**를 시험이 잡음(`test/logs/portable-P6-mutants.txt`). 진짜 vault 위 **17/17**(S8 넷 포함)(서명 키 포함, `test/logs/portable-realvault.txt`).
 - **정직한 상태:** Node + memory-level에서만 돌렸어요(브라우저 가져오기·실제 망 없음). 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older`가 틀릴 수 있어요(vault 한계 8). 기기 이동 모드는 없어요.
 
 ### lab: 손실 시험기
 
-- `npx call-guard lab`(저장소에서는 `node lab/cli.ts lab`)이 대상(DApp 구현)을 장면 25개(1–26, 22는 별칭; [lab/README.md](lab/README.md))에 돌려 "체인에 착지한 호출을 기기가 잃는지"를 격자로 보여 줘요. 결과는 `report.json`·`report.html`·`runs.jsonl`. `--runner kill`은 자식 프로세스 SIGKILL, `--runner tab`은 Chromium 탭 닫기, `all`은 셋 다예요. **설치한 꾸러미에서는 `fake`와 `kill`만 돌아요**(한계 30). `--subject-module 내파일`로 내 대상을 붙여요. 자세한 것: [lab/README.md](lab/README.md).
+- `npx call-guard lab`(저장소에서는 `node lab/cli.ts lab`)이 대상(DApp 구현)을 장면 25개(1–26, 22는 별칭; [lab/README.md](lab/README.md))에 돌려 "체인에 착지한 호출을 기기가 잃는지"를 격자로 보여 줘요. 결과는 `report.json`·`report.html`·`runs.jsonl`. `--runner kill`은 자식 프로세스 SIGKILL, `--runner tab`은 Chromium 탭 닫기, `all`은 셋 다예요. **설치한 꾸러미에서는 `fake`와 `kill`만 돌아요**(한계 29). `--subject-module 내파일`로 내 대상을 붙여요. 자세한 것: [lab/README.md](lab/README.md).
 - **정직한 상태:** 가짜 체인만이에요(devnet·testkit 실행기는 아직). `@tab` 실행기는 내장 대상 둘만 돌려요.
 - 격자는 세 벌이고 숫자가 서로 달라요(격자가 달라서예요). 셋 다 출처와 잰 것을 아래 ["격자 숫자 셋"](#격자-숫자-셋)에 적었어요. 390/390 같은 통과 수는 자기 명세 적합 시험이고, 비교 우위가 아니에요.
 
@@ -583,13 +598,12 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 21. **vault: OS 크래시·전원 차단은 마지막 쓰기를 잃을 수 있어요.** 일지 DB(IndexedDB 일지)와 Level DB 사이의 쓰기 순서는 보장하지 않아요. V1의 80/80은 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료이고 이 둘 밖이에요(vault 한계 2).
 22. **vault: vault를 거치지 않은 쓰기는 감지만 해요.** 맨 Level이나 다른 코드의 쓰기는 다음 접근에서 `outsideWrites + 1`, 세대 +1, `warning`으로 알리고 지우지 않아요. 그런 쓰기끼리 직렬화는 없고, 범위 밖(`'opaque'`) 값에서 범위 밖 값으로 바뀐 쓰기는 해시가 같아 감지하지 못해요(vault 한계 3).
 23. **vault: `deviceSecret()`은 비밀번호를 IndexedDB에 평문으로 둬요.** 같은 기기의 코드·사람에게 보호가 없어요. 그 DB를 잃으면 저장소는 읽기 불가로 멈춰요(덮어쓰거나 지우지는 않음). 백업에 실리지 않아요(vault 한계 5).
-24. **지갑 거절 뒤 "다시 해도 괜찮아요"는 같은 일지에서만 맞아요**(I35 S8). 거절된 항목을 먼저 묻는 것은 같은 일지를 쓰는 guard예요. 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청이 늦게 착지해 두 번 될 수 있어요. 그리고 거절된 요청이 다음 호출의 마지막 확인 **뒤에** 착지하면(뒤처진 인덱서로 늦게 보여도) 둘 다 착지해요. 조용하지는 않아요: `conflict`(`double-landing`)로 사람에게 가요. 막으려면 TTL + 여유를 기다려야 해서 고르지 않았어요.
+24. **지갑 거절 뒤 "다시 해도 괜찮아요"는 같은 일지에서만 맞아요**(I35 S8). 거절된 항목을 먼저 묻는 것은 같은 일지를 쓰는 guard예요. 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청이 늦게 착지해 두 번 될 수 있어요. **같은 일지에서도 30초 창 뒤가 남아요:** 다시 누르면 거절부터 30초(`refusedSettleMs`)까지 앞 거래를 기다렸다 보내는데, 거절됐다던 거래가 그보다 늦게 보이면 둘 다 착지해요. 조용하지는 않아요: `conflict`(`double-landing`)로 사람에게 가요. 잰 것(로컬 devnet, 6초 블록): 넘긴 뒤 보이기까지 25번에서 13.1–19.7초(중앙값 16.7초), 부하가 걸린 한 번은 거절 뒤 22.6초라 여유는 7초쯤, 블록 하나예요. 창을 끄면 2/2가 둘 다 착지했고, 창을 켠 뒤 30초를 넘긴 사례는 나오지 않았어요. 더 느린 망이면 `refusedSettleMs`를 늘리세요. 완전히 막으려면 TTL + 여유(약 12분)를 기다려야 해서 고르지 않았어요. **비용:** 진짜 거절 뒤 바로 다시 누르면 창의 나머지만큼 느려요(devnet 3/3에서 약 17.5초 → 44.5–46.4초). **얼마나 생기나:** 공개된 Lace 확장 2.5.3의 소스를 읽으면 `submitTransaction`은 보내기 **전**에만(지갑이 잠김, 또는 잠금 해제 창을 닫음) `Rejected`를 돌려줘요. 그러면 "거절 뒤 착지"는 앱이 `submitTx`를 자기 재시도로 감쌀 때 생겨요. 이것은 소스 읽기이고 체인에서 재지 않았어요.
 25. **`open({ phase: 'submitted' })`는 옆의 거절된 호출을 지나간 것으로 적지 않아요**(I35 8 남은 틈). 이미 보낸 호출을 다른 기기에서 옮겨 와 옆으로 옮긴 거절된 호출 곁에 열면 `passedRefused`가 없어요. 둘 다 착지하면 연 호출은 혼자인 듯 `stored`, 옆 호출은 `conflict`(이유 `double-landing`이 아님)로 사람에게 가요(`test/portable.realvault.ts` "limit"). portable은 이 길에 들어가지 않아요: 옆 항목이 있는 키는 내보내지도 가져오지도 않아요(`busy`, open 직전에 다시 물어 `race`). 앱이 `open()`을 직접 부를 때만 남아요.
 26. **`type` 없는 `{ code: 'Rejected' }`는 거절이 아니에요**(S8 좁힘). 모호한 쪽(`CallNotStoredError`, `pending`)이라 TTL + 여유까지 그 비공개 상태의 다음 호출을 기다리게 해요. 진짜 DApp connector 오류는 `type`을 실어요. 앱이 확실히 안 보낸 것을 알면 `submitTx`에서 `NotSentError`를 던져요.
 27. **앱이 저장이 끝난 상태를 스스로 덮어쓰면 막지 못해요**(심사 장면 H13). 끊긴 호출을 다음 시작 때 정리해 저장한 **뒤에** 앱이 새로 만든 값을 `set()`으로 쓰면, 열린 항목이 없고 원해서 한 쓰기와 구별할 표시도 없어요. 첫 값은 `set()` 대신 vault `create()`(시작 길 `joinAsNew()`)로 쓰세요: 저장된 상태가 있으면 거부해요. 정리가 **끝나기 전에** 덮어쓰면 조용하지 않아요: `conflict`로 남고 `resolve(key, 'store', seen)`로 되살려요(`test/vault.h13.ts`).
-28. **한글·악센트 비밀번호는 글자 꼴(NFC·NFD)이 다르면 다른 비밀번호예요.** 일지와 vault 저장소가 그래요. 앱이 비밀번호를 받을 때 `.normalize('NFC')`를 하세요. 틀리면 읽기 불가로 멈추고 지우지 않아요. 백업 파일(portable)은 두 꼴을 다 시도해요.
-29. **`JournalValueError`는 문제가 된 값의 자리(`path`)를 객체 열쇠 이름까지 적어요.** 값은 적지 않아요. 비밀(주소·코드 등)을 객체의 **열쇠 이름**으로 쓰면 오류 기록에 남을 수 있으니, 값 쪽에 두세요(예: `[[비밀, 값], …]`).
-30. **설치한 꾸러미에서 안 되는 것 둘.** `lab --runner tab`·`all`, `lab --bench`, `lab --mutants`는 저장소의 소스와 시험 파일이 있어야 해서 한 줄 오류로 멈춰요(종료 4). 브라우저용 `browserBundle()`은 공개 진입점이 없어요: 앱에서 진단 묶음이 필요하면 저장소의 `support/browser.ts`를 복사하거나 Node에서 `npx call-guard doctor --bundle`을 쓰세요.
+28. **vault 저장소의 비밀번호는 한글·악센트 글자의 꼴(NFC·NFD)이 다르면 다른 비밀번호예요.** 앱이 비밀번호를 받을 때 `.normalize('NFC')`를 하세요. 틀리면 읽기 불가로 멈추고 지우지 않아요. 일지와 백업 파일(portable)은 두 꼴을 다 시도해요.
+29. **설치한 꾸러미에서 안 되는 것 둘.** `lab --runner tab`·`all`, `lab --bench`, `lab --mutants`는 저장소의 소스와 시험 파일이 있어야 해서 한 줄 오류로 멈춰요(종료 4). 브라우저용 `browserBundle()`은 공개 진입점이 없어요: 앱에서 진단 묶음이 필요하면 저장소의 `support/browser.ts`를 복사하거나 Node에서 `npx call-guard doctor --bundle`을 쓰세요.
 
 불변 조건 문서(docs/INVARIANTS.md)에 적힌 남은 틈, 전부:
 
@@ -605,12 +619,12 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 
 판정과 정리
 - 제출 전 실패 뒤 일지 항목 지우기 자체가 실패하면 예약이 남아, Node에서 같은 상태를 `maxBuildMs`(기본 30분) 동안 막을 수 있어요. 파일 일지 `create` 뒤 디렉터리 fsync가 `EIO`로 실패할 때도 같아요.
-- 노드 거절 판정은 오류 문구(`Invalid Transaction` 또는 `1010:` 꼴, 전송 낱말이 없을 때만: S8에서 좁힘)에 기대요. 기본 설정(`fastDrop: false`)에서는 거절과 전송 오류가 같은 길이라 영향이 없어요.
+- 노드 거절 판정은 오류 문구(`Invalid Transaction` 또는 `1010:` 꼴, 전송 낱말이 없을 때만: S8에서 좁힘)에 기대요. 오류 문장에만 쓰고, 거절과 전송 오류는 같은 길(체인에 물음)이라 판정에는 영향이 없어요.
 - 거래 번호·TTL이 빠지거나 깨진 손상된 항목은 `discard(key, { force: true, reason })`로만 나가요. 인덱서가 뒤처져 착지한 거래를 아직 못 보여 주는 동안이면, 깨진 TTL + 번호가 있는 항목을 `force`가 지울 수 있어요(깨진 TTL로는 체인 증명이 원리적으로 불가능해서, 사람이 고르는 손실로 둬요).
 - 직접 만든 `ChainReader`가 16진수가 아닌 거래 번호에도 답한다면, 실제로는 정할 수 있는 항목을 손상으로 보고 `force`를 허용해요(guard는 그런 번호를 적지 않으니 외부 작성자일 때만).
 - 제출 전 손상된 항목을 `force`로 지우는 순간 다른 프로세스가 같은 호출을 만들고 있었다면, 그 호출이 항목을 다시 만들어요. 잃는 것은 없지만 겹침 검사(`create`)를 거치지 않아요.
 - 직접 만든 `ChainReader`가 답에 `network`를 주지 않으면 망이 적힌 항목은 영원히 `offline`이에요(안전한 쪽).
-- 제출 전 실패(또는 `fastDrop`의 노드 거절)로 이 호출이 자기 항목을 지운 경우에는 `settled` 사건이 없어요(화면·측정이 그 경우를 못 봐요. 안전 문제는 아님). 죽은 주인의 예약을 넘겨받는 경우는 B 묶음부터 `settled` 사건이 나가요.
+- 제출 전 실패로 이 호출이 자기 항목을 지운 경우에는 `settled` 사건이 없어요(화면·측정이 그 경우를 못 봐요. 안전 문제는 아님). 죽은 주인의 예약을 넘겨받는 경우는 B 묶음부터 `settled` 사건이 나가요.
 - IndexedDB 일지에 평문이 남지 않는다는 건 실제 Chromium 프로필 파일 전체에서 표식 문자열을 찾아 0건으로 확인했어요(암호화를 끈 대조 실행에서는 찾힘, `test/logs/browser-plaintext-F5.txt`). Chromium 한 판(1243)에서만 봤어요. DApp이 자기 `JournalStore`를 직접 읽으면 평문 후보 상태를 볼 수 있어요(guard 밖).
 
 본체가 안 하는 일: 백업·기기 이동(Passport SDK 몫. Level 상태 백업 파일은 옆 도구 portable), 서명 키, 배포(deploy) 감싸기, 검증키 검사(midnight-js 6.0.0이 증명 전에 막음), 일지 없이 이미 잃은 상태 되살리기.
@@ -729,7 +743,7 @@ lab 격자는 세 벌이고, 강한 직접 일지 C와 call-guard를 견준 숫�
 
 ## 변경 기록
 
-- **0.1.1-rc3 뒤 고침 (2026-12-22, 심사 ACCEPTANCE-RC3, 판 번호는 아직 0.1.1-rc3):** **바뀐 동작:** vault `open()`·`create()`가 다른 망의 저장소를 거부해요(`VaultNetworkError`; 옛 이름 `VaultForeignNetworkError`도 같은 클래스). 그래서 시작 길 `join()`도 `store-other-network`로 멈춰요(전에는 읽어서 붙였고, 그 망에서 착지한 호출을 저장할 수 없었어요). 망에 1번 블록을 더해 다시 만든 devnet을 갈라요. portable: 봉투의 `kdf`·`it`를 확인하고, 비밀번호를 NFC·NFD로도 시도하고, 오류마다 `name`이 있어요. audit: `A-silent-fresh`가 더 많은 모양을 잡고, 증인이 상태를 바꾸지 않는 앱에는 `C-call-no-journal`을 내지 않아요. lab: 깨끗한 저장소에서 `npm run test:lab`이 통과하고, 설치본에서 안 되는 실행기는 그렇다고 말해요. `npm test`가 판 번호와 문서 링크를 확인해요.
+- **0.1.1-rc3 뒤 고침 (2026-12-22, 심사 ACCEPTANCE-RC3, 판 번호는 아직 0.1.1-rc3):** **바뀐 동작:** 지갑 거절(`WalletRefusedError`)은 `NotSentError`가 아니고 `wasRefused`가 참이에요. 거절 뒤 바로 다시 누르면 `refusedSettleMs`(30초)까지 앞 거래를 기다려요. 거절됐다던 호출이 착지하면 표식을 남겨 한 번 알려요(`refused-landed`, `guard.acknowledge()`). 노드의 `1010`에 바로 지우던 선택 사항을 없앴어요. `callTx`·`open()`·다시 보내기는 다른 망의 저장소면 증명 전에 멈춰요(I48). `retryAfterMs`는 다시 보낼 수 있는 새 호출이면 길어야 30초예요. 일지 비밀번호를 NFC·NFD로도 시도하고 일지 봉투의 `kdf`·`it`를 확인해요. `JournalValueError.path`는 열쇠 이름 대신 `{#n}`이에요. `fault`, `StartError`가 새로 생겼고 오류마다 `name`이 있어요. `doctor`가 표식을 따로 말해요. 표식은 백업을 막지 않아요. lab은 호출 하나를 60초까지 기다리고, 가짜 체인의 빨리 감기에 한도가 있어요([lab/README.md](lab/README.md) "시간"). vault `open()`·`create()`가 다른 망의 저장소를 거부해요(`VaultNetworkError`; 옛 이름 `VaultForeignNetworkError`도 같은 클래스). 그래서 시작 길 `join()`도 `store-other-network`로 멈춰요(전에는 읽어서 붙였고, 그 망에서 착지한 호출을 저장할 수 없었어요). 망에 1번 블록을 더해 다시 만든 devnet을 갈라요. portable: 봉투의 `kdf`·`it`를 확인하고, 비밀번호를 NFC·NFD로도 시도하고, 오류마다 `name`이 있어요. audit: `A-silent-fresh`가 더 많은 모양을 잡고, 증인이 상태를 바꾸지 않는 앱에는 `C-call-no-journal`을 내지 않아요. lab: 깨끗한 저장소에서 `npm run test:lab`이 통과하고, 설치본에서 안 되는 실행기는 그렇다고 말해요. `npm test`가 판 번호와 문서 링크를 확인해요.
 - **0.1.1-rc3 (2026-12-22, S8 + FIX12):** **바뀐 동작:** 지갑의 명시적 거절은 항목을 지우지 않고 남겨요(`WalletRefusedError`, `refusedEntry`·`settlesAfter`). 다음 호출이 먼저 체인에 묻고, 착지했으면 보내지 않아요(`RefusedCallLandedError`). 이중 착지는 `conflict`(`double-landing`). 끊긴 호출은 일지에 적은 같은 바이트로 다시 보내요(I47, `resent`). block 1이 없는 인덱서로는 보내지 않아요. `callTx`도 초 단위 TTL을 거부해요. 노드 거절 판정을 좁혔어요. `type` 없는 `Rejected`는 거절이 아니에요. 일지 항목 24칸. 옆 도구(FIX12): ui·start·flow가 새 오류와 이유를 읽고, portable은 S8 표시와 옆 항목이 있는 키를 옮기지 않아요. 위 "0.1.1-rc3 고침(S8)" 절.
 - **시작 길 (2026-12-22, 판 번호는 아직 0.1.1-rc2):** 새 하위 경로 `@proof-kit/call-guard/start`(`startCallGuard`): guard + vault + 잠금 + N1 기본, 결과마다 기본 권고 하나(`advice`)와 `sendAgain`. guard·vault 코드는 바뀌지 않았어요. 문서 [docs/START.md](docs/START.md). README: rc 번호, 격자 숫자 셋의 출처, 통과 수를 지금 기록에 맞춤.
 - **0.1.1-rc2 (2026-12-21, `410e1b4`):** gate 3 측정용으로 판 번호를 고정했어요(tgz sha256 `1cbcee7e…`, `docs/gate3/SEALS.md`). 열한째 물결을 합친 판이에요: vault `open()`/`create()`(N1, 열기는 새 비밀을 만들지 않음), audit `A-silent-fresh`, portable 가져오기가 다른 계약의 자리를 거부(N3). 이 판으로 잰 T3는 FAIL이에요(위 "시험 결과").

@@ -3,6 +3,8 @@
 //     got (proof asked or not, bytes accepted or not, state written or not) and probe.reached is set.
 //  B. cell level: the call-guard and plain-sdk subjects through the real scene script on the in-process (@block) and
 //     child-process (@kill) hosts (and Chromium @tab when PLAYWRIGHT_PATH is set): reached is true in every cell.
+//  D. timing: the lab waits longer for a call than call-guard's default settling window, a long wait does not run chain
+//     time past a TTL, and lab/cli.ts runs when started by itself (it once died on LAB_CLI before its first line).
 //  C. a cell whose point is not reached is `unverified`, never ok (a subject that never proves); a call that
 //     reports ok without the proxy is `not-run`.
 //   node test/lab/injection.unit.ts [--log test/logs/lab-injection.txt]
@@ -16,7 +18,10 @@ import { fakeSdk } from '../../lab/engine/fake-sdk.ts';
 import { makeProxy, LabCut } from '../../lab/engine/proxy.ts';
 import { MemoryKv } from '../../lab/engine/kv.ts';
 import { SCENES, type LabSubject, type Point, type Method } from '../../lab/engine/contract.ts';
-import { runCell, hashTable } from '../../lab/engine/scenes.ts';
+import { runCell, hashTable, CALL_TIMEOUT_MS } from '../../lab/engine/scenes.ts';
+import { REFUSED_SETTLE_MS } from '../../src/guard.ts';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { builtinSubjects } from '../../lab/engine/reference/node.ts';
 import { InProcessHost } from '../../lab/runners/fake.ts';
 import { NodeKillHost } from '../../lab/runners/node-kill.ts';
@@ -123,6 +128,20 @@ try {
     await host.dispose();
     assert.equal(r.result, 'not-run', `${r.result} ${r.note}`); assert.equal(r.red, true);
     say(`ok C a call that reports ok without the proxy: not-run (red) — ${r.note}`);
+  }
+  {
+    assert.ok(CALL_TIMEOUT_MS >= REFUSED_SETTLE_MS + lab.timing.waitMs + 20_000, `the lab gives a call ${CALL_TIMEOUT_MS} ms; call-guard's default window alone is ${REFUSED_SETTLE_MS} ms`);
+    const c = new FakeChain(); const t0 = c.timeMs; const at = () => c.timeMs - t0;
+    for (let k = 0; k < c.fastAsks; k++) await c.observe(['ab']);
+    assert.equal(at(), c.fastAsks * c.tickMs, 'the first asks: a lab second each'); assert.ok(at() > c.blockMs * 10 && at() < c.ttlMs / 1.5, 'many blocks, well inside a TTL');
+    const wall = Date.now(); while (Date.now() - wall < 300) { await c.queryTx('ab'); await new Promise((r) => setTimeout(r, 2)); }
+    const slow = at() - c.fastAsks * c.tickMs, real = Date.now() - wall;
+    assert.ok(slow >= 200 && slow <= real + 50, `after them chain time follows the wall clock: ${slow} ms in ${real} ms (2 ms polls would have been > 60 000)`);
+    for (const again of [() => c.advance(0), () => c.balance({ stage: 'proven' } as any)]) { await again(); const b = at(); await c.observe(['ab']); assert.equal(at() - b, c.tickMs, 'a new step or the lab moving the clock: fast again'); }
+    say(`ok D timing: ${CALL_TIMEOUT_MS / 1000} s per call > the default ${REFUSED_SETTLE_MS / 1000} s settling window; the first ${c.fastAsks} asks move chain time ${c.tickMs} ms each, then it follows the wall clock`);
+    const cli = fileURLToPath(new URL('../../lab/cli.ts', import.meta.url));
+    const o = execFileSync(process.execPath, [cli, 'lab', '--scenes', 'baseline', '--subjects', 'plain-sdk', '--out', path.join(root, 'cli')], { encoding: 'utf8' }); // throws on a non-zero exit
+    assert.match(o, /exit 0/); say('ok D node lab/cli.ts lab started by itself: runs, exit 0');
   }
 } finally { rmSync(root, { recursive: true, force: true }); }
 

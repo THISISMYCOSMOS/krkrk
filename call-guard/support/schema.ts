@@ -10,6 +10,9 @@ const entryInfoSchema = {
   type: 'object', required: ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'createdAt', 'updatedAt'], additionalProperties: false,
   properties: {
     key: str, id: str, contractAddress: str, privateStateId: str, circuitId: str, phase: str, prevHash: str, nextHash: str, ttl: str, network: str, scope: str, era: str,
+    // I35: the wallet said it refused this call (why, as journaled) / that call was seen landed and its state is saved: the app
+    // has not told the user yet. Without them a marker reads as a call still waiting for the chain.
+    refused: str, landed: str,
     createdAt: str, updatedAt: str,
     txIds: { type: 'array', items: str },
     owner: { type: 'object', additionalProperties: false, properties: { pid: { type: 'number' }, host: str, run: str } },

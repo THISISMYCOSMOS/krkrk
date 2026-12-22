@@ -305,7 +305,7 @@ if (!modelOnly) {
     const root: any = { r: x }; let cur: any = root; let k: string | number = 'r'; let path = 'state';
     for (const st of steps) {
       const box = typeof st === 'number' ? new Array(st + 1).fill(0) : {};
-      cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : /^[A-Za-z_$][\w$]*$/.test(st) ? `.${st}` : `[${JSON.stringify(st)}]`;
+      cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : '{#1}'; // a place, never the key's name
     }
     cur[k] = make();
     assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && (e.path === path || path.startsWith(e.path)) /* or a tag-only parent ({ $u: ... }) on the way */, path);

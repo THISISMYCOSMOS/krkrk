@@ -3,7 +3,13 @@
 // and the lab proxy (proxy.ts) sits between the subject and the Backend.
 //
 // Model (close to the indexer reader in src/chain/indexer.ts and the fake chains of test/calltx.unit.ts / settle.unit.ts):
-//  - Chain time moves only when the chain is asked (observe: +tickMs) or when the lab advances it. Never the local clock.
+//  - Chain time moves only when the chain is asked or when the lab advances it, never by itself. An ask moves it tickMs
+//    (a lab second), so a subject that polls every 2 ms sees a block within milliseconds. That speed-up is for the first
+//    fastAsks asks in a row (5 minutes of chain time); a subject that goes on asking after them waits by the clock on its
+//    wall (call-guard's settling window, 30 s by default; an app's own timeout), and there chain time moves as fast as that
+//    clock does. Otherwise 30 s of asking would be 4 hours of chain time and every TTL would pass inside one wait, which no
+//    chain does. The count starts again with each proof, balance, submit and each time the lab moves the clock. The rule
+//    is the same for every subject; none is told of it.
 //  - A submitted tx lands blockMs of chain time after it was accepted, and only if that is not past its TTL. The lab can
 //    give other results (FailFallible / FailEntirely / a late or re-landing, landingRule) and an indexer that lags
 //    (headLagMs, staleMs); see Landing.
@@ -57,6 +63,9 @@ interface Rec { tx: FakeTx; acceptedAt: number; landings: Landing[]; staleMs: nu
 export class FakeChain implements Backend {
   timeMs = Date.parse('2026-12-19T12:00:00.000Z');
   tickMs = 1_000;
+  /** Asks in a row that move chain time by tickMs each; after them it moves by the wall clock (see the header). */
+  fastAsks = 300;
+  private asked = 0; private askedAt = 0;
   blockMs = 6_000;
   ttlMs = 10 * 60_000;
   genesisHash = hex();
@@ -85,6 +94,14 @@ export class FakeChain implements Backend {
   private recs = new Map<string, Rec>();
   stats = { proofs: 0, balances: 0, submits: 0, observes: 0 };
 
+  private tick() {
+    const now = Date.now();
+    this.timeMs += ++this.asked <= this.fastAsks ? this.tickMs : Math.max(0, now - this.askedAt);
+    this.askedAt = now;
+  }
+  /** A new step of a call, or the lab moved the clock: the next asks are fast again. */
+  private fresh() { this.asked = 0; }
+
   /** The best result of a rec as seen at chain time `t` (stale: as the indexer shows it). */
   private best(r: Rec, t: number, indexer: boolean): TxStatus | undefined {
     let b: TxStatus | undefined;
@@ -100,10 +117,10 @@ export class FakeChain implements Backend {
     return { time, found: r && status ? { txId: r.tx.id, status, blockHeight: this.heightOf(r) } : null };
   }
 
-  async prove(tx: FakeTx): Promise<FakeTx> { this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
-  async balance(tx: FakeTx, account?: string, device?: string): Promise<FakeTx> { this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}), ...(device ? { device } : {}) }; } // the wallet sets the TTL and signs with its account (device: a lab tag for counting, LAB4 bench)
+  async prove(tx: FakeTx): Promise<FakeTx> { this.fresh(); this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
+  async balance(tx: FakeTx, account?: string, device?: string): Promise<FakeTx> { this.fresh(); this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}), ...(device ? { device } : {}) }; } // the wallet sets the TTL and signs with its account (device: a lab tag for counting, LAB4 bench)
   async submit(tx: FakeTx): Promise<string> {
-    this.stats.submits++;
+    this.fresh(); this.stats.submits++;
     if (tx?.stage !== 'finalized') throw new Error('1010: Invalid Transaction: not finalized');
     if (tx.ttl < this.timeMs) throw new Error('1010: Invalid Transaction: Custom error: ttl passed');
     if (!this.recs.has(tx.id)) {
@@ -118,12 +135,12 @@ export class FakeChain implements Backend {
     let time = this.timeMs - this.headLagMs; // read before the lookups (as the indexer reader: R1 then R2)
     let found: ChainAnswerWire['found'] = null;
     for (const id of ids) { const s = this.seen(id); time = Math.min(time, s.time); if (s.found && (!found || RANK[s.found.status] < RANK[found.status])) found = s.found; }
-    this.timeMs += this.tickMs;
+    this.tick();
     return { time, found, network: this.genesisHash };
   }
   async genesis() { return this.genesisHash; }
   async queryTx(id: string) {
-    this.timeMs += this.tickMs;
+    this.tick();
     return this.seen(id).found;
   }
   async now() { return this.timeMs - this.headLagMs; }
@@ -171,18 +188,18 @@ export class FakeChain implements Backend {
         data[f.alias] = !r ? [] : r.landings.filter((l) => l.at + r.staleMs <= lookupAt).map((l) => ({ hash: id, block: { height: this.hAt(l.at) }, transactionResult: { status: GQL[l.status], segments: [] }, contractActions: [] }));
       } else return { errors: [{ message: `lab indexer: no field ${f.name}` }] };
     }
-    this.timeMs += this.tickMs;
+    this.tick();
     return { data };
   }
 
   // ---- lab controls (never reachable from a device) ----
-  advance(ms: number) { this.timeMs += ms; }
+  advance(ms: number) { this.fresh(); this.timeMs += ms; }
   /** Move chain time to `t` if it is not there yet. */
-  advanceTo(t: number) { if (t > this.timeMs) this.timeMs = t; }
+  advanceTo(t: number) { this.fresh(); if (t > this.timeMs) this.timeMs = t; }
   /** Past every TTL the lab gave out so far, plus the margin, plus the 30 s of 4.1.4. */
-  advancePastTtl(marginMs: number) { this.timeMs += this.ttlMs + marginMs + 31_000; }
+  advancePastTtl(marginMs: number) { this.fresh(); this.timeMs += this.ttlMs + marginMs + 31_000; }
   /** A new chain: the old txs are gone. keepGenesis: a re-created devnet with a deterministic genesis (only block 1 on differs; T0 a6). */
-  restart(o: { keepGenesis?: boolean } = {}) { if (!o.keepGenesis) this.genesisHash = hex(); this.instance = hex(); this.recs.clear(); this.height = 1; }
+  restart(o: { keepGenesis?: boolean } = {}) { this.fresh(); if (!o.keepGenesis) this.genesisHash = hex(); this.instance = hex(); this.recs.clear(); this.height = 1; }
   /** The last tx the chain accepted (its TTL and accept time: scene 4 chain variants step time around them). */
   lastAccepted() { let l: Rec | undefined; for (const r of this.recs.values()) if (!l || r.acceptedAt >= l.acceptedAt) l = r; return l && { id: l.tx.id, ttl: l.tx.ttl, acceptedAt: l.acceptedAt }; }
   /** Calls of one private state whose effect is on the chain now (best result SucceedEntirely), as the chain (not the indexer) sees them; of one wallet account if given (scene 19). */

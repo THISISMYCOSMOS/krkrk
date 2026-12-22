@@ -54,6 +54,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | 내보낼 키에 옆 항목(`<키>.r.<id>`)이 있음, 일지 목록을 못 읽음 | 그 키(목록을 못 읽으면 모든 키) `skipped: 'busy'` | 같은 시험 |
 | 파일에 S8 표시가 있는 항목(조작된 파일) | 파일 전체 `unreadable`. `vault.archive()`는 같은 규칙으로 그 항목을 버림 | `test/portable.verdicts.ts` "forged carried entries", `portable.realvault.ts` archive 시험 |
 | 가져올 기기에 그 키의 옆 항목이 있음 | 그 키 `busy`, 아무것도 안 씀. 옆 항목이 정해진 뒤(`reconcile()`)에는 평소 판정 | `portable.realvault.ts` "import onto a device with a refused call moved aside…" |
+| 내보낼 키에 "들어갔다" 표시(`landed`: 거절됐다던 호출이 착지해 저장됨, 사람에게 아직 안 알림)만 있음 | 상태를 평소대로 실음. 표시는 안 실음(알릴 사람은 이 기기에 있음) | `portable.export.ts` "I35: a landed marker …", `portable.realvault.ts` "real vault (I35, ACCEPT-R3A) …" |
+| 가져올 기기의 그 키에 `landed` 표시가 있음(자리나 옆) | 그 키 `busy`. 사유는 "사람에게 알리고 `guard.acknowledge()`, 또는 한 번 더 호출". 그 뒤에는 평소 판정 | `portable.export.ts` "I35: importing onto a key with a landed marker …" |
 | 판정 뒤 `guard.open` 직전에 옆 항목이 생김 | `open` 전에 다시 물어 그 키 `race`, 실린 호출은 안 씀 | `portable.realvault.ts` "between the verdict and open()" |
 
 `guard.open({ phase: 'submitted' })`는 옆의 거절된 호출을 지나간 것으로 적지 않아요(`passedRefused` 없음, ACCEPT-S8 "남은 틈"). 둘 다 착지하면 연 호출은 혼자인 듯 `stored`가 되고, 옆 호출은 `conflict`(이유 `double-landing`이 아님)로 사람에게 가요. portable은 위 `busy`·`race` 때문에 이 길에 들어가지 않아요. 앱이 `open({ phase: 'submitted' })`를 직접 부르는 경우는 README 한계 목록에 있어요.

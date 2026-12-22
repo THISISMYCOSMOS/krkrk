@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, o
 import { hostname, uptime } from 'node:os';
 import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
-import { deriveKey, newSalt, seal, unseal } from '../core/seal.ts';
+import { deriveKeys, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
 import { nodeLiveness } from '../lock/owner.ts';
 
@@ -93,7 +93,8 @@ export interface FileJournalOptions {
 /** One encrypted file per (contract, private state). See the header for the cross-process rules. */
 export class FileJournalStore implements JournalStore {
   private dir: string;
-  private k: Promise<CryptoKey>;
+  /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
+  private k: Promise<CryptoKey[]>;
   readonly readOnly: boolean;
   private holdStaleMs: number;
   private me: Owner;
@@ -122,7 +123,7 @@ export class FileJournalStore implements JournalStore {
       if (!existsSync(saltFile)) { linkNew(saltFile, newSalt(), true); syncDir(dir); }
     }
     this.salt = readFileSync(saltFile, 'utf8').trim();
-    this.k = deriveKey(password, this.salt);
+    this.k = deriveKeys(password, this.salt);
     this.k.catch(() => {}); // surfaced on first use
   }
   private file(key: string) { return path.join(this.dir, `${key}.entry`); }
@@ -138,7 +139,7 @@ export class FileJournalStore implements JournalStore {
     catch (err: any) { return err?.code === 'ENOENT' ? `the journal folder's salt file is gone (${path.join(this.dir, 'salt')}): no entry can be read after a restart` : `the journal folder's salt file cannot be read (${String(err?.message ?? err).slice(0, 120)})`; }
     return now === this.salt ? null : 'the journal folder holds another salt than the one its entries were sealed with (deleted and made again by another process?): they cannot be read after a restart';
   }
-  private async box(e: JournalEntry) { return seal(await this.k, encode(e)); }
+  private async box(e: JournalEntry) { return seal((await this.k)[0], encode(e)); }
   private writable() { if (this.readOnly) throw new Error('call-guard: this journal was opened read-only'); }
 
   async create(e: JournalEntry) {
@@ -198,7 +199,7 @@ export class FileJournalStore implements JournalStore {
     if (raw === null) return { kind: 'none' };
     if (raw.trim() === '') return { kind: 'empty' };
     let e: JournalEntry;
-    try { e = decode<JournalEntry>(await unseal(await this.k, raw)); }
+    try { e = decode<JournalEntry>(await unsealAny(await this.k, raw)); }
     catch (err) { throw new JournalUnreadableError(key, err); }
     // An entry sealed for another key (a file copied or renamed in the folder) is not this private state's call.
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its file name`));
