@@ -426,6 +426,7 @@ B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이
 - **거절 뒤 바로 다시 누르면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
 - **착지한 거절 호출은 표식으로 남아요.** 위 `reason: 'refused-landed'`와 `guard.acknowledge()`예요. `doctor`는 이런 항목을 "saved, the app has not told the user yet"이라고 말해요. 표식은 백업을 막지 않아요.
 - **노드의 `1010`을 보고 항목을 바로 지우던 선택 사항을 없앴어요.** 이미 착지한 거래의 사본에도 `1010`이 와서 상태를 잃었어요. 그 옵션을 넘기면 `createCallGuard`가 까닭을 말하고 던져요.
+- **알림은 한 번이에요.** 거절된 호출을 옆으로 옮기다 페이지가 죽으면 같은 호출의 항목이 둘 남는데, 이제 `acknowledge()`나 다음 누름이 표식을 둘 다 지워요. 그리고 `open()`이 앞 거절된 호출의 상태를 저장하지 못해 던질 때 제 항목을 남기지 않아요(보내지 않은 호출을 TTL까지 지켜봤어요). 둘 다 무작위 모델이 찾았어요.
 - **다른 망의 저장소로는 보내지 않아요(I48).** `callTx`·`open()`은 증명·일지 전에, 끊긴 호출을 다시 보내기 전에도 `privateStateProvider.checkNetwork?.()`를 불러요(vault에 있어요). 던지면 아무것도 보내지 않고 `NotSentError`(`cause`가 그 오류)예요. 이 메서드가 없는 저장소는 묻지 않아요.
 - **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등).
 - **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.

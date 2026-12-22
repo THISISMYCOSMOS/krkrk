@@ -505,7 +505,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X114', name: 'ACCEPTANCE-RC3 #1: 거절됐다던 호출이 들어가 저장되면 알리지 않고 항목을 지움 (다시 누르면 두 번 들어감)', inv: 'I35', patches: [
     { file: G, from: '    const mark = after && !told;\n', to: '    const mark = false;\n' }] },
   { id: 'X115', name: 'ACCEPTANCE-RC3 #1: 다음 호출이 표시(landed)를 알리고도 지우지 않음 (누를 때마다 막힘, 한 번이 아님)', inv: 'I35', patches: [
-    { file: G, from: '      const m = told ? await removeEntry(e) : await landedKept(e);\n', to: '      const m = await landedKept(e);\n' }] },
+    { file: G, from: '      const m = told ? await clearMark(e, held) : await landedKept(e);\n', to: '      const m = await landedKept(e);\n' }] },
   { id: 'X116', name: 'ACCEPTANCE-RC3 #1: acknowledge()가 아직 안 들어간 거절 항목도 지움 (늦게 들어가면 상태를 잃음)', inv: 'I35/I1', patches: [
     { file: G, from: '      if (!isLandedMark(e)) throw new Error(`call-guard: this call is not a refused call that landed', to: '      if (false) throw new Error(`call-guard: this call is not a refused call that landed' }] },
   { id: 'X117', name: 'ACCEPTANCE-RC3 #1: 표시를 봐도 다음 호출을 막지 않고 지우고 보냄', inv: 'I35', patches: [
@@ -574,6 +574,10 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "ms !== undefined && typeof e.tx === 'string' && e.tx !== '' && !e.refused", to: 'ms !== undefined && !e.refused' }] },
   { id: 'X146', name: 'CallNotStoredError의 이름이 "Error"', inv: '오류 이름', patches: [
     { file: G, from: "    this.name = 'CallNotStoredError';\n", to: '' }] },
+  { id: 'X147', name: '보내기 전에 InvariantError로 끝난 open()이 제 항목을 남김 (안 보낸 호출을 TTL까지 지켜봄)', inv: 'I20', patches: [
+    { file: G, from: "or it would be watched to its TTL as if it had been (I20)\n            if (held()) await", to: "or it would be watched to its TTL as if it had been (I20)\n            if (held() && !(err instanceof InvariantError)) await" }] },
+  { id: 'X148', name: '옆으로 옮기다 죽어 둘이 된 거절된 호출의 표시를 하나만 지움 (사람에게 또 알림)', inv: 'I35', patches: [
+    { file: G, from: 'const copy = twin?.id === e.id ? await removeEntry(twin) : null;', to: 'const copy = null as Awaited<ReturnType<typeof removeEntry>> | null; void twin;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

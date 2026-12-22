@@ -1759,6 +1759,14 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // bytes, and the store does not keep its state (I5): the held call ends and must leave no reservation
   [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'set:noop', nth: 1 }, sw: null }] as Step[], false, true],
+  // the same for open() (R4, found by seed 911484218): it threw I5 but left its own 'submitting' entry
+  [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'open', ps: 'a', delta: 1, fate: 'land', landSec: 0, lagSec: 0, ttlSec: 30, node: 'ok', cut: { kind: 'fail', point: 'set:noop', nth: 1 }, re: 'none', era: undefined }] as Step[], false, true],
+  // I35 (R4, found by FC_RUNS=20000 seed 303): the page dies while a refused call is moved aside (two copies of it), then it
+  // lands: acknowledge() must clear both markers
+  [false, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'crash', point: 'remove:before', nth: 1 }, sw: null },
+    { t: 'nearTtl', sec: 30 }, { t: 'reconcile2' }, { t: 'ack', ps: 'b', bySlot: false }] as Step[], false, true],
 ];
 await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });

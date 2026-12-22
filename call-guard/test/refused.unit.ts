@@ -126,6 +126,18 @@ async function stoppedOnce(w: ReturnType<typeof world>, id: string) {
   }
   console.log('ok #1 a refused call moved aside and then landed: the same marker under its side key, told once or acknowledged (by that key or the private state\'s)');
 }
+{ // R4 (model seed 303): the page died while the refused call was moved aside, so two copies of it are left (one id, slot
+  // and side), then it landed: both are marked, and telling the person once clears both
+  for (const way of ['press', 'acknowledge the side copy', 'acknowledge the slot copy'] as const) {
+    const w = world(); w.relay = false; const g = w.guard(); const { e } = await g.press(); const id = e.refusedEntry.id; w.refuse = false;
+    const cur = (await w.jj.get(K))!; assert.ok(await w.jj.create({ ...cur, key: sideKey(K, id), slot: K })); w.landed.add('ab02');
+    const rs = await w.guard().reconcile(); assert.deepEqual(rs.map((r) => [r.outcome, r.reason, r.entry?.id]), [['stored', 'refused-landed', id], ['stored', 'refused-landed', id]]);
+    if (way === 'press') { await stoppedOnce(w, id); continue; }
+    const rec = await w.guard().acknowledge(way === 'acknowledge the side copy' ? sideKey(K, id) : K, { id }); assert.deepEqual([rec?.journal, (await w.jj.list()).entries.length], ['removed', 0], way);
+    const n = await w.guard().press(); assert.ok(n.v, String(n.e)); assert.deepEqual(w.books(), [2, 2]);
+  }
+  console.log('ok #1 two copies of one refused call (the page died while it was moved aside): told once or acknowledged once, both markers go');
+}
 { // the mark cannot be written: the refused entry stays as it was, marked at the next pass; the next press is stopped either way
   for (const again of [true, false]) {
     const w = world(); const g = w.guard(); const { e } = await g.press(); w.refuse = false; const j: any = w.jj; const put = j.put.bind(j); let bad = true;

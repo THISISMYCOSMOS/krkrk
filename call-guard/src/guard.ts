@@ -740,8 +740,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
     // ACCEPTANCE-RC3 #1: a refused call already seen landed and saved is not asked about again: it waits to be told
     if (!other && isLandedMark(e)) {
-      if (told && !held()) return lostHold('before removing its journal entry');
-      const m = told ? await removeEntry(e) : await landedKept(e);
+      const m = told ? await clearMark(e, held) : await landedKept(e);
+      if (!m) return lostHold('before removing its journal entry');
       return { outcome: 'stored', reason: 'refused-landed', journal: m.journal, detail: `the wallet said it refused this call (${e.refused}), but it landed (seen ${e.landed}) and its private state is saved${told ? '' : `; ${TELL}`}${m.note}` };
     }
     if (isPreSubmit(e)) o = { pre: true, ownerAlive: !ownRun(e.owner) && live.alive(e.owner, e.updatedAt), scope, era: eraNow() };
@@ -822,6 +822,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     catch (err) { if (err instanceof InvariantError) throw err; fault = `; marking it as landed failed (${why(err)}): the next reconcile() does it`; }
     const k = await landedKept(e);
     return { journal: k.journal, note: `; the wallet had said it refused this call: ${TELL}${fault}${k.note}` };
+  }
+  /**
+   * The person knows: the marker goes. A page that died in moveAside() left a second copy of this call (one id, in the
+   * slot and aside, one lock): it goes too, or the person would be told again. One that cannot be read stays; reconcile() reports it.
+   * null: the lock was lost before e went (I34, asked right before each remove).
+   */
+  async function clearMark(e: JournalEntry, held: () => boolean): Promise<{ journal: JournalState; note: string } | null> {
+    const twin = await journal.get(isSideKey(e.key) ? lockKeyOf(e.key) : sideKey(e.key, e.id)).catch(() => null);
+    if (!held()) return null;
+    const copy = twin?.id === e.id ? await removeEntry(twin) : null;
+    if (copy && !held()) return null;
+    const own = await removeEntry(e);
+    return copy && copy.journal !== 'removed' ? copy : own;
   }
   /** I31 for a marker: 'kept' only if it reads back with its id and a restart can read it. */
   async function landedKept(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
@@ -1844,8 +1857,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!e || e.id !== seen.id) return null;
       if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; acknowledge() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
       if (!isLandedMark(e)) throw new Error(`call-guard: this call is not a refused call that landed (phase ${e.phase}${e.refused ? ', refused, not seen landed yet' : ''}): there is nothing to acknowledge; reconcile() or watch() settles it. Nothing is changed`);
-      if (!held()) throw new Error(`call-guard: ${LOST}; acknowledge() removed nothing (I34). Nothing is changed`);
-      const rm = await removeEntry(e);
+      const rm = await clearMark(e, held);
+      if (!rm) throw new Error(`call-guard: ${LOST}; acknowledge() did not clear this entry (I34)`);
       const rec: AcknowledgeRecord = { key: e.key, action: 'acknowledge', entry: entryInfo(e), journal: rm.journal };
       emit({ kind: 'resolved', ...rec, detail: `the user knows this refused call landed${rm.note}` });
       return rec;
@@ -1945,7 +1958,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
             const past = await markPassed(await recheckAside(aside, held, entry, began), entry, held); // RC3 #2: its settling window first
             if (past.length) await update(entry, { passedRefused: past });
           } catch (err) {
-            if (held() && !(err instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {});
+            // Also for an InvariantError (e.g. saving the refused call that landed failed, I5): nothing was sent, so as in callTx
+            // only this call's own entry goes, or it would be watched to its TTL as if it had been (I20)
+            if (held()) await journal.remove(key, entry.id).catch(() => {});
             throw err instanceof NotSentError || err instanceof InvariantError || err instanceof PendingCallError ? err : new NotSentError(`call-guard: this call could not journal the refused calls it goes past (${why(err)}); its entry was removed, do not submit`, { cause: err });
           }
         }
