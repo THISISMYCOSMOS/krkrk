@@ -704,6 +704,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const b1At = (h: number) => (h >= 1 ? { hash: bhash(1), timestamp: W.base + 1000 } : null);
   const entInst = new Map<string, number>(); // entry id -> the chain instance it was created on (the model's own record)
   /** I14: the entry was written on another network or another instance of this one (restated from the model's world). */
+  const untold = new Set<string>(); // I14 residual ①: entries nothing can tell from this chain instance's (see 'recreate'); their removal is not held against I14 either (seed 1711072283, also on 3c59421)
   const foreignE = (e: { id?: string; network?: string }) => (!!e.network && e.network !== W.genesis) || (entInst.get(e.id ?? '') ?? W.inst) !== W.inst;
   // What an indexer that has indexed up to time `at` lists for this tx (each landing shows lagSec after its block).
   const listed = (tx: Tx, at: number) => tx.network !== W.genesis || tx.inst !== W.inst || !tx.arrived ? [] : tx.lands.filter((l) => l.at <= tx.ttl && l.at + tx.lagSec * 1000 <= at);
@@ -1223,7 +1224,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     W.log.push(JSON.stringify(s));
     const before = await snapshot();
     // (a marker of a refused call that landed is settled: it is told whatever network the app is on now, ACCEPTANCE-RC3 #1)
-    const foreignBefore = (await inner.list()).entries.filter((e) => foreignE(e) && !e.landed && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
+    const foreignBefore = (await inner.list()).entries.filter((e) => foreignE(e) && !untold.has(e.id) && !e.landed && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
     const downAll = W.down;
     const evFrom = events.length;
     const unscopedBefore = scoped ? (await inner.list()).entries.filter((e) => e.scope === undefined).map((e) => e.id) : []; // I29
@@ -1494,7 +1495,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I14 residual ①: an entry written without origin (the indexer had no block 1 yet when it was made) on a chain
       // re-created within its TTL + margin cannot be told from this instance's: the model does not hold I1 for its tx
       // (INVARIANTS.md I14 "남은 틈"; found by FC_RUNS=30000 seed 1723029664)
-      for (const e of (await inner.list()).entries) if (!e.origin && validTtl(e.ttl) && Date.parse(e.ttl) + MARGIN >= W.base + 1000) for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx && !W.human.has(tx.tag)) { W.human.add(tx.tag); count('recreate: entry without origin within its TTL (I14 residual)'); } }
+      for (const e of (await inner.list()).entries) if (!e.origin && validTtl(e.ttl) && Date.parse(e.ttl) + MARGIN >= W.base + 1000) { untold.add(e.id); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx && !W.human.has(tx.tag)) { W.human.add(tx.tag); count('recreate: entry without origin within its TTL (I14 residual)'); } } }
     }
     else if (s.t === 'restore') {
       // back to the state before the current one (rebuilt exactly: same fields, same hash); what it undoes is the app's doing
