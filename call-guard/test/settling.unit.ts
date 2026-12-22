@@ -102,6 +102,13 @@ const landedError = (e: any) => e?.constructor.name === 'RefusedCallLandedError'
   x.onSleep = () => { lost = true; }; const r = await x.guard().press(); assert.ok(r.e instanceof PendingCallError, String(r.e)); assert.match(r.e.message, /while this call waited to see whether the earlier call the wallet refused gets onto the chain; not submitted/); assert.equal(x.sentAt.length, 1);
   console.log('ok #2 a third press during the hold: PendingCallError (the lock is held); the lock lost during it: not sent (I34)');
 }
+{ // the same for open() (R4, model seed 911484218): it threw I5 but left its own entry, watched to its TTL as if it had been sent
+  const w = world(); await w.refused(); w.saves = false;
+  const e: any = await w.guard().open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'pay', txIds: ['ee01'], ttl: w.wall + 600_000, nextPrivateState: { total: 1n } } as any).then(() => null, (x) => x);
+  assert.equal(e?.id, 'I5', String(e)); assert.deepEqual((await w.j.list()).entries.map((x) => [x.refused !== undefined, x.txIds!.includes('ee01')]), [[true, false]], 'only the refused call is left');
+  w.saves = true; assert.ok(landedError((await w.guard().press()).e)); assert.deepEqual(w.books(), [1, 1]);
+  console.log('ok #2 the same for open(): it throws I5 and leaves no entry of its own; the next press saves the refused call and says so');
+}
 { // open(): the app sends by itself right after it returns, so it waits before returning
   const spec = (w: ReturnType<typeof world>) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'pay', txIds: ['ab77'], ttl: w.wall + 600_000, nextPrivateState: { total: 1n } });
   const w = world(); await w.refused(); await assert.rejects(w.guard().open(spec(w) as any), landedError); assert.deepEqual([(await w.j.list()).entries.length, w.books()], [0, [1, 1]]);

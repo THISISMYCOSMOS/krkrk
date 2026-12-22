@@ -16,6 +16,7 @@ import path from 'node:path';
 import { FileJournalStore, type EntryInfo } from '../src/journal.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { stuckReason } from '../src/core/invariants.ts';
+import { isLandedMark } from '../src/core/types.ts';
 
 const USAGE = 'usage: CALL_GUARD_PASSWORD=<journal password, 12+ chars> npx call-guard doctor --journal <dir> [--indexer <graphql url>]';
 const USAGE_ALL = [
@@ -75,7 +76,10 @@ async function main() {
     const settle = `TTL ${e.ttl ?? '?'}; run the DApp so guard.reconcile() can save or drop it`;
     let line: string;
     const stuck = stuckReason(e as any);
-    if (stuck) {
+    if (isLandedMark(e)) {
+      // I35: nothing is left to settle, whatever the indexer says; only the app can know that its user was told
+      line = `saved, the app has not told the user yet: ${head}: the wallet said it refused this call, but it landed (seen ${e.landed}) and its private state is saved; once the user knows, the DApp clears it with guard.acknowledge('${e.key}', { id: '${e.id}' })`;
+    } else if (stuck) {
       // I21: reconcile() can never settle it. discard refuses if the chain shows its tx landed (then resolve()).
       line = `stuck: ${head}: ${stuck}; reconcile() can never settle it. If the chain does not show it landed, the DApp removes it with guard.discard('${e.key}', { force: true, reason: '<why>' }) (its candidate private state is lost; discard refuses a landed tx: use resolve())`;
     } else if (e.phase === 'reserved' || e.phase === 'built') {

@@ -29,12 +29,16 @@ export function decode<T = unknown>(text: string): T {
   }) as T;
 }
 
-/** A private state (or part of one) the journal cannot carry exactly (I26). `path` names the first bad value. */
+/**
+ * A private state (or part of one) the journal cannot carry exactly (I26). `path` says where the first bad value sits.
+ * V-I16: never an object's key names, which can be secrets themselves (a code or an address used as a key), only their
+ * place: `state{#3}[0]` is the first item of the array under the object's third key (Object.keys(state)[2]).
+ */
 export class JournalValueError extends NotSentError { // I35: thrown before anything is journaled or sent
   path: string; kind: string;
   constructor(path: string, kind: string) {
-    super(`call-guard: private state value at ${path} is ${kind}, which the journal cannot store exactly (I26). Allowed: null, boolean, string, finite number, bigint, Uint8Array, arrays and plain objects of these. Convert Map/Set/Date/class instances to plain objects/arrays (e.g. Map -> [[k, v], ...], Date -> number). Nothing was sent.`);
-    this.path = path; this.kind = kind;
+    super(`call-guard: private state value at ${path} is ${kind}, which the journal cannot store exactly (I26; {#n} is the n-th key of that object, its name is left out because it may be secret). Allowed: null, boolean, string, finite number, bigint, Uint8Array, arrays and plain objects of these. Convert Map/Set/Date/class instances to plain objects/arrays (e.g. Map -> [[k, v], ...], Date -> number). Nothing was sent.`);
+    this.name = 'JournalValueError'; this.path = path; this.kind = kind;
   }
 }
 
@@ -45,7 +49,7 @@ const kindOf = (x: unknown): string => {
   const name = (Object.getPrototypeOf(x) as any)?.constructor?.name;
   return `a ${typeof name === 'string' && name ? name : 'non-plain object'}`;
 };
-const prop = (path: string, k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? `${path}.${k}` : `${path}[${JSON.stringify(k)}]`);
+const nth = (path: string, i: number) => `${path}{#${i + 1}}`;
 
 /**
  * I26: throw JournalValueError unless decode(encode(value)) equals value and stateHash tells it apart from every other
@@ -84,11 +88,12 @@ function walk(x: unknown, path: string, seen: Set<object>): void {
     if (Object.getOwnPropertySymbols(x).length) throw new JournalValueError(path, 'an object with symbol keys');
     const names = Object.getOwnPropertyNames(x);
     if (names.length === 1 && (names[0] === '$b' || names[0] === '$u')) throw new JournalValueError(path, `an object whose only key is the codec tag ${names[0]}`);
-    for (const k of names) {
+    for (let i = 0; i < names.length; i++) {
+      const k = names[i], at = nth(path, i);
       const d = Object.getOwnPropertyDescriptor(x, k)!;
-      if (!d.enumerable || !('value' in d)) throw new JournalValueError(prop(path, k), 'a non-enumerable or accessor property');
-      if (d.value === undefined) throw new JournalValueError(prop(path, k), 'undefined (drop the key or use null)');
-      walk(d.value, prop(path, k), seen);
+      if (!d.enumerable || !('value' in d)) throw new JournalValueError(at, 'a non-enumerable or accessor property');
+      if (d.value === undefined) throw new JournalValueError(at, 'undefined (drop the key or use null)');
+      walk(d.value, at, seen);
     }
   } finally { seen.delete(x); }
 }

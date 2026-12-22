@@ -62,7 +62,7 @@ function anchors(text: string): Set<string> {
   return out;
 }
 /** Links known to be broken in a doc that another lane is editing now (docs/INVARIANTS.md, ACCEPTANCE-RC3 round 3): printed, not a failure. Remove a line once it is fixed. */
-const PENDING = new Set(['CODEX-ASTRA-TRIAGE-2.md', 'FABLE-REVIEW-G.md', 'gate3/T3-RESULT.md', 'gate3/ACCEPT-S8.md'].map((u) => `docs/INVARIANTS.md: ${u}`));
+const PENDING = new Set<string>();
 const pending = new Set<string>();
 let links = 0;
 for (const doc of docs) {

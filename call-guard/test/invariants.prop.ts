@@ -305,7 +305,7 @@ if (!modelOnly) {
     const root: any = { r: x }; let cur: any = root; let k: string | number = 'r'; let path = 'state';
     for (const st of steps) {
       const box = typeof st === 'number' ? new Array(st + 1).fill(0) : {};
-      cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : /^[A-Za-z_$][\w$]*$/.test(st) ? `.${st}` : `[${JSON.stringify(st)}]`;
+      cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : '{#1}'; // a place, never the key's name
     }
     cur[k] = make();
     assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && (e.path === path || path.startsWith(e.path)) /* or a tag-only parent ({ $u: ... }) on the way */, path);
@@ -704,6 +704,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const b1At = (h: number) => (h >= 1 ? { hash: bhash(1), timestamp: W.base + 1000 } : null);
   const entInst = new Map<string, number>(); // entry id -> the chain instance it was created on (the model's own record)
   /** I14: the entry was written on another network or another instance of this one (restated from the model's world). */
+  let racedAway = new Set<string>(); // 'race': entries the concurrent reconcile() removed after the call was done with them
+  const untold = new Set<string>(); // I14 residual ①: entries nothing can tell from this chain instance's (see 'recreate'); their removal is not held against I14 either (seed 1711072283, also on 3c59421)
   const foreignE = (e: { id?: string; network?: string }) => (!!e.network && e.network !== W.genesis) || (entInst.get(e.id ?? '') ?? W.inst) !== W.inst;
   // What an indexer that has indexed up to time `at` lists for this tx (each landing shows lagSec after its block).
   const listed = (tx: Tx, at: number) => tx.network !== W.genesis || tx.inst !== W.inst || !tx.arrived ? [] : tx.lands.filter((l) => l.at <= tx.ttl && l.at + tx.lagSec * 1000 <= at);
@@ -1173,7 +1175,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     if (r.e instanceof PendingCallError && r.e.settled) {
       const st = r.e.settled; checkResults([st]); remember(st); count(`callTx:PendingCallError after settling the slot (${st.outcome})`);
       const cur = await rawGet(st.key);
-      if (st.journal === 'kept' && cur?.id !== st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
+      if (st.journal === 'kept' && cur?.id !== st.entry?.id && !racedAway.has(st.entry?.id ?? '')) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
       if (st.journal === 'removed' && cur?.id === st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal removed, but it is there`);
       // settled away and removed: the slot is the call's, unless the lock was lost right then (I34)
       if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key) && !(r.e instanceof RefusedCallLandedError)) bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
@@ -1223,7 +1225,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     W.log.push(JSON.stringify(s));
     const before = await snapshot();
     // (a marker of a refused call that landed is settled: it is told whatever network the app is on now, ACCEPTANCE-RC3 #1)
-    const foreignBefore = (await inner.list()).entries.filter((e) => foreignE(e) && !e.landed && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
+    const foreignBefore = (await inner.list()).entries.filter((e) => foreignE(e) && !untold.has(e.id) && !e.landed && (e.phase === 'submitting' || e.phase === 'submitted')).map((e) => e.id); // pre-submit: never sent, may go
     const downAll = W.down;
     const evFrom = events.length;
     const unscopedBefore = scoped ? (await inner.list()).entries.filter((e) => e.scope === undefined).map((e) => e.id) : []; // I29
@@ -1355,7 +1357,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     } else if (s.t === 'race') {
       W.submitCalled = false; W.nodeRejected = false; W.walletRefused = false; W.refusedEntry = undefined;
       const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call }), P.guard.reconcile()]);
-      await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call);
+      // the reconcile() beside it ran after the call and says it removed that entry: the call's 'kept' was true when said (seed 703, also on 3c59421)
+      racedAway = new Set(rc.status === 'fulfilled' ? rc.value.filter((x) => x.journal === 'removed').map((x) => x.entry?.id ?? '') : []);
+      await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call); racedAway = new Set();
       if (rc.status === 'fulfilled') checkResults(rc.value);
     } else if (s.t === 'resolve') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
@@ -1494,7 +1498,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I14 residual ①: an entry written without origin (the indexer had no block 1 yet when it was made) on a chain
       // re-created within its TTL + margin cannot be told from this instance's: the model does not hold I1 for its tx
       // (INVARIANTS.md I14 "남은 틈"; found by FC_RUNS=30000 seed 1723029664)
-      for (const e of (await inner.list()).entries) if (!e.origin && validTtl(e.ttl) && Date.parse(e.ttl) + MARGIN >= W.base + 1000) for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx && !W.human.has(tx.tag)) { W.human.add(tx.tag); count('recreate: entry without origin within its TTL (I14 residual)'); } }
+      for (const e of (await inner.list()).entries) if (!e.origin && validTtl(e.ttl) && Date.parse(e.ttl) + MARGIN >= W.base + 1000) { untold.add(e.id); for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx && !W.human.has(tx.tag)) { W.human.add(tx.tag); count('recreate: entry without origin within its TTL (I14 residual)'); } } }
     }
     else if (s.t === 'restore') {
       // back to the state before the current one (rebuilt exactly: same fields, same hash); what it undoes is the app's doing
@@ -1583,7 +1587,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     }
     await checkAll('drain');
     // I21 drain: every entry left has a way out: discard (foreign), discard with force (stuck), resolve (landed).
+    const cleared = new Set<string>(); // ids whose marker was acknowledged: that clears the call's second copy too (R4, clearMark)
     for (const e of (await inner.list()).entries) {
+      if (cleared.has(e.id) && (await inner.get(e.key).catch(() => null)) === null) continue;
       // the way out of an account's entry is that account's guard; of an entry without scope, the guard without scope (I29)
       let g = P.guard; let done = () => {};
       if (scoped && e.scope === undefined) { const L = proc({ legacy: true }); g = L.guard; done = () => liveRuns.delete(L.run); }
@@ -1597,6 +1603,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         : () => g.resolve(e.key, 'drop', { id, storedHash }, { allowLanded: true }); // the drainer accepts losing a landed candidate (I32 다)
       if (tag) W.human.add(tag);
       const r = await op(way as () => Promise<unknown>); done();
+      if (e.landed && !r.e) cleared.add(id);
       if (r.e) bad(`I21 drain: no way out for a ${e.phase} entry (${stuckReason(e) ?? 'settleable'}): ${String(r.e?.message ?? r.e).slice(0, 120)}`);
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
@@ -1759,6 +1766,19 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // bytes, and the store does not keep its state (I5): the held call ends and must leave no reservation
   [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'set:noop', nth: 1 }, sw: null }] as Step[], false, true],
+  // the same for open() (R4, found by seed 911484218): it threw I5 but left its own 'submitting' entry
+  [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'open', ps: 'a', delta: 1, fate: 'land', landSec: 0, lagSec: 0, ttlSec: 30, node: 'ok', cut: { kind: 'fail', point: 'set:noop', nth: 1 }, re: 'none', era: undefined }] as Step[], false, true],
+  // I35 (R4, found by FC_RUNS=20000 seed 303): the page dies while a refused call is moved aside (two copies of it), then it
+  // lands: acknowledge() must clear both markers
+  [false, [{ t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 60, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'crash', point: 'remove:before', nth: 1 }, sw: null },
+    { t: 'nearTtl', sec: 30 }, { t: 'reconcile2' }, { t: 'ack', ps: 'b', bySlot: false }] as Step[], false, true],
+  // the same two copies, the side one passed another refused call: a marker in the slot and a conflict aside, one
+  // acknowledge() clears both (seed -2066163740)
+  [false, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 60, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null }] as Step[], false, true],
 ];
 await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
@@ -1785,6 +1805,13 @@ const t1 = performance.now();
 // the next call (its remove failed after the save) both went to a person (seed 1370079937); ② a call that went past a
 // truly refused call, saved, remove failed: its "already saved" is a person's, who keeps the stored state (seed 1290668723)
 const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
+  // I31 (R4, seed 712): the second copy of a refused call cannot be removed when the next press is told: what is said about
+  // the slot's own entry stays true of the slot
+  [false, [{ t: 'intent', tries: [
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null, gap: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null, gap: { sec: 900, rec: true } },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null, gap: null }] },
+    { t: 'advance', sec: 1 }] as unknown as Step[]],
   [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'restart' }] as Step[]],
   [false, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },

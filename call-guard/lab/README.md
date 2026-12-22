@@ -54,6 +54,12 @@ node lab/cli.ts lab --scenes 'cut-after-submit#fail-entirely-relands'  # 장면 
 | `#indexer-stale` | TTL 1초 전 착지, (여유 −10초) 동안 "없음" | TTL + 여유/2 | 이른 `dropped` 0, `stored` |
 | `#indexer-stale-past-margin` | 위와 같고 TTL+여유+30초를 한참 넘게 "없음" | TTL + 여유/2 | **가정 밖**(`Scene.beyond`): 여유가 인덱서 지연을 덮는다는 가정을 깨요. 칸은 `caps` 밖, lost는 비교 결과(빨강 아님) |
 
+## 시간: 체인 시계와 lab이 기다리는 시간
+
+- 체인 시각은 물을 때만 가요. 한 번에 1초(`tickMs`)라서 2 ms마다 묻는 대상이 블록을 곧 봐요. 이 빨리 감기는 **이어서 묻는 처음 300번**(`fastAsks`, 체인 시간 5분)까지이고, 그 뒤로는 실제로 흐른 시간만큼만 가요. 증명·서명·제출을 하거나 lab이 시계를 옮기면 다시 처음부터 세요. 이 제한이 없으면 30초 기다리는 동안 체인은 4시간이 지나서, 기다림 한 번에 모든 TTL이 지나가요.
+- lab은 호출·`recover()`·`resolve()` 하나를 60초(`CALL_TIMEOUT_MS`)까지 기다려요. 예전 값 20초는 지갑 거절 뒤 call-guard의 기본 확인 시간(`refusedSettleMs` 30초)보다 짧아서, 앱이 답하기 전에 lab이 끊고 `stuck`으로 셌어요(`S3.wallet-reject.other-tab`).
+- 두 규칙은 모든 대상에 똑같아요. call-guard에만 따로 주는 설정은 없고, 지갑 거절 칸은 기본값 그대로 최대 30초를 기다려요. 바꾸기 전후를 아홉 대상 × 146칸으로 견줘 보면 그 칸의 두 대상(call-guard·vault-guard-portable)만 `stuck` → `ok`로 달라지고 나머지 1312칸은 관찰값(실제 걸린 시간·오류 문구 빼고)이 같아요.
+
 ## LAB3: 다음 호출은 언제나 직접, 개입 수 (docs/FABLE-JUDGE-GRID.md 2·4)
 
 - **엄격한 다음 호출**: 모든 장면이 끝에서 다음 호출을 직접 해요(`finish()`). 손으로 넣던 `next: true`(장면 15·16·17·18)와 `stuck` 면제(`skipStuck`: 4#fail-fallible, 18)를 없앴어요. 사람에게 남기는 항목(call-guard의 foreign·undecidable·conflict·unreadable)으로 다음 호출을 막는 대상은 남들과 똑같이 `stuck`이에요.

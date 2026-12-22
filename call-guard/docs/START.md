@@ -74,7 +74,7 @@ async function vote(choice: number) {
 4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 없어진 네트워크(다시 만든 테스트넷)의 `store-other-network`도 앱 쪽 일이에요: 저장소를 지우지 말고 다른 `name`으로 시작해 백업에서 가져오거나, `cg.vault`의 `archive()`·`rebaseNetwork()`를 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
-7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요.
+7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요. 같은 일지에서도 거절된 요청이 30초보다 늦게 들어가면 둘 다 들어갈 수 있어요(그때는 `double-landing`; 잰 숫자는 README 한계 24).
 
 ## 시험
 
@@ -83,4 +83,4 @@ async function vote(choice: number) {
 | `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict`, 시작 실패(`StartError`: 지갑 잠김·비밀 바뀜·저장 못 함), `join` 실패 12가지(이름마다 제 권고), 없는 계약 주소, 다른 망의 저장소(F9), 지갑 거절 넷(전달 전 거절 → 다음 호출 감·만료 뒤 `refused-gone`, 전달 뒤 거절·착지 → `refused-landed`, 다시 누름 → `already-done`·안 보냄, 둘 다 착지 → `double-landing`) | 22/22(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
 | `node test/start.kill.ts` | 자식 프로세스(디스크의 Level 저장소·파일 일지·파일 가짜 체인). 노드가 받은 직후 SIGKILL → 다음 시작 `saved`, 증명 중 SIGKILL → `did-not-land`(`sendAgain: true`), 블록 전 정상 종료(새로고침) → `checking` → 블록 뒤 `saved` | 10회 × 3장면(`test/logs/start-kill.txt`, 기본 실행은 3회), 착지한 요청 분실 0, 두 번 셈 0 |
 
-**정직한 상태:** 둘 다 가짜 체인이고 Node예요. 시작 길을 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요. 브라우저의 IndexedDB·Web Locks 대신 시험은 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
+**정직한 상태:** 둘 다 가짜 체인이고 Node예요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 실제 Chromium·Lace에서는 아직 돌리지 않았어요. 브라우저의 IndexedDB·Web Locks 대신 시험은 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).

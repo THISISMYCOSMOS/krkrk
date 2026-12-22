@@ -12,7 +12,7 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 25개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc4에서 선택 필드 `landed`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·지나간 표시 없음). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 25개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·지나간 표시 없음). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
@@ -92,13 +92,14 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | 필드 | 설명 |
 |---|---|
 | `v` | 봉투 버전. 지금은 `3`. 읽을 때 `3`이 아니면 "unsupported journal envelope"로 실패하고, 그 항목은 `unreadable`이 돼요. |
-| `kdf` | 키 유도 방식 이름. 늘 `"pbkdf2-sha256"`. 읽을 때 확인하지 않아요. |
-| `it` | PBKDF2 반복 횟수. 쓸 때 `PBKDF2_ITERATIONS`(600,000)를 적어요. 읽을 때는 이 값을 쓰지 않고 저장소가 만들 때 유도한 키를 써요. |
+| `kdf` | 키 유도 방식 이름. 늘 `"pbkdf2-sha256"`. 다른 이름이면 열어 보지 않고 "unsupported journal envelope"로 실패해요(`unreadable`, 항목은 그대로). 0.1.1-rc3의 R4 고침 전에는 확인하지 않았어요. |
+| `it` | PBKDF2 반복 횟수. 쓸 때 `PBKDF2_ITERATIONS`(600,000)를 적어요. 읽을 때는 저장소가 만들 때 유도한 키를 쓰니, 이 값이 양의 정수가 아니거나 600,000이 아니면 "unsupported journal envelope"로 실패해요(틀린 비밀번호로 보이지 않게). |
 | `iv` | AES-GCM 초기화 벡터. 쓸 때마다 새 난수 12바이트. |
 | `data` | AES-256-GCM 암호문과 태그를 이어 붙여 base64로 적은 것. |
 
 - 키: 비밀번호(12자 이상)와 32바이트 소금으로 PBKDF2-SHA256, 600,000회. 저장소마다 한 번 유도해서 써요. WebCrypto(`globalThis.crypto.subtle`)만 써서 Node 22 이상과 보안 맥락(https, localhost)의 브라우저에서 같은 코드가 돌아요.
 - 소금은 봉투에 없고 저장소에 따로 하나 있어요(6절). 소금이나 비밀번호가 바뀌면 모든 항목이 `unreadable`이에요.
+- **비밀번호의 유니코드 형태(NFC·NFD):** 같은 글자를 다른 운영체제에서 치면 다른 바이트일 수 있어요(한글·악센트). 쓸 때는 **친 그대로** 유도한 키로 봉하고(옛 일지·옛 판과 그대로 통함), 읽을 때는 그 키로 안 열리면 NFC·NFD 형태의 키로도 열어 봐요. 형태가 하나뿐인 비밀번호(ASCII 등)는 키도 하나예요. NFKC로만 같은 글자(전각 숫자 등)는 다른 비밀번호예요.
 - 암호화 전 평문은 `encode()`의 JSON이에요. `bigint`는 `{ "$b": "<10진수>" }`, `Uint8Array`는 `{ "$u": "<16진수>" }`로 적어요. `Buffer`를 쓰지 않아서 Node와 브라우저에서 같은 상태가 같은 해시를 가져요.
 - **값 범위(I26, 0.1.0-rc2):** `nextPrivateState`(그리고 해시하는 바탕 상태)는 이 코덱이 정확히 되살리는 값만 돼요: `null`, 불리언, 문자열, 유한한 수(`-0` 제외), `bigint`, `Uint8Array`(정확히 그 원형), 빈 칸·덧붙은 속성 없는 배열, 원형이 `Object.prototype`/`null`인 평범한 객체(열거 가능한 문자열 열쇠의 데이터 속성만)로 이것들을 담은 것. 열쇠가 `$b`나 `$u` **하나뿐인** 객체는 표지와 겹쳐서 빼요. 맨 위의 `undefined`/`null`은 "상태 없음"이에요. 그 밖(`Map`, `Set`, `Date`, 클래스 인스턴스, `Buffer`, 다른 TypedArray, `NaN`, `Infinity`, 객체·배열 안의 `undefined`, 순환)은 guard가 일지에 적기 전에 `JournalValueError`로 막아요(`src/core/codec.ts` `assertJournalable`). 그래서 이 범위에서는 `decode(encode(x))`가 `x`와 같아요. 형식 자체(표지 두 개)는 그대로예요.
 - `prevHash`·`nextHash` = `stateHash(x)` = SHA-256(16진수 소문자 64자) of `canonical(x)`: `encode`와 같은 표지를 쓰되 **객체 열쇠를 정렬**한 문자열이에요(0.1.0-rc2부터; rc1은 열쇠 순서 그대로의 `encode(x)`였어요). 저장소가 열쇠 순서를 바꿔 돌려줘도 같은 해시예요. 상태 없음(`null`/`undefined`)은 `"null"`의 해시예요.
@@ -137,7 +138,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `entries` | `<key>#id` | 그 항목의 `id`(평문). 같은 트랜잭션 안에서 주인을 확인하려고 봉투 옆에 둬요. 난수 UUID라 비공개 정보가 아니에요. |
 
 - 모든 쓰기는 `durability: 'strict'`인 readwrite 트랜잭션 하나이고, 트랜잭션이 끝난 뒤에 호출이 다음으로 가요.
-- `reopenable(key?, id?)`(0.1.1-rc4, I31, ACCEPTANCE-RC3 #7): 새로 고친 탭이 이 항목을 읽을 수 있는지 봐요. 데이터베이스를 이름으로 다시 열어(없으면 만들지 않음) `salt`가 이 저장소의 키를 만든 그 소금인지, `<key>#id`가 그 `id`인지 보고, 아니면 그 이유를 돌려줘요. 2초까지만 기다려요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요.
+- `reopenable(key?, id?)`(0.1.1-rc3, I31, ACCEPTANCE-RC3 #7): 새로 고친 탭이 이 항목을 읽을 수 있는지 봐요. 데이터베이스를 이름으로 다시 열어(없으면 만들지 않음) `salt`가 이 저장소의 키를 만든 그 소금인지, `<key>#id`가 그 `id`인지 보고, 아니면 그 이유를 돌려줘요. 2초까지만 기다려요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요.
 - `create()`는 같은 트랜잭션 안에서 키를 확인하고 `add()`해요. `put()`·`remove()`도 같은 트랜잭션 안에서 `<key>#id`를 확인해서, 탭 사이에서도 정확해요.
 - `get()`·`list()`는 봉투를 푼 항목의 `id`를 `<key>#id`와 맞대요(0.1.1). `#id`가 없거나 다른 호출의 것이면 그 항목은 읽을 수 없음(`JournalUnreadableError`, `list()`는 `unreadable`)이에요. guard의 `reconcile()`은 `unreadable`로 알리고 `discard(key)`로 지워요.
 - 봉투는 있는데 `#id`가 없으면 `put()`·`remove(key, id)`는 아무것도 바꾸지 않고 던져요(I33 나). `#id`가 다른 호출의 것이면 주인 확인은 `#id`를 따라가요: `put()`은 `JournalOwnershipError`, `remove(key, id)`는 그대로 둬요. 시험: `test/idb.unit.ts` "#id: written with every entry …", `test/journal-contract.unit.ts` "[indexeddb] …" 7줄.

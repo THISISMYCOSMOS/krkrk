@@ -133,6 +133,12 @@
           "era": {
             "type": "string"
           },
+          "refused": {
+            "type": "string"
+          },
+          "landed": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string"
           },

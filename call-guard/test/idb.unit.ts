@@ -102,3 +102,19 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   assert.match((await s7.reopenable(key, 'r1'))!, /is gone/); assert.ok(!(await indexedDB.databases()).some((d) => d.name === 'f7-r'), 'looking made the database again');
   console.log('ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)');
 }
+
+// R4: as test/journal.unit.ts: the password's other Unicode form opens the entries, sealed as typed; the envelope is checked.
+{
+  const nfc = '비밀번호를아주길게씁니다é'.normalize('NFC'), nfd = nfc.normalize('NFD'); const k = keyOf('c', 'nf');
+  for (const [i, [made, typed]] of [[nfc, nfd], [nfd, nfc]].entries()) {
+    const a = new IndexedDbJournalStore(`cg-nf-${i}`, made), b = new IndexedDbJournalStore(`cg-nf-${i}`, typed);
+    assert.equal(await a.create({ ...e, key: k }), true); assert.equal((await b.get(k))?.id, 'a');
+    await b.put({ ...e, key: k, phase: 'submitting' }); assert.equal((await a.get(k))?.phase, 'submitting'); assert.equal((await b.list()).entries.length, 1);
+    await assert.rejects(new IndexedDbJournalStore(`cg-nf-${i}`, `${typed}x`).get(k), JournalUnreadableError);
+  }
+  const db: IDBDatabase = await new Promise((ok, bad) => { const r = indexedDB.open('cg-nf-0'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+  const rw = <T>(f: (os: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((ok, bad) => { const t = db.transaction('entries', 'readwrite'); const r = f(t.objectStore('entries')); t.oncomplete = () => ok(r.result); t.onerror = () => bad(t.error); });
+  const good = String(await rw((os) => os.get(k))); await rw((os) => os.put(JSON.stringify({ ...JSON.parse(good), it: 1 }), k));
+  await assert.rejects(new IndexedDbJournalStore('cg-nf-0', nfc).get(k), (x: any) => x instanceof JournalUnreadableError && /unsupported journal envelope/.test(x.message)); db.close();
+  console.log('ok R4 NFC and NFD forms of the journal password open each other\'s entries; another iteration count in the envelope: unreadable by name');
+}

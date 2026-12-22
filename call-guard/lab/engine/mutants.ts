@@ -12,7 +12,7 @@ const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 interface Patch { file: string; from: string; to: string }
 export interface LabMutant { id: string; name: string; patches: Patch[]; alt?: Patch[][] }
 const G = 'src/guard.ts', D = 'src/core/decide.ts';
-const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin, fastDrop);\n', to: '' };
+const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
 /** Mutations of test/mutants.ts that touch a verdict the lab grid can see (L4: at least 5). */
 export const LAB_MUTANTS: LabMutant[] = [
@@ -30,11 +30,11 @@ export const LAB_MUTANTS: LabMutant[] = [
     alt: [[{ file: G, from: "    if (d.action === 'save') {\n      const gate = await scopeHere('before saving its private state');", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      const gate = await scopeHere('before saving its private state');" }],
       [{ file: G, from: "    if (d.action === 'save') {\n      if (!held()) return lostHold('before saving its private state'); // I34\n", to: "    if (d.action === 'save') {\n      await journal.remove(e.key, e.id);\n      if (!held()) return lostHold('before saving its private state'); // I34\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', patches: [
-    { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }] },
+    { file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (true) { await journal.remove(key, entry.id)' }] },
   { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제', patches: [
     { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },
     { file: D, from: '      if (cross && late) return crossEra(', to: '      if (false) return crossEra(' },
-    { file: D, from: '      if ((fastDrop || late) && !cross) return', to: '      if (fastDrop || late) return' }] },
+    { file: D, from: '      if (late && !cross) return', to: '      if (late) return' }] },
 ];
 
 function applySet(dir: string, patches: Patch[]): string | undefined {

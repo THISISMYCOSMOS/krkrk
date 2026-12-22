@@ -9,7 +9,7 @@ import { MemoryLevel } from 'memory-level';
 import { META, VaultNetworkError, VaultForeignNetworkError, VaultStateMissingError, type Vault } from '../vault/index.ts';
 import { fromVault, exportBackup, inspectBackup, importBackup } from '../portable/index.ts';
 import { openFile, sealPayload } from '../portable/inner.ts';
-import { MemoryJournalStore, createCallGuard } from '../src/index.ts';
+import { MemoryJournalStore, createCallGuard, wasNotSent } from '../src/index.ts';
 import { startCallGuard } from '../start/index.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { memoryLocks } from '../vault/index.ts';
@@ -156,6 +156,36 @@ await check('start: join() and joinAsNew() on a store of another network -> advi
   edit(io, (w) => { delete w.genesis; });
   const s4 = await start(); assert.equal((await s4.join(spec)).ok, true); assert.deepEqual(await s4.vault.open(ADDR, PSID), { votes: 0, secret: 's' }); s4.stop();
   void COIN;
+});
+
+// ---- the guard's own check (I48): a page that keeps its handle while the network under it changes
+await check('I48 guard over the real vault: callTx and open() on a store of another network prove, journal and send nothing (NotSentError, cause VaultNetworkError); back on its own network the same guard sends', async () => {
+  const { e, c, v } = await seeded(); let builds = 0, sent = 0; const journal = new MemoryJournalStore();
+  const sdk: any = { createUnprovenCallTx: async () => { builds++; return { private: { nextPrivateState: { n: 2n }, unprovenTx: { id: 'ab01', ttl: Date.now() + 600_000 } } }; },
+    submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+  const chain: any = { genesis: async () => c.g, observe: async (ids: string[]) => ({ time: new Date(), network: c.g, found: sent ? { txId: ids[0], status: 'SucceedEntirely', blockHeight: 1 } : null }) };
+  const g = createCallGuard({ privateStateProvider: v, midnightProvider: { submitTx: async (f: any) => { sent++; return f.id; } } } as any, { journal, chain, sdk, waitMs: 50, pollMs: 2, scope: 'acct-1' });
+  const spec = { contractAddress: ADDR_A, privateStateId: 'k', circuitId: 'x' };
+  c.origin = B1b; // the devnet is re-created: same networkId, same genesis, another block 1; the page is still open
+  await unchanged(e, async () => {
+    for (const f of [() => g.callTx(spec as any), () => g.open({ ...spec, txIds: ['ab02'], ttl: new Date(Date.now() + 600_000), nextPrivateState: { n: 2n } })]) {
+      const err: any = await (f() as Promise<unknown>).then(() => null, (x) => x); assert.ok(wasNotSent(err), String(err)); assert.ok(err.cause instanceof VaultNetworkError, String(err.cause));
+    }
+  });
+  assert.deepEqual([builds, sent, journal.m.size], [0, 0, 0]);
+  c.offline = true; c.origin = B1; await assert.rejects(g.callTx(spec as any), (x: any) => wasNotSent(x) && x.cause instanceof VaultNetworkError, 'the chain cannot be asked: what was last read still holds'); c.offline = false;
+  assert.equal((await g.callTx(spec as any)).status, 'SucceedEntirely'); assert.deepEqual([sent, await v.open(ADDR_A, 'k')], [1, { n: 2n }]);
+});
+await check('I48 start: the network changes after join(): a call sends nothing, advice store-other-network', async () => {
+  const io = memoryWorld(); const db = new MemoryLevel<string, string>(); const chain: any = startChain(io); let origin = B1;
+  chain.identity = async () => ({ network: await chain.genesis(), origin: { hash: origin, time: new Date(BORN) } });
+  const s = await startCallGuard({ providers: fakeProviders(io, {}, { networkId: 'undeployed' }), name: 'net-dapp-2', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
+    { journal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), levelFactory: () => db, password: () => PW, chain, sdk: fakeSdk(io), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000 } });
+  const spec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
+  const j = await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.equal(j.ok, true); if (!j.ok) return;
+  origin = B1b;
+  const r: any = await j.contract.callTx.vote(1n); assert.equal(r.ok, false, JSON.stringify(r)); assert.equal(r.advice.code, 'store-other-network'); assert.equal(wasNotSent(r.error), true);
+  s.stop(); assert.equal(Object.keys(io.read().landed).length + Object.keys(io.read().mempool).length, 0, 'nothing was sent');
 });
 
 // ---- portable: a backup across a re-created devnet

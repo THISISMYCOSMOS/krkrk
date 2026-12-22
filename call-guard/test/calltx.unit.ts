@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
 import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, wasRefused, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
+import { JournalOwnershipError } from '../src/core/types.ts';
 import { decode } from '../src/core/codec.ts';
 import { createGuardCore, loadSdk } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
@@ -1210,6 +1211,36 @@ const GMARGIN = 120_000;
     assert.deepEqual([slot.outcome, slot.reason, side.outcome, side.reason, w.got.length], ['pending', 'not-on-chain', 'conflict', 'double-landing', 2], `${slot.detail} | ${side.detail}`);
     assert.match(slot.detail, /refused on this private state shows landed \(it was relayed\), so its journaled transaction was not sent again/); }
   console.log('ok S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived changes nothing (stored once); never for a refused call, past 3 sends, at its TTL, without txBytes, or bytes with another id (I47), or while a refused call beside it shows landed (S8)');
+  // (f) I48 (ACCEPTANCE-RC3 #9, R4): a store that knows its network (vault checkNetwork()) is asked before anything is
+  //     reserved, built or proved (callTx), before open() journals, and before a journaled call is sent again. Was: only
+  //     the vault's open() / join() asked, so a page that kept its handle proved and sent a call whose state could not be saved.
+  { const wrong = () => Object.assign(new Error('this store belongs to another network'), { name: 'VaultNetworkError', code: 'CALL_GUARD_VAULT_FOREIGN_NETWORK' });
+    { const w = world31(); let asked = 0, away = true; w.providers.privateStateProvider.checkNetwork = async () => { asked++; if (away) throw wrong(); }; const evs: any[] = []; const g = w.guard({ onEvent: (e: any) => evs.push(e) });
+      const r = await w.call(g); assert.ok(wasNotSent(r.e) && r.e instanceof NotSentError, String(r.e)); assert.deepEqual([r.e.name, r.e.message, r.e.cause?.name, r.e.cause?.code], ['NotSentError', 'this store belongs to another network', 'VaultNetworkError', 'CALL_GUARD_VAULT_FOREIGN_NETWORK']);
+      assert.deepEqual([asked, w.builds, w.got.length, w.j.m.size, evs.filter((e) => e.kind === 'journal').length], [1, 0, 0, 0, 0], 'nothing reserved, built, proved or sent');
+      const o: any = await g.open({ contractAddress: 'c31', privateStateId: 'p31', circuitId: 'x', txIds: ['ab0fff'], ttl: new Date(w.now + 600_000), nextPrivateState: { total: 1n } }).then(() => null, (e: any) => e);
+      assert.ok(wasNotSent(o), String(o)); assert.equal(o.cause?.name, 'VaultNetworkError'); assert.deepEqual([asked, w.j.m.size], [2, 0], 'open() journals nothing');
+      away = false; const ok = await w.call(g); assert.equal(ok.v?.status, 'SucceedEntirely', String(ok.e)); assert.deepEqual([w.state.total, w.j.m.size], [1n, 0], 'back on its network: the same guard sends'); }
+    { const w = world31({ lose: 1 }); let away = false; w.providers.privateStateProvider.checkNetwork = async () => { if (away) throw wrong(); }; const g = w.guard(); await w.call(g); away = true;
+      const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.journal, w.got.length], ['pending', 'kept', 1], x.detail); assert.match(x.detail, /the private-state store refused \(this store belongs to another network\), so its journaled transaction was not sent again/);
+      away = false; const [y] = await g.reconcile(); assert.deepEqual([y.outcome, w.got.length], ['stored', 2], y.detail); }
+    { const w = world31(); w.providers.privateStateProvider.checkNetwork = 'not a function'; const r = await w.call(w.guard()); assert.ok(r.v, String(r.e)); }
+    console.log('ok I48 a store of another network (checkNetwork() throws): callTx reserves, builds, proves and sends nothing, open() journals nothing (NotSentError with the store\'s error as cause), a cut-off call is not sent again; a store without checkNetwork() is not asked'); }
+  // (g) I17 (R4): a fresh call left 'pending' that reconcile() can send again says to ask within 30 s, not at its TTL + margin
+  //     (~12 minutes); settlesAfter still names the end. One that cannot be sent again keeps the long wait.
+  { const long = 600_000 + 120_000;
+    const at = async (o: any, then: (w: any) => void = () => {}) => { const w = world31({ lose: 1, ...o }); const r = await w.call(w.guard()); then(w); assert.equal(r.e?.outcome, 'pending', String(r.e)); return r.e; };
+    const soon = await at({}); assert.equal(soon.retryAfterMs, 30_000); assert.equal(Date.parse(soon.settlesAfter) - Date.parse(soon.chainTime), long);
+    assert.equal((await at({ bytes: false })).retryAfterMs, long, 'no bytes journaled: nothing to send again');
+    { const w = world31({ refuse: true }); const r = await w.call(w.guard()); assert.ok(r.e instanceof WalletRefusedError); const [x] = await w.guard().reconcile(); assert.ok(x.retryAfterMs! > 30_000, 'a refused call is never sent again'); }
+    { const w = world31({ lose: 9 }); const g = w.guard(); await w.call(g); for (let i = 0; i < 4; i++) await g.reconcile(); const [x] = await g.reconcile(); assert.equal(x.retryAfterMs, long, 'past RESEND_MAX'); }
+    console.log('ok I17 a fresh pending call that can be sent again: retryAfterMs 30 s (was TTL + margin, 12 min), settlesAfter unchanged; without journaled bytes, refused, or past 3 sends: until TTL + margin'); }
+  // (h) R4: each error class carries its own name (a log or JSON of the error said "Error")
+  { const w = world31({ lose: 1 }); const r = await w.call(w.guard()); assert.equal(r.e.name, 'CallNotStoredError'); w.lose = 1;
+    await w.j.put({ ...(await w.j.get(K31))!, tx: undefined } as any); const p = await w.call(w.guard()); assert.ok(p.e instanceof PendingCallError); assert.equal(p.e.name, 'PendingCallError'); assert.match(String(p.e), /^PendingCallError: call-guard: /);
+    assert.equal(new CoinConflictError([{ other: { label: 'x', pid: 1 }, zswap: ['n'], dust: [] } as any]).name, 'CoinConflictError');
+    assert.deepEqual([new JournalUnreadableError('k'.repeat(64), new Error('x')).name, new JournalOwnershipError('k'.repeat(64)).name], ['JournalUnreadableError', 'JournalOwnershipError']);
+    console.log('ok R4 error names: CallNotStoredError, PendingCallError, CoinConflictError, JournalUnreadableError, JournalOwnershipError'); }
 
   // ── REPORT §3: real ledger-v9 transactions through loadSdk().inspect (the only code that reads real txs) ──
   const L: any = await import('@midnightntwrk/ledger-v9'); const { LedgerTransaction }: any = await import('@midnightntwrk/midnight-js-types');

@@ -162,6 +162,11 @@ const MUTATIONS: Mutation[] = [
     note: 'P5 시험은 staging.ts의 셈으로 확인(Level의 모듈 안 캐시는 공개 면이 없음)' },
   { id: 'X31', name: '오류 문구에 비밀번호를 실음', rule: 'V-I16', patches: [
     { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`, { cause: (err as Error)?.name });" }] },
+  { id: 'X47', name: '알리지 않은 거절 표식(landed)이 있는 키를 백업에서 뺌 (자리·옆으로 옮긴 것)', rule: 'I35, ACCEPT-R3A', patches: [
+    { file: E, from: '    if (entry?.landed !== undefined) entry = null;', to: '    if (false) entry = null;' },
+    { file: E, from: 'if (e.landed === undefined && (isSideKey(e.key)', to: 'if ((isSideKey(e.key)' }] },
+  { id: 'X48', name: '표식이 있는 기기로 가져올 때 "알린 뒤 acknowledge()" 대신 "먼저 reconcile()"이라고 함', rule: 'I35, ACCEPT-R3A', patches: [
+    { file: I, from: '      if (dev.landed !== undefined) return TELL_FIRST;\n', to: '' }, { file: I, from: '    if (toldAside.has(key)) return TELL_FIRST;', to: '    if (false) return TELL_FIRST;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

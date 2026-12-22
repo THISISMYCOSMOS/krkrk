@@ -396,6 +396,23 @@ test('real vault (I35 S8): export skips a key with a refused call moved aside, a
   assert.deepEqual(await b.vault.forContract(A1).get('s4'), v(1));
 });
 
+test('real vault (I35, ACCEPT-R3A): a call the wallet refused that landed: after reconcile() the key with its marker is exported and nothing is carried; the import onto it is busy until acknowledge()', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A'), c = await device(net, 'C');
+  await a.vault.forContract(A1).set('s1', v(1)); await c.vault.forContract(A1).set('s1', v(5));
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0301'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  const e = (await a.journal.get(k('s1')))!; await a.journal.remove(k('s1'), e.id); await a.journal.create({ ...e, refused: new Date(net.time).toISOString() } as any);
+  net.landed.set('cafe0301', 'SucceedEntirely'); // the wallet relayed it after all
+  const [s] = await a.guard.reconcile(); assert.deepEqual([s.outcome, s.reason, s.journal], ['stored', 'refused-landed', 'kept'], s.detail);
+  assert.ok((await a.journal.get(k('s1')))?.landed, 'the marker of the real guard');
+  const { file, skipped, carried } = await backup(a); assert.deepEqual([skipped, carried], [[], 0]);
+  assert.equal((await openFile(file, BPW)).journal.length, 0);
+  const b = await device(net, 'B'); assert.equal((await imp(b, file, k('s1'), 'fresh')).outcome, 'written'); assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
+  const other = (await backup(c)).file;
+  assert.match((await imp(a, other, k('s1'), 'busy')).detail, /landed after all.*guard\.acknowledge\(\)/); assert.deepEqual(await a.vault.forContract(A1).get('s1'), v(2));
+  await a.guard.acknowledge(k('s1'), { id: e.id }); await imp(a, other, k('s1'), 'diverged');
+});
+
 test('real vault (I35 S8): import onto a device with a refused call moved aside on that key -> busy, nothing written; once it settled -> carried', async () => {
   const net = new FakeNet();
   const a = await device(net, 'A'), b = await device(net, 'B');

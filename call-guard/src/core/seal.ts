@@ -21,15 +21,42 @@ export async function deriveKey(password: string, saltHex: string, iterations = 
   return subtle().deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
+/**
+ * A journal's keys: the password as typed first (every box is sealed with that one), then its other Unicode normal form(s),
+ * tried only to read. The same letters (Korean, accented) are other code points on another system (NFC on Windows / Android,
+ * NFD from some macOS input), so an entry sealed under one form was unreadable under the other. One key for a password
+ * that is the same in every form (ASCII). A form under 12 characters never made a journal: left out.
+ */
+export function deriveKeys(password: string, saltHex: string): Promise<CryptoKey[]> {
+  const forms = [...new Set([password, password.normalize('NFC'), password.normalize('NFD')])].filter((p, i) => i === 0 || p.length >= 12);
+  return Promise.all(forms.map((p) => deriveKey(p, saltHex)));
+}
+
 export async function seal(key: CryptoKey, plain: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
   const data = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain)));
   return JSON.stringify({ v: 3, kdf: 'pbkdf2-sha256', it: iterations, iv: toHex(iv), data: b64(data) });
 }
 
-export async function unseal(key: CryptoKey, box: string): Promise<string> {
+/**
+ * Open a box with a key derived for it. The envelope's kdf and it are outside the encryption: a box that names another key
+ * derivation than this format's is refused as such, not tried and called a wrong password. iterations: the count the
+ * key was derived with, when the caller knows it (the journal stores do): another `it` is refused too.
+ */
+export async function unseal(key: CryptoKey, box: string, iterations?: number): Promise<string> {
   const o = JSON.parse(box);
-  if (o?.v !== 3) throw new Error(`unsupported journal envelope v${o?.v}`);
+  if (o?.v !== 3) throw new Error(`unsupported journal envelope v${String(o?.v).slice(0, 12)}`);
+  if (o.kdf !== 'pbkdf2-sha256' || !Number.isSafeInteger(o.it) || o.it <= 0) throw new Error(`unsupported journal envelope: key derivation ${String(o.kdf).slice(0, 24)} with ${String(o.it).slice(0, 12)} iterations (this version reads pbkdf2-sha256)`);
+  if (iterations !== undefined && o.it !== iterations) throw new Error(`unsupported journal envelope: it names ${o.it} pbkdf2-sha256 iterations, this version's journals use ${iterations}`);
   const plain = await subtle().decrypt({ name: 'AES-GCM', iv: fromHex(o.iv) }, key, unb64(o.data));
   return new TextDecoder().decode(plain);
+}
+
+/** unseal() for a journal store: with each of its keys (deriveKeys) in turn. The error is the typed password's. */
+export async function unsealAny(keys: readonly CryptoKey[], box: string): Promise<string> {
+  let first: unknown;
+  for (const [i, k] of keys.entries()) {
+    try { return await unseal(k, box, PBKDF2_ITERATIONS); } catch (err) { if (i === 0) first = err; }
+  }
+  throw first;
 }

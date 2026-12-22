@@ -7,7 +7,7 @@
 // put/remove(key, id) refuse it with nothing changed, and get/list report it unreadable (discard(key) removes it).
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';
-import { deriveKey, newSalt, seal, unseal } from '../core/seal.ts';
+import { deriveKeys, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
 
 const ENTRIES = 'entries'; const META = 'meta';
@@ -23,7 +23,8 @@ const REOPEN_MS = 2_000;
 
 export class IndexedDbJournalStore implements JournalStore {
   private db: Promise<IDBDatabase>;
-  private k: Promise<CryptoKey>;
+  /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
+  private k: Promise<CryptoKey[]>;
   /** I31: the salt the key was derived from, compared with the database's by reopenable(). */
   private salt: string | undefined;
   private name: string; private idb: IDBFactory;
@@ -45,7 +46,7 @@ export class IndexedDbJournalStore implements JournalStore {
       await done(t).catch(async () => { salt = undefined; });
       if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string;
       this.salt = salt;
-      return deriveKey(password, salt);
+      return deriveKeys(password, salt);
     });
     this.k.catch(() => {});
   }
@@ -88,7 +89,7 @@ export class IndexedDbJournalStore implements JournalStore {
   private async open(key: string, raw: unknown, id: unknown): Promise<JournalEntry | null> {
     if (raw === undefined || raw === null) return null;
     let e: JournalEntry;
-    try { e = decode<JournalEntry>(await unseal(await this.k, String(raw))); } catch (err) { throw new JournalUnreadableError(key, err); }
+    try { e = decode<JournalEntry>(await unsealAny(await this.k, String(raw))); } catch (err) { throw new JournalUnreadableError(key, err); }
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its record key`));
     if (idOf(id) === undefined) throw noId(key);
     if (e.id !== id) throw new JournalUnreadableError(key, new Error('its #id field does not match the entry'));
@@ -100,7 +101,7 @@ export class IndexedDbJournalStore implements JournalStore {
     return { present: true, id: idOf(await req(s.get(`${key}#id`))) };
   }
   async create(e: JournalEntry) {
-    const box = await seal(await this.k, encode(e));
+    const box = await seal((await this.k)[0], encode(e));
     // readwrite transactions on one store run one at a time (also across tabs): check-then-add is exact.
     const { t, s } = await this.tx('readwrite');
     if (await req(s.getKey(e.key)) !== undefined) { t.abort(); return false; }
@@ -108,7 +109,7 @@ export class IndexedDbJournalStore implements JournalStore {
     await done(t); return true;
   }
   async put(e: JournalEntry) {
-    const box = await seal(await this.k, encode(e));
+    const box = await seal((await this.k)[0], encode(e));
     // Read the current entry's id in the same transaction. Its decryption is async, so the id is kept beside the
     // box as a plain field (the id is a random UUID: no private data).
     const { t, s } = await this.tx('readwrite');
