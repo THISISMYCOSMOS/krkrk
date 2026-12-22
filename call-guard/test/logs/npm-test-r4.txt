@@ -1,0 +1,677 @@
+# npm test — 2026-12-22T14:48:24Z, on 90f2c69 (wt-r4), node v22.23.5
+
+> @proof-kit/call-guard@0.1.1-rc3 test
+> node test/docs.check.ts && node test/hash.unit.ts && node test/journalable.unit.ts && node test/settle.unit.ts && node test/journal.unit.ts && node test/journal-xproc.unit.ts && node test/twoproc/repro-empty-create.ts && node test/twoproc/repro-stale-remove.ts && node test/idb.unit.ts && node test/journal-contract.unit.ts && node test/calltx.unit.ts && node test/refused.unit.ts && node test/settling.unit.ts && node test/busy.unit.ts && node test/invariants.prop.ts && node test/doctor.unit.ts && node test/support.unit.ts && node test/browser-bundle.check.ts && node test/pack/entry-graph.check.ts && node test/audit.unit.ts && node test/ui/core.unit.ts && node test/ui/core.prop.ts && node test/ui/core.guard.ts && tsc -p ui/core/tsconfig.json && node test/flow.table.ts && node test/flow.run.ts && tsc -p flow/tsconfig.json && node test/vault.unit.ts && node test/vault.prop.ts && node test/vault.open.ts && node test/vault.q4.ts && node test/vault.secret.ts && node test/vault.network.ts && node test/vault.h13.ts && tsc -p vault/tsconfig.json && node test/portable.verdicts.ts && node test/portable.export.ts && node test/portable.stale.ts && node test/portable.plaintext.ts && node test/portable.envelope.ts && tsc -p portable/tsconfig.json && tsc -p tsconfig.core.json && node test/start.unit.ts && node test/start.kill.ts && tsc -p start/tsconfig.json
+
+ok docs check: version 0.1.1-rc3 in package.json, package-lock.json, README.md, README.en.md; 99 links in 15 shipped docs; 31 advice codes in both READMEs (347 checks)
+ok sha256 matches node:crypto (padding edges, utf-8)
+ok codec has no Buffer and round-trips bytes/bigint; stateHash = sha256 of the key-sorted canonical text (stable, key order ignored)
+ok I26 range: 22 allowed shapes accepted; Map/Set/Date/class/NaN/Infinity/-0/function/symbol/other typed arrays/Buffer/undefined/holes/tag-only objects/hidden or accessor/symbol keys/cycles refused with their path (27 cases)
+ok stateHash ignores key order (incl. integer-like keys), tells bigint/number/string and bytes/array apart; decode(encode(x)) deep-equals x
+ok I26 callTx: Map/Set/Date/class/NaN in nextPrivateState -> JournalValueError naming the place, node never called, journal empty, no event; the slot is free and a plain-object call then lands and is stored
+ok I26 callTx: Map in the stored private state -> refused before building, nothing sent, journal empty
+ok I26 settle: stored state holding a Map is not decided by hash -> conflict (detail names the place), nothing written, entry kept; resolve({ set: Map }) refused, resolve("store") saves the plain candidate
+ok key order: stored state with reordered keys still matches prevHash -> stored (not conflict)
+ok rc1 entry: rc1-style hashes -> conflict, nothing written; resolve("store") saves the candidate and removes the entry (no false I5)
+ok JournalValueError (name set) says where a bad value sits, never an object's key names: 5 errors, results and event lists hold no key name
+ok built-dead: dropped — never handed to the node
+ok built-live: busy — another call on this private state is still being built
+ok built-stale: dropped — never handed to the node
+ok landed: stored — landed in block 10; saved
+ok landed-saved: stored — landed in block 11; already saved
+ok landed-changed: conflict — landed in block 12, but the stored private state changed since the call began: not overwritten; decide with resolve()
+ok failed: pending — landed in block 13 as FailEntirely, which leaves no replay protection: the same bytes could still land until 2026-12-19T13:00:00.000Z (+120 s); kept until then (chain time 2026-12-19T12:00:00.000Z)
+ok partial: undecidable — landed in block 14 as FailFallible: part of the call may be on chain; decide with resolve()
+ok missing-ttl-passed: dropped — the indexer has none of its ids and chain time 2026-12-19T12:00:00.000Z is past its TTL 2026-12-19T11:00:00.000Z (+120 s): it can no longer land
+ok missing-before-ttl: pending — not on chain yet; it can still land until 2026-12-19T13:00:00.000Z (chain time 2026-12-19T12:00:00.000Z)
+ok submitting-missing: pending — not on chain yet; it can still land until 2026-12-19T13:00:00.000Z (chain time 2026-12-19T12:00:00.000Z)
+ok indexer-error: offline — no answer from the chain: indexer error: boom
+ok bad-key: unreadable — call-guard: journal entry bad-key… cannot be read (wrong password or damaged file): Unexpected token 'o', "not json at all" is not valid JSON. Calls on this private state are blocked until it is fixed or removed with discard().
+ok other-net: foreign — written on another network (genesis g-old-devnet…, now g-preview…): kept; discard() it if that network is gone
+ok store and journal after reconcile
+ok within margin after TTL: still pending (empty answer, and FailEntirely by default)
+ok chain time past TTL + margin: dropped (empty answer, and FailEntirely by default)
+ok answer without network: offline, kept; with network: decided
+ok hung lookup long past TTL: offline, kept (never dropped)
+ok explicit empty answer past TTL: dropped
+ok indexer unreachable: offline, kept
+ok resolve refused: not landed / never sent / chain unreachable
+ok discard: other-network entry yes, this-network entry no
+ok resolve drop / set, discard unreadable
+ok remove/put by entry id: a late reconcile leaves the newer call alone
+ok no chain time source: refused
+ok I23 one failing entry: others still settled, failing one kept (offline)
+ok I33 a failed read again under the lock: that entry offline (unreadable for a damaged one), one event each, still there but journal unknown (not read back); others stored; next reconcile stores each once
+ok I5 resolve: a store that did not keep the written state -> InvariantError, entry kept; a real save removes it
+ok I32 Sol: the old dialog's resolve (store / set / drop) on another entry -> StaleDecisionError; store 9 kept, e2 kept, 0 writes, 0 removes, 0 events
+ok I32 repro C: same id, stored state changed after it was shown -> store / set refused (StaleDecisionError carries seen and current); decided again on the fresh reconcile -> stored
+ok I32 (가) 'drop' with the right id but a stored state changed since it was shown -> StaleDecisionError, nothing changed; on the fresh result it goes through (nothing written); undecidable shows storedHash
+ok I32 resolve without seen, without seen.id, or store / set without seen.storedHash -> refused, nothing changed
+ok I32 discard: old id refused, readable entry without id refused (also one shown unreadable that is readable now), id shown but unreadable now refused; discard(key) removes an unreadable one, discard(key, { id }) the shown one
+ok 4-2 migration while an entry is open: pending then landed -> conflict, 0 writes; 'drop' refused (I32 다, nothing changed), 'store' + migrate again -> the call is in; saved-not-removed then migrated -> conflict, 'drop' refused without allowLanded, with it -> journal 0, store as migrated, record and event say droppedLanded
+ok I32 (가) stale 'drop' (FABLE-81654d1 repro): conflict shown over 99, stored state restored to 3, the old dialog's drop -> StaleDecisionError, 0 writes, 0 removes, 0 events; reconcile stores 4 once
+ok I32 (나) a made-up seen on a call reconcile() settles by itself (landed over its starting state / already saved): drop, store, { set } -> StaleDecisionError, nothing changed; reconcile settles it (stored / already saved)
+ok I36 migrated before the old entry settled: without a format number and same bytes -> the old-unit candidate is stored (the gap); with a format number -> conflict, 0 writes, 0 removes; resolve('drop', seen) refused (it would keep 3 and lose the landed call, A16-U3b), nothing changed; resolve('store', seen) -> 4 in the old format, journal 0; migrated again -> { fmt: 2, total: 4 }
+ok I32 (다) allowLanded: refused for 'store' / { set }, a non-boolean, a null opts (before anything is read); allowLanded: false is as none; with true the landed conflict goes (droppedLanded); FailFallible 'drop' needs no opt-in (record without droppedLanded)
+ok I32 callTx conflict: CallNotStoredError carries storedHash; resolve(store) with it stores, with another hash is refused
+ok I34 lock lost after the decision: save / already-saved / dropped -> busy, 0 writes, 0 removes, entries kept (journal unknown); with the lock: stored once, dropped
+ok I34 lock lost during the write: stored (saved and read back), journal kept, not removed; the next reconcile finds it already saved and removes it (no second write)
+ok I34 resolve (store / set / drop) and discard with the lock lost: refused, 0 writes, 0 removes, 0 events; lost during resolve's write: the decision stands, entry left (kept) for the next reconcile
+ok I34 callTx: lock lost after landing -> CallNotStoredError('busy'), journal unknown, 0 writes, entry kept; reconcile stores it once
+ok HELD shared across two copies of the package (Symbol.for registry): second copy sees BUSY
+ok I21 damaged entries: reconcile alone never settles them (undecidable incl. unparseable TTL, no NaN retryAfterMs / offline / busy)
+ok I21 force discard needs { force: true } and a reason; refusals change nothing and emit nothing
+ok I21 force refused: decidable entry, live owner, tx landed on chain, chain unreachable (entries kept)
+ok I21 landed tx with a broken TTL leaves through resolve()
+ok I21 force discard removes all 8 stuck shapes; 'resolved' event = returned record (sanitized entry + reason); private state unchanged
+ok I27 repro without scope (same initial state): B's reconcile -> stored, A's candidate saved into B's store, A's entry deleted
+ok I27 with scope (same initial state): B's reconcile -> foreign, B's store untouched, A's entry kept; B's resolve/discard refused; B's own call stores in B; A's reconcile -> stored in A
+ok I27 repro without scope (different initial state): B's reconcile -> conflict
+ok I27 with scope (different initial state): B's reconcile -> foreign, B's store untouched, A's entry kept; B's resolve/discard refused; B's own call stores in B; A's reconcile -> stored in A
+ok I27 a guard without scope sees a scoped entry as foreign
+ok I29 upgrade: an unscoped entry is foreign to the scoped guard (store untouched, kept, resolve/discard refused, scoped call blocked); a guard without scope on the same account stores it once, then scoped calls go on
+ok I29 B's scoped guard on A's unscoped entry (same initial state): foreign, B's store unchanged, resolve refused, entry kept; A's guard without scope stores it in A
+ok I29 B's scoped guard on A's unscoped entry (different initial state): foreign, B's store unchanged, resolve refused, entry kept; A's guard without scope stores it in A
+ok I27 upgrade fail closed: an unreadable unscoped entry blocks a scoped call (0 sent, nothing reserved); discard(legacy key) then the call goes on
+ok I27 upgrade fail closed: get() of the unscoped entry throws EIO -> scoped call refused (0 sent); once readable it is foreign to the scoped guard (I29) and settled by a guard without scope
+ok I27 force discard of another account's entry: refused without allowOtherScope (even from another network), removed with it; no store touched
+ok per-call detail: segments and entry points shown in the detail, decision unchanged (undecidable, kept)
+ok per-call detail from a custom ChainReader with malformed segments / calls: stored and reported stored (malformed parts left out)
+ok I28 (가) repro without scopeNow: a following store + switch while waiting -> 'stored' but A=0, B=1, journal 0 (why scopeNow or bound providers are needed)
+ok I28 (나) scopeNow + switch while waiting: CallNotStoredError(foreign), A=0 B=0, entry kept; back on A reconcile -> A=1 once, then []
+ok I28 (다) account switches inside set: InvariantError('I28'), A's entry kept (no loss for A), back on A it is stored once
+ok I28 (라) callTx with another account current: refused, 0 sent, journal empty; a switch during build: not submitted, slot freed
+ok I28 (마) scopeNow throws while settling: offline, entry kept, nothing written; then reconcile stores it
+ok I28-1b (바) switch while proving, submitter following the wallet: without scopeNow built for A, submitted by B, stored in A (repro); with scopeNow NotSentError (wasNotSent), 0 sent, journal 0; scopeNow throwing there: the same
+ok I28 switch between the read and the write: the look right before ps.set sees the other account -> foreign, nothing written; back on A stored once
+ok I28 scopeNow without scope: refused at creation
+ok B8/I37 a v10 guard: unmarked (v9) entries never dropped on empty / FailEntirely past TTL + margin (undecidable, kept, nothing written); landings still stored / conflict; pre-submit dropped; a v9 guard drops them as before
+ok B8/I37 way out: discard(key, { id, force: true, reason }) after the chain shows no landing; refused for a landed tx; plain discard names I37
+ok B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)
+ok I14 indexerChain reads block 1 (hash, time) in R2 and in identity() (one request); absent -> no origin, chain at height 0 -> null
+ok I14/B1 re-created chain with the same genesis: an entry made on the old instance is foreign past TTL + margin (kept, never dropped), the next call is refused, discard({ id }) removes it
+ok I14/B1 re-created before the TTL: foreign at once and after TTL + margin (kept, resolve refused); back on its own instance it is stored
+ok I14 an answer without block 1 for an entry that names one (not given, or none yet: an indexer re-syncing): offline (kept, discard refused); on its own instance: dropped past TTL + margin as before
+ok I14 upgrade: an entry without origin is foreign when the chain began after its TTL + margin (discard removes it); within it, settled as before (residual)
+ok I14 decide(): same block 1 -> as before; another -> foreign; none yet / not given -> offline
+ok second open call on the same private state refused
+ok no plaintext on disk
+ok reopen restores bigint/bytes
+ok wrong password refused
+ok list reports unreadable instead of throwing
+ok empty leftover of a crash inside create() reads as none
+ok I3 file journal: salt and create write a tmp file, fsync it, link it (never visible half-written), then fsync the dir; put fsyncs tmp before rename and dir after; EISDIR/EPERM on dir fsync tolerated, EIO reported
+ok entry copied under another key's file name -> unreadable (JournalUnreadableError), the original still reads, list reports it
+ok hold: a live holder keeps it past holdStaleMs (refreshed), a released one is free, an unrefreshed one older than holdStaleMs is broken
+ok holdStaleMs: Infinity/NaN/0/-1/non-number refused in the constructor; 1e12 ms is clamped (hold file not rewritten in 300 ms, no TimeoutOverflowWarning)
+ok hold taken over: lost() true, refresh stops and leaves the new holder's file, release leaves it too
+ok callTx under a hold taken over while building: PendingCallError before submit, node never called, journal entry dropped, the new holder's hold untouched
+ok I30 file journal: a hold whose release failed (unlink EIO) throws, and this process (same or another store on the folder) takes the key again at once; a live hold still blocks
+ok I30 operation lock: a failed unlock does not turn a done put into an error (nor replace its own error), and the next put does not wait for it
+ok remove then directory fsync EIO: throws with removed: true and the file is gone (also without id); a later remove(key, id) is a no-op; put's fsync error carries no removed
+ok B9 call-guard/seal: a FileJournalStore box opens with deriveKey + unseal + decode (an entry without era reads back as written), and a box sealed with seal + encode is read by the store
+ok R4 journal password: NFC and NFD forms open each other's entries (sealed as typed, one key when there is one form), other letters stay unreadable; a box naming another kdf or count is unreadable by name, slot kept
+ok 2 processes x 400 create/put/remove on one key: wins 141+124, 0 lost, 319615 samples, 0 empty files seen, nothing left over
+ok empty journal file: younger than a minute kept (create false, put refused, remove(key, id) leaves it, callTx refused, file untouched); older is debris, cleared by create()
+ok put/remove id-conditional; put re-creates a removed entry only if the name is still free
+ok locks: live holder blocks (hold null, remove waits); dead pid / reused pid of this run / before boot / garbage / old other-host lock broken
+ok I30 across processes: after a failed release the holder re-takes the key at once; another process still waits (live pid)
+ok guard takes the journal's cross-process hold: other process holding the key -> reconcile busy, callTx refused; released -> settles
+ok read-only open: missing folder / missing salt refused without writing; get/listInfo work, listInfo has no nextPrivateState; writes refused; folder unchanged
+Q refused: call-guard: the journal slot of this private state is being written by another process (or holds an 
+file on disk now: unreadable: call-guard: journal entry cf71078fba73… cannot be read (wron; P's bytes on disk: true
+ok: Q did not take the slot from a create() in progress
+after R's remove('k1', 'old'): entry new (reserved) still there
+ok: a remove with the old id did not delete the new entry
+ok exclusive create
+ok reopen restores bigint/bytes
+ok wrong password: unreadable, listed not thrown
+ok put/remove conditional on entry id
+ok slot free again after remove
+ok #id: written with every entry; a box without it -> get/list unreadable, put/remove(key, id) refused with nothing changed, guard reconcile says unreadable and discard(key) clears it; a #id of another call -> unreadable, owner check follows #id
+ok ACCEPTANCE-RC3 #7 / I31 'kept' only when a reload can read the entry back (callTx, a wallet refusal, reconcile(); an unreadable row is 'unknown' too): nothing happened: kept; site data cleared (both stores): unknown; only the salt cleared: unknown; cleared, then made again by another tab: unknown
+ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)
+ok R4 NFC and NFD forms of the journal password open each other's entries; another iteration count in the envelope: unreadable by name
+ok [file] none: put(A) written; remove(k, A) unchanged; remove(k) unchanged; get null
+ok [file] same: put(A) written; remove(k, A) gone; remove(k) gone; get reads it
+ok [file] other: put(A) throws owner, no change; remove(k, A) unchanged; remove(k) gone; get reads it
+ok [file] unverifiable (sealed under another password (decryption fails)): put(A) throws unreadable, no change; remove(k, A) throws unreadable, no change; remove(k) gone; get throws unreadable
+ok [file] eio: put(A) throws io, no change; remove(k, A) throws io, no change; remove(k) gone; get throws io
+ok [file] empty: put(A) throws owner, no change; remove(k, A) unchanged; remove(k) gone; get null
+ok [memory] none: put(A) written; remove(k, A) unchanged; remove(k) unchanged; get null
+ok [memory] same: put(A) written; remove(k, A) gone; remove(k) gone; get reads it
+ok [memory] other: put(A) throws owner, no change; remove(k, A) unchanged; remove(k) gone; get reads it
+ok [memory] unverifiable (not a decodable entry): put(A) throws unreadable, no change; remove(k, A) throws unreadable, no change; remove(k) gone; get throws unreadable
+ok [memory] eio: put(A) throws io, no change; remove(k, A) throws io, no change; remove(k) gone; get throws io
+ok [indexeddb] none: put(A) written; remove(k, A) unchanged; remove(k) unchanged; get null
+ok [indexeddb] same: put(A) written; remove(k, A) gone; remove(k) gone; get reads it
+ok [indexeddb] other: put(A) throws owner, no change; remove(k, A) unchanged; remove(k) gone; get reads it
+ok [indexeddb] unverifiable (a box without its #id record): put(A) throws unreadable, no change; remove(k, A) throws unreadable, no change; remove(k) gone; get throws unreadable
+ok [indexeddb] eio: put(A) throws io, no change; remove(k, A) throws io, no change; remove(k) gone; get throws io
+ok [indexeddb] undecryptable: put(A) written; remove(k, A) gone; remove(k) gone; get throws unreadable
+ok [indexeddb] mismatch: put(A) throws owner, no change; remove(k, A) unchanged; remove(k) gone; get throws unreadable
+ok journal contract: 72 cases over 3 stores (none / same id / other id / unverifiable / read EIO + store-specific states x put, remove(k, id), remove(k), get); a failed id check changes nothing
+ok landed: stored, journal empty, submit->store window reported
+ok concurrent call refused (busy); total 15, nothing overwritten
+ok unseen tx: pending (not failed), next call blocked
+ok it lands later: reconcile stores it
+ok never lands: dropped only after chain time passes TTL + margin
+ok indexer unreachable: offline, kept
+ok node rejection (default): pending, entry kept, slot blocked
+ok node rejection (default): dropped only after chain time passes TTL + margin
+ok ACCEPTANCE-RC3 #4 fastDrop is refused with the reason (not ignored)
+ok 1010 from a retrying wallet after the tx landed (default): stored, nothing lost
+ok FailEntirely (default): pending, kept; the same bytes landing later are stored
+ok FailEntirely (default): dropped after TTL + margin, found record in detail
+ok submit reported a socket error but tx landed: stored
+ok failure before submit: dropped
+ok no TTL: refused before submit
+ok dead owner reservation taken over
+ok same pid, earlier run: taken over
+ok I21 non-hex tx id: refused before sending, nothing sent, slot free
+ok I21 0x-prefixed id: journaled without 0x, looked up, stored
+ok I21 non-hex id from the node: not journaled, settled by the inspected ids
+ok ps.set fails during settle: CallNotStoredError offline, entry kept, settled event; reconcile stores it
+ok I25 81 events + 16 errors + reconcile/pending: no candidate-state bytes, entries frozen copies; mutating them changes no journal write
+ok I30 release fails after a stored call: value returned, cleanup 1, one warning event; state +1, journal 0, 1 submit, 1 set
+ok I30 release fails while pending: CallNotStoredError(pending) unchanged (not masked), journal kept, cleanup on the error; reconcile stores it
+ok I31 remove fails before deleting, after the save: value returned, journal 'kept'; reconcile -> stored (already saved), no second set, journal 0
+ok B1 the next callTx without reconcile(): settles the leftover first (stored, already saved: no second set, one settled event), then the new call is stored; journal 0
+ok I31 remove fails after deleting: value returned, journal 'unknown', no 'kept' in the detail; reconcile -> []
+ok I31 remove throws with removed: true (unlinked, folder sync failed): value returned, journal 'unknown' without reading it back
+ok I31 dropped and the remove fails: CallNotStoredError('dropped') with journal 'kept'; reconcile removes it
+ok I35 wasNotSent table, before the hand-over: 13 kinds -> true, submitTx never called (foreign errors become NotSentError with the same message and cause; guard errors keep their class)
+ok ACCEPTANCE-RC3 #4 1010 Custom error 244 (a copy of a landed tx): asked and stored; indexer down: kept, never "not sent"
+ok I35 wasNotSent table, after the hand-over: 10 kinds (pending, offline, dropped, busy, release failure, I5) -> false
+ok REPORT §1 isNodeRejection: 1010 only as the code or with Invalid Transaction, never in a transport error
+ok I35 a thrown primitive stays as thrown (false: unknown); plain values and errors are false; a second copy of the package reads the same mark
+ok I35/F1+S8 wallet refused (3 kinds + the app's own NotSentError from submitTx): WalletRefusedError, wasRefused true, wasNotSent false (ACCEPTANCE-RC3 #3), the wallet's error as cause, entry KEPT (refused, reconcile: refused-until-ttl), the next call goes through and moves it aside
+ok S8 a refused call relayed and the next call with an equal candidate both land (either order): conflict 'double-landing' for a person, never 'already saved' or saved by itself (passedBy / passedRefused journaled before the bytes go, open() too); was: removed as already saved, the action twice in silence
+ok S8 refused after relaying: the next call finds it landed (RefusedCallLandedError, not sent, its state stored), also when it lands while the next call builds; never landed: dropped after TTL + margin; a refused call of another era stays in the way (I37); refusal not journaled or lock lost: CallNotStoredError (not "not sent"), the next call waits
+ok I35/F1 a wallet error that may have reached the node (4 kinds): pending, wasNotSent false, kept, with the submit's error as cause and settlesAfter
+ok I31/F2 the 'submitted' write fails after the hand-over: journal 'unknown' when the entry is gone (ENOENT named, as cause too), 'kept' only when the 'submitting' entry reads back
+ok I31/F2 as found (FileJournalStore folder deleted at beforeSubmit): journal 'unknown', ENOENT in the detail
+ok B1 leftover not on chain yet: PendingCallError with settled (pending, retryAfterMs, chainTime, settlesAfter), one settled event, nothing built or sent
+ok B1 leftover landed: the next callTx saves it first (one settled event), then builds the new call on that state; journal 0
+ok B1 leftover never landed, past TTL + margin: dropped first (candidate not saved), then the new call is stored
+ok B1 leftover landed over a changed state: conflict, nothing written; error.settled { entry.id, storedHash } goes to resolve(); then calls go on
+ok B1 I34 lock lost while settling the leftover: before the save -> busy, nothing written; after it -> PendingCallError, no new entry created, nothing sent
+ok B1 a dead process's reservation: dropped with a settled event, call goes on; a live one: PendingCallError (busy), left alone
+ok B1 reconcile({ deadlineMs: 60 }) returned in 61 ms: in-flight entry busy (journal unknown), the next offline (journal unknown, reason not-looked-at, nothing read; I40); the in-flight one finished later with its own settled event (stored)
+ok B1 reconcile({ signal }) aborted mid-way: same shape (busy, offline), late event; a later reconcile settles both (pending, chainTime set)
+ok B1 reconcile deadline while the journal lists: throws (nothing settled); bad deadlineMs / signal refused
+ok B1 watch: pending asked again within maxMs, landing stored by itself, onChange only on changes, idle once nothing is open
+ok B3 CallNotStoredError carries chainTime and settlesAfter (TTL + margin); B1 the watch is poked by it and stores the landing
+ok B1 watch: a pass that throws goes to onError and is tried again after offlineMs
+ok B1 watch: stop() ends it (a later poke does nothing); online on the target runs a pass; signal removes the listeners; bad delays refused
+ok B2 wrap(deployed): same circuit keys, args forwarded (none when none), result / private.result / private.nextPrivateState (a copy) / public; txCtx refused (NotSentError, nothing journaled)
+ok B3 events: journal(built) -> beforeSubmit (durable 'submitting' with ids and TTL, submitTx not called yet) -> submitted -> settled; none for a call refused before
+ok B7 open() refuses 12 bad specs before anything is journaled (NotSentError: do not submit)
+ok B7 open(): durable 'submitting' entry (hex ids, TTL, era, network; a copy of the state), journal + beforeSubmit events; slot rules as callTx (B1 settle, PendingCallError); same id -> opened: false; settled by reconcile like callTx's (stored / I2 conflict / dropped past TTL)
+ok FABLE-G must-fix 1: open() with the same id but another tx (rebuilt under the app id) -> PendingCallError (not sent), the journaled tx stays watched; the same call again -> opened: false
+ok FABLE-G must-fix 2: open({ phase: 'submitted' }) without the carried base -> refused (not sent, nothing journaled); with it, a newer stored state is a conflict, not overwritten
+ok FABLE-G must-fix 3: force on an entry only its era keeps (I37) is refused until chain time passes TTL + margin; it lands meanwhile -> stored; after, undecidable (cross-era) -> PendingCallError says force discard; force goes
+ok FABLE-G must-fix 4: an entry reconcile({ deadlineMs }) did not look at is offline / journal 'unknown' / reason 'not-looked-at' (another settle had stored and removed it)
+ok FABLE-G rec 2 / 9: an undefined candidate is stored and returned (no throw after stored, I44); an SDK retry of submitTx is refused: 1 send, 1 beforeSubmit, stored (I45)
+ok FABLE-G rec 3 / 4 / 5 / 7: wrap() refuses a v8 handle and honours circuitIds (NotSentError); open({ era }) keeps the carried era (I37 undecidable, never dropped); sdk.era read once (I46); this run's own 'built' leftover is dropped (never-sent), the call goes on
+ok FABLE-G rec 6: background InvariantError -> 'warning' (invariant) + settled reason 'invariant' + watch onError; foreground -> thrown with err.results, watch onChange then onError; discard({ storedHash }) compared (StaleDecisionError when it changed)
+ok B1 watch woken by a busy PendingCallError (no settled): first pass after >= offlineMs, 5 passes for 84 busy refusals in 200 ms (no busy loop); it then stores the other tab's call, which nobody else watched
+ok B1 watch woken by a reconcile() the app called itself (open() + reconcile(), as portable importBackup): it asks again by its own rules (0 own passes beside 43 outside reconciles in 150 ms) and settles the carried call; an empty one wakes nothing
+ok B1 watch woken by a PendingCallError without settled from inside the call (slot being written by another process): it looks again and stores that process's call
+ok B1 watch woken by portable importBackup itself (carried call, base same, pending): its own pass 400 ms after the import, then it stores the call when it lands (device B 5)
+ok S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived changes nothing (stored once); never for a refused call, past 3 sends, at its TTL, without txBytes, or bytes with another id (I47), or while a refused call beside it shows landed (S8)
+ok I48 a store of another network (checkNetwork() throws): callTx reserves, builds, proves and sends nothing, open() journals nothing (NotSentError with the store's error as cause), a cut-off call is not sent again; a store without checkNetwork() is not asked
+ok I17 a fresh pending call that can be sent again: retryAfterMs 30 s (was TTL + margin, 12 min), settlesAfter unchanged; without journaled bytes, refused, or past 3 sends: until TTL + margin
+ok R4 error names: CallNotStoredError, PendingCallError, CoinConflictError, JournalUnreadableError, JournalOwnershipError
+ok S8 REPORT §3 real ledger-v9 txs (2 intents + a zswap output, mockProve, midnight-js-types handle) through loadSdk().inspect: all 3 identifiers, the smallest TTL in ms, bytes made again read the same; callTx with it journals every id and the TTL and stores the call when the chain shows its last id
+ok S8 REPORT §3 H9 (the node's own id journaled and found), H6 (an explicit answer outlives later failed looks: pending, not offline), H5b (another call's entry after the hand-over: 'unknown'); §2 마 an older 'built' copy read back: 'unknown'
+ok S8 REPORT §2 마 FileJournalStore (3 cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' (was: 'kept', then unreadable after a restart)
+ok S8 REPORT §2 아 no block 1 below the head: callTx sends nothing (NotSentError); a call sent before is offline (never dropped on such an answer) with force discard as its way out past TTL + margin, refused before; a landing it shows is stored
+ok #1 refused, relayed, settled by reconcile(): the entry stays as a marker (stored / refused-landed / kept, chain not asked again); the next press is stopped once before anything is built; chain 1 = device 1, then a new action goes
+ok #1 the marker survives restarts (file journal, a new store and guard at each step)
+ok #1 settled by watch(): onChange once, no further pass for the marker; the next press is stopped once
+ok #1 acknowledge(key, { id }): refused for a call not seen landed, another id clears nothing, one of two tabs clears it ('resolved' event), then null; resolve() / discard() point to it; the next press goes through
+ok #1 two tabs press at once after the marker, 20 times: exactly one gets RefusedCallLandedError (cleared under the lock)
+ok #1 a refused call moved aside and then landed: the same marker under its side key, told once or acknowledged (by that key or the private state's)
+ok #1 the mark cannot be journaled: said in the detail, marked at the next pass, and the next press is stopped either way
+ok #1 marked only after the private state is saved and read back
+ok #1 / I29 an unscoped marker: foreign to a scoped guard (not cleared by it, its call waits, the message names acknowledge() on a guard without scope)
+ok #1 / I47 a call beside a marker is not sent again by itself
+ok #1 / I13 the mark is never changed or taken back, and only a refused sent call without passedBy carries it
+ok #2 refused after relaying, pressed again at once: held until the first one shows (1 ms .. the whole window, 0 / 2 / 12 s of proving, same tab and another): RefusedCallLandedError, chain 1 = device 1
+ok #2 refused for real: the next call goes, held for the rest of the window only (pause+proving:held 0+0s:30s, 0+12s:18s, 5+12s:13s, 0+29.5s:0.5s, 0+30s:0s, 0+45s:0s, 40+0s:0s), never before it ended
+ok #2 the device clock jumps an hour ahead / back, or is 5 min off the chain clock: never let go early, never held longer than one window
+ok #2 indexer down for part of the window: asked again, then decided; still down when it ends: NotSentError, nothing sent, the next press asks again
+ok #2 a third press during the hold: PendingCallError (the lock is held); the lock lost during it: not sent (I34)
+ok #2 open() waits the same way before it returns (RefusedCallLandedError / opened after the window / NotSentError), its own entry removed when it does not go
+ok #2 the residual: visible 1 ms after the window: both land, and it ends as conflict 'double-landing' (kept for a person)
+ok #2 the refused call lands during the hold but its state cannot be saved (I5): the new call is not sent and leaves no reservation; the next press (another tab) saves it and says so
+ok #2 refusedSettleMs: 0 turns it off (still asked twice), a longer one covers a slower network, bad values throw; after two refusals the later one counts
+ok caution 2 recover() while the session's own watch() settles the same entry: its result, not 'busy' (20 asks: stored once, then nothing open); one save, one event
+ok caution 2 a press or a decision while this guard settles the private state: waits and goes on (a second press at the same time is still refused); another tab still gets busy at once
+ok caution 2 a settle that never ends: a press waits 10 s for it, then PendingCallError (not sent); a pass stops at its own deadline
+ok caution 2 I47: while a pass waits for bytes it sent again (412 ms), 90 other asks (same guard and another tab): pending 'resent', 0 busy, sent again once; then stored
+ok caution 2 I47: the deadline ends during that wait: pending, resent, kept; the next press waits for the cut-off call to land, stores it, then goes
+ok caution 2 I47: watch() with a deadline shorter than the block: pending/resent -> stored/- in 174 ms, never busy
+ok prop I15 decide is total, deterministic and pure
+ok prop I15 an observation of the wrong kind is refused, never guessed
+ok prop I1 delete only with chain proof or a dead pre-submit owner
+ok prop I2/I8 save only on SucceedEntirely and only over prevHash
+ok prop I7 no chain answer => no action
+ok prop I27/I29 e.scope != o.scope (none included) => foreign, no action
+ok prop I27/I29 both without scope => the same decision as for equal scopes
+ok prop I14 another network => foreign, kept
+ok prop I14 another instance of the network (block 1) => foreign, unconfirmed => offline, no action; else as without
+ok prop I17 retryAfterMs defined iff pending, and >= 0
+ok prop reason: exactly the decision table's
+ok prop I37 across eras: no drop of a submitted entry (only the already-saved delete)
+ok prop I37 across eras: the same decision as within the era, a drop becomes undecidable
+ok prop I1 time-monotone: a later chain time never revives, an earlier one never drops
+ok prop runtime checkDecision accepts every decide() result
+ok prop I1 FailEntirely: never dropped before TTL + margin
+ok runtime checkDecision rejects 14 unsafe decisions (FailEntirely before TTL+margin; another account's entry, I27; a drop across ledger eras, I37; a drop on another instance of the network, I14)
+ok I17 boundary: chain time == TTL + margin -> pending, retryAfterMs 0 (documented)
+ok I17 unparseable TTL -> undecidable, no retryAfterMs (empty answer, FailEntirely, SucceedEntirely alike)
+ok prop I26 allowed range: assertJournalable accepts, decode(encode(x)) deep-equals x
+ok prop I26 stateHash injective over the allowed range (equal hash <=> equal value, key order ignored)
+ok prop I26 a value outside the range anywhere inside is refused with its path
+ok prop I21 every entry stuckReason() does not name has a way out once the chain answers
+ok I18 concurrent settle in one process: serialized (second call SucceedEntirely), no landed state overwritten
+ok I19 journal write fails before submit: error reported as is, slot freed, next call goes through
+ok I5 runtime: save that did not persist -> InvariantError, journal entry kept
+ok I12/I13 + I45: a second submitTx of one call is refused before it leaves (1 send, 1 beforeSubmit); journal stays submitted with the first tx id, settled from the chain
+ok I21 force discard over 500 random journals (902 forced): journal always emptied; force only for stuck, never landed, state untouched, evented with reason
+ok indexer: time from R1, lookups+network from R2, head/hash checked, SUCCESS first, non-hex skipped, genesis not cached
+ok indexer per-call detail: segments / contract calls carried in found, malformed ones left out (status unchanged)
+ok model: 3000 random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); 6 fixed catch-up/genesis + 6 account-switch + 3 upgrade (legacy unscoped entry, then scoped guard) + 2 stale-decision (I32) + 10 rc1 (stale drop, made-up seen, unreadable / EIO entry, switch while proving) + 21 B-bundle (callTx settles the slot first, reconcile aborted mid-way, era upgrade with a blind indexer, open()) scenarios first; resolve / discard on what an earlier result showed (I32, drop included); the cross-process lock taken over mid-operation (I34); clean-up failures (I30 I31, removed: true); account switches while proving (I28-1b); restores of the stored state; unreadable and EIO journal entries (I33); B1 callTx / open() settle the slot's earlier entry, reconcile({ signal }) aborted mid-way; B7 open() + the app's own submit; B8 ledger-era upgrades, the indexer blind to the other era (I37)), invariants held after every step, every leftover entry had a way out (7.3 s)
+   seen: pending 2996, foreign 2944, callTx:error not marked 1811, callTx:wasNotSent 1470, dropped 1274, callTx:CallNotStoredError 1256, stored 1134, undecidable 1074, shown:nothing yet 906, resolve:stale 866, I47 sent again 793, catchup 750, callTx:NotSentError 729, I47 sent again: already there (replay protection) 608, callTx:PendingCallError 549, callTx:PendingCallError after settling the slot (pending) 451, heal:callTx:pending 405, account 372, crash 359, callTx:crashed 322, open:opened 290, callTx:wallet refused (wasRefused) 281, callTx:wallet refused, entry kept + marked 281, resolve:drop 268, RC3#2 held 249, callTx:stored 233, callTx:WalletRefusedError 229, open:opened (carried) 227, resolve:force-discard 211, era:blind lookup 196, recreate (same genesis) 182, offline 170, resolve:discard 169, era -> v10 168, era -> v10 (blind) 150, busy 147, conflict 135, switch:scopeNow 127, lose:get 125, switch:observe 114, open:PendingCallError 111, I47 sent again: the node refuses it again 110, switch:psget 84, open:again same -> same 79, open:again bare -> NotSentError 76, I47 sent again: arrived 71, unreadable 68, reconcile:aborted mid-way 64, lose:observe 64, switch:prove 63, RC3#1 marked: a refused call landed, not told yet 62, open:again other -> PendingCallError 59, resolve:acknowledge 59, open:NotSentError 58, heal:callTx:dropped 57, callTx:PendingCallError after settling the slot (undecidable) 52, lose:psget 50, corrupt 45, I28-1b gap: sent by the other account (switch after the look) 44, heal:callTx:stored 43, heal:callTx:undecidable 42, switch:put:submitting:after 41, I20 reservation left: its remove failed (EIO) 41, callTx:PendingCallError after settling the slot (foreign) 40, discard:stale 38, eio 37, reconcile:late settled pending 35, restore 34, I35/S8 a call went out beside a refused call (both marked) 33, heal:callTx:foreign 32, lose:scopeNow 29, heal:callTx:offline 20, callTx:PendingCallError after settling the slot (offline) 20, damage:nonHex 18, damage:noTtl 17, callTx:CallNotStoredError+cleanup 17, damage:noIds 16, resolve:stale (reconcile settles it) 15, callTx:stored+journal:kept 15, switch:remove:before 14, damage:badTtl 14, era -> v9 14, reconcile:stored+journal:kept 14, xresolve 13, callTx:busy (I34) 13, RC3#2 the next call went after the window, the refused one not on chain 13, lose:remove:after 12, reconcile:late settled stored 12, callTx:InvariantError 11, wipe: journal folder gone at the submitted write 11, heal:open:dropped 11, callTx:PendingCallError after settling the slot (stored) 9, force 9, open:crashed 9, heal:open:stored 9, lose:set:before 9, era -> v9 (blind) 9, resolve:store 8, reconcile:late settled undecidable 8, open:left after error (lock lost / remove failed) 8, open:again other -> opened 8, remove:flagged 8, callTx:refused call landed, not sent (stored) 8, heal:open:pending 7, callTx:RefusedCallLandedError 7, reconcile:late settled dropped 7, upgrade:blocked 6, callTx:wallet refused, not journaled -> CallNotStoredError 6, lose:set:after 6, heal:callTx:conflict 6, callTx:PendingCallError after settling the slot (conflict) 6, callTx:JournalUnreadableError 5, resolve:set 5, callTx:stored+journal:unknown 5, callTx:stored+cleanup 5, I28 gap: written into the other account 4, switch:set:after 4, resolve:drop on an earlier result 4, resolve:store on an earlier result 4, I47 sent again: the wallet refuses it again 4, callTx:pending+journal unknown (entry gone) 4, switch:set:before 3, force:cross-era 3, upgrade 3, legacy 3, resolve:set on an earlier result 3, I47 sent again: the wallet refused it, but the refusal was not journaled (lock lost / write failed) 3, repair 2, resolve:drop refused (landed, no allowLanded) 2, discard:unreadable 2, callTx:PendingCallError after settling the slot (dropped) 2, reconcile:dropped+journal:unknown 2, RC3#2 residual: a refused call lands after its window (or hidden by a lagging indexer) 2, force:stale 2, heal:callTx:busy 2, callTx:PendingCallError after settling the slot (busy) 2, I35/S8 residual: a refused call landed, hidden by a lagging indexer at the last look 1, I35/S8 double-landing kept for a person 1, drain:force (another instance, but the entry has no origin and no ids to tell by) 1, recreate: entry without origin within its TTL (I14 residual) 1, drain:force (another instance and era, but the entry has no origin to tell by) 1, callTx:refused call landed, not sent (foreign) 1, callTx:undecidable+journal unknown (entry gone) 1, open:RefusedCallLandedError 1, reconcile:late settled conflict 1, reconcile:late settled foreign 1, I35/S8 a call went out beside a refused call that can no longer land (not marked) 1, discard:another instance (same genesis) 1
+ok P-intent: 1000 users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (10.7 s)
+   seen: pending 12781, I47 sent again 3235, stored 2980, I47 sent again: already there (replay protection) 2392, callTx:error not marked 2198, intent:stored 1890, intent:CallNotStoredError -> reconcile 1778, dropped 1490, RC3#2 held 1307, intent:done (seen after reconcile) 1039, callTx:wasNotSent 972, intent:new request after wasNotSent 795, I47 sent again: the node refuses it again 561, I35/S8 a call went out beside a refused call (both marked) 447, callTx:wallet refused (wasRefused) 411, callTx:wallet refused, entry kept + marked 411, intent:new request after wasRefused (same guard) 411, crash 383, intent:crashed -> reconcile 383, I47 sent again: arrived 268, P-intent ok (1 intents) 207, P-intent ok (2 intents) 200, RC3#2 the next call went after the window, the refused one not on chain 187, P-intent ok (3 intents) 158, P-intent ok (4 intents) 146, P-intent ok (5 intents) 124, intent:PendingCallError -> reconcile 91, callTx:PendingCallError after settling the slot (stored) 81, P-intent ok (6 intents) 81, callTx:refused call landed, not sent (stored) 80, intent:RefusedCallLandedError (told: the action is done) 80, intent:RefusedCallLandedError -> reconcile 80, conflict 65, lose:psget 65, P-intent ok (0 intents) 62, lose:get 60, RC3#1 marked: a refused call landed, not told yet 53, resolve:drop 47, lose:observe 47, offline 47, intent:the watch settled the refused call before the next press 43, P-intent: a refused call relayed before the refusal landed after the next call went (both landed, shown to a person) 42, intent:person drops one of a double landing (refused call relayed) 24, callTx:CallNotStoredError+cleanup 22, RC3#2 residual: a refused call lands after its window (or hidden by a lagging indexer) 22, callTx:wallet refused, not journaled -> CallNotStoredError 18, busy 18, P-intent ok (7 intents) 18, I35/S8 double-landing kept for a person 16, callTx:busy (I34) 16, callTx:stored+journal:kept 15, I47 sent again: the wallet refused it, but the refusal was not journaled (lock lost / write failed) 14, I47 sent again: the wallet refuses it again 14, resolve:acknowledge 13, intent:the user confirms a refused call that landed 13, lose:remove:after 13, remove:flagged 11, callTx:stored+journal:unknown 9, intent:InvariantError -> reconcile 9, callTx:PendingCallError after settling the slot (conflict) 7, callTx:stored+cleanup 7, intent:person drops a refused call that landed late (conflict) 6, callTx:PendingCallError after settling the slot (offline) 6, RC3#1 window: the process died after the marker was cleared, before the error was shown 5, lose:set:after 5, lose:set:before 5, P-intent ok (8 intents) 4, callTx:PendingCallError after settling the slot (busy) 2, I35/S8 a call went out beside a refused call that can no longer land (not marked) 1
+ok doctor --indexer: one line each for pending, other network, never sent, unreadable
+ok doctor without --indexer: one line each, network of each entry shown, marked not checked
+ok doctor with an unreachable indexer: "no answer" per sent entry, exit 0
+ok doctor on an empty folder: one "nothing journaled" line, no salt written
+ok doctor on entries without a salt file: unreadable, no salt written
+ok short/missing password, bad usage, missing folder: friendly message, exit 2, no stack; wrong password: all unreadable
+ok doctor on stuck entries (broken TTL, no tx ids): one line each with the reason and the discard(key, { force: true, reason }) hint
+ok I35 doctor on a refused call that landed: "saved, the app has not told the user yet" and guard.acknowledge(key, { id }), with and without --indexer; --bundle carries refused / landed
+ok read-only: 18 paths in 5 journal folders unchanged (sha256, size, mode, mtime) after 16 doctor runs
+support.unit: 24 checks passed. A3: cli+browser validate against call-guard-support/1; plaintext scan 0 over 4 markers (cli 1857 B, browser 1826 B)
+ok browser bundle: 14 files, no node: modules (135.5 KB)
+ok entry .: 15 files, none under lab/ audit/ ui/ flow/ support/ bin/
+ok entry ./seal: 4 files, none under lab/ audit/ ui/ flow/ support/ bin/
+ok entry ./browser: 14 files, none under lab/ audit/ ui/ flow/ support/ bin/
+ok entry ./flow: 20 files, none under lab/ audit/ support/ bin/
+ok entry ./ui: 10 files, none under lab/ audit/ flow/ support/ bin/
+ok entry ./support/schema: 1 files, none under lab/ audit/ ui/ flow/ bin/
+ok entry ./start: 26 files, none under lab/ audit/ ui/ flow/ support/ bin/ src/index.ts src/journal/file.ts src/lock/owner.ts
+ok splitComments keeps strings, moves comments
+ok A-inmemory / A-own-inmemory: call site and Map-backed provider; import line and comment are not reported
+ok A-localstorage-secret: secret-ish key, localStorage provider, clear(); non-secret goes to H
+ok A-todo: TODO about private state only
+ok B-export-not-implemented: 'not implemented' throw; other throw messages are not reported
+ok B-own-backup: export written in an app provider, and a downloaded credential file
+ok B-provider-no-export: provider class without exportPrivateStates
+ok C-call-no-journal: only with privateStateId in the folder and no call-guard / reconcile
+ok D-own-retry: retry function, rxjs retry, attempt loop; onRetry prop is not
+ok H-no-tab-lock: browser provider without locks is a place; with navigator.locks only a note; type annotation is not
+ok H-no-state-dead-end and H-offchain-index
+ok A-join-overwrite: initialPrivateState with no look at the store; quiet after get(), joinOnce, fresh id, or with no witness state
+ok A-silent-fresh: store read then ?? / if-missing / ternary / present-branch makes a new state; near misses stay quiet
+ok A-silent-fresh: then / catch / set-in-if / inline-if / flag / isNil / late assignment / vault.update; quiet when the person is asked or the store is another provider
+ok C-call-no-journal: quiet only when every witness hands the private state back unchanged
+ok C-deploy-no-unload-guard: browser deploy without beforeunload; quiet with a warning, in a CLI package, or a split deploy
+ok C-scoped-call: scoped transaction call or bind, even with call-guard; type, string and import are not
+ok A-own-inmemory: hand-written Map provider; quiet when the file persists (localStorage/IndexedDB/level)
+ok B-export-not-implemented advice names the official export or vault (C32)
+ok C3b: A-inmemory ignores the name inside a string; H-no-state-dead-end sees a PrivateState/Secret wrapper
+ok B-no-backup-path: Level store and no exportPrivateStates call; quiet with a call or with no witness state
+ok skips node_modules / managed / tests, counts unreadable, large and binary files
+ok "필요 없음" with WHEN-NOT on a folder with no private state; not on one with privateStateId
+ok main: usage errors exit 2, --json parses, --help exits 0
+ok wording: every message says what to check, none calls a place vulnerable
+ok no network call in audit/**: 0 occurrences of fetch, http(s) modules, sockets
+audit.unit: 26 ok
+ok state × input table: 15 states × 36 inputs = 540 cells
+ok 5.1: 15 rows state -> visible -> actions; close warning only in submitting/waiting (+ deploy flag)
+ok 5.1.4 ordering: reversed, duplicate, healed-other-entry and other-key events never move the screen
+ok seen: resolve/discard only with the held seen, two steps, operator only; stale screen -> checking + reconcile
+ok 5.5: 4 official rows (FailEntirely -> reconcile, never retry) + guard error kinds
+ok times: chain-based countdown, retryAfterMs fallback; import-applying blocks call and retry
+ok 5.2: 10 verdicts -> 6 screens -> actions; flow; busy -> reconcile; stale choice refused; import-applying blocks calls
+ok 5.4: 6 device rows; absent points to the original device or a backup, never a new value
+ok S8: WalletRefusedError (kept entry, retry on this device) vs RefusedCallLandedError (done) vs pre-submit wallet-rejected; refused-until-ttl / resent / double-landing; a refused entry that lands: "went through after all"; aside entries; portable not-written / undone / undo-failed / race / error, applied partial / none
+ok copy: 116 keys in ko and en; 108 used keys present; retry claims only in not-sent/dropped; 해요체, no jargon; detail never shown
+U1 rows covered: 5.1 15 + 5.2 10 + 5.4 6 + 5.5 4 = 35
+ui/core unit: 817 checks passed
+ok 3000 random sequences (78120 steps): retry only in not-sent/dropped (57 retries sent), 941 decisions all with the held seen after 2 steps (166 drops over a landed call, allowLanded only there), close warning only submitting/waiting, unmarked errors never not-sent
+ok real callTx: working -> submitting -> waiting -> done, close warning only while submitting/waiting
+ok real NotSentError: not-sent -> retry -> done
+ok real CallNotStoredError(pending): pending with chainTime/settlesAfter; real PendingCallError.settled -> pending; watch() -> done
+ok real conflict: needs-decision with seen; stale decision refused by the guard and the screen refreshed; current decision -> resolved -> idle
+ok real dropped after TTL + margin: dropped -> retry offered
+ok real WalletRefusedError: not-sent.wallet-refused (entry kept, retry) -> it lands -> reconcile -> done.refused-landed; confirm -> acknowledge(): the marker is gone
+ok real RefusedCallLandedError: refused (relayed, landed), retry -> done.refused-landed, applied once
+ui/core with a real guard: 8 scenarios passed
+ok  done                           done   stored (reconcile row)
+ok  done.refused-landed            done   stored row of an entry the wallet refused (S8)
+ok  done.refused-landed            done   RefusedCallLandedError (settled stored)
+ok  dropped                        retry  dropped (reconcile row)
+ok  dropped                        retry  CallNotStoredError dropped
+ok  dropped.failed                 retry  dropped after FailEntirely
+ok  pending                        wait   pending (reconcile row)
+ok  pending                        wait   CallNotStoredError pending
+ok  pending                        wait   PendingCallError.settled pending (B1)
+ok  pending.resent                 wait   pending, reason resent (I47)
+ok  pending.failed-until-ttl       wait   pending FailEntirely before TTL
+ok  offline                        wait   offline
+ok  offline                        wait   CallNotStoredError offline
+ok  busy                           wait   busy
+ok  needs-decision.conflict        human  conflict
+ok  needs-decision.conflict        human  PendingCallError.settled conflict
+ok  needs-decision.double-landing  human  conflict, reason double-landing (I35 S8)
+ok  needs-decision.double-landing  human  PendingCallError.settled conflict double-landing
+ok  needs-decision.undecidable     human  undecidable
+ok  locked.unreadable              human  unreadable row
+ok  locked.unreadable              human  JournalUnreadableError
+ok  foreign                        human  foreign
+ok  not-sent                       retry  NotSentError (foreign cause: indexer down before submit)
+ok  not-sent                       retry  NotSentError wrapping connector Disconnected
+ok  not-sent.coin-conflict         wait   CoinConflictError
+ok  not-sent.value                 human  JournalValueError
+ok  not-sent.insufficient-funds    human  InsufficientFunds marked not sent
+ok  not-sent.wallet-refused        human  WalletRefusedError (Rejected at submit, entry kept)
+ok  not-sent.wallet-refused        human  WalletRefusedError (the app's NotSentError from submitTx)
+ok  not-sent.refused-until-ttl     retry  pending row, reason refused-until-ttl (in its slot)
+ok  not-sent.wallet-rejected       human  Rejected marked not sent
+ok  not-sent.wallet-rejected       human  PermissionRejected marked not sent
+ok  checking.stale                 wait   StaleDecisionError
+ok  checking.pending-call          wait   PendingCallError without settled
+ok  checking.pending-call          wait   PendingCallError.settled stored
+ok  checking.after-fail            wait   TxFailedError FailEntirely (midnight-js 6.0.0)
+ok  needs-decision.fail-fallible   human  TxFailedError FailFallible
+ok  needs-decision.not-stored      human  #1746 Ledger9PrivateStatesNotStoredError (name)
+ok  needs-decision.unconfirmed     human  #1746 Ledger9SubmittedTxUnconfirmedError (name)
+ok  halted.deploy-unsettled        human  Ledger8UnconfirmedError
+ok  halted.deploy-unsettled        human  Ledger8NotStoredError
+ok  halted.invariant               human  InvariantError
+ok  checking.unknown               wait   plain Error after the hand-over
+ok  checking.unknown               wait   InsufficientFunds NOT marked not sent
+ok  checking.unknown               wait   Rejected NOT marked not sent
+ok  checking.after-fail            wait   TxFailedError of a deploy (ui: any TX_FAILED but call+FailFallible)
+ok  checking.unknown               wait   thrown primitive
+ok  not-sent.no-entry              retry  resume(), no entry, sent 'no' (flow saw not-sent), state same
+ok  not-sent.no-entry              retry  resume(), no entry, sent 'no', state moved (another tab's call)
+ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
+ok  needs-decision.no-entry        human  resume(), no entry, sent 'maybe', state moved (f5: maybe not this call)
+ok  needs-decision.no-entry        human  resume(), no entry, intent of an older flow (no sent field)
+ok  checking.handed-over           wait   NotSentError after this send's beforeSubmit event (flow.onEvent)
+ok  needs-decision.refused-landed-other human  RefusedCallLandedError of an entry the intent did not record as refused
+ok  needs-decision.not-comparable  human  call() on a stored state outside I26
+
+F3: 35 rows in flow/table.ts = flow/README.md; 55 inputs, every row walked (35/35); 9 outcomes covered; retry only on not-sent/dropped (I35)
+ok  not sent twice, then stored: 3 sends, all through callTx
+ok  retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept)
+ok  pending: never sends again; waits, reconciles, stored -> done
+ok  wait budget: offline x4 -> status wait after 3 waits, one send
+ok  dropped from reconcile -> send again through callTx
+ok  conflict -> human, intent marked; resume() does not send even when no entry is left
+ok  retry(key) after a person: may send, only under I35 (no entry + flow saw its last send not sent)
+ok  resume after restart: the recorded entry stored by reconcile -> done, 0 sends
+ok  resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human)
+ok  resume() after a person was asked: no entry and sent no -> still no send by itself (only retry(key) may)
+ok  resume after restart: no entry, state moved, send unanswered (killed between store and intent delete) -> human, 0 sends (a moved state is no evidence, f5)
+ok  one intent per key: a second call() while one is open -> open, nothing sent
+ok  concurrent call() on one key: serialized (never two drives of one key at once)
+ok  state outside I26 at start: human, nothing sent
+ok  key: lower-cased address, scope mixed in (same as guard)
+ok  f1: cut inside callTx, the app's own reconcile() already stored and removed the entry, circuit kept the state -> resume does not send (human no-entry)
+ok  f1: same cut, the state moved (e.g. by another tab) -> not "done" either: done only when flow saw its own call settle
+ok  f1: evidence kept across a restart: not-sent seen by flow -> resume with no entry sends again
+ok  f1: dropped seen by flow (its own reconcile row) -> after a restart with no entry, sends again
+ok  f5: two tabs, own intent stores: B refused (PendingCallError, not sent), state moved by A -> B is not "done"; B sends its own call
+ok  f5: B refused, then its reconcile() lists A's entry (journaled before B began) as stored -> that is A's, not B's
+ok  REPORT §2 가: resume first; another call's entry (journaled after the intent) is dropped -> not this intent's: no send (human)
+ok  REPORT §2 가: the entry recorded from the guard's events is stored -> done, 0 sends, intent gone
+ok  REPORT §2 가: the recorded entry dropped (proven) -> sent no -> sends again through callTx
+ok  REPORT §2 가: an event of an entry journaled before the send began (an earlier call) is not taken as this send's
+ok  REPORT §2 가: two entries named during one send (a concurrent direct guard.callTx) -> neither is this intent's: no "done"
+ok  REPORT §2 다: refused (PendingCallError), then reconcile lists another entry NEWER than the intent as stored -> not "done"; sends its own
+ok  REPORT §2 나: two tabs share a compareAndSet store and both resume a sent:no intent -> one send; the other is "claimed"
+ok  REPORT §2 나: two tabs share a plain store under Web Locks and both resume -> one send; the other is "claimed"
+ok  REPORT §2 나: two tabs press at once on a shared store -> one intent, one send; the other is "open"
+ok  REPORT §2 나: a holder whose lease ran out (frozen in a wait) cannot send after another tab took the intent over
+ok  REPORT §2 나: the lease is renewed while a long send runs (another tab stays out)
+ok  REPORT §2 나: a finished drive releases its claim (the next tab is not kept out)
+ok  REPORT §2 나: a restart within the dead holder's lease -> "claimed" with retryAfterMs, nothing sent
+ok  REPORT §1 (flow side): "not sent" after flow saw this send's beforeSubmit -> not taken: wait, sent stays maybe, no send; the chain decides
+ok  S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx
+ok  S8: refused, then retry(key): the guard finds the refused send landed (RefusedCallLandedError) -> done.refused-landed, intent gone, the action once
+ok  S8: refused, the watch saw it land -> resume(): the recorded refused entry stored -> done.refused-landed, 0 sends
+ok  RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone
+ok  RC3 #1 with a real guard: refused after relaying, reconcile() settles it, resume() -> done; the next intent goes (2 on chain, 2 on the device, never a person)
+ok  S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)
+ok  S8: double landing -> a person: the slot row (conflict double-landing) and an aside row of this intent's refused entry both win over "done"
+ok  S8: WalletRefusedError after flow saw this send's beforeSubmit -> still the person's refusal (not a silent wait), sent maybe
+ok  claimMode: Web Locks, else the store's compareAndSet, else none
+ok  f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)
+
+flow.run: 45 cases ok
+PASS V1 pin: official Level 6.0.0 accepts META (32 zero bytes) as a contract address; vault rows live there
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "first set (no meta yet)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "overwrite set": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "update()": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "remove": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "set(null) = remove": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "same value again": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "opaque value (Map)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 5 writes of "clear() (two keys)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 4 writes of "create() on a new key (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "create() after remove (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "update({ mustExist }) (N1)": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I1/V-I2/V-I4/V-I5/V-I11 cut before each of the 3 writes of "importRecord copy onto a key": settled meta, H(S) = stateHash, S ∈ {before, after}, generation +0 iff S = before (+1 iff after), no outside-write warning
+PASS V-I2: 10 completed writes = +10, a same-value write = +1, remove = +1, outside writes = +1 per detection, generation never goes down
+PASS V-I3: a copied foreign point is split on the next local write (own lineage, ancestry keeps it, root kept); an outside write on a foreign lineage splits too; rollback starts a new own lineage with device+backup ancestry
+PASS V-I4: remove / clear / clearAll / rebaseNetwork keep every meta row (tombstones); only a provisional row may vanish
+PASS V-I6: forContract(META) and setSigningKey(META) refused (InvalidArgumentError); app export holds no cg~ row; clearAll keeps META rows
+PASS V-I7: the bare official provider (same name/account/password) reads every app state the vault wrote; the vault adopts what the bare provider wrote (1.2.2)
+PASS V-I8: Map / Set / Date / Buffer / nested undefined are stored and counted ('opaque'); get gives them back; environment lists them; Level's own refusal writes nothing
+PASS V-I9: foreign network refuses every write (nothing written, nothing deleted, reads and settling still work); a wrong password stops at open and deletes nothing
+PASS V-I10: importRecord writes only when (generation, H(S)) = expect; otherwise VaultRaceError and not one row changes
+PASS V-I11: meta() settles first: an interrupted write is resolved, a pre-vault state is adopted, so expect=null (fresh) cannot overwrite it
+PASS V-I12: one importRecord changes only that key: its state row, its meta row and the index
+PASS V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; journal entries carried by portable's entryFault (submitting/submitted of archived keys, this scope and network, one per key); outer file has exactly four fields
+PASS V-I15/V-I14: rebaseNetwork runs only on the seen network + recorded archive id + unchanged digest; offline / stale -> nothing changed; then tombstones and records the new network
+PASS V-I16: no state plaintext or password in events, error messages, lock names or the archive file (inner payload: official exports only, still encrypted)
+PASS V-I17: guard key -> all -> <key> -> index, never reversed, with callTx, update, clear, list, export/import and archive running at once; the vault never takes a guard lock
+PASS V-I18: no indexer id / cursor / startIndex in any vault row; outcomes identical under a device clock 30 years off
+  control (bare Level, no lock): 50 of 100 updates lost
+PASS update(): fn throwing writes nothing; two vault instances x 50 update() at once -> 100 applied, generation +100; control: bare Level read-then-write loses updates
+PASS exportPrivateStates / importPrivateStates: official format both ways; after import, changed keys +1 (no warning), unchanged +0, new ids adopted on first access
+PASS signing keys 'off': delegate undefined -> VaultConfigError at create; null -> get null / set refused; a delegate gets every call
+PASS signing keys 'include': Level store + cg~s~ meta (generations), canary fixes the signing-key salt at open, export/import delegated with re-hash, clear tombstones
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord copy onto a key": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 4 writes of "importSigningKeyRecord copy (no key yet)": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord rollback": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS V-I1/V-I2/V-I4/V-I11 signing keys: cut before each of the 3 writes of "importSigningKeyRecord tombstone (key null)": settled cg~s~ meta, H(key) = stateHash, key ∈ {before, after}, generation as for states
+PASS signing keys with points: expect checked under the key lock (VaultRaceError, nothing written); 'off' refuses all three; locks all(shared) -> s~<addr> -> index, never reversed
+PASS 1.6: offline at open -> unchecked, writes allowed; the next write reads the network and records it (adopted); genesis or networkId change -> foreign-network
+PASS createVault refuses a bad config before writing anything; environment() reports locks, signing mode, password source
+PASS changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused
+PASS clear(): tombstones this contract's indexed keys, removes its other Level states too, leaves other contracts
+  memoryLocks() per vault: both create() resolved 0/20, a caller holds a secret not stored 0/20, update() lost 0/20
+  control isolatedLocks() per vault: both 20/20, wrong 20/20, lost 20/20
+PASS REPORT §2 바: two vaults on one store in one process, each made with its own memoryLocks() call (the README Node line): 20/20 one create() goes in, 0/20 update() lost; control: two isolated lock tables lose writes
+PASS REPORT §2 사: importRecord copy keeps point.undone on a tombstone (portable's put-back mark), refuses it on a live state, and the next write drops it
+ok vault unit: 43 passed
+  689 steps checked: {"cutsThatCut":77,"cutsCompleted":27,"outside":59,"clears":40,"roundtrips":25,"opens":68,"creates":55,"createsRefused":22}
+PASS property: 100 random runs of up to 12 steps (2 tabs, outside writes, clears, export/import round trips, cuts before a random write, N1 open / create) keep V-I1, V-I2, V-I4, V-I5, V-I7 and open / create against the model
+ok vault property: 1 passed
+# vault open / create (N1, CONTRACTS 1.3.7), 2026-12-22T14:50:08.304Z, node v22.23.5
+PASS #1 open: never-written key -> VaultStateMissingError (tombstone false, generation null), 0 db writes, get still null
+PASS #2 open: removed key -> VaultStateMissingError (tombstone true, generation 2), the tombstone kept
+PASS #3 open: stored key -> the state, generation unchanged, 0 db writes
+PASS #4 open({ check }): true -> the state; false -> VaultStateMismatchError, 0 writes, state unchanged; a throw passes on as is; a non-function -> InvalidArgumentError
+PASS #5 open({ check }): check runs after the key lock is released (it may read the vault, even the same key)
+PASS #6 create: never-written key -> stored, generation 1, own lineage, indexed, raw meta settled (V-I1), bare Level reads it (V-I7)
+PASS #7 create: stored key -> VaultStateExistsError (generation), 0 writes, the state unchanged (also for the same value)
+PASS #8 create: after remove -> stored, generation 3, the same root; create(null | undefined) -> InvalidArgumentError, 0 writes
+PASS #9 create: two tabs create the same key at once, 20 rounds -> exactly one ok, the other VaultStateExistsError; the winner's value, generation 1
+PASS #10 foreign network (ACCEPTANCE-RC3 #9): open and create -> VaultNetworkError, a plain get still reads, not one raw row changed
+PASS #11 update({ mustExist: true }): missing -> VaultStateMissingError, fn not called, 0 writes; stored -> updated (+1); no option -> fn(null) as in 0.1
+PASS #12 V-I16: the three errors carry no state (message, fields, JSON); the key is the guard key (0.3)
+PASS #13 N1 path: the official examples' `get() ?? fresh` over a vault silently gives a new secret; open() refuses on the same empty device
+PASS #14 create cut before each of its writes: after a restart S ∈ {absent, initial}, meta settled; open gives initial or VaultStateMissingError, a second create gives VaultStateExistsError or stores
+PASS #15 REPORT §2 바: two vaults on one store in one process, each with its own memoryLocks() call: two create() at once x 10 -> one goes in, the other VaultStateExistsError; 2 x 5 update() -> 10
+PASS shipped vault: 15/15 checks
+PASS mutant "open이 없음을 숨김 (null을 돌려줌)": red 6/15 (#1 #2 #4 #12 #13 #14)
+PASS mutant "create가 있는 상태를 덮어씀": red 5/15 (#7 #9 #12 #14 #15)
+PASS mutant "check 결과를 무시": red 2/15 (#4 #12)
+PASS mutant "update mustExist 무시": red 1/15 (#11)
+PASS mutant "memoryLocks()가 부를 때마다 새 잠금 표 (REPORT §2 바)": red 1/15 (#15)
+PASS mutants caught 5/5
+ok vault open
+=== Q4 (CONTRACTS 1.6): genesis changes under a vault with states, a tombstone, a signing key and a pending call; 20 rounds
+  [vault] round 1: call notstored:pending; network foreign-network; refused 12/12; rows changed 0; reconcile foreign; journal [submitted]
+  [vault] 20/20 rounds kept every expectation
+=== mutant "망 검사 빼기": vault.ts: `if (other)` -> `if (false)`
+  [mutant] round 1: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed since it 
+  [mutant] round 20: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed since it 
+  [mutant] 0/20 rounds kept every expectation
+PASS Q4: 20/20 (foreign-network, H(S) and generations unchanged, every write refused, 0 rows changed, pending entry foreign and kept)
+PASS Q4 mutant (network check removed): red in 20/20 rounds
+ok vault q4
+PASS device-secret: base64url of 32 bytes, passes the Level policy, stored under call-guard-vault-secret:<name>, the same on every call and from a new provider
+PASS device-secret: two tabs drawing at once end with one secret
+PASS device-secret: a vault opened with it reads its states after a restart; environment() says device-secret
+PASS device-secret lost while the store remains: a new secret is drawn, the vault refuses to open, not one store row changes
+ok vault device-secret: 4 passed
+PASS another genesis, another networkId, the same genesis with another block 1 (devnet re-created): open(), create() and checkNetwork() refuse; reads work; not one row changed
+PASS back on its own network the same store opens again with its state
+PASS the devnet is re-created under a vault that is already open: open() and checkNetwork() read the network again and refuse; after a failed read the known mismatch still refuses writes
+PASS offline: another networkId is refused without a chain read; the same networkId opens (unchecked)
+PASS a store made offline keeps its networkId: on another networkId it refuses and does not take that network; on its own it learns the genesis
+PASS migration: a header with no network and no networkId (older version, made offline) opens with its states, records the network seen first (adopted), and from then on refuses another
+PASS migration: the same store opened while offline opens too, and writes nothing about the network
+PASS migration: a header with a network but no block 1 (0.1.1-rc3) opens and learns block 1 once; networkSince is kept; a re-created devnet is refused after that
+PASS migration: a plain official Level store with no vault header opens with its states
+PASS a reader that gives no block 1 (genesis() only, a chain at height 0, a pruned indexer) never makes a store foreign and never erases the recorded one
+PASS rebaseNetwork() works when only block 1 differs: archive, then the store moves on; the archive holds the states and the old network
+PASS start: join() and joinAsNew() on a store of another network -> advice store-other-network, VaultNetworkError, nothing sent; the state is still there
+PASS I48 guard over the real vault: callTx and open() on a store of another network prove, journal and send nothing (NotSentError, cause VaultNetworkError); back on its own network the same guard sends
+PASS I48 start: the network changes after join(): a call sends nothing, advice store-other-network
+PASS portable: a backup carries block 1; on the re-created devnet (same networkId, same genesis) it is foreign and nothing is written; on its own network it is fresh and the imported state opens
+PASS portable: a file without block 1 (0.1.1-rc3): made before this chain's block 1 -> foreign; made after it, or a reader without block 1 -> judged as before
+PASS portable: importing into a store of the network before the re-creation -> busy, nothing written
+PASS portable: the same when only the import can read the network (the vault's own reader is offline): the recorded block 1 decides -> busy, nothing written
+ok vault network: 18 passed
+PASS H13, written while the call is open: the landed call is conflict, nothing overwritten, the next call not sent; resolve(store) gives the landed state
+PASS H13, written after the call was settled and saved (the lab's order): the app's set() is stored; the landed state is gone from the store (not protected, vault/README limit 15)
+PASS H13, the new value written with create() / joinAsNew(): refused / joined with the saved state, in both orders
+ok vault H13: 3 passed
+ok   1 unreadable: wrong password, tampering, outer / envelope / inner versions, not JSON, extra outer field (2342 ms)
+ok   1 unreadable (must-fix 1-3): export count, a point id missing from the export, a state not matching its point (3652 ms)
+ok   1 unreadable (must-fix 4-4): forged carried entries (12717 ms)
+ok   2 foreign: another genesis (restarted network), another networkId, another account (1997 ms)
+ok   3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-network, carried era, carried key without a point (4454 ms)
+ok   3 busy exception (3.7): the device already holds the carried call (same id) -> carried, resumed (1474 ms)
+ok   3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed (3475 ms)
+ok   5 fresh (empty device, sourceMayContinue) then 4 same (imported again) (1449 ms)
+ok   6 newer: same lineage (source wrote on), and through the backup's ancestry (forked from the device) (3324 ms)
+ok   6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with seen (2401 ms)
+ok   7 older: refused; allowRollback + reason + seen rolls back; afterwards the root's backups still relate (must-fix 4-2) (3251 ms)
+ok   8 diverged (3.6): two devices restored from one backup and both wrote (a shared ancestor lineage) -> diverged, never unknown (2629 ms)
+ok   3.5 R table (pure relation()): every row, top to bottom; 'opaque' equals nothing, itself included (0 ms)
+ok   8 diverged: separate roots, and a pre-vault Level state is adopted, never fresh (must-fix 4-1) (2531 ms)
+ok   9 unknown: a cloned vault (same vaultId in two places) and a history beyond 16 forks (18394 ms)
+ok   10 carried: base fresh (landed -> stored), base newer, base same (not landed -> pending, entry kept) (5131 ms)
+ok   10 / 3.3.2: a carried call under older or diverged is not journaled; take backup journals it (3.7) (3959 ms)
+ok   10 / 7 (E2E f1): a carried backup replayed after the state went A -> B -> A is older, not carried (no silent rollback) (2800 ms)
+ok   3.2.1 / 0.10.1: the network cannot be read -> ImportOfflineError, nothing changed; opaque device state is never same (1698 ms)
+ok   3.3.3: signing keys use the same table (fresh, same, older) without journal / era / carried (3559 ms)
+ok   3.3.3: a removed signing key travels as a tombstone point next to a live one (as vault.archive() writes it); deleting needs allowDelete (4948 ms)
+ok   N3 (가) H8: a row of a contract the app does not import into (ctx.contracts) is foreign for that key; the rest imports (2191 ms)
+ok   N3 (가) H8: a vault port that answers for the app's current contract (ignores the backup's address) -> foreign, the current slot is not overwritten (1649 ms)
+ok   N3 (나) H8: a multi-key import that fails on its second write writes none (the first key is put back exactly); run again it imports all (2212 ms)
+ok   N3 (나) H8: the device changes after the verdict -> found before the first write, nothing written; a race during writes puts written keys back (2931 ms)
+ok   N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind (2026 ms)
+ok   REPORT §2 라: a carried backup on equal hashes but beside the device's own history is diverged, not carried (no silent re-apply) (6114 ms)
+ok   REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all (2198 ms)
+
+portable P1 verdicts: 28/28 passed
+ok   2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, entry of another network) and outside-range; submitting carried (798 ms)
+ok   2.3.2 / V-I13: per key the journal is read before the vault; a call settled in between is still carried (X8) (1517 ms)
+ok   I35: a landed marker (in the slot, moved aside, unscoped) does not keep a key out of the backup and is not carried; a refused call not seen landed still does (1166 ms)
+ok   I35: importing onto a key with a landed marker (in the slot or moved aside) is busy, says to tell the user and acknowledge(), never "reconcile() it"; after acknowledge() it imports (2017 ms)
+ok   2.3.4: a vault on another network makes only an archive, under the recorded network (1101 ms)
+ok   2.2.1 / 1.5.2: offline -> ExportOfflineError; a weak backup password -> BackupExportError; chosen keys (974 ms)
+ok   tombstones: a deleted key travels as a point with a null export; the payload names the network and the account (840 ms)
+ok   CONTRACTS 7 interop: the inner export is an official PrivateStateExport the bare official Level store imports (1175 ms)
+
+portable export: 8/8 passed
+     attempt  1: backup gen 20 -> older/refused, device hash unchanged, gen 21
+     attempt  2: backup gen 19 -> older/refused, device hash unchanged, gen 21
+     attempt  3: backup gen 18 -> older/refused, device hash unchanged, gen 21
+     attempt  4: backup gen 17 -> older/refused, device hash unchanged, gen 21
+     attempt  5: backup gen 16 -> older/refused, device hash unchanged, gen 21
+     attempt  6: backup gen 15 -> older/refused, device hash unchanged, gen 21
+     attempt  7: backup gen 14 -> older/refused, device hash unchanged, gen 21
+     attempt  8: backup gen 13 -> older/refused, device hash unchanged, gen 21
+     attempt  9: backup gen 12 -> older/refused, device hash unchanged, gen 21
+     attempt 10: backup gen 11 -> older/refused, device hash unchanged, gen 21
+     attempt 11: backup gen 10 -> older/refused, device hash unchanged, gen 21
+     attempt 12: backup gen  9 -> older/refused, device hash unchanged, gen 21
+     attempt 13: backup gen  8 -> older/refused, device hash unchanged, gen 21
+     attempt 14: backup gen  7 -> older/refused, device hash unchanged, gen 21
+     attempt 15: backup gen  6 -> older/refused, device hash unchanged, gen 21
+     attempt 16: backup gen  5 -> older/refused, device hash unchanged, gen 21
+     attempt 17: backup gen  4 -> older/refused, device hash unchanged, gen 21
+     attempt 18: backup gen  3 -> older/refused, device hash unchanged, gen 21
+     attempt 19: backup gen  2 -> older/refused, device hash unchanged, gen 21
+     attempt 20: backup gen  1 -> older/refused, device hash unchanged, gen 21
+     P3: 20/20 refused with the state hash unchanged (threshold 20/20)
+ok   P3: 20 older backups, each refused, state hash unchanged after every attempt (18174 ms)
+ok   0.10 allowRollback: stale seen, moved verdict and a bad choice are refused with nothing changed; the right seen applies (3178 ms)
+ok   0.10 take: the verdict moved (diverged -> same) or the device moved -> StaleImportChoiceError, nothing changed (1980 ms)
+ok   0.10 allowDelete: a stale seen on a deleting newer backup is refused; the right one deletes (1831 ms)
+ok   V-I10: a write that slips in between the verdict and importRecord -> that key race, nothing written for it (1905 ms)
+
+portable P3 + stale decisions: 5/5 passed
+     file 5258 bytes; markers searched 28 forms; found 0
+ok   P5: the backup file holds no marker (text, ciphertext bytes, hex, base64); exactly four outer fields (1489 ms)
+ok   P5: events, rows and errors carry no marker, no password and no state hash (4302 ms)
+     staging stores opened 8, key caches invalidated 8, closed 8
+     sandbox: working directory and TMPDIR empty after the run (0 files)
+ok   P5 / 1.3.4: the staging store is memory only, its key cache invalidated and closed on every path (2951 ms)
+
+portable P5 plaintext: 3/3 passed
+ok   envelope: a box that names another kdf or iteration count (or none) is unreadable, nothing written; the untouched file is fresh (1580 ms)
+ok   password: NFC and NFD forms of the same letters open each other's file (exportBackup and vault.archive); other letters stay unreadable (4760 ms)
+ok   errors: every exported error class is thrown with its own name (never "Error"), misuse included (1127 ms)
+
+portable envelope / password / names: 3/3 passed
+ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
+ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
+ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches
+ok landed: ok true, state saved through the vault, journal empty
+ok not sent (proving failed): status not-sent, sendAgain true, one sentence
+ok offline after submit: waiting (auto offline, sendAgain false); after a reload with the chain back: recovered stored / saved, votes 2
+ok pending: waiting (auto checking); a second call meanwhile: previous-call-open, sendAgain false; advice.run() after the block -> stored, votes 3
+ok expired unseen: recover -> dropped / did-not-land, sendAgain true, state unchanged
+ok JournalValueError: not sent, app-bug, sendAgain false
+ok conflict: recover -> show landed-but-changed, nothing overwritten; the next call is refused with the same advice
+ok S8 a: wallet refuses -> refused / wallet-refused (show, sendAgain true, not "nothing changed"), entry kept; recovery says wallet-refused; next call sent and saved; after TTL the aside entry -> refused-gone, sendAgain false
+ok S8 b / ACCEPTANCE-RC3 #1: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), again after a restart; the press after it -> already-done, not sent, votes 2
+ok ACCEPTANCE-RC3 #1: settled by the built-in watch, no onChange, then pressed again, 20 times: already-done, chain 1 = device 1 every time; recovery.acknowledge() lets the next press through
+ok S8 c: refused after relaying, landed, pressed again -> RefusedCallLandedError: already-done / refused-landed (show, sendAgain false), not sent, votes 3
+ok S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice; a { code: Rejected } without type -> waiting / checking (auto, sendAgain false)
+ok another network: join -> store-other-network (show), opens again on its own network; joinAsNew -> store-other-network (show), nothing written
+ok watch: onChange called (first pass, [] on an empty device); stop() ends it
+ok ACCEPTANCE-RC3: cannot start -> StartError with one advice: locked / disconnected wallet or no account -> wallet-locked, changed device secret -> device-secret-changed, no storage -> storage-unavailable, else start-failed; nothing removed; an entry that breaks an invariant -> its row says stopped, the app starts
+ok ACCEPTANCE-RC3: join() failures: 12 kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing
+ok ACCEPTANCE-RC3 #9: the store refuses to save a landed call (VaultNetworkError) -> needs-person / store-other-network (was: waiting / offline), entry kept, the same for recover() and the next press; saved once the store's own network is back
+ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 31 codes have text
+ok docs: START code is 20 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
+start unit: 22 ok
+ok start path across SIGKILL after submit (stored), SIGKILL while building (dropped, sendAgain), and a reload while in the pool (waiting -> stored): 3/3 rounds, no landed call lost, no call counted twice
+# exit 0

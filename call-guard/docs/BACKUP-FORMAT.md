@@ -92,7 +92,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
 | REPORT 2026-12-22 §2 라·사 | 고치기 전 0/2(재현), 고친 뒤 2/2(판정표), 실제 vault 2/2. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 그대로 다시 가져오면 14/14 끝남(`applied: 'all'`, `older` 0) | `test/logs/portable-R22-before.txt`, `test/logs/portable-P1-verdicts.txt`, `test/logs/portable-realvault.txt`, `test/logs/portable-P4-kill.txt` |
 | I35 S8 (FIX12) 지갑이 거절한 호출 | 내보내기 `busy` 1/1(옆 항목·거절·지나감 세 키), 조작된 S8 표시 4/4 `unreadable`, archive가 3/3 버림, 옆 항목 있는 기기로 가져오기 `busy` 뒤 정해지면 `carried` 1/1, `open` 직전 생긴 옆 항목 `race` 1/1, 한계(`open({ phase: 'submitted' })`) 확인 1/1 | `test/logs/portable-realvault.txt`, `test/logs/portable-P1-verdicts.txt` |
-| P6 변이 | 이름 붙은 5/5, 덤 46/46(N3 X33–X39, REPORT §2 라·사 X40–X45, S8 표시 X46 포함, `--ref HEAD` `66c6f34`)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
+| P6 변이 | 이름 붙은 5/5, 덤 48/48(N3 X33–X39, REPORT §2 라·사 X40–X45, S8 표시 X46, "들어갔다" 표시 X47·X48 포함, `--ref HEAD`, 커밋은 로그 머리)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
 ## 8. 이 문서가 주장하지 않는 것
 
