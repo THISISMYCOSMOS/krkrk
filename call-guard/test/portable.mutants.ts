@@ -61,7 +61,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X2', name: '계정 검사 빼기 (다른 scope의 백업을 받음)', rule: '3.3 row 2', patches: [
     { file: I, from: "  if (p.source.scope !== scope) return wholeFile('foreign',", to: "  if (false) return wholeFile('foreign'," }] },
   { id: 'X3', name: '망을 못 읽어도 백업의 망으로 진행 (ImportOfflineError 없음)', rule: '3.2.1, 0.10.1', patches: [
-    { file: I, from: '  try { genesis = normGenesis((await anchorOf(ctx).read()).genesis); } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }', to: '  try { genesis = normGenesis((await anchorOf(ctx).read()).genesis); } catch { genesis = p.network.genesis; }' }] },
+    { file: I, from: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }', to: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch { genesis = p.network.genesis; }' }] },
   { id: 'X4', name: 'vault foreign-network를 busy로 안 봄', rule: '3.3 row 3', patches: [
     { file: I, from: "    if (away) return 'this vault holds another network\\'s states (foreign-network): archive() first';\n", to: '' }] },
   { id: 'X5', name: '다른 망 vault에서 backup(아카이브 아님)을 만듦', rule: '2.3.4', patches: [
