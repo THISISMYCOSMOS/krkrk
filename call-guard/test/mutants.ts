@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X103 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X110 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -78,7 +78,9 @@ const MUTATIONS: Mutation[] = [
       to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n" }],
     note: '제출 직전 runtime 검사(checkSubmittable) 호출도 같이 뺌',
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n" }]] },
+    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n" }],
+      // S8 (passedRefused): the refused calls it went past are journaled with the same write
+      [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', inv: 'I1', patches: [
     { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }] },
   { id: 'M10', name: 'update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중)', inv: 'I19', patches: [
@@ -290,7 +292,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X44', name: "beforeSubmit을 'submitting' 기록 전에 보냄", inv: 'I22/B3', patches: [
     { file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }]] },
+    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }],
+      [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }]] },
   { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
     { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }] },
   { id: 'X46', name: '새 항목에 원장 시대를 적지 않음 (v10으로 만든 항목이 v9로 읽힘)', inv: 'B8/I37', patches: [
@@ -399,7 +402,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X83', name: 'REPORT §1: 옆으로 옮긴 거절 호출을 다음 callTx가 먼저 묻지 않음', inv: 'I35', patches: [
     { file: G, from: '    const aside = await checkAside(key, held, entry);', to: '    const aside: string[] = [];' }] },
   { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
-    { file: G, from: '        await recheckAside(aside, held);\n', to: '' }] },
+    { file: G, from: '        await recheckAside(aside, held);\n', to: '' }],
+    alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }]] },
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
   { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (fastDrop이 착지한 호출을 지움)', inv: 'I35/I1', patches: [
@@ -446,6 +450,21 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'now.id === e.id;\n    const wrote', to: 'true;\n    const wrote' },
     { file: G, from: "if (there) { checkCleanupClaim('kept', now, e.id); return wrote", to: 'if (there) { return wrote' }],
     note: 'regress/hand-mutants.mjs H5b와 같은 패치' },
+  // S8 (2026-12-22, the acceptance probe 2 / s4-refusal-shapes rerun): a relayed refused call and the next call with an equal candidate
+  { id: 'X104', name: "REPORT §1 + I35: 다음 호출이 지나간 거절된 호출이 착지했는데 저장 상태가 그 후보와 같으면 '이미 저장됨'으로 지움 (같은 후보의 이중 착지가 조용히 지나감)", inv: 'I35/I1', patches: [
+    { file: D, from: '\n      if (passed) return twice(', to: '\n      if (false) return twice(' }] },
+  { id: 'X105', name: "REPORT §1 + I35: 거절된 호출을 지나간 호출의 '이미 저장됨'을 그대로 믿음 (거절된 호출이 사람 손으로 같은 후보를 저장한 뒤)", inv: 'I35/I1', patches: [
+    { file: D, from: '      if (past) return twice(', to: '      if (false) return twice(' }] },
+  { id: 'X106', name: 'REPORT §1 + I35: 다음 호출이 지나간 거절된 호출이 시작 상태 위에 착지하면 혼자 저장함 (다음 호출도 착지할 수 있음)', inv: 'I35/I2', patches: [
+    { file: D, from: '\n    if (passed) return twice(', to: '\n    if (false) return twice(' }] },
+  { id: 'X107', name: 'REPORT §1 + I35: callTx가 바이트를 보내기 전에 열린 거절된 호출에 passedBy를, 자기 항목에 passedRefused를 적지 않음', inv: 'I35', patches: [
+    { file: G, from: 'const past = open.length ? await markPassed(open, entry, held) : [];', to: 'const past: string[] = [];' }] },
+  { id: 'X108', name: 'REPORT §1 + I35: open()이 돌려주기 전에 옆의 거절된 호출과 자기 항목에 표시하지 않음 (앱이 곧 보냄)', inv: 'I35/B7', patches: [
+    { file: G, from: "        if (phase === 'submitting' && aside.length) {", to: '        if (false) {' }] },
+  { id: 'X109', name: 'I47 + I35: 옆의 거절된 호출이 착지한 것으로 보여도 자리 항목의 저널 바이트를 다시 보냄', inv: 'I47/I35', patches: [
+    { file: G, from: '    const stop = await asideStops(e.key);', to: '    const stop = null as string | null;' }] },
+  { id: 'X110', name: "I32 + I35: resolve의 런타임 검사가 'double-landing' 충돌도 reconcile이 혼자 정리한다고 봄 (사람이 못 고름)", inv: 'I32/I35', patches: [
+    { file: 'src/core/invariants.ts', from: '(storedHash === e.nextHash ? !touched : storedHash === e.prevHash && !e.passedBy)', to: '(storedHash === e.prevHash || storedHash === e.nextHash)' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`와 옆 항목 키)
+# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 옆 항목 키)
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
@@ -12,7 +12,7 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 22개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 24개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·지나간 표시 없음). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
@@ -36,6 +36,8 @@
 | `slot` | `string?` | 옆으로 옮길 때 | 옆 항목(아래 "옆 항목")에만 있어요: 원래 자리의 키. 그 자리의 잠금 아래에서 정리해요. 바뀌지 않아요(I13). |
 | `tx` | `string?` | submitting | 노드에 넘긴 완성 거래의 바이트(16진수, `Sdk.txBytes`). 번호·TTL과 함께 넘기기 **직전에** 적어요(S8 I47). 체인 시간이 TTL 전인데 번호가 하나도 안 보이면 `reconcile()`·B1이 이 바이트를 **그대로** 다시 넘겨요(다시 짓지 않음, 같은 번호라 두 번 적용되지 않음). SDK가 바이트를 줄 수 없으면 없고, 그때는 다시 보내지 않아요. 밖으로 나가는 사본에는 없어요(4절). 바뀌지 않아요(I13). |
 | `resent` | `number?` | 다시 보낼 때 | 이 바이트를 다시 넘긴 횟수(S8 I47). 넘기기 **전에** 하나 올려 적어요. 많아야 3(`RESEND_MAX`). 늘기만 해요(I13). |
+| `passedBy` | `string?` | 다음 호출이 지나갈 때 | 옆 항목(거절된 호출)에만 있어요: 이 항목이 아직 열린 채로 바이트가 나간 다음 호출의 `id`(S8 I35 8). 그 호출의 바이트가 나가기 **전에**(`callTx`는 `recheckAside` 뒤, `open()`은 돌려주기 전) 적어요. 있으면 이 호출의 착지는 혼자 저장하거나 "이미 저장됨"으로 지우지 않고 `conflict`(`reason: 'double-landing'`)예요. 지워지지 않아요(I13). |
+| `passedRefused` | `string[]?` | submitting (`open()`은 그 뒤 한 번 더) | 이 호출의 바이트가 나갈 때 아직 열려 있던 옆의 거절된 호출들의 `id`(S8 I35 8). `callTx`는 `submitting` 쓰기에 같이 적어요. 있으면 이 호출의 "이미 저장됨"은 `conflict`(`double-landing`)예요(같은 후보를 거절된 쪽이 저장했을 수 있어서). 빠지지 않아요(I13). |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -68,14 +70,14 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 `open(spec)`(B7)으로 만든 항목은 `reserved`·`built`를 거치지 않고 `submitting`(기본) 또는 `submitted`로 바로 적혀요. 그때 `prevHash`·`nextHash`·`nextPrivateState`·`txIds`·`ttl`이 한 번에 채워져요. 자리 규칙(I6)과 제출 전 확인(I3, I4, I21)은 `callTx`와 같아요. G 고침(I42): `ttl`은 2001-09-09 뒤 밀리초 시각이어야 해요(그 전이면 아무것도 적지 않음). `submitted`로 적을 때 `prevHash`는 호출자가 준 값(`prevHash` 또는 `prevPrivateState`의 해시)이고, 지금 저장값으로 채우지 않아요. 같은 `id`의 항목이 이미 있으면 단계·모든 `txIds`·`ttl`·`nextHash`·`era`·`network`·(준) `prevHash`가 같을 때만 다시 쓰지 않아요. 돌려주기 직전 다시 읽은 항목을 `checkOpened`가 봐요.
 
-다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음, S8: `refused`·`slot`·`tx`는 한 번 적으면 바뀌지 않고 `resent`는 늘기만 함(I12, I13). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
+다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음, S8: `refused`·`slot`·`tx`는 한 번 적으면 바뀌지 않고 `resent`는 늘기만 하고, `passedBy`는 지워지지 않고 `passedRefused`의 id는 빠지지 않음(I12, I13). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
 
 ## 4. 밖으로 나가는 사본 (`EntryInfo`)
 
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
 - 빠지는 필드: `nextPrivateState`, `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음).
-- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`(있으면, S8), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`와 `txIds`.
+- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 
 ## 5. 암호화 봉투 (버전 3)
@@ -166,10 +168,12 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `slot` | 있음 | 예 |
 | `tx` | 있음 | **아니요**(S8) |
 | `resent` | 있음 | 예 |
+| `passedBy` | 있음 | 예 |
+| `passedRefused` | 있음 | 예(얼린 복사본) |
 | `createdAt` | 있음 | 예 |
 | `updatedAt` | 있음 | 예 |
 
-22개 대 22개, 빠진 것과 더한 것 없음(S8에서 다시 셈: 앞 판은 `origin`을 이 표에 빼먹었어요).
+24개 대 24개, 빠진 것과 더한 것 없음(S8에서 다시 셈: 앞 판은 `origin`을 이 표에 빼먹었어요).
 
 ## 8. 이 형식을 보는 시험
 
@@ -186,4 +190,4 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `test/invariants.prop.ts`: "I12/I13 runtime: second submit refused before it leaves; journal stays submitted with the first tx id"
 - `test/settle.unit.ts`: "remove/put by entry id: a late reconcile leaves the newer call alone"
 - B 묶음: `test/journal.unit.ts` "B9 call-guard/seal: a FileJournalStore box opens with deriveKey + unseal + decode (an entry without era reads back as written), and a box sealed with seal + encode is read by the store"; `test/settle.unit.ts` "B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)", "B8/I37 a v10 guard: unmarked (v9) entries never dropped …", "B8/I37 way out: discard(key, { id, force: true, reason }) …"
-- S8: `test/calltx.unit.ts` "S8 REPORT §2 마 FileJournalStore (3 cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' …", "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"(`tx`·`resent`), "I35/F1+S8 wallet refused …"(`refused`, 옆 항목 `sideKey`); `test/invariants.prop.ts` model(옆 항목은 I6 키 검사에서 빼고 셈, `refused`·`slot`·`tx`·`resent`의 I13)
+- S8: `test/calltx.unit.ts` "S8 REPORT §2 마 FileJournalStore (3 cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' …", "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"(`tx`·`resent`), "I35/F1+S8 wallet refused …"(`refused`, 옆 항목 `sideKey`), "S8 a refused call relayed and the next call with an equal candidate both land …"(`passedBy`·`passedRefused`, `open()`도); `test/invariants.prop.ts` model(옆 항목은 I6 키 검사에서 빼고 셈, `refused`·`slot`·`tx`·`resent`의 I13, 바이트가 나갈 때 `passedBy`·`passedRefused`)

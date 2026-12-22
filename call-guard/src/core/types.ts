@@ -12,7 +12,7 @@ export interface Owner { pid: number; host: string; run: string }
  * Why a settle ended where it did: SettleResult.reason, CallNotStoredError.reason and the 'settled' event's reason
  * (asked for by the ui lane, CONTRACTS 5.1: a screen must tell apart outcomes that share a name without parsing `detail`).
  * Machine-readable and stable; `detail` stays the human text and may change wording. Absent where the outcome has one
- * meaning only (stored, conflict, busy, foreign, unreadable) and on 'offline' from a chain or store that did not answer.
+ * meaning only (stored, busy, foreign, unreadable; conflict except 'double-landing') and on 'offline' from a chain or store that did not answer.
  *  - 'fail-entirely-until-ttl' (pending): the chain recorded the tx as FailEntirely. That leaves no replay protection, so
  *    the same bytes can still land until chain time passes TTL + ttlMarginMs (settlesAfter): kept until then, NOT a final
  *    failure yet (no new request: wasNotSent is false). Becomes 'fail-entirely' (dropped) after that, or 'stored'.
@@ -23,6 +23,10 @@ export interface Owner { pid: number; host: string; run: string }
  *    aside (JournalEntry.slot) and asks the chain about its ids first and again right before its own bytes go.
  *  - 'resent' (pending, I47 T3-RESULT): none of its ids was on chain before TTL, so the journaled bytes were sent again,
  *    exactly as they were (same tx ids, never rebuilt or re-proved); not on chain yet within the wait.
+ *  - 'double-landing' (conflict, I35 S8): a call the wallet refused and a later call on the same private state that went
+ *    while it was still open (JournalEntry.passedBy / passedRefused) both started from one stored state; this one landed,
+ *    and the stored state may already hold the other's change (even when the two candidates are equal), or the other may
+ *    still land. Never saved or "already saved" by itself: a person decides (resolve) which one the device keeps.
  *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin (or fastDrop): final, nothing changed.
  *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
  *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
@@ -37,6 +41,7 @@ export interface Owner { pid: number; host: string; run: string }
  */
 export type SettleReason =
   | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent'
+  | 'double-landing'
   | 'fail-entirely' | 'expired' | 'never-sent'
   | 'fail-fallible' | 'cross-era' | 'no-tx-ids-or-ttl'
   | 'not-looked-at' | 'invariant';
@@ -62,6 +67,8 @@ export interface JournalEntry {
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
+  passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
+  passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   createdAt: string;
   updatedAt: string;
 }
@@ -70,15 +77,16 @@ export interface JournalEntry {
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx'> & { owner?: Readonly<Owner>; txIds?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'passedBy', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
+  if (Array.isArray(e.passedRefused)) out.passedRefused = Object.freeze(e.passedRefused.map(String));
   if (e.owner) out.owner = Object.freeze({ pid: e.owner.pid, host: e.owner.host, run: e.owner.run });
   return Object.freeze(out) as EntryInfo;
 }

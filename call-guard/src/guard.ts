@@ -724,6 +724,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function resend(e: JournalEntry, held: () => boolean, time: Date): Promise<{ sent: boolean; note: string; fault?: true } | null> {
     if (typeof e.tx !== 'string' || !e.tx || e.refused || eraOf(e) !== ERA || (e.resent ?? 0) >= RESEND_MAX || !validTtl(e.ttl)) return null;
     if (!(time instanceof Date && time.getTime() < Date.parse(e.ttl!)) || !held()) return null;
+    // I35 (S8): a refused call beside it that shows landed (or cannot be asked about) stops the send again
+    const stop = await asideStops(e.key);
+    if (stop !== null) return { sent: false, note: `${stop}, so its journaled transaction was not sent again` };
     let s: Sdk;
     try { s = await sdkNow(); } catch (err) { if (err instanceof InvariantError) throw err; return null; }
     if (typeof s.fromBytes !== 'function' || typeof s.txBytes !== 'function') return null;
@@ -872,10 +875,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * now shows landed stops the new call (not sent: RefusedCallLandedError, settled first); no chain answer stops it too
    * (not sent: try again). Under the slot's lock, so no other call moves anything meanwhile.
    */
-  async function recheckAside(keys: readonly string[], held: () => boolean) {
+  async function recheckAside(keys: readonly string[], held: () => boolean): Promise<string[]> {
+    const open: string[] = [];
     for (const k of keys) {
       const s = await journal.get(k);
       if (!s) continue;
+      open.push(k);
       const c = await look(s);
       if (!c.ok) throw new NotSentError(`call-guard: cannot ask the chain about the earlier call on this private state that the wallet refused, right before this call's bytes go (${c.why}); not submitted, try again`);
       const st = c.answer.found?.status;
@@ -886,6 +891,50 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       emit(settledEvent(x));
       throw new RefusedCallLandedError(s, x);
     }
+    return open;
+  }
+  /**
+   * I35 (S8): the call `call` goes (its bytes are handed over next) while the refused calls moved aside under `keys` are
+   * still open. Each is marked passedBy (journaled before the bytes go, so it is durable whatever happens next): if one of
+   * them was relayed and lands, both may have landed, and it is never saved or "already saved" by itself (decide:
+   * conflict 'double-landing'). Returns their ids, which the call journals as passedRefused. A write that fails throws
+   * NotSentError (nothing sent).
+   */
+  async function markPassed(keys: readonly string[], call: JournalEntry, held: () => boolean): Promise<string[]> {
+    const ids: string[] = [];
+    for (const k of keys) {
+      if (!held()) throw new PendingCallError(call, `${LOST}; not sent (I34)`);
+      let s: JournalEntry | null;
+      try {
+        s = await journal.get(k);
+        if (!s || !s.refused) continue;
+        if (s.passedBy !== call.id) await update(s, { passedBy: call.id });
+      } catch (err) {
+        if (err instanceof InvariantError) throw err;
+        throw new NotSentError(`call-guard: the earlier call on this private state that the wallet refused could not be marked as passed by this call (${why(err)}); not submitted, try again`, { cause: err });
+      }
+      ids.push(s.id);
+    }
+    return ids;
+  }
+  /**
+   * I35 / I47 (S8): before a slot's call is sent again, the refused calls moved aside out of that slot are asked as
+   * before a new call's bytes go: one that shows landed (it was relayed), cannot be read, or that the chain gives no
+   * answer about stops the send again (a reason), so a refused call that landed is never followed by an automatic
+   * second landing. null: none is open, or none shows landed.
+   */
+  async function asideStops(slot: string): Promise<string | null> {
+    let listed: Awaited<ReturnType<JournalStore['list']>>;
+    try { listed = await journal.list(); } catch (err) { return `the journal could not list its entries (${why(err)}), so the calls the wallet refused on this private state cannot be checked`; }
+    if (listed.unreadable.some((u) => isSideKey(u.key) && lockKeyOf(u.key) === slot)) return 'a call the wallet refused on this private state, moved aside, cannot be read';
+    for (const l of listed.entries) {
+      if (!isSideKey(l.key) || lockKeyOf(l.key) !== slot) continue;
+      const c = await look(l);
+      if (!c.ok) return `the chain could not be asked about a call the wallet refused on this private state (${c.why})`;
+      const st = c.answer.found?.status;
+      if (st === 'SucceedEntirely' || st === 'FailFallible') return 'a call the wallet refused on this private state shows landed (it was relayed)';
+    }
+    return null;
   }
   /**
    * I35: a refused call still not on chain steps out of the slot so a new call can take it: the same entry under
@@ -1093,7 +1142,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
         // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
         // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
-        await recheckAside(aside, held);
+        const open = await recheckAside(aside, held);
+        // I35 (S8): the refused calls still open are marked as passed by this call before its bytes go, and it journals them
+        const past = open.length ? await markPassed(open, entry, held) : [];
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
         const acctNow = await scopeHere('right before submitting');
         if (!acctNow.ok) throw new NotSentError(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
@@ -1103,7 +1154,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
           try { const b = sdk!.txBytes(finalized); tx = ArrayBuffer.isView(b) && b.byteLength ? toHex(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) : undefined; } catch { tx = undefined; }
         }
-        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });
+        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });
         checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);
         emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
       };
@@ -1620,6 +1671,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         invariant(durable?.id === entry.id && durable.phase === phase, 'I3', `open(): no durable ${phase} entry for this call`);
         checkSubmittable({ ...durable, phase: 'submitting' }, entry.id, entry.txIds!, ttl);
         checkOpened(durable, { ...want, prevHash }); // I42 ①: the entry just written is exactly this call
+        // I35 (S8): the app sends next: the refused calls still open beside it are marked as passed, then this call
+        // journals them (passedRefused). A write that fails: its own entry goes (nothing was sent), do not submit.
+        if (phase === 'submitting' && aside.length) {
+          try {
+            const past = await markPassed(aside, entry, held);
+            if (past.length) await update(entry, { passedRefused: past });
+          } catch (err) {
+            if (held() && !(err instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {});
+            throw err instanceof NotSentError || err instanceof InvariantError || err instanceof PendingCallError ? err : new NotSentError(`call-guard: this call could not journal the refused calls it goes past (${why(err)}); its entry was removed, do not submit`, { cause: err });
+          }
+        }
         emit({ kind: 'journal', entry: entryInfo(entry) });
         if (phase === 'submitting') emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });
         return { key, entry: entryInfo(entry), opened: true };

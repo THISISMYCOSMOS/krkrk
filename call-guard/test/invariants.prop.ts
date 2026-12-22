@@ -49,6 +49,9 @@ const submittedA = fc.record({
   network: fc.option(fc.constantFrom('gA', 'gB'), { nil: undefined }),
   origin: fc.option(fc.constantFrom('o1', 'o2'), { nil: undefined }), // I14 / B1: block 1 of the chain instance it was made on
   scope: scopeA, era: eraA,
+  // I35 (S8): a refused call a later call went past / a call that went past refused calls (mostly neither)
+  passedBy: fc.oneof({ weight: 4, arbitrary: fc.constant(undefined) }, fc.constant('n1')),
+  passedRefused: fc.oneof({ weight: 4, arbitrary: fc.constant(undefined) }, fc.constant(['r1']), fc.constant([] as string[])),
 });
 const preA = fc.record({ phase: fc.constantFrom('reserved' as const, 'built' as const), prevHash: hashA, nextHash: hashA, scope: scopeA, era: eraA });
 // I14 / B1: block 1 as the answer gives it: not given (a reader without it), none yet (null), or a hash and its time
@@ -79,6 +82,11 @@ const otherInstance = (e: EntryFacts, o: Observation, m: number) => {
   if (e.origin) return !!b1 && b1.hash !== e.origin;
   return !!b1 && validTtl(e.ttl) && b1.time.getTime() > Date.parse(e.ttl) + m;
 };
+// I35 (S8), restated independently of src: a refused call a later call went past, or a call that went past refused
+// calls (a non-empty list), both started from one stored state; "already saved" is no proof for either, and the first is
+// never saved by itself
+const passedR = (e: EntryFacts) => typeof e.passedBy === 'string' && e.passedBy !== '';
+const touchedR = (e: EntryFacts) => passedR(e) || (Array.isArray(e.passedRefused) && e.passedRefused.length > 0);
 const unconfirmed = (e: EntryFacts, o: Observation) => !o.pre && o.chain.ok && !!e.origin && (o.chain.answer.origin === undefined || o.chain.answer.origin === null);
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
@@ -110,7 +118,7 @@ await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tupl
   assert.ok(o.chain.ok, 'delete without an answer');
   const found = o.chain.answer.found;
   const late = o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m;
-  const proof = found ? (found.status === 'FailEntirely' && (f || late)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash) : late;
+  const proof = found ? (found.status === 'FailEntirely' && (f || late)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
   assert.ok(proof, JSON.stringify({ e, o, d }));
 });
 // I2 + I8: save only on SucceedEntirely over exactly the state the call started from.
@@ -120,9 +128,10 @@ await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple
   if (d.action === 'save') {
     assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely');
     assert.equal(o.storedHash, e.prevHash); assert.notEqual(o.storedHash, e.nextHash);
+    assert.ok(!passedR(e), 'I35 (S8) a refused call a later call went past is never saved by itself');
   }
   const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !notOurs(e, o) && !otherInstance(e, o, m) && !unconfirmed(e, o);
-  assert.equal(d.outcome === 'conflict', !!landed && o.storedHash !== e.prevHash && o.storedHash !== e.nextHash);
+  assert.equal(d.outcome === 'conflict', !!landed && !(o.storedHash === e.nextHash ? !touchedR(e) : o.storedHash === e.prevHash && !passedR(e)), JSON.stringify({ e, o, d }));
 });
 // I7: no answer, no change.
 await prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA, fastA), (e, o, m, f) => {
@@ -176,6 +185,7 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA, fas
   const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : 'expired')
     : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
     : d.outcome === 'undecidable' ? (!e.txIds?.length || !validTtl(e.ttl) ? 'no-tx-ids-or-ttl' : st === 'FailFallible' ? 'fail-fallible' : 'cross-era')
+    : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e) : o.storedHash === e.prevHash && passedR(e)) ? 'double-landing' : undefined)
     : undefined;
   assert.equal(d.reason, want, JSON.stringify({ e, o, d }));
   if (d.reason === 'cross-era') assert.ok(acrossEras(e, o) && !o.pre && o.chain.ok && o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m, 'cross-era only across eras, past TTL + margin');
@@ -187,7 +197,7 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA, fas
 await prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA, fastA), (e, o, m, f) => {
   const d = decide(e, o, m, f);
   if (!acrossEras(e, o) || d.action !== 'delete') return;
-  assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash, JSON.stringify({ e, o, d }));
+  assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e), JSON.stringify({ e, o, d }));
   assert.notEqual(d.outcome, 'dropped');
 });
 // ... and that is the only difference: the decision within the entry's own era, unless that one is a drop; a drop becomes
@@ -629,7 +639,7 @@ const stepA = fc.oneof(
 );
 type Step = any;
 const MARGIN = 120_000;
-const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', resent: 'pending', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', resent: 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
@@ -814,6 +824,14 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         if ((tx as any).saidNo) count('I47 sent again: the wallet refused it, but the refusal was not journaled (lock lost / write failed)');
         if (e && e.phase !== 'submitting' && e.phase !== 'submitted') bad(`I47 ${tx.tag} sent again from a ${e.phase} entry`);
         if (f.ttl !== tx.ttl) bad(`I47 ${tx.tag} sent again with another TTL`);
+        // I35 (S8): never sent again over a refused call of its private state that shows landed (asideStops), as asked in
+        // this step (a lagging indexer that hid it is I35's residual)
+        if (e && !W.down) for (const x of (await inner.list()).entries) {
+          if (x.slot !== e.key || !x.refused) continue;
+          const xt: any = W.byId.get(x.txIds?.[0] ?? ''); if (!xt) continue;
+          const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+          if (shows) bad(`I35/I47 ${tx.tag} sent again although the refused call ${xt.tag} beside it shows landed`);
+        }
         if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return tx.ids[0]; }
         // the same bytes meet the same refusal: the node's 1010 is final for these bytes (fastDrop's premise), and a wallet
         // that refused them asks again (here: refuses again)
@@ -847,6 +865,16 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
         if (shows) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
         else if (xt.askedStep === W.step && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely')) count('I35/S8 residual: a refused call landed, hidden by a lagging indexer at the last look');
+        // I35 (S8): a refused call still open beside the slot when these bytes go is durably marked as passed by this call,
+        // and this call journals it (both written before the send): either landing is then a person's ('double-landing')
+        // (one that can no longer land, settled dropped but whose remove failed, needs no mark: 30000 runs, seed -1141068286)
+        const gone = validTtl(x.ttl) && W.now > Date.parse(x.ttl) + MARGIN && !landed(xt);
+        if (gone && x.slot !== undefined && x.passedBy !== e?.id) count('I35/S8 a call went out beside a refused call that can no longer land (not marked)');
+        if (x.slot !== undefined && e && !tx.carried && !gone) {
+          if (x.passedBy !== e.id) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag}, which is not marked passed by it (passedBy ${x.passedBy})`);
+          if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
+          count('I35/S8 a call went out beside a refused call (both marked)');
+        }
       }
       if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
@@ -1025,6 +1053,11 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const tx = W.byId.get(r.entry?.txIds?.[0] ?? '');
       if (r.reason === 'fail-entirely-until-ttl' && !(tx && seen(tx, 'FailEntirely'))) bad(`reason fail-entirely-until-ttl but the chain has no FailEntirely for ${tx?.tag}`);
       if (r.reason === 'cross-era' && r.entry && eraOf(r.entry) === W.era) bad(`reason cross-era for an entry of the guard's own era ${W.era}`);
+      // I35 (S8): a refused call a later call went past is never stored by itself; neither it nor a call that went past one
+      // is "already saved" (the stored state may be the other's equal candidate): 'double-landing' for a person
+      if (r.entry?.passedBy && r.outcome === 'stored') bad(`I35/S8 the refused call ${tx?.tag} that a later call went past was settled stored (${r.detail.slice(0, 60)})`);
+      if (r.entry?.passedRefused?.length && r.outcome === 'stored' && /already saved/.test(r.detail)) bad(`I35/S8 ${tx?.tag}, which went past a refused call, was settled as already saved`);
+      if (r.reason === 'double-landing') { count('I35/S8 double-landing kept for a person'); if (!(r.entry?.passedBy || r.entry?.passedRefused?.length)) bad("reason 'double-landing' for an entry without passedBy / passedRefused"); }
     }
   }
   // The only runtime invariant a well-behaved world may trip: a store whose set() silently does nothing (I5).
@@ -1296,7 +1329,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       const matches = !!e && e.id === sn.id && sn.storedHash === hNow;
       // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
       // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
-      const autoNow = !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.prevHash || hNow === e.nextHash);
+      const autoNow = !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
       // I32 (다): the person's explicit word for keeping the stored state over a landed call ('drop' only)
       const allow = s.action === 'drop' && s.allow === true;
       W.inResolve = true;
@@ -1307,7 +1340,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (!r.e && !matches) bad(`I32 resolve(${s.action}) accepted on ${e ? `entry ${e.id}` : 'no entry'}, stored ${hNow.slice(0, 8)}, but the person saw ${sn.id}, ${String(sn.storedHash).slice(0, 8)}`);
       if (!r.e && autoNow) bad(`I32 resolve(${s.action}) accepted on a call reconcile() settles by itself (stored ${hNow === e!.prevHash ? "is its starting state" : 'is its candidate'})`);
       // FABLE-81654d1: a landed call's candidate that is gone after the person's decision was a person's decision then
-      if (!r.e && tx && landed(tx) && s.action !== 'store' && hNow === e!.prevHash && !W.down && !foreignE(e!) && validTtl(e!.ttl)) bad(`I32 resolve(${s.action}) discarded landed candidate ${tx.tag} although reconcile() would store it`);
+      if (!r.e && tx && landed(tx) && s.action !== 'store' && hNow === e!.prevHash && !passedR(e!) && !W.down && !foreignE(e!) && validTtl(e!.ttl)) bad(`I32 resolve(${s.action}) discarded landed candidate ${tx.tag} although reconcile() would store it`);
       // I32 (다) / I36 (A16-U3b): a 'drop' the guard took over a call the chain shows landed (SucceedEntirely, and never
       // FailFallible: what the guard read is part of what a caught-up indexer shows) had the person's allowLanded
       if (!r.e && s.action === 'drop' && !allow && tx && seen(tx, 'SucceedEntirely') && !seen(tx, 'FailFallible')) bad(`I32 (다) resolve('drop') removed landed candidate ${tx.tag} without allowLanded`);
@@ -1354,9 +1387,15 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
           // I35 (S8 residual): a refused call relayed before the refusal and the next call both landed: one of them is a
           // conflict, and a person keeps the stored state (which holds the intent once)
           const twice = W.txs.some((t) => t.ps === 'a' && (t as any).saidNo && landed(t));
-          for (const x of rr.v ?? []) if (twice && x.outcome === 'conflict' && x.storedHash && x.entry) {
+          // ... and (S8) a 'double-landing' conflict (a refused call a later call went past landed, or a call that went
+          // past one found its candidate stored): the person keeps the stored state if it is that candidate or holds the
+          // intent, else stores the landed call's candidate (which does). The second is also the cost of the rule: a call
+          // that went past a refused call, saved, whose remove failed, reads "already saved" as a person's
+          for (const x of rr.v ?? []) if ((twice || x.reason === 'double-landing') && x.outcome === 'conflict' && x.storedHash && x.entry) {
             const tag = W.byId.get(x.entry.txIds?.[0] ?? '')?.tag; if (tag) W.human.add(tag);
-            const rd = await op(() => P.guard.resolve(x.key, 'drop', { id: x.entry!.id, storedHash: x.storedHash! }, { allowLanded: true }));
+            const keep = twice || x.storedHash === x.entry.nextHash || W.state.get('a').total >= target;
+            if (!keep) count('intent:person stores a double-landing candidate (the stored state lacks the intent)');
+            const rd = await op(() => (keep ? P.guard.resolve(x.key, 'drop', { id: x.entry!.id, storedHash: x.storedHash! }, { allowLanded: true }) : P.guard.resolve(x.key, 'store', { id: x.entry!.id, storedHash: x.storedHash! })));
             if (rd.e instanceof StaleDecisionError) count('intent:person saw a stale double landing (shown again by the next reconcile)');
             else if (rd.e) bad(`I35/S8 the person could not resolve a double landing's conflict: ${String(rd.e?.message).slice(0, 100)}`); else count('intent:person drops one of a double landing (refused call relayed)');
           }
@@ -1506,10 +1545,13 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     // I35 (S8, the residual named in INVARIANTS.md I35): a wallet that relayed the bytes and then said Rejected, and the
     // relayed tx landed only after the next call's last look (the chain did not show it then): both landed. Never silent:
     // the refused call's candidate was kept and went to a person (conflict; the drain above resolved it). Counted apart.
-    const twice = W.txs.some((t) => t.ps === 'a' && (t as any).saidNo && landed(t));
-    const late = twice ? W.txs.filter((t) => t.ps === 'a' && landed(t) && W.human.has(t.tag)).length : 0;
-    if (late) count('P-intent: a refused call relayed before the refusal landed after the next call went (both landed, the refused one went to a person)');
-    if (onChain - late !== W.intents || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain (${late} refused-but-relayed, shown to a person), device total ${total}, ${(await inner.list()).entries.length} journal entries`);
+    // S8: each extra landing is a relayed refused call's, and at least as many landed calls went to a person (one or both
+    // of a pair: 'double-landing' can show both)
+    const relayed = W.txs.filter((t) => t.ps === 'a' && (t as any).saidNo && landed(t)).length;
+    const shown = W.txs.filter((t) => t.ps === 'a' && landed(t) && W.human.has(t.tag)).length;
+    const extra = onChain - W.intents;
+    if (extra > 0) count('P-intent: a refused call relayed before the refusal landed after the next call went (both landed, shown to a person)');
+    if (extra < 0 || extra > relayed || shown < extra || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain (${relayed} refused-but-relayed, ${shown} shown to a person), device total ${total}, ${(await inner.list()).entries.length} journal entries`);
     else count(`P-intent ok (${W.intents} intents)`);
   }
   if (W.violations.length) throw new Error(`${W.violations.join('\n')}\n--- log ---\n${W.log.join('\n')}`);
@@ -1665,7 +1707,20 @@ const intentStepA = fc.oneof(
 );
 stats.clear();
 const t1 = performance.now();
+// S8 (passedBy / passedRefused): found with FC_RUNS=300 / 3000 / 30000 while adding 'double-landing'. ① a relayed refused call and
+// the next call (its remove failed after the save) both went to a person (seed 1370079937); ② a call that went past a
+// truly refused call, saved, remove failed: its "already saved" is a person's, who keeps the stored state (seed 1290668723)
+const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: -1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'restart' }] as Step[]],
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 2 }, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
+  // ③ a refused call past its TTL + margin, settled dropped by the next call but its remove failed: the next call goes
+  //    beside it unmarked, which is right (it can no longer land; FC_RUNS=30000, seed -1141068286)
+  [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null }] }, { t: 'advance', sec: 151 },
+    { t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
+];
 await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
-  { numRuns: runs(1000), seed });
+  { numRuns: runs(1000), seed, examples: S8_INTENT_EXAMPLES });
 console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);

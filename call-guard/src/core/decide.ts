@@ -63,6 +63,8 @@ export interface EntryFacts {
   scope?: string; // I27: the account the entry was written for
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
   refused?: string; // I35 (REPORT §1): the wallet said it refused to send it (reason 'refused-until-ttl' while pending)
+  passedBy?: string; // I35 (S8): a refused call a later call went past while it was open (reason 'double-landing' once it lands)
+  passedRefused?: readonly string[]; // I35 (S8): a call that went past refused calls still open (its "already saved" is no proof)
 }
 
 /**
@@ -167,8 +169,18 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
       return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };
     }
     if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()`, reason: 'fail-fallible' };
-    if (o.storedHash === e.nextHash) return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
+    // I35 (S8): a refused call and a later call that went while it was open started from one stored state. When one of
+    // them lands, "already saved" (the stored state is its candidate) may be the other's save of an equal candidate, and
+    // a save may be followed by the other landing: a double landing that would pass in silence. A person decides.
+    const passed = !!e.passedBy, past = !!e.passedRefused?.length;
+    const twice = (why: string): Decision => ({ outcome: 'conflict', action: 'none', detail: `landed in ${at}, ${why}: both may have landed (a double landing); not saved: decide with resolve() which one the device keeps`, reason: 'double-landing' });
+    if (o.storedHash === e.nextHash) {
+      if (passed) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?)`);
+      if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused (${e.passedRefused!.length}) was still open: that call's save of an equal candidate looks the same`);
+      return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
+    }
     if (o.storedHash !== e.prevHash) return { outcome: 'conflict', action: 'none', detail: `landed in ${at}, but the stored private state changed since the call began: not overwritten; decide with resolve()` };
+    if (passed) return twice(`although the wallet said it refused it, after a later call on this private state from the same stored state went while it was open (it may land too)`);
     return { outcome: 'stored', action: 'save', detail: `landed in ${at}; saved` };
   }
   if (late && cross) return crossEra(`the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);

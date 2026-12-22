@@ -453,6 +453,43 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const x: any = await again().then(() => null, (y) => y);
     assert.ok(x instanceof PendingCallError && !(x instanceof RefusedCallLandedError), String(x)); assert.equal(count(), 1, 'the next call was not sent');
     assert.deepEqual([x.settled?.outcome, x.settled?.reason, [...jj.m.keys()]], ['pending', 'not-on-chain', [k]]); }
+  // S8 (found by the S8 acceptance probe 2 and the REPORT s4-refusal-shapes rerun): the wallet relayed the refused call,
+  // the chain did not show it yet, the next call went with the SAME candidate ({ total: 1 } from { total: 0 }), and the
+  // refused one landed after it. Was: reconcile() read the stored state as the refused call's candidate ("already
+  // saved") and removed it: the action twice on chain, the device once, nobody told. Now the refused call is marked
+  // passedBy before the next call's bytes go, the next call journals passedRefused, and either landing is a person's
+  // conflict ('double-landing'), in both orders.
+  { const c: C = { node: 'walletRejected' }; const { e, again, jj, gg, landed, state, count } = await attempt(c);
+    assert.ok(e instanceof WalletRefusedError, String(e));
+    const n = await again(); assert.equal(n.status, 'SucceedEntirely'); assert.deepEqual([count(), state().total], [2, 1n]);
+    const [side] = (await jj.list()).entries as any[]; assert.equal(side.id, e.refusedEntry.id, 'moved aside, kept');
+    assert.ok(typeof side.passedBy === 'string' && side.passedBy !== side.id, 'passedBy names the next call');
+    landed.add('ab02'); // the relayed refused call lands after the next call was stored
+    const rs = await gg.reconcile(); const r: any = rs.find((x) => x.entry?.id === side.id);
+    assert.deepEqual([r?.outcome, r?.reason, r?.journal, state().total, jj.m.size], ['conflict', 'double-landing', 'kept', 1n, 1], `refused call landed after the next one: ${r?.outcome} ${r?.detail}`);
+    assert.equal(r.entry.passedBy, side.passedBy);
+    await gg.resolve(r.key, 'drop', { id: r.entry.id, storedHash: r.storedHash! }, { allowLanded: true }); // a person keeps the stored state
+    assert.deepEqual([jj.m.size, state().total], [0, 1n]); }
+  // ... the other order: the refused call lands first (not saved: the next call may land too), a person stores it, then
+  //     the next call lands over a stored state equal to its own candidate: not "already saved" (passedRefused)
+  { const c: C = { node: 'walletRejected' }; const { e, jj, gg, landed, state } = await attempt(c);
+    assert.ok(e instanceof WalletRefusedError, String(e)); c.node = 'never';
+    const x: any = await gg.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then(() => null, (y) => y);
+    assert.ok(x instanceof CallNotStoredError && x.outcome === 'pending', String(x));
+    const slot: any = await jj.get(keyOf('c', 'p')); assert.deepEqual(slot.passedRefused, [e.refusedEntry.id], 'the next call journals the refused call it went past');
+    landed.add('ab02');
+    const r1: any = (await gg.reconcile()).find((y) => y.entry?.id === e.refusedEntry.id);
+    assert.deepEqual([r1?.outcome, r1?.reason, state().total], ['conflict', 'double-landing', 0n], `refused call landed while the next one is open: ${r1?.outcome} ${r1?.detail}`);
+    await gg.resolve(r1.key, 'store', { id: r1.entry.id, storedHash: r1.storedHash! }); assert.equal(state().total, 1n);
+    landed.add('ab03'); // the next call lands too: the same candidate { total: 1 }
+    const r2: any = (await gg.reconcile()).find((y) => y.entry?.id === slot.id);
+    assert.deepEqual([r2?.outcome, r2?.reason, r2?.journal, state().total], ['conflict', 'double-landing', 'kept', 1n], `the next call landed over an equal candidate: ${r2?.outcome} ${r2?.detail}`);
+    await gg.resolve(r2.key, 'drop', { id: r2.entry.id, storedHash: r2.storedHash! }, { allowLanded: true }); assert.deepEqual([jj.m.size, state().total], [0, 1n]); }
+  // ... open() (a call the app submits itself) beside a refused call: both marked before open() returns
+  { const { e, jj, gg } = await attempt({ node: 'walletRejected' });
+    const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0f'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n } } as any);
+    assert.equal(o.opened, true); assert.deepEqual([(await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, (await jj.get(keyOf('c', 'p')) as any)?.passedRefused, o.entry.passedRefused], [o.entry.id, [e.refusedEntry.id], [e.refusedEntry.id]]); }
+  console.log("ok S8 a refused call relayed and the next call with an equal candidate both land (either order): conflict 'double-landing' for a person, never 'already saved' or saved by itself (passedBy / passedRefused journaled before the bytes go, open() too); was: removed as already saved, the action twice in silence");
   console.log('ok S8 refused after relaying: the next call finds it landed (RefusedCallLandedError, not sent, its state stored), also when it lands while the next call builds; never landed: dropped after TTL + margin; a refused call of another era stays in the way (I37); refusal not journaled or lock lost: CallNotStoredError (not "not sent"), the next call waits');
   const unclear: [string, C, string][] = [
     ['wallet Disconnected (it may have forwarded it)', { node: 'disconnected' }, 'Disconnected'],
@@ -1154,7 +1191,15 @@ const GMARGIN = 120_000;
     await w.j.put({ ...e, tx: toHex(w.sdk.txBytes({ id: 'ab0bad', ttl: Date.parse(e.ttl!) })) } as any);
     const err: any = await g.reconcile().then(() => null, (y) => y); assert.ok(err instanceof InvariantError && err.id === 'I47', String(err));
     const [x] = err.results; assert.deepEqual([x.outcome, x.reason, w.got.length], ['offline', 'invariant', 1], x.detail); assert.ok(await w.j.get(K31), 'kept'); }
-  console.log('ok S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived changes nothing (stored once); never for a refused call, past 3 sends, at its TTL, without txBytes, or bytes with another id (I47)');
+  // (e) S8: a call the wallet refused (relayed after all) beside the slot shows landed: the slot's cut-off call is not sent
+  //     again (it could land too); the refused one is a person's ('double-landing'), the cut-off one stays pending
+  { const w = world31({ refuse: true }); const g = w.guard(); const r = await w.call(g); assert.ok(r.e instanceof WalletRefusedError);
+    w.refuse = false; w.lose = 1; const n = await w.call(g); assert.ok(n.e instanceof CallNotStoredError && n.e.outcome === 'pending', String(n.e));
+    w.arrived.set('ab0001', w.now); // the refused call was relayed and lands now
+    const xs = await g.reconcile(); const slot = xs.find((x) => x.key === K31)!, side = xs.find((x) => x.key !== K31)!;
+    assert.deepEqual([slot.outcome, slot.reason, side.outcome, side.reason, w.got.length], ['pending', 'not-on-chain', 'conflict', 'double-landing', 2], `${slot.detail} | ${side.detail}`);
+    assert.match(slot.detail, /refused on this private state shows landed \(it was relayed\), so its journaled transaction was not sent again/); }
+  console.log('ok S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived changes nothing (stored once); never for a refused call, past 3 sends, at its TTL, without txBytes, or bytes with another id (I47), or while a refused call beside it shows landed (S8)');
 
   // ── REPORT §3: real ledger-v9 transactions through loadSdk().inspect (the only code that reads real txs) ──
   const L: any = await import('@midnightntwrk/ledger-v9'); const { LedgerTransaction }: any = await import('@midnightntwrk/midnight-js-types');
