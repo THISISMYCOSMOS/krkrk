@@ -489,6 +489,17 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   { const { e, jj, gg } = await attempt({ node: 'walletRejected' });
     const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0f'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n } } as any);
     assert.equal(o.opened, true); assert.deepEqual([(await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, (await jj.get(keyOf('c', 'p')) as any)?.passedRefused, o.entry.passedRefused], [o.entry.id, [e.refusedEntry.id], [e.refusedEntry.id]]); }
+  // ... I32 (S8): one reconcile settles the slot first (here a carried open({ phase: 'submitted' }) call, which marks
+  //     nothing: the I35 8 residual), then the unmarked refused call beside it, which lands and stores: the slot's
+  //     earlier conflict is settled again so its storedHash is the stored state now (X103; the model's fixed example no
+  //     longer reaches this since refused calls a call went past are never stored by themselves)
+  { const { e, jj, gg, landed, state } = await attempt({ node: 'walletRejected' }); assert.ok(e instanceof WalletRefusedError, String(e));
+    const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0e'], ttl: Date.now() + 600_000, nextPrivateState: { total: 5n }, prevHash: stateHash({ total: 7n }), phase: 'submitted', id: 'carried' } as any);
+    assert.equal(o.opened, true); assert.equal((await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, undefined);
+    landed.add('ab0e'); landed.add('ab02');
+    const rs = await gg.reconcile(); const sr: any = rs.find((x) => x.entry?.id === 'carried'), rr: any = rs.find((x) => x.entry?.id === e.refusedEntry.id);
+    assert.deepEqual([rr?.outcome, state().total, sr?.outcome], ['stored', 1n, 'conflict'], `${rr?.detail} | ${sr?.detail}`);
+    assert.equal(sr.storedHash, stateHash({ total: 1n }), 'the conflict carries the stored state after the refused call was stored'); }
   console.log("ok S8 a refused call relayed and the next call with an equal candidate both land (either order): conflict 'double-landing' for a person, never 'already saved' or saved by itself (passedBy / passedRefused journaled before the bytes go, open() too); was: removed as already saved, the action twice in silence");
   console.log('ok S8 refused after relaying: the next call finds it landed (RefusedCallLandedError, not sent, its state stored), also when it lands while the next call builds; never landed: dropped after TTL + margin; a refused call of another era stays in the way (I37); refusal not journaled or lock lost: CallNotStoredError (not "not sent"), the next call waits');
   const unclear: [string, C, string][] = [

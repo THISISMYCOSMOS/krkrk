@@ -217,9 +217,11 @@ const MUTATIONS: Mutation[] = [
       { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' }]],
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
-    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }],
-    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;", to: "const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;" }]] },
+    // S8 (2026-12-22): the main loop's read passes mayResend (I47); the same text without it is now the re-settle loop
+    // (I32 S8). Both reads swallow the error. The S8 full run on 784ed57 reported SURVIVED: the old single patch matched
+    // only the re-settle loop's read, so the main loop was never broken.
+    { file: G, from: "const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;", to: "const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;" },
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
   // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
   // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
   // could not sync says removed: true.
@@ -412,8 +414,11 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (true || typeof e.tx !== 'string' || !e.tx || e.refused ||" }] },
   { id: 'X88', name: 'T3-RESULT: 지갑이 거절한 호출도 다시 보냄 (사람이 거절한 거래를 몰래 보냄)', inv: 'I47/I35', patches: [
     { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (typeof e.tx !== 'string' || !e.tx ||" },
-    { file: 'src/core/invariants.ts', from: "  invariant(!e.refused, 'I47', 'send again of a call the wallet refused to send');\n", to: '' }],
-    note: 'runtime checkResend의 거절 줄도 같이 뺌' },
+    { file: 'src/core/invariants.ts', from: "  invariant(!e.refused, 'I47', 'send again of a call the wallet refused to send');\n", to: '' },
+    // S8 (784ed57 full run: SURVIVED): a refused call is settled 'refused-until-ttl', never 'not-on-chain', so settle()
+    // never offers it to resend() and the two lines above were a second fence only. The sabotage opens the first too.
+    { file: G, from: "if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' &&", to: "if (mayResend && d.outcome === 'pending' && (d.reason === 'not-on-chain' || d.reason === 'refused-until-ttl') &&" }],
+    note: 'runtime checkResend의 거절 줄도 같이 뺌; S8: settle의 다시 보내기 문도 거절된 항목에 엶' },
   { id: 'X89', name: 'T3-RESULT: 다시 보내기 횟수 한도(RESEND_MAX) 없음', inv: 'I47', patches: [
     { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }] },
   { id: 'X90', name: 'T3-RESULT: 다시 보낼 바이트를 확인하지 않음 (일지의 바이트·id·TTL과 다른 거래도 보냄)', inv: 'I47', patches: [
