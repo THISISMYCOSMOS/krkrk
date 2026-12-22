@@ -37,3 +37,10 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 - @proof-kit/call-guard 0.1.1-rc2 tgz 1cbcee7ef4cefb204bc20f474e0a3a5916a4a74769ecb8b6309292b1a20dd182 (사본 /mnt/project-files/call-guard-gate3-seals/pin/)
 - 고정 직전 시험: npm test·test:lab·test:portable·test:browser·test:vault-browser(V2 대조군 흔들림 1회, 다시 돌려 통과)·test:ui-react·pack smoke 모두 exit 0, 변이 12/12·88/88
 - 이 뒤 코어(src·vault·portable) 변경은 판을 새로 고정하기 전에는 측정에 쓰지 않아요
+
+## G2d 새 저장소 후보 90곳 (다른 스레드가 뽑음, 행이 나오기 전에 적음, 2026-12-22)
+- 2-new-repos.md a7b37cf727bd56c5ba3c400510c7963a4c22e999cf7c5563d36cc69ac97f8fba (지금 판, 요청문만 줄임)
+- 2-new-repos.md 1판 8fca064370db24c63d2c25681c3a9e6d50c1f6c7417395480f67c9a14be5ae92 (후보·커밋·자격은 같음)
+
+## 인수 시험 1차 (판 고정 아님, 2026-12-22)
+- 시험한 tgz 84fc1f544ac3300d2083b1a0528dbfb6511ed4da52a5f61ab44fbcb8eeeac89d, 결과: 통과 못 함([ACCEPTANCE-RC3.md](ACCEPTANCE-RC3.md)). rc3는 아직 고정하지 않았어요.
