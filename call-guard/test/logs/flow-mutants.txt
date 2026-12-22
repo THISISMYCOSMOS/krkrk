@@ -1,0 +1,58 @@
+call-guard flow mutation check, 2026-12-22T04:07:59.309Z
+source: git HEAD (bf21fbe); node v22.23.5; copies: 3; stop at the first failing test
+tests (in this order): flow.table.ts, flow.run.ts, flow.grid.ts --runs 2; each mutant must type-check first (tsc -p flow/tsconfig.json)
+copies: /tmp/call-guard-flow-mutants-VCcXOw, /tmp/call-guard-flow-mutants-BvUUUJ, /tmp/call-guard-flow-mutants-O8YBkG (real flow/ untouched)
+
+baseline (unmutated copy): tsc -p flow/tsconfig.json ok 3s, flow.table.ts ok 1s, flow.run.ts ok 1s, flow.grid.ts --runs 2 ok 8s
+
+F1 [§2 가·다] 아무 항목의 줄이나 이 의도의 것으로 봄 (적어 둔 entryId를 안 견줌): caught by flow.run.ts
+    flow.run.ts (1s): FAIL resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human) :: Expected values to be strictly equal: |  | 'done' !== 'human'
+F2 [§2 가·다] 예전 규칙으로 되돌림: 의도보다 뒤에 적힌 항목이면 이 의도의 것 (createdAt 비교): caught by flow.run.ts
+    flow.run.ts (1s): FAIL resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human) :: Expected values to be strictly equal: |  | 'done' !== 'human'
+F3 [§2 다] 다른 항목의 끝난 줄(stored·dropped)을 그 줄대로 판정 (거짓 완료): caught by flow.run.ts
+    flow.run.ts (1s): FAIL resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human) :: Expected values to be strictly equal: |  | 'done' !== 'human'
+F4 [증거 (I35)] "안 보냄"(wasNotSent)을 sent: no로 안 적음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL f1: evidence kept across a restart: not-sent seen by flow -> resume with no entry sends again :: Expected values to be strictly equal: |  | 'maybe' !== 'no'
+F5 [§1 (flow 쪽)] 전달을 본 뒤의 "안 보냄"도 증거로 받음: caught by flow.table.ts
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+F6 [§2 가 (이벤트)] 보내기 시작 전에 만들어진 항목의 이벤트도 이 보내기의 것으로 받음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 가: an event of an entry journaled before the send began (an earlier call) is not taken as this send's :: Expected values to be strictly equal: | + actual - expected |
+F7 [§2 가 (이벤트)] 한 보내기 동안 항목이 둘이어도 첫 것을 적음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 가: two entries named during one send (a concurrent direct guard.callTx) -> neither is this intent's: no "done" :: Expected values to be strictly equal: | + actual - expected |
+F8 [§2 다] "안 보냄"이어도 이벤트로 적은 항목 id를 남김 (PendingCallError의 남의 항목): caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 다: refused (PendingCallError), then reconcile lists another entry NEWER than the intent as stored -> not "done"; sends its own :: event then refusal: "done" without its own result (the stored row was B's)
+F9 [§2 가 (증거)] CallNotStoredError가 가리킨 자기 항목을 안 적음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL pending: never sends again; waits, reconciles, stored -> done :: Expected values to be strictly equal: |  | 'human' !== 'done'
+F10 [§2 나] 임차 무시 (다른 탭이 잡고 있어도 잡음): caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: the lease is renewed while a long send runs (another tab stays out) :: Expected values to be strictly equal: |  | 'human' !== 'claimed'
+F11 [§2 나] Web Locks 무시: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: two tabs share a plain store under Web Locks and both resume -> one send; the other is "claimed" :: one press, two sends |  | 2 !== 1
+F12 [§2 나 (울타리)] 보내기 직전 쓰기가 실패(임차를 잃음)해도 보냄: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: a holder whose lease ran out (frozen in a wait) cannot send after another tab took the intent over :: the frozen holder sent the intent again |  | 2 !== 1
+F13 [§2 나 (울타리)] compareAndSet 대신 그냥 덮어씀: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: two tabs share a compareAndSet store and both resume a sent:no intent -> one send; the other is "claimed" :: one press, two sends |  | 2 !== 1
+F14 [§2 나] call()의 의도 만들기가 원자적이지 않음 (두 탭이 동시에 누름): caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: two tabs press at once on a shared store -> one intent, one send; the other is "open" :: Expected values to be strictly deep-equal: | + actual - expected |
+F15 [§2 나 (임차)] 도는 동안 임차를 갱신하지 않음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 나: the lease is renewed while a long send runs (another tab stays out) :: Expected values to be strictly equal: |  | 'human' !== 'claimed'
+F16 [§2 나 (임차)] 끝난 드라이브가 임차를 풀지 않음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL f1: cut inside callTx, the app's own reconcile() already stored and removed the entry, circuit kept the state -> resume does not send (human no-entry) :: Expected values to be strictly equal: |  | 'claimed' !== 'human'
+F17 [끝] done인데 의도를 안 지움: caught by flow.run.ts
+    flow.run.ts (1s): FAIL REPORT §2 가: the entry recorded from the guard's events is stored -> done, 0 sends, intent gone :: Expected values to be strictly equal: | + actual - expected |
+F18 [항목 없음] sent 필드가 없는 예전 의도를 "안 보냄"으로 봄: caught by flow.table.ts
+    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: resume(), no entry, intent of an older flow (no sent field)
+F19 [항목 없음 (f1)] 항목 없음 + sent: 'maybe'도 다시 보냄: caught by flow.table.ts
+    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: resume(), no entry, sent 'maybe', state same (f1: landed, settled elsewhere)
+F20 [다시 보내기 문턱] 사람에게 넘긴 의도를 resume()이 스스로 보냄: caught by flow.run.ts
+    flow.run.ts (1s): FAIL resume() after a person was asked: no entry and sent no -> still no send by itself (only retry(key) may) :: Expected values to be strictly equal: |  | 'done' !== 'human'
+F21 [다시 보내기 문턱] 보내기 예산 하나 더 (maxRetries + 1): caught by flow.run.ts
+    flow.run.ts (1s): FAIL retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept) :: Expected values to be strictly equal: |  | 'wait' !== 'not-sent'
+F22 [다시 보내기 문턱] 기다림 뒤에 묻지 않고 보냄: caught by flow.run.ts
+    flow.run.ts (1s): FAIL pending: never sends again; waits, reconciles, stored -> done :: Expected values to be strictly equal: |  | 'wait' !== 'done'
+F23 [다시 보내기 문턱 (I35)] 표: pending을 다시 보내기로: caught by flow.table.ts
+    flow.table.ts (1s): if (verdict === 'retry' && !RETRY_STATES.includes(t.state)) throw new Error(`flow: "${row}" may have reached the chain; retry refused (I35)`);
+F24 [§1 (flow 쪽)] 표: 전달을 본 뒤의 "안 보냄"을 다시 보내기로: caught by flow.table.ts
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+after restoring the copies: 2 patched files equal the source in every copy
+RESULT flow mutants: 24/24 caught

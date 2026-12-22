@@ -96,6 +96,19 @@ for (const [row, state, start, sent, how] of [
   assert.equal(got, row, how); seen.add(row); pass++;
   lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} ${how}`);
 }
+{ // "not sent" after flow saw this send's beforeSubmit (REPORT §1: a wallet that refuses after relaying)
+  let f: any;
+  const intents = new MemoryIntentStore();
+  f = createFlow({
+    guard: { callTx: async () => { f.onEvent({ kind: 'beforeSubmit', entry: { key: f.keyFor('c1', 'ps'), id: 'e-late', createdAt: new Date().toISOString(), txIds: ['aa'] } }); throw new NotSentError('no', { cause: connector('Disconnected') }); }, reconcile: async () => [] },
+    readState: async () => null, intents, maxWaits: 0, sleep: async () => {},
+  });
+  const r = await f.call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
+  const row = 'checking.handed-over';
+  assert.equal(r.decision?.row, row); assert.equal(r.sends, 1); assert.equal((await intents.get(f.keyFor('c1', 'ps')))?.sent, 'maybe');
+  seen.add(row); pass++;
+  lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} NotSentError after this send's beforeSubmit event (flow.onEvent)`);
+}
 {
   const r = await createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => [] }, readState: async () => ({ m: new Map() }) }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
   const row = 'needs-decision.not-comparable';

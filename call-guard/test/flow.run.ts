@@ -3,7 +3,7 @@
 // node test/flow.run.ts
 import assert from 'node:assert/strict';
 import { NotSentError, CallNotStoredError, PendingCallError, stateHash, type SettleResult } from '../src/index.ts';
-import { createFlow, MemoryIntentStore, type GuardLike, type FlowStep } from '../flow/index.ts';
+import { createFlow, MemoryIntentStore, type GuardLike, type FlowStep, type FlowGuardEvent, type Intent, type IntentStore, type LockManagerLike } from '../flow/index.ts';
 
 const entry = { key: 'k', id: 'e1', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc', phase: 'submitted' as const, owner: { host: 'h', pid: 1, run: 'r' }, createdAt: 'x', updatedAt: 'x' };
 const ok = { txId: 'aa', status: 'SucceedEntirely', journal: 'removed', cleanup: [], result: [], private: { result: [], nextPrivateState: {} }, public: { txId: 'aa', status: 'SucceedEntirely' } } as any;
@@ -23,7 +23,14 @@ function setup(s: Script, state: { v: unknown }, o: { maxRetries?: number; maxWa
 const row = (outcome: SettleResult['outcome'], extra: Partial<SettleResult> = {}): SettleResult[] => [{ key: '', entry: { id: 'e1' } as any, outcome, detail: 'd', ms: 1, journal: 'kept', ...extra }];
 const opts = { contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc' };
 let n = 0;
-const t = async (name: string, f: () => Promise<void>) => { await f(); n++; console.log(`ok  ${name}`); };
+const failed: string[] = [];
+// every case runs even after one failed (so a run against an older flow/ lists each case that fails there)
+const t = async (name: string, f: () => Promise<void>) => {
+  try { await f(); n++; console.log(`ok  ${name}`); }
+  catch (e) { failed.push(name); console.log(`FAIL ${name}\n     ${String((e as Error)?.message ?? e).split('\n').slice(0, 3).join(' | ')}`); }
+};
+// a restart after a crash: the dead holder's compareAndSet lease (claimMs, default 30 s) has run out by then
+const LATER = { now: () => Date.now() + 10 * 60_000 };
 
 await t('not sent twice, then stored: 3 sends, all through callTx', async () => {
   const st = { v: null };
@@ -74,12 +81,26 @@ await t('retry(key) after a person: may send, only under I35 (no entry + flow sa
   const r = await flow.retry(key);
   assert.equal(r.status, 'done'); assert.equal(r.sends, 1);
 });
-await t('resume after restart: entry stored by reconcile -> done, 0 sends', async () => {
+await t('resume after restart: the recorded entry stored by reconcile -> done, 0 sends', async () => {
   const key = keyOfFlow();
   const { flow, intents } = setup({ calls: [], recs: [async () => row('stored', { key })] }, { v: null });
-  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', createdAt: 'x' });
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', entryId: 'e1', createdAt: 'x' });
   const r = await flow.resume(key);
   assert.equal(r.status, 'done'); assert.equal(r.sends, 0);
+});
+await t('resume after restart: an intent that recorded no entry (older flow, no sent field) and a stored row -> not "done", not sent (human)', async () => {
+  const key = keyOfFlow();
+  const { flow, intents, log } = setup({ calls: [async () => ok], recs: [async () => row('stored', { key })] }, { v: null });
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', createdAt: 'x' });
+  const r = await flow.resume(key);
+  assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.no-entry'); assert.equal(r.sends, 0); assert.equal(log.filter((x) => x === 'callTx').length, 0);
+});
+await t('resume() after a person was asked: no entry and sent no -> still no send by itself (only retry(key) may)', async () => {
+  const key = keyOfFlow();
+  const { flow, intents, log } = setup({ calls: [async () => ok], recs: [async () => []] }, { v: null });
+  await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', human: true, sent: 'no', createdAt: 'x' });
+  const r = await flow.resume(key);
+  assert.equal(r.status, 'human'); assert.equal(r.sends, 0); assert.equal(log.filter((x) => x === 'callTx').length, 0);
 });
 await t('resume after restart: no entry, state moved, send unanswered (killed between store and intent delete) -> human, 0 sends (a moved state is no evidence, f5)', async () => {
   const key = keyOfFlow();
@@ -124,7 +145,7 @@ await t('f1: cut inside callTx, the app\'s own reconcile() already stored and re
   await new Promise((r) => setTimeout(r, 5));
   for (const maxRetries of [2, 0]) {
     const g2: GuardLike = { callTx: async () => { log.push('callTx'); return ok; }, reconcile: async () => { log.push('reconcile'); return []; } };
-    const flow = createFlow({ guard: g2, intents, readState: async () => st.v, sleep: async () => {}, maxRetries });
+    const flow = createFlow({ guard: g2, intents, readState: async () => st.v, sleep: async () => {}, maxRetries, ...LATER });
     const r = await flow.resume(flow.keyFor('C1', 'ps'));
     assert.equal(r.sends, 0, `maxRetries ${maxRetries}: resume sent again with no evidence the first send missed the chain`);
     assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.no-entry');
@@ -141,7 +162,7 @@ await t('f1: same cut, the state moved (e.g. by another tab) -> not "done" eithe
   const g1: GuardLike = { callTx: () => never(), reconcile: async () => [] };
   void createFlow({ guard: g1, intents, readState: async () => ({ n: 1n }) }).call(opts);
   await new Promise((r) => setTimeout(r, 5));
-  const flow = createFlow({ guard: { callTx: async () => ok, reconcile: async () => [] }, intents, readState: async () => ({ n: 2n }), sleep: async () => {} });
+  const flow = createFlow({ guard: { callTx: async () => ok, reconcile: async () => [] }, intents, readState: async () => ({ n: 2n }), sleep: async () => {}, ...LATER });
   const r = await flow.resume(flow.keyFor('C1', 'ps'));
   assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.no-entry'); assert.equal(r.sends, 0);
 });
@@ -187,14 +208,195 @@ await t('f5: B refused, then its reconcile() lists A\'s entry (journaled before 
   const r = await flowB.call(opts);
   assert.equal(r.sends, 2, 'B sent its own call'); assert.ok(r.result);
 });
-await t('own entry stored by flow\'s reconcile (journaled after the send began) -> done, 0 more sends', async () => {
+// --- adversarial review 2026-12-22 (REPORT §2 가·나·다): regression cases ---
+const jev = (key: string, id: string, createdAt = new Date().toISOString(), kind = 'journal', txIds?: string[]): FlowGuardEvent => ({ kind, entry: { key, id, createdAt, ...(txIds ? { txIds } : {}) } });
+/** Session 1: flow.call, the guard names its entry by events (when given), then the process dies inside callTx. */
+async function crashed(intents: MemoryIntentStore, events: (key: string) => FlowGuardEvent[]) {
+  let f: any;
+  const g: GuardLike = { callTx: async () => { for (const e of events(f.keyFor('C1', 'ps'))) f.onEvent?.(e); return never(); }, reconcile: async () => [] };
+  f = createFlow({ guard: g, intents, readState: async () => null });
+  void f.call(opts);
+  await new Promise((r) => setTimeout(r, 5));
+}
+const counted = (recs: () => Promise<SettleResult[]>, log: string[], callTx: () => Promise<any> = async () => ok): GuardLike => ({
+  callTx: async () => { log.push('callTx'); return callTx(); },
+  reconcile: async () => { log.push('reconcile'); return recs(); },
+});
+const soon = (ms: number) => new Date(Date.now() + ms).toISOString();
+const slowOk = async () => { await new Promise((r) => setTimeout(r, 40)); return ok; };
+class PlainStore implements IntentStore { // get/set/delete only (no compareAndSet)
+  m = new Map<string, Intent>();
+  async get(k: string) { const i = this.m.get(k); return i ? { ...i } : null; }
+  async set(k: string, i: Intent) { this.m.set(k, { ...i }); }
+  async delete(k: string) { this.m.delete(k); }
+}
+function fakeLocks(): LockManagerLike { // navigator.locks.request(name, { ifAvailable: true }, cb), one origin
+  const held = new Set<string>();
+  return { async request(name, _o, cb) { if (held.has(name)) return cb(null); held.add(name); try { return await cb({ name }); } finally { held.delete(name); } } };
+}
+const openIntent = (key: string, extra: Partial<Intent> = {}): Intent => ({ key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', sent: 'no', createdAt: ago(1_000), ...extra });
+
+await t('REPORT §2 가: resume first; another call\'s entry (journaled after the intent) is dropped -> not this intent\'s: no send (human)', async () => {
+  const key = keyOfFlow();
+  for (const wired of [true, false]) {
+    const intents = new MemoryIntentStore(), log: string[] = [];
+    await crashed(intents, (k) => wired ? [jev(k, 'eTip')] : []);
+    const flow = createFlow({ guard: counted(async () => row('dropped', { key, journal: 'removed', reason: 'never-sent' as any, entry: { id: 'eOther', key, circuitId: 'other', createdAt: soon(1_000) } as any }), log), intents, readState: async () => null, sleep: async () => {}, ...LATER });
+    const r = await flow.resume(key);
+    assert.equal(r.sends, 0, `events ${wired ? 'wired' : 'not wired'}: flow re-sent a call that may have landed (the dropped row was another call's)`);
+    assert.equal(r.status, 'human'); assert.equal(r.decision?.row, 'needs-decision.no-entry');
+    assert.deepEqual(log.filter((x) => x === 'callTx'), []);
+  }
+});
+await t('REPORT §2 가: the entry recorded from the guard\'s events is stored -> done, 0 sends, intent gone', async () => {
   const key = keyOfFlow();
   const intents = new MemoryIntentStore();
-  void createFlow({ guard: { callTx: () => never(), reconcile: async () => [] }, intents, readState: async () => null }).call(opts);
-  await new Promise((r) => setTimeout(r, 5));
-  const flow = createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => row('stored', { key, journal: 'removed', entry: { id: 'e1', createdAt: new Date().toISOString() } as any }) }, intents, readState: async () => null, sleep: async () => {} });
+  await crashed(intents, (k) => [jev(k, 'eTip'), jev(k, 'eTip', undefined, 'beforeSubmit', ['aa'])]);
+  const rec = await intents.get(key);
+  assert.equal(rec?.entryId, 'eTip'); assert.deepEqual(rec?.txIds, ['aa']); assert.equal(rec?.sent, 'maybe');
+  const flow = createFlow({ guard: counted(async () => row('stored', { key, journal: 'removed', entry: { id: 'eTip', createdAt: new Date().toISOString() } as any }), []), intents, readState: async () => null, sleep: async () => {}, ...LATER });
   const r = await flow.resume(key);
   assert.equal(r.status, 'done'); assert.equal(r.sends, 0); assert.equal(await intents.get(key), null);
+});
+await t('REPORT §2 가: the recorded entry dropped (proven) -> sent no -> sends again through callTx', async () => {
+  const key = keyOfFlow();
+  const intents = new MemoryIntentStore(), log: string[] = [];
+  await crashed(intents, (k) => [jev(k, 'eTip')]);
+  let first = true;
+  const flow = createFlow({ guard: counted(async () => { if (first) { first = false; return row('dropped', { key, journal: 'removed', entry: { id: 'eTip' } as any }); } return []; }, log), intents, readState: async () => null, sleep: async () => {}, ...LATER });
+  const r = await flow.resume(key);
+  assert.equal(r.status, 'done'); assert.equal(r.sends, 1); assert.deepEqual(log.filter((x) => x === 'callTx'), ['callTx']);
+});
+await t('REPORT §2 가: an event of an entry journaled before the send began (an earlier call) is not taken as this send\'s', async () => {
+  const key = keyOfFlow();
+  const intents = new MemoryIntentStore();
+  await crashed(intents, (k) => [jev(k, 'eOld', ago(60_000)), jev(k, 'eTip')]);
+  assert.equal((await intents.get(key))?.entryId, 'eTip');
+  const flow = createFlow({ guard: counted(async () => row('stored', { key, journal: 'removed', entry: { id: 'eTip' } as any }), []), intents, readState: async () => null, sleep: async () => {}, ...LATER });
+  assert.equal((await flow.resume(key)).status, 'done');
+});
+await t('REPORT §2 가: two entries named during one send (a concurrent direct guard.callTx) -> neither is this intent\'s: no "done"', async () => {
+  const key = keyOfFlow();
+  const intents = new MemoryIntentStore();
+  await crashed(intents, (k) => [jev(k, 'eOther'), jev(k, 'eTip')]);
+  assert.equal((await intents.get(key))?.entryId, undefined);
+  const flow = createFlow({ guard: counted(async () => row('stored', { key, journal: 'removed', entry: { id: 'eOther' } as any }), []), intents, readState: async () => null, sleep: async () => {}, ...LATER });
+  const r = await flow.resume(key);
+  assert.equal(r.status, 'human'); assert.equal(r.sends, 0);
+});
+await t('REPORT §2 다: refused (PendingCallError), then reconcile lists another entry NEWER than the intent as stored -> not "done"; sends its own', async () => {
+  const key = keyOfFlow();
+  for (const viaEvent of [false, true]) {
+    let f: any, calls = 0;
+    const guard: GuardLike = {
+      callTx: async () => {
+        if (calls++ === 0) { if (viaEvent) f.onEvent?.(jev(key, 'eB')); throw new PendingCallError({ ...entry, id: 'eB' }, 'another call on this private state is in progress'); }
+        return ok;
+      },
+      reconcile: async () => row('stored', { key, journal: 'removed', entry: { id: 'eB', createdAt: soon(5_000) } as any }),
+    };
+    f = createFlow({ guard, intents: new MemoryIntentStore(), readState: async () => ({ votes: 1 }), sleep: async () => {} });
+    const r = await f.call(opts);
+    assert.equal(r.status, 'done'); assert.ok(r.result, `${viaEvent ? 'event then refusal' : 'refusal'}: "done" without its own result (the stored row was B's)`); assert.equal(r.sends, 2);
+  }
+});
+await t('REPORT §2 나: two tabs share a compareAndSet store and both resume a sent:no intent -> one send; the other is "claimed"', async () => {
+  const key = keyOfFlow();
+  const store = new MemoryIntentStore(), log: string[] = [];
+  await store.set(key, openIntent(key));
+  const mk = () => createFlow({ guard: counted(async () => [], log, slowOk), intents: store, readState: async () => null, sleep: async () => {} });
+  const [a, b] = await Promise.all([mk().resume(key), mk().resume(key)]);
+  assert.equal(log.filter((x) => x === 'callTx').length, 1, 'one press, two sends');
+  assert.deepEqual([a.status, b.status].sort(), ['claimed', 'done']);
+  assert.equal(await store.get(key), null);
+});
+await t('REPORT §2 나: two tabs share a plain store under Web Locks and both resume -> one send; the other is "claimed"', async () => {
+  const key = keyOfFlow();
+  const store = new PlainStore(), locks = fakeLocks(), log: string[] = [];
+  await store.set(key, openIntent(key));
+  const mk = () => createFlow({ guard: counted(async () => [], log, slowOk), intents: store, locks, readState: async () => null, sleep: async () => {} });
+  const [a, b] = await Promise.all([mk().resume(key), mk().resume(key)]);
+  assert.equal(log.filter((x) => x === 'callTx').length, 1, 'one press, two sends');
+  assert.deepEqual([a.status, b.status].sort(), ['claimed', 'done']);
+});
+await t('REPORT §2 나: two tabs press at once on a shared store -> one intent, one send; the other is "open"', async () => {
+  const store = new MemoryIntentStore(), log: string[] = [];
+  const mk = () => createFlow({ guard: counted(async () => [], log, slowOk), intents: store, readState: async () => null, sleep: async () => {} });
+  const [a, b] = await Promise.all([mk().call(opts), mk().call(opts)]);
+  assert.equal(log.filter((x) => x === 'callTx').length, 1);
+  assert.deepEqual([a.status, b.status].sort(), ['done', 'open']);
+});
+await t('REPORT §2 나: a holder whose lease ran out (frozen in a wait) cannot send after another tab took the intent over', async () => {
+  const key = keyOfFlow();
+  const store = new MemoryIntentStore(), log: string[] = [];
+  await store.set(key, openIntent(key));
+  let asleep!: () => void, wake!: () => void;
+  const sleeping = new Promise<void>((r) => { asleep = r; }), gate = new Promise<void>((r) => { wake = r; });
+  let aRec = 0;
+  const A = createFlow({ guard: counted(async () => (aRec++ === 0 ? [{ key, outcome: 'offline', detail: 'd', ms: 1, journal: 'unknown' }] as SettleResult[] : []), log), intents: store, readState: async () => null, sleep: async () => { asleep(); await gate; } });
+  const pa = A.resume(key);
+  await sleeping;
+  const B = createFlow({ guard: counted(async () => [], log), intents: store, readState: async () => null, sleep: async () => {}, ...LATER });
+  const rb = await B.resume(key);
+  wake();
+  const ra = await pa;
+  assert.equal(rb.status, 'done');
+  assert.equal(log.filter((x) => x === 'callTx').length, 1, 'the frozen holder sent the intent again');
+  assert.equal(ra.status, 'claimed'); assert.equal(ra.sends, 0);
+});
+await t('REPORT §2 나: the lease is renewed while a long send runs (another tab stays out)', async () => {
+  const key = keyOfFlow();
+  const store = new MemoryIntentStore(), log: string[] = [];
+  await store.set(key, openIntent(key));
+  const A = createFlow({ guard: counted(async () => [], log, async () => { await new Promise((r) => setTimeout(r, 150)); return ok; }), intents: store, readState: async () => null, sleep: async () => {}, claimMs: 40 });
+  const pa = A.resume(key);
+  await new Promise((r) => setTimeout(r, 90));
+  const B = createFlow({ guard: counted(async () => [], log), intents: store, readState: async () => null, sleep: async () => {}, claimMs: 40 });
+  const rb = await B.resume(key);
+  assert.equal(rb.status, 'claimed'); assert.equal(rb.sends, 0); assert.ok((rb.retryAfterMs ?? 0) > 0);
+  assert.equal((await pa).status, 'done');
+});
+await t('REPORT §2 나: a finished drive releases its claim (the next tab is not kept out)', async () => {
+  const key = keyOfFlow();
+  const store = new MemoryIntentStore();
+  await store.set(key, openIntent(key, { sent: 'maybe' }));
+  const offline = async () => [{ key, outcome: 'offline', detail: 'd', ms: 1, journal: 'unknown' }] as SettleResult[];
+  const A = createFlow({ guard: counted(offline, []), intents: store, readState: async () => null, sleep: async () => {}, maxWaits: 0 });
+  assert.equal((await A.resume(key)).status, 'wait');
+  assert.equal((await store.get(key))?.claim, undefined);
+  const B = createFlow({ guard: counted(offline, []), intents: store, readState: async () => null, sleep: async () => {}, maxWaits: 0 });
+  assert.equal((await B.resume(key)).status, 'wait');
+});
+await t('REPORT §2 나: a restart within the dead holder\'s lease -> "claimed" with retryAfterMs, nothing sent', async () => {
+  const key = keyOfFlow();
+  const intents = new MemoryIntentStore(), log: string[] = [];
+  await crashed(intents, (k) => [jev(k, 'eTip')]);
+  const r = await createFlow({ guard: counted(async () => [], log), intents, readState: async () => null, sleep: async () => {} }).resume(key);
+  assert.equal(r.status, 'claimed'); assert.equal(r.sends, 0); assert.ok((r.retryAfterMs ?? 0) > 0 && (r.retryAfterMs ?? 0) <= 30_000); assert.deepEqual(log, []);
+});
+await t('REPORT §1 (flow side): "not sent" after flow saw this send\'s beforeSubmit -> not taken: wait, sent stays maybe, no send; the chain decides', async () => {
+  const key = keyOfFlow();
+  for (const cause of [new Error('Disconnected'), Object.assign(new Error('user rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected' })]) {
+    let f: any;
+    const intents = new MemoryIntentStore(), log: string[] = [];
+    const recs = [async () => [] as SettleResult[], async () => row('stored', { key, journal: 'removed', entry: { id: 'eLate' } as any })];
+    f = createFlow({
+      guard: { callTx: async () => { log.push('callTx'); f.onEvent?.(jev(key, 'eLate')); f.onEvent?.(jev(key, 'eLate', undefined, 'beforeSubmit', ['aa'])); throw new NotSentError('refused', { cause }); }, reconcile: async () => recs.shift()!() },
+      intents, readState: async () => null, sleep: async () => {}, maxWaits: 0,
+    });
+    const r = await f.call(opts);
+    assert.equal(log.length, 1); assert.notEqual(r.status, 'not-sent'); assert.equal(r.sends, 1);
+    const it = await intents.get(key);
+    assert.equal(it?.sent, 'maybe', `${cause.message}: "not sent" after the hand-over was recorded as evidence`); assert.equal(it?.entryId, 'eLate');
+    const again = await createFlow({ guard: { callTx: async () => { log.push('callTx'); return ok; }, reconcile: async () => recs.shift()!() }, intents, readState: async () => null, sleep: async () => {}, ...LATER }).retry(key);
+    assert.equal(log.length, 1, 'retry(key) sent again with no evidence'); assert.notEqual(again.status, 'done');
+  }
+});
+await t('claimMode: Web Locks, else the store\'s compareAndSet, else none', async () => {
+  const base = { guard: counted(async () => [], []), readState: async () => null };
+  assert.equal((createFlow({ ...base, locks: fakeLocks() }) as any).claimMode, 'web-locks');
+  assert.equal((createFlow({ ...base, intents: new MemoryIntentStore() }) as any).claimMode, 'compare-and-set');
+  assert.equal((createFlow({ ...base, intents: new PlainStore(), locks: false }) as any).claimMode, 'none');
 });
 await t('f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)', async () => {
   const { build } = await import('esbuild');
@@ -203,4 +405,5 @@ await t('f4: the flow entry bundles for the browser (no node: module, no Node-on
   assert.deepEqual(bad, []);
 });
 function keyOfFlow() { return createFlow({ guard: { callTx: async () => ok, reconcile: async () => [] }, readState: async () => null }).keyFor('C1', 'ps'); }
-console.log(`\nflow.run: ${n} cases`);
+console.log(`\nflow.run: ${n} cases ok${failed.length ? `, ${failed.length} FAILED: ${failed.join(' / ')}` : ''}`);
+if (failed.length) process.exitCode = 1;

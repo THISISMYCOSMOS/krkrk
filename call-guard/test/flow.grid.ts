@@ -8,7 +8,9 @@
 // a model assumption, reported apart from F1).
 //
 // Arms:
-//   A flow:  guard.callTx through createFlow (retry only on not-sent / dropped), resume() on reopen.
+//   A flow:  guard.callTx through createFlow (retry only on not-sent / dropped), resume() on reopen; the guard's events
+//            go to flow.onEvent (flow records its journal entry id). A0: the same without the events (an app that did
+//            not wire them): reported apart, it may stop for a person more often but must not double or lose.
 //   B plain SDK + backoff retry (seabattle retryWithBackoff shape): any error -> try again, up to 3 tries per session;
 //            on reopen the app tries again if its intent is not marked done.
 //   C as B, but a midnight-js 6.0.0 TxFailedError's privateState is stored at once and the call is sent again (M3 third arm).
@@ -38,13 +40,15 @@ const LOG = arg('--log', '');
 const POINTS: Point[] = ['before-prove', 'during-prove', 'before-submit', 'after-submit', 'after-return', 'before-store', 'before-cleanup', 'indexer-cut', 'wallet-submit-error'];
 const EXTRA = ['baseline', 'fail-entirely-final', 'fail-entirely-replay'] as const;
 type RowName = Point | typeof EXTRA[number];
-type Arm = 'A-flow' | 'B-backoff' | 'C-store-from-error' | 'M1-i35-lie' | 'M2-lie-bypass';
+type Arm = 'A-flow' | 'A0-flow-no-events' | 'B-backoff' | 'C-store-from-error' | 'M1-i35-lie' | 'M1u-lie-no-events' | 'M2-lie-bypass';
 // Harness checks (does the grid see a broken flow?):
 //  M1: arm A whose guard wrapper re-throws every CallNotStoredError as a NotSentError, so flow believes "not sent"
 //      after a hand-over (the I35 mistake). Reported as found: the retry still goes through guard.callTx, whose B1
 //      self-heal settles the earlier entry first, so it may well stay green (the guard's slot is the second wall).
-//  M2: M1, and every send after the first goes around the guard (plain submitCallTx). Must go red.
-const ARMS: Arm[] = ['A-flow', 'B-backoff', 'C-store-from-error', 'M1-i35-lie', 'M2-lie-bypass'];
+//      M1 runs with the guard's events wired (flow sees the hand-over, so "not sent" after it is not taken: REPORT §1
+//      rule); M1u is the same lie with no events (flow then has only the lie to go on), reported apart.
+//  M2: M1u, and every send after the first goes around the guard (plain submitCallTx). Must go red.
+const ARMS: Arm[] = ['A-flow', 'A0-flow-no-events', 'B-backoff', 'C-store-from-error', 'M1-i35-lie', 'M1u-lie-no-events', 'M2-lie-bypass'];
 const TIMING = { waitMs: 300, pollMs: 1, ttlMarginMs: 120_000 };
 const PSID = 'ps1';
 const SCOPE = 'acct-1';
@@ -110,12 +114,14 @@ async function runCell(arm: Arm, row: RowName, run: number): Promise<Cell> {
   const deviceCount = async () => { const s: any = await new MemoryKv(kvMap).get(PSID); return s && typeof s.count === 'bigint' ? Number(s.count) : 0; };
 
   let sentThroughGuard = 0;
-  if (arm === 'A-flow' || arm.startsWith('M')) {
+  if (arm.startsWith('A') || arm.startsWith('M')) {
     const session = (cut?: Point) => {
       const px = open(cut);
-      const guard = createCallGuard(px.providers, { journal, chain: px.providers.indexer, sdk, scope: SCOPE, waitMs: TIMING.waitMs, pollMs: TIMING.pollMs, ttlMarginMs: TIMING.ttlMarginMs });
+      // the guard's events name the intent's journal entry for flow (flow/README: onEvent: (e) => flow.onEvent(e))
+      const ev: { flow?: ReturnType<typeof createFlow> } = {};
+      const guard = createCallGuard(px.providers, { journal, chain: px.providers.indexer, sdk, scope: SCOPE, waitMs: TIMING.waitMs, pollMs: TIMING.pollMs, ttlMarginMs: TIMING.ttlMarginMs, onEvent: (e) => ev.flow?.onEvent(e) });
       const liar = (e: any) => (typeof e?.outcome === 'string' && e?.entry ? new NotSentError(e.message) : e);
-      const lie = arm === 'M1-i35-lie' ? {
+      const lie = arm === 'M1-i35-lie' || arm === 'M1u-lie-no-events' ? {
         reconcile: guard.reconcile,
         callTx: async (o: any) => { try { return await guard.callTx(o); } catch (e) { throw liar(e); } },
       } : arm === 'M2-lie-bypass' ? {
@@ -129,6 +135,7 @@ async function runCell(arm: Arm, row: RowName, run: number): Promise<Cell> {
         guard: lie, scope: SCOPE, intents, readState: (_a, id) => px.providers.privateStateProvider.get(id),
         sleep: async (ms) => { chain.advance(ms); }, maxWaitMs: 15 * 60_000, maxWaits: 3, maxRetries: 2,
       });
+      if (arm === 'A-flow' || arm === 'M1-i35-lie') ev.flow = flow; // A0, M1u, M2: an app that did not wire them
       return { px, guard, flow };
     };
     const s1 = session(point);
@@ -208,10 +215,12 @@ out.push('');
 const on9 = (arm: Arm) => cells.filter((c) => c.arm === arm && (POINTS as string[]).includes(c.row));
 const bad = (cs: Cell[]) => cs.filter((c) => c.result === 'double' || c.result === 'lost' || c.result === 'ahead');
 const a9 = on9('A-flow');
+const a0 = on9('A0-flow-no-events');
 const aUnv = a9.filter((c) => c.result === 'unverified').length;
 const aMismatch = a9.filter((c) => c.result !== 'unverified' && c.L !== c.D).length;
 const aDouble = a9.filter((c) => c.result === 'double').length;
 out.push(`F1 (A-flow, 9 points x ${RUNS}): cells=${a9.length} L=D in ${a9.length - aMismatch - aUnv}, mismatch=${aMismatch}, double=${aDouble}, unverified=${aUnv}, fulfilled=${a9.filter((c) => c.fulfilled).length}/${a9.length}`);
+out.push(`A0-flow-no-events (same 9 points, reported): double=${a0.filter((c) => c.result === 'double').length} lost=${a0.filter((c) => c.result === 'lost').length} ahead=${a0.filter((c) => c.result === 'ahead').length} fulfilled=${a0.filter((c) => c.fulfilled).length}/${a0.length}`);
 for (const arm of ['B-backoff', 'C-store-from-error'] as Arm[]) {
   const cs = on9(arm); const b = bad(cs);
   const badRows = [...new Set(b.map((c) => c.row))];
@@ -224,9 +233,10 @@ const extraLine = (arm: Arm) => EXTRA.map((r) => {
 }).join('; ');
 for (const arm of ARMS) out.push(`extra rows (${arm}): ${extraLine(arm)}`);
 const f2 = (['B-backoff', 'C-store-from-error'] as Arm[]).map((a) => bad(on9(a)).length > 0);
-const m1Bad = bad(on9('M1-i35-lie')).length;
+const m1Bad = bad(on9('M1-i35-lie')).length, m1uBad = bad(on9('M1u-lie-no-events')).length;
 const mBad = bad(on9('M2-lie-bypass')).length;
-out.push(`harness check M1-i35-lie (9 points): bad cells=${m1Bad} (reported: retry still through guard.callTx, B1 settles the earlier entry first)`);
+out.push(`harness check M1-i35-lie (9 points, events wired): bad cells=${m1Bad} (reported: "not sent" after the hand-over flow saw is not taken)`);
+out.push(`harness check M1u-lie-no-events (9 points): bad cells=${m1uBad} (reported: with no events flow can only trust the guard's "not sent" (I35); a lying guard is not caught)`);
 out.push(`harness check M2-lie-bypass (9 points): bad cells=${mBad} (must be > 0: the grid sees a flow that retries around the guard after a hand-over)`);
 const f1 = aMismatch === 0 && aDouble === 0 && aUnv === 0;
 out.push('');
@@ -235,4 +245,5 @@ const text = out.join('\n');
 console.log(text);
 if (LOG) writeFileSync(LOG, `${text}\n\n# cells\n${cells.map((c) => `${c.arm} ${c.row} #${c.run} ${c.result} L=${c.L} D=${c.D} sends=${c.sends} ${c.note}`).join('\n')}\n`);
 assert.ok(f1, 'F1 failed');
+assert.equal(bad(a0).length, 0, 'A0 (flow without guard events) doubled, lost or ran ahead');
 assert.ok(mBad > 0, 'harness check: M2 (lie + bypass) went green');
