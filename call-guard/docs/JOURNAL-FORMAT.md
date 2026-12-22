@@ -1,4 +1,4 @@
-# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드)
+# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`와 옆 항목 키)
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
@@ -12,7 +12,7 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 18개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`을 더함). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 22개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
@@ -32,6 +32,10 @@
 | `origin` | `string?` | reserved | 이 호출을 한 **체인 인스턴스**: 그때 읽은 block 1의 해시(`ChainReader.identity()`의 `origin.hash`, I14). 같은 제네시스로 다시 만든 망(로컬 devnet `down` + `up`)을 가려내려고 적어요. `callTx`와 `open()`이 새 항목에만 적고, 한 번 적으면 바뀌지 않아요(I13, `checkTransition`). 지금 체인의 block 1 해시와 다르면 `foreign`이라 지우지 않고(`discard({ id })`만 지워요), 답에 block 1이 없으면(인덱서가 아직 맞추는 중 등) `offline`으로 두고 `discard`·`force`도 거부해요. **없는 항목**(0.1.1-rc1 이전에 쓴 항목, 체인에 block 1이 아직 없을 때 쓴 항목, `identity()`가 없는 리더로 쓴 항목)은 예전처럼 제네시스(`network`)만 비교해요. 단 지금 체인의 block 1 시각이 그 항목의 `ttl` + 여유를 넘으면 그 체인은 이 호출이 착지할 수 있던 때보다 뒤에 생긴 것이라 `foreign`으로 봐요. 그 안(TTL + 여유 이내)에 다시 만든 망은 구별하지 못하고 예전처럼 정해요(남은 틈, `test/upgrade.unit.ts` A16-N1~N3). 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터 `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `era` | `string?` | reserved | 이 호출을 만든 원장 시대(B8). guard가 쓰는 SDK의 `Sdk.era`이고, 없으면 `'v9'`(`LEDGER_ERA`)예요. `callTx`와 `open()`이 새 항목마다 적어요(G 고침: `open({ era })`로 준 값이 있으면 그 값, 옮겨 온 항목의 시대를 지켜요. guard의 시대는 guard를 만들 때 한 번 정해요, I46). 0.1.1-rc1 이전 항목에는 없고, 없으면 `'v9'`로 읽어요(`UNMARKED_ERA`, `eraOf`; 그 판들은 ledger-v9 거래만 만들고 읽었어요). 한 번 적으면 바뀌지 않아요(I13). guard의 시대와 다르면 빈 답이나 `FailEntirely`로 지우지 않고 `undecidable`로 남겨요(I37, `docs/INVARIANTS.md`). 착지는 그대로 저장해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
+| `refused` | `string?` | 지갑이 거절할 때 | 지갑이 `submitTx` 안에서 보내기를 거절한 시각(ISO, S8 I35). DApp connector `APIError`(`type: 'DAppConnectorAPIError'`)의 `Rejected`·`PermissionRejected`, 또는 앱의 `NotSentError`일 때 적고 다시 읽어 확인해요. 이 항목은 체인 시간이 TTL+여유를 넘을 때까지 남고(넘긴 뒤 거절했을 수 있어서), 다시 보내지 않으며(I47), 다음 호출을 막지 않아요: 다음 호출이 먼저 체인에 묻고, 착지했으면 그 호출을 보내지 않아요. 한 번 적으면 바뀌지 않아요(I13). |
+| `slot` | `string?` | 옆으로 옮길 때 | 옆 항목(아래 "옆 항목")에만 있어요: 원래 자리의 키. 그 자리의 잠금 아래에서 정리해요. 바뀌지 않아요(I13). |
+| `tx` | `string?` | submitting | 노드에 넘긴 완성 거래의 바이트(16진수, `Sdk.txBytes`). 번호·TTL과 함께 넘기기 **직전에** 적어요(S8 I47). 체인 시간이 TTL 전인데 번호가 하나도 안 보이면 `reconcile()`·B1이 이 바이트를 **그대로** 다시 넘겨요(다시 짓지 않음, 같은 번호라 두 번 적용되지 않음). SDK가 바이트를 줄 수 없으면 없고, 그때는 다시 보내지 않아요. 밖으로 나가는 사본에는 없어요(4절). 바뀌지 않아요(I13). |
+| `resent` | `number?` | 다시 보낼 때 | 이 바이트를 다시 넘긴 횟수(S8 I47). 넘기기 **전에** 하나 올려 적어요. 많아야 3(`RESEND_MAX`). 늘기만 해요(I13). |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -45,6 +49,10 @@
 
 시간 필드 중 판정에 쓰는 것은 `ttl`뿐이고, 비교 대상은 인덱서에서 읽은 체인 시간이에요. `createdAt`·`updatedAt`은 기기 시계라서 제출 뒤 판정에는 쓰지 않아요.
 
+### 옆 항목 (S8, I35·I6)
+
+지갑이 거절한 호출(`refused`)이 체인에 아직 안 보이는데 같은 비공개 상태에 다음 호출이 오면, 그 항목은 자리를 비켜 **옆 항목**이 돼요: 키는 `sideKey(slot, id) = <slot>.r.<id>`(`src/core/types.ts`, `isSideKey`가 `/^[0-9a-f]{64}\.r\.[0-9A-Za-z-]+$/`로 알아봄), `slot`에 원래 자리 키, 나머지 필드는 그대로예요. 먼저 새 키에 `create`하고, 그다음 자리의 사본을 id로 `remove`해요(그 사이 끊기면 같은 호출의 사본이 둘이고, 둘 다 같은 판정으로 정리돼요). 옆 항목은 자리의 잠금(`lockKeyOf(key) = slot`) 아래에서 정리·`resolve`·`discard`해요. 파일 일지에서는 `<dir>/<slot>.r.<id>.entry`, IndexedDB에서는 같은 문자열 키예요. "쌍마다 항목 하나"(I6)는 자리 키에 대한 말이고, 옆 항목은 따로 세요. `pending()`·`reconcile()` 결과에는 옆 항목도 그 키로 나와요.
+
 ## 3. 단계와 단계마다 있는 필드
 
 ```
@@ -55,19 +63,19 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 |---|---|---|---|
 | `reserved` | 자리만 잡음. 아직 아무것도 만들지 않음 | `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `owner`, `network`, (`origin`), (`scope`), `era`, `createdAt`, `updatedAt` | 주인이 없으면 지움(`dropped`) |
 | `built` | 증명 전 거래를 만들었고 새 상태를 적음. 아무것도 보내지 않음 | `prevHash`, `nextHash`, `nextPrivateState` | 주인이 없으면 지움(`dropped`) |
-| `submitting` | 거래 번호와 TTL을 적고 노드에 넘기는 중. 도착했을 수도 있음 | `txIds`, `ttl` | 체인만 정함 |
-| `submitted` | 노드가 받음 | (노드 번호를 `txIds`에 더할 수 있음) | 체인만 정함 |
+| `submitting` | 거래 번호와 TTL을 적고 노드에 넘기는 중. 도착했을 수도 있음 | `txIds`, `ttl`, (`tx`) | 체인만 정함(S8: TTL 전이고 안 보이면 `tx`를 다시 넘김) |
+| `submitted` | 노드가 받음 | (노드 번호를 `txIds`에 더할 수 있음), (`refused`: 지갑이 거절했으면 이 단계 대신 `submitting`에 붙음) | 체인만 정함 |
 
 `open(spec)`(B7)으로 만든 항목은 `reserved`·`built`를 거치지 않고 `submitting`(기본) 또는 `submitted`로 바로 적혀요. 그때 `prevHash`·`nextHash`·`nextPrivateState`·`txIds`·`ttl`이 한 번에 채워져요. 자리 규칙(I6)과 제출 전 확인(I3, I4, I21)은 `callTx`와 같아요. G 고침(I42): `ttl`은 2001-09-09 뒤 밀리초 시각이어야 해요(그 전이면 아무것도 적지 않음). `submitted`로 적을 때 `prevHash`는 호출자가 준 값(`prevHash` 또는 `prevPrivateState`의 해시)이고, 지금 저장값으로 채우지 않아요. 같은 `id`의 항목이 이미 있으면 단계·모든 `txIds`·`ttl`·`nextHash`·`era`·`network`·(준) `prevHash`가 같을 때만 다시 쓰지 않아요. 돌려주기 직전 다시 읽은 항목을 `checkOpened`가 봐요.
 
-다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음(I12, I13). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
+다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음, S8: `refused`·`slot`·`tx`는 한 번 적으면 바뀌지 않고 `resent`는 늘기만 함(I12, I13). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
 
 ## 4. 밖으로 나가는 사본 (`EntryInfo`)
 
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
-- 빠지는 필드: `nextPrivateState`.
-- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`와 `txIds`.
+- 빠지는 필드: `nextPrivateState`, `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음).
+- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`(있으면, S8), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`와 `txIds`.
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 
 ## 5. 암호화 봉투 (버전 3)
@@ -112,6 +120,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `list()`: `.entry` 파일 전부. 못 읽는 항목은 던지지 않고 `unreadable`에 담아요. 항목은 `createdAt` 순. `listInfo()`는 같은 목록을 `EntryInfo`(평문 `nextPrivateState` 없는 동결 사본)로 돌려줘요.
 - `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 빈 파일이면 그대로 둬요. 저장된 항목의 `id`를 읽지 못하면 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
 - `hold(key)`: guard가 쓰는 프로세스 간 잠금. 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
+- `reopenable()`(S8, I31): 재시작 뒤 이 폴더의 항목을 읽을 수 있는지 봐요. 소금 파일을 다시 읽어, 없거나 못 읽거나 이 저장소가 열 때 읽은 소금과 다르면(다른 프로세스가 폴더를 지우고 다시 만듦) 그 이유를, 아니면 `null`을 돌려줘요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요. `JournalStore`의 선택 메서드라 IndexedDB·메모리 저장소에는 없어요.
 - 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid가 이 프로세스와 같은데 `run`이 다름(재시작), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 잠금 파일을 고유한 이름으로 `rename` 하고(원자적), 옮긴 내용이 버리기로 판단한 그 내용인지 확인해요. 그 사이 다른 쪽이 새 잠금을 잡았으면 `link()`로 되돌려 놓아요.
 - `FileJournalStore.open(dir, password, { readOnly: true })`: 폴더나 `salt`가 없으면 던지고, 폴더·소금·잠금을 만들지 않아요. `get`·`list`·`listInfo`만 되고 `create`·`put`·`remove`·`hold`는 던져요(`doctor`가 써요).
 - 남는 전제: 파일 시스템이 `link()`·`rename()`을 원자적으로 해야 해요(로컬 파일 시스템은 그래요. NFS 등 네트워크 파일 시스템은 전제 밖). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT)에서는 `create()`가 던져요.
@@ -151,11 +160,16 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `ttl` | 있음 | 예 |
 | `network` | 있음 | 예 |
 | `scope` | 있음 | 예 |
+| `origin` | 있음 | 예 |
 | `era` | 있음 | 예 |
+| `refused` | 있음 | 예 |
+| `slot` | 있음 | 예 |
+| `tx` | 있음 | **아니요**(S8) |
+| `resent` | 있음 | 예 |
 | `createdAt` | 있음 | 예 |
 | `updatedAt` | 있음 | 예 |
 
-17개 대 17개, 빠진 것과 더한 것 없음.
+22개 대 22개, 빠진 것과 더한 것 없음(S8에서 다시 셈: 앞 판은 `origin`을 이 표에 빼먹었어요).
 
 ## 8. 이 형식을 보는 시험
 
@@ -172,3 +186,4 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `test/invariants.prop.ts`: "I12/I13 runtime: second submit refused before it leaves; journal stays submitted with the first tx id"
 - `test/settle.unit.ts`: "remove/put by entry id: a late reconcile leaves the newer call alone"
 - B 묶음: `test/journal.unit.ts` "B9 call-guard/seal: a FileJournalStore box opens with deriveKey + unseal + decode (an entry without era reads back as written), and a box sealed with seal + encode is read by the store"; `test/settle.unit.ts` "B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)", "B8/I37 a v10 guard: unmarked (v9) entries never dropped …", "B8/I37 way out: discard(key, { id, force: true, reason }) …"
+- S8: `test/calltx.unit.ts` "S8 REPORT §2 마 FileJournalStore (3 cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' …", "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"(`tx`·`resent`), "I35/F1+S8 wallet refused …"(`refused`, 옆 항목 `sideKey`); `test/invariants.prop.ts` model(옆 항목은 I6 키 검사에서 빼고 셈, `refused`·`slot`·`tx`·`resent`의 I13)
