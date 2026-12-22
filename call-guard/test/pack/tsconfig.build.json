@@ -28,7 +28,8 @@
     "../../flow/**/*.ts",
     "../../ui/core/**/*.ts",
     "../../vault/**/*.ts",
-    "../../portable/**/*.ts"
+    "../../portable/**/*.ts",
+    "../../start/**/*.ts"
   ],
   "exclude": [
     "../../audit/fixtures/**"

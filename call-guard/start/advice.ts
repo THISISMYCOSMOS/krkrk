@@ -1,0 +1,138 @@
+// call-guard/start: one default recommendation for every result a person may see. Pure: no I/O.
+// Each result gets exactly one Advice: either 'auto' (an action the app may run without asking: look at the chain
+// again, which the start path's watch already does) or 'show' (one plain sentence to show the person). sendAgain says
+// whether starting the same request again is safe: true only when call-guard knows the bytes never reached the node
+// (wasNotSent, I35) or the chain proved the call can no longer land (dropped).
+import { CallNotStoredError, PendingCallError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, type SettleResult, type Outcome } from '../src/browser.ts';
+
+export type Lang = 'ko' | 'en';
+export type AdviceCode =
+  | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
+  | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
+  | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed';
+
+/** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
+export type Advice =
+  | { kind: 'auto'; code: AdviceCode; text: string; run: () => Promise<unknown> }
+  | { kind: 'show'; code: AdviceCode; text: string };
+
+const T: Record<AdviceCode, Record<Lang, string>> = {
+  'saved': {
+    ko: '끊겼던 요청이 체인에 반영됐고, 이 기기에 저장했어요.',
+    en: 'An interrupted request reached the chain and is now saved on this device.',
+  },
+  'not-sent': {
+    ko: '이 요청은 체인에 보내지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
+    en: 'This request was not sent to the chain. Nothing changed, so it is fine to try again.',
+  },
+  'did-not-land': {
+    ko: '이 요청은 체인에 들어가지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
+    en: 'This request did not get onto the chain. Nothing changed, so it is fine to try again.',
+  },
+  'checking': {
+    ko: '요청이 체인에 들어갔는지 확인하고 있어요. 같은 요청을 다시 하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인해요.',
+    en: 'Checking whether the request got onto the chain. Please wait and do not send it again; if you close this page, the check goes on next time you open it.',
+  },
+  'offline': {
+    ko: '지금은 체인에 연결할 수 없어 확인을 미뤘어요. 같은 요청을 다시 하지 말고, 연결이 돌아오면 저절로 이어서 확인해요.',
+    en: 'The chain cannot be reached right now, so the check is on hold. Do not send the request again; it goes on by itself once the connection is back.',
+  },
+  'previous-call-open': {
+    ko: '앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝나면 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.',
+  },
+  'landed-but-changed': {
+    ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'The request reached the chain, but the value saved on this device was changed elsewhere meanwhile, so nothing was overwritten. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'partly-landed': {
+    ko: '요청이 체인에 일부만 반영됐을 수 있어서, 이 기기의 데이터를 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Only part of the request may have reached the chain, so this device\'s data was left as it is. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'other-account': {
+    ko: '다른 계정으로 하던 요청이 남아 있어요. 그 계정으로 다시 연결하면 저절로 정리돼요.',
+    en: 'A request made with another account is still open. It is finished by itself when you connect with that account again.',
+  },
+  'other-network': {
+    ko: '지금과 다른 네트워크에서 하던 요청이 남아 있어서 그대로 두었어요. 앱 운영자에게 알려 주세요.',
+    en: 'A request made on another network is still open, so it was left as it is. Please tell the app\'s team.',
+  },
+  'unreadable': {
+    ko: '이 기기의 지난 요청 기록을 읽을 수 없어서 아무것도 지우지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s record of an earlier request cannot be read, so nothing was removed. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'app-bug': {
+    ko: '앱 오류로 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'An app error stopped this request before it was sent. Nothing changed. Please tell the app\'s team.',
+  },
+  'stopped': {
+    ko: '예상 밖의 상태를 보고 멈췄어요. 기록은 지우지 않고 남겨 두었어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Something unexpected was seen, so the request was stopped and its record kept. Please do not send it again and tell the app\'s team.',
+  },
+  'unknown': {
+    ko: '요청을 보냈는지 알 수 없어요. 같은 요청을 다시 하지 말고 기다려 주세요. 확인되는 대로 저절로 정리돼요.',
+    en: 'It is not known whether the request was sent. Please wait and do not send it again; it is sorted out by itself once the chain answers.',
+  },
+  'state-missing': {
+    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 원래 쓰던 기기나 백업에서 가져와 주세요.',
+    en: 'This device holds no private data for this contract. Please bring it from the device you used before, or from a backup.',
+  },
+  'store-other-network': {
+    ko: '이 기기의 저장소는 다른 네트워크에서 만든 것이라, 읽기만 하고 아무것도 쓰거나 지우지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s store was made on another network, so it was only read and nothing was written or removed. Please tell the app\'s team.',
+  },
+  'join-failed': {
+    ko: '계약에 연결하지 못했어요. 비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요.',
+    en: 'Could not connect to the contract. Your private data did not change; please try again in a moment.',
+  },
+};
+
+export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
+export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
+
+export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown> }
+const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang) });
+const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
+
+/** One advice per settle outcome (reconcile() result, CallNotStoredError, PendingCallError.settled). */
+export function adviceForOutcome(outcome: Outcome, entryScope: string | undefined, c: AdviceContext): { advice: Advice; sendAgain: boolean } {
+  switch (outcome) {
+    case 'stored': return { advice: show('saved', c), sendAgain: false };
+    case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
+    case 'pending': case 'busy': return { advice: auto('checking', c), sendAgain: false };
+    case 'offline': return { advice: auto('offline', c), sendAgain: false };
+    case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
+    case 'undecidable': return { advice: show('partly-landed', c), sendAgain: false };
+    case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };
+    case 'unreadable': return { advice: show('unreadable', c), sendAgain: false };
+    default: return { advice: auto('unknown', c), sendAgain: false };
+  }
+}
+
+export type CallStatus = 'not-sent' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
+const statusOf = (code: AdviceCode): CallStatus =>
+  code === 'not-sent' || code === 'app-bug' ? 'not-sent'
+    : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
+      : code === 'did-not-land' ? 'did-not-land'
+        : code === 'stopped' ? 'stopped'
+          : code === 'unknown' ? 'unknown'
+            : 'needs-person';
+
+/** One advice for anything callTx threw. Order matters: the most specific class first. */
+export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+  const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
+  if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
+  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c));
+  if (e instanceof PendingCallError) {
+    const s: SettleResult | undefined = e.settled;
+    // the earlier call settled into something a person must see: that call's advice; else wait for it
+    if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy' && s.outcome !== 'offline') {
+      return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c), sendAgain: false });
+    }
+    return pick({ advice: auto('previous-call-open', c), sendAgain: false });
+  }
+  if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
+  if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
+  if (wasNotSent(e)) return pick({ advice: show('not-sent', c), sendAgain: true });
+  return pick({ advice: auto('unknown', c), sendAgain: false });
+}
