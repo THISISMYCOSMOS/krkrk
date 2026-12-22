@@ -14,6 +14,7 @@
 //     --bench                      LAB4: the bench grid of docs/gate3/BENCH.md (stage × cut × follow + normal cells, seeded cut
 //                                  times) instead of the scenes; raw runs.jsonl, then the separate checker (lab/judge/check.ts)
 //                                  reads it back and writes verdicts.jsonl, cells.json, summary.txt. --runs default: BENCH.md's
+//     From the installed package only --runner fake and kill work; tab, all, --bench and --mutants need the repository.
 //     --bench-cells a,b            only these bench cells (S4.kill.reopen, patterns with * per part: S4.*.*, N.*.*)
 //     --quiet                      only the summary line
 // Exit: 0 green; 1 a red or not-run cell (4.1.5) / a mutant without a red cell; 2 only unverified/incomplete cells
@@ -183,9 +184,22 @@ async function runBenchCli(o: LabOptions): Promise<number> {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
+/**
+ * What the installed package cannot run: the tab runner bundles its page from the .ts sources and test/browser-devnet
+ * (and needs esbuild and Playwright), --bench reads docs/gate3/BENCH.md, --mutants patches copies of src/. None of these
+ * is in the package. Says so in one line instead of failing on a missing file.
+ */
+export function repoOnly(o: Pick<LabOptions, 'runner' | 'mutants' | 'bench'>, installed: boolean): string | undefined {
+  if (!installed) return undefined;
+  const what = o.mutants ? '--mutants' : o.bench ? '--bench' : o.runner === 'tab' || o.runner === 'all' ? `--runner ${o.runner}` : undefined;
+  return what && `${what} runs only from a checkout of the repository (it needs source and test files that are not in the installed package): cd call-guard && npm ci && node lab/cli.ts lab ${what}. The installed package runs --runner fake and --runner kill.`;
+}
+
 export async function main(argv: string[]): Promise<number> {
   const o = parseArgs(argv);
   if (typeof o === 'string') { if (o === 'help') { console.log(USAGE); return 0; } console.error(`call-guard lab: ${o}\n${USAGE}`); return 4; }
+  const only = repoOnly(o, !LAB_CLI.endsWith('.ts'));
+  if (only) { console.error(`call-guard lab: ${only}`); return 4; }
   if (o.mutants) return runMutants(o, o.mutants);
   if (o.bench) return runBenchCli(o);
   const root = mkdtempSync(path.join(tmpdir(), 'cg-lab-'));

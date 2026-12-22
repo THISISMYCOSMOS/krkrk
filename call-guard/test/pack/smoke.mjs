@@ -117,6 +117,11 @@ assert.equal(JSON.parse(readFileSync(join(labOut, 'report.json'), 'utf8')).plain
 // the kill runner forks dist/lab/runners/node-child.js from the installed package
 const labKill = cli(['lab', '--runner', 'kill', '--runs', '1', '--scenes', 'cut-after-submit', '--out', join(work, 'lab-kill'), '--quiet']);
 assert.equal(labKill.status, 0, labKill.all); assert.match(labKill.stdout, /red 0, not-run 0/);
+// what the package cannot run says so, with no missing-file error (REPORT §4)
+for (const a of [['--runner', 'tab'], ['--runner', 'all'], ['--bench'], ['--mutants']]) {
+  const x = cli(['lab', ...a, '--out', join(work, 'lab-repo-only'), '--quiet']);
+  assert.equal(x.status, 4, x.all); assert.match(x.all, /runs only from a checkout of the repository/); assert.doesNotMatch(x.all, /ENOENT|Cannot find/);
+}
 
 // doctor and doctor --bundle on a journal written by the installed package (one pending entry with a marker in it)
 const PW = 'smoke journal password 1', MARK = 'SMOKE-PRIVATE-MARKER-91c2';

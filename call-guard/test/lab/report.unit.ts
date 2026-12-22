@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main } from '../../lab/cli.ts';
+import { main, repoOnly } from '../../lab/cli.ts';
 import { validate } from '../../lab/report/validate.ts';
 import { scanText, secretsOf } from '../../lab/report/plaintext.ts';
 import { stateHash } from '../../src/index.ts';
@@ -89,6 +89,10 @@ try {
   // usage errors
   assert.equal((await quiet(['lab', '--runner', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'nope'])).code, 4); assert.equal((await quiet(['lab', '--scenes', 'cut-after-submit#nope'])).code, 4);
   say('ok usage errors: exit 4');
+  // REPORT §4: what an installed package cannot run says so (test/pack/smoke.mjs checks it on the tarball)
+  for (const o of [{ runner: 'tab' }, { runner: 'all' }, { runner: 'fake', bench: true }, { runner: 'fake', mutants: true as const }]) { assert.match(repoOnly(o, true) ?? '', /only from a checkout/); assert.equal(repoOnly(o, false), undefined); }
+  for (const runner of ['fake', 'kill']) assert.equal(repoOnly({ runner }, true), undefined);
+  say('ok tab, all, --bench, --mutants: repository only, said in one line; fake and kill run installed');
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 const i = process.argv.indexOf('--log');
 if (i > 0) { mkdirSync(path.dirname(process.argv[i + 1]), { recursive: true }); writeFileSync(process.argv[i + 1], `# node test/lab/report.unit.ts (${new Date().toISOString()}, node ${process.version})\n${out.join('\n')}\n`); }

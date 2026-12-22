@@ -2,6 +2,8 @@
 
 한 명령으로 대상(DApp 구현)을 25장면(1–26, 22는 별칭, 27은 뺌; 장면 4는 체인 변형 8개 더)에 돌려 "체인에 착지한 호출을 기기가 잃는지"와 "사람이 몇 번 나서야 했는지"를 격자로 보여 줘요. 계약: `lab/engine/contract.ts`(CONTRACTS 4절 / LAB-CONTRACT를 한 파일로 옮김).
 
+> 이 글의 `node lab/cli.ts …`·`node test/…` 명령과 `test/`·`docs/`·`lab/*.ts` 경로는 **저장소를 받은 폴더(`call-guard/`)** 기준이에요. 꾸러미를 설치한 앱에서는 `npx call-guard lab`으로 `--runner fake`(기본)와 `--runner kill`만 돌아요. `--runner tab`·`all`, `--bench`, `--mutants`는 저장소의 소스·시험 파일이 필요해서 한 줄 오류로 멈춰요(종료 4). 등록된 대상은 `--subject-module` 없이 이름만 주면 되고(`npx call-guard lab --subjects journal-c`, 선택 peer인 `@midnightntwrk/midnight-js-level-private-state-provider` 필요), `--subject-module`에는 내 파일을 주세요.
+
 ```sh
 node lab/cli.ts lab                      # 가짜 체인, 장면 1–9 @block + 10–18 + 19–26 @block + baseline, 대상 plain-sdk·call-guard (약 20초)
 node lab/cli.ts lab --runner all         # + @kill(자식 프로세스 SIGKILL) + @tab(Chromium 탭 닫기, PLAYWRIGHT_PATH 필요)
@@ -58,7 +60,7 @@ node lab/cli.ts lab --scenes 'cut-after-submit#fail-entirely-relands'  # 장면 
 - **사람 단계**: 판정을 정한 뒤 다음 호출이 실패했으면 lab이 사람 대신 대상의 `resolve({ landed })`(E9)를 부르고(체인이 아는 대로: 착지 → store, 아니면 drop; 다른 망 → discard; 읽을 수 없음 → discard; 시대가 달라 못 정함 → force discard) 한 번 더 호출해 `human.after`에 적어요. `resolve`가 없는 대상은 `after: none`(파일을 손으로 고치는 것 말고는 길이 없음). 결과 칸은 바뀌지 않아요.
 - **개입 수** = `max(사람 장면 수, 사람 행동 수, 다음 호출이 실패했으면 1)`. 사람 장면 = 열린 기기 하나의 recover()·가져오기 결과에 `conflict`·`undecidable`·`foreign`·`unreadable`·`recover-failed`가 있거나 TTL+여유+30초 뒤에도 `busy`인 것. 칸(`interventions`, `human`), 집계(`summary.interventions`, 대상별 `interventions`·`interventionRuns`·`personActions`·`interventionIn`), HTML, 터미널 격자에 나와요.
 - **빨강 면제**: 단정 대상의 `stuck`은 대상 자신의 사람 길이 한 번에 풀고(`after: ok`) 장면 판정이 맞을 때만 빨강이 아니에요(통과 문장이 "사람이 정한다"인 경우). 풀리지 않으면 빨강이에요.
-- **vault-guard-portable의 사람 길**: call-guard 기준 대상과 같은 항목 처리 뒤, vault가 "이 저장소는 다른 망 것"(VaultForeignNetworkError)이면 그 오류가 말하는 대로 `archive()` + `rebaseNetwork()`(행동 하나 `archive-rebase`). vault의 chain에는 portable의 labAnchor와 같은 고정 lab 값 `anchor()`를 붙였어요.
+- **vault-guard-portable의 사람 길**: call-guard 기준 대상과 같은 항목 처리 뒤, vault가 "이 저장소는 다른 망 것"(`VaultNetworkError`, 옛 이름 VaultForeignNetworkError)이면 그 오류가 말하는 대로 `archive()` + `rebaseNetwork()`(행동 하나 `archive-rebase`). vault의 chain에는 portable의 labAnchor와 같은 고정 lab 값 `anchor()`를 붙였어요.
 - **발견(장면 17, vault-guard-portable)**: genesis가 바뀐 뒤 vault는 옛 망의 저장소를 거부하고, 자기 길(`archive-rebase`)은 저장소를 비워요. lab의 장면 17 모형(같은 계약 주소가 새 망에서 이어짐: 체인 수 = 옛 망 1 + 새 망)으로는 기기 1 / 체인 2 = `stuck`, `after: lost`, 빨강. 실제 망 재시작에서는 계약도 사라지므로 이 모형이 맞는지는 판단할 일이에요(lab은 고치지 않고 그대로 적음). call-guard는 discard 한 번으로 풀려요(`after: ok`).
 
 ### 장면 19–26
