@@ -187,4 +187,10 @@ await check('portable: importing into a store of the network before the re-creat
   const { file } = await exportBackup({ password: PW, vault: fromVault(src), journal: new MemoryJournalStore(), networkId: 'undeployed', anchor: anchorAt(B1b, BORN) });
   await unchanged(e, async () => { const r = await importBackup(file, ctxOf(v, anchorAt(B1b, BORN))); assert.equal(r.rows[0].verdict, 'busy'); });
 });
+await check('portable: the same when only the import can read the network (the vault\'s own reader is offline): the recorded block 1 decides -> busy, nothing written', async () => {
+  const { e, c } = await seeded(); c.offline = true; const v = await open(e);
+  const e2 = env(); chainWith(e2, B1b); const src = await open(e2); await src.create(ADDR_A, 'k', { n: 5n });
+  const { file } = await exportBackup({ password: PW, vault: fromVault(src), journal: new MemoryJournalStore(), networkId: 'undeployed', anchor: anchorAt(B1b, BORN) });
+  await unchanged(e, async () => { const r = await importBackup(file, ctxOf(v, anchorAt(B1b, BORN))); assert.equal(r.rows[0].verdict, 'busy'); });
+});
 summary('vault network');
