@@ -47,8 +47,8 @@ midnight-js #807(Durable Transactions)이 이 문제를 다루고 있고, call-g
 cp -r krkrk/call-guard /tmp/call-guard-build   # 저장소 안의 이 꾸러미 폴더를 복사(그 자리에서 해도 돼요)
 cd /tmp/call-guard-build
 npm install                                   # 빌드 도구(tsc 등) 설치
-npm pack --pack-destination /tmp              # prepack이 dist/를 빌드하고 /tmp/proof-kit-call-guard-0.1.1-rc2.tgz를 만듦
-cd <내 DApp 폴더> && npm install /tmp/proof-kit-call-guard-0.1.1-rc2.tgz
+npm pack --pack-destination /tmp              # prepack이 dist/를 빌드하고 /tmp/proof-kit-call-guard-0.1.1-rc3.tgz를 만듦
+cd <내 DApp 폴더> && npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz
 ```
 
 - `--pack-destination`은 아무 폴더나 돼요. 빼면 tgz가 꾸러미 폴더에 생겨요. 파일 이름의 `proof-kit-call-guard`는 npm이 `@proof-kit/call-guard`를 파일 이름으로 바꾼 것이고, import는 `@proof-kit/call-guard`예요.
@@ -367,7 +367,7 @@ B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이
 
 ### 0.1.1-rc3 고침(S8): 지갑 거절, 같은 바이트 다시 보내기, 잘린 인덱서
 
-적대적 검토(2026-12-22)와 T3 결과에서 나온 것을 고쳤어요. 자세한 문장과 시험은 [docs/INVARIANTS.md](docs/INVARIANTS.md) I14·I35·I42·I47의 "S8" 줄과 [docs/gate3/ACCEPT-S8.md](docs/gate3/ACCEPT-S8.md)예요.
+적대적 검토(2026-12-22)와 T3 결과에서 나온 것을 고쳤어요. 자세한 문장과 시험은 [docs/INVARIANTS.md](docs/INVARIANTS.md) I14·I35·I42·I47의 "S8" 줄과 [docs/gate3/ACCEPT-S8.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-S8.md)예요.
 
 - **지갑 거절은 항목을 남겨요(I35).** 위 `WalletRefusedError`·`RefusedCallLandedError` 줄이에요. 다음 호출은 자리를 잡기 전에, 그리고 바이트가 나가기 직전에 한 번 더 거절된 항목을 체인에 물어요. 아직 안 보이면 그 항목을 `<자리 키>.r.<id>`(`sideKey`, `isSideKey`, `lockKeyOf`)로 옆에 옮기고 새 호출이 가요. 옆 항목도 `pending()`·`reconcile()`·`settled` 사건에 나오고, `entry.slot`이 원래 자리 키예요. `callTx`의 거절 자체는 `settled` 사건을 내지 않아요(`journal`·`beforeSubmit`까지). 그 항목이 나중에 정해질 때(`reconcile()`·`watch()`·다음 `callTx`) `entry.refused`가 붙은 `settled`가 나가요. `outcome: 'stored'`면 "결국 됐어요"이고, 화면은 "다시 해 보세요"를 보이면 안 돼요.
 - **둘 다 착지하면 사람에게 가요(I35 8).** 거절된 호출이 실은 넘겨졌고 그 옆을 지나간 뒤 호출도 착지하면, 두 항목에 `passedBy`·`passedRefused`가 적혀 있어서 후보가 같아도 `conflict`(`reason: 'double-landing'`)예요. `resolve()`로 정하고, `drop`이면 `allowLanded`가 있어야 해요.

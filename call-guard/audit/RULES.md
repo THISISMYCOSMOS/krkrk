@@ -78,7 +78,7 @@ C32(M5 첫째, Q9 `joinOnce()`와 짝). 공식 가이드가 경고하는 실수�
 
 ## A-silent-fresh — 저장된 비공개 상태가 없으면 조용히 새로 만듦 (A)
 
-N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H-no-state-dead-end의 거짓 음성 예에 "공식 권고대로라 규칙으로 만들지 않았다"고 적고 뺐던 것을 뒤집었어요. 저장소에 상태가 없을 때 오류 없이 새 상태(새 비밀)로 시작하면, 다른 기기·지운 저장소·바뀐 저장소 비밀번호로 돌아온 기존 참가자는 체인에 올린 약속과 손에 든 비밀이 갈라진 채 아무 말 없이 이어 가요. lab 장면 28 `join-fresh-secret`(골라야만 돎)이 공식 방식 대상에서 이 일을 재현해요(`test/logs/n1-repro.txt`). 런타임 짝은 vault `open()`·`create()`예요([CONTRACTS 1.3.7](../docs/product/CONTRACTS.md)).
+N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H-no-state-dead-end의 거짓 음성 예에 "공식 권고대로라 규칙으로 만들지 않았다"고 적고 뺐던 것을 뒤집었어요. 저장소에 상태가 없을 때 오류 없이 새 상태(새 비밀)로 시작하면, 다른 기기·지운 저장소·바뀐 저장소 비밀번호로 돌아온 기존 참가자는 체인에 올린 약속과 손에 든 비밀이 갈라진 채 아무 말 없이 이어 가요. lab 장면 28 `join-fresh-secret`(골라야만 돎)이 공식 방식 대상에서 이 일을 재현해요(`test/logs/n1-repro.txt`). 런타임 짝은 vault `open()`·`create()`예요([CONTRACTS 1.3.7](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/product/CONTRACTS.md)).
 
 **찾는 것:** 저장소 읽기(`privateStateProvider…get(`, `providers.get(`, `privateStates.get(`, `forContract(…).get(`, `vault.get(`, 또는 `get|read|load…PrivateState(` 감싼 함수)의 값을 변수 `v`에 받은 뒤 12줄 안에서, 그 값이 없을 때 새 상태를 만드는 곳:
 

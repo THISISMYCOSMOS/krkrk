@@ -105,7 +105,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 
 ## 시험으로 지키는 것
 
-숫자는 모두 `test/logs/`의 기록에서 왔어요. 명령과 커밋은 [docs/CRITERIA-EVIDENCE.md](docs/CRITERIA-EVIDENCE.md)에 있어요.
+숫자는 모두 `test/logs/`의 기록에서 왔어요. 명령과 커밋은 [docs/CRITERIA-EVIDENCE.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/CRITERIA-EVIDENCE.md)에 있어요.
 
 | # | 지켜야 할 것 | 시험 | 결과 |
 |---|---|---|---|

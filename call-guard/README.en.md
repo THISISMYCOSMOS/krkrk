@@ -48,8 +48,8 @@ Not published to npm yet. Build a tarball from the repository and install it. Bu
 cp -r /path/to/krkrk/call-guard /tmp/call-guard-build   # use the absolute path of your clone
 cd /tmp/call-guard-build
 npm install                                   # build tools (tsc etc.); an npm audit warning here is harmless
-npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.1-rc2.tgz
-cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.1-rc2.tgz   # npm creates package.json if the folder has none
+npm pack --pack-destination /tmp              # prepack builds dist/ and writes /tmp/proof-kit-call-guard-0.1.1-rc3.tgz
+cd <your DApp folder> && npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz   # npm creates package.json if the folder has none
 ```
 
 - Import name is `@proof-kit/call-guard` (the file name `proof-kit-call-guard` is npm's rendering of it).
@@ -243,7 +243,7 @@ Fixes for the four must-fix items and the code-level recommendations of the Fabl
 
 ## S8 fixes (0.1.1-rc3): wallet refusal, resending the same bytes, a pruned indexer
 
-Fixes from the adversarial review (2026-12-22) and the T3 result; the sentences and tests are the "S8" lines of I14, I35, I42 and I47 in [docs/INVARIANTS.md](docs/INVARIANTS.md) and [docs/gate3/ACCEPT-S8.md](docs/gate3/ACCEPT-S8.md) (Korean).
+Fixes from the adversarial review (2026-12-22) and the T3 result; the sentences and tests are the "S8" lines of I14, I35, I42 and I47 in [docs/INVARIANTS.md](docs/INVARIANTS.md) and [docs/gate3/ACCEPT-S8.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-S8.md) (Korean).
 
 - **A wallet refusal keeps its entry (I35)**: `WalletRefusedError` / `RefusedCallLandedError` above. The next call asks the chain about the refused entry before taking the slot and again right before its bytes go; if it is still not on chain, the entry is moved aside to `<slot key>.r.<id>` (`sideKey`, `isSideKey`, `lockKeyOf`; `entry.slot` holds the slot key) and the new call goes. Aside entries show in `pending()`, `reconcile()` and `settled` events. The refusal in `callTx` itself sends no `settled` event (only `journal`, `beforeSubmit`); when the entry settles later (`reconcile()`, `watch()`, the next `callTx`) its `settled` carries `entry.refused`, and `outcome: 'stored'` there means "it went through after all": a screen must not say "try again".
 - **Both landing goes to a person (I35 8).** If a refused call was in fact relayed and a later call that went past it lands too, `passedBy` / `passedRefused` make it `conflict` (`reason: 'double-landing'`) even when the two candidates are equal. `resolve()` decides; `drop` needs `allowLanded`.
