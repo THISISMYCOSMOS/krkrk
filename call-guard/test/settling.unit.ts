@@ -17,14 +17,14 @@ const otherTab = async (): Promise<Core> => (await import(`../src/guard.ts?tab=$
 function world() {
   const w = {
     mono: 5_000, wall: 1_800_000_000_000, chain: 1_800_000_000_000, // the three clocks; only `mono` never jumps
-    state: { total: 0n } as any, seenAt: new Map<string, number>(), refuse: true, relay: true, seenAfter: 18_000, provingMs: 0, down: false, frozen: false,
+    state: { total: 0n } as any, seenAt: new Map<string, number>(), refuse: true, relay: true, seenAfter: 18_000, provingMs: 0, down: false, frozen: false, saves: true,
     builds: 0, sentAt: [] as number[], slept: 0, asked: 0, onSleep: undefined as undefined | (() => void | Promise<void>), events: [] as GuardEvent[],
     j: new MemoryJournalStore() as JournalStore,
     pass(ms: number) { w.mono += ms; w.wall += ms; w.chain += ms; },
     clock: { mono: () => w.mono, wall: () => w.wall, sleep: async (ms: number) => { assert.ok(ms > 0 && ms <= POLL, `slept ${ms}`); w.slept += ms; w.pass(ms); await new Promise((r) => setImmediate(r)); await w.onSleep?.(); } },
     guard(extra: Record<string, unknown> = {}, core: Core = createGuardCore) {
       const g = core({
-        privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } },
+        privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { if (w.saves) w.state = x; } },
         midnightProvider: { submitTx: async (f: any) => { w.sentAt.push(w.mono); if (w.relay || !w.refuse) w.seenAt.set(f.id, w.mono + (w.refuse ? w.seenAfter : 0)); if (!w.refuse) return f.id; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); } },
       } as any, {
         journal: w.j, liveness: nodeLiveness(), waitMs: 5, pollMs: POLL, clock: w.clock, onEvent: (e: GuardEvent) => { w.events.push(e); },
@@ -113,6 +113,13 @@ const landedError = (e: any) => e?.constructor.name === 'RefusedCallLandedError'
   const w = world(); w.seenAfter = WINDOW + 1; await w.refused(); const { v } = await w.guard().press(); assert.ok(v); assert.equal(w.seenAt.size, 2);
   w.pass(5_000); const rs = await w.guard().reconcile(); assert.deepEqual(rs.map((r) => [r.outcome, r.reason, r.journal]), [['conflict', 'double-landing', 'kept']], JSON.stringify(rs.map((r) => r.detail)));
   console.log("ok #2 the residual: visible 1 ms after the window: both land, and it ends as conflict 'double-landing' (kept for a person)");
+}
+{ // the refused call lands during the hold and the private-state store does not keep it (I5): the held call has ended, so its
+  // own reservation goes too (I20; found by FC_RUNS=30000 seed -599068399): no other tab waits for a call that is over
+  const w = world(); await w.refused(); w.saves = false; const { e } = await w.guard().press();
+  assert.equal(e?.id, 'I5', String(e)); assert.deepEqual([w.sentAt.length, (await w.j.list()).entries.map((x) => [x.refused !== undefined, x.phase])], [1, [[true, 'submitting']]], 'only the refused call is left');
+  w.saves = true; assert.ok(landedError((await w.guard({}, await otherTab()).press()).e)); assert.deepEqual(w.books(), [1, 1]);
+  console.log('ok #2 the refused call lands during the hold but its state cannot be saved (I5): the new call is not sent and leaves no reservation; the next press (another tab) saves it and says so');
 }
 { // configuration
   for (const bad of [-1, NaN, Infinity, '30', null]) if (bad !== null) assert.throws(() => world().guard({ refusedSettleMs: bad }), /refusedSettleMs must be a number of milliseconds, 0 or more/);

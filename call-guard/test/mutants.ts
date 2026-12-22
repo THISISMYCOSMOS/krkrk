@@ -510,6 +510,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X122', name: 'ACCEPTANCE-RC3 #2: open()은 정착 창을 기다리지 않음 (앱이 바로 보내 둘 다 착지)', inv: 'I35', patches: [
     { file: G, from: 'await markPassed(await recheckAside(aside, held, entry, began), entry, held);', to: 'await markPassed(aside, entry, held);' }] },
   // ACCEPTANCE-RC3 #7: 'kept' only for an entry a reload can read back
+  { id: 'X126', name: 'ACCEPTANCE-RC3 #2: 보내기 전에 InvariantError로 끝난 호출이 예약을 남김 (다른 탭이 끝난 호출을 기다림)', inv: 'I20', patches: [
+    { file: 'src/guard.ts', from: '        if (!sent.handed && isPreSubmit(entry)) await journal.remove(key, entry.id).catch(() => {});\n', to: '' }] },
   { id: 'X123', name: "ACCEPTANCE-RC3 #7: IndexedDB의 salt가 지워지거나 바뀌어도 다시 열 수 있다고 함 ('kept'인데 새로 고치면 못 읽음)", inv: 'I31', patches: [
     { file: 'src/journal/indexeddb.ts', from: "      if (!salt) return 'the journal", to: "      if (!salt) return null;\n      if (!salt) return 'the journal" },
     { file: 'src/journal/indexeddb.ts', from: '      if (salt !== this.salt) return', to: '      if (false) return' }] },

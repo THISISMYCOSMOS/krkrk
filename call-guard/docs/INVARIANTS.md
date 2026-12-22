@@ -272,6 +272,8 @@
 - **남은 틈(고치지 않음):** 제출 전 실패 뒤 `journal.remove` 자체가 실패하면 `.catch(() => {})`로 삼키고 예약이 남아요. model이 처음 찾았고, 지금은 이 경우만 model에서 알려진 틈으로 빼 두었어요. 고치려면 "이 프로세스에서 끝난 호출 id"를 liveness가 알아야 해서 작은 수정이 아니에요.
 - **G 고침(권장, `39b1e63`):** 이 틈을 좁혔어요. 키의 잠금을 이 실행이 쥐고 있을 때(한 키에 한 호출·정리), 주인이 **이 실행**(`owner.run`)인 제출 전 항목은 끝난 앞 호출의 잔여물이에요. 이제 살아 있는 주인으로 보지 않고 그 자리에서 지워요(`dropped`, `reason: 'never-sent'`, `settled` 사건 하나). 그래서 같은 실행의 다음 호출이 `maxBuildMs` 동안 `busy`로 막히지 않아요. 다른 실행(다른 프로세스·탭)의 잔여물은 예전처럼 주인이 죽거나 `maxBuildMs`가 지나야 지워요. unit `calltx.unit.ts` "FABLE-G rec 3 / 4 / 5 / 7: … this run's own 'built' leftover is dropped …"; 변이 X60.
 
+- **ACCEPTANCE-RC3 #2에서 고침:** 보내기 전에 `InvariantError`로 끝난 호출도 제 예약을 지워요. 정착 창을 기다리는 동안 거절된 호출이 착지했는데 상태 저장소가 그 상태를 간직하지 못하면(I5) 새 호출은 던지고 끝나는데, 예약이 `built`로 남아 다른 탭이 끝난 호출을 기다렸어요(`FC_RUNS=30000` seed -599068399이 찾음; 980147d에도 있던 틈). 넘긴 뒤의 `InvariantError`는 예전처럼 아무것도 바꾸지 않아요. unit `settling.unit.ts`, model 예시, 변이 X126.
+
 ### I21. 모든 항목에는 빠져나갈 길이 있어요 (새로, 16진수 길은 막음, 손상된 항목은 12/20 `discard(key, { force: true, reason })`)
 
 - **형식:** 모든 `e ∈ J`에 대해, 체인이 답하는 한 `reconcile`·`resolve`·`discard` 중 하나가 언젠가 `e`를 지울 수 있어요. 나눠 보면:
@@ -800,3 +802,4 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 | X123 | I31 | ACCEPTANCE-RC3 #7: IndexedDB의 `salt`가 지워지거나 바뀌어도 다시 열 수 있다고 함(`kept`인데 새로 고치면 못 읽음) |
 | X124 | I31 | ACCEPTANCE-RC3 #7: `reconcile()`의 `kept`는 재시작 뒤 읽히는지 안 봄 |
 | X125 | I31 | ACCEPTANCE-RC3 #7: 읽지 못한 항목(`unreadable`, 읽기 오류)도 `kept` |
+| X126 | I20 | ACCEPTANCE-RC3 #2: 보내기 전에 `InvariantError`로 끝난 호출이 예약을 남김(다른 탭이 끝난 호출을 기다림) |

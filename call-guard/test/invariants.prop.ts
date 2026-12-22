@@ -1752,6 +1752,10 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // gave no block 1 carries no origin; damaged (no ids), then the chain is made again: the guard cannot tell it is another
   // instance's and asks for force, which is its way out
   [false, [{ t: 'recreate' }, { t: 'catchup', behindSec: 60, stepSec: 30 }, { t: 'call', ps: 'b', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'lose', point: 'set:before', nth: 1 }, sw: null }, { t: 'damage', ps: 'b', how: 'noIds' }, { t: 'recreate' }] as Step[], false, true],
+  // I20 (ACCEPTANCE-RC3 #2, found by FC_RUNS=30000 seed -599068399): a refused call lands while the next one holds its
+  // bytes, and the store does not keep its state (I5): the held call ends and must leave no reservation
+  [true, [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 1, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
+    { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'set:noop', nth: 1 }, sw: null }] as Step[], false, true],
 ];
 await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
   { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });

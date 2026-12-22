@@ -1286,8 +1286,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       await registry?.release(entry.id).catch(() => {});
       // this guard's own refusal inside submitTx, as thrown (midnight-js may wrap it): its class and message reach the app
       const mine = !sent.handed && ownErr ? ownErr.err : undefined;
-      if (mine instanceof InvariantError) throw mine;
-      if (err instanceof InvariantError) throw err; // change nothing more; reconcile() decides from the chain
+      if (mine instanceof InvariantError || err instanceof InvariantError) {
+        // Never handed over (e.g. saving the refused call that landed failed, I5): only this call's own reservation goes, so
+        // no other tab waits for a call that has ended (I20). Handed over: change nothing more, reconcile() decides from the chain.
+        if (!sent.handed && isPreSubmit(entry)) await journal.remove(key, entry.id).catch(() => {});
+        throw mine instanceof InvariantError ? mine : err;
+      }
       // I35 (F1, REPORT §1 2026-12-22): the wallet said it refused to send it (walletRefused: a DApp connector Rejected /
       // PermissionRejected, or the app's submitTx said NotSentError). WalletRefusedError with the wallet's error as cause (the
       // app can tell "you cancelled" from a failure), but the entry is KEPT, marked refused: a wallet may say so after it
