@@ -696,7 +696,7 @@ test('N3 (나): keys the device holds are written before fresh keys, so a failur
   assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), [], 'the fresh key was never written (no tombstone)');
 });
 
-// ---------------------------------------------------------------- REPORT 2026-12-22 §2 라
+// ---------------------------------------------------------------- REPORT 2026-12-22 §2 라 / 사
 test('REPORT §2 라: a carried backup on equal hashes but beside the device\'s own history is diverged, not carried (no silent re-apply)', async () => {
   // (a) the store was wiped and the app made its default state again: the same value, a root of the device's own
   {
@@ -748,6 +748,40 @@ test('REPORT §2 라: a carried backup on equal hashes but beside the device\'s 
     assert.equal(r.base, 'same'); assert.equal(r.outcome, 'stored');
     assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(3));
   }
+});
+
+test('REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all', async () => {
+  const { a, b } = await pair();
+  const { file } = await backupOf(a);
+  const k1 = sk(b, A1, 's1'), k2 = sk(b, A1, 's2');
+  const failAt = (nth: number) => { let n = 0; return { ...b.port, importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { if (++n === nth) throw new Error('disk full'); return b.port.importRecord(...args); } }; };
+  const rep = await doImport(b, file, {}, { vault: failAt(2) });
+  assert.deepEqual([rowOf(rep, k1).outcome, rowOf(rep, k2).outcome], ['undone', 'error']);
+  assert.equal(rep.applied, 'none');
+  assert.equal(await b.vault.forContract(A1).get('s1'), null);
+  // judged as no record: fresh, not older
+  const seen = await inspect(b, file);
+  assert.deepEqual([rowOf(seen, k1).verdict, rowOf(seen, k2).verdict], ['fresh', 'fresh']);
+  assert.equal(rowOf(seen, k1).needs, undefined);
+  const m = await b.port.meta({ kind: 'state', key: k1, contractAddress: A1, privateStateId: 's1' });
+  assert.equal(m!.tombstone, true); assert.equal(m!.undone, true, 'the put-back tombstone is marked');
+  // the put-back of an undone key (a second failure) leaves it exactly as it was
+  const before = await snapshot(b, UNIVERSE);
+  const rep2 = await doImport(b, file, {}, { vault: failAt(2) });
+  assert.deepEqual([rowOf(rep2, k1).outcome, rowOf(rep2, k1).changed, rowOf(rep2, k2).outcome], ['undone', false, 'error']);
+  assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), [], 'a second put-back changes nothing');
+  // plain re-import finishes (BACKUP-FORMAT 88: import again and it finishes), and the report says so truthfully
+  const again = await row(b, file, { key: k1, verdict: 'fresh', changed: true });
+  assert.equal(again.applied, 'all');
+  assert.ok(again.rows.every((r) => r.outcome === 'written'), again.rows.map((r) => `${r.verdict}/${r.outcome}`).join(' '));
+  assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+  assert.deepEqual(await b.vault.forContract(A1).get('s2'), v(50, 'bystander'));
+  const m2 = await b.port.meta({ kind: 'state', key: k1, contractAddress: A1, privateStateId: 's1' });
+  assert.equal(m2!.undone, undefined, 'the mark goes with the write');
+  // a state the device later removes is not "never held": the same backup is older again (allowRollback to go back)
+  await b.vault.forContract(A1).remove('s1');
+  const r3 = rowOf(await row(b, file, { key: k1, verdict: 'older', changed: false }), k1);
+  assert.equal(r3.needs, 'allowRollback');
 });
 
 await finish('portable P1 verdicts');

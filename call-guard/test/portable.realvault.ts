@@ -152,9 +152,16 @@ test('real vault (N3, FINDINGS H8): a second write that fails puts the first key
   assert.equal(await c.vault.forContract(A1).get('s1'), null);
   const t = await c.vault.meta(A1, 's1');
   assert.ok(t.tombstone && t.lineage.startsWith(`${c.vault.vaultId}.`), 'a tombstone point on a lineage of this vault');
-  assert.equal(rowOf(await inspectBackup(f2, ctx(c)), k('s1')).verdict, 'older', 'as the detail says: the backup is behind the tombstone');
-  // the real vault's meta names its slot: a row of another contract and the bound-port check
+  // REPORT 2026-12-22 §2 사: the put-back tombstone is marked undone, so the same backup is fresh again and a plain
+  // re-import finishes (it was older before, and only allowRollback brought the state back)
+  assert.equal(t.undone, true, 'the real vault keeps the put-back mark');
+  assert.equal(rowOf(await inspectBackup(f2, ctx(c)), k('s1')).verdict, 'fresh', 'the key was never held: fresh, not older');
   assert.equal(await c.vault.meta(A1, 's2'), null, 's2 was never written on C');
+  const again = await importBackup(f2, ctx(c));
+  assert.equal(again.applied, 'all'); assert.ok(again.rows.every((r) => r.outcome === 'written'), again.rows.map((r) => `${r.verdict}/${r.outcome}`).join(' '));
+  assert.deepEqual(await c.vault.forContract(A1).get('s1'), v(11));
+  assert.equal((await c.vault.meta(A1, 's1')).undone, undefined, 'the mark goes with the write');
+  // the real vault's meta names its slot: a row of another contract and the bound-port check
   assert.equal(rowOf(await inspectBackup(f2, ctx(b, { contracts: [A2] })), k('s1')).verdict, 'foreign');
   assert.equal((await b.port.meta({ kind: 'state', key: k('s1'), contractAddress: A1, privateStateId: 's1' }))?.key, k('s1'));
 });

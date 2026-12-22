@@ -96,7 +96,7 @@ export async function createFakeVault(o: FakeVaultOptions) {
   };
   const clean = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest as KeyMeta; };
   const fresh = (h: string): KeyMeta => { const l = newLineage(); return { v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, ...(h === 'absent' ? { tombstone: true as const } : {}), updatedAt: iso() }; };
-  const withHash = (m: KeyMeta, h: string): KeyMeta => { const x: KeyMeta = { ...clean(m), stateHash: h, updatedAt: iso() }; if (h === 'absent') x.tombstone = true; else delete x.tombstone; return x; };
+  const withHash = (m: KeyMeta, h: string): KeyMeta => { const x: KeyMeta = { ...clean(m), stateHash: h, updatedAt: iso() }; if (h === 'absent') x.tombstone = true; else delete x.tombstone; delete (x as { undone?: true }).undone; return x; };
   const foreign = async () => {
     const r = await net();
     return r.state === 'foreign-network';
@@ -154,7 +154,8 @@ export async function createFakeVault(o: FakeVaultOptions) {
       if (!same) throw new VaultRaceError('vault: the key changed since the verdict; nothing written');
       if (H(state) !== point.stateHash) throw new Error('vault: importRecord state does not match its point');
       let next: KeyMeta;
-      if (mode === 'copy') next = { v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: point.ancestry.map((a: any) => ({ ...a })), stateHash: point.stateHash, ...(point.tombstone ? { tombstone: true as const } : {}), updatedAt: iso() };
+      // undone (REPORT §2 사): the put-back tombstone mark, as vault/vault.ts importInto keeps it (copy of a tombstone only)
+      if (mode === 'copy') next = { v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: point.ancestry.map((a: any) => ({ ...a })), stateHash: point.stateHash, ...(point.tombstone ? { tombstone: true as const } : {}), ...(point.tombstone && point.undone ? { undone: true as const } : {}), updatedAt: iso() };
       else {
         assert.ok(cur, 'rollback needs a device meta');
         next = { v: 2, root: cur.root, lineage: newLineage(), generation: cur.generation + 1, ancestry: [{ lineage: cur.lineage, generation: cur.generation }, { lineage: point.lineage, generation: point.generation }, ...point.ancestry].slice(0, 16), stateHash: point.stateHash, ...(point.tombstone ? { tombstone: true as const } : {}), updatedAt: iso() };

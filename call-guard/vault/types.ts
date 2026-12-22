@@ -21,6 +21,8 @@ export interface KeyMeta {
   ancestry: Point[];          // most recent first, at most 16
   stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
   tombstone?: true; outsideWrites?: number; updatedAt: string; // updatedAt: display only (0.8)
+  /** REPORT §2 사: a tombstone portable's all-or-nothing put-back left on a key the device never held (CONTRACTS 3.3.6 ③). Judged as no record (fresh); any later write drops it. */
+  undone?: true;
   next?: { meta: KeyMeta; via: Via };
 }
 /** First write of a key that had no meta (1.2.4 step 3). */

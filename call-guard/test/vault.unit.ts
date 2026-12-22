@@ -576,6 +576,21 @@ await check('REPORT §2 바: two vaults on one store in one process, each made w
   assert.deepEqual(shared, { both: 0, wrong: 0, lost: 0 });
   assert.ok(control.both + control.lost > 0, 'the control (one table per vault, as before) loses');
 });
+await check('REPORT §2 사: importRecord copy keeps point.undone on a tombstone (portable\'s put-back mark), refuses it on a live state, and the next write drops it', async () => {
+  const e = env(); const v = await open(e); const ref = { contractAddress: ADDR_A, privateStateId: 'u' };
+  const live = { v: 2 as const, root: 'o.r', lineage: 'o.x', generation: 3, ancestry: [], stateHash: H({ n: 5n }), undone: true as const };
+  await assert.rejects(v.importRecord(ref, { n: 5n }, live, null, 'copy'), InvalidArgumentError);
+  assert.equal(await v.meta(ADDR_A, 'u'), null, 'nothing written');
+  const tomb = { v: 2 as const, root: 'o.r', lineage: `${v.vaultId}.put-back`, generation: 4, ancestry: [{ lineage: 'o.x', generation: 3 }], stateHash: 'absent', tombstone: true as const, undone: true as const };
+  await v.importRecord(ref, null, tomb, null, 'copy');
+  const m = (await v.meta(ADDR_A, 'u'))!;
+  assert.equal(m.tombstone, true); assert.equal(m.undone, true);
+  await v.forContract(ADDR_A).set('u', { n: 6n });
+  const m2 = (await v.meta(ADDR_A, 'u'))!;
+  assert.equal(m2.undone, undefined, 'a write drops the mark'); assert.equal(m2.generation, 5);
+  await v.forContract(ADDR_A).remove('u');
+  assert.equal((await v.meta(ADDR_A, 'u'))!.undone, undefined, 'a later remove is a plain tombstone');
+});
 
 summary('vault unit');
 void stateHash;

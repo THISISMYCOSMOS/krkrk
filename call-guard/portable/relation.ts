@@ -13,7 +13,8 @@ const at = (ancestry: PortMeta['ancestry'], lineage: string): number | undefined
 };
 
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
-  if (d === null) return 'fresh';
+  // REPORT 2026-12-22 §2 사: a put-back tombstone (`undone`) stands for "this device never held the key" (3.3.6 ③)
+  if (d === null || (d.tombstone === true && d.undone === true)) return 'fresh';
   if (sameHash(d.stateHash, b.stateHash)) return 'same';
   return position(d, b);
 }
