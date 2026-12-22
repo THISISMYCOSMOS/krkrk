@@ -38,8 +38,12 @@
 // (midnight-js-indexer-public-data-provider 4.x schema types). Not cached either.
 import type { ChainAnswer, ChainOrigin, TxStatus, Segment, ContractCallInfo } from '../core/decide.ts';
 
-/** I14: the network (genesis hash) and the chain instance (block 1; null: no block 1 yet; absent: not known). */
-export interface ChainIdentity { network: string; origin?: ChainOrigin | null }
+/**
+ * I14: the network (genesis hash) and the chain instance (block 1; null: no block 1 yet; absent: not known).
+ * pruned (REPORT §2 아): the indexer's head is past block 1 but it gives no block 1, so the instance cannot be told and its
+ * history is not complete: callTx and open() send nothing then. height: the head the reader saw with it (when it gives it).
+ */
+export interface ChainIdentity { network: string; origin?: ChainOrigin | null; pruned?: true; height?: number }
 
 export interface ChainReader {
   /** One explicit answer for these tx ids, with the chain time and the network (genesis hash) it was read on, and block 1 (origin) when the reader knows it. Throws when there is no explicit answer. */
@@ -110,7 +114,10 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
       if (hashOf(d.at, `block ${h1}`) !== hash1) throw new Error(`indexer block ${h1} changed between two reads (network reset or reorg): no answer`);
       const network = hashOf(d.g, 'genesis');
       const origin = originOf(d);
-      if (origin === null && h1 >= 1) throw new Error(`indexer has block ${h1} but no block 1: no answer`);
+      // REPORT §2 아: a head past block 1 without block 1 is an incomplete history (pruned, or a broken replica). Was: no
+      // answer at all, so a call that landed there stayed offline for good. Now the answer says so (pruned): decide() acts
+      // only on a landing it shows (an absence or a failure there proves nothing), and the entry has a way out by force.
+      const pruned = origin === null && h1 >= 1;
       let found: ChainAnswer['found'] = null;
       for (let i = 0; i < ids.length; i++) {
         const list = d[`t${i}`];
@@ -125,16 +132,20 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
           }
         }
       }
-      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };
+      return { time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };
     },
     async genesis() {
       return hashOf((await post('{ block(offset: { height: 0 }) { hash } }'))?.block, 'genesis');
     },
     async identity() {
-      // one request; it starts like genesis() so an indexer stand-in that only knows that query still answers block 0
-      const d = await post('{ block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } }');
+      // one request; it starts like genesis() so an indexer stand-in that only knows that query still answers block 0.
+      // top (REPORT §2 아): the head, so "no block 1" can be told apart: a chain at height 0 (none yet) from an indexer
+      // whose head is past it (pruned or broken: the instance cannot be told). A stand-in that leaves top out: not compared.
+      const d = await post('{ block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } top: block { height } }');
       const origin = originOf(d);
-      return { network: hashOf(d?.block, 'genesis'), ...(origin !== undefined ? { origin } : {}) };
+      const h = d?.top?.height;
+      const height = Number.isSafeInteger(h) && h >= 0 ? (h as number) : undefined;
+      return { network: hashOf(d?.block, 'genesis'), ...(origin !== undefined ? { origin } : {}), ...(height !== undefined ? { height } : {}), ...(origin === null && height !== undefined && height >= 1 ? { pruned: true as const } : {}) };
     },
   };
 }

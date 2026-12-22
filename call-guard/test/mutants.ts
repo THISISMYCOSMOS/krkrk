@@ -16,7 +16,7 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X80 are extra probes (reported apart).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X102 are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -76,7 +76,9 @@ const MUTATIONS: Mutation[] = [
     { file: G,
       from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n",
       to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n" }],
-    note: '제출 직전 runtime 검사(checkSubmittable) 호출도 같이 뺌' },
+    note: '제출 직전 runtime 검사(checkSubmittable) 호출도 같이 뺌',
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', inv: 'I1', patches: [
     { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }] },
   { id: 'M10', name: 'update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중)', inv: 'I19', patches: [
@@ -116,7 +118,7 @@ const MUTATIONS: Mutation[] = [
     // re-read R1 after R2, so the time comes from a head at least as new as the lookups' (the old single-request bug)
     { file: 'src/chain/indexer.ts', from: '      return { time, found, network };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network };" }],
     // S7 (2026-12-21): the answer carries block 1 (origin, I14 / B1)
-    alt: [[{ file: 'src/chain/indexer.ts', from: '      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}) };" }]] },
+    alt: [[{ file: 'src/chain/indexer.ts', from: "      return { time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };", to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };" }], [{ file: 'src/chain/indexer.ts', from: '      return { time, found, network, ...(origin !== undefined ? { origin } : {}) };', to: "      const d3 = await post('{ block { height timestamp hash } }'); const ts3 = d3?.block?.timestamp;\n      return { time: typeof ts3 === 'number' ? new Date(ts3 < 1e12 ? ts3 * 1000 : ts3) : time, found, network, ...(origin !== undefined ? { origin } : {}) };" }]] },
   // T10 round 2: the cross-process file journal (T3 bugs 1 and 2) and the guard's cross-process hold (I18).
   { id: 'X10', name: 'callTx가 빈 일지 파일을 id 없이 지움 (T3 버그 1의 guard 쪽)', inv: 'I6/I9', patches: [
     { file: G, from: 'if (!other) { if (attempt < 3) continue; throw', to: 'if (!other) { await journal.remove(key); continue; } if (!other) { throw' }] },
@@ -169,7 +171,9 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail });\n", to: "        cleanup?.push(detail); emit({ kind: 'warning', key, code: 'hold-release-failed', detail }); throw err;\n" }] },
   { id: 'X26', name: "삭제 실패를 확인 없이 'kept'라고 말함", inv: 'I31', patches: [
     { file: G, from: "      const said: JournalState = back?.id === e.id ? 'kept' : 'unknown';\n      checkCleanupClaim(said, back, e.id);\n", to: "      const said: JournalState = 'kept';\n" }],
-    note: 'runtime checkCleanupClaim 호출도 같이 뺌' },
+    note: 'runtime checkCleanupClaim 호출도 같이 뺌',
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "      const said: JournalState = back?.id === e.id && gone === null ? 'kept' : 'unknown';\n      checkCleanupClaim(said, back, e.id);\n", to: "      const said: JournalState = 'kept';\n" }]] },
   { id: 'X27', name: '사람의 결정에서 seen.id 확인 빼기 (옛 확인창이 다른 호출의 항목을 지우거나 덮음)', inv: 'I32', patches: [
     { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
     { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' },
@@ -211,7 +215,9 @@ const MUTATIONS: Mutation[] = [
       { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' }]],
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
-    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }],
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;", to: "const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;" }]] },
   // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
   // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
   // could not sync says removed: true.
@@ -256,9 +262,13 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '        if (!acctNow.ok) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
   // 0.1.1 B bundle: B1 callTx settles its slot first, reconcile({ deadlineMs, signal }), watch(); B3 beforeSubmit; B7 open(); B8 era (I37).
   { id: 'X36', name: '자리의 이전 항목을 판정 없이 지우고 새 호출 진행 (착지한 이전 호출의 후보 상태를 잃음)', inv: 'I1/B1', patches: [
-    { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }] },
+    { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }]] },
   { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
-    { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }] },
+    { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }],
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }]] },
   { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
     { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
   { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
@@ -276,9 +286,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'X43', name: 'open()이 자리를 잡지 않고 있던 항목을 지운 뒤 씀', inv: 'I6/I9/B7', patches: [
     { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }],
     // 0.1.1-rc2 (FABLE-REVIEW-G must-fix 1): the "same call" predicate is named
-    alt: [[{ file: G, from: '        const took = await takeSlot(entry, held, same);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }]] },
+    alt: [[{ file: G, from: "        const took = await takeSlot(entry, held, same, aside);", to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }], [{ file: G, from: '        const took = await takeSlot(entry, held, same);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }]] },
   { id: 'X44', name: "beforeSubmit을 'submitting' 기록 전에 보냄", inv: 'I22/B3', patches: [
-    { file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }] },
+    { file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }],
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }]] },
   { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
     { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }] },
   { id: 'X46', name: '새 항목에 원장 시대를 적지 않음 (v10으로 만든 항목이 v9로 읽힘)', inv: 'B8/I37', patches: [
@@ -342,16 +354,18 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '      saw(out, from);\n', to: '' }] },
   // S7 (adversarial E2E 2026-12-21): F1 a wallet refusal inside submitTx, F2 a false 'kept' after a failed journal write,
   // B1 a re-created network with the same genesis (block 1 as the chain instance, I14).
-  { id: 'X70', name: "지갑이 submitTx 안에서 거절(Rejected)해도 '안 보냄'으로 읽지 않음 (TTL+여유 동안 막힘, F1)", inv: 'I35', patches: [
-    { file: G, from: '      if (submitErr && walletRefused(submitErr.err)) { if (held()) await journal.remove(key, entry.id).catch(() => {}); throw refusedBy(submitErr.err); }\n', to: '' }] },
-  { id: 'X71', name: "지갑 오류의 code가 무엇이든 거절로 읽음 (Disconnected: 넘겼을 수 있는데 '안 보냄', 항목 지움)", inv: 'I35/I1', patches: [
-    { file: G, from: '&& WALLET_REFUSED.has(e.code) &&', to: "&& typeof e.code === 'string' &&" }] },
+  { id: 'X70', name: "지갑이 submitTx 안에서 거절(Rejected)해도 '안 보냄'으로 읽지 않음 (F1; S8: 거절 표시·보관도 없이 보낸 호출처럼 정리)", inv: 'I35', patches: [
+    { file: G, from: '      if (submitErr && walletRefused(submitErr.err)) { const w = await refusedCall(entry, held, submitErr.err);', to: '      if (false) { const w = await refusedCall(entry, held, submitErr.err);' }] },
+  { id: 'X71', name: "지갑 오류의 code가 무엇이든 거절로 읽음 (Disconnected: 넘겼을 수 있는데 '안 보냄')", inv: 'I35/I1', patches: [
+    { file: G, from: "WALLET_REFUSED.has(e.code) && e.type === 'DAppConnectorAPIError');", to: "typeof e.code === 'string' && e.type === 'DAppConnectorAPIError');" }] },
   { id: 'X72', name: "callTx가 일지 항목을 다시 읽지 않고 'kept'라고 말함 (폴더가 지워져 항목이 없는데, F2)", inv: 'I31', patches: [
     { file: G, from: "    if (r.journal !== 'kept') return r;\n    let now: JournalEntry | null | undefined;", to: "    if (true) return r;\n    let now: JournalEntry | null | undefined;" }] },
   { id: 'X73', name: '같은 제네시스의 다른 체인 인스턴스(block 1이 다름)를 같은 체인으로 판정 (B1: 옛 체인에 착지한 후보를 dropped로 지움)', inv: 'I14', patches: [
     { file: D, from: "  if (elsewhere !== null) return { outcome: 'foreign', action: 'none', detail: elsewhere };", to: "  if (false) return { outcome: 'foreign', action: 'none', detail: elsewhere };" }] },
   { id: 'X74', name: 'block 1을 주지 않은 답으로 block 1을 적은 항목을 판정 (체인 인스턴스를 확인 못 했는데 dropped)', inv: 'I14', patches: [
-    { file: D, from: "  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline'", to: "  if (false) return { outcome: 'offline'" }] },
+    { file: D, from: "  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline'", to: "  if (false) return { outcome: 'offline'" }],
+    // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
+    alt: [[{ file: D, from: "  if (e.origin && o.chain.answer.origin == null && !o.chain.answer.pruned) return { outcome: 'offline'", to: "  if (false) return { outcome: 'offline'" }]] },
   { id: 'X75', name: 'callTx가 새 항목에 block 1(origin)을 적지 않음', inv: 'I14', patches: [
     { file: G, from: "phase: 'reserved', network, ...originField(here),", to: "phase: 'reserved', network," }] },
   { id: 'X76', name: 'origin 없는 옛 항목에 block 1 시각 규칙을 쓰지 않음 (TTL+여유 뒤에 생긴 체인에서 dropped)', inv: 'I14 올리는 길', patches: [
@@ -365,9 +379,71 @@ const MUTATIONS: Mutation[] = [
     { file: D, from: '  if (now === undefined || now === null) return null;', to: '  if (now === undefined) return null;' },
     { file: D, from: '  if (e.origin) return now.hash === e.origin ? null', to: '  if (e.origin) return now?.hash === e.origin ? null' },
     { file: D, from: 'now ${short(now.hash)}): ${again}`;', to: "now ${now ? short(now.hash) : 'none'}): ${again}`;" },
-    { file: D, from: '  const t = now.time instanceof Date', to: '  const t = now?.time instanceof Date' }] },
+    { file: D, from: '  const t = now.time instanceof Date', to: '  const t = now?.time instanceof Date' }],
+    // S8 (2026-12-22): the origin check now leaves a pruned answer to the rule before it (REPORT §2 아)
+    alt: [[
+    { file: D, from: "  if (e.origin && o.chain.answer.origin == null && !o.chain.answer.pruned) return { outcome: 'offline'", to: "  if (e.origin && o.chain.answer.origin === undefined && !o.chain.answer.pruned) return { outcome: 'offline'" },
+    { file: D, from: '  if (now === undefined || now === null) return null;', to: '  if (now === undefined) return null;' },
+    { file: D, from: '  if (e.origin) return now.hash === e.origin ? null', to: '  if (e.origin) return now?.hash === e.origin ? null' },
+    { file: D, from: 'now ${short(now.hash)}): ${again}`;', to: "now ${now ? short(now.hash) : 'none'}): ${again}`;" },
+    { file: D, from: '  const t = now.time instanceof Date', to: '  const t = now?.time instanceof Date' }]] },
   { id: 'X79', name: "보냈을 수 있는 submit 오류(Disconnected 등)가 CallNotStoredError의 cause에 없음 (F1: 앱이 이유를 못 보임)", inv: 'I35', patches: [
     { file: G, from: '...times(entry, r), ...reasonOf(r), cause });', to: '...times(entry, r), ...reasonOf(r) });' }] },
+  // S8 (adversarial review 2026-12-22, REPORT §1 / §2 마 / §2 아 / §3, T3-RESULT): a refusal keeps its entry and the next call
+  // asks the chain about it first; the journaled bytes are sent again before TTL; 'kept' only for a journal a restart reads;
+  // an indexer without block 1 below its head; TTL in seconds from an app's inspect; real ledger txs through loadSdk().inspect.
+  { id: 'X81', name: "REPORT §1: 지갑이 거절하면 항목을 지우고 '안 보냄' (넘긴 뒤 거절이면 다음 호출과 둘 다 착지)", inv: 'I35', patches: [
+    { file: G, from: '    // I34: the lock was taken over: nothing is written; the new holder settles it as any sent call\n    if (!held()) return { unmarked:', to: "    if (held()) { await journal.remove(entry.key, entry.id).catch(() => {}); return { refused: new WalletRefusedError(err, entry, 'removed', undefined, '') }; }\n    if (!held()) return { unmarked:" }] },
+  { id: 'X82', name: 'REPORT §1: 거절된 호출이 자리에서 착지(stored)로 정리돼도 다음 호출을 보냄 (같은 동작 두 번)', inv: 'I35', patches: [
+    { file: G, from: "        if (other.refused && r.outcome === 'stored') throw new RefusedCallLandedError(other, healed);", to: '' }] },
+  { id: 'X83', name: 'REPORT §1: 옆으로 옮긴 거절 호출을 다음 callTx가 먼저 묻지 않음', inv: 'I35', patches: [
+    { file: G, from: '    const aside = await checkAside(key, held, entry);', to: '    const aside: string[] = [];' }] },
+  { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
+    { file: G, from: '        await recheckAside(aside, held);\n', to: '' }] },
+  { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
+    { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
+  { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (fastDrop이 착지한 호출을 지움)', inv: 'I35/I1', patches: [
+    { file: G, from: "  return /Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m);", to: '  return /Invalid Transaction|1010/i.test(m);' }] },
+  { id: 'X87', name: 'T3-RESULT: 일지에 적은 바이트를 TTL 전에 다시 보내지 않음 (끊긴 호출이 앱이 짜지 않으면 착지 못 함)', inv: 'I47', patches: [
+    { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (true || typeof e.tx !== 'string' || !e.tx || e.refused ||" }] },
+  { id: 'X88', name: 'T3-RESULT: 지갑이 거절한 호출도 다시 보냄 (사람이 거절한 거래를 몰래 보냄)', inv: 'I47/I35', patches: [
+    { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (typeof e.tx !== 'string' || !e.tx ||" },
+    { file: 'src/core/invariants.ts', from: "  invariant(!e.refused, 'I47', 'send again of a call the wallet refused to send');\n", to: '' }],
+    note: 'runtime checkResend의 거절 줄도 같이 뺌' },
+  { id: 'X89', name: 'T3-RESULT: 다시 보내기 횟수 한도(RESEND_MAX) 없음', inv: 'I47', patches: [
+    { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }] },
+  { id: 'X90', name: 'T3-RESULT: 다시 보낼 바이트를 확인하지 않음 (일지의 바이트·id·TTL과 다른 거래도 보냄)', inv: 'I47', patches: [
+    { file: G, from: '    checkResend(e, info, again);\n', to: '' }] },
+  { id: 'X91', name: "REPORT §2 마: 재시작 뒤 못 여는 일지(salt 파일이 없어지거나 바뀜)도 'kept'", inv: 'I31', patches: [
+    { file: G, from: '    if (typeof journal.reopenable !== \'function\') return null;', to: '    if (true) return null;' }] },
+  { id: 'X92', name: "REPORT §2 마: 일지에 이 호출의 옛 사본(reserved·built)이 있어도 'kept' (reconcile이 안 보낸 것으로 지움)", inv: 'I31', patches: [
+    { file: G, from: '    const notKept = there ? (isPreSubmit(now!) && !isPreSubmit(e) ?', to: '    const notKept = there ? (false ?' }] },
+  { id: 'X93', name: 'REPORT §2 아: block 1 없는 인덱서(머리는 500)로도 callTx가 보냄 (착지해도 찾을 수 없음)', inv: 'I14', patches: [
+    { file: G, from: '    if (forCall && id.pruned) throw new NotSentError(', to: '    if (false) throw new NotSentError(' }] },
+  { id: 'X94', name: 'REPORT §2 아: block 1 없는 인덱서의 빈 답으로 TTL 뒤에 dropped (기록이 잘린 인덱서는 착지를 못 보여 줌)', inv: 'I14/I1', patches: [
+    { file: D, from: "  if (o.chain.answer.pruned && !shownLanded) return { outcome: 'offline'", to: "  if (false) return { outcome: 'offline'" },
+    { file: 'src/core/invariants.ts', from: "  invariant(!o.chain.answer.pruned || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1',", to: "  invariant(true, 'I1'," }],
+    note: 'runtime checkDecision은 이미 꺼짐; 같은 줄도 같이 뺌' },
+  { id: 'X95', name: 'REPORT §2 아: block 1 없는 인덱서에서 force discard 길이 없음 (영원히 offline, 나갈 길 없음)', inv: 'I14/I38', patches: [
+    { file: G, from: "      ?? (!isPreSubmit(e) && chainNow.pruned ?", to: '      ?? (false ?' }] },
+  { id: 'X96', name: 'REPORT §2: 앱의 inspect가 TTL을 초 단위로 주면 1970년으로 적음 (첫 정리에서 착지할 수 있는 호출을 지움)', inv: 'I42/I1', patches: [
+    { file: G, from: ' && info.ttl >= 1e12)) throw new Error(`call-guard: transaction TTL ', to: ' && info.ttl >= 0)) throw new Error(`call-guard: transaction TTL ' }] },
+  { id: 'X102', name: 'REPORT §1 + I37: 다른 원장 시대의 거절된 호출도 빈 답으로 옆으로 옮기고 다음 호출을 보냄 (그 시대의 거래를 못 보는 인덱서)', inv: 'I35/I37', patches: [
+    { file: D, from: '  if (e.refused && !cross) return', to: '  if (e.refused) return' },
+    { file: G, from: "      if (r.outcome === 'pending' && eraOf(s) === ERA && (", to: "      if (r.outcome === 'pending' && (" },
+    { file: G, from: 'other.refused && eraOf(other) === ERA && healed!', to: 'other.refused && healed!' }] },
+  { id: 'X97', name: 'REPORT §3 H1: loadSdk().inspect가 진짜 원장 tx의 TTL을 초로 줌', inv: 'I42/I21', patches: [
+    { file: G, from: 'map((i: any) => i.ttl.getTime());', to: 'map((i: any) => i.ttl.getTime() / 1000);' }] },
+  { id: 'X98', name: 'REPORT §3 H8: loadSdk().inspect가 첫 tx id만 적음 (나머지 id로 착지하면 못 찾음)', inv: 'I21', patches: [
+    { file: G, from: 'txIds: [...tx.identifiers()].map(String)', to: 'txIds: [...tx.identifiers()].slice(0, 1).map(String)' }] },
+  { id: 'X99', name: 'REPORT §3 H9: callTx가 노드가 돌려준 tx id를 적지 않음 (inspect가 준 것만)', inv: 'I21', patches: [
+    { file: G, from: 'nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!]', to: 'entry.txIds' }] },
+  { id: 'X100', name: 'REPORT §3 H6: 착지 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음', inv: 'I7/I17', patches: [
+    { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
+  { id: 'X101', name: "REPORT §3 H5b: confirmKept가 id를 비교하지 않음 (다른 호출의 항목도 'kept'; 런타임 검사도 뺌)", inv: 'I31', patches: [
+    { file: G, from: 'now.id === e.id;\n    const wrote', to: 'true;\n    const wrote' },
+    { file: G, from: "if (there) { checkCleanupClaim('kept', now, e.id); return wrote", to: 'if (there) { return wrote' }],
+    note: 'regress/hand-mutants.mjs H5b와 같은 패치' },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

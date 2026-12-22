@@ -97,6 +97,8 @@ export class FileJournalStore implements JournalStore {
   readonly readOnly: boolean;
   private holdStaleMs: number;
   private me: Owner;
+  /** I31 (REPORT §2 마): the salt the key was derived from, compared with the salt file by reopenable(). */
+  private salt: string;
 
   /** Open (read-only) an existing journal: throws if the folder or its salt file is missing; never writes anything. */
   static open(dir: string, password: string, opts: FileJournalOptions = {}) { return new FileJournalStore(dir, password, opts); }
@@ -119,10 +121,23 @@ export class FileJournalStore implements JournalStore {
       // linked from a complete tmp file: another process never reads a half-written (empty) salt
       if (!existsSync(saltFile)) { linkNew(saltFile, newSalt(), true); syncDir(dir); }
     }
-    this.k = deriveKey(password, readFileSync(saltFile, 'utf8').trim());
+    this.salt = readFileSync(saltFile, 'utf8').trim();
+    this.k = deriveKey(password, this.salt);
     this.k.catch(() => {}); // surfaced on first use
   }
   private file(key: string) { return path.join(this.dir, `${key}.entry`); }
+  /**
+   * I31 (REPORT §2 마, 2026-12-22): null when the same folder opened again (after a restart) can read what this object
+   * reads: its salt file is still the one the key was derived from. Else why not: the salt file was removed (an age-based
+   * cleaner: it is the oldest file), or the folder was deleted and made again by another process (another salt). Its
+   * entries read fine here and are unreadable after a restart, so the guard does not call them 'kept'.
+   */
+  async reopenable(): Promise<string | null> {
+    let now: string;
+    try { now = readFileSync(path.join(this.dir, 'salt'), 'utf8').trim(); }
+    catch (err: any) { return err?.code === 'ENOENT' ? `the journal folder's salt file is gone (${path.join(this.dir, 'salt')}): no entry can be read after a restart` : `the journal folder's salt file cannot be read (${String(err?.message ?? err).slice(0, 120)})`; }
+    return now === this.salt ? null : 'the journal folder holds another salt than the one its entries were sealed with (deleted and made again by another process?): they cannot be read after a restart';
+  }
   private async box(e: JournalEntry) { return seal(await this.k, encode(e)); }
   private writable() { if (this.readOnly) throw new Error('call-guard: this journal was opened read-only'); }
 

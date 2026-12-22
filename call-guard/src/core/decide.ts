@@ -35,7 +35,14 @@ export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
  * origin (I14): block 1 of the chain, read in the same request: null when the chain has no block 1 yet, absent when the
  * reader does not give it.
  */
-export interface ChainAnswer { time: Date; found: { txId: string; status: TxStatus; blockHeight?: number; segments?: Segment[]; calls?: ContractCallInfo[] } | null; network?: string; origin?: ChainOrigin | null }
+export interface ChainAnswer {
+  time: Date; found: { txId: string; status: TxStatus; blockHeight?: number; segments?: Segment[]; calls?: ContractCallInfo[] } | null; network?: string; origin?: ChainOrigin | null;
+  /**
+   * I14 (REPORT §2 아): the indexer's head is past block 1 but it has no block 1 (origin null): its history is not complete
+   * (pruned, or a broken replica), so an empty answer or a FailEntirely proves nothing. Only a landing it shows is acted on.
+   */
+  pruned?: true;
+}
 /**
  * I14 (B1, devnet 2026-12-21): which chain INSTANCE this is. A re-created network can keep its genesis (a local devnet
  * `down` + `up` with CFG_PRESET=dev gives block 0 9bfc84eb…cd9c every time; block 0's time is fixed too), but block 1 is
@@ -55,6 +62,7 @@ export interface EntryFacts {
   origin?: string; // I14: hash of block 1 of the chain the call was made on (absent: not known when it was written)
   scope?: string; // I27: the account the entry was written for
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
+  refused?: string; // I35 (REPORT §1): the wallet said it refused to send it (reason 'refused-until-ttl' while pending)
 }
 
 /**
@@ -134,7 +142,13 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   // I14 (B1): the same genesis is not the same chain. An entry that names its block 1 is settled only on an answer that
   // gives block 1 (else no answer: the chain instance cannot be confirmed), and only on that instance. No block 1 is not
   // another instance: an indexer re-syncing from block 0 gives none for the same chain (a re-created one has it in seconds).
-  if (e.origin && o.chain.answer.origin == null) return { outcome: 'offline', action: 'none', detail: `no answer from the chain: ${o.chain.answer.origin === null ? 'the indexer has no block 1 yet (a network re-created a moment ago, or an indexer still syncing)' : 'the chain reader gave no block 1 with its answer'}, and this entry names the chain instance it was made on (I14)` };
+  // I14 (REPORT §2 아, 2026-12-22): an indexer whose head is past block 1 but that has no block 1 (pruned, a broken
+  // replica) has an incomplete history and can never confirm the instance: what it does not show (or shows failed) may
+  // have landed in a block it no longer holds, so that is no answer; a landing it shows of this very tx id is acted on (the
+  // chain the app reads moved: the device follows). Was: no answer at all, so a landed call stayed offline for good.
+  const shownLanded = o.chain.answer.found?.status === 'SucceedEntirely' || o.chain.answer.found?.status === 'FailFallible';
+  if (o.chain.answer.pruned && !shownLanded) return { outcome: 'offline', action: 'none', detail: `no answer from the chain: the indexer has no block 1 below its head (its history is not complete, pruned?), so ${o.chain.answer.found ? 'a FailEntirely' : 'an empty answer'} proves nothing; kept. Point indexerUri at an indexer with the whole chain, or discard(key, { id, force: true, reason }) once chain time is past its TTL + margin` };
+  if (e.origin && o.chain.answer.origin == null && !o.chain.answer.pruned) return { outcome: 'offline', action: 'none', detail: `no answer from the chain: ${o.chain.answer.origin === null ? 'the indexer has no block 1 yet (a network re-created a moment ago, or an indexer still syncing)' : 'the chain reader gave no block 1 with its answer'}, and this entry names the chain instance it was made on (I14)` };
   const elsewhere = otherOrigin(e, o.chain.answer.origin, marginMs);
   if (elsewhere !== null) return { outcome: 'foreign', action: 'none', detail: elsewhere };
   const { time, found } = o.chain.answer;
@@ -161,5 +175,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number, fastDrop
   if (late) {
     return { outcome: 'dropped', action: 'delete', detail: `the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s): it can no longer land`, reason: 'expired' };
   }
+  // I35: a refused call steps aside only on an answer of its own era's code (I37: across eras an empty answer proves nothing)
+  if (e.refused && !cross) return { outcome: 'pending', action: 'none', detail: `the wallet said it refused to send it (${e.refused}) and it is not on chain; kept until ${e.ttl} (+${marginMs / 1000} s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'refused-until-ttl' };
   return { outcome: 'pending', action: 'none', detail: `not on chain yet; it can still land until ${e.ttl} (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'not-on-chain' };
 }

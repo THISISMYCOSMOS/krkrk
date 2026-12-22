@@ -17,6 +17,12 @@ export interface Owner { pid: number; host: string; run: string }
  *    the same bytes can still land until chain time passes TTL + ttlMarginMs (settlesAfter): kept until then, NOT a final
  *    failure yet (no new request: wasNotSent is false). Becomes 'fail-entirely' (dropped) after that, or 'stored'.
  *  - 'not-on-chain' (pending): none of its ids is on chain yet and chain time is before TTL + margin.
+ *  - 'refused-until-ttl' (pending, I35 REPORT §1): the wallet said it refused to send this call (JournalEntry.refused)
+ *    and none of its ids is on chain yet. Kept and asked again until chain time passes TTL + margin (a wallet that relayed
+ *    before refusing would show it landing), but it does NOT block the next call on this private state: that call moves it
+ *    aside (JournalEntry.slot) and asks the chain about its ids first and again right before its own bytes go.
+ *  - 'resent' (pending, I47 T3-RESULT): none of its ids was on chain before TTL, so the journaled bytes were sent again,
+ *    exactly as they were (same tx ids, never rebuilt or re-proved); not on chain yet within the wait.
  *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin (or fastDrop): final, nothing changed.
  *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
  *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
@@ -30,7 +36,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
  */
 export type SettleReason =
-  | 'fail-entirely-until-ttl' | 'not-on-chain'
+  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent'
   | 'fail-entirely' | 'expired' | 'never-sent'
   | 'fail-fallible' | 'cross-era' | 'no-tx-ids-or-ttl'
   | 'not-looked-at' | 'invariant';
@@ -52,6 +58,10 @@ export interface JournalEntry {
   origin?: string;         // I14: hash of block 1 of the chain the call was made on (a re-created network can keep its genesis, B1 2026-12-21). Absent: written by 0.1.1-rc1 or earlier, on a chain with no block 1 yet, or through a reader without identity()
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an unscoped (rc3 or scope-less) entry
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent (0.1.1-rc1 and earlier): read as 'v9' (I37)
+  refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError). Kept until chain time passes TTL + margin; never sent again (I47); does not block the next call (it is moved aside)
+  slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
+  tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
+  resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   createdAt: string;
   updatedAt: string;
 }
@@ -60,12 +70,12 @@ export interface JournalEntry {
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds'> & { owner?: Readonly<Owner>; txIds?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx'> & { owner?: Readonly<Owner>; txIds?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
@@ -111,7 +121,26 @@ export interface JournalStore {
    * then sends nothing more under it).
    */
   hold?(key: string): Promise<HoldRelease | null>;
+  /**
+   * Optional (I31, REPORT §2 마): why an entry this store object reads now could NOT be read by the same store opened
+   * again (after a restart), or null when it could. FileJournalStore: the salt file on disk is gone or is not the one this
+   * object derived its key from (an age-based cleaner removed it; the folder was deleted and another process made it
+   * again with a new salt): its entries read fine in this process but are unreadable after a restart. The guard calls it
+   * before it says 'kept'. A store without it is taken as reopening what it reads.
+   */
+  reopenable?(): Promise<string | null>;
 }
+
+/**
+ * I35 (REPORT §1): the key of an entry moved aside out of slot `slot` (a refused call that a later call stepped past).
+ * Its lock is the slot's (lockKeyOf), so it is settled under the same lock as the slot's own entry (I18).
+ */
+export const sideKey = (slot: string, id: string) => `${slot}.r.${id}`;
+const SIDE = /^([0-9a-f]{64})\.r\.([0-9A-Za-z-]+)$/;
+/** The key whose lock guards `key`: the slot's for an entry moved aside, else the key itself. */
+export const lockKeyOf = (key: string) => SIDE.exec(key)?.[1] ?? key;
+/** Is `key` the key of an entry moved aside (sideKey)? */
+export const isSideKey = (key: string) => SIDE.test(key);
 
 /** What hold() returns: release the lock; lost() (optional) is true once the lock was seen taken over by someone else. */
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };

@@ -34,6 +34,12 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
   invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
+  // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
+  // tx bytes never change, and the count of sends again never goes down
+  invariant(!from.refused || from.refused === to.refused, 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
+  invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
+  invariant(!from.tx || from.tx === to.tx, 'I13', 'the journaled tx bytes changed');
+  invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
 }
 
 const HEX = /^[0-9a-fA-F]+$/;
@@ -84,6 +90,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  * - no chain answer, foreign network, another account's entry (I27) ⇒ no action;
  * - I14 (B1): an entry that names block 1 is acted on only on an answer giving that same block 1; one that names none,
  *   not on an answer whose block 1 was made after the entry's TTL + margin (the chain began after the call could land);
+ *   REPORT §2 아: on an answer whose indexer has no block 1 below its head (pruned) only a save of the landing it shows;
  * - I37: a delete that is not "already saved" (the drop proofs above) only when the entry's ledger era is the guard's.
  */
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number, fastDrop = false) {
@@ -93,7 +100,9 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   invariant(o.chain.ok, 'I7', `${d.action} without a chain answer`);
   invariant(!(e.network && o.chain.network && e.network !== o.chain.network), 'I14', `${d.action} of a foreign-network entry`);
   const b1 = o.chain.answer.origin;
-  invariant(!e.origin || (!!b1 && b1.hash === e.origin), 'I14', `${d.action} of an entry made on chain instance ${String(e.origin).slice(0, 12)} on an answer with block 1 ${b1 ? String(b1.hash).slice(0, 12) : String(b1)}`);
+  // (REPORT §2 아: an indexer with no block 1 below its head can never give it; there only the landing of this tx id it
+  // shows is acted on, a save or an 'already saved' delete, checked below)
+  invariant(!e.origin || (!!b1 && b1.hash === e.origin) || (!!o.chain.answer.pruned && b1 === null), 'I14', `${d.action} of an entry made on chain instance ${String(e.origin).slice(0, 12)} on an answer with block 1 ${b1 ? String(b1.hash).slice(0, 12) : String(b1)}`);
   invariant(!!e.origin || !b1 || !e.ttl || !((b1.time instanceof Date ? b1.time.getTime() : NaN) > Date.parse(e.ttl) + marginMs), 'I14', `${d.action} of an entry whose TTL ${e.ttl} passed before this chain's block 1 (${b1 ? String(b1.time) : ''})`);
   const found = o.chain.answer.found;
   if (d.action === 'save') {
@@ -102,12 +111,29 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
     return;
   }
   const late = !!e.ttl && o.chain.answer.time.getTime() > Date.parse(e.ttl) + marginMs;
+  // I14 (REPORT §2 아): an incomplete history (no block 1 below the head) proves no absence and no failure
+  invariant(!o.chain.answer.pruned || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
   const proven = found
     ? (found.status === 'FailEntirely' && (late || fastDrop)) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
   const saved = found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash;
   invariant(saved || !otherEra(e, o), 'I37', `drop of an entry written for ledger era ${eraOf(e)} on an answer read by era ${String(o.era)}`);
+}
+
+/**
+ * I47 (T3-RESULT): right before journaled bytes are sent again, they are exactly this entry's call: the entry was sent
+ * (submitting / submitted), the wallet did not refuse it, the bytes are the ones journaled with its ids (they decode and
+ * encode back to the same hex), every id they carry is one of the entry's ids, and their TTL is the entry's. So the
+ * node gets the same transaction again, never a new one: the ledger applies one transaction id once (replay protection).
+ */
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string) {
+  invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
+  invariant(!e.refused, 'I47', 'send again of a call the wallet refused to send');
+  invariant(typeof e.tx === 'string' && e.tx.length > 0 && again === e.tx, 'I47', 'the bytes to send again are not the ones journaled with this call');
+  const ids = Array.isArray(info.txIds) ? info.txIds.map(normTxId) : [];
+  invariant(ids.length > 0 && ids.every((t) => t !== null && !!e.txIds?.includes(t)), 'I47', 'the bytes to send again carry a tx id this entry does not have');
+  invariant(typeof info.ttl === 'number' && Number.isFinite(info.ttl) && new Date(info.ttl).toISOString() === e.ttl, 'I47', `the bytes to send again have another TTL than the entry's ${e.ttl}`);
 }
 
 /**
@@ -160,12 +186,15 @@ export function checkLandedDrop(action: string, status: string | undefined, allo
 export function checkForce(e: JournalEntry, era: string, a: ChainAnswer | undefined, marginMs: number) {
   if (stuckReason(e) !== null) return;
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I38', `force discard of a settleable ${e.phase} entry`);
-  invariant(eraOf(e) !== era, 'I38', `force discard of a settleable entry of the guard's own ledger era ${era}`);
+  // I14 (REPORT §2 아): the other way out by force: the indexer has no block 1 below its head, so its history is not complete
+  // and the entry's chain instance cannot be told; the same conditions as for another era, the instance aside
+  const pruned = !!a?.pruned;
+  invariant(pruned || eraOf(e) !== era, 'I38', `force discard of a settleable entry of the guard's own ledger era ${era}`);
   invariant(!!a, 'I38', 'force discard of a settleable entry without a chain answer');
   const s = a.found?.status;
   invariant(s !== 'SucceedEntirely' && s !== 'FailFallible', 'I38', `force discard while the chain shows it landed (${s})`);
   invariant(!(e.network && a.network !== e.network), 'I38', 'force discard on an answer from another network');
-  invariant(!e.origin || a.origin?.hash === e.origin, 'I38', 'force discard on an answer from another instance of the network (block 1 differs)');
+  invariant(pruned || !e.origin || a.origin?.hash === e.origin, 'I38', 'force discard on an answer from another instance of the network (block 1 differs)');
   invariant(a.time instanceof Date && a.time.getTime() > Date.parse(e.ttl!) + marginMs, 'I38', `force discard before chain time passed its TTL ${e.ttl} + ${marginMs / 1000} s: it can still land`);
 }
 

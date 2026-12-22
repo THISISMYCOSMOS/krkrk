@@ -18,11 +18,11 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { decide, eraOf, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, wasNotSent, type GuardEvent, type Seen } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, WalletRefusedError, RefusedCallLandedError, wasNotSent, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { BUSY, type JournalEntry, type JournalStore, type Liveness } from '../src/core/types.ts';
+import { BUSY, sideKey, type JournalEntry, type JournalStore, type Liveness } from '../src/core/types.ts';
 import { keyOf, stateHash } from '../src/core/hash.ts';
 import { encode, decode, canonical, assertJournalable, JournalValueError } from '../src/core/codec.ts';
 
@@ -563,9 +563,11 @@ const callA = fc.record({
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
   landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
   ttlSec: fc.integer({ min: 30, max: 600 }), noTtl: fc.integer({ min: 0, max: 9 }).map((x) => x === 0), multiId: fc.boolean(),
-  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010', 'refused', 'disconnected'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
+  node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010', 'refused', 'relayRefused', 'disconnected'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
   // refused (F1): the wallet refuses inside submitTx before anything reaches the node (DApp connector APIError 'Rejected');
-  // disconnected: the wallet forwarded the bytes, then its connection went (APIError 'Disconnected'): it may land
+  // relayRefused (REPORT §1, S8): the wallet relays the bytes, THEN answers 'Rejected' (an app's retry wrapper, a wallet
+  // answering a closed window): it may land; disconnected: the wallet forwarded the bytes, then its connection went
+  // (APIError 'Disconnected'): it may land
 });
 // B1: where reconcileA's settle is paused while the signal aborts
 const PAUSE_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'get', 'remove:before', 'remove:after'];
@@ -627,7 +629,7 @@ const stepA = fc.oneof(
 );
 type Step = any;
 const MARGIN = 120_000;
-const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', resent: 'pending', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
@@ -716,7 +718,9 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     async create(e) {
       if (W.lost.has(e.key)) bad(`I34 journal create (${e.phase}) after the cross-process lock was lost`);
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 created submitting without tx ids / TTL');
-      if (eraOf(e) !== (W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
+      if (e.slot === undefined && eraOf(e) !== (W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
+      // I35 (S8): an entry moved aside is the slot's refused entry under another key, unchanged (its own era, ids, TTL)
+      if (e.slot !== undefined) { const was = await rawGet(e.slot); if (!was || was.id !== e.id || !was.refused || eraOf(was) !== eraOf(e) || JSON.stringify(was.txIds) !== JSON.stringify(e.txIds) || was.ttl !== e.ttl || was.nextHash !== e.nextHash) bad(`I35 moved aside an entry that is not the slot's refused one (${was?.id ?? 'none'})`); }
       const r = await inner.create(e); if (r && !entInst.has(e.id)) entInst.set(e.id, W.inst); await hook('create:after'); return r;
     },
     async put(e) {
@@ -800,8 +804,29 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   // account like a store that follows it (FABLE-81654d1: the submitter follows while the store may be pinned).
   const nodeFor = (bound: string | null) => ({
     async submitTx(f: any) {
-      W.submitCalled = true;
       const tx: Tx = f.tx;
+      // I47 (T3-RESULT, S8): the journaled bytes sent again by reconcile() / B1: the same tx (same ids), never a refused
+      // one; the ledger applies one id once (a copy that arrived before changes nothing), and nothing lands after its TTL
+      if (f.resent) {
+        count('I47 sent again');
+        const e = [...(await inner.list()).entries].find((x) => x.txIds?.some((i) => tx.ids.includes(i)));
+        if (!e || e.refused) bad(`I47 ${tx.tag} sent again although ${!e ? 'no entry journals it' : 'its entry says the wallet refused it'}`);
+        if ((tx as any).saidNo) count('I47 sent again: the wallet refused it, but the refusal was not journaled (lock lost / write failed)');
+        if (e && e.phase !== 'submitting' && e.phase !== 'submitted') bad(`I47 ${tx.tag} sent again from a ${e.phase} entry`);
+        if (f.ttl !== tx.ttl) bad(`I47 ${tx.tag} sent again with another TTL`);
+        if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return tx.ids[0]; }
+        // the same bytes meet the same refusal: the node's 1010 is final for these bytes (fastDrop's premise), and a wallet
+        // that refused them asks again (here: refuses again)
+        if (tx.node === 'reject') { count('I47 sent again: the node refuses it again'); throw new Error('1010: Invalid Transaction: Custom error'); }
+        if (tx.node === 'refused') { count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+        if (W.now > tx.ttl) { count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
+        tx.arrived = true; tx.entryId = e?.id; (tx as any).viaResend = true; count('I47 sent again: arrived'); // (not this call's own hand-over)
+        const at = W.now + Math.max(0, tx.landSec) * 1000;
+        tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }],
+          failThenLand: [{ at, status: 'FailEntirely' }, { at: at + tx.againSec * 1000, status: 'SucceedEntirely' }] } as Record<Fate, Tx['lands']>)[tx.fate];
+        return tx.ids[0];
+      }
+      W.submitCalled = true;
       // I28-1b: the account that sends the call is the one it was made for (its guard's scope), unless the switch came
       // after the guard's last look right before submitting (the documented window between that look and the wallet)
       const by = bound ?? W.acct; const owner = tx.scope ?? tx.acct;
@@ -813,8 +838,14 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       // (a carried entry was opened 'submitted': its bytes went out before, from another device; no submitting phase here)
       if (!e || (e.phase !== 'submitting' && !(tx.carried && e.phase === 'submitted')) || !tx.ids.every((i) => e.txIds?.includes(i)) || !f.ttl || e.ttl !== new Date(f.ttl).toISOString()) bad(`I3/I4/I10 bytes left without a durable submitting entry with ids+TTL (entry ${e?.phase})`);
       if (e && !W.bs.has(e.id) && !tx.carried) bad(`B3 bytes of ${tx.tag} left without a 'beforeSubmit' event for its entry`);
+      // I35 (S8): a refused call of this private state that a caught-up indexer shows landed stops the next call before its
+      // bytes go (checkAside, takeSlot, recheckAside)
+      if (!W.down && W.behind === 0) for (const x of (await inner.list()).entries) {
+        const xt = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
+        if (xt && xt !== tx && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible')) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
+      }
       if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
-      if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+      if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       tx.arrived = true; tx.entryId = e?.id;
       const at = tx.landSec < 0 ? tx.ttl : W.now + tx.landSec * 1000;
@@ -823,6 +854,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       await hook('submit:after');
       if (tx.node === 'arrivedErr') throw new Error('ECONNRESET after send');
       if (tx.node === 'disconnected') throw Object.assign(new Error('The connection to the wallet was lost'), { type: 'DAppConnectorAPIError', code: 'Disconnected', reason: 'Disconnected' });
+      if (tx.node === 'relayRefused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
       if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)'); }
       return tx.ids[0];
     },
@@ -842,6 +874,9 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     },
     async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(o.unprovenTx); },
     inspect(f: any) { return { txIds: f.tx.ids, ttl: f.ttl, zswap: [], dust: [] }; },
+    // I47: the bytes as handed over (the call's tag and TTL) and the same tx made again from them (marked: sent again)
+    txBytes(f: any) { return new TextEncoder().encode(`${f.tx.tag}|${f.ttl}`); },
+    fromBytes(b: Uint8Array) { const [tag, ttl] = new TextDecoder().decode(b).split('|'); const tx = W.byTag.get(tag); if (!tx) throw new Error(`no such tx ${tag}`); return { tx, ttl: Number(ttl), resent: true }; },
     era: 'v9', // B8: the ledger era this SDK reads (the 'era' step switches it, as an app upgrade does)
   };
   // A fake indexer GraphQL endpoint behind the REAL indexerChain (src/chain/indexer.ts), so its read order is what is tested.
@@ -942,7 +977,12 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
 
   async function checkAll(where: string) {
     const { entries } = await inner.list();
-    for (const e of entries) if (e.key !== keyOf(e.contractAddress, e.privateStateId, e.scope)) bad(`I6 entry under the wrong key`);
+    for (const e of entries) {
+      const slot = keyOf(e.contractAddress, e.privateStateId, e.scope);
+      // I35 (S8): a call the wallet refused may sit beside its slot (moved aside by a later call): sideKey(slot, id), refused
+      if (e.key !== slot && !(e.slot === slot && e.key === sideKey(slot, e.id) && !!e.refused)) bad(`I6 entry under the wrong key`);
+      if (e.slot !== undefined && e.key === slot) bad('I35 an entry moved aside is back in its slot');
+    }
     for (const e of entries) { const tx = W.byId.get(e.txIds?.[0] ?? ''); if (tx && e.scope !== tx.scope) bad(`I27 entry scope ${e.scope} is not the scope of its call's guard (${tx.scope}, account ${tx.acct})`); }
     for (const [acct, store] of W.stores) for (const [ps, s] of store) {
       const k = `${acct}/${ps}`;
@@ -1018,11 +1058,23 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (marked && W.submitCalled && !W.walletRefused && !(fastDrop && W.nodeRejected)) bad(`I35 wasNotSent on ${r.e?.constructor?.name} although the node's submitTx was called: ${String(r.e?.message).slice(0, 80)}`);
       // F1: the wallet refused before anything reached the node: "not sent", and its entry does not block the private state
       // (unless the lock was lost, I34, or the remove itself failed, I20's gap)
-      if (W.walletRefused && !marked && !(r.e instanceof InvariantError)) bad(`I35/F1 the wallet refused it before sending, but callTx threw an unmarked ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
+      // (S8: a refusal that could not be journaled, the lock lost or a write failed, is NOT "not sent": CallNotStoredError)
+      if (W.walletRefused && !marked && !(r.e instanceof InvariantError)) {
+        if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) count('callTx:wallet refused, not journaled -> CallNotStoredError (not "not sent")');
+        else bad(`I35/F1 the wallet refused it, but callTx threw an unmarked ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
+      }
       if (W.walletRefused && marked) {
         count('callTx:wallet refused (not sent)');
+        // REPORT §1 (S8): the refused call's entry is KEPT (the wallet may have relayed it), marked refused so it does not
+        // block the next call; only an entry the lock was lost for (I34) or whose mark could not be written waits instead
         const left = W.refusedEntry && [...(await inner.list()).entries, ...corruptEntries()].find((x) => x.id === W.refusedEntry);
-        if (left && !W.lastLost.has(left.key) && !eioOn(left.key) && !(s.cut?.kind === 'fail' && s.cut.point === 'remove:before')) bad(`I35/F1 the wallet refused it, but its ${left.phase} entry is left (the private state is blocked until TTL + margin)`);
+        if (!(r.e instanceof WalletRefusedError)) bad(`I35/S8 the wallet refused it, but callTx threw ${r.e?.constructor?.name}`);
+        else {
+          if (W.refusedEntry && !left && !eioOn(keyOf('c', s.ps, sc(acct))) && !corruptNow(keyOf('c', s.ps, sc(acct)))) bad(`I35/S8 the wallet refused it and its entry is gone (removed without asking the chain), journal ${r.e.journal}`);
+          if (r.e.journal === 'kept' && !left) bad('I31/S8 WalletRefusedError journal kept, but its entry is not there');
+          if (left && !left.refused) bad('I35/S8 WalletRefusedError, but its entry is not marked refused');
+          if (left?.refused) count('callTx:wallet refused, entry kept + marked');
+        }
         if (r.e?.cause?.code !== 'Rejected') bad("I35/F1 the wallet's refusal is not the cause of the NotSentError");
       }
       if (!W.submitCalled && typeof r.e === 'object' && r.e !== null && !(r.e instanceof InvariantError) && !(r.e instanceof CallNotStoredError) && !marked) bad(`I35 a call that never reached the node threw an unmarked ${r.e.constructor?.name}: ${String(r.e.message).slice(0, 80)}`);
@@ -1030,7 +1082,8 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       count(marked ? 'callTx:wasNotSent' : 'callTx:error not marked');
     }
     if (unexpected(r.e, s.cut)) bad(`runtime ${r.e.message}`);
-    if (r.v && W.walletRefused) bad('I35/F1 the wallet refused it, but callTx returned stored');
+    // (S8: a wallet that relayed it before refusing: it may land, and is stored as any landed call)
+    if (r.v && W.walletRefused && !W.txs.some((t) => t.entryId !== undefined && t.entryId === W.refusedEntry && visible(t))) bad('I35/F1 the wallet refused it, but callTx returned stored');
     if (r.v) {
       const st = W.stores.get(acct)!.get(s.ps); const tx = W.byTag.get(st.tag); if (!tx || tx.ps !== s.ps || !visible(tx)) bad('callTx returned stored but the stored state is not its landed candidate');
       // I31: the journal state on the result is a fact: 'kept' -> the call's entry is there, 'removed' -> it is not
@@ -1046,7 +1099,14 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
       if (st.journal === 'kept' && cur?.id !== st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
       if (st.journal === 'removed' && cur?.id === st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal removed, but it is there`);
       // settled away and removed: the slot is the call's, unless the lock was lost right then (I34)
-      if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key)) bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
+      if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key) && !(r.e instanceof RefusedCallLandedError)) bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
+      // I35 (S8): a refused call that landed stops the next call; only a refused one, only one the chain shows landed
+      if (r.e instanceof RefusedCallLandedError) {
+        count(`callTx:refused call landed, not sent (${st.outcome})`);
+        const tx = W.byId.get(st.entry?.txIds?.[0] ?? '');
+        if (!st.entry?.refused) bad('I35/S8 RefusedCallLandedError for an entry the wallet did not refuse');
+        if (!tx || !listed(tx, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible')) bad(`I35/S8 RefusedCallLandedError but the chain does not show ${tx?.tag} landed`);
+      }
     }
     if (r.e instanceof CallNotStoredError) {
       checkResults([r.e]);
@@ -1089,13 +1149,13 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
     const unscopedBefore = scoped ? (await inner.list()).entries.filter((e) => e.scope === undefined).map((e) => e.id) : []; // I29
     if (s.t === 'call') {
       // I6/I27 upgrade (Fable F4): an unscoped entry for the same pair (readable or not) blocks a scoped call; nothing is sent.
-      const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived).length;
+      const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived && !(t as any).viaResend).length;
       const acct0 = W.acct; const slot0 = await rawGet(keyOf('c', s.ps, sc()));
       const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut, s.sw);
       count(r.v ? 'callTx:stored' : r.crashed ? 'callTx:crashed' : `callTx:${r.e?.constructor?.name}`);
       // B1 / I22: a call that went out over an earlier entry in its slot settled that entry first, with a 'settled' event
-      healed(slot0, W.txs.filter((t) => t.arrived).length > sentBefore, evFrom, 'callTx');
-      if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }
+      healed(slot0, W.txs.filter((t) => t.arrived && !(t as any).viaResend).length > sentBefore, evFrom, 'callTx');
+      if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived && !(t as any).viaResend).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }
       await afterCall(r, s, acct0);
     } else if (s.t === 'advance') W.now += s.sec * 1000;
     else if (s.t === 'indexer') W.down = s.down;
@@ -1142,7 +1202,7 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         // the one in flight finishes in the background and sends its own 'settled' event
         if (stopped.length) {
           count('reconcile:aborted mid-way'); const id = stopped[0].entry?.id; const from = events.length;
-          let late: any; for (let i = 0; i < 500 && !late; i++) { await new Promise((res) => setImmediate(res)); late = events.slice(from).find((e) => e.kind === 'settled' && (e.entry as { id?: string }).id === id); }
+          let late: any; for (const t0 = performance.now(); !late && performance.now() - t0 < 2000;) { await new Promise((res) => setTimeout(res, 1)); late = events.slice(from).find((e) => e.kind === 'settled' && (e.entry as { id?: string }).id === id); }
           if (!late) bad(`B1 the entry in flight when reconcile() stopped (${id}) never sent its 'settled' event`);
           else { count(`reconcile:late settled ${late.outcome}`); if (/\(invariant\)/.test(late.detail)) bad(`runtime (background settle) ${late.detail}`); }
         }
@@ -1269,12 +1329,30 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
         if (r.v) { done = true; count('intent:stored'); break; }
         const proven = r.e instanceof CallNotStoredError && r.e.outcome === 'dropped';
         if (!r.crashed && (wasNotSent(r.e) || proven) && !(r.e instanceof PendingCallError)) { count(`intent:new request after ${proven ? 'dropped' : 'wasNotSent'}`); continue; }
+        // I35 (S8): a refused call that was relayed and landed after the next call went is a conflict beside the slot: a
+        // person keeps the stored state (which holds the intent) and accepts the refused call's candidate is gone
+        const st = r.e instanceof PendingCallError ? r.e.settled : undefined;
+        if (st?.entry?.refused && st.outcome === 'conflict' && st.storedHash) {
+          const tag = W.byId.get(st.entry.txIds?.[0] ?? '')?.tag; if (tag) W.human.add(tag);
+          const rr = await op(() => P.guard.resolve(st.key, 'drop', { id: st.entry!.id, storedHash: st.storedHash! }, { allowLanded: true }));
+          if (rr.e) bad(`I35/S8 the person could not resolve the refused call's conflict: ${String(rr.e?.message).slice(0, 100)}`);
+          count('intent:person drops a refused call that landed late (conflict)'); continue;
+        }
         // not known (or another call is open): reconcile() only, until the entry is gone
         count(r.crashed ? 'intent:crashed -> reconcile' : `intent:${r.e?.constructor?.name ?? 'error'} -> reconcile`);
         W.down = false;
         for (let k = 0; k < 40 && (await rawGet(key)); k++) {
           if (k === 10) kill(); // a reservation of a live process (left by a failed remove, I20) goes when the app restarts
           const rr = await op(() => P.guard.reconcile()); if (rr.v) checkResults(rr.v); if (unexpected(rr.e, null)) bad(`runtime ${rr.e.message}`);
+          // I35 (S8 residual): a refused call relayed before the refusal and the next call both landed: one of them is a
+          // conflict, and a person keeps the stored state (which holds the intent once)
+          const twice = W.txs.some((t) => t.ps === 'a' && (t as any).saidNo && landed(t));
+          for (const x of rr.v ?? []) if (twice && x.outcome === 'conflict' && x.storedHash && x.entry) {
+            const tag = W.byId.get(x.entry.txIds?.[0] ?? '')?.tag; if (tag) W.human.add(tag);
+            const rd = await op(() => P.guard.resolve(x.key, 'drop', { id: x.entry!.id, storedHash: x.storedHash! }, { allowLanded: true }));
+            if (rd.e instanceof StaleDecisionError) count('intent:person saw a stale double landing (shown again by the next reconcile)');
+            else if (rd.e) bad(`I35/S8 the person could not resolve a double landing's conflict: ${String(rd.e?.message).slice(0, 100)}`); else count('intent:person drops one of a double landing (refused call relayed)');
+          }
           W.now += 60_000;
         }
         if (await rawGet(key)) { bad('P-intent: the open entry never settled'); break; }
@@ -1418,7 +1496,13 @@ async function scenario(fastDrop: boolean, steps: Step[], scoped = false, pinned
   // P-intent: N intents -> exactly N landed calls on the chain, the device's total N, the journal empty
   if (intents && !W.violations.length) {
     const onChain = W.txs.filter((t) => t.ps === 'a' && landed(t)).length; const total = W.stores.get('A')!.get('a').total;
-    if (onChain !== W.intents || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain, device total ${total}, ${(await inner.list()).entries.length} journal entries`);
+    // I35 (S8, the residual named in INVARIANTS.md I35): a wallet that relayed the bytes and then said Rejected, and the
+    // relayed tx landed only after the next call's last look (the chain did not show it then): both landed. Never silent:
+    // the refused call's candidate was kept and went to a person (conflict; the drain above resolved it). Counted apart.
+    const twice = W.txs.some((t) => t.ps === 'a' && (t as any).saidNo && landed(t));
+    const late = twice ? W.txs.filter((t) => t.ps === 'a' && landed(t) && W.human.has(t.tag)).length : 0;
+    if (late) count('P-intent: a refused call relayed before the refusal landed after the next call went (both landed, the refused one went to a person)');
+    if (onChain - late !== W.intents || total !== W.intents || (await inner.list()).entries.length) bad(`P-intent: ${W.intents} intents, ${onChain} landed on chain (${late} refused-but-relayed, shown to a person), device total ${total}, ${(await inner.list()).entries.length} journal entries`);
     else count(`P-intent ok (${W.intents} intents)`);
   }
   if (W.violations.length) throw new Error(`${W.violations.join('\n')}\n--- log ---\n${W.log.join('\n')}`);

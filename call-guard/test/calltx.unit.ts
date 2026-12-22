@@ -1,9 +1,9 @@
 // callTx() flow with a fake SDK and fake chain: every exception path. node test/calltx.unit.ts
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
-import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, type GuardEvent, type SettleResult } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
 import { decode } from '../src/core/codec.ts';
-import { createGuardCore } from '../src/guard.ts';
+import { createGuardCore, loadSdk } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { FakeNet, makeDevice, pendingCall, backupOf, doImport, rowOf, sk, A1 } from './portable.fixture.ts';
 
@@ -306,11 +306,16 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   // NotSentError), 'disconnected' (the wallet may have forwarded it), 'otherTypeRejected' (code 'Rejected' from another API).
   // wrap: the SDK wraps the provider's error (midnight-js ProviderFailedError, cause redacted). wipe: F2, the journal
   // folder is gone at the 'submitted' write (the entry is lost, the write fails with ENOENT).
-  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex'; node?: 'reject' | 'lost' | 'never' | 'failEntirely' | 'walletRejected' | 'permissionRejected' | 'bareRejected' | 'appNotSent' | 'disconnected' | 'otherTypeRejected'; genesisDown?: boolean; observeDown?: boolean;
-    failPut?: 'built' | 'submitting' | 'submitted'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean; wrap?: boolean; wipe?: boolean };
+  // S8 (REPORT §1, 2026-12-22): 'relayRejected' (the wallet relays it, then answers Rejected: an app's retry wrapper, a
+  // wallet answering a closed window), 'timeout1010' (a transport error whose text has 1010 in it), build 'secondsTtl'
+  // (an app's inspect gives seconds), failRefused (the journal write of the refusal fails), skewMs (chain time ahead).
+  type C = { build?: 'throw' | 'primitive' | 'map' | 'nottl' | 'nonhex' | 'secondsTtl'; node?: 'reject' | 'lost' | 'never' | 'failEntirely' | 'walletRejected' | 'permissionRejected' | 'bareRejected' | 'appNotSent' | 'disconnected' | 'otherTypeRejected' | 'relayRejected' | 'timeout1010'; genesisDown?: boolean; observeDown?: boolean;
+    failPut?: 'built' | 'submitting' | 'submitted'; slot?: 'pending' | 'unreadable'; scopeNow?: string; coin?: boolean; fastDrop?: boolean; releaseFails?: boolean; setThrows?: boolean; setNoop?: boolean; lose?: boolean; noPs?: boolean; wrap?: boolean; wipe?: boolean;
+    failRefused?: boolean; onBuild?: (n: number, landed: Set<string>) => void };
   const apiError = (code: string, reason: string, type = 'DAppConnectorAPIError') => Object.assign(new Error(reason), { type, code, reason });
   const attempt = async (c: C) => {
-    const jj = new MemoryJournalStore(); let submits = 0; const landed = new Set<string>(); let st: any = { total: 0n };
+    const jj = new MemoryJournalStore(); let submits = 0; const landed = new Set<string>(); let st: any = { total: 0n }; let builds = 0; const clock = { skewMs: 0 };
+    if (c.failRefused) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.refused) throw new Error('EIO: journal write failed'); return p0(e); }; }
     if (c.failPut) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.phase === c.failPut) throw new Error('EIO: journal write failed'); return p0(e); }; }
     if (c.wipe) { const p0 = jj.put.bind(jj); jj.put = async (e: any) => { if (e.phase === 'submitted') { jj.m.clear(); throw Object.assign(new Error("ENOENT: no such file or directory, open '/tmp/journal/x.tmp'"), { code: 'ENOENT' }); } return p0(e); }; }
     if (c.releaseFails || c.lose) (jj as any).hold = async () => { const rel: any = async () => { if (c.releaseFails) throw new Error('unlock EIO'); }; rel.lost = () => !!c.lose && landed.size > 0; return rel; };
@@ -325,19 +330,22 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
         if (c.node === 'appNotSent') throw new NotSentError('my wallet: locked, nothing was sent', { cause: new Error('locked') });
         if (c.node === 'disconnected') throw apiError('Disconnected', 'The connection to the wallet was lost');
         if (c.node === 'otherTypeRejected') throw apiError('Rejected', 'rejected by the relay', 'RelayError');
+        if (c.node === 'relayRejected') { landed.add(f.id); throw apiError('Rejected', 'User rejected the transaction'); }
+        if (c.node === 'timeout1010') throw new Error('request timed out after 1010 ms');
         if (c.node !== 'never') landed.add(f.id); return f.id; } } };
     const sdk2: any = {
       createUnprovenCallTx: async () => { if (c.build === 'throw') throw new Error('witness threw'); if (c.build === 'primitive') throw 'witness threw a string'; // eslint-disable-line no-throw-literal
-        return { private: { nextPrivateState: c.build === 'map' ? { total: new Map() } : { total: st.total + 1n }, unprovenTx: { id: c.build === 'nonhex' ? 'not-hex!' : 'ab02', ttl: c.build === 'nottl' ? undefined : Date.now() + 600_000 } } }; },
+        const id = c.build === 'nonhex' ? 'not-hex!' : `ab${(2 + builds).toString(16).padStart(2, '0')}`; const k = builds++; c.onBuild?.(k, landed); // one tx id per call, as real ones
+        return { private: { nextPrivateState: c.build === 'map' ? { total: new Map() } : { total: st.total + 1n }, unprovenTx: { id, ttl: c.build === 'nottl' ? undefined : c.build === 'secondsTtl' ? Math.floor((Date.now() + 600_000) / 1000) : Date.now() + 600_000 } } }; },
       submitTxAsync: async (p: any, o: any) => { try { return await p.midnightProvider.submitTx(o.unprovenTx); } catch (x) { if (c.wrap) throw Object.assign(new Error('Provider failed: midnightProvider.submitTx'), { code: 'PROVIDER_FAILED' }); throw x; } },
       inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: ['n1'], dust: [] }) };
     const ch: any = { genesis: async () => { if (c.genesisDown) throw new Error('ECONNREFUSED indexer'); return 'g'; },
-      observe: async (ids: string[]) => { if (c.observeDown) throw new Error('ECONNREFUSED'); const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: c.node === 'failEntirely' ? 'FailEntirely' : 'SucceedEntirely', blockHeight: 1 } : null }; } };
+      observe: async (ids: string[]) => { if (c.observeDown) throw new Error('ECONNREFUSED'); const id = ids.find((i) => landed.has(i)); return { time: new Date(Date.now() + clock.skewMs), network: 'g', found: id ? { txId: id, status: c.node === 'failEntirely' ? 'FailEntirely' : 'SucceedEntirely', blockHeight: 1 } : null }; } };
     const coinCheck = c.coin ? { claim: async () => [{ other: { label: 'other call', pid: 1 }, zswap: ['n1'], dust: [] }], release: async () => {} } : false;
     const gg = createGuardCore(prov, { journal: jj, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, fastDrop: !!c.fastDrop, coinCheck: coinCheck as any, ...(c.scopeNow ? { scope: 'A', scopeNow: () => c.scopeNow! } : {}) });
     const e = await gg.callTx({ contractAddress: 'c', privateStateId: c.noPs ? '' : 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
     const again = () => { c.node = undefined; return gg.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any); };
-    return { e, submits, jj, again, count: () => submits };
+    return { e, submits, jj, again, count: () => submits, gg, landed, clock, state: () => st };
   };
   const before: [string, C, RegExp, ((e: any) => boolean)?][] = [
     ['indexer down before the call', { genesisDown: true }, /ECONNREFUSED indexer/],
@@ -351,6 +359,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     ['another account current (scopeNow)', { scopeNow: 'B' }, /not sent \(nothing journaled\)/],
     ['tx without TTL', { build: 'nottl' }, /no TTL/],
     ['non-hex tx id', { build: 'nonhex' }, /not hex/],
+    ['TTL in seconds from the app\'s inspect (REPORT §2)', { build: 'secondsTtl' }, /before 2001-09-09/],
     ['no privateStateId', { noPs: true }, /needs privateStateId/],
   ];
   for (const [name, c, re, cls] of before) {
@@ -372,12 +381,16 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     ['private-state write throws', { setThrows: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'offline'],
     ['private-state write does nothing (I5)', { setNoop: true }, (e) => e instanceof InvariantError && e.id === 'I5'],
     ['lock lost after landing (I34)', { lose: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'busy'],
+    ['a transport error naming 1010, under fastDrop (REPORT §1)', { node: 'timeout1010', fastDrop: true }, (e) => e instanceof CallNotStoredError && e.outcome === 'pending' && e.journal === 'kept'],
   ];
   for (const [name, c, ok] of after) {
     const { e, submits } = await attempt(c);
     assert.equal(submits, 1, name); assert.ok(ok(e), `${name}: ${e?.constructor?.name} ${e?.outcome ?? ''} ${e?.message}`); assert.equal(wasNotSent(e), false, name); assert.ok(!(e instanceof NotSentError), name);
   }
   console.log(`ok I35 wasNotSent table, after the hand-over: ${after.length} kinds (pending, offline, dropped, busy, release failure, I5) -> false`);
+  for (const m of ['request timed out after 1010 ms', 'gateway 504 (request id 1010)', 'disconnected at block 1010', 'ECONNRESET 1010', '1010: Invalid Transaction: socket']) assert.equal(isNodeRejection(new Error(m)), false, m);
+  for (const m of ['1010: Invalid Transaction: Custom error: 196', 'RpcError: 1010: Invalid Transaction', 'Invalid Transaction: Stale']) assert.equal(isNodeRejection(new Error(m)), true, m);
+  console.log('ok REPORT §1 isNodeRejection: 1010 only as the code or with Invalid Transaction, never in a transport error');
   { const { e, submits } = await attempt({ build: 'primitive' }); assert.equal(submits, 0); assert.equal(e, 'witness threw a string'); assert.equal(wasNotSent(e), false); }
   for (const x of [undefined, null, 'x', 1, {}, new Error('plain'), Object.create(null)]) assert.equal(wasNotSent(x), false);
   const other = await import('../src/core/errors.ts?copy=b'); const { e: eb } = await attempt({ build: 'throw' });
@@ -386,26 +399,66 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
 
   // F1 (adversarial E2E 2026-12-21): the wallet refused inside submitTx, before anything reached the node. Was: pending,
   // wasNotSent false, no cause, the private state blocked for TTL + margin (721 s at TTL 600) with no way out.
+  // REPORT §1 (2026-12-22): the entry is KEPT, marked refused, and does not block the next call, which asks the chain
+  // about it first. Was: removed at once without asking the chain (a wallet that relayed it first: the action twice).
   const refused: [string, C, string][] = [
     ['wallet Rejected (DApp connector APIError)', { node: 'walletRejected' }, 'Rejected'],
     ['wallet Rejected, the SDK wraps the error (ProviderFailedError)', { node: 'walletRejected', wrap: true }, 'Rejected'],
     ['wallet PermissionRejected', { node: 'permissionRejected' }, 'PermissionRejected'],
-    ['Error with code Rejected (F1 repro, no type)', { node: 'bareRejected' }, 'Rejected'],
   ];
   for (const [name, c, code] of refused) {
-    const { e, submits, jj, again, count } = await attempt(c);
+    const { e, submits, jj, again, count, gg } = await attempt(c);
     assert.equal(submits, 1, name);
-    assert.equal(wasNotSent(e), true, `${name}: ${e?.constructor?.name} ${e?.message}`); assert.ok(e instanceof NotSentError, name);
+    assert.equal(wasNotSent(e), true, `${name}: ${e?.constructor?.name} ${e?.message}`); assert.ok(e instanceof WalletRefusedError && e instanceof NotSentError, name);
     assert.equal(e.cause?.code, code, `${name}: the wallet's error is the cause`); assert.match(e.message, /wallet refused/, name); assert.match(e.message, new RegExp(code), name);
-    assert.equal(jj.m.size, 0, `${name}: no journal entry left (the private state is not blocked)`);
-    const r = await again(); assert.equal(r.status, 'SucceedEntirely', `${name}: the next call goes through at once`); assert.equal(count(), 2, name);
+    assert.equal(e.entry, undefined, `${name}: no 'entry' (an app reads that as another call holding the slot)`); assert.equal(e.refusedEntry?.phase, 'submitting', name);
+    assert.deepEqual([e.journal, typeof e.refusedEntry?.refused, e.settlesAfter > new Date().toISOString()], ['kept', 'string', true], name);
+    assert.equal(jj.m.size, 1, `${name}: its entry is kept`); assert.ok((await jj.get(keyOf('c', 'p')))?.refused, `${name}: marked refused`);
+    const [r0] = await gg.reconcile(); assert.deepEqual([r0.outcome, r0.reason, r0.journal], ['pending', 'refused-until-ttl', 'kept'], `${name}: reconcile keeps it until TTL + margin`);
+    const r = await again(); assert.equal(r.status, 'SucceedEntirely', `${name}: the next call goes through at once`); assert.equal(count(), 2, `${name}: never sent again`);
+    const left = (await jj.list()).entries; assert.deepEqual(left.map((x: any) => [x.key, x.slot, x.id]), [[sideKey(keyOf('c', 'p'), e.refusedEntry.id), keyOf('c', 'p'), e.refusedEntry.id]], `${name}: moved aside, kept`);
   }
-  { const { e, jj, again } = await attempt({ node: 'appNotSent', wrap: true }); assert.equal(wasNotSent(e), true); assert.match(e.message, /my wallet: locked/); assert.equal(e.cause?.message, 'locked', "the app's own NotSentError passes unchanged"); assert.equal(jj.m.size, 0); assert.equal((await again()).status, 'SucceedEntirely'); }
-  console.log(`ok I35/F1 wallet refused before sending (${refused.length} kinds + the app's own NotSentError from submitTx): NotSentError, wasNotSent true, the wallet's error as cause, no journal entry, the next call goes through`);
+  { const { e, jj, again } = await attempt({ node: 'appNotSent', wrap: true }); assert.equal(wasNotSent(e), true); assert.ok(e instanceof WalletRefusedError); assert.match(e.message, /app's submitTx said nothing was sent \(my wallet: locked/); assert.ok(wasNotSent(e.cause) && e.cause.cause?.message === 'locked', "the app's own NotSentError is the cause"); assert.equal(jj.m.size, 1); assert.equal((await again()).status, 'SucceedEntirely'); }
+  console.log(`ok I35/F1+S8 wallet refused (${refused.length} kinds + the app's own NotSentError from submitTx): WalletRefusedError, wasNotSent true, the wallet's error as cause, entry KEPT (refused, reconcile: refused-until-ttl), the next call goes through and moves it aside`);
+  // S8 (REPORT §1): the wallet relayed it, then said Rejected. The next call asks the chain first: it landed, so the next
+  // call is NOT sent (the action is not done twice) and the refused call's private state is stored.
+  { const { e, again, count, jj, state } = await attempt({ node: 'relayRejected' });
+    assert.ok(e instanceof WalletRefusedError && wasNotSent(e), String(e)); assert.equal(jj.m.size, 1);
+    const x: any = await again().then(() => null, (y) => y);
+    assert.ok(x instanceof RefusedCallLandedError && x instanceof PendingCallError && wasNotSent(x), String(x)); assert.equal(count(), 1, 'the next call was not sent');
+    assert.deepEqual([x.settled?.outcome, x.entry?.id, state().total, jj.m.size], ['stored', e.refusedEntry.id, 1n, 0]);
+    assert.equal((await again()).status, 'SucceedEntirely'); assert.deepEqual([count(), state().total], [2, 2n], 'a call after that is a new action'); }
+  // ... and it lands while the next call is being built: asked again right before the bytes go
+  { const { e, again, count, jj, state } = await attempt({ node: 'walletRejected', onBuild: (k, landed) => { if (k === 1) landed.add('ab02'); } });
+    assert.ok(e instanceof WalletRefusedError, String(e));
+    const x: any = await again().then(() => null, (y) => y);
+    assert.ok(x instanceof RefusedCallLandedError, String(x)); assert.deepEqual([count(), x.settled?.outcome, state().total, jj.m.size], [1, 'stored', 1n, 0]); }
+  // ... the refused call never lands: dropped once chain time passes TTL + margin
+  { const { e, again, jj, gg, clock } = await attempt({ node: 'walletRejected' });
+    assert.ok(e instanceof WalletRefusedError); await again(); assert.equal(jj.m.size, 1);
+    clock.skewMs = 600_000 + 121_000; const rs = await gg.reconcile(); assert.deepEqual(rs.map((r) => [r.outcome, r.reason, r.journal]), [['dropped', 'expired', 'removed']]); assert.equal(jj.m.size, 0); }
+  // ... the refusal cannot be journaled: NOT "not sent" (unmarked, the entry would be settled and sent again as any sent
+  //     call's: a new request could land the action twice); CallNotStoredError, and the next call waits for it
+  { const { e, again, count } = await attempt({ node: 'walletRejected', failRefused: true });
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending' && !wasNotSent(e) && e.journal === 'kept', String(e)); assert.match(e.detail, /said it refused to send it, but journaling the refusal failed \(EIO/); assert.equal(e.cause?.code, 'Rejected');
+    const x: any = await again().then(() => null, (y) => y); assert.ok(x instanceof PendingCallError && !(x instanceof RefusedCallLandedError), String(x)); assert.equal(count(), 1); }
+  // ... I34: the lock was lost at the refusal: nothing written, the entry left to the new holder (busy, not "not sent")
+  { const { e, jj } = await attempt({ node: 'relayRejected', lose: true });
+    assert.ok(e instanceof CallNotStoredError && e.outcome === 'busy' && !wasNotSent(e) && e.journal === 'unknown', String(e)); assert.equal((await jj.get(keyOf('c', 'p')))?.refused, undefined); }
+  // ... I37: a refused call journaled for another ledger era (the app moved to a new era since): this era's empty answer
+  //     proves nothing (its indexer may not see that era's txs), so it is NOT moved aside: the next call waits for it
+  //     (found by the model, seed -1658283551: o2 went out beside a refused call that had landed)
+  { const { e, again, count, jj } = await attempt({ node: 'walletRejected' });
+    assert.ok(e instanceof WalletRefusedError); const k = keyOf('c', 'p'); const cur: any = await jj.get(k); await jj.put({ ...cur, era: 'v8' });
+    const x: any = await again().then(() => null, (y) => y);
+    assert.ok(x instanceof PendingCallError && !(x instanceof RefusedCallLandedError), String(x)); assert.equal(count(), 1, 'the next call was not sent');
+    assert.deepEqual([x.settled?.outcome, x.settled?.reason, [...jj.m.keys()]], ['pending', 'not-on-chain', [k]]); }
+  console.log('ok S8 refused after relaying: the next call finds it landed (RefusedCallLandedError, not sent, its state stored), also when it lands while the next call builds; never landed: dropped after TTL + margin; a refused call of another era stays in the way (I37); refusal not journaled or lock lost: CallNotStoredError (not "not sent"), the next call waits');
   const unclear: [string, C, string][] = [
     ['wallet Disconnected (it may have forwarded it)', { node: 'disconnected' }, 'Disconnected'],
     ['wallet Disconnected, wrapped by the SDK', { node: 'disconnected', wrap: true }, 'Disconnected'],
     ["code 'Rejected' from another API type", { node: 'otherTypeRejected' }, 'Rejected'],
+    ["Error with code 'Rejected' and no type (REPORT §1: an app's retry wrapper)", { node: 'bareRejected' }, 'Rejected'],
   ];
   for (const [name, c, code] of unclear) {
     const { e, jj } = await attempt(c);
@@ -445,6 +498,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
 
 // ───────────── B bundle (0.1.1): B1 auto-recovery, B2 wrap, B3 beforeSubmit / chain time, B7 open ─────────────
 // A fresh journal per case; the private state 'ps' and the fake chain above are shared (totals compared relative).
+const ASIDE = /checkAside/; // S8: callTx lists the journal for refused calls moved aside; watch tests count passes only
 const until = async (f: () => boolean, what: string, ms = 3000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error(`timed out waiting for ${what}`); await sleep(2); } };
 const KEY = keyOf('c1', 'ps');
 const MARGIN = 120_000;
@@ -932,7 +986,7 @@ const GMARGIN = 120_000;
 //     pass. Neither wakes it sooner than minMs, and repeated wake-ups give one pass per delay (no busy loop).
 {
   const w = worldG(); w.store.set('ps', { total: 0n }); w.land = false;
-  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { lists++; return l0(); };
+  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { if (!ASIDE.test(new Error().stack ?? '')) lists++; return l0(); }; // a watch pass, not callTx's look for refused calls (checkAside)
   const gA = w.guard(); const gB = w.guard(); // two tabs over one journal and one store (one in-process lock per key)
   const seen: SettleResult[][] = [];
   const wa = gA.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
@@ -986,7 +1040,7 @@ const GMARGIN = 120_000;
   const w = worldG(); w.store.set('ps', { total: 0n });
   let writing = false; const c0 = w.journal.create.bind(w.journal), g0 = w.journal.get.bind(w.journal);
   w.journal.create = async (e: any) => (writing ? false : c0(e)); w.journal.get = async (k: string) => (writing ? null : g0(k));
-  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { lists++; return l0(); };
+  let lists = 0; const l0 = w.journal.list.bind(w.journal); w.journal.list = async () => { if (!ASIDE.test(new Error().stack ?? '')) lists++; return l0(); }; // a watch pass, not callTx's look for refused calls (checkAside)
   const gA = w.guard(); const seen: SettleResult[][] = [];
   const wa = gA.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
   await until(() => seen.length >= 1, 'the first pass'); const idle = lists; await sleep(60); assert.equal(lists, idle, 'idle');
@@ -1014,7 +1068,7 @@ const GMARGIN = 120_000;
   const v30 = (n: number) => ({ votes: BigInt(n), tag: 'w30', bytes: new Uint8Array([n & 255, 1]) });
   await a.vault.forContract(A1).set('s1', v30(1));
   await doImport(b, (await backupOf(a)).file); // B holds A's point: the next import's base is 'same'
-  let lists = 0; const l0 = b.journal.list.bind(b.journal); b.journal.list = async () => { lists++; return l0(); };
+  let lists = 0; const l0 = b.journal.list.bind(b.journal); b.journal.list = async () => { if (!ASIDE.test(new Error().stack ?? '')) lists++; return l0(); };
   const seen: SettleResult[][] = [];
   const wb = b.guard.watch({ minMs: 5, maxMs: 400, offlineMs: 40, onChange: (rs) => seen.push(rs) });
   await until(() => seen.length >= 1, 'the first pass'); assert.deepEqual(seen[0], []);
@@ -1032,4 +1086,186 @@ const GMARGIN = 120_000;
   assert.equal((await b.guard.pending()).entries.length, 0);
   wb.stop();
   console.log(`ok B1 watch woken by portable importBackup itself (carried call, base same, pending): its own pass ${woke} ms after the import, then it stores the call when it lands (device B ${v30(5).votes})`);
+}
+
+// ───────────── 31. S8 (2026-12-22): T3-RESULT resend, REPORT §2 마 / 아, REPORT §3 real ledger txs and hand mutants ─────────────
+{
+  const { toHex, fromHex, encode } = await import('../src/core/codec.ts');
+  const { indexerChain } = await import('../src/chain/indexer.ts');
+  const DEAD = { pid: 2 ** 22 + 9, host: hostname(), run: 'gone' };
+  // A world whose node applies one tx id once (replay protection: a later copy of an id that arrived changes nothing) and
+  // whose chain shows an arrived tx after lagMs; its bytes are { id, ttl } as text (Sdk.txBytes / fromBytes).
+  const world31 = (o: { lose?: number; lagMs?: number; bytes?: boolean; refuse?: boolean } = {}) => {
+    const w: any = { now: Date.parse('2026-12-22T12:00:00Z'), arrived: new Map<string, number>(), got: [] as string[], lose: o.lose ?? 0, builds: 0, state: { total: 0n }, j: new MemoryJournalStore(), refuse: !!o.refuse };
+    const bytesOf = (f: any) => new TextEncoder().encode(JSON.stringify({ id: f.id, ttl: f.ttl }));
+    w.providers = { privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } },
+      midnightProvider: { submitTx: async (f: any) => {
+        w.got.push(toHex(bytesOf(f)));
+        if (w.refuse) throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' });
+        if (w.lose > 0) { w.lose--; throw new Error('socket hang up ECONNRESET'); } // the bytes never reached the node
+        if (!w.arrived.has(f.id)) w.arrived.set(f.id, w.now); return f.id; } } };
+    w.sdk = { era: 'v9',
+      createUnprovenCallTx: async () => { w.builds++; return { private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id: `ab${w.builds.toString(16).padStart(4, '0')}`, ttl: w.now + 600_000 } } }; },
+      submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx),
+      inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
+      ...(o.bytes === false ? {} : { txBytes: bytesOf, fromBytes: (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) }) };
+    w.chain = { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => w.arrived.has(i) && w.arrived.get(i) + (o.lagMs ?? 0) <= w.now); return { time: new Date(w.now), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 3 } : null }; } };
+    w.guard = (x: any = {}) => createGuardCore(w.providers, { journal: w.j, chain: w.chain, sdk: w.sdk, liveness: nodeLiveness(), waitMs: 20, pollMs: 2, ...x });
+    w.call = (g: any) => g.callTx({ contractAddress: 'c31', privateStateId: 'p31', circuitId: 'x' }).then((v: any) => ({ v }), (e: any) => ({ e }));
+    return w;
+  };
+  const K31 = keyOf('c31', 'p31');
+  // (a) the bytes did not reach the node (cut off): callTx leaves the entry with the bytes journaled; reconcile() sends the
+  //     same bytes again (no rebuild, no new proof) and stores the call. Was: pending until TTL + margin, then dropped.
+  { const w = world31({ lose: 1 }); const g = w.guard();
+    const r = await w.call(g); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e));
+    const e = await w.j.get(K31); assert.equal(e?.tx, w.got[0], 'the bytes are journaled as they went'); assert.equal(e?.resent, undefined);
+    const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.journal], ['stored', 'removed'], x.detail); assert.match(x.detail, /sent again as it was \(1 of 3, the same tx ids\)/);
+    assert.deepEqual([w.got.length, w.got[1] === w.got[0], w.builds, w.state.total, w.j.m.size], [2, true, 1, 1n, 0]); }
+  // (b) T3: the device died right before submitTx (a 'submitting' entry with its bytes, owner gone). Restart: reconcile()
+  //     sends it; a callTx on the same state settles it the same way first (B1) and then goes on
+  for (const how of ['reconcile', 'callTx'] as const) {
+    const w = world31(); const f = { id: 'ab0f00', ttl: w.now + 600_000 }; const hex = toHex(w.sdk.txBytes(f));
+    await w.j.put({ key: K31, id: 'cut', contractAddress: 'c31', privateStateId: 'p31', circuitId: 'x', phase: 'submitting', owner: DEAD, prevHash: stateHash(w.state), nextHash: stateHash({ total: 1n }), nextPrivateState: { total: 1n },
+      txIds: [f.id], ttl: new Date(f.ttl).toISOString(), tx: hex, network: 'g', era: 'v9', createdAt: 'x', updatedAt: new Date().toISOString() } as any);
+    const g = w.guard();
+    if (how === 'reconcile') { const [x] = await g.reconcile(); assert.equal(x.outcome, 'stored', x.detail); }
+    else { const r = await w.call(g); assert.ok(r.v?.status === 'SucceedEntirely', String(r.e)); }
+    assert.deepEqual([w.got[0], w.state.total, w.j.m.size], [hex, how === 'reconcile' ? 1n : 2n, 0], how);
+  }
+  // (c) no double apply: the first copy did arrive (the indexer is just late); the copy sent again changes nothing on the
+  //     node (one id, applied once) and the call is stored once
+  { const w = world31({ lagMs: 60_000 }); const g = w.guard();
+    const r = await w.call(g); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e));
+    const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.reason], ['pending', 'resent'], x.detail);
+    assert.deepEqual([w.got.length, w.got[0] === w.got[1], w.arrived.size], [2, true, 1], 'same bytes, one arrival');
+    w.now += 61_000; const [y] = await g.reconcile(); assert.equal(y.outcome, 'stored', y.detail); assert.equal(w.state.total, 1n, 'applied once'); }
+  // (d) never sent again: a call the wallet refused; past RESEND_MAX; at or past its TTL; an SDK without txBytes / fromBytes;
+  //     and bytes that do not carry the entry's id (I47: InvariantError, nothing sent)
+  { const w = world31({ refuse: true }); const g = w.guard(); const r = await w.call(g); assert.ok(r.e instanceof WalletRefusedError);
+    w.refuse = false; const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.reason, w.got.length], ['pending', 'refused-until-ttl', 1]); }
+  { const w = world31({ lose: 9 }); const g = w.guard(); await w.call(g);
+    for (let i = 0; i < 5; i++) await g.reconcile(); assert.equal(w.got.length, 1 + 3, 'at most RESEND_MAX sends again'); assert.equal((await w.j.get(K31))?.resent, 3); }
+  { const w = world31({ lose: 1 }); const g = w.guard(); await w.call(g); w.now += 600_000;
+    const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.reason, w.got.length], ['pending', 'not-on-chain', 1], 'not at its TTL'); }
+  { const w = world31({ lose: 1, bytes: false }); const g = w.guard(); await w.call(g); assert.equal((await w.j.get(K31))?.tx, undefined);
+    const [x] = await g.reconcile(); assert.deepEqual([x.outcome, x.reason, w.got.length], ['pending', 'not-on-chain', 1]); }
+  { const w = world31({ lose: 1 }); const g = w.guard(); await w.call(g); const e = (await w.j.get(K31))!;
+    await w.j.put({ ...e, tx: toHex(w.sdk.txBytes({ id: 'ab0bad', ttl: Date.parse(e.ttl!) })) } as any);
+    const err: any = await g.reconcile().then(() => null, (y) => y); assert.ok(err instanceof InvariantError && err.id === 'I47', String(err));
+    const [x] = err.results; assert.deepEqual([x.outcome, x.reason, w.got.length], ['offline', 'invariant', 1], x.detail); assert.ok(await w.j.get(K31), 'kept'); }
+  console.log('ok S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived changes nothing (stored once); never for a refused call, past 3 sends, at its TTL, without txBytes, or bytes with another id (I47)');
+
+  // ── REPORT §3: real ledger-v9 transactions through loadSdk().inspect (the only code that reads real txs) ──
+  const L: any = await import('@midnightntwrk/ledger-v9'); const { LedgerTransaction }: any = await import('@midnightntwrk/midnight-js-types');
+  const realTx = (ttl1: string, ttl2: string, seed: number) => {
+    const skz = L.ZswapSecretKeys.fromSeed(new Uint8Array(32).fill(seed));
+    const coin = L.createShieldedCoinInfo(L.shieldedToken().raw, 1000n);
+    const offer = L.ZswapOffer.fromOutput(L.ZswapOutput.new(coin, 0, skz.coinPublicKey, skz.encryptionPublicKey), coin.type, coin.value);
+    const tx = L.Transaction.fromParts('undeployed', offer, undefined, L.Intent.new(new Date(ttl1))).addIntent({ tag: 'specific', value: 2 }, L.Intent.new(new Date(ttl2)));
+    return LedgerTransaction.fromBytes('v9', 'Finalized', tx.mockProve().serialize()); // the handle midnight-js 6 gives submitTx
+  };
+  const real = await loadSdk();
+  const h1 = realTx('2027-01-01T05:00:00.000Z', '2027-01-01T04:59:30.000Z', 7);
+  const ids1 = [...h1.deserialize({ v9: L.Transaction }).identifiers()].map(String);
+  const got1 = real.inspect(h1);
+  assert.equal(ids1.length, 3); assert.deepEqual(got1.txIds, ids1, 'every identifier of the tx (REPORT §3 H8: not only the first)');
+  assert.equal(got1.ttl, Date.parse('2027-01-01T04:59:30.000Z'), 'the smallest intent TTL in epoch MILLISECONDS (REPORT §3 H1: not seconds)');
+  assert.equal(typeof real.txBytes, 'function'); assert.equal(typeof real.fromBytes, 'function');
+  const back1 = await real.fromBytes!(real.txBytes!(h1), 'v9');
+  assert.equal(toHex(real.txBytes!(back1)), toHex(h1.serialize())); assert.deepEqual(real.inspect(back1), got1, 'the bytes made again read the same');
+  // callTx with the real inspect, bytes and fromBytes: every id journaled, the TTL in ms, the bytes; the chain answers only for
+  // the LAST distinct identifier (any one of them can be what an indexer reports), and the call is stored
+  { const w: any = { state: { total: 0n }, j: new MemoryJournalStore(), sent: [] as string[] }; const evs: GuardEvent[] = [];
+    const last = ids1[ids1.length - 1]; const h = realTx('2027-01-01T05:00:00.000Z', '2027-01-01T04:59:30.000Z', 8); const ids = [...h.deserialize({ v9: L.Transaction }).identifiers()].map(String);
+    const prov: any = { privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } }, midnightProvider: { submitTx: async (f: any) => { w.sent.push(toHex(f.serialize())); return ids[0]; } } };
+    const sdkR: any = { ...real, createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: 1n }, unprovenTx: h } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx) };
+    const ch: any = { genesis: async () => 'g', observe: async (q: string[]) => ({ time: new Date('2026-12-22T12:00:00Z'), network: 'g', found: q.includes(ids[ids.length - 1]) && w.sent.length ? { txId: ids[ids.length - 1], status: 'SucceedEntirely', blockHeight: 4 } : null }) };
+    const gr = createGuardCore(prov, { journal: w.j, chain: ch, sdk: sdkR, liveness: nodeLiveness(), waitMs: 20, pollMs: 2, onEvent: (e) => evs.push(e) });
+    const r: any = await gr.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' }).then((v) => v, (e) => e);
+    assert.equal(r.status, 'SucceedEntirely', `a real tx through callTx is stored: ${r?.message}`); assert.equal(w.state.total, 1n);
+    const bs: any = evs.find((e) => e.kind === 'beforeSubmit'); assert.deepEqual([...bs.entry.txIds], ids); assert.equal(bs.entry.ttl, '2027-01-01T04:59:30.000Z'); void last; }
+  console.log(`ok S8 REPORT §3 real ledger-v9 txs (2 intents + a zswap output, mockProve, midnight-js-types handle) through loadSdk().inspect: all ${ids1.length} identifiers, the smallest TTL in ms, bytes made again read the same; callTx with it journals every id and the TTL and stores the call when the chain shows its last id`);
+
+  // ── REPORT §3 hand mutants H9, H6, H5b: their behaviour, each with a test that fails without it ──
+  const small = (o: { nodeId?: (id: string) => string; lands?: (id: string) => string; observe?: (n: number, ids: string[]) => any; onEvent?: (e: GuardEvent, j: MemoryJournalStore) => void; put?: (e: any, p0: any) => Promise<void> }) => {
+    const j2 = new MemoryJournalStore(); let st: any = { total: 0n }; let n2 = 0; const landed2 = new Set<string>();
+    if (o.put) { const p0 = j2.put.bind(j2); j2.put = (e: any) => o.put!(e, p0); }
+    const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { st = x; } }, midnightProvider: { submitTx: async (f: any) => { landed2.add(o.lands ? o.lands(f.id) : f.id); return o.nodeId ? o.nodeId(f.id) : f.id; } } };
+    const sdk2: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: st.total + 1n }, unprovenTx: { id: 'ab31', ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+    const ch: any = { genesis: async () => 'g', observe: async (ids: string[]) => { n2++; if (o.observe) return o.observe(n2, ids); const id = ids.find((i) => landed2.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } };
+    const g2 = createGuardCore(prov, { journal: j2, chain: ch, sdk: sdk2, liveness: nodeLiveness(), waitMs: 30, pollMs: 2, ...(o.onEvent ? { onEvent: (e: GuardEvent) => o.onEvent!(e, j2) } : {}) });
+    return { j2, run: () => g2.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then((v: any) => ({ v }), (e: any) => ({ e })), state: () => st };
+  };
+  // H9: the node answers with its own (hex) id and the indexer knows the tx only by that id: it is journaled and found
+  { const t = small({ nodeId: () => 'cd9999', lands: () => 'cd9999' }); const r = await t.run(); assert.equal(r.v?.status, 'SucceedEntirely', `the node's id is journaled and asked: ${r.e?.message}`); assert.equal(t.state().total, 1n); }
+  // H6: one explicit "not there yet", then only failed looks until waitMs: the explicit answer stands (pending, not offline)
+  { const t = small({ lands: () => 'zz', observe: (k) => { if (k === 1) return { time: new Date(), network: 'g', found: null }; throw new Error('ECONNRESET indexer'); } });
+    const r = await t.run(); assert.ok(r.e instanceof CallNotStoredError, String(r.e)); assert.deepEqual([r.e.outcome, r.e.reason], ['pending', 'not-on-chain'], r.e.detail); }
+  // H5b: right after the hand-over another call's entry holds the slot (the 'submitted' write fails, JournalOwnershipError):
+  //      confirmKept compares the id, so it is 'unknown', never 'kept' (I31)
+  { const t = small({ lands: () => 'zz', onEvent: (e, j2) => { if (e.kind === 'beforeSubmit') { const cur = decode<any>(j2.m.get(e.entry.key)!); j2.m.set(e.entry.key, encode({ ...cur, id: 'another-call', phase: 'submitted' })); } } });
+    const r = await t.run(); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e)); assert.equal(r.e.journal, 'unknown', r.e.detail); assert.match(r.e.detail, /holds another entry/); }
+  // REPORT §2 마 (MemoryJournalStore): an older copy of this entry ('built', restored from a backup) is read back after the
+  // hand-over and the later write fails: reconcile() would drop it as never sent, so not 'kept'
+  { let snap: string | undefined; let block = false;
+    const t = small({ lands: () => 'zz', put: async (e, p0) => { if (block) throw new Error('EACCES: journal folder read-only'); return p0(e); },
+      onEvent: (e, j2) => { if (e.kind === 'journal') snap = j2.m.get(e.entry.key); if (e.kind === 'beforeSubmit') { j2.m.set(e.entry.key, snap!); block = true; } } });
+    const r = await t.run(); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e)); assert.equal(r.e.journal, 'unknown', r.e.detail); assert.match(r.e.detail, /older copy of its entry \(phase built\)/); }
+  console.log("ok S8 REPORT §3 H9 (the node's own id journaled and found), H6 (an explicit answer outlives later failed looks: pending, not offline), H5b (another call's entry after the hand-over: 'unknown'); §2 마 an older 'built' copy read back: 'unknown'");
+
+  // ── REPORT §2 마: a FileJournalStore whose salt is gone or replaced, or whose folder was made again by another process,
+  //    reads fine in this process but not after a restart: callTx says journal 'unknown', not 'kept'
+  { const { FileJournalStore } = await import('../src/index.ts'); const fs = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+    const cases: [string, (d: string) => void][] = [
+      ['salt deleted (an age-based cleaner)', (d) => fs.rmSync(join(d, 'salt'))],
+      ['salt replaced', (d) => fs.writeFileSync(join(d, 'salt'), 'ab'.repeat(32))],
+      ['folder deleted, another process made it again', (d) => { fs.rmSync(d, { recursive: true, force: true }); new FileJournalStore(d, 'S8 journal password'); }],
+    ];
+    for (const [name, hit] of cases) {
+      const base = fs.mkdtempSync(join(tmpdir(), 'calltx-s8-')); const dir = join(base, 'journal'); const fj = new FileJournalStore(dir, 'S8 journal password');
+      let st: any = { total: 0n };
+      const prov: any = { privateStateProvider: { get: async () => st, set: async (_k: string, x: any) => { st = x; } }, midnightProvider: { submitTx: async (f: any) => f.id } };
+      const sdk3: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: st.total + 1n }, unprovenTx: { id: 'ab0e', ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+      const ch: any = { genesis: async () => 'g', observe: async () => ({ time: new Date(), network: 'g', found: null }) };
+      const gf = createGuardCore(prov, { journal: fj, chain: ch, sdk: sdk3, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, onEvent: (ev) => { if (ev.kind === 'beforeSubmit') hit(dir); } });
+      const e: any = await gf.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
+      assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', `${name}: ${e}`); assert.equal(e.journal, 'unknown', `${name}: ${e.journal} — ${e.detail}`); assert.match(e.detail, /after a restart/, name);
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+    const base = fs.mkdtempSync(join(tmpdir(), 'calltx-s8-')); const fj = new FileJournalStore(join(base, 'j'), 'S8 journal password'); assert.equal(await fj.reopenable(), null, 'a healthy journal reopens'); fs.rmSync(base, { recursive: true, force: true });
+    console.log(`ok S8 REPORT §2 마 FileJournalStore (${cases.length} cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' (was: 'kept', then unreadable after a restart)`);
+  }
+
+  // ── REPORT §2 아: the indexer's head is at 500 but it gives no block 1 (pruned or a broken replica) ──
+  { const w: any = { now: Date.parse('2026-12-22T12:00:00Z'), pruned: true, landed: new Map<string, number>(), state: { total: 0n }, j: new MemoryJournalStore(), sent: 0 };
+    const hx = (n: number) => n.toString(16).padStart(64, '0');
+    const fetch31 = async (_u: string, init: { body: string }) => {
+      const { query, variables } = JSON.parse(init.body); const d: any = {}; const b1 = w.pruned ? null : { hash: hx(0xb1), timestamp: w.now - 3_600_000 };
+      if (query.includes('head:')) { d.head = { height: 500 }; d.at = { hash: hx(500) }; d.g = { hash: hx(0x9b) }; d.b1 = b1; for (const [k, v] of Object.entries(variables)) { const ht = w.show === false ? undefined : w.landed.get(v); d[`t${k.slice(1)}`] = ht ? [{ block: { height: ht }, transactionResult: { status: 'SUCCESS' }, contractActions: [] }] : []; } }
+      else if (query.includes('height: 0')) { d.block = { hash: hx(0x9b) }; d.b1 = b1; d.top = { height: 500 }; }
+      else d.block = { height: 500, timestamp: w.now, hash: hx(500) };
+      return { ok: true, status: 200, json: async () => ({ data: d }) };
+    };
+    const prov: any = { privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } }, midnightProvider: { submitTx: async (f: any) => { w.sent++; if (w.land) w.landed.set(f.id, 400); throw new Error('socket hang up ECONNRESET'); } } };
+    const sdk4: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id: `ab${w.sent}${w.sent}`, ttl: w.now + 600_000 } } }), submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) };
+    const gp = createGuardCore(prov, { journal: w.j, chain: indexerChain('http://indexer.invalid', 1000, fetch31 as any), sdk: sdk4, liveness: nodeLiveness(), waitMs: 10, pollMs: 2 });
+    const call31 = () => gp.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then((v: any) => ({ v }), (e: any) => ({ e }));
+    // (1) no block 1 below the head: callTx sends nothing (was: sent, then offline for good)
+    { const r = await call31(); assert.ok(wasNotSent(r.e), String(r.e)); assert.match(r.e.message, /head is at block 500 but it gives no block 1/); assert.deepEqual([w.sent, w.j.m.size], [0, 0]); }
+    // (2) pruned only after the call went (the submit was cut): offline, never dropped on such an answer, even far past TTL
+    w.pruned = false; { const r = await call31(); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e)); }
+    w.pruned = true; const e0 = (await w.j.list()).entries[0];
+    w.now += 3_600_000; { const [x] = await gp.reconcile(); assert.equal(x.outcome, 'offline', x.detail); assert.match(x.detail, /no block 1 below its head/); assert.equal(w.j.m.size, 1); }
+    // (3) the way out: discard with force once chain time is past TTL + margin and the answer does not show it landed
+    w.now = Date.parse(e0.ttl!) + 60_000; await assert.rejects(gp.discard(e0.key, { id: e0.id, force: true, reason: 'pruned indexer' }), /can still land/); assert.equal(w.j.m.size, 1);
+    await assert.rejects(gp.discard(e0.key, { id: e0.id }), /discard\(key, \{ force: true, reason \}\)/);
+    w.now = Date.parse(e0.ttl!) + 121_000; const rec = await gp.discard(e0.key, { id: e0.id, force: true, reason: 'pruned indexer' }); assert.equal(rec?.action, 'force-discard'); assert.match(rec!.detail, /no block 1 below its head/); assert.equal(w.j.m.size, 0);
+    // (4) a landing it shows is acted on: stored
+    //     (the entry names block 1 of its instance, I14; a pruned indexer can never give it, the landing of this tx id is enough)
+    w.pruned = false; w.land = true; w.show = false; w.now = Date.parse('2026-12-22T14:00:00Z'); { const r = await call31(); assert.ok(r.e instanceof CallNotStoredError && r.e.outcome === 'pending', String(r.e)); }
+    assert.ok((await w.j.list()).entries[0]?.origin, 'the entry names its block 1');
+    w.pruned = true; w.show = true; { const [x] = await gp.reconcile(); assert.equal(x.outcome, 'stored', x.detail); assert.equal(w.state.total, 1n); assert.equal(w.j.m.size, 0); }
+    console.log('ok S8 REPORT §2 아 no block 1 below the head: callTx sends nothing (NotSentError); a call sent before is offline (never dropped on such an answer) with force discard as its way out past TTL + margin, refused before; a landing it shows is stored');
+  }
 }
