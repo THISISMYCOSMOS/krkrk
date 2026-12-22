@@ -2,7 +2,8 @@
 // write, V-I10) and, for a carried call, the public guard.open() first and one guard.reconcile() at the end (3.7).
 //   order per key: 1 unreadable, 2 foreign (whole file) -> 3 busy -> relation R (3.5) -> 10 carried if R is same /
 //   fresh / newer and an entry is carried, else R itself. A carried entry on R = same whose point is behind the
-//   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10.
+//   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10; one beside
+//   it (position() = diverged / unknown: a device with a history of its own, REPORT 2026-12-22 §2 라) is 8 / 9, not 10.
 // N3 (FINDINGS H8): a row is foreign for its key when its contract is not one the app imports into (ctx.contracts) or
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
@@ -101,6 +102,12 @@ const sameCall = (dev: DeviceEntry, e: JournalEntry) => (dev.phase === 'submitti
   && (e.txIds ?? []).every((t) => dev.txIds?.some((d) => d.toLowerCase().replace(/^0x/, '') === t.toLowerCase().replace(/^0x/, '')))
   && typeof dev.ttl === 'string' && Date.parse(dev.ttl) === Date.parse(e.ttl!) && dev.nextHash === e.nextHash && dev.prevHash === e.prevHash
   && eraOf(dev as JournalEntry) === eraOf(e);
+/** R for a carried entry on equal hashes: same only on the very point or a later one (3.3 row 10, REPORT §2 라). */
+const carriedOnSame = (d: PortMeta, b: PortMeta): Relation => {
+  if (d.lineage === b.lineage && d.generation === b.generation && d.root === b.root) return 'same';
+  const at = position(d, b);
+  return at === 'newer' ? 'same' : at;
+};
 const SAY: Record<Relation, string> = {
   same: 'the device already holds this state: nothing to write',
   fresh: 'the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part)',
@@ -172,7 +179,11 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     const r0 = relation(d, b);
     // 3.3 row 10 needs the backup's point not behind the device: equal hashes after A -> B -> A would replay a settled
     // call and roll the device back without allowRollback (E2E f1). Such a carried point is older (row 7).
-    const r: Relation = entry && r0 === 'same' && d && position(d, b) === 'older' ? 'older' : r0;
+    // REPORT 2026-12-22 §2 라: nor beside it. A device with a history of its own (store wiped and the default state made
+    // again, or two devices parted from one backup) can hold the same hash on another branch: position() is diverged or
+    // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
+    // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
+    const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
     const busy = busyWhy(slot.key, pair, entry);
     const verdict: Verdict = busy ? 'busy' : entry && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy ?? SAY[r] };

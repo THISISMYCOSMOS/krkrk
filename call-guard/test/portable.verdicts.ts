@@ -696,4 +696,58 @@ test('N3 (나): keys the device holds are written before fresh keys, so a failur
   assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), [], 'the fresh key was never written (no tombstone)');
 });
 
+// ---------------------------------------------------------------- REPORT 2026-12-22 §2 라
+test('REPORT §2 라: a carried backup on equal hashes but beside the device\'s own history is diverged, not carried (no silent re-apply)', async () => {
+  // (a) the store was wiped and the app made its default state again: the same value, a root of the device's own
+  {
+    const { net, a } = await pair();
+    const c = await pendingCall(a, A1, 's1', v(2));
+    const f = (await backupOf(a)).file;
+    net.landed.set(c.tx, 'SucceedEntirely');
+    const n = await makeDevice('N', net);
+    await n.vault.forContract(A1).set('s1', v(1));
+    const k = sk(n, A1, 's1');
+    for (const inspectOnly of [true, false]) {
+      const r = rowOf(await row(n, f, { key: k, verdict: 'diverged', changed: false, inspectOnly }), k);
+      assert.equal(r.needs, 'take'); assert.equal(r.carriedEntry, 'not-written'); assert.equal(r.base, undefined);
+      if (!inspectOnly) assert.equal(r.outcome, 'refused');
+    }
+    assert.deepEqual(await n.vault.forContract(A1).get('s1'), v(1), 'the device\'s own state stands');
+    assert.equal((await n.guard.pending()).entries.length, 0, 'the old call is not journaled');
+    // the explicit way: take backup journals the carried call and the chain settles it (3.7)
+    const seen = rowOf(await inspect(n, f), k).seen!;
+    const r2 = rowOf(await row(n, f, { key: k, verdict: 'diverged', changed: true, choices: { [k]: { take: 'backup', seen } } }), k);
+    assert.equal(r2.carriedEntry, 'written'); assert.equal(r2.outcome, 'stored');
+    assert.deepEqual(await n.vault.forContract(A1).get('s1'), v(2));
+  }
+  // (b) two devices parted from one backup, each wrote on and came back to the same value
+  {
+    const { net, a, b } = await pair();
+    await doImport(b, (await backupOf(a)).file);
+    await a.vault.forContract(A1).set('s1', v(2)); await a.vault.forContract(A1).set('s1', v(1));
+    const c = await pendingCall(a, A1, 's1', v(3));
+    const f = (await backupOf(a)).file;
+    net.landed.set(c.tx, 'SucceedEntirely');
+    await b.vault.forContract(A1).set('s1', v(2, 'b wrote')); await b.vault.forContract(A1).set('s1', v(1));
+    const k = sk(b, A1, 's1');
+    const r = rowOf(await row(b, f, { key: k, verdict: 'diverged', changed: false }), k);
+    assert.equal(r.needs, 'take'); assert.equal(r.carriedEntry, 'not-written');
+    assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(1));
+    assert.equal((await b.guard.pending()).entries.length, 0);
+  }
+  // controls: on the device's very point, or a later point of its own history, the carried call is still carried
+  {
+    const { net, a, b } = await pair();
+    await doImport(b, (await backupOf(a)).file);
+    await a.vault.forContract(A1).set('s1', v(2)); await a.vault.forContract(A1).set('s1', v(1));  // A: later point, same value
+    const c = await pendingCall(a, A1, 's1', v(3));
+    const f = (await backupOf(a)).file;
+    net.landed.set(c.tx, 'SucceedEntirely');
+    const k = sk(b, A1, 's1');
+    const r = rowOf(await row(b, f, { key: k, verdict: 'carried', changed: true }), k);
+    assert.equal(r.base, 'same'); assert.equal(r.outcome, 'stored');
+    assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(3));
+  }
+});
+
 await finish('portable P1 verdicts');

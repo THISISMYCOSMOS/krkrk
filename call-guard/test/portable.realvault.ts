@@ -329,4 +329,24 @@ test('real vault: archive() carries journal entries by portable\'s entryFault (o
   assert.equal(rowOf(await inspectBackup(archived, ctx(b)), k('s1')).verdict, 'carried');
 });
 
+test('real vault (REPORT 2026-12-22 §2 라): a carried backup whose hash equals a device state on a history of its own (store wiped, default made again) is diverged, not carried', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A');
+  await a.vault.forContract(A1).set('s1', v(1));
+  const tx = 'cafe00aa';
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  const { file } = await backup(a);
+  net.landed.set(tx, 'SucceedEntirely');
+  const n = await device(net, 'N');            // the app on a wiped store makes its default state again
+  await n.vault.forContract(A1).set('s1', v(1));
+  await n.vault.forContract(A1).set('s1', v(3)); await n.vault.forContract(A1).set('s1', v(1)); // and wrote on, back at v(1)
+  const r = await imp(n, file, k('s1'), 'diverged');
+  assert.equal(r.outcome, 'refused'); assert.equal(r.needs, 'take'); assert.equal(r.carriedEntry, 'not-written'); assert.equal(r.changed, false);
+  assert.deepEqual(await n.vault.forContract(A1).get('s1'), v(1));
+  assert.equal((await n.guard.pending()).entries.length, 0);
+  const r2 = await imp(n, file, k('s1'), 'diverged', { [k('s1')]: { take: 'backup', seen: r.seen! } });
+  assert.equal(r2.carriedEntry, 'written'); assert.equal(r2.outcome, 'stored');
+  assert.deepEqual(await n.vault.forContract(A1).get('s1'), v(2));
+});
+
 await finish('portable over the real vault');

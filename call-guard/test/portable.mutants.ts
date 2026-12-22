@@ -93,7 +93,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X17', name: '지움 표시 newer를 allowDelete 없이 씀', rule: '3.3 row 6, must-fix 4-3', patches: [
     { file: I, from: "        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; break; }\n", to: '' }] },
   { id: 'X32', name: '실린 백업의 위치 검사 빼기 (A→B→A로 해시만 같은 옛 점을 carried로, allowRollback 없이 되돌림)', rule: '3.3 row 7/10, E2E f1', patches: [
-    { file: I, from: "    const r: Relation = entry && r0 === 'same' && d && position(d, b) === 'older' ? 'older' : r0;", to: '    const r: Relation = r0;' }] },
+    { file: I, from: "    const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;", to: '    const r: Relation = r0;' }] },
+  { id: 'X40', name: '같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림)', rule: '3.3 row 8/10, REPORT 2026-12-22 §2 라', patches: [
+    { file: I, from: "  return at === 'newer' ? 'same' : at;", to: "  return at === 'newer' || at === 'diverged' || at === 'unknown' ? 'same' : at;" }] },
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
     { file: I, from: '  if (carried.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
 
