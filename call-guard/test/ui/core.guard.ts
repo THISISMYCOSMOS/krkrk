@@ -4,16 +4,18 @@
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
 import { createCallGuard, MemoryJournalStore, keyOf, stateHash, type GuardEvent } from '../../src/index.ts';
-import { stepCall, initialCall, callView, callActions, closeWarning, type CallModel, type CallInput, type CallEffect, type CallState } from '../../ui/core/index.ts';
+import { stepCall, initialCall, callView, callActions, closeWarning, copyKey, type CallModel, type CallInput, type CallEffect, type CallState } from '../../ui/core/index.ts';
 
 const TTL = Date.parse('2026-12-19T13:00:00Z');
 let chainNow = new Date('2026-12-19T12:00:00Z');
 const store = new Map<string, any>();
 const chain = new Map<string, any>();
 let landOnSubmit = true; let n = 0;
+/** S8: the wallet answers Rejected after relaying the bytes (REPORT §1): the tx id is kept here, landing only when told. */
+let refuseAfterRelay = false; const relayed: string[] = [];
 const providers: any = {
   privateStateProvider: { forContract: () => ({ get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: unknown) => { store.set(k, v); } }) },
-  midnightProvider: { submitTx: async (f: any) => { if (landOnSubmit) chain.set(f.id, { status: 'SucceedEntirely', blockHeight: 7 }); return f.id; } },
+  midnightProvider: { submitTx: async (f: any) => { if (refuseAfterRelay) { relayed.push(f.id); throw Object.assign(new Error('user rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }); } if (landOnSubmit) chain.set(f.id, { status: 'SucceedEntirely', blockHeight: 7 }); return f.id; } },
 };
 const sdk = {
   createUnprovenCallTx: async (_p: any, o: any) => {
@@ -49,6 +51,7 @@ async function run(e: CallEffect): Promise<void> {
     default: break;
   }
 }
+const copyOf = (x: CallModel) => copyKey(x);
 const settle = async () => { while (pending.length) await pending.shift(); };
 const events: GuardEvent[] = [];
 const g = createCallGuard(providers, { journal: new MemoryJournalStore(), sdk, chain: fakeChain, waitMs: 5, pollMs: 1, onEvent: (e) => { events.push(e); dispatch({ type: 'event', event: e }); } });
@@ -129,4 +132,35 @@ landOnSubmit = false; dispatch({ type: 'user', action: 'call' }); await settle()
 chainNow = new Date(TTL + 180_000); dispatch({ type: 'start' }); await settle();
 assert.equal(m.state, 'dropped'); assert.deepEqual(callActions(m), ['retry']);
 console.log('ok real dropped after TTL + margin: dropped -> retry offered');
-console.log('ui/core with a real guard: 6 scenarios passed');
+// 7. S8 (I35): the wallet says it refused after relaying. WalletRefusedError: not-sent.wallet-refused, retry offered, the
+// entry kept; the relayed tx lands -> the watch's reconcile -> "went through after all" (done.refused-landed), never retry.
+chainNow = new Date('2026-12-19T12:00:00Z'); m = initialCall(KEY);
+let total0 = store.get('ps').total;
+refuseAfterRelay = true; dispatch({ type: 'user', action: 'call' }); await settle(); refuseAfterRelay = false;
+assert.equal(m.state, 'not-sent'); assert.equal(m.reason, 'wallet-refused'); assert.deepEqual(callActions(m), ['retry']);
+const refusedId = m.entryId!;
+assert.equal((await g.pending()).entries.find((e) => e.id === refusedId)?.refused !== undefined, true, 'the guard kept the refused entry');
+chain.set(relayed.pop()!, { status: 'SucceedEntirely', blockHeight: 40 });
+dispatch({ type: 'start' }); await settle();
+assert.equal(m.state, 'done'); assert.equal(m.reason, 'refused-landed'); assert.match(callView(m).message, /결국 반영됐어요/); assert.deepEqual(callActions(m), ['confirm']);
+assert.equal(store.get('ps').total, total0 + 1n, 'its state saved once');
+dispatch({ type: 'user', action: 'confirm' });
+console.log('ok real WalletRefusedError: not-sent.wallet-refused (entry kept, retry) -> it lands -> reconcile -> done.refused-landed');
+
+// 8. refused after relaying, it lands, the person presses retry: the same guard asks the chain first ->
+// RefusedCallLandedError -> done.refused-landed; the action is applied once, the new call never reaches the node
+total0 = store.get('ps').total;
+refuseAfterRelay = true; dispatch({ type: 'user', action: 'call' }); await settle(); refuseAfterRelay = false;
+assert.equal(copyOf(m), 'not-sent.wallet-refused');
+const tx8 = relayed.pop()!; chain.set(tx8, { status: 'SucceedEntirely', blockHeight: 41 });
+const sentBefore = chain.size;
+let thrown: unknown; const g8 = g.callTx; g.callTx = (async (o: any) => { try { return await g8(o); } catch (e) { thrown = e; throw e; } }) as typeof g.callTx;
+dispatch({ type: 'user', action: 'retry' }); await settle(); g.callTx = g8;
+assert.equal((thrown as Error)?.name, 'RefusedCallLandedError');
+assert.equal(copyOf(m), 'done.refused-landed'); assert.deepEqual(callActions(m), ['confirm']);
+assert.equal(store.get('ps').total, total0 + 1n, 'applied once'); assert.equal(chain.size, sentBefore, 'nothing new reached the chain');
+dispatch({ type: 'user', action: 'confirm' });
+assert.equal((await g.reconcile()).length, 0);
+console.log('ok real RefusedCallLandedError: refused (relayed, landed), retry -> done.refused-landed, applied once');
+
+console.log('ui/core with a real guard: 8 scenarios passed');

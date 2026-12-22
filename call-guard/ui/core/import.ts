@@ -35,6 +35,13 @@ export interface ImportRow {
   outcome?: { outcome: Outcome; storedHash?: string; entry?: { id?: string } };
   /** foreign because of the network (restarted / other network) rather than the account. */
   network?: boolean;
+  /**
+   * importBackup only (portable N3, all or nothing): 'not-written' (another key failed first), 'undone' (written, then
+   * put back because another key failed), 'undo-failed' (written and could not be put back). The row then says that,
+   * not its verdict. 'race' (the device changed after the verdict) and 'error' (it could not be read again or written):
+   * nothing was written for this key.
+   */
+  result?: 'not-written' | 'undone' | 'undo-failed' | 'race' | 'error';
 }
 
 export type ImportChoice =
@@ -53,7 +60,8 @@ export interface ImportModel {
 export type ImportInput =
   | { type: 'inspected'; rows: readonly ImportRow[] }
   | { type: 'inspectFailed'; error: unknown }
-  | { type: 'applied'; rows: readonly ImportRow[] }
+  /** applied: portable's ImportReport.applied ('partial' / 'none' change the done line; 'all' or absent: the plain one). */
+  | { type: 'applied'; rows: readonly ImportRow[]; applied?: 'all' | 'none' | 'partial' }
   | { type: 'applyFailed'; error: unknown }
   | { type: 'user'; action: ImportActionId; role?: Role; key?: string; seen?: ImportSeen; reason?: string; confirm?: boolean };
 
@@ -67,6 +75,7 @@ export interface RowView { screen: ImportScreen; user: readonly ImportActionId[]
 
 /** 5.2 verdict -> screen -> actions. */
 export function rowView(r: ImportRow): RowView {
+  if (r.result) return { screen: r.result === 'undo-failed' ? 'blocked' : 'ok', user: [], operator: [], copyKey: `import.result.${r.result}` };
   switch (r.verdict) {
     case 'fresh': case 'newer': case 'same': {
       const del = r.verdict === 'newer' && r.tombstone && r.device !== undefined;
@@ -99,7 +108,7 @@ export function stepImport(m: ImportModel, input: ImportInput): Step<ImportModel
     case 'inspected': return m.state === 'import-reading' ? same({ state: 'import-review', rows: input.rows, choices: {} }) : same(m);
     case 'inspectFailed':
       return m.state === 'import-reading' ? same({ state: 'import-error', rows: [], choices: {}, reason: named(input.error, 'ImportOfflineError') ? 'offline' : 'generic' }) : same(m);
-    case 'applied': return m.state === 'import-applying' ? same({ state: 'import-done', rows: input.rows, choices: {} }) : same(m);
+    case 'applied': return m.state === 'import-applying' ? same({ state: 'import-done', rows: input.rows, choices: {}, ...(input.applied === 'partial' || input.applied === 'none' ? { reason: input.applied } : {}) }) : same(m);
     case 'applyFailed': {
       if (m.state !== 'import-applying') return same(m);
       // 0.10: the device changed after the choice was made: nothing was written; look again, choices are dropped.

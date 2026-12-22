@@ -1,6 +1,6 @@
 // Shared inputs for the ui/core tests: real call-guard events, results and errors (src/index.ts), plus the official
 // midnight-js error shapes (CONTRACTS 5.5 matches them by code / name).
-import { entryInfo, PendingCallError, CallNotStoredError, StaleDecisionError, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, type GuardEvent, type SettleResult } from '../../src/index.ts';
+import { entryInfo, PendingCallError, WalletRefusedError, RefusedCallLandedError, CallNotStoredError, StaleDecisionError, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, type GuardEvent, type SettleResult } from '../../src/index.ts';
 import { initialCall, type CallModel, type CallState, type CallInput } from '../../ui/core/index.ts';
 
 export const K = 'key-1';
@@ -8,6 +8,9 @@ export const H1 = 'hash-stored-1';
 export const H2 = 'hash-stored-2';
 export const info = (id: string, phase: 'reserved' | 'built' | 'submitting' | 'submitted' = 'submitted') =>
   entryInfo({ key: K, id, contractAddress: 'c1', privateStateId: 'ps', circuitId: 'vote', phase, txIds: ['ee01'], ttl: '2026-12-19T13:00:00.000Z', createdAt: 't', updatedAt: 't' });
+/** S8 (I35): an entry the wallet said it refused; `aside`: moved out of its slot by a later call (key <slot>.r.<id>). */
+export const refusedInfo = (id: string, aside = false) =>
+  entryInfo({ key: aside ? `${K}.r.${id}` : K, id, contractAddress: 'c1', privateStateId: 'ps', circuitId: 'vote', phase: 'submitted', txIds: ['ee01'], ttl: '2026-12-19T13:00:00.000Z', refused: '2026-12-19T12:00:00.000Z', ...(aside ? { slot: K } : {}), createdAt: 't', updatedAt: 't' });
 export const settled = (outcome: SettleResult['outcome'], id: string | null = 'A', extra: Partial<SettleResult> = {}): GuardEvent =>
   ({ kind: 'settled', entry: id === null ? { key: K } : info(id), outcome, detail: `d-${outcome}`, ms: 1, journal: outcome === 'stored' || outcome === 'dropped' ? 'removed' : 'kept', ...extra } as GuardEvent);
 export const result = (outcome: SettleResult['outcome'], id: string | null = 'A', extra: Partial<SettleResult> = {}): SettleResult =>
@@ -36,6 +39,10 @@ export const errors = {
   unreadable: new JournalUnreadableError(K, new Error('bad password')),
   stale: new StaleDecisionError(K, { id: 'A', storedHash: H1 }, { id: 'A', storedHash: H2 }, 'changed'),
   invariant: new InvariantError('I5', 'x'),
+  // S8 (I35): the wallet refused at submit (entry kept as refusedEntry); a refused call that landed stops the next call
+  walletRefused: new WalletRefusedError(Object.assign(new Error('user rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }), refusedInfo('A') as never, 'kept', '2026-12-19T13:02:00.000Z', ''),
+  refusedLanded: new RefusedCallLandedError(refusedInfo('A') as never, { key: K, entry: refusedInfo('A'), outcome: 'stored', detail: 'landed in block 7; saved', ms: 1, journal: 'removed' }),
+  refusedLandedPartly: new RefusedCallLandedError(refusedInfo('A') as never, { key: K, entry: refusedInfo('A'), outcome: 'undecidable', detail: 'FailFallible', ms: 1, journal: 'kept', storedHash: H2, reason: 'fail-fallible' }),
   unknown: new Error('socket hang up'),
   thrownString: 'boom' as unknown,
 };

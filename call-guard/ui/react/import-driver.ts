@@ -7,7 +7,7 @@ import {
 /** What the backup panel runs (the app binds file + password + vault + guard + chain). */
 export interface ImportPort {
   inspect(): Promise<{ rows: readonly PortableRow[] }>;
-  apply(choices: Record<string, ImportChoice>): Promise<{ rows: readonly PortableRow[] }>;
+  apply(choices: Record<string, ImportChoice>): Promise<{ rows: readonly PortableRow[]; applied?: 'all' | 'none' | 'partial' }>;
   /** 5.2 busy: "확인 → checking": the call screen of that key takes over. */
   reconcile(key: string): Promise<unknown>;
   askPassword(): void;
@@ -34,7 +34,7 @@ export function createImportDriver(port: () => ImportPort): ImportDriver {
         p.inspect().then((rep) => send({ type: 'inspected', rows: rep.rows.map(fromPortableRow) }), (error) => send({ type: 'inspectFailed', error }));
         return;
       case 'importBackup':
-        p.apply(e.choices).then((rep) => send({ type: 'applied', rows: rep.rows.map(fromPortableRow) }), (error) => send({ type: 'applyFailed', error }));
+        p.apply(e.choices).then((rep) => send({ type: 'applied', rows: rep.rows.map(fromPortableRow), ...(rep.applied ? { applied: rep.applied } : {}) }), (error) => send({ type: 'applyFailed', error }));
         return;
       case 'reconcile': p.reconcile(e.key).catch(() => { /* the call screen shows what reconcile found */ }); return;
       case 'askPassword': p.askPassword(); return;

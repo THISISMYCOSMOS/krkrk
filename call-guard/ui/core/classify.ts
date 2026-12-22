@@ -24,19 +24,38 @@ export const markedNotSent = (e: unknown): boolean => isObj(e) && e[NOT_SENT] ==
 
 const FAIL_ENTIRELY = /\bFailEntirely\b/; // decide.ts detail wording; changes only the copy reason, never the actions
 
-/** 5.1: a guard outcome (settled event, reconcile() result, CallNotStoredError, PendingCallError.settled) as a screen. */
-export function fromOutcome(r: { outcome: Outcome; detail?: string; entry?: { id?: string } | { key: string }; storedHash?: string; retryAfterMs?: number; chainTime?: string; settlesAfter?: string; journal?: JournalState }): Target {
-  const entryId = r.entry && 'id' in r.entry && typeof r.entry.id === 'string' ? r.entry.id : undefined;
+/** What fromOutcome reads of an entry: its id, and the S8 marks (I35: refused, moved aside under `slot`). */
+type EntryLike = { id?: string; refused?: string; slot?: string } | { key: string };
+
+/**
+ * 5.1: a guard outcome (settled event, reconcile() result, CallNotStoredError, PendingCallError.settled) as a screen.
+ * S8 (I35 / I47) reasons: 'refused-until-ttl' (the wallet said it refused this call; kept until TTL + margin, does not
+ * block the next call: a new request goes through the same guard, which asks the chain about it first), 'resent' (the
+ * journaled bytes were sent again, same tx ids), 'double-landing' (a refused call and a later one may both have landed:
+ * a person decides). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
+ * again"). An entry moved aside (slot set: a later call already went past it) has nothing to say while it waits or
+ * once it is gone (idle): only its landing (a person's, double-landing) is shown.
+ */
+export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: string; entry?: EntryLike; storedHash?: string; retryAfterMs?: number; chainTime?: string; settlesAfter?: string; journal?: JournalState }): Target {
+  const e = r.entry && 'id' in r.entry ? r.entry : undefined;
+  const entryId = e && typeof e.id === 'string' ? e.id : undefined;
+  const refused = typeof e?.refused === 'string';
+  const aside = typeof e?.slot === 'string';
   const times = { retryAfterMs: r.retryAfterMs, chainTime: r.chainTime, settlesAfter: r.settlesAfter, journal: r.journal };
   const failed = FAIL_ENTIRELY.test(r.detail ?? '');
   switch (r.outcome) {
-    case 'stored': return { state: 'done', entryId, terminal: true, journal: r.journal };
-    case 'dropped': return { state: 'dropped', reason: failed ? 'failed' : undefined, entryId, terminal: true, journal: r.journal };
-    case 'pending': return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
+    case 'stored': return { state: 'done', ...(refused ? { reason: 'refused-landed' } : {}), entryId, terminal: true, journal: r.journal };
+    case 'dropped':
+      if (aside) return { state: 'idle', entryId, terminal: true };
+      return { state: 'dropped', reason: failed ? 'failed' : undefined, entryId, terminal: true, journal: r.journal };
+    case 'pending':
+      if (r.reason === 'refused-until-ttl') return aside ? { state: 'idle', entryId } : { state: 'not-sent', reason: 'refused-until-ttl', entryId, ...times };
+      if (r.reason === 'resent') return { state: 'pending', reason: 'resent', entryId, ...times };
+      return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
     case 'offline': return { state: 'offline', entryId, ...times };
     case 'busy': return { state: 'busy', entryId, ...times };
     case 'conflict': case 'undecidable':
-      return { state: 'needs-decision', reason: r.outcome, entryId, seen: { id: entryId, storedHash: r.storedHash }, ...times };
+      return { state: 'needs-decision', reason: r.reason === 'double-landing' ? 'double-landing' : r.outcome, entryId, seen: { id: entryId, storedHash: r.storedHash }, ...times };
     case 'unreadable': return { state: 'locked', reason: 'unreadable', entryId, seen: { id: entryId }, ...times };
     case 'foreign': return { state: 'foreign', entryId, seen: { id: entryId }, ...times };
   }
@@ -65,13 +84,23 @@ export function fromError(e: unknown): Target {
   // CallNotStoredError: handed to the node, not stored (yet). Never marked not sent.
   if (!notSent && isOutcome(e.outcome) && isObj(e.entry) && typeof e.journal === 'string') return fromOutcome(e as any);
   if (notSent && isObj(e.entry)) {
-    // PendingCallError: another call holds the slot. B1: `settled` is the earlier call's result, decided like reconcile().
     const s = e.settled;
+    // RefusedCallLandedError (a PendingCallError, I35 S8): the earlier call the wallet said it refused landed after all;
+    // this call was not sent, so the action is not done twice. Stored: it went through (never "try again").
+    if (e.name === 'RefusedCallLandedError' && isObj(s) && s.outcome === 'stored') return { state: 'done', reason: 'refused-landed', entryId: typeof e.entry.id === 'string' ? e.entry.id : undefined, terminal: true };
+    // PendingCallError: another call holds the slot. B1: `settled` is the earlier call's result, decided like reconcile().
     if (isObj(s) && isOutcome(s.outcome) && s.outcome !== 'stored' && s.outcome !== 'dropped') return fromOutcome(s as SettleResult);
     return { state: 'checking', reason: 'pending-call', reconcile: true };
   }
   if (notSent && typeof e.key === 'string' && !('conflicts' in e) && !('path' in e)) return { state: 'locked', reason: 'unreadable', seen: {} }; // JournalUnreadableError
   if (notSent) {
+    // WalletRefusedError (I35 S8): the wallet said it refused at submit. Its entry is KEPT (refusedEntry, until
+    // settlesAfter) in case the wallet relayed it first; a new request through the same guard is fine (that guard asks
+    // the chain about it first and does not send twice). Not "nothing changed": its late landing may still show.
+    if (e.name === 'WalletRefusedError' || isObj(e.refusedEntry)) {
+      const re = isObj(e.refusedEntry) ? e.refusedEntry : {};
+      return { state: 'not-sent', reason: 'wallet-refused', entryId: typeof re.id === 'string' ? re.id : undefined, settlesAfter: typeof e.settlesAfter === 'string' ? e.settlesAfter : undefined, journal: typeof e.journal === 'string' ? e.journal as JournalState : undefined };
+    }
     if (Array.isArray(e.conflicts)) return { state: 'not-sent', reason: 'coin-conflict' };
     if (typeof e.path === 'string' && typeof e.kind === 'string') return { state: 'not-sent', reason: 'value' };
     const code = connectorCode(e);

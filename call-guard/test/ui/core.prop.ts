@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { stepCall, initialCall, callActions, callView, closeWarning, seenMatches, COPY, RETRY_CLAIMS, RETRY_CLAIM_PREFIXES, CALL_STATES, markedNotSent, type CallInput, type CallModel, type CallEffect, type Lang } from '../../ui/core/index.ts';
-import { K, H1, H2, info, settled, result, official, errors, COLUMNS } from './core.fixtures.ts';
+import { K, H1, H2, info, refusedInfo, settled, result, official, errors, COLUMNS } from './core.fixtures.ts';
 
 const RUNS = Number(process.argv[2] ?? 3000);
 const IDS = ['A', 'B', 'Z'];
@@ -20,6 +20,9 @@ const arbInput: fc.Arbitrary<CallInput> = fc.oneof(
     .map(({ id, phase, kind }) => ({ type: 'event', event: { kind, entry: info(id, phase) } } as CallInput)),
   fc.record({ o: fc.constantFrom(...OUTS), id: fc.option(arbId, { nil: null }), h: fc.constantFrom(...HASHES), fe: fc.boolean() })
     .map(({ o, id, h, fe }) => ({ type: 'event', event: settled(o, id, { storedHash: h, detail: fe ? 'landed as FailEntirely' : 'x' } as never) } as CallInput)),
+  // S8 (I35 / I47): results of an entry the wallet refused, and the new reasons
+  fc.record({ o: fc.constantFrom('stored', 'pending', 'dropped', 'conflict', 'undecidable') as fc.Arbitrary<'stored'>, id: arbId, h: fc.constantFrom(...HASHES), why: fc.constantFrom('refused-until-ttl', 'resent', 'double-landing', 'expired', undefined), refused: fc.boolean() })
+    .map(({ o, id, h, why, refused }) => ({ type: 'event', event: { ...settled(o, id, { storedHash: h, ...(why ? { reason: why } : {}) } as never), ...(refused ? { entry: refusedInfo(id) } : {}) } } as CallInput)),
   fc.array(fc.record({ o: fc.constantFrom(...OUTS), id: fc.option(arbId, { nil: null }), h: fc.constantFrom(...HASHES) }), { maxLength: 2 })
     .chain((rs) => fc.boolean().map((complete) => ({ type: 'reconciled', complete, results: rs.map(({ o, id, h }) => result(o, id, { storedHash: h })) } as CallInput))),
   fc.constantFrom(...Object.values(errors), ...Object.values(official)).map((error) => ({ type: 'callFailed', error } as CallInput)),
@@ -65,8 +68,9 @@ await fc.assert(fc.property(fc.array(arbStep, { minLength: 5, maxLength: 40, siz
       if (e.kind === 'resolve') {
         assert.ok(seenMatches(before.seen, e.seen, 'resolve') && seenMatches(before.seen, input.type === 'user' ? input.seen : undefined, 'resolve'), 'resolve seen = held seen = shown seen');
         assert.equal(before.state, 'needs-decision');
-        // I32 (다): allowLanded exactly on 'drop' over a conflict (landed), only after the step that said so; never otherwise
-        const landedDrop = e.action === 'drop' && before.reason === 'conflict';
+        // I32 (다): allowLanded exactly on 'drop' over a conflict (landed; S8: a double-landing conflict too), only after
+        // the step that said so; never otherwise
+        const landedDrop = e.action === 'drop' && (before.reason === 'conflict' || before.reason === 'double-landing');
         assert.equal(e.allowLanded === true, landedDrop, 'allowLanded only for drop over a conflict');
         if (landedDrop) { assert.equal(before.confirm?.landed, true); landedDrops++; }
       } else {

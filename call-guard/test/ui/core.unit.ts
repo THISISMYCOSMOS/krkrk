@@ -8,7 +8,7 @@ import {
   type ImportRow, type Lang,
 } from '../../ui/core/index.ts';
 import { fromPortableRow } from '../../ui/core/index.ts';
-import { K, H1, H2, info, settled, result, official, errors, inState, COLUMNS } from './core.fixtures.ts';
+import { K, H1, H2, info, refusedInfo, settled, result, official, errors, inState, COLUMNS } from './core.fixtures.ts';
 
 let checks = 0;
 const ok = (msg: string) => console.log(`ok ${msg}`);
@@ -362,6 +362,71 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// 8b. S8 (I35 / I47, ACCEPT-S8 5 "ui 갈래"): WalletRefusedError and RefusedCallLandedError are told apart, the three new
+// reasons are read, a refused entry that lands later is "it went through after all", never "try again".
+{
+  const st = (e: unknown) => { const t = fromError(e); return t.reason ? `${t.state}.${t.reason}` : t.state; };
+  const claimsRetry = (l: Lang, k: string) => RETRY_CLAIMS[l].some((re) => re.test(text(l, k)));
+  // WalletRefusedError: not sent, retry offered, but its entry is kept (refusedEntry), not closed
+  assert.equal(st(errors.walletRefused), 'not-sent.wallet-refused');
+  assert.equal(fromError(errors.walletRefused).entryId, 'A'); assert.equal(fromError(errors.walletRefused).settlesAfter, '2026-12-19T13:02:00.000Z');
+  assert.notEqual(st(errors.walletRefused), st(errors.notSentRejected), 'a refusal at submit is not the pre-submit wallet-rejected line');
+  let m = stepCall(initialCall(K), { type: 'event', event: { kind: 'journal', entry: info('A', 'built') } }).model;
+  m = stepCall(m, { type: 'event', event: { kind: 'beforeSubmit', entry: info('A', 'submitting') } }).model;
+  m = stepCall(m, { type: 'callFailed', error: errors.walletRefused }).model;
+  assert.equal(copyKey(m), 'not-sent.wallet-refused'); assert.deepEqual(callActions(m), ['retry']); assert.ok(!m.closed.includes('A'), 'the refused entry is kept: not closed');
+  assert.match(text('ko', 'not-sent.wallet-refused'), /이 기기에서라면 다시 해도 괜찮아요/, '"fine" only on this device (same journal)');
+  assert.ok(!/아무것도 바뀌지 않았/.test(text('ko', 'not-sent.wallet-refused')), 'a refusal never says nothing changed (it may still land)');
+  // watch(): the kept entry is asked again (refused-until-ttl): still not-sent with retry, never "wait, do not send"
+  m = stepCall(m, { type: 'event', event: settled('pending', 'A', { entry: refusedInfo('A'), reason: 'refused-until-ttl', retryAfterMs: 60_000 } as never) }).model;
+  assert.equal(copyKey(m), 'not-sent.refused-until-ttl'); assert.deepEqual(callActions(m), ['retry']);
+  // it lands after all (the wallet had relayed it): done, "went through after all", no retry claim anywhere
+  const landed = stepCall(m, { type: 'event', event: settled('stored', 'A', { entry: refusedInfo('A') } as never) }).model;
+  assert.equal(copyKey(landed), 'done.refused-landed'); assert.deepEqual(callActions(landed), ['confirm']);
+  for (const l of ['ko', 'en'] as Lang[]) assert.ok(!claimsRetry(l, 'done.refused-landed'), `${l} done.refused-landed claims a retry`);
+  assert.match(text('ko', 'done.refused-landed'), /결국 반영됐어요/);
+  // the same through reconcile() results
+  assert.equal(copyKey(stepCall(m, { type: 'reconciled', results: [result('stored', 'A', { entry: refusedInfo('A') })] }).model), 'done.refused-landed');
+  // RefusedCallLandedError: the new call (entry B) was not sent; done, both entries closed (late events of B ignored)
+  let n = stepCall(initialCall(K), { type: 'event', event: { kind: 'journal', entry: info('B', 'built') } }).model;
+  n = stepCall(n, { type: 'callFailed', error: errors.refusedLanded }).model;
+  assert.equal(copyKey(n), 'done.refused-landed'); assert.equal(n.entryId, 'A'); assert.ok(n.closed.includes('A') && n.closed.includes('B'));
+  assert.equal(stepCall(n, { type: 'event', event: { kind: 'submitted', entry: info('B', 'submitted') } }).model, n, 'a late event of the unsent call is dropped');
+  assert.notEqual(st(errors.refusedLanded), st(errors.pendingCallHealed), 'RefusedCallLandedError is not "an earlier call is open"');
+  assert.equal(st(errors.refusedLandedPartly), 'needs-decision.undecidable', 'a refused call that landed only partly is a person\'s');
+  // 'resent' (I47): pending, no retry, its own line
+  const rs = stepCall(inState('pending'), { type: 'event', event: settled('pending', 'A', { reason: 'resent', retryAfterMs: 5_000 } as never) }).model;
+  assert.equal(copyKey(rs), 'pending.resent'); assert.deepEqual(callActions(rs, 'operator'), []);
+  // 'double-landing' (I35 8): a person decides; 'drop' is a drop over a landed call (two steps, allowLanded)
+  let d = stepCall(inState('pending'), { type: 'event', event: settled('conflict', 'A', { reason: 'double-landing', storedHash: H2 } as never) }).model;
+  assert.equal(copyKey(d), 'needs-decision.double-landing'); assert.equal(callView(d, { role: 'operator' }).operatorMessage, text('ko', 'operator.needs-decision.double-landing'));
+  d = stepCall(d, { type: 'user', action: 'resolve', role: 'operator', seen: { id: 'A', storedHash: H2 }, choice: 'drop' }).model;
+  assert.equal(d.confirm?.landed, true);
+  const de = stepCall(d, { type: 'user', action: 'resolve', role: 'operator', seen: { id: 'A', storedHash: H2 }, choice: 'drop', confirm: true }).effects;
+  assert.deepEqual(de, [{ kind: 'resolve', key: K, action: 'drop', seen: { id: 'A', storedHash: H2 }, allowLanded: true }]);
+  // an entry moved aside (key <slot>.r.<id>, its own model in the driver): quiet while it waits or once gone, shown when it double-lands
+  const AK = `${K}.r.R`;
+  const aside = (o: Parameters<typeof settled>[0], extra: object) => ({ type: 'event', event: { ...settled(o, 'R', extra as never), entry: refusedInfo('R', true) } } as CallInput);
+  assert.equal(stepCall(initialCall(AK), aside('pending', { reason: 'refused-until-ttl' })).model.state, 'idle');
+  assert.equal(stepCall(initialCall(AK), aside('dropped', { reason: 'expired' })).model.state, 'idle', 'an aside refusal that never landed says nothing (no "do it again")');
+  const ad = stepCall(initialCall(AK), aside('conflict', { reason: 'double-landing', storedHash: H1 }));
+  assert.equal(copyKey(ad.model), 'needs-decision.double-landing'); assert.deepEqual(ad.model.seen, { id: 'R', storedHash: H1 });
+  // portable N3 results and applied (ImportReport.applied)
+  assert.deepEqual(fromPortableRow({ key: 'k', verdict: 'fresh', outcome: 'undone', detail: 'x' }), { key: 'k', verdict: 'fresh', result: 'undone' });
+  for (const r of ['not-written', 'undone', 'undo-failed', 'race', 'error'] as const) {
+    assert.equal(fromPortableRow({ key: 'k', verdict: 'newer', outcome: r, detail: 'x' }).result, r);
+    assert.equal(rowView({ key: 'k', verdict: 'newer', result: r }).copyKey, `import.result.${r}`);
+  }
+  assert.equal(fromPortableRow({ key: 'k', verdict: 'fresh', outcome: 'written', detail: 'x' }).result, undefined);
+  for (const applied of ['partial', 'none'] as const) {
+    const im = stepImport({ ...initialImport(), state: 'import-applying' }, { type: 'applied', rows: [{ key: 'k', verdict: 'fresh', result: 'not-written' }], applied });
+    assert.equal(importView(im.model).message, text('ko', `import-done.${applied}`)); assert.equal(importView(im.model).rows[0].message, text('ko', 'import.result.not-written'));
+  }
+  assert.equal(importView(stepImport({ ...initialImport(), state: 'import-applying' }, { type: 'applied', rows: [], applied: 'all' }).model).message, text('ko', 'import-done'));
+  checks += 50; ok('S8: WalletRefusedError (kept entry, retry on this device) vs RefusedCallLandedError (done) vs pre-submit wallet-rejected; refused-until-ttl / resent / double-landing; a refused entry that lands: "went through after all"; aside entries; portable not-written / undone / undo-failed / race / error, applied partial / none');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // 9. Copy (5.1.3): both languages, same keys, every key in use exists, "do it again" only in not-sent / dropped,
 // Korean plain 해요체 without jargon.
 {
@@ -374,7 +439,9 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
     'locked.unreadable', 'halted.invariant', 'halted.deploy-unsettled', 'halted.unguarded-call',
     'operator.needs-decision.conflict', 'operator.needs-decision.undecidable', 'operator.needs-decision.fail-fallible', 'operator.needs-decision.not-stored',
     'operator.needs-decision.unconfirmed', 'operator.locked', 'operator.foreign', 'operator.confirm', 'operator.confirm.drop-landed', 'close-warning', 'close-warning.deploy', 'fee-note',
-    'countdown.minutes', 'countdown.soon', 'import-error.offline', 'import-reading.stale']) used.add(k);
+    'countdown.minutes', 'countdown.soon', 'import-error.offline', 'import-reading.stale',
+    'done.refused-landed', 'not-sent.wallet-refused', 'not-sent.refused-until-ttl', 'pending.resent', 'needs-decision.double-landing', 'operator.needs-decision.double-landing',
+    'import-done.partial', 'import-done.none', 'import.result.not-written', 'import.result.undone', 'import.result.undo-failed', 'import.result.race', 'import.result.error']) used.add(k);
   for (const s of CALL_STATES) for (const a of [...ACTIONS[s].user, ...ACTIONS[s].operator]) used.add(a === 'resolve' ? 'action.resolve.store' : `action.${a}`);
   ['action.resolve.drop', 'action.resolve.set'].forEach((k) => used.add(k));
   for (const v of VERDICTS) { const rv = rowView({ key: 'k', verdict: v, device: { generation: 1, stateHash: 'h' } }); used.add(rv.copyKey); [...rv.user, ...rv.operator].forEach((a) => used.add(`action.${a}`)); }

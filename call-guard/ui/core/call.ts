@@ -116,7 +116,7 @@ function onUser(m: CallModel, u: CallInput & { type: 'user' }): Step<CallModel, 
       if (need === 'resolve' && u.choice === undefined) return same(m);
       if (!seenMatches(m.seen, u.seen, need)) return stale(m);
       // I32 (다): a conflict means the call landed; 'drop' keeps the stored state without it, so step 1 says so (landed) and step 2 allows it.
-      const landed = need === 'resolve' && u.choice === 'drop' && m.state === 'needs-decision' && m.reason === 'conflict';
+      const landed = need === 'resolve' && u.choice === 'drop' && m.state === 'needs-decision' && (m.reason === 'conflict' || m.reason === 'double-landing');
       if (!u.confirm) return same({ ...m, confirm: { action: need, choice: u.choice, seen: { ...u.seen! }, ...(landed ? { landed: true as const } : {}) } }); // step 1 of 2
       const c = m.confirm;
       if (!c || c.action !== need || !choiceEq(c.choice, u.choice) || !seenMatches(c.seen, u.seen, need) || (c.landed === true) !== landed) return same(m); // no step 1: nothing
@@ -137,8 +137,12 @@ export function stepCall(m: CallModel, input: CallInput): Step<CallModel, CallEf
     case 'callSettled': return same(go({ ...m, closed: close(m.closed, m.entryId) }, { state: 'done', entryId: m.entryId, terminal: true }, RANK.settled));
     case 'callFailed': {
       const t = fromError(input.error);
-      // not sent: this call's entry is gone (I35), so its late events must not move the screen
-      const base = t.state === 'not-sent' ? { ...m, closed: close(m.closed, m.entryId) } : m;
+      // not sent: this call's entry is gone (I35), so its late events must not move the screen. Two S8 exceptions:
+      // WalletRefusedError keeps its entry (refusedEntry, the screen's entryId): its late landing must still move the
+      // screen to "it went through after all"; RefusedCallLandedError ends both this call's entry (not sent) and the
+      // refused one (stored).
+      const ends = (t.state === 'not-sent' && t.reason !== 'wallet-refused') || (t.state === 'done' && t.reason === 'refused-landed');
+      const base = ends ? { ...m, closed: close(m.closed, m.entryId) } : m;
       return apply(base, t, t.state === 'checking' ? 0 : RANK.settled, input.at);
     }
     case 'decisionFailed': {
