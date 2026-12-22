@@ -1,0 +1,205 @@
+#### d1-rejected-after-relay
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ae64320a-0dee-4762-a759-e83d8f3e01b6","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash"
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:1112
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T12:21:57.251Z), but it landed (seen 2026-12-22T12:21:57.258Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal ae64320a, phase submitting).
+    at takeSlot (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:1112:27)
+    at async callTxLocked (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:1205:9)
+    at async file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:278:34
+    at async Object.withLock (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:1164:17)
+    at async file:///home/user/r3a-acc/v/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'ae64320a-0dee-4762-a759-e83d8f3e01b6',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T12:31:57.126Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T12:21:57.251Z',
+    landed: '2026-12-22T12:21:57.258Z',
+    createdAt: '2026-12-22T12:21:57.135Z',
+    updatedAt: '2026-12-22T12:21:57.258Z',
+    txIds: [
+      '4a9b07e310033db3905180f3d9377b68dbb74c516939cf93b66af741aab0ec2f'
+    ],
+    owner: {
+      pid: 29683,
+      host: 'vm',
+      run: 'e0962adc-89aa-44e7-831a-a131f7423e9f'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'ae64320a-0dee-4762-a759-e83d8f3e01b6',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T12:31:57.126Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T12:21:57.251Z',
+      landed: '2026-12-22T12:21:57.258Z',
+      createdAt: '2026-12-22T12:21:57.135Z',
+      updatedAt: '2026-12-22T12:21:57.258Z',
+      txIds: [
+        '4a9b07e310033db3905180f3d9377b68dbb74c516939cf93b66af741aab0ec2f'
+      ],
+      owner: {
+        pid: 29683,
+        host: 'vm',
+        run: 'e0962adc-89aa-44e7-831a-a131f7423e9f'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T12:21:57.251Z), but it landed (seen 2026-12-22T12:21:57.258Z) and its private state is saved',
+    ms: 1.5356069999999988,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T12:33:57.126Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+#### s4-retrying-submitter
+1st callTx: WalletRefusedError: call-guard: the wallet refused to send the transaction (Rejected: User rejected). It may have been relayed before the refusal, so its journal entry is kept unti | wasNotSent false | ALREADY ON CHAIN at that moment: 1 | journal entries 1 | chain lookups by guard 0
+reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ed532dac-fb54-4205-9f0a-085cdec594e1","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T12:31:57.319Z","network":"g1
+user presses again: RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026- | on chain 1 | device votes 1
+HELD
+#### s5-idb-faults
+transaction aborted on put(submitted)                      pending journal=kept | after restart ["stored"] saved=true 
+QuotaExceededError on put(submitted)                       pending journal=kept | after restart ["stored"] saved=true 
+every write fails from now on (quota)                      pending journal=kept | after restart ["stored"] saved=true 
+connection closed by the browser                           pending journal=unknown | after restart ["stored"] saved=true 
+site data cleared (stores emptied by another connection)   pending journal=unknown | after restart ["unreadable"] saved=false 
+only meta (salt) cleared                                   pending journal=unknown | after restart ["unreadable"] saved=false 
+HELD
+#### p1-start-refused-watch
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+#### p2-flow-refused
+[flow events=true between=nothing] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=false between=nothing] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=true between=reconcile] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=false between=reconcile] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=true between=watch 2.5s] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+[flow events=false between=watch 2.5s] call -> human not-sent.wallet-refused sent=maybe | retry -> done done.refused-landed | chain 1 stored 1 ok
+#### p3-refused-late
+connector Rejected | landed before-press | WalletRefusedError wasNotSent=false | 2nd: RefusedCallLandedError | chain 1 stored 1 | reconcile [] entries 0
+connector Rejected | landed after-press | WalletRefusedError wasNotSent=false | 2nd: stored | chain 2 stored 1 | reconcile [conflict/double-landing/kept] entries 1
+connector Rejected | landed after-TTL-never-visible | WalletRefusedError wasNotSent=false | 2nd: stored | chain 1 stored 1 | reconcile [dropped/expired/removed] entries 0
+app NotSentError | landed before-press | WalletRefusedError wasNotSent=false | 2nd: RefusedCallLandedError | chain 1 stored 1 | reconcile [] entries 0
+app NotSentError | landed after-press | WalletRefusedError wasNotSent=false | 2nd: stored | chain 2 stored 1 | reconcile [conflict/double-landing/kept] entries 1
+app NotSentError | landed after-TTL-never-visible | WalletRefusedError wasNotSent=false | 2nd: stored | chain 1 stored 1 | reconcile [dropped/expired/removed] entries 0
+#### p4-core-watch
+press again after 0 ms: WalletRefusedError wasNotSent=false | 2nd RefusedCallLandedError | chain 1 stored 1 ok | events journal,beforeSubmit,settled:stored(refused)
+press again after 2500 ms: WalletRefusedError wasNotSent=false | 2nd RefusedCallLandedError | chain 1 stored 1 ok | events journal,beforeSubmit,settled:stored(refused),settled:stored(refused)
+#### p5-start-advice
+  join | show/state-missing <- VaultStateMissingError: call-guard vault: nothing is stored for this contract and private state id on this device;
+  join | joined
+device secret changed | startCallGuard THROWS, no advice: StartError/StartError: call-guard/start: device-secret-changed: The password does not match this store
+  join | joined
+  call on other-net store | needs-person/store-other-network <- call-guard: offline: not settled: call-guard vault: this store belongs to another network (genesis or network id differs); nothing was written or deleted. (noth | landed 1
+  join | show/join-failed <- Error: contract not found on chain
+wallet not connected | startCallGuard THROWS, no advice: StartError/StartError: call-guard/start: wallet-locked: wallet locked
+#### p6-watch-busy
+LAT 0 SUBMIT_MS 0 { 'checking busy 0/120': 8 } resent 0
+#### d2-shapes
+visible-now string                   -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now undefined_               -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now null_                    -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now number                   -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now text_only                -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now eip1193_4001             -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now rpc_error_code           -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now cause_chain              -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now aggregate                -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now reason_field             -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now tag                      -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now lower                    -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now InvalidRequest           -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now other_type               -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now throwing_getter          -> Error/- notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-now plain_obj_code           -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-now node_rpc_code_Rejected   -> value(stored) notSent=false entries=0 reconcile= landedStateSaved=true
+visible-later string                   -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later undefined_               -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later null_                    -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later number                   -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later text_only                -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later eip1193_4001             -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later rpc_error_code           -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later cause_chain              -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later aggregate                -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later reason_field             -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later tag                      -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later lower                    -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later InvalidRequest           -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later other_type               -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later throwing_getter          -> Error/- notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later plain_obj_code           -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+visible-later node_rpc_code_Rejected   -> Error/pending notSent=false entries=1 reconcile=stored landedStateSaved=true
+#### d3-fastdrop-1010
+file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:239
+        throw new Error("call-guard: the fastDrop option was removed: it deleted a call's journal entry when the node answered 1010, but the node also answers 1010 (Custom error: 244) for a transaction that already landed, so a landed call's private state was lost. Remove it from the options: a refused or failed call is settled from the chain (dropped once chain time passes its TTL + margin)");
+              ^
+
+Error: call-guard: the fastDrop option was removed: it deleted a call's journal entry when the node answered 1010, but the node also answers 1010 (Custom error: 244) for a transaction that already landed, so a landed call's private state was lost. Remove it from the options: a refused or failed call is settled from the chain (dropped once chain time passes its TTL + margin)
+    at createGuardCore (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/guard.js:239:15)
+    at createCallGuard (file:///home/user/r3a-acc/v/node_modules/@proof-kit/call-guard/dist/src/index.js:7:12)
+    at w.guard (file:///home/user/r3a-acc/v/newsurf/h-core.mjs:49:29)
+    at file:///home/user/r3a-acc/v/newsurf/d3-fastdrop-1010.mjs:6:34
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+#### d4-remove-fails
+WalletRefusedError notSent=false cleanup=undefined msg="call-guard: the wallet refused to send the transaction (Rejected: User rejected). It may have been relayed before the refusal, so its journal entry is kept until 2026-12-22T12:36:17.849Z and settled from the chain (never sent again); the next call on this private state asks the chain about it first and is not blocked by it" entries=1 events=journal,beforeSubmit
+retry ok
+#### s4-refusal-shapes
+{type:DAppConnectorAPIError, code:'Rejected'}        wasNotSent=false on chain=1 device votes=1 ok
+{code:'Rejected'} no type, message 'pool: tx known'  wasNotSent=false on chain=1 device votes=1 ok
+{code:'PermissionRejected'}                          wasNotSent=false on chain=1 device votes=1 ok
+plain object {code:'Rejected'}                       wasNotSent=false on chain=1 device votes=1 ok
+app NotSentError                                     wasNotSent=false on chain=1 device votes=1 ok
+{type:'OtherError', code:'Rejected'}                 wasNotSent=false on chain=1 device votes=1 ok
+name 'Rejected'                                      wasNotSent=false on chain=1 device votes=1 ok
+message 'User rejected the transaction'              wasNotSent=false on chain=1 device votes=1 ok
+{_tag:'Rejected'}                                    wasNotSent=false on chain=1 device votes=1 ok
+code 4001 (EIP-1193)                                 wasNotSent=false on chain=1 device votes=1 ok
+code 'rejected'                                      wasNotSent=false on chain=1 device votes=1 ok
+wrapped cause {code:'Rejected'}                      wasNotSent=false on chain=1 device votes=1 ok
+Disconnected                                         wasNotSent=false on chain=1 device votes=1 ok
+timeout                                              wasNotSent=false on chain=1 device votes=1 ok
+AbortError                                           wasNotSent=false on chain=1 device votes=1 ok
+node '1010: Invalid Transaction'                     wasNotSent=false on chain=1 device votes=1 ok
+string 'Rejected'                                    wasNotSent=false on chain=1 device votes=1 ok
+#### r20/d1-rejected-after-relay-again.txt (tally of repeated runs)
+     40 -> one intent, one landing
+     20 [flow] retry -> done; landed on chain: 1, device {"votes":1}
+     40 pressed again -> RefusedCallLandedError
+     20 the call was saved: nothing to retry | landed 1, device {"votes":1}
+#### r20/p1x10.txt (tally of repeated runs)
+     30 chain 1 stored 1 ok
+     10 press again after 0s onChange=false
+     10 press again after 3s onChange=false
+     10 press again after 3s onChange=true
+#### r20/s4-retrying-submitter.txt (tally of repeated runs)
+     20 HELD
