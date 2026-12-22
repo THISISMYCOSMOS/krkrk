@@ -94,7 +94,7 @@ await ok('B-provider-no-export: provider class without exportPrivateStates', () 
 
 await ok('C-call-no-journal: only with privateStateId in the folder and no call-guard / reconcile', () => {
   const call = `export const go = (p: any, c: any) => submitCallTx(p, { compiledContract: c, contractAddress: 'a', privateStateId: 'ps', circuitId: 'vote' });\nexport const go2 = (d: any) => d.callTx.vote(1);\n`;
-  const w = `export const witnesses = { local: ({ privateState }: any) => [privateState, 1] };\n`;
+  const w = `export const witnesses = { local: ({ privateState }: any) => [{ ...privateState, n: 1 }, 1] };\n`;
   assert.deepEqual(places(project({ 'a.ts': call, 'w.ts': w }), 'C-call-no-journal').map((f) => f.line), [1, 2]);
   assert.equal(places(project({ 'a.ts': call.replace(/privateStateId: 'ps', /, ''), 'w.ts': w }), 'C-call-no-journal').length, 0, 'no private state: no place');
   assert.equal(places(project({ 'a.ts': call, 'w.ts': w, 'b.ts': `import { createGuard } from '@proof-kit/call-guard';\n` }), 'C-call-no-journal').length, 0, 'call-guard in use');
@@ -193,6 +193,48 @@ await ok('A-silent-fresh: store read then ?? / if-missing / ternary / present-br
   assert.equal(places(project({ 'w.ts': WITNESS, 'contract.ts': emptyMaker, 'api.ts': argSecret.replace('initialPrivateState()', 'createInitialPrivateState()') }), 'A-silent-fresh').length, 0, 'a new state that holds nothing loses nothing');
   assert.equal(places(project({ 'w.ts': `export const witnesses = {};\n`, 'g.ts': `const s = await providers.get(k);\nreturn s ?? createAppPrivateState(randomBytes(32));\n` }), 'A-silent-fresh').length, 0, 'nothing in the folder reads the stored state: nothing to lose');
   assert.equal(places(project({ 'w.ts': WITNESS, 'p3.ts': pos['p3.ts'] }), 'A-join-overwrite').length, 0, 'H4 form: get() first, so A-join-overwrite stays quiet and A-silent-fresh is the one that sees it');
+});
+
+// Source: ACCEPTANCE-RC3 leftovers (review 2026-12-22, audit corpus): shapes the first version missed, and its two false positives.
+await ok('A-silent-fresh: then / catch / set-in-if / inline-if / flag / isNil / late assignment / vault.update; quiet when the person is asked or the store is another provider', () => {
+  const NEW = 'createPrivateState(randomBytes(32))', GET = 'p.privateStateProvider.get(id)';
+  const pos: Record<string, [string, number]> = {
+    'a.ts': [`export const j = (p: P) =>\n  ${GET}.then((s: PS | null) => s ?? ${NEW});\n`, 2],
+    'b.ts': [`const state = await ${GET}\n  .then((s) => s ?? ${NEW});\n`, 1],
+    'c.ts': [`let s;\ntry { s = await vault.open(addr, id); } catch { s = ${NEW}; }\n`, 2],
+    'd.ts': [`export const j = (a: A) => appVault.open(a, id).catch(() => ${NEW});\n`, 1],
+    'e.ts': [`try {\n  return await vault.open(addr, id);\n} catch (e) {\n  if (e.code !== MISSING) throw e;\n  return await vault.create(addr, id, ${NEW});\n}\n`, 5],
+    'f.ts': [`await vault.update(addr, id, (cur) => cur ?? ${NEW});\n`, 1],
+    'g.ts': [`const s = await ${GET};\nconst isNew = s == null;\nif (isNew) {\n  await p.privateStateProvider.set(id, ${NEW});\n}\n`, 4],
+    'h.ts': [`const s = await ${GET};\nif (!s) {\n  log('first time');\n  const x = 1;\n  await p.privateStateProvider.set(id, ${NEW});\n}\n`, 5],
+    'i.ts': [`if (!(await ${GET})) {\n  await p.privateStateProvider.set(id, ${NEW});\n}\n`, 2],
+    'k.ts': [`let s: PS | null;\ns = await ${GET};\ns ??= ${NEW};\n`, 3],
+    'l.ts': [`const s = await ${GET};\nif (_.isNil(s)) return ${NEW};\n`, 2],
+  };
+  const quiet: Record<string, string> = {
+    'q1.ts': `const s = await ${GET};\nif (!s) {\n  if (!(await confirmNewParticipant())) throw new Error('bring your backup');\n  return ${NEW};\n}\n`,
+    'q2.ts': `const s = await ${GET};\nif (!s) {\n  await askPerson('new here?');\n  await p.privateStateProvider.set(id, ${NEW});\n}\n`,
+    'q3.ts': `const s = await providers.cacheProvider.get('session');\nreturn s ?? randomUUID();\n`,
+    'q4.ts': `try { return await vault.open(addr, id); }\ncatch (e) { if (e.code !== MISSING) throw e; }\nif (!(await askPerson('new?'))) throw new Error('bring your backup');\nreturn vault.create(addr, id, ${NEW});\n`,
+    'q5.ts': `const s = await ${GET};\nif (s) throw new Error('already registered');\nconst first = ${NEW};\nawait p.privateStateProvider.set(id, first);\n`,
+    'q6.ts': `await vault.update(addr, id, (cur) => ({ ...cur, n: cur.n + 1 }));\nconst r = await ${GET}.then((s) => s ?? null);\n`,
+    'q7.ts': `const db = await vault.open(addr, id);\nrender(db);\ntry { other(); } catch { key = ${NEW}; }\n`,
+  };
+  const d = project({ 'w.ts': WITNESS, ...Object.fromEntries(Object.entries(pos).map(([k, [t]]) => [k, t])), ...quiet });
+  assert.deepEqual(places(d, 'A-silent-fresh').map((f) => `${f.file}:${f.line}`).sort(), Object.entries(pos).map(([k, [, n]]) => `${k}:${n}`).sort());
+});
+
+await ok('C-call-no-journal: quiet only when every witness hands the private state back unchanged', () => {
+  const api = `const o = { privateStateId: 'ps' };\nawait deployed.callTx.post(1n);\n`;
+  const hits = (w: string) => places(project({ 'api.ts': api, 'w.ts': w }), 'C-call-no-journal').length;
+  const ro = `localSk: ({ privateState }: WitnessContext<L, PS>): [PS, Uint8Array] => [privateState, privateState.sk]`;
+  assert.equal(hits(`export const witnesses = { ${ro}, };\n`), 0, 'read-only witness: no new state to lose');
+  assert.equal(hits(`export const w = {\n  a(ctx: WitnessContext<L, PS>): [PS, bigint] {\n    return [ctx.privateState, 1n];\n  },\n};\n`), 0);
+  assert.equal(hits(`export const w = { ${ro},\n  roll: ({ privateState }: WitnessContext<L, PS>) => [{ ...privateState, n: 1n }, 1n] };\n`), 1, 'one witness changes it');
+  assert.equal(hits(`export const w = { roll: ({ privateState }: WitnessContext<L, PS>) => { privateState.n += 1n; return [privateState, 1n]; } };\n`), 1, 'changed in place');
+  assert.equal(hits(`export const w = { roll: ({ privateState }: WitnessContext<L, PS>) => { privateState.used.push(1); return [privateState, 1n]; } };\n`), 1, 'changed in place by a method');
+  assert.equal(hits(`export const w = { ${ro},\n  roll: (ctx: WitnessContext<L, PS>) => step(ctx) };\n`), 1, 'cannot see what it returns');
+  assert.equal(hits(`export const w = { ${ro},\n  roll: ({ privateState }: WitnessContext<L, PS>) => { if (x) return [next(privateState), 0n]; return [privateState, 1n]; } };\n`), 1, 'one return changes it');
 });
 
 await ok('C-deploy-no-unload-guard: browser deploy without beforeunload; quiet with a warning, in a CLI package, or a split deploy', () => {

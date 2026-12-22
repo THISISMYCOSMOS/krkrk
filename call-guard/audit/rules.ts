@@ -24,6 +24,7 @@ export interface ProjectFacts {
   privateStateRead: boolean;   // a witness or app code reads the stored private state (else losing it loses nothing)
   callsExport: boolean;        // some code calls .exportPrivateStates( (B-no-backup-path)
   browserRoots: Set<string>;   // package roots that hold a .tsx/.jsx file (C-deploy-no-unload-guard)
+  witnessesKeepState?: boolean; // every witness hands the private state back unchanged: no call changes it (C-call-no-journal)
   emptyStateMakers?: Set<string>; // names defined as `() => ({})` / `return {}`: a "new" state that holds nothing (A-silent-fresh)
 }
 
@@ -161,6 +162,7 @@ const noExport: Rule = {
 const unjournaled: Rule = {
   id: 'C-call-no-journal', category: 'C', title: '일지·reconcile 없이 부르는 호출',
   run(f, p) {
+    if (p.witnessesKeepState) return []; // read-only witnesses (example-bboard): there is no new state to lose
     if (p.usesCallGuard || !p.usesPrivateStateId || !p.witnessReadsPrivateState) return []; // no witness sees private state: calls cannot change it (C3b)
     const out: Finding[] = [];
     eachLine(f, /\bsubmitCallTx\s*\(|\.callTx\s*\.\s*\w+\s*\(|\.callTx\s*\)?\s*\.\s*\w+\s*\(|\bcallTx\s*\[/, (i) => {
@@ -311,7 +313,28 @@ const joinOverwrite: Rule = {
 // a new state or draws randomness), never by an app's names. Quiet when the fallback throws, keeps a constant, or
 // derives the state again from a seed (`deriveX(seed)` with no randomness: the same secret comes back).
 const STORE_GET = /(?:\b[pP]rivateState\w*|\bproviders?\b|\bprovider\w*|\bprivateStates\b|\bvault\b|\bforContract\s*\([^)]*\))[\w$.?!\s]*\.\s*get\s*\(/;
-const READ_INTO = /(?:const|let|var)\s+(\w+)\b[^=]*=\s*(?:await\s+)?\(?\s*(?:await\s+)?(.*)$/;
+// `providers.cacheProvider.get(`: another provider's get is not the private-state store
+const OTHER_PROVIDER = /\.\s*(\w+Provider)\s*[?!]?\s*\.\s*get\s*\($/;
+const storeGet = (t: string) => {
+  const m = STORE_GET.exec(t);
+  if (!m) return false;
+  const o = OTHER_PROVIDER.exec(m[0]);
+  return !o || /state|vault|secret/i.test(o[1]);
+};
+const READ_INTO = /(?:(?:const|let|var)\s+(?=\w+\b[^=]*=)|^\s*(?=\w+\s*=(?![=>])))(\w+)\b[^=]*=\s*(?:await\s+)?\(?\s*(?:await\s+)?(.*)$/;
+const VAULT_OPEN = /\b\w*[vV]ault\w*\s*[?!]?\s*\.\s*open\s*\(/;
+// the person is asked before the new state is made ("new participant?"): not silent
+const ASKS = /\b(?:ask|confirm|prompt)\w*\s*\(/i;
+/** From the `{` at or after offset `from` on line k: the last line of that block (-1: not closed within 40 lines). */
+const blockEnd = (code: string[], k: number, from: number) => {
+  let depth = 0, opened = false;
+  for (let j = k; j < Math.min(code.length, k + 40); j++) {
+    for (const ch of j === k ? code[j].slice(from) : code[j]) {
+      if (ch === '{') { depth++; opened = true; } else if (ch === '}') { depth--; if (opened && depth === 0) return j; }
+    }
+  }
+  return -1;
+};
 const READ_WRAPPED = /(?:const|let|var)\s+(\w+)\b[^=]*=\s*await\s+[\w.]*?(?:get|read|load)\w*PrivateState\w*\s*\(/;
 // a value that makes a new state or a new secret: a create / new / init / fresh / empty / default … PrivateState|State|
 // Secret|Key call or name, `new XState(`, or randomness (randomBytes, getRandomValues, randomUUID, random…()), or fresh()
@@ -343,6 +366,21 @@ const rhsOf = (code: string[], i: number, from: number) => {
   const semi = t.indexOf(';');
   return semi >= 0 ? t.slice(0, semi) : t;
 };
+/** The line of the `catch` whose try block holds offset `from` of line i (the block closes within 12 lines), or -1. */
+const catchOf = (code: string[], i: number, from: number) => {
+  let depth = 0;
+  for (let j = i; j < Math.min(code.length, i + 13); j++) {
+    for (let c = j === i ? from : 0; c < code[j].length; c++) {
+      if (code[j][c] === '{') depth++;
+      else if (code[j][c] === '}' && --depth < 0) {
+        if (/^\s*catch\b/.test(code[j].slice(c + 1))) return j;
+        return /^\s*$/.test(code[j].slice(c + 1)) && /^\s*catch\b/.test(code[j + 1] ?? '') ? j + 1 : -1;
+      }
+    }
+  }
+  return -1;
+};
+const MAKES = /\b\w+\s*=(?![=>])|\breturn\b|\.\s*(?:set|create)\s*\(/;
 const silentFresh: Rule = {
   id: 'A-silent-fresh', category: 'A', title: '저장된 비공개 상태가 없으면 조용히 새로 만듦',
   run(f, p) {
@@ -359,17 +397,53 @@ const silentFresh: Rule = {
       out.push(at(f, this, i, '저장된 비공개 상태가 없으면 오류 없이 새 상태(새 비밀)를 만들어요. 다른 기기·지운 저장소·바뀐 저장소 비밀번호에서 기존 참가자가 이 길로 들어오면 체인에 올린 약속과 손에 든 비밀이 소리 없이 갈라져요. 없을 때 멈추고 사람에게 묻는지(원래 기기·백업 가져오기, 또는 새 참가자임을 따로 밝히기. 예: vault open() / create()) 확인하세요.'));
     };
     const code = f.code.map(stripStrings);
+    // the if on line k (the state is missing): its branch stores a new state with .set( or .create(, without asking first
+    const madeInBranch = (k: number) => {
+      const end = branchEnd(code, k);
+      for (let j = k; j <= end; j++) {
+        const st = /\.\s*(?:set|create)\s*\(/.exec(code[j]);
+        if (st && isNew(rhsOf(code, j, st.index + st[0].length)) && !ASKS.test(code.slice(k, j + 1).join('\n'))) { add(j); return true; }
+      }
+      return false;
+    };
     for (let i = 0; i < code.length; i++) {
       const l = code[i];
       // inline: (await provider.get(k)) ?? fresh
       const inl = /\.\s*get\s*\([^)]*\)\s*\)?\s*(\?\?=?|\|\|)/.exec(l);
-      if (inl && STORE_GET.test(l.slice(0, inl.index + inl[0].length)) && isNew(rhsOf(code, i, inl.index + inl[0].length))) add(i);
+      if (inl && storeGet(l.slice(0, inl.index + inl[0].length)) && isNew(rhsOf(code, i, inl.index + inl[0].length))) add(i);
+      // get(k).then((s) => s ?? fresh), and vault.update(…, (cur) => cur ?? fresh): the read value is a callback argument
+      const isGet = storeGet(l);
+      if (isGet || /\b\w*[vV]ault\w*\s*\.\s*update\s*\(/.test(l)) {
+        const stmt = rhsOf(code, i, 0);
+        const cb = (isGet ? /\.\s*then\s*\(\s*(?:async\s*)?\(?\s*(\w+)\b[^=]*=>/ : /,\s*(?:async\s*)?\(?\s*(\w+)\b[^=,]*=>/).exec(stmt);
+        const fb = cb && new RegExp(`\\b${cb[1]}\\s*(?:\\?\\?=?|\\|\\|)`).exec(stmt.slice(cb.index + cb[0].length));
+        if (cb && fb && isNew(stmt.slice(cb.index + cb[0].length + fb.index + fb[0].length))) add(i);
+      }
+      // if (!(await provider.get(k))) { … set(k, fresh) … }
+      const inIf = /\bif\s*\(\s*!\s*\(\s*await\b/.exec(l);
+      if (inIf && isGet) madeInBranch(i);
+      // vault.open(…).catch(() => fresh), try { … vault.open(…) … } catch { … fresh … }: "no state here" answered with a new one
+      if (VAULT_OPEN.test(l)) {
+        const stmt = rhsOf(code, i, 0);
+        const c = /\.\s*catch\s*\(/.exec(stmt);
+        if (c && isNew(stmt.slice(c.index)) && !ASKS.test(stmt)) add(i);
+        const k = c ? -1 : catchOf(code, i, l.search(VAULT_OPEN));
+        const t = k >= 0 ? /\bcatch\b/.exec(code[k]) : null;
+        if (t) {
+          const end = blockEnd(code, k, t.index);
+          for (let j = k; j <= end; j++) {
+            const u = j === k ? code[j].slice(t.index) : code[j];
+            const as = MAKES.exec(u);
+            if (as && !ASKS.test(code.slice(k, j + 1).join('\n')) && isNew(rhsOf(code, j, (j === k ? t.index : 0) + as.index + as[0].length))) { add(j); break; }
+          }
+        }
+      }
       // a store read into a variable v, then within the next 12 lines a fallback for a missing v that makes a new state
       const m = READ_INTO.exec(l);
       const w = READ_WRAPPED.exec(l);
-      const v = w ? w[1] : m && STORE_GET.test(m[2]) ? m[1] : null;
+      const v = w ? w[1] : m && storeGet(m[2]) && !/\.\s*then\s*\(/.test(m[2]) ? m[1] : null;
       if (!v) continue;
-      const missing = `!\\s*${v}\\b|\\b${v}\\s*(?:===?|==)\\s*(?:null|undefined)\\b`;
+      let missing = `!\\s*${v}\\b|\\b${v}\\s*(?:===?|==)\\s*(?:null|undefined)\\b|\\b(?:\\w+\\.)?isNil\\s*\\(\\s*${v}\\s*\\)`;
       const present = `\\b${v}\\s*(?:!==?|!=)\\s*(?:null|undefined)\\b|\\b${v}\\s*\\)`;
       const eq = l.indexOf('=');
       for (let k = i; k < Math.min(code.length, i + 13); k++) {
@@ -382,13 +456,17 @@ const silentFresh: Rule = {
         const tern = new RegExp(`(?:${missing}|\\b${v}\\b(?:\\s*(?:!==?|!=)\\s*(?:null|undefined))?)\\s*\\)?\\s*\\?(?![?.])`).exec(t);
         if (tern && isNew(rhsOf(code, k, from + tern.index + tern[0].length))) { add(k); continue; }
         if (k === i) continue;
+        // const isNew = v == null; … if (isNew)
+        const flag = new RegExp(`(?:const|let|var)\\s+(\\w+)\\s*=\\s*(?:${missing})\\s*;?\\s*$`).exec(code[k]);
+        if (flag) { missing += `|\\b${flag[1]}\\b`; continue; }
         // if (!v) v = fresh / if (v === null) { v = fresh … } / if (!v) return fresh (a throw on the way does not clear it:
         // `if (!v) { if (strict) throw …; return fresh() }` still starts fresh when not strict)
         if (new RegExp(`\\bif\\s*\\(\\s*(?:${missing})`).test(code[k])) {
+          if (madeInBranch(k)) continue;
           for (let j = k; j < Math.min(code.length, k + 3); j++) {
             const u = j === k ? code[j].slice(code[j].indexOf(')') + 1) : code[j];
             const as = new RegExp(`(?:\\b${v}\\s*=(?![=>])|\\breturn\\b)`).exec(u);
-            if (as && isNew(rhsOf(code, j, (j === k ? code[j].indexOf(')') + 1 : 0) + as.index + as[0].length))) { add(j); break; }
+            if (as && !ASKS.test(code.slice(k, j + 1).join('\n')) && isNew(rhsOf(code, j, (j === k ? code[j].indexOf(')') + 1 : 0) + as.index + as[0].length))) { add(j); break; }
           }
         }
         // if (v !== null) return find(…); return find({ … initialPrivateState: fresh() }) — the code after the present
@@ -465,6 +543,8 @@ export const RULES: Rule[] = [inMemory, ownInMemory, lsSecret, todoState, joinOv
 /** Project-wide facts; computed over every readable file before the rules run. */
 export function gatherFacts(files: SourceFile[]): ProjectFacts {
   let hasTabLock = false, usesCallGuard = false, usesPrivateStateId = false, hasUnloadWarning = false, witnessReadsPrivateState = false, callsExport = false, appReadsPrivateState = false;
+  // witnesses that take the private state, how many of the tuples they return start with that same state, and all tuples
+  let takes = 0, keeps = 0, tuples = 0, mutates = false;
   const browserRoots = new Set<string>();
   const emptyStateMakers = new Set<string>();
   for (const f of files) {
@@ -473,6 +553,12 @@ export function gatherFacts(files: SourceFile[]): ProjectFacts {
     for (const m of t.matchAll(/function\s+(\w+)\s*\(\s*\)[^{]*\{\s*return\s*\{\s*\}\s*;?\s*\}/g)) emptyStateMakers.add(m[1]);
     if (/\bbeforeunload\b|\bonbeforeunload\b/.test(t)) hasUnloadWarning = true;
     if (/\bWitnessContext\b|\(\s*\{\s*privateState\b|\bprivateState\s*\.\s*\w+/.test(t)) witnessReadsPrivateState = true;
+    if (!/\.d\.[cm]?ts$/.test(f.rel) && (/\bWitnessContext\b|\(\s*\{\s*privateState\b/.test(t))) {
+      takes += [...t.matchAll(/\(\s*(?:\{[^{}]*\bprivateState\b[^{}]*\}|\w+\s*:\s*WitnessContext\b)/g)].length;
+      keeps += [...t.matchAll(/(?:=>|\breturn)\s*\(?\s*\[\s*(?:\w+\s*\.\s*)?privateState\s*[,\]]/g)].length;
+      tuples += [...t.matchAll(/(?:=>|\breturn)\s*\(?\s*\[/g)].length;
+      if (/\bprivateState\s*(?:[?!]?\.\s*\w+|\[[^\]]*\])+\s*(?:=(?![=>])|\+=|-=|\+\+|--|\?\?=|\|\|=)|\bprivateState\s*=(?![=>])|\bprivateState\b[\w.?!\[\]]*\.\s*(?:set|push|pop|shift|unshift|splice|add|delete|clear|fill|sort|reverse)\s*\(|Object\.assign\(\s*(?:\w+\.)?privateState\b|\bdelete\s+(?:\w+\.)?privateState\b/.test(t)) mutates = true;
+    }
     if (/\.(tsx|jsx)$/.test(f.rel)) browserRoots.add(packageRoot(f.rel));
     if (/\.\s*exportPrivateStates\s*\(/.test(t)) callsExport = true;
     if (/privateStateProvider[^;]{0,120}?\.\s*get\s*\(/.test(t)) appReadsPrivateState = true;
@@ -480,7 +566,8 @@ export function gatherFacts(files: SourceFile[]): ProjectFacts {
     if (/from\s+['"]@proof-kit\/call-guard|from\s+['"][^'"]*call-guard[^'"]*['"]|\.reconcile\s*\(/.test(t)) usesCallGuard = true;
     if (/\bprivateStateId\b/.test(t)) usesPrivateStateId = true;
   }
-  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, privateStateRead: witnessReadsPrivateState || appReadsPrivateState, callsExport, browserRoots, emptyStateMakers };
+  return { hasTabLock, usesCallGuard, usesPrivateStateId, hasUnloadWarning, witnessReadsPrivateState, privateStateRead: witnessReadsPrivateState || appReadsPrivateState,
+    witnessesKeepState: takes > 0 && keeps >= takes && tuples === keeps && !mutates, callsExport, browserRoots, emptyStateMakers };
 }
 
 /** Signs that the folder keeps private state on the device at all (for the "필요 없음" verdict). */

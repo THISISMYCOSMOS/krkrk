@@ -87,6 +87,15 @@ N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H
 - `if (!v) v = 새것`, `if (v === null) { v = 새것 … }`, `if (!v) return 새것`(if부터 3줄 안. 사이에 `if (strict) throw …` 같은 조건부 throw가 있어도 알려요: strict가 아니면 새로 시작하니까요)
 - `if (v !== null) return find(…)` / `if (v) { … }` 다음, 그 가지(블록 또는 한 문장)를 건너뛴 뒤 12줄 안·감싼 블록이 끝나기 전의 `initialPrivateState: 새것`이나 `v = 새것`(뺐다가 뒤집은 공식 join 모양)
 
+2026-12-22 심사 말뭉치(양성 20·음성 10)에서 놓친 것을 보고 더한 모양. 이 가운데 아래 다섯은 v의 창과 따로 봐요:
+
+- `s = await ….get(k)`처럼 선언과 따로 떨어진 대입, `isNil(v)`, `const isNew = v == null` 뒤의 `if (isNew)`
+- `if (!v)` 가지 안(40줄까지)에서 새것을 `.set(…)`이나 `.create(…)`로 저장하는 곳, `if (!(await ….get(k))) { … }`
+- `….get(k).then((s) => s ?? 새것)`, `vault.update(…, (cur) => cur ?? 새것)`
+- `vault.open(…).catch(() => 새것)`, `try { … vault.open(…) … } catch { … 새것 … }`
+
+빼는 것도 둘 늘었어요. 새것 앞에서 사람에게 묻는 곳(`ask…(`, `confirm…(`, `prompt…(` — 묻고 나서 만들면 "조용히"가 아니에요), 비공개 상태가 아닌 다른 저장소의 `get`(`providers.cacheProvider.get(`처럼 바로 앞 이름이 `…Provider`이고 state·vault·secret이 없는 것).
+
 "새것"은 앱의 이름이 아니라 만드는 방식으로 봐요: `create|new|init|initial|fresh|make|empty|default|gen(erate)` 뒤에 `PrivateState|State|Secret|Key`가 붙은 호출·이름, `new …State(`, 난수(`random…(`, `getRandomValues(`, `randomUUID(`), `fresh(`. 빼는 것: 폴더 어디에서도 저장된 상태를 읽지 않을 때(증인도, 앱 코드의 `privateStateProvider…get(`도 없음 — 잃을 것이 없음), 대체값이 상수·`null`·오류일 때, 폴더 안에서 `() => ({})`처럼 빈 상태를 돌려주게 정의된 함수를 부를 때(빈 상태는 잃을 것이 없음), 난수 없이 `derive…(`로 씨앗에서 다시 만들 때(같은 비밀이 돌아옴), 새 계약을 만드는 `deployContract(`의 인자일 때. 문은 A-join-overwrite의 "증인이 상태를 받는가"가 아니에요: 앱이 비밀을 비공개 상태에 두고 회로에 인자로 넘기면 증인 없이도 잃어요(아래 밖 실행).
 
 **근거 행(FINDINGS, 규칙을 만든 곳):** example-bboard `api/src/index.ts:237-238`(H1), midnight-seabattle `battleship-api/src/index.ts:293-296`·`324-326`(H2), midnight-sea-battle-hackathon `src/services/game-service.ts:201-210`(H3), sereno `cli/src/api.ts:463-468`(H4, `findDeployedContract` 인자 안의 `existing ?? …` — 앞에서 get하므로 A-join-overwrite는 조용해요).
@@ -99,6 +108,10 @@ N1(FINDINGS 2026-12-22 §3–4, 근거 행 H1–H4, 사용자 승인). C3b 때 H
 - 정말 새 참가자만 이 길로 오는 곳(배포한 같은 함수 안에서 방금 만든 계약에 처음 들어갈 때). 그래도 "새 참가자"를 따로 밝히는 길(`create()`)이 더 안전해요.
 - 값이 캐시처럼 다른 기기에 없어도 되는 것인데 저장소 이름(`provider…get`)을 쓰는 곳.
 - 씨앗에서 다시 만드는데 이름에 derive가 없는 곳(`createState(fromSeed(seed))`): 이름으로 새것이라 보고 알려요.
+
+**말뭉치 결과(위 모양을 더한 뒤):** 양성 20개 가운데 15개를 이 규칙이, 1개(`findDeployedContract`의 `initialPrivateState`)를 A-join-overwrite가 알려요. 음성 10개는 모두 조용해요. 더하기 전에는 4+1개를 알렸고 음성 2개를 잘못 알렸어요. 말뭉치를 보며 고친 것이라 일반화 숫자가 아니에요. DAPP-SCAN 저장소들의 이 규칙 결과는 고치기 전과 같아요.
+
+**알면서 남긴 거짓 음성(말뭉치 4개):** 대체를 다른 함수에 맡기는 곳(`return orNew(s)`), 구조 분해 기본값(`const { secretKey = randomBytes(32) } = (await ….get(k)) ?? {}`), `switch (found) { case null: … }`, 만드는 이름도 난수 이름도 없는 새것(`{ secretKey: nacl.box.keyPair().secretKey }`). 줄 단위 검사로는 오탐 없이 가르기 어려워요. 묻는 함수를 부르기만 하고 답을 쓰지 않는 곳도 조용해요.
 
 **거짓 음성 예:** 비공개 상태 저장소가 아닌 곳에 둔 비밀이 없을 때 새로 뽑는 곳(midnight-examples leaderboard `ui/src/contexts/BrowserLeaderboardManager.ts:77-85`, localStorage — A-localstorage-secret이 알려요), 상태 id를 다른 저장소(localStorage 매핑)에서 찾다가 없으면 새 id를 뽑는 곳(midnight-seabattle `battleship-ui/src/contexts/BrowserDeployedGameManager.ts:120-126`, H2·H11 — 새 id 칸은 비어 있으니 결과는 같은 조용한 새 시작), 대체값을 미리 변수에 만들어 두고 넘기는 곳(`const ps = make(); … initialPrivateState: ps`), 읽기와 대체가 다른 함수에 있거나 12줄 밖에 있는 곳, 저장소를 다른 이름으로 받아 부르는 곳(`const store = providers.privateStateProvider; … store.get(…)`), 상태가 없으면 새 계약을 배포하는 쪽으로 빠지는 곳(`if (s) join … else deployContract(…새것)` — 돌아온 참가자는 자리 대신 새 계약을 얻어요). 앞에서 get하지 않고 `findDeployedContract`에 `initialPrivateState`를 주는 곳은 A-join-overwrite가 맡아요.
 
@@ -153,14 +166,16 @@ C3b에서 놓친 것을 보고 더한 규칙이에요. 공식 Level 저장소를
 
 **찾는 것:** 폴더 어딘가에 `privateStateId`가 있고(비공개 상태를 쓰는 호출이 있음), `privateState`를 받는 증인이 있고(C3b: 증인이 없으면 호출이 상태를 못 바꿔요 — midnight-examples private-party), call-guard import나 `.reconcile(` 호출이 없을 때 `submitCallTx(`·`.callTx.<회로>(` 줄.
 
-**실제 예:** example-bboard `api/src/index.ts:141`, sotto `ui/src/chain.ts:134`. (예전 예였던 shadowvault `src/deploy-and-serve.ts:101`은 증인이 없고 `initialPrivateState: {}`라 거짓 양성이었고, C3b 조정 뒤 조용해요.)
+**조용한 때(2026-12-22 추가):** 폴더의 모든 증인이 받은 `privateState`를 그대로 돌려주면(`=> [privateState, …]`, `return [ctx.privateState, …]`) 잃을 새 상태가 없으니 알리지 않아요. 하나라도 다른 값을 돌려주거나, `privateState.x = …`·`.push(` 같은 제자리 변경이 있거나, 무엇을 돌려주는지 안 보이면 전처럼 알려요.
+
+**실제 예:** sereno `cli/src/api.ts:492`(증인 `newNoteRandomness`가 상태를 바꿔요). example-bboard `api/src/index.ts:141`, sotto `ui/src/chain.ts:134`, blindcartel `api/src/index.ts:45`는 증인이 비밀을 읽기만 해서 거짓 양성이었고, 이제 조용해요. (예전 예였던 shadowvault `src/deploy-and-serve.ts:101`은 증인이 없고 `initialPrivateState: {}`라 거짓 양성이었고, C3b 조정 뒤 조용해요.)
 
 **거짓 양성 예:**
-- 비공개 상태를 바꾸지 않는 회로 호출(증인이 받은 상태를 그대로 돌려줌). 폴더 단위로만 보니 회로마다 가르지 못해요. midnight-examples shielded-chips의 호출 10곳이 모두 이 경우였어요(증인이 읽기만 함). [WHEN-NOT](../docs/WHEN-NOT.md) 2번.
+- 상태를 바꾸는 증인이 하나라도 있는 폴더에서, 그 증인을 쓰지 않는 회로 호출. 증인 파일에 증인이 아닌 함수가 배열을 돌려줘도(midnight-seabattle의 `return [cell, …]`) 바꾸는 것으로 봐요. 폴더 단위로만 보니 회로마다 가르지 못해요. midnight-examples shielded-chips의 호출 10곳이 모두 이 경우였어요(증인이 읽기만 함). [WHEN-NOT](../docs/WHEN-NOT.md) 2번.
 - 다른 이름의 일지·복구 코드를 직접 짠 곳(`.reconcile(` 이름이 아니면 모름).
 - 배포 스크립트처럼 한 번 돌리고 사람이 결과를 보는 곳.
 
-**거짓 음성 예:** `privateStateId` 없이 `deployContract`의 `initialPrivateState`로만 상태를 넘기는 앱, `submitTx`를 직접 조립하는 앱, 증인이 다른 폴더(계약 패키지)에 있어 그 폴더만 돌릴 때.
+**거짓 음성 예:** `privateStateId` 없이 `deployContract`의 `initialPrivateState`로만 상태를 넘기는 앱, `submitTx`를 직접 조립하는 앱, 증인이 다른 폴더(계약 패키지)에 있어 그 폴더만 돌릴 때, 증인이 별명으로 상태를 바꿀 때(`const s = privateState; s.n = 1; return [privateState, …]`).
 
 ## C-deploy-no-unload-guard — 배포 중 닫기 경고·복구 경로 없음 (C)
 
