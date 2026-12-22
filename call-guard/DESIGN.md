@@ -105,12 +105,12 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 
 ## 시험으로 지키는 것
 
-숫자는 모두 `test/logs/`의 기록에서 왔어요. 명령과 커밋은 [docs/CRITERIA-EVIDENCE.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/CRITERIA-EVIDENCE.md)에 있어요.
+아래 표의 숫자는 적힌 판(대부분 0.1.0-rc5와 B 묶음)의 기록이고 지금 판의 숫자가 아니에요. 그때 기록은 `test/logs/`에 있어요. 지금 판의 시험 수와 망가뜨리기 요구 수는 `npm test`의 출력과 저장소의 `.github/workflows/ci-call-guard.yml`이 정해요. 명령과 커밋은 [docs/CRITERIA-EVIDENCE.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/CRITERIA-EVIDENCE.md)에 있어요.
 
 | # | 지켜야 할 것 | 시험 | 결과 |
 |---|---|---|---|
 | Q1 | 어느 단계에서 끊겨도 잃음·잘못 저장 0건 | `npm test`(단위·속성·모델: 판정표 14줄(0–13, B 묶음에서 6a·12a), 저장 직후 죽음, 만들다 실패, 죽은 주인, 무작위 시나리오) | B 묶음 `0fdcda5`: ok 247줄, not ok 0줄(로그 파일 없음). 앞선 판: ok 139줄, not ok 0줄(`test/logs/npm-test-F5.txt`, 0.1.0-rc5). 모델 30000개 "invariants held after every step"(`FC_RUNS=30000`) |
-| Q2 | 시험이 실제로 어긴 코드를 잡음 | `node test/mutants.ts`: INVARIANTS.md의 망가뜨리기 12가지 | 12/12 잡음, 덤 21/21(`test/logs/mutants-F5.txt`) |
+| Q2 | 시험이 실제로 어긴 코드를 잡음 | `node test/mutants.ts`: INVARIANTS.md의 망가뜨리기 12가지 | 0.1.0-rc5에서 12/12 잡음, 덤 21/21(`test/logs/mutants-F5.txt`). 지금은 CI가 덤 전부(그 뒤 더한 것 포함)를 요구해요 |
 | Q3 | 안 보이는 거래를 실패로 단정 안 함 | 단위: 대기 후 늦게 들어감 → 저장, 기기 시계는 TTL 지났지만 체인 시간은 전 → 대기, TTL+여유 지나야 버림, 인덱서 안 닿음·시간 초과 → offline. 실제 인덱서 전제 | 통과. Preview 인덱서 8/8(`test/logs/indexer-live-F5.txt`, rc5 조회), 로컬 devnet 인덱서 8/8(`test/logs/indexer-live-devnet-F5.txt`) |
 | Q4 | 같은 상태 동시 호출은 하나만 | 단위(같은 프로세스), 두 OS 프로세스 3경우 × 50회, Chromium 두 탭 | 통과(`test/logs/twoproc-F5.txt`, `test/logs/browser-B3-F5.txt`) |
 | Q5 | 일부만 들어간 거래는 사람이 정함 | 단위: `FailFallible` → `undecidable`, `resolve` drop·set | 통과 |
@@ -138,7 +138,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - 필수 4건: `open({ id })`은 같은 내용일 때만 같은 호출(I42 ①), `open({ phase: 'submitted' })`은 바탕 필수(I42 ③), 다른 원장 시대 항목의 `force`는 TTL + 여유 뒤에만(I38), 기한에 걸려 안 본 항목은 `journal: 'unknown'`(I40).
 - 권장(코드): `open()` TTL < 1e12 거부, `OpenSpec.era`, `stored` 뒤 던지지 않음(I44), `wrap()`의 era·`circuitIds`(I43), guard의 era는 만들 때 한 번(I46), 백그라운드 `InvariantError`는 `warning`(`invariant`)·`watch` `onError`, `DiscardOptions.storedHash`(선택), 둘째 `submitTx` 거부(I45), 이 실행 자신의 제출 전 잔여물은 바로 지움(I20).
 - `reason`(`SettleReason`): 같은 이름의 결과를 화면이 가를 수 있게(ui 갈래 요청, CONTRACTS 5.1). 판정표 줄은 그대로이고 줄마다 `reason`이 정해졌어요(`docs/DECISIONS.md`).
-- 새 조건 I38–I46, runtime `checkForce`·`checkOpened`, 변이 X49–X65. `npm test` ok 325줄(`e1bf292`). model 30000개와 변이 전체는 아직 다시 안 돌렸어요.
+- 새 조건 I38–I46, runtime `checkForce`·`checkOpened`, 변이 X49–X65. 그때 `npm test` ok 325줄(`e1bf292`), model 30000개와 변이 전체는 `934b23a`에서 다시 돌림(로그 파일 없음).
 - Node `worker_threads`는 지원 범위 밖으로 적었어요(README 한계 19).
 
 ### B 묶음 (2026-12-20, `3d364e0`·`7254dbe`, 판 번호는 아직 0.1.1-rc1)

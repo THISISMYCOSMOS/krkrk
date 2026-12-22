@@ -31,6 +31,34 @@ else {
 - **주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 이 주장은 아직 재지 않았어요(측정 예정).** "직접 짠 것보다 더 지킨다"는 주장하지 않아요. 0.1.1-rc2로 잰 T3(봉인 대조군보다 나은 칸이 있나)는 나은 칸 0으로 FAIL이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 시작 길의 지금 근거는 가짜 체인 시험(`test/start.unit.ts` 18/18, `test/start.kill.ts` SIGKILL·새로고침 3장면 × 10회)뿐이고, 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요.
 - 아래부터는 guard를 직접 붙이는 길(Node·브라우저)과 모든 한계예요.
 
+### 시작 길의 권고 코드 (`advice.code`)
+
+`auto`는 앱이 묻지 않고 `advice.run()`으로 체인을 다시 보면 되는 것, `show`는 `advice.text` 한 문장을 보여 줄 것이에요. `sendAgain`이 "예"일 때만 다시 보내기 단추를 켜요. "–"는 보낼 요청이 없는 `join` 쪽이에요.
+
+| `advice.code` | 언제 | `kind` | `sendAgain` |
+|---|---|---|---|
+| `saved` | 앞서 끊긴 요청을 지금 정리해 저장함 | `show` | 아니요 |
+| `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`) | `show` | 예 |
+| `did-not-land` | 체인이 못 들어갔음을 증명함(`dropped`) | `show` | 예 |
+| `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
+| `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
+| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
+| `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
+| `partly-landed` | 일부만 성공했을 수 있음(`undecidable`) | `show` | 아니요 |
+| `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
+| `other-network` | 다른 망의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
+| `unreadable` | 일지를 읽을 수 없음(`unreadable`) | `show` | 아니요 |
+| `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음 | `show` | 아니요 |
+| `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
+| `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
+| `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`) | `show` | 예 |
+| `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
+| `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
+| `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |
+| `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음) | `show` | – |
+| `store-other-network` | `join`·`joinAsNew`: 저장소가 다른 망의 것(`VaultNetworkError`) | `show` | – |
+| `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
+
 ## 왜
 
 midnight-js `submitTx`는 거래가 블록에 들어간 걸 확인한 **뒤에야** 새 비공개 상태를 저장해요. 그 사이에 탭이 닫히거나 프로세스가 죽거나 연결이 끊기면, 거래는 체인에 들어갔는데 기기엔 옛 상태가 남아요. 그 뒤 같은 상태로 하는 호출은 계속 실패해요. 투표 DApp이라면 표가 사라져요(SDK 문서에도 "Private state updates are NOT stored"라고 적혀 있어요). 일반 SDK 대조 기록은 `test/logs/devnet-F5.txt`(로컬 devnet)와 `test/logs/lab-grid-summary.txt` 5절 (a)(가짜 체인, 넘긴 뒤 끊김 15/15칸 분실)예요.
@@ -126,7 +154,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('비공개 상태:', await providers.privateStateProvider.get('ps1'), '/ 일지:', (await guard.pending()).entries.length, '건');
 ```
 
-실제 출력(0.1.1-rc2 꾸러미 tgz를 새 폴더에 설치해 돌림, Node 22.23. `node test/pack/smoke.mjs`는 README.en.md의 같은 예시를 영어 출력으로 돌려요. `callTx:` 줄은 한 줄로 줄였고 txId는 매번 달라요):
+실제 출력(0.1.1-rc3 꾸러미 tgz를 새 폴더에 설치해 돌림, Node 22.23. `node test/pack/smoke.mjs`는 README.en.md의 같은 예시를 영어 출력으로 돌려요. `callTx:` 줄은 한 줄로 줄였고 txId는 매번 달라요):
 
 ```text
 $ node try-call-guard.mjs cut
@@ -396,11 +424,11 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 | `dropped` | 노드에 넘기기 전에 끊겼거나, 체인 시간이 TTL + 여유(기본 120초)를 넘었는데 거래가 없거나 완전히 실패함. 이 거래는 이제 체인에 들어갈 수 없어요. 비공개 상태는 그대로 | 지움 | 필요하면 새로 호출 | "이번 요청은 반영되지 않았어요. 다시 해 주세요." | 다시 하기 버튼. 이번 거래는 들어갈 수 없음이 확인돼서 새 요청을 권해도 돼요. 다만 잔액 맞추기까지 하고 보내기 전에 끊긴 경우 지갑이 그 코인(DUST)을 잠시 묶어 둘 수 있어요(testkit 지갑에서 봄, Lace는 미확인). 바로 다시 했는데 지갑이 잔액 부족이라고 하면 "앞서 보내다 만 요청이 수수료를 잠시 잡고 있어요. 조금 뒤에 다시 하거나 지갑을 다시 열어 주세요"로 안내해요 |
 | `pending` | 인덱서가 "없음"이라고 답했지만 아직 TTL + 여유 전 | 남김 | `retryAfterMs` 뒤 `reconcile()` | "보낸 요청을 확인하고 있어요. 몇 분 걸릴 수 있어요." | 진행 중 표시. 같은 상태를 쓰는 버튼 잠금(누르면 `callTx`가 한 번 더 정리해 보고, 아직이면 `PendingCallError`). 확인은 자동으로(`watch()`) |
 | `offline` | 체인에 물을 수 없었음(답 없음), 또는 기기 저장소·일지 읽기가 실패함, 또는 `scopeNow`가 던짐 | 남김(`journal: 'kept'`) | 연결이 돌아오면 `reconcile()` | "연결이 끊겨 확인하지 못했어요. 연결되면 다시 확인해요." | 오프라인 표시. 같은 상태를 쓰는 버튼 잠금. 새 요청을 권하지 않음 |
-| `undecidable` | 일부만 성공(FailFallible) | 남김 | `resolve(key, action, { id, storedHash })`로 결정 | "요청의 일부만 반영됐어요. 확인이 필요해요." | 같은 상태 잠금 + 운영자·개발자가 `resolve()`로 정하는 경로. 최종 사용자에게 자동 선택을 맡기지 않음. call-guard는 거래 전체 상태만 보므로, `store`는 계약 공개 상태에서 이 호출의 효과를 확인한 뒤에만, 효과가 없음을 확인했으면 `drop`, 모르면 그대로 둠(위 `resolve` 설명) |
-| `conflict` | 착지했지만 그 사이 저장된 비공개 상태가 바뀜(또는 저장된 상태에 값 범위 밖의 값이 있어 비교할 수 없음, I26) | 남김 | `resolve()`로 결정(덮어쓰기는 자동으로 하지 않음) | "다른 곳에서 바뀐 내용과 겹쳐요. 어느 쪽을 남길지 정해야 해요." | 고르는 화면. 결과의 `entry.id`와 `storedHash`를 확인창에 쥐고 있다가 `resolve`에 넘겨요. `StaleDecisionError`면 `reconcile()`을 다시 하고 화면을 다시 그려요. `store`는 그 사이 바뀐 저장 상태를, `drop`은 체인에 들어간 이번 호출의 새 상태를 영구히 버려요. 그래서 `drop`은 `{ allowLanded: true }`를 줄 때만 받아요(I32 다: 저장값에 이 호출이 이미 들어 있음을 확인했거나 잃어도 될 때). 앱이 둘을 합칠 수 있으면 `{ set }`. 앱을 올린 뒤의 `conflict`는 아래 "앱을 올릴 때" |
+| `undecidable` | 일부만 성공(FailFallible) | 남김 | **기본 권고: 그대로 두고 운영자에게 알려요.** 계약의 공개 상태에서 이 호출의 효과를 확인한 뒤에만 `resolve(key, action, { id, storedHash })`로 결정 | "요청의 일부만 반영됐어요. 확인이 필요해요." | 같은 상태 잠금 + 운영자·개발자가 `resolve()`로 정하는 경로. 최종 사용자에게 자동 선택을 맡기지 않음. call-guard는 거래 전체 상태만 보므로, `store`는 계약 공개 상태에서 이 호출의 효과를 확인한 뒤에만, 효과가 없음을 확인했으면 `drop`, 모르면 그대로 둠(위 `resolve` 설명) |
+| `conflict` | 착지했지만 그 사이 저장된 비공개 상태가 바뀜(또는 저장된 상태에 값 범위 밖의 값이 있어 비교할 수 없음, I26) | 남김 | **기본 권고: 백업을 내보낸 뒤 `resolve(key, 'store', seen)`**(체인이 착지를 증명한 상태를 저장). `reason`이 `double-landing`이면 고르지 말고 그대로 두고 운영자에게 알려요. 자동으로 덮어쓰지 않아요 | "다른 곳에서 바뀐 내용과 겹쳐요. 어느 쪽을 남길지 정해야 해요." | 고르는 화면. 결과의 `entry.id`와 `storedHash`를 확인창에 쥐고 있다가 `resolve`에 넘겨요. `StaleDecisionError`면 `reconcile()`을 다시 하고 화면을 다시 그려요. `store`는 그 사이 바뀐 저장 상태를, `drop`은 체인에 들어간 이번 호출의 새 상태를 영구히 버려요. 그래서 `drop`은 `{ allowLanded: true }`를 줄 때만 받아요(I32 다: 저장값에 이 호출이 이미 들어 있음을 확인했거나 잃어도 될 때). 앱이 둘을 합칠 수 있으면 `{ set }`. 앱을 올린 뒤의 `conflict`는 아래 "앱을 올릴 때" |
 | `busy` | 살아 있는 다른 호출(다른 탭·프로세스)이 이 항목을 쥐고 있음, 또는 이 프로세스가 프로세스 간 잠금을 빼앗김(I34: 더 쓰지 않음) | 남김(`journal`이 `unknown`일 수 있음: 다른 쪽이 정리 중) | 나중에 다시 | "다른 창에서 진행 중이에요." | 잠시 뒤 자동으로 다시 `reconcile()` |
-| `unreadable` | 일지 항목을 복호화할 수 없음(비밀번호 틀림, 파일 손상) | 남김 | 비밀번호 확인 또는 `discard()` | "복구 기록을 열 수 없어요. 비밀번호를 확인해 주세요." | 비밀번호 다시 입력. `discard()` 전에는 **영구 손실 경고** 확인창: "지우면 이 요청의 새 비공개 상태가 영구히 사라지고 되돌릴 수 없어요" |
-| `foreign` | 다른 망(제네시스가 다름, 또는 같은 제네시스로 다시 만든 망: 1번 블록이 다르거나 항목의 TTL+여유 뒤에 생김, I14)에서 만든 항목, 다른 계정(`scope`)의 항목, `scope` 없이 적힌 옛 항목(`scope` 있는 guard에게, I29), 또는 지금 계정이 이 guard의 계정이 아님(`scopeNow`, I28). 그대로 두고 보여 줘요 | 남김 | 다른 망이면 그 망이 없어졌을 때 확인 뒤 `discard(key, { id })`, 다른 계정이면 그 계정의 guard로 정리, 옛 항목이면 "계정 이전 절차" | "다른 네트워크나 다른 계정에서 남은 기록이에요." | 망·계정을 잘못 고르지 않았는지 확인. `discard()` 전에 같은 **영구 손실 경고** |
+| `unreadable` | 일지 항목을 복호화할 수 없음(비밀번호 틀림, 파일 손상) | 남김 | **기본 권고: 지우지 말고 비밀번호를 다시 받아 `reconcile()`.** 되살릴 길이 없음을 확인했을 때만 `discard()` | "복구 기록을 열 수 없어요. 비밀번호를 확인해 주세요." | 비밀번호 다시 입력. `discard()` 전에는 **영구 손실 경고** 확인창: "지우면 이 요청의 새 비공개 상태가 영구히 사라지고 되돌릴 수 없어요" |
+| `foreign` | 다른 망(제네시스가 다름, 또는 같은 제네시스로 다시 만든 망: 1번 블록이 다르거나 항목의 TTL+여유 뒤에 생김, I14)에서 만든 항목, 다른 계정(`scope`)의 항목, `scope` 없이 적힌 옛 항목(`scope` 있는 guard에게, I29), 또는 지금 계정이 이 guard의 계정이 아님(`scopeNow`, I28). 그대로 두고 보여 줘요 | 남김 | **기본 권고: 지우지 말고, 항목을 만든 망·계정으로 바꿔 `reconcile()`**(그쪽에서 저절로 정리돼요). 그럴 수 없을 때만: 다른 망이면 그 망이 없어졌을 때 확인 뒤 `discard(key, { id })`, 다른 계정이면 그 계정의 guard로 정리, 옛 항목이면 "계정 이전 절차" | "다른 네트워크나 다른 계정에서 남은 기록이에요." | 망·계정을 잘못 고르지 않았는지 확인. `discard()` 전에 같은 **영구 손실 경고** |
 
 손상된 항목을 지우는 `discard(key, { id, force: true, reason })`도 같은 영구 손실 경고를 거쳐요. 사람이 `reason`을 적고 고르는 손실이에요.
 
@@ -473,7 +501,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 
 ### support: `doctor --bundle`
 
-- 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 `support/browser.ts`의 `browserBundle()`이에요. 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
+- 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 저장소의 `support/browser.ts`에 있는 `browserBundle()`이에요(꾸러미의 공개 진입점이 아니에요, 한계 30). 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
 - 일지를 읽기 전용으로 열고 `EntryInfo`(새 비공개 상태 없음)만 담아요. 비밀번호는 길이 등급만 적어요.
 - 시험(`test/logs/support-unit.txt`): 24개 검사, 두 생산자 모두 스키마 통과, 표식 4개로 찾은 평문 0건.
 - `npx call-guard doctor --bundle --journal <dir>`로도 돌아요(아래 "명령 하나").
@@ -488,8 +516,9 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 ### vault: 공식 Level 저장소를 감싸는 얇은 층
 
 - `@proof-kit/call-guard/vault`의 `createVault({ name, accountId, password, networkId, indexerUri, signingKeyDelegate })`는 공식 `levelPrivateStateProvider`(6.0.0)를 감싼 `PrivateStateProvider`를 돌려줘요. 암호화·계정 분리·비밀번호 교체는 **Level 것 그대로**이고 새 암호는 없어요. vault를 빼도 같은 이름·계정·비밀번호의 맨 Level이 앱 상태를 다 읽어요.
-- 더하는 것: 쓰기마다 메타 표시로 끊긴 쓰기를 다음 접근에서 풀기, `update(addr, id, fn)`(Web Locks 안에서 읽고-고치고-쓰기, 두 탭이 동시에 써도 안 잃음), 처음 열 때 소금 경주 막기, 키마다 세대·계보(백업 판정용), 망 기준점(제네시스가 바뀌면 `foreign-network`: 읽기만, 쓰기 거부, **아무것도 안 지움**), `environment()`.
-- guard와는 `privateStateProvider: vault`, `scope: vault.scope`로 묶어요. 쓰는 법과 한계 8개 전부: [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
+- 더하는 것: 쓰기마다 메타 표시로 끊긴 쓰기를 다음 접근에서 풀기, `update(addr, id, fn)`(Web Locks 안에서 읽고-고치고-쓰기, 두 탭이 동시에 써도 안 잃음), 처음 열 때 소금 경주 막기, 키마다 세대·계보(백업 판정용), 망 기준점, `environment()`.
+- **다른 망의 저장소는 붙이지 않아요.** 저장소에 망 id, 제네시스(0번 블록), 1번 블록을 함께 적고, 다르면 `open()`·`create()`와 모든 쓰기가 `VaultNetworkError`(`storedNetwork`, `currentNetwork`)를 던져요. 아무것도 안 지우고, 맨 `get()`은 읽기가 되고, 원래 망으로 돌아가면 그대로 열려요. 같은 망 id와 제네시스로 다시 만든 devnet도 1번 블록으로 갈라요. 이 칸이 없는 옛 저장소는 그대로 열리고 다음에 망을 읽을 때 채워요. 옛 망의 상태를 치우고 새 망에서 시작하려면 `archive()` 뒤 `rebaseNetwork()`예요.
+- guard와는 `privateStateProvider: vault`, `scope: vault.scope`로 묶어요. 쓰는 법과 한계 전부: [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
 - 시험(실제 Chromium 1243, `test/logs/vault-*.txt`): V1 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료 × 20 = **80/80** 상태·서명 키 같음. V2 두 탭 `update()` 50회씩 → **3/3회** 100 반영·세대 +100(감싸지 않은 대조군은 3회 모두 쓰기를 잃음: 7개, 18개, 14개, `test/logs/vault-browser-v2.txt`). 소금 경주 상태·서명 키 각 **0/10**(대조군 10/10). V3 프로필 파일 전체 표식 **0건**(대조군은 찾힘). V4 본체 브라우저 시험이 vault 위에서 8종 8/8, 전체 **14/14**. 망 바뀜 Q4 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`).
 - **정직한 상태:** 가짜 체인 + 실제 Chromium이에요. 실제 devnet·Lace로는 안 돌렸고, 제3자 앱에 끼우기(V5, bboard)는 아직이에요. 서명 키 멤버 셋(`signingKeyMeta` 등)은 VAULT3(`ac0ff11`)에서 더했어요. 서명 키가 든 백업의 내보내기·가져오기는 Node + memory-level의 진짜 vault 위에서만 시험했어요(`test/logs/portable-realvault.txt`).
 
@@ -504,7 +533,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 
 ### lab: 손실 시험기
 
-- `npx call-guard lab`(저장소에서는 `node lab/cli.ts lab`)이 대상(DApp 구현)을 장면 25개(1–26, 22는 별칭; [lab/README.md](lab/README.md))에 돌려 "체인에 착지한 호출을 기기가 잃는지"를 격자로 보여 줘요. 결과는 `report.json`·`report.html`·`runs.jsonl`. `--runner all`은 자식 프로세스 SIGKILL과 Chromium 탭 닫기까지, `--subject-module`로 내 대상을 붙여요. 자세한 것: [lab/README.md](lab/README.md).
+- `npx call-guard lab`(저장소에서는 `node lab/cli.ts lab`)이 대상(DApp 구현)을 장면 25개(1–26, 22는 별칭; [lab/README.md](lab/README.md))에 돌려 "체인에 착지한 호출을 기기가 잃는지"를 격자로 보여 줘요. 결과는 `report.json`·`report.html`·`runs.jsonl`. `--runner kill`은 자식 프로세스 SIGKILL, `--runner tab`은 Chromium 탭 닫기, `all`은 셋 다예요. **설치한 꾸러미에서는 `fake`와 `kill`만 돌아요**(한계 30). `--subject-module 내파일`로 내 대상을 붙여요. 자세한 것: [lab/README.md](lab/README.md).
 - **정직한 상태:** 가짜 체인만이에요(devnet·testkit 실행기는 아직). `@tab` 실행기는 내장 대상 둘만 돌려요.
 - 격자는 세 벌이고 숫자가 서로 달라요(격자가 달라서예요). 셋 다 출처와 잰 것을 아래 ["격자 숫자 셋"](#격자-숫자-셋)에 적었어요. 390/390 같은 통과 수는 자기 명세 적합 시험이고, 비교 우위가 아니에요.
 
@@ -514,7 +543,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]                    # 일지 읽기만, 항목마다 한 줄
 CALL_GUARD_PASSWORD=... npx call-guard doctor --bundle --journal <dir> [--indexer <url>] [--out f.json]  # 지원 묶음(support)
 npx call-guard audit <폴더> [--json] [--include-tests] [--notes]                                     # 소스 읽기만(audit)
-npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]                               # 손실 시험기(lab)
+npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                                       # 손실 시험기(lab)
 ```
 
 `audit`·`lab`은 부를 때만 불러와서 `doctor`는 그 코드를 읽지 않아요. 꾸러미 smoke(`node test/pack/smoke.mjs`)가 설치한 꾸러미로 네 명령과 진입점 9개(`./start` 포함)를 돌려요.
@@ -547,6 +576,10 @@ npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]          
 24. **지갑 거절 뒤 "다시 해도 괜찮아요"는 같은 일지에서만 맞아요**(I35 S8). 거절된 항목을 먼저 묻는 것은 같은 일지를 쓰는 guard예요. 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청이 늦게 착지해 두 번 될 수 있어요. 그리고 거절된 요청이 다음 호출의 마지막 확인 **뒤에** 착지하면(뒤처진 인덱서로 늦게 보여도) 둘 다 착지해요. 조용하지는 않아요: `conflict`(`double-landing`)로 사람에게 가요. 막으려면 TTL + 여유를 기다려야 해서 고르지 않았어요.
 25. **`open({ phase: 'submitted' })`는 옆의 거절된 호출을 지나간 것으로 적지 않아요**(I35 8 남은 틈). 이미 보낸 호출을 다른 기기에서 옮겨 와 옆으로 옮긴 거절된 호출 곁에 열면 `passedRefused`가 없어요. 둘 다 착지하면 연 호출은 혼자인 듯 `stored`, 옆 호출은 `conflict`(이유 `double-landing`이 아님)로 사람에게 가요(`test/portable.realvault.ts` "limit"). portable은 이 길에 들어가지 않아요: 옆 항목이 있는 키는 내보내지도 가져오지도 않아요(`busy`, open 직전에 다시 물어 `race`). 앱이 `open()`을 직접 부를 때만 남아요.
 26. **`type` 없는 `{ code: 'Rejected' }`는 거절이 아니에요**(S8 좁힘). 모호한 쪽(`CallNotStoredError`, `pending`)이라 TTL + 여유까지 그 비공개 상태의 다음 호출을 기다리게 해요. 진짜 DApp connector 오류는 `type`을 실어요. 앱이 확실히 안 보낸 것을 알면 `submitTx`에서 `NotSentError`를 던져요.
+27. **앱이 저장이 끝난 상태를 스스로 덮어쓰면 막지 못해요**(심사 장면 H13). 끊긴 호출을 다음 시작 때 정리해 저장한 **뒤에** 앱이 새로 만든 값을 `set()`으로 쓰면, 열린 항목이 없고 원해서 한 쓰기와 구별할 표시도 없어요. 첫 값은 `set()` 대신 vault `create()`(시작 길 `joinAsNew()`)로 쓰세요: 저장된 상태가 있으면 거부해요. 정리가 **끝나기 전에** 덮어쓰면 조용하지 않아요: `conflict`로 남고 `resolve(key, 'store', seen)`로 되살려요(`test/vault.h13.ts`).
+28. **한글·악센트 비밀번호는 글자 꼴(NFC·NFD)이 다르면 다른 비밀번호예요.** 일지와 vault 저장소가 그래요. 앱이 비밀번호를 받을 때 `.normalize('NFC')`를 하세요. 틀리면 읽기 불가로 멈추고 지우지 않아요. 백업 파일(portable)은 두 꼴을 다 시도해요.
+29. **`JournalValueError`는 문제가 된 값의 자리(`path`)를 객체 열쇠 이름까지 적어요.** 값은 적지 않아요. 비밀(주소·코드 등)을 객체의 **열쇠 이름**으로 쓰면 오류 기록에 남을 수 있으니, 값 쪽에 두세요(예: `[[비밀, 값], …]`).
+30. **설치한 꾸러미에서 안 되는 것 둘.** `lab --runner tab`·`all`, `lab --bench`, `lab --mutants`는 저장소의 소스와 시험 파일이 있어야 해서 한 줄 오류로 멈춰요(종료 4). 브라우저용 `browserBundle()`은 공개 진입점이 없어요: 앱에서 진단 묶음이 필요하면 저장소의 `support/browser.ts`를 복사하거나 Node에서 `npx call-guard doctor --bundle`을 쓰세요.
 
 불변 조건 문서(docs/INVARIANTS.md)에 적힌 남은 틈, 전부:
 
@@ -581,12 +614,12 @@ npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]          
 
 ## 시험 결과
 
-기록 경로는 저장소 기준이에요(`test/`는 꾸러미에 없어요). 저장소 CI(`.github/workflows/ci-call-guard.yml`)가 `npm test`, 망가뜨리기(이름 붙은 12/12와 덤 88/88 요구), 두 프로세스, Chromium 8종과 평문 검사, 꾸러미 설치 smoke를 돌려요. 아래 표의 기록은 손으로 돌린 결과예요. **0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 smoke, T3뿐이에요.** 나머지 줄은 0.1.0(=rc5) 이전 판의 기록이에요.
+기록 경로는 저장소 기준이에요(`test/`는 꾸러미에 없어요). 이 글의 `test/`·`docs/gate3/`·`docs/product/`·`lab/*.ts` 같은 코드 글꼴 경로는 저장소에서 찾아요. 꾸러미에 든 문서는 링크로 걸었어요. 저장소 CI(`.github/workflows/ci-call-guard.yml`)가 `npm test`, 망가뜨리기(이름 붙은 12개와 덤 전부 요구), 두 프로세스, Chromium 8종과 평문 검사, 꾸러미 설치 smoke를 돌려요. 아래 표의 기록은 손으로 돌린 결과예요. **0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 smoke, T3뿐이에요.** 나머지 줄은 0.1.0(=rc5) 이전 판의 기록이에요.
 
 | 시험 | 환경 | 결과 | 기록 |
 |---|---|---|---|
 | `npm test` | 가짜 SDK·체인, 판정·예외 경로·일지·불변 조건(속성·모델), vault·portable·flow·ui·audit·support·start 시험 | **0.1.1-rc3 + FIX12(wt-fix12, 이 README의 바로 앞 커밋 + 이 문서 변경): ok 469줄, not ok 0줄, exit 0.** 시작 길 시험 `test/start.unit.ts`(18/18)·`test/start.kill.ts`(기본 3회 × 3장면)도 이제 `npm test` 목록에 있어요. 앞선 판: 0.1.1-rc2 + 시작 길(`4956373`) ok 405줄(`test/logs/npm-test-begin.txt`). 적대적 검토(2026-12-22)가 같은 rc2 소스의 사본(봉인 폴더 둘을 뺌)에서 ok 402줄을 봤어요. 앞선 판: 0.1.1-rc1(`bd2afb7`) ok 216줄, 0.1.0-rc5 ok 139줄. 모델 단독 30000개(`FC_RUNS=30000 FC_ONLY=model`)는 `934b23a`에서 위반 0(조정자 기록, 로그 파일 없음) | `test/logs/npm-test-fix12.txt`(앞선 판 `test/logs/npm-test-begin.txt`, `test/logs/npm-test-F5.txt`) |
-| 망가뜨리기 (`npm run test:mutants`) | 불변 조건 문서가 적은 망가뜨리기 12가지와 덤 탐침을 코드 사본에 하나씩 넣고 시험을 돌림 | CI가 이름 붙은 **12/12**와 덤 **88/88**을 요구해요(`.github/workflows/ci-call-guard.yml`, `98d2b69`부터). 88/88을 돌린 로그 파일은 저장소에 없어요. 저장소에 있는 마지막 로그는 0.1.0-rc5의 12/12, 덤 21/21이에요. 그 사이 커밋 기록: `934b23a` 덤 73/73, 0.1.1-rc1(`bd2afb7`) 덤 43/43(둘 다 로그 파일 없음) | `test/logs/mutants-F5.txt` |
+| 망가뜨리기 (`npm run test:mutants`) | 불변 조건 문서가 적은 망가뜨리기 12가지와 덤 탐침을 코드 사본에 하나씩 넣고 시험을 돌림 | CI가 이름 붙은 **12/12**와 덤 탐침 전부를 요구해요(개수는 `.github/workflows/ci-call-guard.yml`에 있고, 탐침을 더할 때마다 같이 올라가요). CI 로그는 저장소에 없어요. 저장소에 있는 마지막 로그는 0.1.0-rc5의 12/12, 덤 21/21이에요. 그 사이 커밋 기록: `934b23a` 덤 73/73, 0.1.1-rc1(`bd2afb7`) 덤 43/43(둘 다 로그 파일 없음) | `test/logs/mutants-F5.txt` |
 | 두 OS 프로세스, 같은 파일 일지 | 실제 프로세스 2개, 같은 일지 폴더·저장소, 가짜 체인. (1) 동시 `callTx` (2) 동시 `reconcile` (3) 한쪽 `callTx` 중 다른 쪽 `reconcile` | 3경우 × 씨앗 7개 모두 50/50(마지막 코드에서는 씨앗 1개, 나머지 6개는 앞선 판): 착지한 상태 덮어쓰기 0, 남의 새 일지 지움 0, 착지한 거래 버림 0 | `test/logs/twoproc-fixed.txt`, `test/logs/twoproc-fixed2.txt`, `test/logs/twoproc-F.txt`, `test/logs/twoproc-F2.txt`(0.1.0-rc2), `test/logs/twoproc-F3.txt`(0.1.0-rc3), `test/logs/twoproc-F4.txt`(0.1.0-rc4), `test/logs/twoproc-F5.txt`(0.1.0-rc5) |
 | 실제 Chromium 종료 4종 + 두 탭 (`npm run test:browser`) | Chromium 1243, 가짜 체인 | 8/8: 정상 닫기·새로고침·렌더러 크래시·브라우저 강제 종료 모두 `stored`, 두 탭 동시 호출은 하나만 통과, 다른 탭 호출 중 `reconcile`은 `busy`, 한 프로필의 두 계정(`scope`)은 서로 `foreign`(7), 제출 뒤 새로고침과 `reconcile` 도중 새로고침 3번도 `stored`(8) | `test/logs/browser-B3-F5.txt` |
 | 브라우저 일지 평문 (`npm run test:browser-plaintext`) | Chromium 1243, 표식 문자열을 담은 비공개 상태로 제출 단계까지 | IndexedDB·프로필 파일 전체에서 표식 0건(살아 있을 때, 강제 종료 뒤, 다시 연 뒤). 암호화를 끈 대조 실행은 찾힘 | `test/logs/browser-plaintext-F5.txt` |
@@ -686,6 +719,7 @@ lab 격자는 세 벌이고, 강한 직접 일지 C와 call-guard를 견준 숫�
 
 ## 변경 기록
 
+- **0.1.1-rc3 뒤 고침 (2026-12-22, 심사 ACCEPTANCE-RC3, 판 번호는 아직 0.1.1-rc3):** **바뀐 동작:** vault `open()`·`create()`가 다른 망의 저장소를 거부해요(`VaultNetworkError`; 옛 이름 `VaultForeignNetworkError`도 같은 클래스). 그래서 시작 길 `join()`도 `store-other-network`로 멈춰요(전에는 읽어서 붙였고, 그 망에서 착지한 호출을 저장할 수 없었어요). 망에 1번 블록을 더해 다시 만든 devnet을 갈라요. portable: 봉투의 `kdf`·`it`를 확인하고, 비밀번호를 NFC·NFD로도 시도하고, 오류마다 `name`이 있어요. audit: `A-silent-fresh`가 더 많은 모양을 잡고, 증인이 상태를 바꾸지 않는 앱에는 `C-call-no-journal`을 내지 않아요. lab: 깨끗한 저장소에서 `npm run test:lab`이 통과하고, 설치본에서 안 되는 실행기는 그렇다고 말해요. `npm test`가 판 번호와 문서 링크를 확인해요.
 - **0.1.1-rc3 (2026-12-22, S8 + FIX12):** **바뀐 동작:** 지갑의 명시적 거절은 항목을 지우지 않고 남겨요(`WalletRefusedError`, `refusedEntry`·`settlesAfter`). 다음 호출이 먼저 체인에 묻고, 착지했으면 보내지 않아요(`RefusedCallLandedError`). 이중 착지는 `conflict`(`double-landing`). 끊긴 호출은 일지에 적은 같은 바이트로 다시 보내요(I47, `resent`). block 1이 없는 인덱서로는 보내지 않아요. `callTx`도 초 단위 TTL을 거부해요. 노드 거절 판정을 좁혔어요. `type` 없는 `Rejected`는 거절이 아니에요. 일지 항목 24칸. 옆 도구(FIX12): ui·start·flow가 새 오류와 이유를 읽고, portable은 S8 표시와 옆 항목이 있는 키를 옮기지 않아요. 위 "0.1.1-rc3 고침(S8)" 절.
 - **시작 길 (2026-12-22, 판 번호는 아직 0.1.1-rc2):** 새 하위 경로 `@proof-kit/call-guard/start`(`startCallGuard`): guard + vault + 잠금 + N1 기본, 결과마다 기본 권고 하나(`advice`)와 `sendAgain`. guard·vault 코드는 바뀌지 않았어요. 문서 [docs/START.md](docs/START.md). README: rc 번호, 격자 숫자 셋의 출처, 통과 수를 지금 기록에 맞춤.
 - **0.1.1-rc2 (2026-12-21, `410e1b4`):** gate 3 측정용으로 판 번호를 고정했어요(tgz sha256 `1cbcee7e…`, `docs/gate3/SEALS.md`). 열한째 물결을 합친 판이에요: vault `open()`/`create()`(N1, 열기는 새 비밀을 만들지 않음), audit `A-silent-fresh`, portable 가져오기가 다른 계약의 자리를 거부(N3). 이 판으로 잰 T3는 FAIL이에요(위 "시험 결과").

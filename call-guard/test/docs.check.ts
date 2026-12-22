@@ -3,11 +3,13 @@
 //      README.md and README.en.md (ACCEPTANCE-RC3 #5: twice the title moved on and the install line did not)
 //   2. links (REPORT §4): a relative link goes to a file that is in the package too; a GitHub link into this package's folder
 //      names a file that exists; a #fragment names a heading of its file. Links to other sites are not fetched.
+//   3. both READMEs' advice table lists exactly the start path's codes (start/advice.ts), with the same kind and sendAgain
 //   node test/docs.check.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ADVICE_CODES } from '../start/advice.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f: string) => readFileSync(path.join(root, f), 'utf8');
@@ -82,6 +84,19 @@ for (const doc of docs) {
   }
 }
 
+// ---- 3. advice codes
+{
+  const table = (text: string) => new Map([...text.matchAll(/^\| `([a-z-]+)` \|.*\| `(auto|show)` \| (예|yes|아니요|no|–) \|$/gm)].map((m) => [m[1], `${m[2]} ${({ 예: 'yes', 아니요: 'no' } as Record<string, string>)[m[3]] ?? m[3]}`]));
+  const src = [...read('start/advice.ts').matchAll(/advice: (auto|show)\('([a-z-]+)', c\)[^}]*sendAgain: (true|false)/g)].map((m) => ({ code: m[2], says: `${m[1]} ${m[3] === 'true' ? 'yes' : 'no'}` }));
+  want(src.length >= 15, `start/advice.ts: only ${src.length} advice literals found, the check reads them by shape`);
+  for (const [f, text] of Object.entries(readmes)) {
+    const t = table(text);
+    for (const c of ADVICE_CODES) want(t.has(c), `${f}: the advice table has no row for ${c} (start/advice.ts)`);
+    for (const c of t.keys()) want((ADVICE_CODES as string[]).includes(c), `${f}: the advice table names ${c}, which start/advice.ts does not have`);
+    for (const x of src) if (t.has(x.code)) want(t.get(x.code) === x.says, `${f}: the advice table says ${x.code} is ${t.get(x.code)}, start/advice.ts says ${x.says}`);
+  }
+}
+
 if (problems.length) { for (const p of problems) console.error(`not ok ${p}`); console.error(`FAIL docs check: ${problems.length} problem(s)`); process.exit(1); }
 for (const p of pending) console.log(`  pending: ${p} is not in the package`);
-console.log(`ok docs check: version ${pkg.version} in package.json, package-lock.json, README.md, README.en.md; ${links} links in ${docs.length} shipped docs (${checks} checks)`);
+console.log(`ok docs check: version ${pkg.version} in package.json, package-lock.json, README.md, README.en.md; ${links} links in ${docs.length} shipped docs; ${ADVICE_CODES.length} advice codes in both READMEs (${checks} checks)`);

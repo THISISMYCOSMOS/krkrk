@@ -30,6 +30,34 @@ else {
 - **The claim is "the same protection as a well-written hand-made implementation, without writing it". It is not measured yet (measurement pending).** We do not claim "better than a hand-written implementation": T3 on 0.1.1-rc2 (any cell better than the sealed control?) found 0 better cells and FAILED ([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md), Korean). The start path's evidence today is fake-chain tests only (`test/start.unit.ts` 18/18, `test/start.kill.ts` SIGKILL and reload, 3 scenes × 10 rounds); it has not run in real Chromium, Lace or devnet.
 - The rest of this page is the guard on its own (Node, browser) and its limits.
 
+### Advice codes of the start path (`advice.code`)
+
+`auto`: the app may look at the chain again with `advice.run()` without asking. `show`: show the one sentence in `advice.text`. Enable a "send again" button only where `sendAgain` is "yes". "–": `join` results, where there is no request to send.
+
+| `advice.code` | When | `kind` | `sendAgain` |
+|---|---|---|---|
+| `saved` | an interrupted request was settled and saved just now | `show` | no |
+| `not-sent` | an error before the hand-over to the node (`wasNotSent`) | `show` | yes |
+| `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
+| `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
+| `offline` | the chain cannot be asked (`offline`) | `auto` | no |
+| `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
+| `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
+| `partly-landed` | may have succeeded only in part (`undecidable`) | `show` | no |
+| `other-account` | a request of another account is open (`foreign`) | `show` | no |
+| `other-network` | a request of another network is open (`foreign`) | `show` | no |
+| `unreadable` | the journal cannot be read (`unreadable`) | `show` | no |
+| `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent | `show` | no |
+| `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
+| `unknown` | an error after which it is not known whether it was sent | `auto` | no |
+| `wallet-refused` | the wallet said it refused (`WalletRefusedError`) | `show` | yes |
+| `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
+| `refused-gone` | an earlier refused request never landed; the one after it stands | `show` | no |
+| `double-landing` | the refused request and the one after it may both have landed | `show` | no |
+| `state-missing` | `join`: this device holds no state (none is created) | `show` | – |
+| `store-other-network` | `join`, `joinAsNew`: the store belongs to another network (`VaultNetworkError`) | `show` | – |
+| `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
+
 ## The gap it fills
 
 midnight-js `submitTx` saves the new private state only **after** it has seen the transaction land in a block. If the tab closes, the process dies or the connection drops after the transaction was handed to the wallet but before that save, the transaction is on chain while the device still holds the old private state. Later calls from that stale state keep failing; in a voting DApp, the vote is lost. (The SDK docs say so: "Private state updates are NOT stored".) Plain-SDK control records: `test/logs/devnet-F5.txt` (local devnet) and `test/logs/lab-grid-summary.txt` section 5 (a) (fake chain, 15/15 after-hand-off cells lost).
@@ -126,7 +154,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('private state:', await providers.privateStateProvider.get('ps1'), '/ journal:', (await guard.pending()).entries.length, 'entries');
 ```
 
-Output (0.1.1-rc2 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
+Output (0.1.1-rc3 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
 
 ```text
 $ node try-call-guard.mjs cut
@@ -270,7 +298,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 
 ### support: `doctor --bundle`
 
-- Builds a diagnostic bundle for support requests: Node `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, browser `browserBundle()` in `support/browser.ts`; both share the schema `call-guard-support/1` (`support/schema.json`).
+- Builds a diagnostic bundle for support requests: Node `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, browser `browserBundle()` in the repository's `support/browser.ts` (not a public entry point of the package, limit 27); both share the schema `call-guard-support/1` (`support/schema.json`).
 - Opens the journal read-only and includes only `EntryInfo` (no new private state); the password only as a length class.
 - `test/logs/support-unit.txt`: 24 checks, both producers validate, plaintext scan 0 over 4 markers.
 - Also runs as `npx call-guard doctor --bundle --journal <dir>` (see "One command" below).
@@ -285,8 +313,9 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 ### vault: a thin layer over the official Level store
 
 - `createVault({ name, accountId, password, networkId, indexerUri, signingKeyDelegate })` from `@proof-kit/call-guard/vault` returns a `PrivateStateProvider` wrapping the official `levelPrivateStateProvider` (6.0.0). Encryption, account separation and password change are **Level's own**; no new crypto. Without the vault, a bare Level store with the same name, account and password reads every app state.
-- What it adds: a meta mark per write so an interrupted write is settled on the next access; `update(addr, id, fn)` (read-modify-write under Web Locks, two tabs writing at once lose nothing); the salt race closed on first open; a generation and lineage per key (for backup verdicts); a network anchor (if the genesis changes: `foreign-network`, reads only, writes refused, **nothing deleted**); `environment()`.
-- Tie it to the guard with `privateStateProvider: vault` and `scope: vault.scope`. Usage and all 8 limits (Korean): [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
+- What it adds: a meta mark per write so an interrupted write is settled on the next access; `update(addr, id, fn)` (read-modify-write under Web Locks, two tabs writing at once lose nothing); the salt race closed on first open; a generation and lineage per key (for backup verdicts); a network anchor; `environment()`.
+- **A store of another network is not attached.** The store records the network id, the genesis (block 0) and block 1; if they differ, `open()`, `create()` and every write throw `VaultNetworkError` (`storedNetwork`, `currentNetwork`). Nothing is deleted, plain `get()` still reads, and the store opens as before back on its own network. A devnet re-created with the same network id and genesis is told apart by block 1. Older stores without these fields still open and are filled in the next time the network is read. To set the old network's state aside and start on the new one: `archive()`, then `rebaseNetwork()`.
+- Tie it to the guard with `privateStateProvider: vault` and `scope: vault.scope`. Usage and all limits (Korean): [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
 - Tests (real Chromium 1243, `test/logs/vault-*.txt`): V1 reload / tab close / renderer crash / browser kill × 20 = **80/80** with state and signing key equal. V2 two tabs × 50 `update()` → **3/3 rounds** with 100 applied and generation +100 (the unwrapped control lost writes in all 3 rounds: 7, 18 and 14, `test/logs/vault-browser-v2.txt`). Salt race, state and signing keys: **0/10** each (control 10/10). V3 plaintext markers in all profile files: **0** (control found them). V4 the core browser trials on top of the vault: 8/8, all **14/14**. Network change Q4 20/20, mutant "network check removed" red in 20/20 (`test/logs/vault-q4.txt`).
 - **Honest status:** fake chain + real Chromium. Not run on devnet or with Lace; adoption in a third-party app (V5, bboard) is not done. The three signing-key members (`signingKeyMeta` etc.) were added in VAULT3 (`ac0ff11`); export and import of a backup with signing keys was tested only on the real vault under Node + memory-level (`test/logs/portable-realvault.txt`).
 
@@ -301,7 +330,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 
 ### lab: the loss tester
 
-- `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 25 scenes (1–26, 22 is an alias; [lab/README.md](lab/README.md)) and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner all` adds a child-process SIGKILL and a Chromium tab close; `--subject-module` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
+- `npx call-guard lab` (in the repository `node lab/cli.ts lab`) runs a subject (a DApp implementation) through 25 scenes (1–26, 22 is an alias; [lab/README.md](lab/README.md)) and shows as a grid whether the device loses a call that landed on chain. Output: `report.json`, `report.html`, `runs.jsonl`. `--runner kill` uses a child-process SIGKILL, `--runner tab` a Chromium tab close, `all` runs the three. **From the installed package only `fake` and `kill` run** (limit 27). `--subject-module yourfile` plugs in your own subject. Details (Korean): [lab/README.md](lab/README.md).
 - **Honest status:** fake chain only (no devnet or testkit runner yet). The `@tab` runner runs only the two built-in subjects.
 - There are three grids and their numbers differ (because the grids differ). Each one, with its log and what it measured, is under ["Three grid numbers"](#three-grid-numbers) below. Pass counts such as 390/390 are a conformance test against our own spec, not a comparative advantage.
 
@@ -311,7 +340,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]                    # reads the journal only, one line per entry
 CALL_GUARD_PASSWORD=... npx call-guard doctor --bundle --journal <dir> [--indexer <url>] [--out f.json]  # support bundle
 npx call-guard audit <folder> [--json] [--include-tests] [--notes]                                   # reads source only
-npx call-guard lab [--runner fake|kill|tab|all] [--runs N] [--out DIR]                               # loss tester
+npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                                       # loss tester
 ```
 
 `audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 9 entry points (`./start` included) from the installed package.
@@ -326,11 +355,11 @@ Values of `reconcile()` results' `outcome` and of `CallNotStoredError.outcome` (
 | `dropped` | Interrupted before reaching the Midnight node, or chain time passed TTL + margin (`ttlMarginMs`, default 120 s) with no successful tx. Private state unchanged | removed | "This request was not applied. Please try again." This transaction can no longer land, so a new request is fine. If the wallet then reports insufficient funds, the interrupted attempt may still hold its fee coin for a while (seen with the testkit wallet): ask to retry a bit later |
 | `pending` | Indexer says "not there" but TTL + margin has not passed | kept | "Checking your request; this can take a few minutes." Buttons using the same state are locked |
 | `offline` | The chain (indexer) could not be reached | kept | "Connection lost; we'll check again when you're back online." Also: the device store or journal failed. No new request |
-| `undecidable` | Partly succeeded (`FailFallible`) | kept | "Only part of the request was applied; this needs review by the app's operator." An operator decides with `resolve()`, never the end user automatically |
-| `conflict` | Landed, but the saved private state changed in the meantime | kept | "This overlaps with a change made elsewhere; choose which to keep." Never overwritten automatically. Keep the result's `entry.id` and `storedHash` for `resolve()`. `'drop'` (keep the other change, lose this landed call's new state) only with `{ allowLanded: true }` |
+| `undecidable` | Partly succeeded (`FailFallible`) | kept | "Only part of the request was applied; this needs review by the app's operator." **Default: leave it as it is and tell the operator**, who decides with `resolve()` only after checking this call's effect in the contract's public state, never the end user automatically |
+| `conflict` | Landed, but the saved private state changed in the meantime | kept | "This overlaps with a change made elsewhere; choose which to keep." **Default: export a backup, then `resolve(key, 'store', seen)`** (saves the state the chain proved landed); with `reason` `double-landing` choose nothing, leave it and tell the operator. Never overwritten automatically. Keep the result's `entry.id` and `storedHash` for `resolve()`. `'drop'` (keep the other change, lose this landed call's new state) only with `{ allowLanded: true }` |
 | `busy` | Another live call (tab or process) holds this entry | kept | "In progress in another window." Retry later automatically |
-| `unreadable` | Journal entry cannot be decrypted (wrong password, damaged file) | kept | "Cannot open the recovery record; check your password." `discard()` needs a **permanent-loss** warning |
-| `foreign` | Entry from another network (different genesis, or a network re-created with the same genesis: block 1 differs or came after the entry's TTL + margin, I14), another account (`scope`), an old entry written without `scope` (seen by a scoped guard), or another account is current (`scopeNow`) | kept | "A record left from another network or account." Same permanent-loss warning before `discard()` |
+| `unreadable` | Journal entry cannot be decrypted (wrong password, damaged file) | kept | "Cannot open the recovery record; check your password." **Default: do not remove it; ask for the password again and `reconcile()`.** `discard()` only when it cannot be recovered; it needs a **permanent-loss** warning |
+| `foreign` | Entry from another network (different genesis, or a network re-created with the same genesis: block 1 differs or came after the entry's TTL + margin, I14), another account (`scope`), an old entry written without `scope` (seen by a scoped guard), or another account is current (`scopeNow`) | kept | "A record left from another network or account." **Default: do not remove it; switch to the network or account that made it and `reconcile()`** (it settles there by itself). Same permanent-loss warning before `discard()` |
 
 Rule: delete only when the chain proves it, never overwrite a saved state that differs from the starting one, and make no decision when the chain cannot be reached. An empty `reconcile()` result means only that no entry is open now; it is not proof that the last call went through.
 
@@ -376,8 +405,12 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 21. **"Fine to try again" after a wallet refusal holds with the same journal only** (I35 S8). Another device, another tool or a cleared journal cannot ask about the refused request, and it may land late: twice. A refused request that lands **after** the next call's last check (or shows late on a lagging indexer) lands together with it; not silently: `conflict` (`double-landing`) for a person. Preventing it would mean waiting TTL + margin, which was not chosen.
 22. **`open({ phase: 'submitted' })` does not mark an aside refused call as passed** (I35 8 residual). A sent call carried in from another device beside a refused call moved aside gets no `passedRefused`; if both land, the opened call is stored as if alone and the aside one is `conflict` (without the `double-landing` reason) for a person (`test/portable.realvault.ts` "limit"). portable never takes this path: keys with an aside entry are neither exported nor imported (`busy`, and asked again right before `open()`: `race`). Only an app calling `open()` itself meets it.
 23. **A `{ code: 'Rejected' }` without `type` is not a refusal** (S8 narrowing): it is ambiguous (`CallNotStoredError`, `pending`) and the private state's next call waits until TTL + margin. Real DApp connector errors carry `type`; an app that knows nothing was sent throws `NotSentError` from `submitTx`.
+24. **An app that overwrites a state already saved is not stopped** (review scene H13). If the interrupted call was settled and saved at the next start and the app **then** writes its own new value with `set()`, no entry is open and nothing tells that write from a wanted one. Write a first value with the vault's `create()` (start path: `joinAsNew()`) instead of `set()`: it refuses when a state is stored. Overwriting **before** it is settled is not silent: it stays `conflict`, and `resolve(key, 'store', seen)` brings the landed state back (`test/vault.h13.ts`).
+25. **A password typed with composed or decomposed letters (Unicode NFC / NFD) is two different passwords** to the journal and the vault store. Call `.normalize('NFC')` on the password in the app. A mismatch stops as unreadable; nothing is deleted. Backup files (portable) are tried in both forms.
+26. **`JournalValueError` names where the bad value sits (`path`), object key names included**, never the value. A secret (an address, a code) used as an object **key** can end up in an error log: keep it on the value side (e.g. `[[secret, value], …]`).
+27. **Two things do not work from the installed package.** `lab --runner tab` and `all`, `lab --bench` and `lab --mutants` need the repository's source and test files and stop with a one-line error (exit 4). The browser's `browserBundle()` has no public entry point: copy `support/browser.ts` from the repository, or use `npx call-guard doctor --bundle` in Node.
 
-The Korean README lists all 23 limits plus every remaining gap from the invariants document.
+The Korean README adds every remaining gap from the invariants document.
 
 ## When not to use it
 
@@ -388,12 +421,12 @@ Details and a quick decision checklist: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Ko
 
 ## Test evidence (summary)
 
-Log paths are in the repository (`test/` is not in the package). CI (`.github/workflows/ci-call-guard.yml`) runs `npm test`, the mutation test (12/12 named and 88/88 extra probes required), two processes, Chromium and the pack smoke. **Re-run on 0.1.1-rc2: `npm test`, the pack smoke and T3 only.**
+Paths in code font such as `test/`, `docs/gate3/`, `docs/product/` and `lab/*.ts` are in the repository, not in the package; documents that ship with the package are linked. CI (`.github/workflows/ci-call-guard.yml`) runs `npm test`, the mutation test (all 12 named and all extra probes required), two processes, Chromium and the pack smoke. **Re-run on 0.1.1-rc2: `npm test`, the pack smoke and T3 only.**
 
 | Test | Result | Log |
 |---|---|---|
 | `npm test` (fake SDK/chain, properties, model; vault, portable, flow, ui, audit, support) | **0.1.1-rc3 + FIX12 (wt-fix12, the commit before this README + this doc change): ok 469, not ok 0, exit 0.** The start-path tests `test/start.unit.ts` (18/18) and `test/start.kill.ts` (3 rounds × 3 scenes by default) are in the `npm test` list now. Earlier: 0.1.1-rc2 + the start path (`4956373`) ok 405 (`test/logs/npm-test-begin.txt`). The adversarial review (2026-12-22) saw ok 402 on a copy of the same rc2 source (two sealed folders left out). Earlier: 0.1.1-rc1 (`bd2afb7`) ok 216, 0.1.0-rc5 ok 139. The 30000-run model alone had 0 violations at `934b23a` (coordinator's record, no log file) | `test/logs/npm-test-fix12.txt` (earlier: `test/logs/npm-test-begin.txt`, `test/logs/npm-test-F5.txt`) |
-| Mutation test | CI requires **12/12** named and **88/88** extra probes (`.github/workflows/ci-call-guard.yml`, since `98d2b69`). No log of an 88/88 run is in the repository. The last log there is 0.1.0-rc5: 12/12 named, 21/21 extra. Commit records in between: `934b23a` 73/73 extra, 0.1.1-rc1 (`bd2afb7`) 43/43 extra (no log files) | `test/logs/mutants-F5.txt` |
+| Mutation test | CI requires **12/12** named and every extra probe (the count is in `.github/workflows/ci-call-guard.yml` and goes up with each probe added). CI logs are not in the repository. The last log there is 0.1.0-rc5: 12/12 named, 21/21 extra. Commit records in between: `934b23a` 73/73 extra, 0.1.1-rc1 (`bd2afb7`) 43/43 extra (no log files) | `test/logs/mutants-F5.txt` |
 | Two OS processes, same file journal | 3 cases × 50 rounds, all 50/50 on each of 7 seeds (1 seed on the final code, 6 on earlier builds): landed-state overwrite 0, landed tx dropped 0 | `test/logs/twoproc-F5.txt` and earlier |
 | Real Chromium (close, reload, renderer crash, kill, two tabs, two accounts) | 8/8 | `test/logs/browser-B3-F5.txt` |
 | Browser journal plaintext | 0 hits in IndexedDB and profile files (control run found them) | `test/logs/browser-plaintext-F5.txt` |
