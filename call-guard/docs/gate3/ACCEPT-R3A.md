@@ -12,6 +12,7 @@
 | 무엇 | 잰 것 | 어떻게 끝나나 |
 |---|---|---|
 | **거절됐다던 거래가 정착 창(기본 30초)보다 늦게 들어가면 여전히 둘 다 착지해요** | 창을 끄고(`refusedSettleMs: 0`, rc3과 같은 동작) devnet 2/2: 체인 +2 / 기기 +1. 창을 켜고 30초를 넘긴 devnet 사례는 안 나왔어요(가장 늦게 본 것이 거절 뒤 22.6초) | `conflict`(`double-landing`)로 사람에게 넘겨요. 조용하지 않아요. 막으려면 TTL+여유(약 12분)를 막아야 해요 |
+| **#1의 표시가 백업을 막아요(내가 새로 만든 것).** 표시가 남은 비공개 상태는 `exportBackup`이 `busy`로 건너뛰고, 가져오기는 "unsettled call … reconcile() first"라고 해요. 상태는 이미 저장됐고 `reconcile()`로는 안 풀려요 | 탐침 [portable-marker.ts](accept-r3a/probes/portable-marker.ts): 건너뜀 1/1, `acknowledge()` 뒤 0 | 표시를 알리거나(`acknowledge()`) 한 번 더 누르면 풀려요. `portable/`은 R3B 몫이라 고치지 않고 확인한 패치를 둬요: [portable-marker.patch](accept-r3a/portable-marker.patch). `doctor`도 표시를 "reconcile() can save or drop it"이라고 말해요(`bin/call-guard.ts`) |
 | **진짜 거절 뒤 바로 다시 누르면 느려졌어요** | devnet: 보통 약 17.5초인 호출이 3회 모두 44.5–46.4초. 이 회로는 증명이 0.1초라 창을 거의 다 기다려요 | 증명·승인에 쓴 시간은 창에 들어가요. 거절부터 30초가 지났으면 0초 |
 | **지운 브라우저 저장소의 상태는 여전히 잃어요**(F7) | `s5-idb-faults` 2가지: 체인 1 / 기기 없음 | 이제 `unknown`이라고 말해요. 같은 저장소에 있는 일지로는 더 할 수 없어요 |
 | **다른 기기, 다른 일지, 다른 도구로 다시 보내면** 앞의 거절된 호출을 물을 수 없어요 | 안 잼(설계 한계) | START.md "지키지 않는 것" 7 |
@@ -81,10 +82,11 @@
 
 ## 4. 검증 줄
 
-코드는 모두 `36fe886`이에요(그 뒤 커밋은 이 문서와 원시 기록, 문장 고침뿐).
+제품 코드는 모두 `36fe886`이에요. 그 뒤 커밋은 문서, 원시 기록, 시험(`5517318`: 모델의 뒷정리와 변이 실행기의 말)뿐이에요.
 
 - `npm test`: exit 0, `ok` 500줄, `not ok` 0줄, 5분 33초. `980147d`는 469줄.
-- `FC_RUNS=30000 node test/invariants.prop.ts`: exit 0. "ok model: 30000 random scenarios …", "ok P-intent: 30000 users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (276.6 s)". 모델에 "보내지 않았다고 들은 뒤에만 다시 누른 의도 하나는, 창 안에 보이는 한 두 번 착지하지 않는다"와 표시·`acknowledge`를 더했어요.
+- `FC_RUNS=30000 node test/invariants.prop.ts`: `36fe886`에서 exit 0, `5517318`에서 서로 다른 씨앗 셋 모두 exit 0. "ok model: 30000 random scenarios …", "ok P-intent: 30000 users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (276.6 s)". 모델에 "보내지 않았다고 들은 뒤에만 다시 누른 의도 하나는, 창 안에 보이는 한 두 번 착지하지 않는다"와 표시·`acknowledge`를 더했어요.
+- 그 사이 `98b55f8`에서 돌린 변이 전체는 155/155를 잡고도, 마지막에 안 고친 사본을 다시 돌릴 때 모델이 실패했어요(exit 1). 20000개씩 세 번 돌려 같은 종류를 찾았어요(seed -1488843016): guard가 아니라 모델의 뒷정리가 틀린 것이에요. 출처(`origin`)가 없는 항목이 있고 원장 시대가 바뀐 뒤 체인을 다시 만들면 guard는 `force`를 달라고 하는데(I37, 나갈 길은 있음), 뒷정리는 상한 항목에만 그럴 거라고 봤어요. 980147d에서도 실패해요. 고정 예로 넣었어요.
 - `node test/upgrade.unit.ts`: exit 0, 28줄.
 - `node test/flow.mutants.ts`: 31/31 잡힘.
 - `npm run -s test:ui-react`: exit 0, 10 passed, 0 failed.
