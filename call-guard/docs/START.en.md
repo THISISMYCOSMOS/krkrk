@@ -36,8 +36,9 @@ async function vote(choice: number) {
 - A result is one of two. `ok: true`: done. `ok: false`: it always carries exactly one `advice`.
   - `advice.kind === 'show'`: one sentence for the person (`advice.text`).
   - `advice.kind === 'auto'`: something the app may do without asking (`advice.run()`: look at the chain again). The watch the start path turns on already does it, so calling it is optional. `text` is what to show meanwhile.
-  - `sendAgain`: whether the same request may be sent again. True only when nothing was sent (`not-sent`) or the chain showed it can no longer land (`did-not-land`).
-- You can switch on `advice.code`: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`. Sentences are Korean when `navigator.language` starts with `ko`, English otherwise (`lang` overrides).
+  - `sendAgain`: whether the same request may be sent again. True only when nothing was sent (`not-sent`), the chain showed it can no longer land (`did-not-land`), or the wallet refused (`wallet-refused`). For `wallet-refused` it holds **only when sent again through this start path's `callTx`**: the same guard over the same journal first asks the chain about the refused request and does not send if it landed (`refused-landed`).
+  - `status` (on failure): `not-sent`, `refused` (the wallet refused), `already-done` (an earlier request said to be refused had landed; this one was not sent), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
+- You can switch on `advice.code`: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`, and four for wallet refusals (S8): `wallet-refused` (the wallet did not approve; it may still land), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's). `Recovery` carries the guard's `reason` too. Sentences are Korean when `navigator.language` starts with `ko`, English otherwise (`lang` overrides).
 
 ## What the start path decides for you
 
@@ -60,6 +61,7 @@ async function vote(choice: number) {
 4. **No silent new secret on a device that holds no private data** (N1): what the official examples' `existing ?? fresh` does is refused.
 5. Two tabs sending on the same private state at once: one goes. Store writes are locked between tabs too.
 6. A request made with another account or on another network is never saved into, or removed from, this account.
+7. **A request the wallet said it refused is not forgotten** (I35 S8). It stays in the journal and is settled from the chain until TTL + margin; when the person presses again, the earlier request is asked about first. If it landed, nothing is sent (`refused-landed`, counted once); if both may have landed, a person gets `double-landing`.
 
 ## What it does not protect
 
@@ -69,13 +71,13 @@ async function vote(choice: number) {
 4. **A person's decision is not made for them.** Only a sentence is shown; choosing (`cg.guard.resolve`) is outside the start path.
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
 6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).
-7. **A known break is being fixed.** 0.1.1-rc2 adversarial review (2026-12-22) item 1: after the wallet answers "rejected", the request can in some cases still land, so `not-sent` / `sendAgain: true` can be wrong then. The start path follows the guard's verdict (`wasNotSent`), so it is fixed when the guard is.
+7. **`sendAgain: true` after a wallet refusal holds on this device and this journal only.** 0.1.1-rc2 adversarial review (2026-12-22) item 1 (after the wallet answers "rejected" the request can still land) is fixed in S8 (`wallet-refused` instead of `not-sent`). Sent again from another device, another tool or a cleared journal, the earlier request cannot be asked about and both may land. A `{ code: 'Rejected' }` without `type` (not a real DApp connector error) is not read as a refusal: `checking` (wait, `sendAgain: false`). An app that knows nothing was sent throws `NotSentError`.
 
 ## Tests
 
 | Test | What | Result |
 |---|---|---|
-| `node test/start.unit.ts` | one process; fake chain, wallet, SDK and `findDeployedContract` (same order as 6.0.0). Option checks, wiring, N1 (an empty device's `join` refused, nothing written; `joinAsNew` once, never over a stored state), one advice per result (9 outcomes × 2 languages), landed, not sent, cut then reload, pending, second call refused, expired, value error, `conflict` | 14/14 (with this page's code line count and type check, `test/logs/start-unit.txt`) |
+| `node test/start.unit.ts` | one process; fake chain, wallet, SDK and `findDeployedContract` (same order as 6.0.0). Option checks, wiring, N1 (an empty device's `join` refused, nothing written; `joinAsNew` once, never over a stored state), one advice per result (9 outcomes × 2 languages), landed, not sent, cut then reload, pending, second call refused, expired, value error, `conflict`, four wallet refusals (refused before relaying → the next call goes, after TTL `refused-gone`; refused after relaying and landed → `refused-landed`; pressed again → `already-done`, not sent; both landed → `double-landing`) | 18/18 (with this page's code line count and type check, `test/logs/start-unit.txt`) |
 | `node test/start.kill.ts` | child processes (Level store on disk, file journal, fake chain in a file). SIGKILL right after the node accepted → next start `saved`; SIGKILL while proving → `did-not-land` (`sendAgain: true`); clean exit before the block (a reload) → `checking` → after the block `saved` | 10 rounds × 3 scenes (`test/logs/start-kill.txt`; 3 by default), landed requests lost 0, counted twice 0 |
 
 **Honest status:** both are a fake chain in Node. The start path has not run in real Chromium, Lace or devnet yet. In place of the browser's IndexedDB and Web Locks the tests pass a file journal, `memoryLocks()` and process liveness (`StartEnvironment`; a browser DApp passes none).

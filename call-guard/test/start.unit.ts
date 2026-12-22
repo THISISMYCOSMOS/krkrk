@@ -243,7 +243,17 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   assert.equal(d3.advice.code, 'double-landing', 'the next call shows the person the double landing');
   assert.equal(d3.sendAgain, false);
   s.stop();
-  ok('S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice');
+  // e) a { code: 'Rejected' } without type is not a DApp connector refusal (S8 narrowed it): ambiguous, wait
+  const io2 = memoryWorld(); const d2v = device(io2); const h2: Hooks = {};
+  const s2 = await d2v.start(h2);
+  await s2.joinAsNew(SPEC, { votes: 0, secret: 'mine' });
+  const j2 = await s2.join(SPEC); if (!j2.ok) throw new Error('join');
+  h2.refuse = 'untyped';
+  const e1 = notOk(await j2.contract.callTx.vote('yes'));
+  assert.ok(e1.error instanceof CallNotStoredError);
+  assert.deepEqual([e1.status, e1.advice.kind, e1.advice.code, e1.sendAgain], ['waiting', 'auto', 'checking', false]);
+  s2.stop();
+  ok('S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice; a { code: Rejected } without type -> waiting / checking (auto, sendAgain false)');
 }
 
 // ---- 4b. a store made on another network: reads go on, joinAsNew writes nothing (store-other-network)

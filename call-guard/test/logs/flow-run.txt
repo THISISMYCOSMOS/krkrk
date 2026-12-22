@@ -1,4 +1,4 @@
-# node test/flow.run.ts (v22.23.5)
+# node test/flow.run.ts (v22.23.5), 2026-12-22T07:44:22Z, on 66c6f34 (wt-fix12)
 ok  not sent twice, then stored: 3 sends, all through callTx
 ok  retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept)
 ok  pending: never sends again; waits, reconciles, stored -> done
@@ -34,7 +34,13 @@ ok  REPORT §2 나: the lease is renewed while a long send runs (another tab sta
 ok  REPORT §2 나: a finished drive releases its claim (the next tab is not kept out)
 ok  REPORT §2 나: a restart within the dead holder's lease -> "claimed" with retryAfterMs, nothing sent
 ok  REPORT §1 (flow side): "not sent" after flow saw this send's beforeSubmit -> not taken: wait, sent stays maybe, no send; the chain decides
+ok  S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx
+ok  S8: refused, then retry(key): the guard finds the refused send landed (RefusedCallLandedError) -> done.refused-landed, intent gone, the action once
+ok  S8: refused, the watch saw it land -> resume(): the recorded refused entry stored -> done.refused-landed, 0 sends
+ok  S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)
+ok  S8: double landing -> a person: the slot row (conflict double-landing) and an aside row of this intent's refused entry both win over "done"
+ok  S8: WalletRefusedError after flow saw this send's beforeSubmit -> still the person's refusal (not a silent wait), sent maybe
 ok  claimMode: Web Locks, else the store's compareAndSet, else none
 ok  f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)
 
-flow.run: 37 cases ok
+flow.run: 43 cases ok

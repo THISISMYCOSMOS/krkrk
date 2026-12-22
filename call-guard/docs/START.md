@@ -36,8 +36,9 @@ async function vote(choice: number) {
 - 결과는 둘 중 하나예요. `ok: true`면 끝. `ok: false`면 `advice`가 꼭 하나 있어요.
   - `advice.kind === 'show'`: 사람에게 보일 문장 하나(`advice.text`).
   - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
-  - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`)만 참이에요.
-- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`. 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
+  - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 그리고 지갑이 거절했을 때(`wallet-refused`)만 참이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`).
+  - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(거절됐다던 앞 요청이 들어가 있었음, 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
+- `advice.code`로 갈라도 돼요: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `store-other-network`, `join-failed`, 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫). `Recovery`에는 guard의 이유(`reason`)도 실려요. 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
 
 ## 시작 길이 대신 정한 것
 
@@ -60,6 +61,7 @@ async function vote(choice: number) {
 4. **비공개 데이터가 없는 기기에서 조용히 새 비밀로 시작하지 않아요**(N1). 공식 예제의 `existing ?? fresh`가 하는 일을 막아요.
 5. 같은 비공개 상태에 두 탭이 동시에 보내면 하나만 가요. 저장소 쓰기도 탭 사이에 잠가요.
 6. 다른 계정·다른 네트워크에서 하던 요청을 이 계정에 저장하거나 지우지 않아요.
+7. **지갑이 거절했다고 답해도 그 요청을 잊지 않아요**(I35 S8). 일지에 남겨 TTL+여유까지 체인에서 정하고, 사람이 다시 누르면 앞 요청이 들어갔는지 먼저 물어요. 들어갔으면 보내지 않고 `refused-landed`(한 번만 셈), 둘 다 들어갔을 수 있으면 `double-landing`으로 사람에게 넘겨요.
 
 ## 지키지 않는 것
 
@@ -69,13 +71,13 @@ async function vote(choice: number) {
 4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
-7. **아직 고치는 중인 깨짐이 있어요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번: 지갑이 "거절"이라고 답한 뒤 그 요청이 실제로는 들어갈 수 있는 경우가 있어, 그때 `not-sent`·`sendAgain: true`가 틀릴 수 있어요. 시작 길은 guard의 판정(`wasNotSent`)을 그대로 따르니, guard가 고쳐지면 같이 고쳐져요.
+7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요.
 
 ## 시험
 
 | 시험 | 무엇 | 결과 |
 |---|---|---|
-| `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict` | 14/14(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
+| `node test/start.unit.ts` | 한 프로세스, 가짜 체인·지갑·SDK·`findDeployedContract`(6.0.0과 같은 순서). 옵션 검사, 배선, N1(빈 기기 `join` → 거부·쓴 것 0, `joinAsNew`는 한 번만·덮지 않음), 결과마다 권고 하나(9가지 결과 × 2개 언어), 성공·안 보냄·끊김 뒤 새로고침·대기·두 번째 호출 거부·만료·값 오류·`conflict`, 지갑 거절 넷(전달 전 거절 → 다음 호출 감·만료 뒤 `refused-gone`, 전달 뒤 거절·착지 → `refused-landed`, 다시 누름 → `already-done`·안 보냄, 둘 다 착지 → `double-landing`) | 18/18(문서의 코드 줄 수·형 검사 포함, `test/logs/start-unit.txt`) |
 | `node test/start.kill.ts` | 자식 프로세스(디스크의 Level 저장소·파일 일지·파일 가짜 체인). 노드가 받은 직후 SIGKILL → 다음 시작 `saved`, 증명 중 SIGKILL → `did-not-land`(`sendAgain: true`), 블록 전 정상 종료(새로고침) → `checking` → 블록 뒤 `saved` | 10회 × 3장면(`test/logs/start-kill.txt`, 기본 실행은 3회), 착지한 요청 분실 0, 두 번 셈 0 |
 
 **정직한 상태:** 둘 다 가짜 체인이고 Node예요. 시작 길을 실제 Chromium·Lace·devnet에서는 아직 돌리지 않았어요. 브라우저의 IndexedDB·Web Locks 대신 시험은 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
