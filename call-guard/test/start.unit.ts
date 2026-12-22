@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type StartEnvironment, type CallOutcome } from '../start/index.ts';
 import { adviceForOutcome, adviceForError, textOf, ADVICE_CODES, type Advice } from '../start/advice.ts';
-import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, type Outcome } from '../src/browser.ts';
+import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { memoryLocks } from '../vault/index.ts';
 import { ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
@@ -174,6 +174,78 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('conflict: recover -> show landed-but-changed, nothing overwritten; the next call is refused with the same advice');
 }
 
+// ---- 4c. S8 (I35 S8, I47): the wallet refuses. Not "nothing changed": the entry is kept; the next call through this
+// start path checks it first; a refused call that landed is done (not sent twice); both landing goes to a person
+{
+  const io = memoryWorld(); const d = device(io);
+  const hooks: Hooks = {};
+  const s = await d.start(hooks);
+  await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' });
+  const j = await s.join(SPEC); if (!j.ok) throw new Error('join');
+  const votes = async () => ((await s.vault.forContract(ADDR).get(PSID)) as any).votes;
+
+  // a) refused before relaying: refused / wallet-refused, sendAgain true (this path checks first), not "nothing changed"
+  hooks.refuse = 'before';
+  const a1 = notOk(await j.contract.callTx.vote('yes'));
+  delete hooks.refuse;
+  assert.ok(a1.error instanceof WalletRefusedError);
+  assert.deepEqual([a1.status, a1.advice.kind, a1.advice.code, a1.sendAgain], ['refused', 'show', 'wallet-refused', true]); oneSentence(a1.advice);
+  assert.doesNotMatch(a1.advice.text, /Nothing changed/);
+  assert.doesNotMatch(textOf('wallet-refused', 'ko'), /아무것도 바뀌지 않았/);
+  assert.equal((await s.guard.pending()).entries.length, 1, 'the refused entry is kept');
+  const rec = await s.recover();
+  assert.deepEqual(rec.map((r) => [r.outcome, r.advice.code, r.sendAgain]), [['pending', 'wallet-refused', true]], 'recovery of a refused entry in its slot: wallet-refused, not "checking, do not send"');
+  const a2 = await j.contract.callTx.vote('yes');
+  assert.equal(a2.ok, true, 'the next call is not blocked by the refused entry');
+  assert.equal(await votes(), 1);
+  edit(io, (w) => { w.chainTime += 3_600_000; });
+  const gone = await s.recover();
+  assert.deepEqual(gone.map((r) => [r.outcome, r.advice.code, r.sendAgain]), [['dropped', 'refused-gone', false]], 'the aside refused entry expires: refused-gone, the later call stands');
+  assert.equal((await s.guard.pending()).entries.length, 0);
+  ok('S8 a: wallet refuses -> refused / wallet-refused (show, sendAgain true, not "nothing changed"), entry kept; recovery says wallet-refused; next call sent and saved; after TTL the aside entry -> refused-gone, sendAgain false');
+
+  // b) refused after relaying and it lands: recovery -> refused-landed (saved, do not send again)
+  hooks.refuse = 'after-relay';
+  const b1 = notOk(await j.contract.callTx.vote('yes'));
+  delete hooks.refuse;
+  assert.equal(b1.advice.code, 'wallet-refused');
+  const brec = await s.recover();
+  assert.deepEqual(brec.map((r) => [r.outcome, r.advice.code, r.sendAgain]), [['stored', 'refused-landed', false]]);
+  assert.equal(await votes(), 2, 'the refused call that landed is saved once');
+  ok('S8 b: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), votes 2');
+
+  // c) refused after relaying, landed, the person presses again: RefusedCallLandedError -> already-done, sent once
+  hooks.refuse = 'after-relay';
+  notOk(await j.contract.callTx.vote('yes'));
+  delete hooks.refuse;
+  const sent = Object.keys(io.read().landed).length;
+  const c1 = notOk(await j.contract.callTx.vote('yes'));
+  assert.ok(c1.error instanceof RefusedCallLandedError);
+  assert.deepEqual([c1.status, c1.advice.kind, c1.advice.code, c1.sendAgain], ['already-done', 'show', 'refused-landed', false]); oneSentence(c1.advice);
+  assert.equal(Object.keys(io.read().landed).length, sent, 'the new call was not sent');
+  assert.equal(await votes(), 3, 'done once, not twice');
+  ok('S8 c: refused after relaying, landed, pressed again -> RefusedCallLandedError: already-done / refused-landed (show, sendAgain false), not sent, votes 3');
+
+  // d) refused after relaying, still in the mempool; the next call goes and lands; then the refused one lands too
+  edit(io, (w) => { w.landOnSubmit = false; });
+  hooks.refuse = 'after-relay';
+  notOk(await j.contract.callTx.vote('yes'));
+  delete hooks.refuse;
+  const held = Object.keys(io.read().mempool);
+  edit(io, (w) => { w.landOnSubmit = true; });
+  const d2 = await j.contract.callTx.vote('yes');
+  assert.equal(d2.ok, true, 'the refused entry is not on the chain: the next call goes');
+  edit(io, (w) => { for (const id of held) w.landed[id] = 500; w.mempool = {}; });
+  const drec = await s.recover();
+  assert.deepEqual(drec.map((r) => [r.outcome, r.reason, r.advice.kind, r.advice.code, r.sendAgain]), [['conflict', 'double-landing', 'show', 'double-landing', false]]);
+  oneSentence(drec[0].advice);
+  const d3 = notOk(await j.contract.callTx.vote('yes'));
+  assert.equal(d3.advice.code, 'double-landing', 'the next call shows the person the double landing');
+  assert.equal(d3.sendAgain, false);
+  s.stop();
+  ok('S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice');
+}
+
 // ---- 4b. a store made on another network: reads go on, joinAsNew writes nothing (store-other-network)
 {
   const io = memoryWorld(); const d = device(io);
@@ -229,6 +301,26 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   assert.deepEqual([e(cns).advice.code, e(cns).sendAgain, e(cns).status], ['did-not-land', true, 'did-not-land']);
   const und = new CallNotStoredError({ id: 'i1', circuitId: 'vote', scope: COIN }, 'undecidable', 'FailFallible');
   assert.deepEqual([e(und).advice.code, e(und).status], ['partly-landed', 'needs-person']);
+  // S8 rows of the table
+  const o = (x: Outcome, d: any) => { const r = adviceForOutcome(x, COIN, ctx('en'), d); return [r.advice.code, r.sendAgain]; };
+  assert.deepEqual(o('stored', { refused: true }), ['refused-landed', false]);
+  assert.deepEqual(o('stored', { refused: true, aside: true }), ['refused-landed', false]);
+  assert.deepEqual(o('dropped', { refused: true, aside: true }), ['refused-gone', false]);
+  assert.deepEqual(o('dropped', { refused: true }), ['did-not-land', true], 'a refused entry still in its slot that cannot land: did-not-land');
+  assert.deepEqual(o('pending', { refused: true, reason: 'refused-until-ttl' }), ['wallet-refused', true]);
+  assert.deepEqual(o('pending', { refused: true, reason: 'refused-until-ttl', aside: true }), ['checking', false], 'aside: a later call went; wait for the refused one');
+  assert.deepEqual(o('pending', { reason: 'resent' }), ['checking', false]);
+  assert.deepEqual(o('conflict', { reason: 'double-landing' }), ['double-landing', false]);
+  assert.deepEqual(o('undecidable', { reason: 'double-landing' }), ['double-landing', false]);
+  const ent = { id: 'r1', circuitId: 'vote', scope: COIN, phase: 'submitted', refused: '2026-12-22T00:00:00.000Z' } as any;
+  const wr = new WalletRefusedError(Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' }), ent, 'kept', undefined, '');
+  assert.deepEqual([e(wr).status, e(wr).advice.code, e(wr).sendAgain], ['refused', 'wallet-refused', true], 'WalletRefusedError before wasNotSent');
+  const rl = new RefusedCallLandedError(ent, { key: 'k.r.r1', entry: ent, outcome: 'stored', detail: 'landed', ms: 1, journal: 'removed' } as any);
+  assert.deepEqual([e(rl).status, e(rl).advice.code, e(rl).sendAgain], ['already-done', 'refused-landed', false], 'RefusedCallLandedError before PendingCallError');
+  const rlc = new RefusedCallLandedError(ent, { key: 'k.r.r1', entry: ent, outcome: 'conflict', reason: 'double-landing', detail: 'both', ms: 1, journal: 'kept' } as any);
+  assert.deepEqual([e(rlc).status, e(rlc).advice.code, e(rlc).sendAgain], ['needs-person', 'double-landing', false]);
+  const pdl = new PendingCallError({ id: 'p1', circuitId: 'vote', scope: COIN }, 'x', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: 'both', ms: 1, journal: 'kept' } as any);
+  assert.deepEqual([e(pdl).advice.code, e(pdl).sendAgain], ['double-landing', false]);
   ok(`table: ${OUT.length} outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; ${ADVICE_CODES.length} codes have text`);
 }
 

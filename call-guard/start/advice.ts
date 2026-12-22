@@ -3,13 +3,18 @@
 // again, which the start path's watch already does) or 'show' (one plain sentence to show the person). sendAgain says
 // whether starting the same request again is safe: true only when call-guard knows the bytes never reached the node
 // (wasNotSent, I35) or the chain proved the call can no longer land (dropped).
-import { CallNotStoredError, PendingCallError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, type SettleResult, type Outcome } from '../src/browser.ts';
+// S8 (I35 S8, I47): a wallet refusal (WalletRefusedError) is not "nothing was sent": the wallet may have relayed the
+// bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
+// journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
+// is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
+import { CallNotStoredError, PendingCallError, RefusedCallLandedError, WalletRefusedError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, isSideKey, type SettleResult, type Outcome } from '../src/browser.ts';
 
 export type Lang = 'ko' | 'en';
 export type AdviceCode =
   | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
-  | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed';
+  | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
+  | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing';
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
 export type Advice =
@@ -81,6 +86,22 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '이 기기의 저장소는 다른 네트워크에서 만든 것이라, 읽기만 하고 아무것도 쓰거나 지우지 않았어요. 앱 운영자에게 알려 주세요.',
     en: 'This device\'s store was made on another network, so it was only read and nothing was written or removed. Please tell the app\'s team.',
   },
+  'wallet-refused': {
+    ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 보내면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고, 들어갔으면 두 번 보내지 않아요.',
+    en: 'The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all, and does not send it twice if it did.',
+  },
+  'refused-landed': {
+    ko: '지갑이 거절했다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요.',
+    en: 'The request the wallet said it refused got onto the chain after all and is now saved on this device. There is no need to send it again.',
+  },
+  'refused-gone': {
+    ko: '지갑이 거절했던 앞 요청은 끝내 체인에 들어가지 않았어요. 그 뒤에 한 요청은 그대로예요.',
+    en: 'The earlier request the wallet refused never got onto the chain. The request made after it is not affected.',
+  },
+  'double-landing': {
+    ko: '지갑이 거절했다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Both the request the wallet said it refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+  },
   'join-failed': {
     ko: '계약에 연결하지 못했어요. 비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요.',
     en: 'Could not connect to the contract. Your private data did not change; please try again in a moment.',
@@ -94,8 +115,30 @@ export interface AdviceContext { lang: Lang; scope: string; recover: () => Promi
 const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang) });
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
 
+/**
+ * What else a settle result says (S8): its reason, whether its entry is a wallet-refused one (entry.refused), and whether
+ * it was moved aside (a later call stepped past it: key <slot>.r.<id>, entry.slot).
+ */
+export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean }
+/** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
+export const detailOf = (r: Pick<SettleResult, 'key' | 'reason'> & { entry?: { refused?: unknown; slot?: unknown } }): OutcomeDetail => ({
+  ...(r.reason !== undefined ? { reason: r.reason } : {}),
+  ...(r.entry?.refused ? { refused: true } : {}),
+  ...(isSideKey(r.key) || (typeof r.entry?.slot === 'string' && r.entry.slot !== '') ? { aside: true } : {}),
+});
+
 /** One advice per settle outcome (reconcile() result, CallNotStoredError, PendingCallError.settled). */
-export function adviceForOutcome(outcome: Outcome, entryScope: string | undefined, c: AdviceContext): { advice: Advice; sendAgain: boolean } {
+export function adviceForOutcome(outcome: Outcome, entryScope: string | undefined, c: AdviceContext, d: OutcomeDetail = {}): { advice: Advice; sendAgain: boolean } {
+  // S8 (I35 8): the refused call and a later one may both have landed: a person decides, nothing was written
+  if (d.reason === 'double-landing') return { advice: show('double-landing', c), sendAgain: false };
+  if (d.refused) {
+    // the call the wallet said it refused landed after all: saved, the action is done (not "try again")
+    if (outcome === 'stored') return { advice: show('refused-landed', c), sendAgain: false };
+    // moved aside and gone: the later call stands; sending "the same request" again would be a second one
+    if (outcome === 'dropped' && d.aside) return { advice: show('refused-gone', c), sendAgain: false };
+    // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
+    if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show('wallet-refused', c), sendAgain: true };
+  }
   switch (outcome) {
     case 'stored': return { advice: show('saved', c), sendAgain: false };
     case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
@@ -109,9 +152,12 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   }
 }
 
-export type CallStatus = 'not-sent' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
+/** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': a refused call landed. */
+export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
 const statusOf = (code: AdviceCode): CallStatus =>
-  code === 'not-sent' || code === 'app-bug' ? 'not-sent'
+  code === 'wallet-refused' ? 'refused'
+  : code === 'refused-landed' ? 'already-done'
+  : code === 'not-sent' || code === 'app-bug' ? 'not-sent'
     : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' ? 'did-not-land'
         : code === 'stopped' ? 'stopped'
@@ -122,17 +168,26 @@ const statusOf = (code: AdviceCode): CallStatus =>
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
-  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c));
+  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.entry?.refused ? { refused: true } : {}) }));
+  // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
+  if (e instanceof RefusedCallLandedError) {
+    const s = e.settled;
+    if (!s || s.outcome === 'stored') return pick({ advice: show('refused-landed', c), sendAgain: false });
+    return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)), sendAgain: false });
+  }
   if (e instanceof PendingCallError) {
     const s: SettleResult | undefined = e.settled;
+    if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy' && s.outcome !== 'offline') {
-      return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c), sendAgain: false });
+      return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)), sendAgain: false });
     }
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
+  // S8: before wasNotSent (WalletRefusedError is a NotSentError): not "nothing changed"; the entry is kept and checked
+  if (e instanceof WalletRefusedError) return pick({ advice: show('wallet-refused', c), sendAgain: true });
   if (wasNotSent(e)) return pick({ advice: show('not-sent', c), sendAgain: true });
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }

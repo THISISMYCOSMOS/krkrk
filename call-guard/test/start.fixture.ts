@@ -28,7 +28,9 @@ export const fileWorld = (file: string): WorldIo => ({
 });
 export const edit = (io: WorldIo, f: (w: World) => void) => { const w = io.read(); f(w); io.write(w); };
 
-export interface Hooks { afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any }
+/** refuse (S8): the wallet answers DAppConnectorAPIError Rejected, 'before' relaying anything or 'after-relay' (the node has the bytes). */
+export interface Hooks { afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' }
+const rejected = () => Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' });
 
 export function fakeChain(io: WorldIo) {
   return {
@@ -50,8 +52,10 @@ export function fakeProviders(io: WorldIo, hooks: Hooks = {}, config: Record<str
     midnightProvider: {
       async submitTx(tx: { id: string }) {
         hooks.beforeSubmit?.();
+        if (hooks.refuse === 'before') throw rejected();
         edit(io, (w) => { if (w.landOnSubmit) w.landed[tx.id] = Object.keys(w.landed).length + 1; else w.mempool[tx.id] = true; });
         hooks.afterSubmit?.(tx.id);
+        if (hooks.refuse === 'after-relay') throw rejected();
         return tx.id;
       },
     },

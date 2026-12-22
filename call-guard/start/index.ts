@@ -14,7 +14,7 @@
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts).
 import { createCallGuard, IndexedDbJournalStore, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, VaultStateMissingError, VaultStateExistsError, VaultForeignNetworkError, type Vault, type LockManagerLike } from '../vault/index.ts';
-import { adviceForError, adviceForOutcome, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { adviceForError, adviceForOutcome, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 
@@ -51,7 +51,9 @@ export interface StartEnvironment {
 /** One open call after recovery, with its one recommendation. */
 export interface Recovery {
   key: string; circuitId?: string; outcome: Outcome; detail: string;
-  /** Safe to start the same request again (only after dropped). */
+  /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
+  reason?: string;
+  /** Safe to start the same request again (after dropped; S8: a refused call still in its slot, through this start path only). */
   sendAgain: boolean;
   advice: Advice;
 }
@@ -131,8 +133,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
 
   const ctx = { lang, scope: vault.scope, recover: () => recover() };
   const view = (r: SettleResult): Recovery => {
-    const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx);
-    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, sendAgain, advice };
+    const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r));
+    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice };
   };
   async function recover(): Promise<Recovery[]> { return (await guard.reconcile({ deadlineMs: 20_000 })).map(view); }
   const recovered = await recover();
