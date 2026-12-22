@@ -1,0 +1,11 @@
+00:44:10 wallet seed …01: starting and syncing
+2026-12-22 00:44:10        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 00:44:10        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 00:44:10        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 00:44:10        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+00:44:40 wallet synced; coin 1bd4f827be97…
+00:45:14 [1/622] cg-rc2 S3.refresh.backup-import #1 34 s: next ok chain 2 dev {"B":1} t 17113 export failed: call-guard portable: the chain could not be read (observe: no tx ids); no backup was made
+00:45:50 [2/622] obr S3.refresh.backup-import #1 36 s: next ok chain 2 dev {"B":2} t 17236 
+00:46:26 [3/622] cg-rc2 S3.refresh.backup-import #2 36 s: next ok chain 2 dev {"B":1} t 16353 export failed: call-guard portable: the chain could not be read (observe: no tx ids); no backup was made
+00:47:32 [4/622] obr S3.refresh.backup-import #2 67 s: next ok chain 3 dev {"B":3} t 47179 
+00:48:08 [5/622] cg-rc2 S3.refresh.backup-import #3 36 s: next ok chain 2 dev {"B":1} t 18484 export failed: call-guard portable: the chain could not be read (observe: no tx ids); no backup was made

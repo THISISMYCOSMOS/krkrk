@@ -1,0 +1,85 @@
+01:06:56 wallet seed …01: starting and syncing
+2026-12-22 01:06:57        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 01:06:57        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 01:06:57        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-22 01:06:57        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+01:07:26 wallet synced; coin 1bd4f827be97…
+01:08:02 [1/615] obr S3.refresh.backup-import #3 36 s: next ok chain 2 dev {"B":2} t 18555 
+01:11:38 [2/615] cg-rc2 S3.refresh.backup-import #5 216 s: next ok chain 2 dev {"B":2} t 197825 
+01:12:44 [3/615] obr S3.refresh.backup-import #5 65 s: next ok chain 3 dev {"B":3} t 47121 
+01:14:08 [4/615] cg-rc2 S3.offline.backup-import #1 84 s: next ok chain 3 dev {"B":3} t 49079 
+01:15:32 [5/615] obr S3.offline.backup-import #1 84 s: next ok chain 3 dev {"B":3} t 49048 
+01:19:44 [6/615] cg-rc2 S3.offline.backup-import #2 252 s: next ok chain 2 dev {"B":2} t 232483 
+01:21:20 [7/615] obr S3.offline.backup-import #2 96 s: next ok chain 3 dev {"B":3} t 76470 
+01:25:32 [8/615] cg-rc2 S3.offline.backup-import #3 252 s: next ok chain 2 dev {"B":2} t 233468 
+01:27:08 [9/615] obr S3.offline.backup-import #3 96 s: next ok chain 3 dev {"B":3} t 77821 
+01:31:20 [10/615] cg-rc2 S3.offline.backup-import #4 252 s: next ok chain 2 dev {"B":2} t 233728 
+01:32:56 [11/615] obr S3.offline.backup-import #4 96 s: next ok chain 3 dev {"B":3} t 77843 
+01:34:20 [12/615] cg-rc2 S3.offline.backup-import #5 84 s: next ok chain 3 dev {"B":3} t 49067 
+01:35:44 [13/615] obr S3.offline.backup-import #5 84 s: next ok chain 3 dev {"B":3} t 49042 
+01:39:20 [14/615] cg-rc2 CS3 #1 216 s: next ok chain 2 dev {"A":2} t 197825 
+01:40:26 [15/615] obr CS3 #1 65 s: next ok chain 3 dev {"A":3} t 47132 
+01:44:09 [16/615] cg-rc2 CS3 #2 223 s: next ok chain 2 dev {"A":2} t 203071 
+01:45:14 [17/615] obr CS3 #2 65 s: next ok chain 3 dev {"A":3} t 47177 
+01:48:55 [18/615] cg-rc2 CS3 #3 221 s: next ok chain 2 dev {"A":2} t 201719 
+01:50:02 [19/615] obr CS3 #3 67 s: next ok chain 3 dev {"A":3} t 47032 
+01:50:55 [20/615] cg-rc2 S6.tab-close.backup-import #1 53 s: next ok chain 3 dev {"B":3} t 17350 
+01:51:50 [21/615] obr S6.tab-close.backup-import #1 55 s: next ok chain 3 dev {"B":3} t 19693 
+01:52:43 [22/615] plain-sdk S6.tab-close.backup-import #1 53 s: next ok chain 3 dev {"B":1} t 17344 no export/import: B starts empty
+01:53:38 [23/615] journal-c S6.tab-close.backup-import #1 55 s: next ok chain 3 dev {"B":1} t 18678 no export/import: B starts empty
+01:54:43 [24/615] cg-rc2 S1.offline.other-tab #1 65 s: next ok chain 2 dev {"A":2} t 48865 
+01:55:50 [25/615] obr S1.offline.other-tab #1 67 s: next ok chain 2 dev {"A":2} t 47995 
+01:56:56 [26/615] plain-sdk S1.offline.other-tab #1 65 s: next ok chain 2 dev {"A":2} t 47991 
+01:58:02 [27/615] journal-c S1.offline.other-tab #1 67 s: next ok chain 2 dev {"A":2} t 47988 
+01:58:56 [28/615] cg-rc2 S5.refresh.reopen #1 53 s: next ok chain 3 dev {"A":3} t 17394 
+01:59:50 [29/615] obr S5.refresh.reopen #1 55 s: next ok chain 3 dev {"A":3} t 18676 
+02:00:44 [30/615] plain-sdk S5.refresh.reopen #1 53 s: next ok chain 3 dev {"A":2} t 17333 
+02:01:38 [31/615] journal-c S5.refresh.reopen #1 55 s: next ok chain 3 dev {"A":3} t 18677 
+02:02:14 [32/615] cg-rc2 S2.kill.reopen #1 36 s: next ok chain 2 dev {"A":2} t 18492 
+02:02:50 [33/615] obr S2.kill.reopen #1 36 s: next ok chain 2 dev {"A":2} t 18543 
+02:03:26 [34/615] plain-sdk S2.kill.reopen #1 36 s: next ok chain 2 dev {"A":2} t 18585 
+02:04:02 [35/615] journal-c S2.kill.reopen #1 36 s: next ok chain 2 dev {"A":2} t 17979 
+02:05:08 [36/615] cg-rc2 CS1 #1 65 s: next ok chain 3 dev {"A":3} t 16342 
+02:06:02 [37/615] obr CS1 #1 55 s: next ok chain 3 dev {"A":3} t 18678 
+02:06:56 [38/615] plain-sdk CS1 #1 53 s: next ok chain 3 dev {"A":2} t 17344 
+02:07:50 [39/615] journal-c CS1 #1 55 s: next ok chain 3 dev {"A":3} t 18675 
+02:11:32 [40/615] cg-rc2 S4.offline.other-device #1 221 s: next ok chain 4 dev {"B":1,"A":3} t 185452 
+02:15:13 [41/615] obr S4.offline.other-device #1 221 s: next ok chain 4 dev {"B":1,"A":3} t 185473 
+02:18:56 [42/615] plain-sdk S4.offline.other-device #1 223 s: next ok chain 4 dev {"B":1,"A":2} t 186826 
+02:22:38 [43/615] journal-c S4.offline.other-device #1 221 s: next ok chain 4 dev {"B":1,"A":3} t 185467 
+02:23:45 [44/615] cg-rc2 S2.offline.other-tab #1 67 s: next ok chain 2 dev {"A":2} t 47804 
+02:24:50 [45/615] obr S2.offline.other-tab #1 65 s: next ok chain 2 dev {"A":2} t 47923 
+02:25:55 [46/615] plain-sdk S2.offline.other-tab #1 65 s: next ok chain 2 dev {"A":2} t 46610 
+02:27:02 [47/615] journal-c S2.offline.other-tab #1 67 s: next ok chain 2 dev {"A":2} t 47344 
+02:30:19 [48/615] cg-rc2 S3.kill.other-device #1 198 s: next ok chain 4 dev {"B":1,"A":3} t 162513 
+02:33:32 [49/615] obr S3.kill.other-device #1 192 s: next ok chain 4 dev {"B":1,"A":3} t 157134 
+02:36:44 [50/615] plain-sdk S3.kill.other-device #1 192 s: next ok chain 4 dev {"B":1,"A":2} t 157133 
+02:39:56 [51/615] journal-c S3.kill.other-device #1 192 s: next ok chain 4 dev {"B":1,"A":3} t 157152 
+02:40:49 [52/615] cg-rc2 S6.refresh.reopen #1 53 s: next ok chain 3 dev {"A":3} t 17359 
+02:41:44 [53/615] obr S6.refresh.reopen #1 55 s: next ok chain 3 dev {"A":3} t 18683 
+02:42:37 [54/615] plain-sdk S6.refresh.reopen #1 53 s: next ok chain 3 dev {"A":3} t 17344 
+02:43:32 [55/615] journal-c S6.refresh.reopen #1 55 s: next ok chain 3 dev {"A":3} t 18685 
+02:44:08 [56/615] cg-rc2 CS2 #1 36 s: next ok chain 2 dev {"A":2} t 18382 
+02:44:44 [57/615] obr CS2 #1 36 s: next ok chain 2 dev {"A":2} t 18555 
+02:45:20 [58/615] plain-sdk CS2 #1 36 s: next ok chain 2 dev {"A":2} t 18580 
+02:45:56 [59/615] journal-c CS2 #1 36 s: next ok chain 2 dev {"A":2} t 18576 
+02:46:32 [60/615] cg-rc2 S2.kill.backup-import #1 36 s: next ok chain 2 dev {"B":2} t 17422 
+02:47:08 [61/615] obr S2.kill.backup-import #1 36 s: next ok chain 2 dev {"B":2} t 18533 
+02:47:44 [62/615] plain-sdk S2.kill.backup-import #1 36 s: next ok chain 2 dev {"B":1} t 18572 no export/import: B starts empty
+02:48:20 [63/615] journal-c S2.kill.backup-import #1 36 s: next ok chain 2 dev {"B":1} t 18573 no export/import: B starts empty
+02:51:15 [64/615] cg-rc2 S2.browser-exit.other-device #1 175 s: next ok chain 3 dev {"B":1,"A":2} t 155802 
+02:54:07 [65/615] obr S2.browser-exit.other-device #1 172 s: next ok chain 3 dev {"B":1,"A":2} t 154677 
+02:57:02 [66/615] plain-sdk S2.browser-exit.other-device #1 175 s: next ok chain 3 dev {"B":1,"A":2} t 155985 
+02:59:55 [67/615] journal-c S2.browser-exit.other-device #1 173 s: next ok chain 3 dev {"B":1,"A":2} t 155992 
+03:03:26 [68/615] cg-rc2 S4.refresh.other-device #1 211 s: next ok chain 4 dev {"B":1,"A":3} t 155099 
+03:06:38 [69/615] obr S4.refresh.other-device #1 192 s: next ok chain 4 dev {"B":1,"A":3} t 156131 
+03:09:49 [70/615] plain-sdk S4.refresh.other-device #1 191 s: next ok chain 4 dev {"B":1,"A":2} t 154795 
+03:13:01 [71/615] journal-c S4.refresh.other-device #1 192 s: next ok chain 4 dev {"B":1,"A":3} t 156129 
+03:13:37 [72/615] cg-rc2 S1.kill.other-tab #1 36 s: next ok chain 2 dev {"A":2} t 17333 
+03:14:13 [73/615] obr S1.kill.other-tab #1 36 s: next ok chain 2 dev {"A":2} t 17336 
+03:14:49 [74/615] plain-sdk S1.kill.other-tab #1 36 s: next ok chain 2 dev {"A":2} t 17340 
+03:15:26 [75/615] journal-c S1.kill.other-tab #1 36 s: next ok chain 2 dev {"A":2} t 17341 
+03:16:32 [76/615] cg-rc2 CS4 #1 67 s: next ok chain 3 dev {"B":3} t 17685 
+03:17:26 [77/615] obr CS4 #1 53 s: next ok chain 3 dev {"B":3} t 17339 
+03:18:20 [78/615] plain-sdk CS4 #1 55 s: next ok chain 3 dev {"B":1} t 18668 no export/import: B starts empty
+03:19:14 [79/615] journal-c CS4 #1 53 s: next ok chain 3 dev {"B":1} t 17337 no export/import: B starts empty

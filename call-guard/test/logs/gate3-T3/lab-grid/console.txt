@@ -1,0 +1,88 @@
+call-guard lab --bench: 146 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 5 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+  100 runs, 3 s
+  200 runs, 6 s
+  300 runs, 9 s
+  400 runs, 12 s
+  500 runs, 15 s
+  600 runs, 18 s
+  700 runs, 21 s
+  800 runs, 23 s
+  900 runs, 27 s
+  1000 runs, 30 s
+  1100 runs, 32 s
+  1200 runs, 35 s
+  1300 runs, 38 s
+  1400 runs, 41 s
+  1500 runs, 45 s
+  1600 runs, 48 s
+  1700 runs, 51 s
+  1800 runs, 54 s
+  1900 runs, 57 s
+  2000 runs, 60 s
+  2100 runs, 63 s
+  2200 runs, 66 s
+  2300 runs, 69 s
+  2400 runs, 72 s
+  2500 runs, 75 s
+  2600 runs, 78 s
+  2700 runs, 81 s
+  2800 runs, 84 s
+  2900 runs, 87 s
+  3000 runs, 90 s
+  3100 runs, 94 s
+  3200 runs, 97 s
+  3300 runs, 100 s
+  3400 runs, 103 s
+  3500 runs, 106 s
+  3600 runs, 109 s
+  3700 runs, 112 s
+  3800 runs, 115 s
+  3900 runs, 118 s
+  4000 runs, 121 s
+  4100 runs, 124 s
+  4200 runs, 127 s
+  4300 runs, 130 s
+  4400 runs, 138 s
+  4500 runs, 165 s
+  4600 runs, 191 s
+  4700 runs, 217 s
+  4800 runs, 243 s
+  4900 runs, 269 s
+  5000 runs, 295 s
+  5100 runs, 322 s
+  5200 runs, 347 s
+  5300 runs, 374 s
+  5400 runs, 400 s
+  5500 runs, 427 s
+  5600 runs, 453 s
+  5700 runs, 480 s
+  5800 runs, 506 s
+  5900 runs, 559 s
+  6000 runs, 653 s
+  6100 runs, 746 s
+  6200 runs, 815 s
+  6300 runs, 908 s
+  6400 runs, 1002 s
+  6500 runs, 1072 s
+  6600 runs, 1164 s
+  6700 runs, 1258 s
+  6800 runs, 1338 s
+  6900 runs, 1421 s
+  7000 runs, 1515 s
+  7100 runs, 1607 s
+  7200 runs, 1678 s
+  7300 runs, 1773 s
+bench: 7300 runs in 1774.0 s -> test/logs/gate3-T3/lab-grid/runs.jsonl
+# lab checker (lab/judge/check.ts): 7300 runs, 730 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+plain-sdk             146    89     0      0     57    | 26    4     0     | 1460  801   54.9%  [52.3%, 57.4%]                              0           0              0
+journal-c             146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+journal-c+lock        146    38     0      0     108   | 108   0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+obr                   146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+cg-rc2                146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+void runs (not counted): 0
+checker: 7300 runs, 730 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4

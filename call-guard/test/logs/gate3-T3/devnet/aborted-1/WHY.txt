@@ -1,0 +1,1 @@
+aborted at plan line 6: CG portable export on devnet failed in the harness (lab anchor read observe([]) on call-guard's indexerChain, which refuses empty ids); fixed in lab/t3/devnet.ts (E3 observe([]) = head only), plan restarted from line 0

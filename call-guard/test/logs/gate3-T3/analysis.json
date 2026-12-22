@@ -1,0 +1,7364 @@
+{
+ "lab": {
+  "obr": {
+   "compared": 158,
+   "better": [],
+   "worse": [
+    {
+     "source": "others",
+     "cell": "BS4",
+     "why": [
+      "interventions"
+     ],
+     "cg": {
+      "g3": "10/10",
+      "int": "10/10",
+      "med": null,
+      "times": []
+     },
+     "x": {
+      "g3": "10/10",
+      "int": "0/10",
+      "med": 8000,
+      "times": [
+       8000,
+       8000,
+       8000,
+       8000,
+       8000,
+       8000,
+       8000,
+       8000,
+       8000,
+       8000
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "cg": 15000,
+     "x": 10500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "cg": 830000,
+     "x": 21000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 10000,
+     "x": 9500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "cg": 18000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-tab",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "cg": 451500,
+     "x": 45000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "cg": 833000,
+     "x": 21000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-tab",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-tab",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 12500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.reopen",
+     "cg": 15000,
+     "x": 10000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "cg": 10500,
+     "x": 10000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-tab",
+     "cg": 15000,
+     "x": 11000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.reopen",
+     "cg": 15000,
+     "x": 10000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "cg": 10000,
+     "x": 9500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-tab",
+     "cg": 15000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.reopen",
+     "cg": 15000,
+     "x": 11000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-tab",
+     "cg": 15000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.reopen",
+     "cg": 15000,
+     "x": 11000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "cg": 10000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "cg": 10000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "cg": 10000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "cg": 10000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "cg": 9500,
+     "x": 8500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "cg": 39000,
+     "x": 38000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "cg": 9000,
+     "x": 8000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "cg": 10000,
+     "x": 9000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "others",
+     "cell": "BS1",
+     "cg": 11500,
+     "x": 10000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H13",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "upstream",
+     "cell": "S1",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  "journal-c": {
+   "compared": 158,
+   "better": [
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "N.none.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "upstream",
+     "cell": "S2",
+     "x": "10/10",
+     "cg": "0/10"
+    }
+   ],
+   "worse": [
+    {
+     "source": "others",
+     "cell": "BS4",
+     "why": [
+      "interventions"
+     ],
+     "cg": {
+      "g3": "10/10",
+      "int": "10/10",
+      "med": null,
+      "times": []
+     },
+     "x": {
+      "g3": "10/10",
+      "int": "0/10",
+      "med": 6000,
+      "times": [
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS2",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "cg": 830000,
+     "x": 829000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.other-device",
+     "cg": 14500,
+     "x": 12500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "cg": 451500,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-device",
+     "cg": 45000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-tab",
+     "cg": 38000,
+     "x": 37000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.reopen",
+     "cg": 38000,
+     "x": 37000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "cg": 833000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-device",
+     "cg": 14500,
+     "x": 12500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "cg": 10500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "cg": 9500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.reopen",
+     "cg": 7500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "others",
+     "cell": "BS1",
+     "cg": 11500,
+     "x": 10500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H13",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H14",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "upstream",
+     "cell": "S1",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  "journal-c+lock": {
+   "compared": 158,
+   "better": [
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "N.none.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    }
+   ],
+   "worse": [
+    {
+     "source": "others",
+     "cell": "BS4",
+     "why": [
+      "interventions"
+     ],
+     "cg": {
+      "g3": "10/10",
+      "int": "10/10",
+      "med": null,
+      "times": []
+     },
+     "x": {
+      "g3": "10/10",
+      "int": "0/10",
+      "med": 6000,
+      "times": [
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS2",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "cg": 830000,
+     "x": 829000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.other-device",
+     "cg": 14500,
+     "x": 12500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "cg": 451500,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-device",
+     "cg": 45000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-tab",
+     "cg": 38000,
+     "x": 37000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.reopen",
+     "cg": 38000,
+     "x": 37000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "cg": 833000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-device",
+     "cg": 14500,
+     "x": 12500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "cg": 10500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-device",
+     "cg": 44000,
+     "x": 43000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-tab",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.reopen",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-device",
+     "cg": 15000,
+     "x": 13000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-tab",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.reopen",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "cg": 9500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.reopen",
+     "cg": 7500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "others",
+     "cell": "BS1",
+     "cg": 11500,
+     "x": 10500,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H13",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H14",
+     "cg": 8000,
+     "x": 7000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "upstream",
+     "cell": "S1",
+     "cg": 15000,
+     "x": 14000,
+     "n": [
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  "plain-sdk": {
+   "compared": 158,
+   "better": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "N.none.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-device",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-tab",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.reopen",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "others",
+     "cell": "BS1",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "others",
+     "cell": "BS5",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "upstream",
+     "cell": "S1",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "upstream",
+     "cell": "S2",
+     "x": "10/10",
+     "cg": "0/10"
+    },
+    {
+     "source": "upstream",
+     "cell": "S5",
+     "x": "10/10",
+     "cg": "0/10"
+    }
+   ],
+   "worse": [
+    {
+     "source": "others",
+     "cell": "BS4",
+     "why": [
+      "interventions"
+     ],
+     "cg": {
+      "g3": "10/10",
+      "int": "10/10",
+      "med": null,
+      "times": []
+     },
+     "x": {
+      "g3": "10/10",
+      "int": "0/10",
+      "med": 6000,
+      "times": [
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000,
+       6000
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS2",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "cg": 830000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.browser-exit.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.reopen",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "cg": 451500,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-device",
+     "cg": 45000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.other-tab",
+     "cg": 38000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.reopen",
+     "cg": 38000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "cg": 833000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.wallet-reject.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.backup-import",
+     "cg": 18000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.browser-exit.reopen",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.backup-import",
+     "cg": 10500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.kill.reopen",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.reopen",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.other-tab",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.tab-close.reopen",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.browser-exit.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.kill.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.tab-close.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.backup-import",
+     "cg": 9500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.other-device",
+     "cg": 14000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.browser-exit.reopen",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.indexer-stop.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.other-tab",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.kill.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.backup-import",
+     "cg": 39000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-device",
+     "cg": 44000,
+     "x": 42000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.other-tab",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.offline.reopen",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.backup-import",
+     "cg": 9000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-device",
+     "cg": 15000,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.reopen",
+     "cg": 7500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "cg": 10000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-device",
+     "cg": 14500,
+     "x": 12000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.other-tab",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.reopen",
+     "cg": 7000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "others",
+     "cell": "BS1",
+     "cg": 11500,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "others",
+     "cell": "BS5",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H13",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "surveyed",
+     "cell": "H14",
+     "cg": 8000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "upstream",
+     "cell": "S1",
+     "cg": 15000,
+     "x": 6000,
+     "n": [
+      10,
+      10
+     ]
+    },
+    {
+     "source": "upstream",
+     "cell": "S5",
+     "cg": 37000,
+     "x": 36000,
+     "n": [
+      10,
+      10
+     ]
+    }
+   ]
+  }
+ },
+ "devnet": {
+  "obr": {
+   "compared": 18,
+   "better": [],
+   "worse": [
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/3",
+      "int": "0/3",
+      "med": 201719,
+      "times": [
+       197825,
+       203071,
+       201719
+      ]
+     },
+     "x": {
+      "g3": "0/3",
+      "int": "0/3",
+      "med": 47132,
+      "times": [
+       47132,
+       47177,
+       47032
+      ]
+     }
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17685,
+      "times": [
+       17685
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17339,
+      "times": [
+       17339
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 48865,
+      "times": [
+       48865
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47995,
+      "times": [
+       47995
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.other-device",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 34799,
+      "times": [
+       34799
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 33674,
+      "times": [
+       33674
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 41508,
+      "times": [
+       41508
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 36131,
+      "times": [
+       36131
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/5",
+      "int": "0/5",
+      "med": 232483,
+      "times": [
+       49079,
+       232483,
+       233468,
+       233728,
+       49067
+      ]
+     },
+     "x": {
+      "g3": "0/5",
+      "int": "0/5",
+      "med": 76470,
+      "times": [
+       49048,
+       76470,
+       77821,
+       77843,
+       49042
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/5",
+      "int": "0/5",
+      "med": 197825,
+      "times": [
+       18431,
+       203028,
+       17144,
+       203094,
+       197825
+      ]
+     },
+     "x": {
+      "g3": "0/5",
+      "int": "0/5",
+      "med": 47121,
+      "times": [
+       18549,
+       47156,
+       47164,
+       18555,
+       47121
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS3",
+     "cg": 201719,
+     "x": 47132,
+     "n": [
+      3,
+      3
+     ]
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 17685,
+     "x": 17339,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 48865,
+     "x": 47995,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.browser-exit.other-device",
+     "cg": 34799,
+     "x": 33674,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 41508,
+     "x": 36131,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.offline.backup-import",
+     "cg": 232483,
+     "x": 76470,
+     "n": [
+      5,
+      5
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.refresh.backup-import",
+     "cg": 197825,
+     "x": 47121,
+     "n": [
+      5,
+      5
+     ]
+    }
+   ]
+  },
+  "journal-c": {
+   "compared": 15,
+   "better": [
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "x": "1/1",
+     "cg": "0/1"
+    }
+   ],
+   "worse": [
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17685,
+      "times": [
+       17685
+      ]
+     },
+     "x": {
+      "g3": "1/1",
+      "int": "0/1",
+      "med": 17337,
+      "times": [
+       17337
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 48865,
+      "times": [
+       48865
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47988,
+      "times": [
+       47988
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.reopen",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 18492,
+      "times": [
+       18492
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17979,
+      "times": [
+       17979
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47804,
+      "times": [
+       47804
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47344,
+      "times": [
+       47344
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 41508,
+      "times": [
+       41508
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 36149,
+      "times": [
+       36149
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "cg": 17685,
+     "x": 17337,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 48865,
+     "x": 47988,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.reopen",
+     "cg": 18492,
+     "x": 17979,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "cg": 47804,
+     "x": 47344,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 41508,
+     "x": 36149,
+     "n": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "journal-c+lock": {
+   "compared": 0,
+   "better": [],
+   "worse": [],
+   "timeLonger": []
+  },
+  "plain-sdk": {
+   "compared": 15,
+   "better": [
+    {
+     "source": "control-side",
+     "cell": "CS1",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "control-side",
+     "cell": "CS4",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S2.kill.backup-import",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.offline.other-device",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "x": "1/1",
+     "cg": "0/1"
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "x": "1/1",
+     "cg": "0/1"
+    }
+   ],
+   "worse": [
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 48865,
+      "times": [
+       48865
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47991,
+      "times": [
+       47991
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 47804,
+      "times": [
+       47804
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 46610,
+      "times": [
+       46610
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 41508,
+      "times": [
+       41508
+      ]
+     },
+     "x": {
+      "g3": "1/1",
+      "int": "0/1",
+      "med": 36132,
+      "times": [
+       36132
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 34097,
+      "times": [
+       34097
+      ]
+     },
+     "x": {
+      "g3": "1/1",
+      "int": "0/1",
+      "med": 33792,
+      "times": [
+       33792
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17394,
+      "times": [
+       17394
+      ]
+     },
+     "x": {
+      "g3": "1/1",
+      "int": "0/1",
+      "med": 17333,
+      "times": [
+       17333
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.reopen",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17359,
+      "times": [
+       17359
+      ]
+     },
+     "x": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17344,
+      "times": [
+       17344
+      ]
+     }
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "why": [
+      "time"
+     ],
+     "cg": {
+      "g3": "0/1",
+      "int": "0/1",
+      "med": 17350,
+      "times": [
+       17350
+      ]
+     },
+     "x": {
+      "g3": "1/1",
+      "int": "0/1",
+      "med": 17344,
+      "times": [
+       17344
+      ]
+     }
+    }
+   ],
+   "timeLonger": [
+    {
+     "source": "grid",
+     "cell": "S1.offline.other-tab",
+     "cg": 48865,
+     "x": 47991,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S2.offline.other-tab",
+     "cg": 47804,
+     "x": 46610,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S3.kill.other-device",
+     "cg": 41508,
+     "x": 36132,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S4.refresh.other-device",
+     "cg": 34097,
+     "x": 33792,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S5.refresh.reopen",
+     "cg": 17394,
+     "x": 17333,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.refresh.reopen",
+     "cg": 17359,
+     "x": 17344,
+     "n": [
+      1,
+      1
+     ]
+    },
+    {
+     "source": "grid",
+     "cell": "S6.tab-close.backup-import",
+     "cg": 17350,
+     "x": 17344,
+     "n": [
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ },
+ "effect": {
+  "lab": [
+   {
+    "source": "control-side",
+    "subject": "cg-rc2",
+    "cells": 4,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 40,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.08762453925039232
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.08762453925039232
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "journal-c",
+    "cells": 4,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 40,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.25,
+    "g3CI": [
+     0.14186967895549518,
+     0.40194259066970106
+    ],
+    "narrowRate": 0.25,
+    "narrowCI": [
+     0.14186967895549518,
+     0.40194259066970106
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "journal-c+lock",
+    "cells": 4,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 40,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.25,
+    "g3CI": [
+     0.14186967895549518,
+     0.40194259066970106
+    ],
+    "narrowRate": 0.25,
+    "narrowCI": [
+     0.14186967895549518,
+     0.40194259066970106
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "obr",
+    "cells": 4,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 40,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.08762453925039232
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.08762453925039232
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "plain-sdk",
+    "cells": 4,
+    "wrongCells": 2,
+    "narrowCells": 2,
+    "runs": 40,
+    "g3": 20,
+    "narrow": 20,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.35199278797099753,
+     0.6480072120290025
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.35199278797099753,
+     0.6480072120290025
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "cg-rc2",
+    "cells": 146,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 1460,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.0026243276594953985
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.0026243276594953985
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "journal-c",
+    "cells": 146,
+    "wrongCells": 38,
+    "narrowCells": 38,
+    "runs": 1460,
+    "g3": 380,
+    "narrow": 380,
+    "g3Rate": 0.2602739726027397,
+    "g3CI": [
+     0.23841617708984544,
+     0.2833900074044331
+    ],
+    "narrowRate": 0.2602739726027397,
+    "narrowCI": [
+     0.23841617708984544,
+     0.2833900074044331
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "journal-c+lock",
+    "cells": 146,
+    "wrongCells": 38,
+    "narrowCells": 38,
+    "runs": 1460,
+    "g3": 380,
+    "narrow": 380,
+    "g3Rate": 0.2602739726027397,
+    "g3CI": [
+     0.23841617708984544,
+     0.2833900074044331
+    ],
+    "narrowRate": 0.2602739726027397,
+    "narrowCI": [
+     0.23841617708984544,
+     0.2833900074044331
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "obr",
+    "cells": 146,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 1460,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.0026243276594953985
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.0026243276594953985
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "plain-sdk",
+    "cells": 146,
+    "wrongCells": 89,
+    "narrowCells": 89,
+    "runs": 1460,
+    "g3": 801,
+    "narrow": 801,
+    "g3Rate": 0.5486301369863014,
+    "g3CI": [
+     0.5230095370242216,
+     0.5739954941212247
+    ],
+    "narrowRate": 0.5486301369863014,
+    "narrowCI": [
+     0.5230095370242216,
+     0.5739954941212247
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "others",
+    "subject": "cg-rc2",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 30,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "interventions": 10,
+    "voids": 0
+   },
+   {
+    "source": "others",
+    "subject": "journal-c",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 30,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "others",
+    "subject": "journal-c+lock",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 30,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "others",
+    "subject": "obr",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 30,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "others",
+    "subject": "plain-sdk",
+    "cells": 3,
+    "wrongCells": 3,
+    "narrowCells": 3,
+    "runs": 30,
+    "g3": 30,
+    "narrow": 30,
+    "g3Rate": 1,
+    "g3CI": [
+     0.886482908609522,
+     1
+    ],
+    "narrowRate": 1,
+    "narrowCI": [
+     0.886482908609522,
+     1
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "surveyed",
+    "subject": "cg-rc2",
+    "cells": 2,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 20,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "surveyed",
+    "subject": "journal-c",
+    "cells": 2,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 20,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "surveyed",
+    "subject": "journal-c+lock",
+    "cells": 2,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 20,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "surveyed",
+    "subject": "obr",
+    "cells": 2,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 20,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.2992949144298199,
+     0.70070508557018
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "surveyed",
+    "subject": "plain-sdk",
+    "cells": 2,
+    "wrongCells": 2,
+    "narrowCells": 2,
+    "runs": 20,
+    "g3": 20,
+    "narrow": 20,
+    "g3Rate": 1,
+    "g3CI": [
+     0.8388698745050667,
+     0.9999999999999998
+    ],
+    "narrowRate": 1,
+    "narrowCI": [
+     0.8388698745050667,
+     0.9999999999999998
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "upstream",
+    "subject": "cg-rc2",
+    "cells": 3,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 30,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.11351709139047801
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.11351709139047801
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "upstream",
+    "subject": "journal-c",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 30,
+    "g3": 10,
+    "narrow": 10,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.19230295526846194,
+     0.5122027418616973
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "upstream",
+    "subject": "journal-c+lock",
+    "cells": 3,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 30,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.11351709139047801
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.11351709139047801
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "upstream",
+    "subject": "obr",
+    "cells": 3,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 30,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.11351709139047801
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.11351709139047801
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "upstream",
+    "subject": "plain-sdk",
+    "cells": 3,
+    "wrongCells": 3,
+    "narrowCells": 3,
+    "runs": 30,
+    "g3": 30,
+    "narrow": 30,
+    "g3Rate": 1,
+    "g3CI": [
+     0.886482908609522,
+     1
+    ],
+    "narrowRate": 1,
+    "narrowCI": [
+     0.886482908609522,
+     1
+    ],
+    "interventions": 0,
+    "voids": 0
+   }
+  ],
+  "devnet": [
+   {
+    "source": "control-side",
+    "subject": "cg-rc2",
+    "cells": 4,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 6,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.3903430336530645
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.3903430336530645
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "journal-c",
+    "cells": 3,
+    "wrongCells": 1,
+    "narrowCells": 1,
+    "runs": 3,
+    "g3": 1,
+    "narrow": 1,
+    "g3Rate": 0.3333333333333333,
+    "g3CI": [
+     0.061490315276160515,
+     0.7923450448735121
+    ],
+    "narrowRate": 0.3333333333333333,
+    "narrowCI": [
+     0.061490315276160515,
+     0.7923450448735121
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "obr",
+    "cells": 4,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 6,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     0,
+     0.3903430336530645
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     0,
+     0.3903430336530645
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "control-side",
+    "subject": "plain-sdk",
+    "cells": 3,
+    "wrongCells": 2,
+    "narrowCells": 2,
+    "runs": 3,
+    "g3": 2,
+    "narrow": 2,
+    "g3Rate": 0.6666666666666666,
+    "g3CI": [
+     0.20765495512648788,
+     0.9385096847238393
+    ],
+    "narrowRate": 0.6666666666666666,
+    "narrowCI": [
+     0.20765495512648788,
+     0.9385096847238393
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "cg-rc2",
+    "cells": 14,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 22,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     1.1814722454179233e-17,
+     0.14865952572596122
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     1.1814722454179233e-17,
+     0.14865952572596122
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "journal-c",
+    "cells": 12,
+    "wrongCells": 2,
+    "narrowCells": 2,
+    "runs": 12,
+    "g3": 2,
+    "narrow": 2,
+    "g3Rate": 0.16666666666666666,
+    "g3CI": [
+     0.046964147614822246,
+     0.44803635738467273
+    ],
+    "narrowRate": 0.16666666666666666,
+    "narrowCI": [
+     0.046964147614822246,
+     0.44803635738467273
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "obr",
+    "cells": 14,
+    "wrongCells": 0,
+    "narrowCells": 0,
+    "runs": 22,
+    "g3": 0,
+    "narrow": 0,
+    "g3Rate": 0,
+    "g3CI": [
+     1.1814722454179233e-17,
+     0.14865952572596122
+    ],
+    "narrowRate": 0,
+    "narrowCI": [
+     1.1814722454179233e-17,
+     0.14865952572596122
+    ],
+    "interventions": 0,
+    "voids": 0
+   },
+   {
+    "source": "grid",
+    "subject": "plain-sdk",
+    "cells": 12,
+    "wrongCells": 6,
+    "narrowCells": 6,
+    "runs": 12,
+    "g3": 6,
+    "narrow": 6,
+    "g3Rate": 0.5,
+    "g3CI": [
+     0.2537781703934222,
+     0.7462218296065778
+    ],
+    "narrowRate": 0.5,
+    "narrowCI": [
+     0.2537781703934222,
+     0.7462218296065778
+    ],
+    "interventions": 0,
+    "voids": 0
+   }
+  ]
+ },
+ "disagreement": {
+  "cellsCompared": 66,
+  "cellsDiffer": 0,
+  "cellRate": 0,
+  "differ": [],
+  "runsCompared": 86,
+  "runsDiffer": 0,
+  "runRate": 0,
+  "runDiffs": []
+ }
+}
