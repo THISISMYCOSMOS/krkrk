@@ -11,10 +11,11 @@
 //   - the guard (createCallGuard, ./browser) on an IndexedDB journal, scope = scopeNow = the wallet's coin public key;
 //   - N1 by default: join() opens the stored state and never makes a fresh one; joinAsNew() is the only way to create;
 //   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once.
-// Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts).
-import { createCallGuard, IndexedDbJournalStore, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
-import { createVault, deviceSecret, VaultStateMissingError, VaultStateExistsError, VaultForeignNetworkError, type Vault, type LockManagerLike } from '../vault/index.ts';
-import { adviceForError, adviceForOutcome, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+// Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
+// start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
+import { createCallGuard, IndexedDbJournalStore, InvariantError, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { createVault, deviceSecret, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
+import { adviceForError, adviceForOutcome, codeOfCause, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 
@@ -45,7 +46,7 @@ export interface StartEnvironment {
   sdk?: Sdk;
   /** findDeployedContract (default: @midnightntwrk/midnight-js-contracts). */
   find?: (providers: any, options: any) => Promise<any>;
-  timing?: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number };
+  timing?: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -56,6 +57,12 @@ export interface Recovery {
   /** Safe to start the same request again (after dropped; S8: a refused call still in its slot, through this start path only). */
   sendAgain: boolean;
   advice: Advice;
+  /**
+   * Only with advice 'refused-landed' (a request the wallet said it refused got onto the chain after all): the person has
+   * seen it. Until then it is shown again at every start and the next call on this private state is not sent, once
+   * ('already-done'): nothing is done twice when an app never calls this. Never throws.
+   */
+  acknowledge?: () => Promise<void>;
 }
 
 export type CallOutcome =
@@ -89,6 +96,20 @@ export interface StartSession {
   stop(): void;
 }
 
+/**
+ * startCallGuard() could not start (ACCEPTANCE-RC3: it threw without a recommendation). `advice` is the one thing to show,
+ * `cause` the original error. Nothing was sent and nothing stored was removed. A mistake in the options themselves (no name,
+ * no indexerUri...) stays a plain Error: that is for the developer, before any person sees the page.
+ */
+export class StartError extends Error {
+  readonly code = 'CALL_GUARD_START';
+  readonly advice: Advice;
+  constructor(advice: Advice, cause: unknown) {
+    super(`call-guard/start: ${advice.code}: ${String((cause as Error | undefined)?.message ?? cause).slice(0, 200)}`, { cause });
+    this.name = 'StartError'; this.advice = advice;
+  }
+}
+
 const langNow = (): Lang => String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en';
 
 export async function startCallGuard(opts: StartOptions, env: StartEnvironment = {}): Promise<StartSession> {
@@ -101,21 +122,32 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if (typeof networkId !== 'string' || !networkId) throw new Error('call-guard/start: providers.config.networkId is required (midnight-js MidnightConfig)');
   const wallet = given.walletProvider;
   if (typeof wallet?.getCoinPublicKey !== 'function') throw new Error('call-guard/start: providers.walletProvider.getCoinPublicKey() is required (it names the account)');
-  const accountId = String(await wallet.getCoinPublicKey());
   const lang = opts.lang ?? langNow();
+  const show = (code: AdviceCode): Advice => ({ kind: 'show', code, text: textOf(code, lang) });
+  /** One stage of starting: what it throws becomes a StartError, by its own kind or else by the stage. */
+  const stage = async <T>(otherwise: AdviceCode, run: () => T | Promise<T>): Promise<T> => {
+    try { return await run(); } catch (error) { throw new StartError(show(codeOfCause(error) ?? otherwise), error); }
+  };
+  // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
+  const accountId = await stage('wallet-locked', async () => {
+    const k = await wallet.getCoinPublicKey();
+    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');
+    return String(k);
+  });
 
   // the journal and the store must outlive a tab: ask once, best effort (a browser may say no; nothing depends on it)
   try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* not granted */ }
 
+  if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   const password = env.password ?? deviceSecret(`${name}-call-guard`);
-  const journalPassword = await password();
-  const vault = await createVault({
+  const journalPassword = await stage('storage-unavailable', () => password());
+  const vault = await stage('start-failed', () => createVault({
     name: `${name}-call-guard`, accountId, password, networkId,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     signingKeys: 'include',
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
-  });
+  }));
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
@@ -129,21 +161,27 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}),
     ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
     ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}),
+    ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
   const ctx = { lang, scope: vault.scope, recover: () => recover() };
   const view = (r: SettleResult): Recovery => {
     const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r));
-    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice };
+    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
+      ...(r.reason === 'refused-landed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next call stops once */ } } } : {}) };
   };
-  async function recover(): Promise<Recovery[]> { return (await guard.reconcile({ deadlineMs: 20_000 })).map(view); }
-  const recovered = await recover();
+  async function recover(): Promise<Recovery[]> {
+    let rs: SettleResult[];
+    try { rs = await guard.reconcile({ deadlineMs: 20_000 }); }
+    catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; rs = error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
+    return rs.map(view);
+  }
+  const recovered = await stage('start-failed', recover);
   const watch = guard.watch({
     ...(opts.onChange ? { onChange: (rs: SettleResult[]) => { try { opts.onChange!(rs.map(view)); } catch { /* an app handler must not stop the watch */ } } } : {}),
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
-  const show = (code: AdviceCode): Advice => ({ kind: 'show', code, text: textOf(code, lang) });
   const guarded = (fn: () => Promise<CallResult>) => async (): Promise<CallOutcome> => {
     try { return { ok: true, result: await fn() }; }
     catch (error) { return { ok: false, ...adviceForError(error, ctx), error }; }
@@ -153,6 +191,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
     let deployed: any; let wrapped: ReturnType<typeof guard.wrap>;
     try {
+      await contractThere(spec.contractAddress);
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       deployed = await find(providers, { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
       wrapped = guard.wrap(deployed, { privateStateId: spec.privateStateId, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
@@ -163,8 +202,26 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
     return { ok: true, contract: { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, callTx: Object.freeze(callTx), deployed } };
   }
-  // the vault refuses writes on another network's store (VaultForeignNetworkError): retrying will not help
-  const joinAdvice = (error: unknown) => show(error instanceof VaultForeignNetworkError ? 'store-other-network' : 'join-failed');
+  // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
+  const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');
+  /**
+   * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
+   * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
+   * 30 s: a contract deployed moments ago is not indexed yet). Throws ContractNotFoundError, or what the read threw.
+   */
+  async function contractThere(address: string): Promise<void> {
+    const pdp = given.publicDataProvider;
+    if (typeof pdp?.queryContractState !== 'function') return;
+    const named = (why: string, cause?: unknown) => Object.assign(new Error(`call-guard/start: ${why}`, cause === undefined ? undefined : { cause }), { name: 'ContractNotFoundError' });
+    for (const end = performance.now() + (t.contractWaitMs ?? 30_000); ;) {
+      let state: unknown;
+      try { state = await pdp.queryContractState(address); }
+      catch (error) { if ((error as Error | undefined)?.name === 'InvalidArgumentError') throw named(`contractAddress is not a contract address (${String((error as Error).message).slice(0, 80)})`, error); throw error; }
+      if (state !== null && state !== undefined) return;
+      const left = end - performance.now(); if (left <= 0) throw named('no contract is deployed at contractAddress on this network');
+      await new Promise((r) => setTimeout(r, Math.min(left, 2_000)));
+    }
+  }
   const checkSpec = (spec: JoinSpec) => {
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || typeof spec.privateStateId !== 'string' || !spec.privateStateId) {
       throw new Error('call-guard/start: join({ contractAddress, privateStateId, compiledContract })');
@@ -176,13 +233,19 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       checkSpec(spec);
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
       catch (error) {
-        if (error instanceof VaultStateMissingError) return { ok: false, advice: show('state-missing'), error };
+        // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)
+        if (error instanceof VaultStateMissingError) {
+          try { await contractThere(spec.contractAddress); }
+          catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: show('wrong-contract'), error: other }; }
+        }
         return { ok: false, advice: joinAdvice(error), error };
       }
       return attach(spec);
     },
     async joinAsNew(spec, initialPrivateState) {
       checkSpec(spec);
+      try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
+      catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
       try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it

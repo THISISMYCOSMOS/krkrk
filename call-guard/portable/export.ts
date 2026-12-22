@@ -94,7 +94,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   let listed = true;
   try {
     const jl = await o.journal.list();
-    for (const e of jl.entries) if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) asideSlots.add(lockKeyOf(e.key));
+    for (const e of jl.entries) if (e.landed === undefined && (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== ''))) asideSlots.add(lockKeyOf(e.key));
     for (const u of jl.unreadable) if (isSideKey(u.key)) asideSlots.add(lockKeyOf(u.key));
   } catch { listed = false; }
 
@@ -106,7 +106,8 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     let entry: JournalEntry | null, legacy: JournalEntry | null;
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
-    if (legacy && legacy.scope === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
+    if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1): settled and saved, only not told yet: nothing to carry
+    if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
     if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
     const slot = { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId };

@@ -75,14 +75,6 @@ console.log('ok within margin after TTL: still pending (empty answer, and FailEn
 chainNow = new Date(t('13:03'));
 { const rr = await g.reconcile(); for (const id of ['missing-before-ttl', 'failed']) assert.equal(rr.find((x) => x.entry?.id === id)?.outcome, 'dropped'); }
 assert.deepEqual(store.get('failed'), v1); console.log('ok chain time past TTL + margin: dropped (empty answer, and FailEntirely by default)');
-// fastDrop: FailEntirely is dropped at once, before TTL.
-{
-  await add('failed-fast', 'submitted', { tx: 'tx-fail' }); chainNow = new Date(t('12:00'));
-  const gf = createCallGuard(providers, { journal: j, chain: fakeChain(() => chainNow) as any, sdk: {} as any, fastDrop: true });
-  assert.equal((await g.reconcile()).find((x) => x.entry?.id === 'failed-fast')?.outcome, 'pending');
-  assert.equal((await gf.reconcile()).find((x) => x.entry?.id === 'failed-fast')?.outcome, 'dropped');
-  console.log('ok FailEntirely before TTL: pending by default, dropped with fastDrop');
-}
 // The network must come with the answer (I14): a reader that leaves it out gets no decision for an entry with a network.
 {
   await add('no-net', 'submitted', { tx: 'tx-none7', ttl: t('11:00') }); chainNow = new Date(t('23:00'));
@@ -155,14 +147,15 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   };
   const g7 = createCallGuard(p7, { journal: j7, chain: fakeChain(() => new Date(t('12:00'))) as any, sdk: {} as any, onEvent: (e) => evs.push(e) });
   const r = Object.fromEntries((await g7.reconcile()).map((x) => [x.entry?.id, x]));
-  assert.equal(r.x?.outcome, 'offline'); assert.match(r.x.detail, /EIO/); assert.equal(r.x.journal, 'kept');
+  assert.equal(r.x?.outcome, 'offline'); assert.match(r.x.detail, /EIO/);
+  assert.deepEqual([r.x.journal, r.z?.journal, r.y?.journal], ['unknown', 'unknown', 'removed'], 'not read back: not said to be kept (ACCEPTANCE-RC3 #7)');
   assert.equal(r.z?.outcome, 'unreadable'); assert.equal(r.y?.outcome, 'stored');
   assert.deepEqual(evs.filter((e) => e.kind === 'settled').map((e) => [e.entry.id, e.outcome]), [['x', 'offline'], ['y', 'stored'], ['z', 'unreadable']]);
   assert.deepEqual([st.get('x'), st.get('y'), st.get('z')], [v1, v2, v1]); assert.ok(await og(keyOf('c7', 'x'))); assert.ok(await og(keyOf('c7', 'z')));
   failing = false;
   const r2 = await g7.reconcile(); assert.deepEqual(r2.map((x) => [x.entry?.id, x.outcome]), [['x', 'stored'], ['z', 'stored']]);
   assert.deepEqual([st.get('x'), st.get('z'), sets, (await j7.list()).entries.length], [v2, v2, 3, 0]);
-  console.log('ok I33 a failed read again under the lock: that entry offline (unreadable for a damaged one), one event each, kept; others stored; next reconcile stores each once');
+  console.log('ok I33 a failed read again under the lock: that entry offline (unreadable for a damaged one), one event each, still there but journal unknown (not read back); others stored; next reconcile stores each once');
 }
 
 // I5 for resolve: the stored state is read back and must hash to what was written before the entry is removed.

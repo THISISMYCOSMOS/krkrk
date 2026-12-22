@@ -31,6 +31,7 @@ const storeFor = (a: string | undefined) => ({ get: async (k: string) => raw.get
 const submitter = (who: () => string | undefined) => ({
   submitTx: async (f: any) => { const r = await fetch('/submit', { method: 'POST', body: JSON.stringify({ id: f.id, ttl: f.ttl, account: who() ?? '' }) }); if (!r.ok) throw new Error('submit failed'); return f.id; },
 });
+let probe: IndexedDbJournalStore; // case 15
 let proveMs = 0; // case 14: time spent "proving" inside submitTxAsync, before the wallet submits
 const sdk = {
   createUnprovenCallTx: async (p: any, o: any) => {
@@ -71,12 +72,23 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   /** The wallet switches to `name`; the app has not reacted (guard and providers unchanged). */
   wallet: async (name?: string) => { acct = name; },
   proveMs: async (ms: number) => { proveMs = ms; },
+  // case 15 (ACCEPTANCE-RC3 #7): a journal store of this tab, the site data cleared behind it, what it says about a reload
+  jOpen: async (db: string) => { probe = new IndexedDbJournalStore(db, 'test-journal-password-1'); await probe.create({ key: 'k', id: 'i', contractAddress: 'c', privateStateId: 'p', circuitId: 'x', phase: 'built', owner: { pid: 0, host: 'browser-tab', run: 'r' }, createdAt: 'x', updatedAt: 'x' } as any); return probe.reopenable('k', 'i'); },
+  jClear: async (db: string, stores: string[]) => { const d = await new Promise<IDBDatabase>((ok, bad) => { const r = indexedDB.open(db); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); const t = d.transaction(stores, 'readwrite'); for (const s of stores) t.objectStore(s).clear(); await new Promise<void>((ok) => { t.oncomplete = () => ok(); }); d.close(); },
+  jDelete: async (db: string) => { void indexedDB.deleteDatabase(db); await new Promise((r) => setTimeout(r, 100)); },
+  jLook: async (db: string) => { const t = performance.now(); const says = await probe.reopenable('k', 'i'); return { says, ms: Math.round(performance.now() - t), readsHere: await probe.get('k').then((e) => (e ? 'yes' : 'no'), () => 'throws'), exists: (await indexedDB.databases()).some((x) => x.name === db) }; },
   votes: async (a: string | undefined = acct) => { const v = raw.get(a, 'vote'); return v === null ? 'none' : String(v.votes); },
   setVotes: async (a: string | undefined, n: number) => raw.set(a, 'vote', { votes: BigInt(n) }, 'app'),
   hashOf: async (a: string | undefined) => stateHash(raw.get(a, 'vote')),
   writes: async (a: string | undefined) => ({ init: Number(localStorage.getItem(wKey('init', a)) ?? 0), guard: Number(localStorage.getItem(wKey('guard', a)) ?? 0), app: Number(localStorage.getItem(wKey('app', a)) ?? 0) }),
   call: async () => { try { const r = await guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
   reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
+  /** case 16: a pass is settling (the slow indexer), then a second one and a press of the same page */
+  overlap: async () => {
+    const words = (p: Promise<{ outcome: string }[]>) => p.then((rs) => rs.map((r) => r.outcome).join(','));
+    const first = words(guard.reconcile()); await new Promise((r) => setTimeout(r, 150));
+    return Promise.all([first, words(guard.reconcile()), (window as any).cg.call()]);
+  },
   /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
   resolve: async (key: string, action: 'store' | 'drop', seen: Seen, opts?: { allowLanded?: boolean }) => { try { return 'ok:' + (await guard.resolve(key, action, seen, opts)).journal; } catch (e) { return outcome(e); } },

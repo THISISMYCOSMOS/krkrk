@@ -6,6 +6,7 @@
 //   node test/mutants.ts --ref HEAD      # copy src/ + test/ (+ portable/) as committed at a git ref (reproducible while src/ is being edited)
 //   node test/mutants.ts --log test/logs/mutants.txt   # also write the report there
 //   node test/mutants.ts --only M3,M7    # run a subset
+//   node test/mutants.ts --jobs 1 --all  # one copy at a time; run every test even after one failed (names every catcher)
 //   node test/mutants.ts --check-sites   # only check that every patch site is found (no test runs)
 //
 // Rules:
@@ -16,7 +17,9 @@
 //    stop most of these. Other runtime checks stay unless the mutation itself removes them (noted per mutation).
 //  - The unmutated copy must pass first (baseline); otherwise the run stops with an error.
 //  - A test that times out counts as a failure (caught), and is marked "timeout".
-//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. X1–X110 are extra probes (reported apart).
+//  - The tests run in the order of TESTS and, unless --all, stop at the first failure: that test is the catcher. --jobs copies
+//    run side by side (default 3). A probe of start/ names its own tests (Mutation.tests).
+//  - M1–M12 are the twelve named in INVARIANTS.md; C-A3 counts only those. the X ones are extra probes (reported apart).
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -31,16 +34,22 @@ const LOG = opt('--log');
 const SITES_ONLY = args.includes('--check-sites'); // only check that every patch site is found (no test runs)
 const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const TIMEOUT_MS = Number(opt('--timeout') ?? 180_000);
+const JOBS = Math.max(1, Number(opt('--jobs') ?? 3));
+const ALL = args.includes('--all');
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
-interface Mutation { id: string; name: string; inv: string; patches: Patch[]; alt?: Patch[][]; note?: string }
+// tests: other tests than TESTS (a probe outside src/, e.g. of start/).
+interface Mutation { id: string; name: string; inv: string; patches: Patch[]; alt?: Patch[][]; note?: string; tests?: string[] }
 
-const G = 'src/guard.ts', D = 'src/core/decide.ts';
-const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin, fastDrop);\n', to: '' };
+const G = 'src/guard.ts', D = 'src/core/decide.ts', SI = 'start/index.ts', SA = 'start/advice.ts';
+const START_TESTS = ['test/start.unit.ts'];
+/** What start/ needs beside src/ and test/ (its docs are type-checked by its test). */
+const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md'];
+const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
 const MUTATIONS: Mutation[] = [
   { id: 'M1', name: 'TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림)', inv: 'I1', patches: [
@@ -82,7 +91,9 @@ const MUTATIONS: Mutation[] = [
       // S8 (passedRefused): the refused calls it went past are journaled with the same write
       [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n", to: "        Object.assign(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n" }]] },
   { id: 'M9', name: '전송 오류 뒤 버리기 (제출 호출이 던지면 바로 지움)', inv: 'I1', patches: [
-    { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }] },
+    { file: G, from: 'if (isPreSubmit(entry) || (rejected && fastDrop)) {', to: 'if (true) {' }],
+    // 0.1.1-rc4 (ACCEPTANCE-RC3 #4): fastDrop is gone
+    alt: [[{ file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (true) { await journal.remove(key, entry.id)' }]] },
   { id: 'M10', name: 'update 순서 되돌리기 (메모리 먼저, 일지 쓰기 나중)', inv: 'I19', patches: [
     { file: G, from: '    await journal.put(next);\n    Object.assign(e, next);\n', to: '    Object.assign(e, next);\n    await journal.put(next);\n' }] },
   { id: 'M11', name: '착지 안 한 resolve (체인 상태 검사 없앰)', inv: 'I11', patches: [
@@ -221,7 +232,13 @@ const MUTATIONS: Mutation[] = [
     // (I32 S8). Both reads swallow the error. The S8 full run on 784ed57 reported SURVIVED: the old single patch matched
     // only the re-settle loop's read, so the main loop was never broken.
     { file: G, from: "const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;", to: "const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held, undefined, true) : null;" },
-    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }] },
+    { file: G, from: 'const cur = await journal.get(e.key); return cur?.id === e.id ? settle(cur, held) : null;', to: 'const cur = await journal.get(e.key).catch(() => null); return cur?.id === e.id ? settle(cur, held) : null;' }],
+    // ACCEPTANCE-RC3 #1 (2026-12-22): the reads are now followed by a try (the result shows the entry as it was left)
+    alt: [[{ file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null;\n', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null;\n' },
+      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; try {' }],
+      // ACCEPTANCE-RC3 #7: the read is noted (read = true)
+      [{ file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;\n', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; read = true;\n' },
+      { file: G, from: 'const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try {', to: 'const cur = await journal.get(e.key).catch(() => null); if (cur?.id !== e.id) return null; read = true; try {' }]] },
   // X30a-i (A10, I33 나 / I30 / I31 in the journal stores, lane J's contract): put / remove(key, id) must not treat an entry
   // whose id cannot be read as "none" or as this call's; a lock whose release failed is abandoned; a remove that unlinked but
   // could not sync says removed: true.
@@ -268,11 +285,14 @@ const MUTATIONS: Mutation[] = [
   { id: 'X36', name: '자리의 이전 항목을 판정 없이 지우고 새 호출 진행 (착지한 이전 호출의 후보 상태를 잃음)', inv: 'I1/B1', patches: [
     { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }]] },
+    alt: [[{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true));\n        healed = resultOf(other, r, performance.now() - t);", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],
+      [{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }],
+      [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, () => settle(other, held, undefined, true, true)));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }]] },
   { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
     { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }],
     // S8 (2026-12-22): the code around it changed (tx bytes journaled, I47 resend, pruned answers)
-    alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }]] },
+    alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }],
+      [{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true, true))" }]] },
   { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
     { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
   { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
@@ -281,11 +301,12 @@ const MUTATIONS: Mutation[] = [
   { id: 'X40', name: "멈출 때 판정 중이던 항목을 journal 'kept'로 보고 (백그라운드에서 지워질 수 있는데)", inv: 'I31/B1', patches: [
     { file: G, from: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown'", to: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'kept'" }] },
   { id: 'X41', name: "멈춘 뒤 백그라운드 판정이 끝나도 'settled' 사건 없음", inv: 'I22/B1', patches: [
-    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }] },
+    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }],
+    alt: [[{ file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY && !joined) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }]] },
   { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제 (시대를 넘은 답을 착지 안 함의 증거로 씀)', inv: 'I37', patches: [
     { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },
     { file: D, from: '      if (cross && late) return crossEra(', to: '      if (false) return crossEra(' },
-    { file: D, from: '      if ((fastDrop || late) && !cross) return', to: '      if (fastDrop || late) return' }],
+    { file: D, from: '      if (late && !cross) return', to: '      if (late) return' }],
     note: 'runtime checkDecision의 I37도 (모든 변이처럼) 호출째 꺼짐' },
   { id: 'X43', name: 'open()이 자리를 잡지 않고 있던 항목을 지운 뒤 씀', inv: 'I6/I9/B7', patches: [
     { file: G, from: '        const took = await takeSlot(entry, held, (other) => spec.id !== undefined && other.id === spec.id);', to: "        await journal.remove(key); await journal.create(entry); const took = 'created' as 'created' | 'same';" }],
@@ -297,7 +318,8 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }],
       [{ file: G, from: "        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);\n        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });", to: "        emit({ kind: 'beforeSubmit', entry: entryInfo(entry) });\n        await update(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(past.length ? { passedRefused: past } : {}) });\n        checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);" }]] },
   { id: 'X45', name: 'watch가 pending 항목을 다시 묻지 않음', inv: 'B1', patches: [
-    { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }] },
+    { file: G, from: "        if (r.outcome === 'pending') at(clamp(r.retryAfterMs ?? offlineMs));", to: "        if (r.outcome === 'pending') continue;" }],
+    alt: [[{ file: G, from: "        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ?", to: "        if (r.outcome === 'pending') continue;\n        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ?" }]] },
   { id: 'X46', name: '새 항목에 원장 시대를 적지 않음 (v10으로 만든 항목이 v9로 읽힘)', inv: 'B8/I37', patches: [
     { file: G, from: '      ...(scope !== undefined ? { scope } : {}), era: eraNow(), owner: live.me(), createdAt: iso(), updatedAt: iso(),', to: '      ...(scope !== undefined ? { scope } : {}), owner: live.me(), createdAt: iso(), updatedAt: iso(),' }] },
   { id: 'X47', name: "자리를 정리할 때 'settled' 사건 없음 (조용한 삭제)", inv: 'I22/B1', patches: [
@@ -405,10 +427,11 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    const aside = await checkAside(key, held, entry);', to: '    const aside: string[] = [];' }] },
   { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
     { file: G, from: '        await recheckAside(aside, held);\n', to: '' }],
-    alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }]] },
+    alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }],
+      [{ file: G, from: '        const open = await recheckAside(aside, held, entry, began);\n', to: '        const open = [...aside];\n' }]] },
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
-  { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (fastDrop이 착지한 호출을 지움)', inv: 'I35/I1', patches: [
+  { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
     { file: G, from: "  return /Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m);", to: '  return /Invalid Transaction|1010/i.test(m);' }] },
   { id: 'X87', name: 'T3-RESULT: 일지에 적은 바이트를 TTL 전에 다시 보내지 않음 (끊긴 호출이 앱이 짜지 않으면 착지 못 함)', inv: 'I47', patches: [
     { file: G, from: "    if (typeof e.tx !== 'string' || !e.tx || e.refused ||", to: "    if (true || typeof e.tx !== 'string' || !e.tx || e.refused ||" }] },
@@ -420,7 +443,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' &&", to: "if (mayResend && d.outcome === 'pending' && (d.reason === 'not-on-chain' || d.reason === 'refused-until-ttl') &&" }],
     note: 'runtime checkResend의 거절 줄도 같이 뺌; S8: settle의 다시 보내기 문도 거절된 항목에 엶' },
   { id: 'X89', name: 'T3-RESULT: 다시 보내기 횟수 한도(RESEND_MAX) 없음', inv: 'I47', patches: [
-    { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }] },
+    { file: G, from: ' || (e.resent ?? 0) >= RESEND_MAX ||', to: ' ||' }],
+    alt: [[{ file: G, from: '    if ((e.resent ?? 0) >= RESEND_MAX) return null;\n', to: '' }]] },
   { id: 'X90', name: 'T3-RESULT: 다시 보낼 바이트를 확인하지 않음 (일지의 바이트·id·TTL과 다른 거래도 보냄)', inv: 'I47', patches: [
     { file: G, from: '    checkResend(e, info, again);\n', to: '' }] },
   { id: 'X91', name: "REPORT §2 마: 재시작 뒤 못 여는 일지(salt 파일이 없어지거나 바뀜)도 'kept'", inv: 'I31', patches: [
@@ -470,6 +494,63 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    const stop = await asideStops(e.key);', to: '    const stop = null as string | null;' }] },
   { id: 'X110', name: "I32 + I35: resolve의 런타임 검사가 'double-landing' 충돌도 reconcile이 혼자 정리한다고 봄 (사람이 못 고름)", inv: 'I32/I35', patches: [
     { file: 'src/core/invariants.ts', from: '(storedHash === e.nextHash ? !touched : storedHash === e.prevHash && !e.passedBy)', to: '(storedHash === e.prevHash || storedHash === e.nextHash)' }] },
+  // 0.1.1-rc4 (ACCEPTANCE-RC3, the independent acceptance of 0.1.1-rc3)
+  { id: 'X111', name: "ACCEPTANCE-RC3 #4: 노드의 1010(244 = 이미 착지한 거래의 사본)에 체인을 묻지 않고 항목을 지우고 '안 보냄' (옛 fastDrop)", inv: 'I1/I35', patches: [
+    { file: G, from: '      if (isPreSubmit(entry)) { await journal.remove(key, entry.id)', to: '      if (isPreSubmit(entry) || rejected) { await journal.remove(key, entry.id)' }] },
+  { id: 'X112', name: 'ACCEPTANCE-RC3 #4: 없앤 fastDrop 옵션을 조용히 무시함', inv: 'I1', patches: [
+    { file: G, from: '  if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw', to: '  if (false) throw' }] },
+  { id: 'X113', name: "ACCEPTANCE-RC3 #3: 지갑이 바이트를 받은 뒤 거절한 호출(WalletRefusedError)도 wasNotSent 참", inv: 'I35', patches: [
+    { file: G, from: 'export class WalletRefusedError extends Error {', to: 'export class WalletRefusedError extends NotSentError {' }] },
+  // ACCEPTANCE-RC3 #1: a refused call that landed is told before its entry goes
+  { id: 'X114', name: 'ACCEPTANCE-RC3 #1: 거절됐다던 호출이 들어가 저장되면 알리지 않고 항목을 지움 (다시 누르면 두 번 들어감)', inv: 'I35', patches: [
+    { file: G, from: '    const mark = after && !told;\n', to: '    const mark = false;\n' }] },
+  { id: 'X115', name: 'ACCEPTANCE-RC3 #1: 다음 호출이 표시(landed)를 알리고도 지우지 않음 (누를 때마다 막힘, 한 번이 아님)', inv: 'I35', patches: [
+    { file: G, from: '      const m = told ? await removeEntry(e) : await landedKept(e);\n', to: '      const m = await landedKept(e);\n' }] },
+  { id: 'X116', name: 'ACCEPTANCE-RC3 #1: acknowledge()가 아직 안 들어간 거절 항목도 지움 (늦게 들어가면 상태를 잃음)', inv: 'I35/I1', patches: [
+    { file: G, from: '      if (!isLandedMark(e)) throw new Error(`call-guard: this call is not a refused call that landed', to: '      if (false) throw new Error(`call-guard: this call is not a refused call that landed' }] },
+  { id: 'X117', name: 'ACCEPTANCE-RC3 #1: 표시를 봐도 다음 호출을 막지 않고 지우고 보냄', inv: 'I35', patches: [
+    { file: G, from: "        if (other.refused && r.outcome === 'stored') throw", to: "        if (other.refused && r.outcome === 'stored' && r.journal !== 'removed') throw" }] },
+  { id: 'X118', name: 'ACCEPTANCE-RC3 #1: 옆 항목의 표시를 자리 항목을 다시 보낼 때 안 봄 (거절된 호출이 들어간 줄 모르는 사이 저절로 한 번 더)', inv: 'I35/I47', patches: [
+    { file: G, from: "      if (isLandedMark(l)) return 'a call", to: "      if (isLandedMark(l)) continue;\n      if (isLandedMark(l)) return 'a call" }] },
+  // ACCEPTANCE-RC3 #2: the settling window of a refused call
+  { id: 'X119', name: 'ACCEPTANCE-RC3 #2: 거절 뒤 정착 창을 기다리지 않고 한 번만 묻고 보냄 (mempool에 있던 앞 호출과 둘 다 착지)', inv: 'I35', patches: [
+    { file: G, from: '      if (left <= 0) {\n', to: '      if (left <= 0 || true) {\n' }] },
+  { id: 'X120', name: 'ACCEPTANCE-RC3 #2: 다른 탭의 거절은 기기 시계만으로 잼 (시계가 앞으로 뛰면 창이 바로 끝남)', inv: 'I35', patches: [
+    { file: G, from: 'Math.min(wall, chainMs) - refused', to: 'wall - refused' }] },
+  { id: 'X121', name: 'ACCEPTANCE-RC3 #2: 창이 끝날 때 체인이 답하지 않아도 보냄', inv: 'I35', patches: [
+    { file: G, from: '        if (noAnswer !== undefined) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
+  { id: 'X122', name: 'ACCEPTANCE-RC3 #2: open()은 정착 창을 기다리지 않음 (앱이 바로 보내 둘 다 착지)', inv: 'I35', patches: [
+    { file: G, from: 'await markPassed(await recheckAside(aside, held, entry, began), entry, held);', to: 'await markPassed(aside, entry, held);' }] },
+  // ACCEPTANCE-RC3 #7: 'kept' only for an entry a reload can read back
+  { id: 'X126', name: 'ACCEPTANCE-RC3 #2: 보내기 전에 InvariantError로 끝난 호출이 예약을 남김 (다른 탭이 끝난 호출을 기다림)', inv: 'I20', patches: [
+    { file: 'src/guard.ts', from: '        if (!sent.handed && isPreSubmit(entry)) await journal.remove(key, entry.id).catch(() => {});\n', to: '' }] },
+  { id: 'X123', name: "ACCEPTANCE-RC3 #7: IndexedDB의 salt가 지워지거나 바뀌어도 다시 열 수 있다고 함 ('kept'인데 새로 고치면 못 읽음)", inv: 'I31', patches: [
+    { file: 'src/journal/indexeddb.ts', from: "      if (!salt) return 'the journal", to: "      if (!salt) return null;\n      if (!salt) return 'the journal" },
+    { file: 'src/journal/indexeddb.ts', from: '      if (salt !== this.salt) return', to: '      if (false) return' }] },
+  { id: 'X124', name: "ACCEPTANCE-RC3 #7: reconcile()의 'kept'는 재시작 뒤 읽히는지 안 봄", inv: 'I31', patches: [
+    { file: G, from: "    const gone = r.journal === 'kept' ? await afterRestart(e) : null;\n    return gone === null ? r : { ...r,", to: "    const gone = null;\n    return gone === null ? r : { ...(r as Settled)," }] },
+  { id: 'X125', name: "ACCEPTANCE-RC3 #7: 읽지 못한 항목(unreadable, 읽기 오류)도 'kept'", inv: 'I31', patches: [
+    { file: G, from: "journal: read ? 'kept' : 'unknown'", to: "journal: 'kept'" }] },
+  // ACCEPTANCE-RC3 caution 2: this guard's own settle is not someone else's 'busy'; no lock is held while bytes sent again land
+  { id: 'X127', name: "ACCEPTANCE-RC3 주의 2: 이 세션 자신의 watch()가 정리 중인 것도 'busy' (다시 연 화면이 계속 busy, 누름도 거절)", inv: 'I18', patches: [
+    { file: G, from: '    settling.set(key, mine);\n', to: '' }] },
+  { id: 'X128', name: 'ACCEPTANCE-RC3 주의 2: 다시 보낸 뒤 블록을 기다리는 동안 잠금을 쥠 (waitMs 동안 busy)', inv: 'I47', patches: [
+    { file: G, from: "if (mayResend === 'after') {", to: "if ((mayResend as unknown) === 'never') {" }] },
+  { id: 'X129', name: 'ACCEPTANCE-RC3 주의 2: 방금 다시 보낸 호출도 바로 또 보냄 (몇 초 만에 RESEND_MAX를 다 씀)', inv: 'I47', patches: [
+    { file: G, from: 'if (ago >= 0 && ago < RESEND_GAP_MS) return', to: 'if (false as boolean) return' }] },
+  { id: 'X130', name: 'ACCEPTANCE-RC3 주의 2: 이 guard 자신의 정리를 기다리는 데 한도가 없음 (답 없는 인덱서면 누름이 끝나지 않음)', inv: 'I18', patches: [
+    { file: G, from: 'own && clock.mono() < end; own', to: 'own; own' }] },
+  // ACCEPTANCE-RC3: the advice that was missing, and #9 (the start side)
+  { id: 'X131', name: 'ACCEPTANCE-RC3: 지갑이 잠겨도 권고 없이 그대로 던짐 (계정 이름 "undefined"로도 시작)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SI, from: "  const accountId = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const accountId = String(await wallet.getCoinPublicKey());' }] },
+  { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SA, from: 'if (typeof x.name === \'string\' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];', to: '' }] },
+  { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SA, from: "  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };\n", to: '' }] },
+  { id: 'X134', name: 'ACCEPTANCE-RC3 #9: 정리가 던진 오류의 이름을 결과에 안 실음 (앱이 까닭을 모름)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: G, from: "journal: 'kept', ...faultOf(err) };", to: "journal: 'kept' };" }] },
+  { id: 'X135', name: 'ACCEPTANCE-RC3: 없는 계약 주소를 먼저 묻지 않음 (join()이 끝없이 기다리거나 백업을 찾으라 함)', inv: '시작 길', tests: START_TESTS, patches: [
+    { file: SI, from: "    if (typeof pdp?.queryContractState !== 'function') return;", to: '    if (true as boolean) return;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -485,11 +566,13 @@ function makeCopy(): string {
     // git archive of src/ and test/ at REF (paths relative to the package dir); portable/ too where REF has it
     // (calltx.unit.ts 30 (d) runs the real portable importBackup; portable/ imports only ../src/)
     const hasPortable = execFileSync('git', ['ls-tree', '--name-only', REF, '--', 'portable'], { cwd: PKG, encoding: 'utf8' }).trim() === 'portable';
-    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : [])], { cwd: PKG, maxBuffer: 1 << 30 });
+    const hasStart = execFileSync('git', ['ls-tree', '--name-only', REF, '--', ...START_DIRS], { cwd: PKG, encoding: 'utf8' }).trim().split('\n').length === START_DIRS.length;
+    const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', 'src', 'test', ...(hasPortable ? ['portable'] : []), ...(hasStart ? START_DIRS : [])], { cwd: PKG, maxBuffer: 1 << 30 });
     execFileSync('tar', ['-x', '--exclude=test/devnet', '--exclude=test/voting', '--exclude=test/logs', '-C', dir], { input: tar });
   } else {
     cpSync(join(PKG, 'src'), join(dir, 'src'), { recursive: true });
     if (existsSync(join(PKG, 'portable'))) cpSync(join(PKG, 'portable'), join(dir, 'portable'), { recursive: true });
+    for (const d of START_DIRS) if (existsSync(join(PKG, d))) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     cpSync(join(PKG, 'test'), join(dir, 'test'), { recursive: true, filter: (p) => !/\/test\/(devnet|voting|logs)(\/|$)|node_modules/.test(p) });
   }
   for (const f of ['package.json', 'tsconfig.core.json']) if (existsSync(join(PKG, f))) cpSync(join(PKG, f), join(dir, f));
@@ -516,13 +599,20 @@ function runOne(dir: string, file: string): Promise<Run> {
       const bad = lines.filter((l) => !/^ok\b/.test(l) && !/^seen:|^at |^\^|^node:internal/.test(l));
       const first = ok ? '' : (bad.find((l) => /^not ok|^FAIL|Error\b|violated|counterexample|Property failed/i.test(l)) ?? bad.at(-1) ?? lines.at(-1) ?? `exit ${code}`);
       const idx = lines.indexOf(first), lastOk = lines.slice(0, idx < 0 ? lines.length : idx).filter((l) => /^ok\b/.test(l)).at(-1);
-      const why = `${first.slice(0, 200)}${lastOk ? `  [last passing: ${lastOk.slice(0, 90)}]` : ''}`;
+      const seed = lines.find((l) => /^\{ seed: /.test(l)); // fast-check: what replays it
+      const why = `${first.slice(0, 200)}${seed ? ` ${seed.slice(0, 120)}` : ''}${lastOk ? `  [last passing: ${lastOk.slice(0, 90)}]` : ''}`;
       res({ file, ok, timeout, ms: performance.now() - t, first: timeout ? `timeout after ${TIMEOUT_MS} ms` : why });
     });
   });
 }
 
-async function runSuite(dir: string) { const r: Run[] = []; for (const f of TESTS) r.push(await runOne(dir, f)); return r; }
+async function runSuite(dir: string, tests: readonly string[], all = true) { const r: Run[] = []; for (const f of tests) { r.push(await runOne(dir, f)); if (!all && !r.at(-1)!.ok) break; } return r; }
+/** `jobs` workers over `items`, results in order; w: which worker (its own copy). */
+async function pool<T, R>(items: readonly T[], jobs: number, f: (x: T, w: number) => Promise<R>): Promise<R[]> {
+  const res: R[] = new Array(items.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async (_, w) => { while (next < items.length) { const i = next++; res[i] = await f(items[i], w); } }));
+  return res;
+}
 
 function apply(dir: string, m: Mutation): { restore: () => void; error?: string; variant?: number } {
   const sets = [m.patches, ...(m.alt ?? [])];
@@ -555,17 +645,19 @@ async function main() {
   say(`call-guard mutation check (C-A3), ${new Date().toISOString()}`);
   say(`source: ${src}; node ${process.version}; tests: ${TESTS.map((t) => t.replace('test/', '')).join(', ')}`);
   say(`every mutation also removes the checkDecision(...) call in src/guard.ts (runtime check off, as in INVARIANTS.md)`);
-  const dir = makeCopy();
-  say(`copy: ${dir} (real src/ untouched)`);
+  const chosen = MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id));
+  const dirs = Array.from({ length: SITES_ONLY ? 1 : Math.min(JOBS, Math.max(1, chosen.length)) }, makeCopy); const dir = dirs[0];
+  const every = [...new Set([...TESTS, ...chosen.flatMap((m) => m.tests ?? [])])];
+  say(`copies: ${dirs.join(', ')} (real src/ untouched)`);
   say();
   let exitCode = 0;
   try {
     if (SITES_ONLY) {
       let bad = 0;
-      for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
+      for (const m of chosen) { const a = apply(dir, m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : `ok${a.variant ? ` (alt ${a.variant})` : ''}`}`); }
       say(`patch sites: ${bad ? `${bad} not found` : 'all found'}`); exitCode = bad ? 1 : 0; return;
     }
-    const base = await runSuite(dir);
+    const base = await runSuite(dir, every);
     say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(1)}s`).join(', ')}`);
     if (base.some((r) => !r.ok)) {
       for (const r of base.filter((r) => !r.ok)) say(`  baseline failure ${r.file}: ${r.first}`);
@@ -573,29 +665,29 @@ async function main() {
       exitCode = 2; return;
     }
     say();
-    const res: { m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string }[] = [];
-    for (const m of MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id))) {
-      const a = apply(dir, m);
-      if (a.error) { res.push({ m, status: 'ERROR', error: a.error }); say(`${m.id} [${m.inv}] ${m.name}: ERROR ${a.error}`); continue; }
+    const res = await pool(chosen, dirs.length, async (m, w): Promise<{ m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string }> => {
+      const a = apply(dirs[w], m);
+      if (a.error) { say(`${m.id} [${m.inv}] ${m.name}: ERROR ${a.error}`); return { m, status: 'ERROR', error: a.error }; }
       let runs: Run[];
-      try { runs = await runSuite(dir); } finally { a.restore(); }
+      try { runs = await runSuite(dirs[w], m.tests ?? TESTS, ALL); } finally { a.restore(); }
       const failed = runs.filter((r) => !r.ok);
       const status = failed.length ? 'caught' : 'SURVIVED';
-      res.push({ m, status, runs });
       say(`${m.id} [${m.inv}] ${m.name}${a.variant ? ` (patch site: alt ${a.variant})` : ''}: ${status}${failed.length ? ` by ${failed.map((r) => r.file.replace('test/', '') + (r.timeout ? '(timeout)' : '')).join(', ')}` : ''}${m.note ? `  (${m.note})` : ''}`);
       for (const r of failed) say(`    ${r.file.replace('test/', '')}: ${r.first}`);
-    }
-    // the copy must be back to the baseline after all patches were undone
-    const after = await runSuite(dir);
+      return { m, status, runs };
+    });
+    // the copies must be back to the baseline after all patches were undone
+    const after = (await Promise.all(dirs.map((d) => runSuite(d, every)))).flat();
     say();
-    say(`after restoring the copy: ${after.every((r) => r.ok) ? 'all pass' : 'FAIL ' + after.filter((r) => !r.ok).map((r) => r.file).join(', ')}`);
+    say(`after restoring the copies: ${after.every((r) => r.ok) ? 'all pass' : 'FAIL ' + after.filter((r) => !r.ok).map((r) => r.file).join(', ')}`);
+    for (const r of after.filter((r) => !r.ok)) say(`  ${r.file}: ${r.first}`); // a random counterexample is a finding: say which
     const named = res.filter((r) => r.m.id.startsWith('M')), extra = res.filter((r) => r.m.id.startsWith('X'));
     const count = (l: typeof res) => `${l.filter((r) => r.status === 'caught').length}/${l.length} caught` + (l.some((r) => r.status !== 'caught') ? ` (not caught: ${l.filter((r) => r.status !== 'caught').map((r) => `${r.m.id} ${r.status}`).join(', ')})` : '');
     say(`RESULT named (INVARIANTS.md, 12): ${count(named)}`);
     if (extra.length) say(`RESULT extra probes: ${count(extra)}`);
     if (res.some((r) => r.status !== 'caught') || !after.every((r) => r.ok)) exitCode = 1;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
     if (LOG) { mkdirSync(dirname(resolve(PKG, LOG)), { recursive: true }); writeFileSync(resolve(PKG, LOG), out.join('\n') + '\n'); }
     process.exitCode = exitCode;
   }

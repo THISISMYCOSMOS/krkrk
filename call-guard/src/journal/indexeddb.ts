@@ -18,10 +18,17 @@ const abort = (t: IDBTransaction) => { try { t.abort(); } catch { /* finished */
 const idOf = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const noId = (key: string) => new JournalUnreadableError(key, new Error('its record has no #id field (written with every entry), so whose call it is cannot be checked'));
 
+/** reopenable(): how long opening the database again may take. A deletion waiting for this connection holds it back. */
+const REOPEN_MS = 2_000;
+
 export class IndexedDbJournalStore implements JournalStore {
   private db: Promise<IDBDatabase>;
   private k: Promise<CryptoKey>;
+  /** I31: the salt the key was derived from, compared with the database's by reopenable(). */
+  private salt: string | undefined;
+  private name: string; private idb: IDBFactory;
   constructor(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB) {
+    this.name = dbName; this.idb = idb;
     if (!idb) throw new Error('call-guard: IndexedDB is not available');
     if (!password || password.length < 12) throw new Error('journal password must be at least 12 characters');
     this.db = new Promise((ok, bad) => {
@@ -37,9 +44,39 @@ export class IndexedDbJournalStore implements JournalStore {
       if (!salt) { salt = newSalt(); m.add(salt, 'salt'); }
       await done(t).catch(async () => { salt = undefined; });
       if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string;
+      this.salt = salt;
       return deriveKey(password, salt);
     });
     this.k.catch(() => {});
+  }
+  /**
+   * I31 (ACCEPTANCE-RC3 #7): null when a reload can read what this object reads. This tab's key stays in memory, so after
+   * the site data was cleared (the salt with it) its entries still read fine here, and nobody can read them after a
+   * reload. So the database is opened again by name, as a reload would (never made: a missing one stays missing), and its
+   * salt must be the one the key came from, and the entry must be there. Else why not. Never throws, waits REOPEN_MS at most.
+   */
+  async reopenable(key?: string, id?: string): Promise<string | null> {
+    try { await this.k; } catch (err) { return `the journal database could not be opened (${String((err as Error)?.message ?? err).slice(0, 120)})`; }
+    let timer: ReturnType<typeof setTimeout> | undefined; let late = false; let made = false; let open: IDBDatabase | undefined;
+    const look = async (): Promise<string | null> => {
+      const db = await new Promise<IDBDatabase>((ok, bad) => {
+        const r = this.idb.open(this.name, 1);
+        r.onupgradeneeded = () => { made = true; r.transaction!.abort(); }; // it was gone: nothing is made here
+        r.onsuccess = () => { if (late) r.result.close(); else ok(r.result); };
+        r.onerror = (ev) => { (ev as any).preventDefault?.(); bad(r.error); };
+      });
+      open = db;
+      const t = db.transaction([META, ENTRIES], 'readonly');
+      const [salt, there] = await Promise.all([req(t.objectStore(META).get('salt')), key === undefined ? undefined : req(t.objectStore(ENTRIES).get(`${key}#id`))]);
+      if (!salt) return 'the journal database holds no salt any more (site data cleared?): no entry can be read after a reload';
+      if (salt !== this.salt) return 'the journal database holds another salt than the one its entries were sealed with (cleared and made again?): they cannot be read after a reload';
+      return key === undefined || there === id ? null : 'the journal database, opened again, does not hold this entry';
+    };
+    try {
+      return await Promise.race([look(), new Promise<string>((ok) => { timer = setTimeout(() => { late = true; ok(`the journal database could not be opened again within ${REOPEN_MS / 1000} s`); }, REOPEN_MS); })]);
+    } catch (err) {
+      return made ? 'the journal database is gone (deleted?): no entry can be read after a reload' : `the journal database could not be opened again (${String((err as Error)?.message ?? err).slice(0, 120)})`;
+    } finally { clearTimeout(timer); open?.close(); }
   }
   private async tx(mode: IDBTransactionMode) {
     const db = await this.db;

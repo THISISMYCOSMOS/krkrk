@@ -3,7 +3,7 @@
 // unmarked errors never read as "not sent". node test/ui/core.prop.ts [runs]
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { stepCall, initialCall, callActions, callView, closeWarning, seenMatches, COPY, RETRY_CLAIMS, RETRY_CLAIM_PREFIXES, CALL_STATES, markedNotSent, type CallInput, type CallModel, type CallEffect, type Lang } from '../../ui/core/index.ts';
+import { stepCall, initialCall, callActions, callView, closeWarning, seenMatches, COPY, RETRY_CLAIMS, RETRY_CLAIM_PREFIXES, CALL_STATES, markedNotSent, markedRefused, type CallInput, type CallModel, type CallEffect, type Lang } from '../../ui/core/index.ts';
 import { K, H1, H2, info, refusedInfo, settled, result, official, errors, COLUMNS } from './core.fixtures.ts';
 
 const RUNS = Number(process.argv[2] ?? 3000);
@@ -80,8 +80,9 @@ await fc.assert(fc.property(fc.array(arbStep, { minLength: 5, maxLength: 40, siz
     }
     // P3 (5.1.1): close warning only while submitting / waiting
     if (closeWarning([m])) assert.ok(m.state === 'submitting' || m.state === 'waiting');
-    // P4 (I35): a callFailed error without the not-sent mark never lands on not-sent
-    if (input.type === 'callFailed' && m.state === 'not-sent') assert.ok(markedNotSent(input.error));
+    // P4 (I35): a callFailed error without the not-sent (or refused, ACCEPTANCE-RC3 #3) mark never lands on not-sent; a
+    // refused one only on not-sent.wallet-refused (its copy never says nothing changed)
+    if (input.type === 'callFailed' && m.state === 'not-sent') assert.ok(markedNotSent(input.error) || (markedRefused(input.error) && m.reason === 'wallet-refused'));
     // P5: no callTx while a backup is being written
     if (effects.some((e) => e.kind === 'callTx')) assert.equal(before.importBlocking, false);
     // P6: the model is always one of the 15 states; a held seen only on screens that decide

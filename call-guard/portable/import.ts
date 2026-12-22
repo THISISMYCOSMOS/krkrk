@@ -21,7 +21,7 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
-export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string }
+export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; landed?: string }
 /** I35 S8 (FIX12): the slot keys that have a refused call moved aside (<slot>.r.<id>), readable or not. */
 const asideOf = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }) => new Set([
   ...list.entries.filter((e) => isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')).map((e) => lockKeyOf(e.key)),
@@ -172,6 +172,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     if (open.has(key)) {
       const dev = open.get(key)!;
       if (dev === null) return 'this device has an unreadable journal entry on this key: fix or discard it first';
+      if (dev.landed !== undefined) return 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
       if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
       if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
     }

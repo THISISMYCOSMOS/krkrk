@@ -1,4 +1,4 @@
-# node test/start.unit.ts — 2026-12-22T07:48:22Z, on 66c6f34 + FIX12 docs/test (uncommitted at run time), node v22.23.5
+# node test/start.unit.ts — 2026-12-22T12:17:20Z, on 37fa08d + the start advice change (uncommitted at run time), node v22.23.5
 ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
 ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
 ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches
@@ -10,12 +10,16 @@ ok expired unseen: recover -> dropped / did-not-land, sendAgain true, state unch
 ok JournalValueError: not sent, app-bug, sendAgain false
 ok conflict: recover -> show landed-but-changed, nothing overwritten; the next call is refused with the same advice
 ok S8 a: wallet refuses -> refused / wallet-refused (show, sendAgain true, not "nothing changed"), entry kept; recovery says wallet-refused; next call sent and saved; after TTL the aside entry -> refused-gone, sendAgain false
-ok S8 b: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), votes 2
+ok S8 b / ACCEPTANCE-RC3 #1: refused after relaying, landed -> recovery stored / refused-landed (show, sendAgain false), again after a restart; the press after it -> already-done, not sent, votes 2
+ok ACCEPTANCE-RC3 #1: settled by the built-in watch, no onChange, then pressed again, 20 times: already-done, chain 1 = device 1 every time; recovery.acknowledge() lets the next press through
 ok S8 c: refused after relaying, landed, pressed again -> RefusedCallLandedError: already-done / refused-landed (show, sendAgain false), not sent, votes 3
 ok S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice; a { code: Rejected } without type -> waiting / checking (auto, sendAgain false)
 ok another network: join still reads the stored state; joinAsNew -> store-other-network (show), nothing written
 ok watch: onChange called (first pass, [] on an empty device); stop() ends it
-ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 21 codes have text
-ok docs: START code is 19 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
-start unit: 18 ok
+ok ACCEPTANCE-RC3: cannot start -> StartError with one advice: locked / disconnected wallet or no account -> wallet-locked, changed device secret -> device-secret-changed, no storage -> storage-unavailable, else start-failed; nothing removed; an entry that breaks an invariant -> its row says stopped, the app starts
+ok ACCEPTANCE-RC3: join() failures: 12 kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing
+ok ACCEPTANCE-RC3 #9: the store refuses to save a landed call (VaultNetworkError) -> needs-person / store-other-network (was: waiting / offline), entry kept, the same for recover() and the next press; saved once the store's own network is back
+ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 31 codes have text
+ok docs: START code is 20 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
+start unit: 22 ok
 # exit 0

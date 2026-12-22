@@ -47,7 +47,7 @@ jobs:
       - run: npm test
 
   mutants:
-    name: mutants (12 named + 118 extra probes)
+    name: mutants (12 named + 143 extra probes)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -63,12 +63,12 @@ jobs:
       - name: Check every patch site is found
         run: node test/mutants.ts --check-sites
       - run: node test/mutants.ts --ref HEAD --log "$RUNNER_TEMP/mutants.txt"
-      - name: Require 12/12 and 64/64
-        # 64 = the X entries in test/mutants.ts MUTATIONS (X1-X65 without X30): `node test/mutants.ts --check-sites | grep -c '^X[0-9]*: ok'`.
+      - name: Require 12/12 and every extra probe
+        # The number below = the X entries in test/mutants.ts MUTATIONS: `node test/mutants.ts --check-sites | grep -c '^X[0-9]*: ok'`.
         # Adding or removing an X probe means changing this number in the same commit.
         run: |
           grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
-          grep -F 'RESULT extra probes: 118/118 caught' "$RUNNER_TEMP/mutants.txt"
+          grep -F 'RESULT extra probes: 143/143 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -141,7 +141,7 @@ jobs:
           if-no-files-found: ignore
 
   browser:
-    name: Chromium (14 trials + plaintext)
+    name: Chromium (16 trials + plaintext)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

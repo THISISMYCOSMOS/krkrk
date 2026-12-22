@@ -7,4 +7,3 @@
   [mutant] 0/20 rounds kept every expectation
 PASS Q4: 20/20 (foreign-network, H(S) and generations unchanged, every write refused, 0 rows changed, pending entry foreign and kept)
 PASS Q4 mutant (network check removed): red in 20/20 rounds
-ok vault q4

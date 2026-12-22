@@ -87,7 +87,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `checking.unknown` | wait | 그 밖의 오류(표시 없는 InsufficientFunds 포함): 노드에 갔을 수 있음 | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `not-sent.no-entry` | retry | 일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄 포함) + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: 'no'`) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `needs-decision.no-entry` | human | 일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄, 항목을 적어 두지 못한 의도 포함) + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: 'maybe'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call() |
-| `checking.handed-over` | wait | wasNotSent 표시(지갑 거절 포함)인데 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봄: 노드에 갔을 수 있음(REPORT §1) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정. 의도는 `sent: 'maybe'` 그대로 |
+| `checking.handed-over` | wait | wasNotSent 표시인데 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봄: 노드에 갔을 수 있음(REPORT §1) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정. 의도는 `sent: 'maybe'` 그대로 |
 | `needs-decision.refused-landed-other` | human | RefusedCallLandedError인데 그 거절된 항목이 이 의도가 적어 둔 것이 아님(앱이 같은 비공개 상태로 직접 부른 호출, 다른 탭): 이 의도는 보내지 않았음 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 이 동작을 한 번 더 원하는지 사람이 정함(retry(key)면 보냄, 아니면 abandon(key)) |
 | `needs-decision.not-comparable` | human | call() 시작 때 저장된 상태가 I26 밖(해시로 비교 불가) | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음) |
 

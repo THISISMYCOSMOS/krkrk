@@ -106,7 +106,11 @@ function onUser(m: CallModel, u: CallInput & { type: 'user' }): Step<CallModel, 
     case 'call': case 'retry':
       if (m.importBlocking) return same(m);
       return { model: go(m, { state: 'working' }, 0), effects: [{ kind: 'callTx', key: m.key }] };
-    case 'confirm': return same(go({ ...m, closed: close(m.closed, m.entryId) }, { state: 'idle' }, 0));
+    case 'confirm': return {
+      model: go({ ...m, closed: close(m.closed, m.entryId) }, { state: 'idle' }, 0),
+      // the guard keeps a refused call that landed until the person knows (ACCEPTANCE-RC3 #1): they do now
+      effects: m.state === 'done' && m.reason === 'refused-landed' && m.entryId !== undefined ? [{ kind: 'acknowledge', key: m.key, id: m.entryId }] : [],
+    };
     case 'recheck': return apply(m, { state: 'checking', reconcile: true }, 0);
     case 'reenter-password': return { model: m, effects: [{ kind: 'askPassword', key: m.key }] };
     case 'switch-account': return { model: m, effects: [{ kind: 'switchAccount', key: m.key }] };

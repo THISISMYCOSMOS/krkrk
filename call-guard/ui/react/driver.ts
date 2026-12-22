@@ -11,6 +11,8 @@ export interface GuardPort {
   reconcile(): Promise<readonly SettleResult[]>;
   resolve(key: string, action: ResolveChoice, seen: { id: string; storedHash: string }, opts?: { allowLanded?: true }): Promise<unknown>;
   discard(key: string, opts: { id?: string; reason?: string }): Promise<unknown>;
+  /** Clears the marker of a refused call that landed, once the person confirmed it (ACCEPTANCE-RC3 #1). */
+  acknowledge?(key: string, seen: { id: string }): Promise<unknown>;
   watch?(o: { onChange?: (results: SettleResult[]) => void; onError?: (err: unknown) => void; minMs?: number; maxMs?: number; offlineMs?: number }): { stop(): void; check?(): Promise<readonly SettleResult[]> };
 }
 export type Subscribe = (listener: (e: GuardEvent) => void) => () => void;
@@ -108,6 +110,10 @@ export function createCallDriver(o: DriverOptions): CallDriver {
         return;
       case 'discard':
         o.guard.discard(e.key, e.opts).then(runReconcile, (error) => feed(e.key, { type: 'decisionFailed', error, at: now() }));
+        return;
+      case 'acknowledge':
+        // a failure (another tab holds it) leaves the marker: the next press is stopped by it once, never sent twice
+        void o.guard.acknowledge?.(e.key, { id: e.id }).catch(() => {});
         return;
       case 'askPassword': o.onAskPassword?.(e.key); return;
       case 'switchAccount': o.onSwitchAccount?.(e.key); return;

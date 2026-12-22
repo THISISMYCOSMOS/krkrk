@@ -12,7 +12,7 @@ export interface Owner { pid: number; host: string; run: string }
  * Why a settle ended where it did: SettleResult.reason, CallNotStoredError.reason and the 'settled' event's reason
  * (asked for by the ui lane, CONTRACTS 5.1: a screen must tell apart outcomes that share a name without parsing `detail`).
  * Machine-readable and stable; `detail` stays the human text and may change wording. Absent where the outcome has one
- * meaning only (stored, busy, foreign, unreadable; conflict except 'double-landing') and on 'offline' from a chain or store that did not answer.
+ * meaning only (stored except 'refused-landed', busy, foreign, unreadable; conflict except 'double-landing') and on 'offline' from a chain or store that did not answer.
  *  - 'fail-entirely-until-ttl' (pending): the chain recorded the tx as FailEntirely. That leaves no replay protection, so
  *    the same bytes can still land until chain time passes TTL + ttlMarginMs (settlesAfter): kept until then, NOT a final
  *    failure yet (no new request: wasNotSent is false). Becomes 'fail-entirely' (dropped) after that, or 'stored'.
@@ -21,13 +21,17 @@ export interface Owner { pid: number; host: string; run: string }
  *    and none of its ids is on chain yet. Kept and asked again until chain time passes TTL + margin (a wallet that relayed
  *    before refusing would show it landing), but it does NOT block the next call on this private state: that call moves it
  *    aside (JournalEntry.slot) and asks the chain about its ids first and again right before its own bytes go.
+ *  - 'refused-landed' (stored, I35 ACCEPTANCE-RC3 #1): a call the wallet refused landed after all (it was relayed before the
+ *    refusal). Its private state is saved; its entry stays (journal 'kept', JournalEntry.landed) until the app acknowledges
+ *    it (guard.acknowledge(key, { id })) or the next callTx / open() on this private state is stopped by it once
+ *    (RefusedCallLandedError). Tell the user it is done: they were told "refused", and a second press would do it twice.
  *  - 'resent' (pending, I47 T3-RESULT): none of its ids was on chain before TTL, so the journaled bytes were sent again,
  *    exactly as they were (same tx ids, never rebuilt or re-proved); not on chain yet within the wait.
  *  - 'double-landing' (conflict, I35 S8): a call the wallet refused and a later call on the same private state that went
  *    while it was still open (JournalEntry.passedBy / passedRefused) both started from one stored state; this one landed,
  *    and the stored state may already hold the other's change (even when the two candidates are equal), or the other may
  *    still land. Never saved or "already saved" by itself: a person decides (resolve) which one the device keeps.
- *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin (or fastDrop): final, nothing changed.
+ *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin: final, nothing changed.
  *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
  *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
  *  - 'fail-fallible' (undecidable): landed partly (FailFallible): resolve() decides.
@@ -41,6 +45,7 @@ export interface Owner { pid: number; host: string; run: string }
  */
 export type SettleReason =
   | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent'
+  | 'refused-landed'
   | 'double-landing'
   | 'fail-entirely' | 'expired' | 'never-sent'
   | 'fail-fallible' | 'cross-era' | 'no-tx-ids-or-ttl'
@@ -69,6 +74,7 @@ export interface JournalEntry {
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
+  landed?: string;         // I35 (ACCEPTANCE-RC3 #1): set only on a refused call: ISO time it was seen landed with its private state saved. From then on the entry is a marker, "a refused call landed, not acknowledged yet": the chain is not asked about it again, acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it
   createdAt: string;
   updatedAt: string;
 }
@@ -82,7 +88,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'passedBy', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'passedBy', 'landed', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
@@ -135,8 +141,10 @@ export interface JournalStore {
    * object derived its key from (an age-based cleaner removed it; the folder was deleted and another process made it
    * again with a new salt): its entries read fine in this process but are unreadable after a restart. The guard calls it
    * before it says 'kept'. A store without it is taken as reopening what it reads.
+   * ACCEPTANCE-RC3 #7: IndexedDbJournalStore opens its database again by name and looks there: gone, no salt, another
+   * salt, or no entry `id` under `key`. key, id: the entry the guard is about to call kept (a store may ignore them).
    */
-  reopenable?(): Promise<string | null>;
+  reopenable?(key?: string, id?: string): Promise<string | null>;
 }
 
 /**
@@ -149,6 +157,12 @@ const SIDE = /^([0-9a-f]{64})\.r\.([0-9A-Za-z-]+)$/;
 export const lockKeyOf = (key: string) => SIDE.exec(key)?.[1] ?? key;
 /** Is `key` the key of an entry moved aside (sideKey)? */
 export const isSideKey = (key: string) => SIDE.test(key);
+
+/**
+ * ACCEPTANCE-RC3 #1: is this entry a marker, "a call the wallet refused landed, and nobody was told yet"? Its call is
+ * settled (landed, private state saved); it stays so that a press after a reload is stopped once, never sent twice.
+ */
+export const isLandedMark = (e: { refused?: unknown; landed?: unknown }): boolean => typeof e.refused === 'string' && typeof e.landed === 'string' && e.landed !== '';
 
 /** What hold() returns: release the lock; lost() (optional) is true once the lock was seen taken over by someone else. */
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };

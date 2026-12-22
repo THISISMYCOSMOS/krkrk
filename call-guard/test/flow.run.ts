@@ -2,7 +2,7 @@
 // waits never send, a person's verdict stops resume() from sending, budgets hold, one intent per key.
 // node test/flow.run.ts
 import assert from 'node:assert/strict';
-import { NotSentError, CallNotStoredError, PendingCallError, WalletRefusedError, RefusedCallLandedError, stateHash, type SettleResult } from '../src/index.ts';
+import { createCallGuard, MemoryJournalStore, NotSentError, CallNotStoredError, PendingCallError, WalletRefusedError, RefusedCallLandedError, stateHash, type SettleResult } from '../src/index.ts';
 import { createFlow, MemoryIntentStore, type GuardLike, type FlowStep, type FlowGuardEvent, type Intent, type IntentStore, type LockManagerLike } from '../flow/index.ts';
 
 const entry = { key: 'k', id: 'e1', contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc', phase: 'submitted' as const, owner: { host: 'h', pid: 1, run: 'r' }, createdAt: 'x', updatedAt: 'x' };
@@ -426,6 +426,41 @@ await t('S8: refused, the watch saw it land -> resume(): the recorded refused en
   const r = await flow.resume(key);
   assert.equal(r.status, 'done'); assert.equal(r.decision?.row, 'done.refused-landed'); assert.equal(r.sends, 0); assert.equal(await intents.get(key), null);
   assert.equal(log.filter((x) => x === 'callTx').length, 1);
+});
+// ACCEPTANCE-RC3 #1: the guard keeps a refused call that landed as a marker (stored / refused-landed / kept) until it is
+// acknowledged; flow does it once this intent is done, so the next intent is not stopped by it.
+await t('RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call\'s marker is left alone', async () => {
+  const key = keyOfFlow();
+  const mark = (k: string, id: string) => row('stored', { key: k, reason: 'refused-landed', entry: { id, refused: REFUSED, landed: REFUSED, ...(k === key ? {} : { slot: key }) } as any });
+  const run = async (rows: SettleResult[], entryId: string, fails = 0) => {
+    const acks: unknown[] = [];
+    const intents = new MemoryIntentStore();
+    const flow = createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => rows, acknowledge: async (k, s) => { acks.push([k, s.id, await intents.get(key)]); if (acks.length <= fails) throw new Error('busy'); return null; } }, intents, readState: async () => null, sleep: async () => {} });
+    await intents.set(key, { key, contractAddress: 'C1', privateStateId: 'ps', circuitId: 'inc', startHash: 'absent', sent: 'maybe', entryId, refusedIds: ['eR'], createdAt: 'x' });
+    const r = await flow.resume(key); return { r, acks };
+  };
+  for (const [k, entryId] of [[key, 'eR'], [`${key}.r.eR`, 'eN']]) {
+    const { r, acks } = await run(mark(k, 'eR'), entryId);
+    assert.deepEqual([r.status, r.decision?.row, r.sends], ['done', 'done.refused-landed', 0], k); assert.deepEqual(acks, [[k, 'eR', null]], 'after the intent is gone');
+  }
+  { const { r, acks } = await run(mark(key, 'eR'), 'eR', 1); assert.equal(r.status, 'done'); assert.equal(acks.length, 2, 'tried again'); }
+  { const { r, acks } = await run(mark(key, 'eR'), 'eR', 9); assert.equal(r.status, 'done'); assert.equal(acks.length, 3); }
+  { const { r, acks } = await run(mark(key, 'eOther'), 'eR'); assert.equal(r.decision?.row, 'needs-decision.no-entry'); assert.equal(acks.length, 0); }
+});
+await t('RC3 #1 with a real guard: refused after relaying, reconcile() settles it, resume() -> done; the next intent goes (2 on chain, 2 on the device, never a person)', async () => {
+  const landed = new Set<string>(); let refuse = true, submits = 0, state: any = { n: 0n };
+  let flow!: ReturnType<typeof createFlow>;
+  const guard = createCallGuard({ privateStateProvider: { get: async () => state, set: async (_k: string, v: any) => { state = v; } },
+    midnightProvider: { submitTx: async (f: any) => { submits++; landed.add(f.id); if (refuse) throw Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); return f.id; } } } as any, {
+    journal: new MemoryJournalStore(), waitMs: 20, pollMs: 2, refusedSettleMs: 5, onEvent: (e) => flow?.onEvent(e as any),
+    chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
+    sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: state.n + 1n }, unprovenTx: { id: `ab0${landed.size + 1}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any });
+  flow = createFlow({ guard, readState: async () => state, sleep: async () => {} });
+  const key = flow.keyFor('c1', 'ps');
+  const r = await flow.call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc' }); assert.equal(r.decision?.row, 'not-sent.wallet-refused'); refuse = false;
+  await guard.reconcile(); // the app's watch
+  const r2 = await flow.resume(key); assert.deepEqual([r2.status, r2.decision?.row, (await guard.pending()).entries.length], ['done', 'done.refused-landed', 0]);
+  const r3 = await flow.call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc' }); assert.equal(r3.status, 'done', JSON.stringify(r3.decision)); assert.deepEqual([landed.size, submits, state.n], [2, 2, 2n]);
 });
 await t('S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)', async () => {
   const key = keyOfFlow();

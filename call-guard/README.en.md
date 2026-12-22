@@ -57,6 +57,16 @@ else {
 | `state-missing` | `join`: this device holds no state (none is created) | `show` | – |
 | `store-other-network` | `join`, `joinAsNew`: the store belongs to another network (`VaultNetworkError`) | `show` | – |
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
+| `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
+| `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`) | `show` | yes |
+| `network-down` | the network, wallet or proof server could not be reached before anything was sent | `show` | yes |
+| `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
+| `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
+| `wallet-locked` | the wallet is locked or disconnected (also as `StartError` from `startCallGuard`) | `show` | yes |
+| `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
+| `storage-unavailable` | nothing can be stored in this window (private window, quota) | `show` | no |
+| `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
 
 ## The gap it fills
 

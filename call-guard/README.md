@@ -58,6 +58,16 @@ else {
 | `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음) | `show` | – |
 | `store-other-network` | `join`·`joinAsNew`: 저장소가 다른 망의 것(`VaultNetworkError`) | `show` | – |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
+| `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
+| `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`) | `show` | 예 |
+| `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버에 못 닿음 | `show` | 예 |
+| `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
+| `signing-keys-off` | 저장소의 서명 키가 꺼져 있음(`VaultSigningKeysOffError`) | `show` | 아니요 |
+| `wallet-locked` | 지갑이 잠겼거나 연결이 끊김(`startCallGuard`의 `StartError` 포함) | `show` | 예 |
+| `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |
+| `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창, 가득 참 등) | `show` | 아니요 |
+| `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
 
 ## 왜
 

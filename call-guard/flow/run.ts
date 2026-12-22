@@ -24,13 +24,16 @@
 // E2E f1) or a call of another tab may have moved the state (f5). So:
 //   sent 'no'    -> nothing of it is on the chain -> retry (not-sent.no-entry);
 //   sent 'maybe' -> a person decides (needs-decision.no-entry); flow neither sends nor says done.
+// A refused send of this intent that landed (done.refused-landed) ends the intent; the guard keeps that entry as a marker
+// until it is acknowledged (ACCEPTANCE-RC3 #1), so flow acknowledges it once the intent is done: the next intent on this
+// private state is a new action and must not be stopped by it. A marker flow did not record is left for a person.
 // 'done' comes only from what flow saw itself: callTx's value or a `stored` row of the entry the intent recorded.
 // "Not sent" after flow saw the send handed over (its beforeSubmit / submitted event) is no evidence either: flow waits
 // for reconcile() (checking.handed-over) and keeps 'maybe' (a wallet that refuses after relaying, REPORT §1).
 //
 // A wallet refusal (I35 S8, WalletRefusedError: the wallet said "refused" at submit; the guard keeps the entry until
 // TTL + margin because a wallet may relay first) stops the drive for a person (not-sent.wallet-refused; flow never
-// re-prompts the wallet by itself) and is no evidence of "not sent": the intent stays 'maybe' and records the entry as
+// re-prompts the wallet by itself) and is no evidence of "not sent" (wasNotSent is false, wasRefused true): the intent stays 'maybe' and records the entry as
 // one of its refusedIds. retry(key) then sends only through guard.callTx, which asks the chain about that entry first:
 // landed -> RefusedCallLandedError -> done.refused-landed (this intent's refused entry; another call's is a person's),
 // still not on chain -> moved aside and the new call goes, a double landing later -> a person (double-landing).
@@ -49,7 +52,7 @@
 // the journal entry id / tx ids of its last send.
 // Imports only call-guard's ./browser public entry (no node: modules), so './flow' bundles for the browser too; the
 // functions used are the same ones '.' exports.
-import { keyOf, stateHash, assertJournalable, wasNotSent } from '../src/browser.ts';
+import { keyOf, stateHash, assertJournalable, wasNotSent, wasRefused } from '../src/browser.ts';
 import type { CallResult, SettleResult } from '../src/browser.ts';
 import { classifyError, classifyResult, type Decision } from './classify.ts';
 
@@ -57,6 +60,8 @@ import { classifyError, classifyResult, type Decision } from './classify.ts';
 export interface GuardLike {
   callTx(options: any): Promise<CallResult>;
   reconcile(o?: { deadlineMs?: number; signal?: AbortSignal }): Promise<SettleResult[]>;
+  /** ACCEPTANCE-RC3 #1: clears the marker of a refused send that landed, once its intent is done. */
+  acknowledge?(key: string, seen: { id: string }): Promise<unknown>;
 }
 
 /** What flow reads of a guard event (GuardEvent of call-guard; pass every event to flow.onEvent). */
@@ -188,7 +193,7 @@ function hashOf(s: unknown): string | null {
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null;
 /** I35 S8: callTx threw WalletRefusedError (the wallet said it refused at submit; its entry is kept as refusedEntry). */
 const walletRefusal = (e: unknown): e is { refusedEntry: { id: string; txIds?: readonly string[] } } =>
-  isObj(e) && e.name === 'WalletRefusedError' && isObj(e.refusedEntry) && typeof e.refusedEntry.id === 'string';
+  isObj(e) && (wasRefused(e) || e.name === 'WalletRefusedError') && isObj(e.refusedEntry) && typeof e.refusedEntry.id === 'string';
 /**
  * The entry a callTx error names as its own: CallNotStoredError (handed over, not stored), or WalletRefusedError's kept
  * entry (S8: the wallet may have relayed it). Never a PendingCallError's.
@@ -333,17 +338,24 @@ export function createFlow(o: FlowOptions) {
     return { verdict: 'human', row: 'needs-decision.no-entry', state: 'needs-decision', reason: 'no-entry' };
   }
 
-  async function check(it: Intent): Promise<{ d: Decision; mine: boolean }> {
+  /** Best effort: a marker left behind only stops the next intent for a person (refused-landed-other), never sends twice. */
+  async function acknowledge(m: { key: string; id: string } | undefined) {
+    for (let i = 0; m && guard.acknowledge && i < 3; i++) {
+      try { await guard.acknowledge(m.key, { id: m.id }); return; } catch { await sleep(minWait); } // busy: another tab holds the private state
+    }
+  }
+
+  async function check(it: Intent): Promise<{ d: Decision; mine: boolean; landed?: { key: string; id: string } }> {
     let rows: SettleResult[];
     try { rows = await guard.reconcile({ deadlineMs: maxWait }); }
     catch (e) { return { d: classifyError(e), mine: false }; } // InvariantError -> halted; the journal did not list -> wait
     // I35 S8: a refused entry of this intent moved aside (<key>.r.<id>) that a person must decide (double landing) wins
     const ids = it.refusedIds ?? [];
-    const asideRow = rows.find((r) => r.key !== it.key && r.entry && (r.entry as any).slot === it.key && ids.includes((r.entry as any).id) && (r.outcome === 'conflict' || r.outcome === 'undecidable'));
+    const asideRow = rows.find((r) => r.key !== it.key && r.entry && (r.entry as any).slot === it.key && ids.includes((r.entry as any).id) && (r.outcome === 'conflict' || r.outcome === 'undecidable' || (r.outcome === 'stored' && r.reason === 'refused-landed')));
     if (asideRow) {
       const d = classifyResult(asideRow);
       step({ kind: 'decision', key: it.key, from: 'reconcile', decision: d });
-      return { d, mine: false };
+      return { d, mine: false, ...(d.verdict === 'done' ? { landed: { key: asideRow.key, id: (asideRow.entry as any).id } } : {}) };
     }
     const row = rows.find((r) => r.key === it.key);
     const id = row?.entry && typeof (row.entry as any).id === 'string' ? (row.entry as any).id as string : undefined;
@@ -353,7 +365,7 @@ export function createFlow(o: FlowOptions) {
     const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped');
     const d = row && !gone ? classifyResult(row) : noEntry(it);
     step({ kind: 'decision', key: it.key, from: row && !gone ? 'reconcile' : 'no-entry', decision: d });
-    return { d, mine };
+    return { d, mine, ...(mine && d.row === 'done.refused-landed' ? { landed: { key: row!.key, id: id! } } : {}) };
   }
 
   async function drive(h: Hold, first: 'send' | 'check', allowSend: boolean): Promise<FlowResult> {
@@ -366,6 +378,7 @@ export function createFlow(o: FlowOptions) {
     for (;;) {
       let d: Decision;
       let missed: boolean; // positive evidence: this send did not reach the chain and cannot land
+      let marker: { key: string; id: string } | undefined; // this intent's refused send that landed, still marked in the journal
       if (mode === 'send') {
         // durable before the bytes may leave (a cut from here on reads 'maybe'), and the fence: no claim, no send
         if (!(await put(h, (c) => { const n: Intent = { ...c, sent: 'maybe' }; delete n.entryId; delete n.txIds; return n; }))) return lost();
@@ -386,12 +399,13 @@ export function createFlow(o: FlowOptions) {
         if (d.row === 'done.refused-landed' && !(isObj(err) && isObj((err as any).entry) && (h.it.refusedIds ?? []).includes((err as any).entry.id))) {
           d = { verdict: 'human', row: 'needs-decision.refused-landed-other', state: 'needs-decision', reason: 'refused-landed-other' };
         }
-        // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (a wallet that refuses after
-        // relaying, REPORT §1): not taken as evidence. The node may have the bytes: reconcile() decides from the chain.
+        // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (another guard, REPORT §1: this
+        // package's guard never says so after the hand-over): not taken as evidence. The node may have the bytes: reconcile() decides from the chain.
         const refusedLate = s.handed === true && wasNotSent(err);
         if (refusedLate && d.verdict === 'retry') d = { verdict: 'wait', row: 'checking.handed-over', state: 'checking', reason: 'handed-over' };
-        // a wallet refusal is no evidence either (S8: the wallet may have relayed it; the guard keeps its entry)
-        missed = !refusedLate && !walletRefusal(err) && (wasNotSent(err) || d.state === 'dropped');
+        // a wallet refusal is no evidence either (S8: the wallet may have relayed it; the guard keeps its entry, and says
+        // wasRefused, not wasNotSent; ACCEPTANCE-RC3 #3)
+        missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');
         step({ kind: 'decision', key, from: 'callTx', decision: d });
         const own = ownEntry(err);
         if ((wasNotSent(err) && !refusedLate) || own) {
@@ -408,13 +422,13 @@ export function createFlow(o: FlowOptions) {
         }
       } else {
         const c = await check(h.it);
-        d = c.d;
+        d = c.d; marker = c.landed;
         missed = c.mine && d.state === 'dropped';
       }
       if (missed && h.it.sent !== 'no' && !(await put(h, (c) => ({ ...c, sent: 'no' })))) return lost();
       last = d;
       switch (d.verdict) {
-        case 'done': await finish(h); return { status: 'done', key, decision: d, sends };
+        case 'done': await finish(h); await acknowledge(marker); return { status: 'done', key, decision: d, sends };
         case 'human': if (!(await put(h, (c) => ({ ...c, human: true })))) return lost(); return { status: 'human', key, decision: d, sends };
         case 'retry':
           if (!allowSend) { if (!(await put(h, (c) => ({ ...c, human: true })))) return lost(); return { status: 'human', key, decision: d, sends }; }
