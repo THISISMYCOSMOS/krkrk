@@ -90,7 +90,7 @@
 - `node test/upgrade.unit.ts`: exit 0, 28줄.
 - `node test/flow.mutants.ts`: 31/31 잡힘.
 - `npm run -s test:ui-react`: exit 0, 10 passed, 0 failed.
-- `node test/mutants.ts --ref HEAD`(전체 한 번): 도는 중. 결과는 다음 커밋에 적어요.
+- `node test/mutants.ts --ref HEAD`(전체 한 번): `6614a35`에서 exit 0. "after restoring the copies: all pass", named 12/12, extra probes 143/143 잡힘. 같은 커밋에서 `npm test`도 다시 exit 0, `ok` 500줄.
 - `test:browser` 16회, `test:browser-plaintext`, `test:vault-browser`(14/14), `test:portable`(실제 vault 17/17): 모두 exit 0.
 - `test:lab`: 시험 넷은 exit 0(`injection` 49, `report` 14, `subjects` 13, `n1-join` 2). 마지막 `tsc -p lab/tsconfig.json`이 F6 그대로 실패해요.
 - 새 시험은 고치기 전 코드에서 실패하는 것을 확인했어요(각 커밋 메시지에 출처). 변이 실행기는 이제 셋을 나란히 돌리고 처음 실패에서 멈춰요(`--jobs`, `--all`).
