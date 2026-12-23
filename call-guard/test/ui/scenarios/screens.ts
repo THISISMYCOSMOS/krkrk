@@ -137,13 +137,13 @@ const scenarios: [string, (n: number) => Promise<void>][] = [
     const ctx = await h.context(); const p = await h.open(ctx, 'demo'); await idle(p);
     await knob(p, 'slow', true); await press(p, 'other-tab');
     await p.waitForTimeout(800); // the other tab's call is journaled and holds the key
-    await vote(p); // this tab tries the same key: PendingCallError → checking → busy
-    await waitBanner(p, 'busy', 15_000); await knob(p, 'slow', false);
-    check(await p.locator(`${R} > .cg-status button`).count() === 0, 'busy offers no button (wait)');
+    await vote(p); // this tab tries the same key: PendingCallError → checking → pending (I49: the other tab waits for its block without the lock; was busy)
+    await waitBanner(p, 'pending', 15_000); await knob(p, 'slow', false);
+    check(await p.locator(`${R} > .cg-status button`).count() === 0, 'the other tab\'s open call: pending, no button (wait)');
     await shot(p, n, 'call-busy');
     await press(p, 'plus5');
     await idle(p); await waitCount(p, 'right-mine', 1);
-    check(await count(p, 'right-chain') === 1, 'busy → (기다림: the other tab\'s call lands) → idle, device 1 = chain 1');
+    check(await count(p, 'right-chain') === 1, 'pending → (기다림: the other tab\'s call lands) → idle, device 1 = chain 1');
     await ctx.close();
   }],
   ['call-unreadable', async (n) => {

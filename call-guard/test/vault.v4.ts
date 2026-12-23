@@ -152,12 +152,13 @@ await T('5-6', async () => {
   const votes = await p1.evaluate(() => (window as any).cg.votes());
   const line = `5 two tabs at once: [${r1}] [${r2}] -> votes ${votes}`; console.log(line); results.push(line);
   assert.deepEqual([r1, r2].sort(), ['busy', 'stored:SucceedEntirely']); assert.equal(votes, '1');
-  // While tab 1 is mid-call, tab 2's reconcile must not touch it (session restore case).
-  const sub = submitted(p1); const call = p1.evaluate(() => (window as any).cg.call()); await sub;
+  // While tab 1's call waits for its block, tab 2's reconcile is not locked out (I49: 'pending', was 'busy') and does not send
+  // its bytes again (session restore case).
+  const before = subs.length; const sub = submitted(p1); const call = p1.evaluate(() => (window as any).cg.call()); await sub;
   const rec = await p2.evaluate(() => (window as any).cg.reconcile());
   assert.equal(await call, 'stored:SucceedEntirely'); assert.equal(await p1.evaluate(() => (window as any).cg.votes()), '2');
   const line2 = `6 reconcile in tab 2 during tab 1's call: ${rec} -> tab 1 still stores, votes 2`; console.log(line2); results.push(line2);
-  assert.equal(rec, 'busy');
+  assert.equal(rec, 'pending'); assert.equal(subs.length - before, 1, 'handed over once');
   await stop(b, profile);
 });
 // 7 (I27): two accounts in one browser profile share the journal (same IndexedDB name and password). Account A's tab
