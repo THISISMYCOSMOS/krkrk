@@ -1,40 +1,43 @@
 // call-guard/start: the device's backup (INVARIANTS I51-I53). ./portable makes and reads the file (a sealed envelope around
 // the official exports, points, open calls); this file only decides what the start path does with it, so that an app has two
 // buttons and one sentence each:
-//   makeBackup()              everything this device holds, sealed with this device's recovery code
+//   makeBackup()              everything this device holds of the connected wallet account, sealed with its recovery code here
 //   restoreBackup(file, code) portable's verdicts as they are: it never overwrites a newer or parted state, and asks nothing
 //   onBackup(advice | null)   whether the last file made or restored here still holds everything stored here
 // "Holds everything" is all that can be known: a file was made. Whether the person saved it, and wrote the code down, is not
 // known here, and no text says "you are backed up" (advice.ts).
 //
-// The recovery code: drawn once per install, on the first backup, and kept in the vault (Vault.record: encrypted with the
+// The recovery code: drawn once per install and wallet account, on the first backup, and kept in that account's vault (Vault.record: encrypted with the
 // store's password, which on this path is the device secret kept beside it: whoever can run code on this origin or read this
-// browser profile can read the code, as they can read the states themselves). Every makeBackup() gives the same code. A device
-// without one takes over the code it restores with, so one person has one code across devices; a device that has handed out
-// its own keeps it. It is never derived from the device secret (a file must open without this device), and never in an error,
+// browser profile can read the code, as they can read the states themselves). Every makeBackup() of that account gives the same code. A device
+// without one takes over the code it restores with, so an account has one code across devices; a device that has handed out
+// its own keeps it. Another wallet account in the same browser has its own code, and no file of one holds anything of the
+// other: the file name carries four characters that go with the code (labelOf), which say nothing about the account. It is never derived from the device secret (a file must open without this device), and never in an error,
 // an event, an advice text, the journal or a file.
-import { exportBackup, importBackup, fromVault, ImportOfflineError, PortableConfigError, type AnchorReader, type ExportResult, type GuardLike, type ImportReport, type ImportRow } from '../portable/index.ts';
+import { exportBackup, importBackup, fromVault, type AnchorReader, type ExportResult, type GuardLike, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { lockKeyOf, type EntryInfo, type JournalStore } from '../src/browser.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { backupAdvice, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
-import { drawCode, readCode } from './code.ts';
+import { drawCode, labelOf, readCode } from './code.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
 export type BackupResult =
-  | { ok: true; file: File; /** The recovery code of this device's files. For the screen only: do not log it or send it anywhere. */ code: string; advice: Advice }
+  | { ok: true; file: File; /** The recovery code of the files this device makes for this wallet account. For the screen only: do not log it or send it anywhere. */ code: string; advice: Advice }
   | { ok: false; advice: Advice; error?: unknown };
 /** ok: this device now holds everything the file holds, or something later of the same history. `report`: portable's rows, for a log (state hashes, no states, no code). */
 export interface RestoreResult { ok: boolean; advice: Advice; report?: ImportReport; error?: unknown }
 
-/** What the vault keeps for this file (Vault.record 'backup'). */
+/** What the vault keeps for this file (Vault.record 'backup'): one record per wallet account, as everything in the vault. */
 interface Kept {
   v: 1;
-  /** This device's recovery code. */
+  /** The recovery code of this device's files for this account. */
   code?: string;
-  /** The last file made or restored here: per key the state hashes it holds or leads to. */
+  /** The last file handed out or restored here: per key the state hashes it holds or leads to. */
   holds?: Record<string, string[]>;
-  /** Set while a restore writes; still there when no restore runs: it was cut off. The code goes with it, so that the device does not draw another one after such a cut. */
-  restoring?: { code: string };
+  /** State hashes the calls lead to that a restore brought along and journaled here: this device settled them itself. */
+  took?: string[];
+  /** Set right before a restore writes; still there when no restore runs: it was cut off. The code goes with it, so that the device does not draw another one after such a cut; keys: what it was about to write. */
+  restoring?: { code: string; keys: string[] };
 }
 type Held = Record<string, string[]>;
 type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[] };
@@ -64,18 +67,20 @@ async function contentOf(file: unknown): Promise<string | null> {
     return await f.text();
   } catch { return null; }
 }
-const fileName = (name: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
+const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const isKey = (r: ImportRow) => r.target?.signingKey === true;
 const holdsOf = (rows: ImportRow[]): Held => Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash ? [r.carriedHash] : [])]]));
 
 /**
  * One recommendation for a whole import, the worst row first. The states decide; a signing key that was not replaced is
- * told beside it. mark: what becomes of the "restore is running" mark (Kept.restoring): 'none' the restore came to its end;
+ * told beside it. took: whether this device settled a call itself that an earlier restore brought here (its next-state hash).
+ * mark: what becomes of the "restore is running" mark (Kept.restoring): 'none' the restore came to its end;
  * 'stays' a part of the backup is on the device and the rest is not; 'before' this file did nothing, so an earlier restore
  * that was cut off is still cut off.
  */
-export function sayOfReport(report: ImportReport): Say & { ok: boolean; mark: 'none' | 'stays' | 'before' } {
-  const no = (code: AdviceCode, what?: keyof typeof SAY, mark: 'none' | 'stays' | 'before' = 'before') => ({ ok: false, mark, code, ...(what ? { what } : {}) });
+export function sayOfReport(report: ImportReport, took: (hash: string) => boolean = () => false): Say & { ok: boolean; mark: 'none' | 'stays' | 'before' } {
+  let notes: (keyof typeof NOTE)[] = [];
+  const no = (code: AdviceCode, what?: keyof typeof SAY, mark: 'none' | 'stays' | 'before' = 'before') => ({ ok: false, mark, code, ...(what ? { what } : {}), ...(notes.length ? { notes } : {}) });
   const whole = report.rows.find((r) => r.key === undefined);
   if (whole) {
     switch (whole.why) {
@@ -88,6 +93,14 @@ export function sayOfReport(report: ImportReport): Say & { ok: boolean; mark: 'n
   }
   const rows = report.rows, states = rows.filter((r) => !isKey(r)), judged = states.length ? states : rows;
   if (report.applied !== 'all') return no('restore-unfinished', undefined, report.applied === 'partial' ? 'stays' : 'before');
+  // what was brought in stays, whatever is said about the rest
+  const brought = rows.some((r) => r.changed);
+  const about: (keyof typeof NOTE)[] = [
+    ...(states.some((r) => r.verdict === 'carried' && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
+    ...(rows.some((r) => r.changed && r.untold) ? ['untoldThere' as const] : []),
+    ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
+  ];
+  if (brought) notes = ['restRestored', ...about.filter((n) => n !== 'otherKey')];
   const busy = judged.filter((r) => r.verdict === 'busy').map((r) => r.why);
   if (busy.includes('other-network')) return no('store-other-network');
   if (busy.includes('entry-unreadable')) return no('unreadable');
@@ -95,12 +108,12 @@ export function sayOfReport(report: ImportReport): Say & { ok: boolean; mark: 'n
   if (busy.includes('tell-first')) return no('refused-landed', 'refusedLandedFirst');
   if (busy.length) return no('previous-call-open', 'restoreHeld');
   if (judged.some((r) => r.verdict === 'diverged' || r.verdict === 'unknown' || r.verdict === 'foreign' || r.needs === 'allowDelete')) return no('backup-parted', undefined, 'none');
-  const notes: (keyof typeof NOTE)[] = [
-    ...(states.some((r) => r.verdict === 'carried' && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
-    ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
-  ];
+  // the device went on from the state in the file, but the file also carries a call that was open then. This device knows what became
+  // of it when it is that file's own device, holds just that result, or journaled the call at an earlier restore; else it may
+  // have landed without this device ever holding its result: "newer, just go on" would be a guess
+  if (judged.some((r) => r.verdict === 'older' && r.carriedHash !== undefined && !report.ownFile && r.carriedHash !== r.device?.stateHash && !took(r.carriedHash))) return no('backup-older', 'olderCall', 'none');
   const code = judged.some((r) => r.verdict === 'fresh' || r.verdict === 'newer' || r.verdict === 'carried') ? 'restored' : judged.some((r) => r.verdict === 'older') ? 'backup-older' : 'backup-same';
-  return { ok: true, mark: 'none', code, notes };
+  return { ok: true, mark: 'none', code, notes: about };
 }
 
 export function createBackups(d: BackupDeps) {
@@ -114,11 +127,11 @@ export function createBackups(d: BackupDeps) {
   const without = ({ restoring: _r, ...k }: Kept): Kept => k;
   const say = (s: Say) => backupAdvice(s.code, ctx, s.what, s.notes);
 
-  let cutNow = false, restoringHere = false;
+  let cutNow: NonNullable<Kept['restoring']> | null = null, restoringHere = false;
   /** A restore was cut off before its end (a mark, and nobody is restoring). */
   async function cut(): Promise<boolean> {
-    try { cutNow = !!(await read())?.restoring && await locks.request(LOCK, { mode: 'shared', ifAvailable: true }, async (lock) => !!lock); } catch { cutNow = false; }
-    return cutNow;
+    try { const mark = (await read())?.restoring; cutNow = mark && await locks.request(LOCK, { mode: 'shared', ifAvailable: true }, async (lock) => !!lock) ? mark : null; } catch { cutNow = null; }
+    return cutNow !== null;
   }
 
   /** Every private state and signing key stored here, by key, with its hash. Removed ones are not there. */
@@ -159,7 +172,17 @@ export function createBackups(d: BackupDeps) {
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
     const here = (await vault.network()).current?.genesis;
     if (here && p.entries.some((e) => left.has(e.key) && typeof e.network === 'string' && e.network.toLowerCase().replace(/^0x/, '') !== here)) return { code: 'other-network', forGood: true };
-    return { code: 'previous-call-open', what: 'backupHeld', forGood: false };
+    return { code: 'previous-call-open', what: p.entries.some((e) => left.has(lockKeyOf(e.key)) && e.refused && e.landed === undefined) ? 'backupHeldRefused' : 'backupHeld', forGood: false };
+  }
+
+  /**
+   * What the file holds is written down only once the caller has had it (a task later): a page that dies before that keeps
+   * the reminder, which asks for one file too many at worst. The other way round it would be silent, and there would be no file.
+   * was: what was written down when the file was made; a restore or another tab's file that wrote since says more than this one.
+   */
+  function handedOut(code: string, holds: Held, was: Held | undefined): void {
+    setTimeout(() => void keep((c) => (c.code === code && JSON.stringify(c.holds) === JSON.stringify(was) ? { ...c, holds } : undefined))
+      .catch(() => { /* not written: the reminder stays */ }).then(look), 0);
   }
 
   async function makeBackup(): Promise<BackupResult> {
@@ -176,10 +199,10 @@ export function createBackups(d: BackupDeps) {
             if (left) return { ok: false, advice: say(left) };
             if (!r.held.length) return { ok: false, advice: say({ code: 'state-missing', what: 'nothingToBackUp' }) };
           }
-          const holds = Object.fromEntries(r.held.map((h) => [h.key, h.hashes]));
-          k = await keep((c) => (c.code && c.code !== code ? undefined : { ...c, code, holds })); // kept before the file is handed out; a cut-off restore stays cut off
+          k = await keep((c) => (c.code && c.code !== code ? undefined : { ...c, code })); // the code is kept before a file sealed with it is handed out
         } while (k!.code !== code); // another tab made the first file meanwhile: once more, with its code
-        const file = new File([r.file], fileName(d.name, new Date()), { type: 'application/octet-stream' });
+        const file = new File([r.file], fileName(d.name, await labelOf(code), new Date()), { type: 'application/octet-stream' });
+        handedOut(code, Object.fromEntries(r.held.map((h) => [h.key, h.hashes])), k!.holds);
         const untold = (await d.guard.pending()).entries.some((e) => e.landed !== undefined && r.held.some((h) => h.key === lockKeyOf(e.key)));
         return { ok: true, file, code, advice: say({ code: left ? 'backup-partial' : 'backup-made', ...(left?.forGood ? { what: 'partialForGood' as const } : {}), notes: untold ? ['untold'] : [] }) };
       });
@@ -196,23 +219,25 @@ export function createBackups(d: BackupDeps) {
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
         if (!lock) return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) };
         const before = (await read())?.restoring;
-        await keep((k) => ({ ...k, restoring: { code } }));
         restoringHere = true;
-        let mark: 'none' | 'stays' | 'before' = 'stays';
+        let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
         try {
-          const report = await importBackup(text, { password: code, vault: port, guard: d.guard, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}) });
-          const s = sayOfReport(report);
+          const report = await importBackup(text, { password: code, vault: port, guard: d.guard, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
+            // nothing is marked for a file that does not open, or that holds nothing to write
+            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } });
+          const had = new Set((await read())?.took);
+          const s = sayOfReport(report, (hash) => had.has(hash));
           mark = s.mark;
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.key!));
+          const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
+          if (!s.ok && !brought) return { ok: false, advice: say(s), report };
+          // also when only a part of the file could be brought in: that part goes on under this code
+          const holds = holdsOf(report.rows), now = await stored(), took = report.rows.filter((r) => r.carriedEntry === 'written' && r.carriedHash).map((r) => r.carriedHash!);
+          const k = (await keep((c) => ({ ...(s.ok ? without(c) : c), code: c.code ?? code, holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(took.length ? { took: [...took, ...(c.took ?? [])].slice(0, 64) } : {}) })))!;
           if (!s.ok) return { ok: false, advice: say(s), report };
-          const holds = holdsOf(report.rows), now = await stored();
-          const k = (await keep((c) => ({ ...without(c), code: c.code ?? code, holds: !c.holds || holdsAll(holds, now) ? holds : c.holds })))!;
           // the file of another app or another contract: brought in, but what this page needs is still not here
           if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
           return { ok: true, advice: say({ ...s, notes: [...s.notes!, ...(s.code === 'restored' && k.code !== code ? ['ownCode' as const] : [])] }), report };
-        } catch (error) {
-          if (error instanceof ImportOfflineError || error instanceof PortableConfigError) mark = 'before'; // thrown before anything is written
-          throw error;
         } finally {
           restoringHere = false;
           if (mark !== 'stays') await keep((k) => (k.restoring ? { ...without(k), ...(mark === 'before' && before ? { restoring: before } : {}) } : undefined));
@@ -227,9 +252,9 @@ export function createBackups(d: BackupDeps) {
     /** A call of this path: while it runs no restore starts, and it waits for one that is running. */
     during: <T>(fn: () => Promise<T>): Promise<T> => locks.request(LOCK, { mode: 'shared' }, fn),
     /** The person goes on without the cut-off restore (joinAsNew). */
-    goOn: async () => { if (cutNow) { await keep((k) => (k.restoring ? { ...without(k), code: k.code ?? k.restoring.code } : undefined)); cutNow = false; } },
-    /** For the entries of a restore that is not finished: their conflict is only that. */
-    get unfinished() { return cutNow; },
+    goOn: async () => { if (cutNow) { await keep((k) => (k.restoring ? { ...without(k), code: k.code ?? k.restoring.code } : undefined)); cutNow = null; } },
+    /** For a key a cut-off restore was about to write: the conflict of the call it brought there is only that. Any other conflict is not. */
+    unfinished: (key: string) => cutNow !== null && cutNow.keys.includes(key),
     get restoringHere() { return restoringHere; },
     stop: () => { stopped = true; },
   };

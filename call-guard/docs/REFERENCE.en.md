@@ -19,12 +19,16 @@ Why we name the app and not the developer: apps that AI developers wrote from a 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL }); // settles cut-off calls + watch
-const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });     // only opens the stored state
-if (!voting.ok) show(voting.advice.text);       // e.g. this device holds no private data (nothing written)
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
+    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
+if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
 else {
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
-  if (!r.ok) { show(r.advice.text); sendButton.disabled = !r.sendAgain && r.status !== 'already-done'; }
+  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
+  if (!r.ok) show(r.advice.text);                       // one sentence for the person
+  else if (r.earlier) show(r.earlier.advice.text);      // what became of the request pressed before
 }
 ```
 

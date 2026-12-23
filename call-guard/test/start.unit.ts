@@ -378,6 +378,29 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok('I47 a locked wallet refused the request being sent on, 6 times: each says open your wallet and press again; opened and pressed -> the same transaction lands, once, and the press says so');
 }
 
+// ---- 4g. I47 (independent review 2026-12-23, MUST 1): refused late, after this page had answered "checking"; then something else is pressed
+{
+  const shown = (r: CallOutcome) => (r.ok ? [r.earlier?.advice.text] : [r.advice.text, r.sendAgain, r.status]);
+  /** 'yes' is handed over, the wallet is silent (checking), and then it refuses; the bytes were relayed or not. */
+  const late = async (relayed: boolean, extra: Parameters<typeof setup>[0] = {}) => {
+    const x = await setup({ resend: true, ...extra }); let no!: (e: unknown) => void; const answer = new Promise((_, j) => { no = j; }); answer.catch(() => {}); x.hooks.answer = answer; edit(x.io, (w) => { w.landOnSubmit = false; });
+    assert.deepEqual(shown(await x.c.vote('yes')), [SAY.walletSilent.ko, false, 'waiting']); const pool = Object.keys(x.io.read().mempool);
+    delete x.hooks.answer; edit(x.io, (w) => { if (!relayed) w.mempool = {}; w.landOnSubmit = true; });
+    no(Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected' })); await new Promise((r) => setTimeout(r, 20));
+    return { ...x, sends: x.handed(), land: () => edit(x.io, (w) => { for (const id of pool) w.landed[id] = 99; w.mempool = {}; }) };
+  };
+  // a) another request: the refused one is not sent on for it, this one goes, and the result says what became of the other
+  { const x = await late(false); const r = await x.c.vote('no'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual([shown(r), r.earlier?.sendAgain, r.earlier?.circuitId, x.handed() - x.sends, await x.books()], [[SAY.earlierGivenUp.ko], true, 'vote', 1, [1, 1]]);
+    assert.deepEqual((await x.s.recover()).map((y) => [y.outcome, y.advice.kind, y.advice.text, y.sendAgain]), [['pending', 'auto', SAY.refusedAside.ko, false]]); assert.equal((await x.c.reveal()).earlier, undefined, 'said once'); x.s.stop(); }
+  // b) the same request: the same transaction goes on
+  { const x = await late(false); const r = await x.c.vote('yes'); held(r); assert.deepEqual([x.handed() - x.sends, await x.books()], [1, [1, 1]]); x.s.stop(); }
+  // c) it had been relayed after all. In a block before the other press: saved, and both count. While the other one is being proved: that one is not sent
+  { const x = await late(true); x.land(); const r = await x.c.vote('no'); assert.deepEqual([shown(r), x.handed() - x.sends, await x.books()], [[SAY.earlierLanded.ko], 1, [2, 2]]); x.s.stop(); }
+  { const x = await late(true); x.hooks.nextState = (cur) => { x.land(); return { ...cur, votes: cur.votes + 1 }; }; const r = await x.c.vote('no'); delete x.hooks.nextState;
+    assert.deepEqual([shown(r), x.handed() - x.sends, await x.books()], [[SAY.refusedLandedOther.ko, true, 'not-sent'], 0, [1, 1]]); assert.equal((await x.c.vote('no')).ok, true, 'pressed again, as it says'); assert.deepEqual(await x.books(), [2, 2]); x.s.stop(); }
+  ok('I47 refused after the page had said "checking", then another request: only that one is sent, and `earlier` says the first was given up; the same request goes on as the same transaction');
+}
+
 // ---- 4b. a store made on another network: join and joinAsNew are refused (store-other-network), nothing is lost (ACCEPTANCE-RC3 #9)
 {
   const io = memoryWorld(); const d = device(io);
@@ -413,6 +436,46 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   s.stop();
   assert.ok(seen.length >= 1, 'onChange called by the watch'); assert.deepEqual(seen[0], []);
   ok('watch: onChange called (first pass, [] on an empty device); stop() ends it');
+}
+
+// ---- 5a. onChange as docs/START.md wires it: after "checking" the outcome is shown and the button comes back, whatever the outcome
+{
+  /** START.md's onChange and vote(), over a page that only keeps what it shows. */
+  const page = async (extra: Parameters<typeof setup>[0] = {}) => {
+    const ui = { said: [] as string[], disabled: false, rows: [] as any[][] };
+    const wake: (() => void)[] = []; (globalThis as any).addEventListener = (t: string, f: () => void) => { if (t === 'online') wake.push(f); }; // the watch asks again after some seconds; 'online' makes it ask now
+    const x = await setup({ watchMinMs: 5, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(r.advice.text); ui.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+    delete (globalThis as any).addEventListener; const look = async () => { wake.forEach((f) => f()); await new Promise((r) => setTimeout(r, 30)); };
+    const press = async (...a: unknown[]) => { const r = await x.c.vote(...a); ui.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; if (!r.ok) ui.said.push(r.advice.text); else if (r.earlier) ui.said.push(r.earlier.advice.text); return r; };
+    const until = async (is: () => boolean, why: string) => { for (let i = 0; i < 100; i++) { if (is()) return; await look(); } assert.fail(`${why}: ${JSON.stringify([ui.said, ui.disabled])}`); };
+    return { ...x, ui, press, until, look };
+  };
+  const text = (c: AdviceCode) => textOf(c, 'ko');
+  const slow = (x: { io: WorldIo }) => edit(x.io, (w) => { w.landOnSubmit = false; });
+  // a) it lands; b) it can no longer land; c) the wallet refuses late: each time one sentence, and the button is back
+  for (const [end, act] of [['saved', (x: any) => x.block()], ['did-not-land', (x: any) => edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; w.chainTime += 3_600_000; })]] as const) {
+    const x = await page(); slow(x); await x.press('yes'); assert.deepEqual([x.ui.said, x.ui.disabled], [[text('checking')], true]); await x.look(); assert.equal(x.ui.disabled, true, 'still open: still off');
+    act(x); await x.until(() => !x.ui.disabled, end); assert.deepEqual(x.ui.said, [text('checking'), text(end)]);
+    await x.look(); await x.look(); assert.equal(x.ui.said.length, 2, 'said once'); x.s.stop();
+  }
+  { const x = await page(); let no!: (e: unknown) => void; const answer = new Promise((_, j) => { no = j; }); answer.catch(() => {}); x.hooks.answer = answer; slow(x); await x.press('yes'); assert.deepEqual([x.ui.said, x.ui.disabled], [[SAY.walletSilent.ko], true]);
+    delete x.hooks.answer; edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; }); no(Object.assign(new Error('locked'), { type: 'DAppConnectorAPIError', code: 'Rejected' }));
+    await x.until(() => !x.ui.disabled, 'refused late'); assert.deepEqual(x.ui.said, [SAY.walletSilent.ko, SAY.handOverRefused.ko]);
+    // d) then another request, which does not land at once: the refused one, aside now, neither keeps the button off nor speaks again
+    slow(x); await x.press('no'); assert.equal(x.ui.disabled, true); const n = x.ui.said.length; x.block(); await x.until(() => !x.ui.disabled, 'the other one'); assert.deepEqual(x.ui.said.slice(n), [text('saved')]);
+    assert.equal((await x.press('maybe')).ok, true); assert.deepEqual([x.ui.said.slice(n + 1), x.ui.disabled, await x.books()], [[SAY.earlierLanded.ko], false, [2, 2]], 'onChange is not a person: the next result says it once more'); await x.look(); assert.equal(x.ui.disabled, false); x.s.stop(); }
+  // e) an outcome nobody confirmed stays in the journal (landed-untold), but is not said again when a newer request is open or done
+  { const x = await page(); slow(x); await x.press('yes'); x.block(); await x.until(() => !x.ui.disabled, 'first'); slow(x); await x.press('no'); await x.look(); assert.deepEqual([x.ui.said.filter((y) => y === text('saved')).length, x.ui.disabled], [1, true]);
+    x.block(); await x.until(() => !x.ui.disabled, 'second'); assert.equal(x.ui.said.filter((y) => y === text('saved')).length, 2, 'one for each'); assert.ok(x.ui.rows.every((rs) => rs.every((r) => r.outcome !== 'busy'))); x.s.stop(); }
+  // f) `recovered` was shown: onChange does not say the same again; an app that did not read it hears it from onChange
+  for (const reads of [true, false]) { const w = await setup({ resend: true }); slow(w); notOk(await w.c.vote('yes')); w.s.stop(); w.block(); const said: string[] = [];
+    const s = await startCallGuard({ providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(r.advice.text); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
+    if (reads) for (const r of s.recovered) said.push(r.advice.text); await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(said, [text('saved')], `recovered read: ${reads}`); s.stop(); }
+  // g) an error nobody knows, with nothing left open: onChange follows, so the button is not off for good
+  { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? Promise.reject(new Error('out of the blue')) : (real as any).call(x.d.locks, name, ...a));
+    const r = await x.press('yes'); (x.d.locks as any).request = real; assert.deepEqual([r.ok, r.ok || r.advice.code, x.ui.disabled], [false, 'unknown', true]); for (let i = 0; i < 200 && x.ui.disabled; i++) await new Promise((y) => setTimeout(y, 5));
+    assert.equal(x.ui.disabled, false); assert.ok(x.ui.rows.length > n); assert.equal((await x.press('yes')).ok, true); x.s.stop(); }
+  ok("onChange as START.md wires it: after checking, landed / did not land / refused late -> the outcome is said once and the button is back; a refused one set aside does not hold it; an old outcome is not the last word on a newer request; what `recovered` said is not said twice; an unknown error does not keep the button off");
 }
 
 // ---- 5b. ACCEPTANCE-RC3: startCallGuard() that cannot start says one thing to do (was: a bare throw)

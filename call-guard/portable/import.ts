@@ -63,6 +63,11 @@ export interface ImportContext {
   era?: string;
   /** The app's check of a state against the public ledger, shown for diverged / unknown (3.3 rows 8-9). */
   verify?: (state: unknown, about: { contractAddress: string; privateStateId?: string; side: 'device' | 'backup' }) => unknown;
+  /**
+   * importBackup: awaited once the file has opened and every key is judged, before the first write, and only when something will be
+   * written: the keys. For a mark that tells a cut-off import apart later. If it throws, nothing was written.
+   */
+  beforeWrite?: (keys: string[]) => Promise<void>;
   /** One event per row of importBackup: no plaintext, no hashes (3.3.4). */
   onImport?: (e: ImportEvent) => void;
 }
@@ -95,6 +100,8 @@ export interface ImportRow {
   carriedEntry?: 'written' | 'resumed' | 'not-written';
   /** The state hash a carried call leads to (its entry's nextHash). */
   carriedHash?: string;
+  /** The state holds a call that landed and nobody had been told of when the file was made (BackupPayload.untold). */
+  untold?: true;
   /** Why the verdict is unreadable, foreign or busy, for code that tells a person what to do (`detail` is for a log). */
   why?: ImportWhy;
   sourceMayContinue?: true;
@@ -103,6 +110,8 @@ export interface ImportRow {
 }
 export interface ImportReport {
   backupId?: string; kind?: 'backup' | 'archive'; createdAt?: string; anchor?: Anchor; network?: NetworkIdentity; rows: ImportRow[];
+  /** This very vault made the file: a call the file carries was in this device's own journal. */
+  ownFile?: true;
   /**
    * importBackup only (N3): 'all' = every key the import decided to write was written (none to write counts);
    * 'none' = nothing of the backup stayed (a whole-file verdict, or a failure and every written key put back);
@@ -156,7 +165,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   let p: BackupPayload, c: Contents;
   try { const o = await openBox(text, ctx.password); p = o.payload; c = await verifyContents(p, o.password); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
-  const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network };
+  const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
   let genesis: string, origin: AnchorRead['origin'];
   try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
@@ -235,7 +244,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     }
     plans.push({ row, slot, b, d, state, ...(entry ? { entry } : {}) });
   };
-  const inPoints = new Set<string>();
+  const inPoints = new Set<string>(), untoldKeys = new Set(p.untold ?? []);
   for (const k of p.contracts) {
     for (const pt of k.points) {
       const key = keyOf(k.contractAddress, pt.privateStateId, scope);
@@ -250,6 +259,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     await judgeOne({ kind: 'signing', key: `signing-key:${pt.contractAddress}`, contractAddress: pt.contractAddress }, b, c.signing.get(pt.contractAddress) ?? null, undefined, null, { contractAddress: pt.contractAddress, signingKey: true });
   }
   const rows = plans.map((x) => x.row);
+  for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;
   // 2.2.2 / 3.3 row 3: a carried entry whose key has no point is busy (nothing to put under it)
   for (const [key, e] of c.carried) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
   return { report: { ...head, rows }, plans };
@@ -310,6 +320,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   const NOT_WRITTEN = '; not written: another key of this import could not be written (all or nothing)';
   const skip = (t: Todo) => { t.x.row.outcome = 'not-written'; t.x.row.detail += NOT_WRITTEN; if (t.act === 'carry') t.x.row.carriedEntry = 'not-written'; };
 
+  if (todo.length) await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!));
   // N3 (나) before the first write: every device value read again (meta, and the state itself for the put-back)
   const prev = new Map<Plan, unknown>();
   let failed: Plan | null = null;

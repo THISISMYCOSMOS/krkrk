@@ -17,7 +17,7 @@
 //     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { createCallGuard, IndexedDbJournalStore, InvariantError, PendingCallError, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { createCallGuard, IndexedDbJournalStore, InvariantError, PendingCallError, isSideKey, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { type AnchorReader } from '../portable/index.ts';
 import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
@@ -33,7 +33,12 @@ export interface StartOptions {
   name: string;
   /** Indexer GraphQL v4 URL, the http one (as given to indexerPublicDataProvider). */
   indexerUri: string;
-  /** Called whenever the open calls' state changes (from the built-in watch). */
+  /**
+   * How the requests this page is waiting for turn out (from the built-in watch): called when that changes, and once after a
+   * press that ended in "wait". Every request that is still being checked is in it each time (advice.kind 'auto': the send
+   * button stays off), and every outcome once in this page: show its advice.text. [] : nothing is being checked. Left out: a
+   * call that is running right now (its own press says how it ends) and a refused one that nothing waits for.
+   */
   onChange?: (recoveries: Recovery[]) => void;
   /**
    * What to say beside the backup button: one sentence while something stored on this device is in no backup file made (or
@@ -118,8 +123,8 @@ export interface StartSession {
    * calls that were open. Never overwrites a newer state or one that went another way. Then join() again. Never throws.
    */
   restoreBackup(file: Blob | string, code: string): Promise<RestoreResult>;
-  /** What recover() found when the session started. */
-  recovered: Recovery[];
+  /** What recover() found when the session started. Once read here, an outcome is not given to onChange a second time. */
+  readonly recovered: Recovery[];
   /** The providers with the vault in place (use them for deployContract and anything else). */
   providers: any;
   /** The pieces, for anything the start path does not do. */
@@ -210,7 +215,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
-  const ctx = { lang, scope: vault.scope, recover: () => recover() };
+  const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60) };
   const settleAll = async (): Promise<SettleResult[]> => {
     try { return await guard.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
@@ -226,7 +231,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
   await backups.cut();
   const view = (r: SettleResult): Recovery => {
-    const { advice, sendAgain } = r.outcome === 'conflict' && backups.unfinished ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
+    const { advice, sendAgain } = r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) };
   };
@@ -234,18 +239,36 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const rs = await settleAll(); backups.look();
     return rs.map(view);
   }
-  const recovered = await stage('start-failed', recover);
+  const first = await stage('start-failed', settleAll); backups.look();
+  const recovered = first.map(view);
+  // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
+  const heard = new Set<string>(); let during: SettleResult[] | null = null;
+  const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
+  const change = (rs: SettleResult[]) => {
+    if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
+    during = null;
+    const rows = rs.filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+      .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
+    try { opts.onChange?.(rows.map((x) => x.r)); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+  };
   const watch = guard.watch({
-    onChange: (rs: SettleResult[]) => { backups.look(); if (backups.restoringHere) return; try { opts.onChange?.(rs.map(view)); } catch { /* an app handler must not stop the watch */ } },
+    onChange: (rs: SettleResult[]) => { backups.look(); change(rs); },
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
-  const beside = (x: SettleResult | undefined) => { if (!x) return {}; const r = view(x); return { earlier: { ...r, ...adviceForEarlier(r, ctx) } }; };
+  const beside = (x: SettleResult | undefined, ok = false) => {
+    if (!x) return {};
+    const r = view(x); if (ok) heard.add(nameOf(r, x)); // said with this result: onChange does not say it again
+    return { earlier: { ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) } };
+  };
   const guarded = async (fn: () => Promise<CallResult>): Promise<CallOutcome> => {
     try {
-      const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier) };
+      const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier, true) };
     } catch (error) {
-      return { ok: false, ...adviceForError(error, ctx), error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
+      const said = adviceForError(error, ctx);
+      // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
+      if (said.advice.code === 'unknown') void watch.check().then(change, () => {});
+      return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
     } finally { backups.look(); }
   };
 
@@ -322,8 +345,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     recover,
     makeBackup: backups.makeBackup,
-    restoreBackup: backups.restoreBackup,
-    recovered,
+    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); return r; },
+    get recovered() { recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); return recovered; },
     providers,
     guard, vault,
     stop: () => { watch.stop(); backups.stop(); },

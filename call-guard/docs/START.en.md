@@ -15,7 +15,9 @@ The aim is the **same** protection as a well-written hand-made implementation, w
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text) })
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text); // what became of a request that had to wait; once for each
+    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } }) // nothing is being checked any more: the button is back
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text);          // one sentence per request cut off last time
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
@@ -24,14 +26,12 @@ if (!voting.ok) show(voting.advice.text);                   // e.g. "… restore
 async function vote(choice: number) {
   if (!voting.ok) return show(voting.advice.text);
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
-  if (r.ok) return r.result;                                // on chain and saved
-  show(r.advice.text);                                      // one default recommendation per result
-  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'; // enabled only when pressing again is safe
+  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; // enabled only when pressing again is safe
+  if (!r.ok) return show(r.advice.text);                    // one default recommendation per result
+  if (r.earlier) show(r.earlier.advice.text);               // this one is done; what became of the one pressed before it
+  return r.result;                                          // on chain and saved
 }
-async function onBackupButton() {                           // "Make a backup file"
-  const b = await cg.makeBackup(); show(b.advice.text);
-  if (b.ok) { saveFile(b.file); showCode(b.code); }         // one encrypted file and this device's recovery code
-}
+async function onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
 async function onRestoreButton(file: File, code: string) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec); }
 async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()); } // only when the person pressed "I am new"
 ```
@@ -42,9 +42,9 @@ async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, fres
 
 | Name | What |
 |---|---|
-| `show(sentence)` | one sentence for the person |
+| `show(sentence)` | one sentence for the person; a new one may take the place of the last |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
-| `showCode(code)` | the recovery code. **On the screen only**: never in a log, never to a server |
+| `showCode(code)` | the recovery code. **On the screen only**: never in a log, never to a server. Have people write it down together with the file's name |
 | the restore form | a file input (`<input type="file">`) and a field for the code (`<input autocomplete="off">`: without it the browser keeps the typed code on disk). It must be reachable when `join` failed, too |
 | `saveFile(file)` | a download. You can use this as it is: |
 
@@ -59,12 +59,15 @@ function saveFile(file: File) {
 
 - `ok: true`: done. `ok: false`: there is always exactly one `advice`. Show `advice.text` as it is; there is nothing to choose.
 - The same request may be sent again only when `sendAgain` is true. The app must not send it again by itself.
+- **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
+- **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
 
 ## Backup
 
-- **One file holds everything:** this device's private data, contract signing keys and requests that are not finished. It can be made in the middle of a request; the device that restores it asks the chain and finishes that request.
-- **There is one recovery code per device.** It is made with the first file, and every later press of the backup button gives the same code. A new device goes on with the code it was restored with. Whoever has both the file and the code can use the private data and the signing keys, so have people keep them in different places.
+- **One file holds everything:** the private data of the account in use, contract signing keys and requests that are not finished. It can be made in the middle of a request; the device that restores it asks the chain and finishes that request.
+- **Files and codes are separate for each wallet account.** A file holds the data of the account connected now, and no other. Another account on the same device needs a file of its own, and its code is different. Within one account every press of the backup button gives the same code, and a new device goes on with the code it was restored with.
+- **Files whose names have the same four characters open with the same code.** For example `my-dapp-7QK2-2026-12-23-0915.cgbackup`. The characters do not tell which account it is. Whoever has both the file and the code can use the private data and the signing keys, so have people keep them in different places.
 - **`backupNotice` says only whether a file with all of the present data was made.** A sentence comes after the first participation and whenever the data changed, and goes away when a file is made. Whether the person saved that file is not known. So put `makeBackup()` on a button and never call it by itself.
 - It never overwrites newer data. Choosing the saved file again on the same device is a way to check that file and code work together.
 

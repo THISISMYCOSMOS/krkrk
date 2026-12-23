@@ -15,7 +15,9 @@
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text) })
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text); // 기다리라던 요청의 결과. 하나에 한 번만 와요
+    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } }) // 아직 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text);          // 지난번에 끊긴 요청이 있었으면 문장 하나씩
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
@@ -24,14 +26,12 @@ if (!voting.ok) show(voting.advice.text);                   // 예: "… 백업 
 async function vote(choice: number) {
   if (!voting.ok) return show(voting.advice.text);
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
-  if (r.ok) return r.result;                                // 체인에 들어갔고 저장까지 끝남
-  show(r.advice.text);                                      // 결과마다 기본 권고 하나
-  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'; // 다시 눌러도 될 때만 켬
+  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; // 다시 눌러도 될 때만 켬
+  if (!r.ok) return show(r.advice.text);                    // 결과마다 기본 권고 하나
+  if (r.earlier) show(r.earlier.advice.text);               // 이번 것은 끝났고, 앞서 누른 요청은 어떻게 됐는지
+  return r.result;                                          // 체인에 들어갔고 저장까지 끝남
 }
-async function onBackupButton() {                           // "백업 파일 만들기"
-  const b = await cg.makeBackup(); show(b.advice.text);
-  if (b.ok) { saveFile(b.file); showCode(b.code); }         // 암호화된 파일 하나와 이 기기의 복구 코드
-}
+async function onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
 async function onRestoreButton(file: File, code: string) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec); }
 async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()); } // 사람이 "처음 참여"를 눌렀을 때만
 ```
@@ -42,9 +42,9 @@ async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, fres
 
 | 이름 | 무엇 |
 |---|---|
-| `show(문장)` | 사람에게 보일 문장 하나 |
+| `show(문장)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
-| `showCode(코드)` | 복구 코드. **화면에만** 보이고, 로그나 서버로 보내지 마세요 |
+| `showCode(코드)` | 복구 코드. **화면에만** 보이고, 로그나 서버로 보내지 마세요. 파일 이름과 함께 적어 두게 하세요 |
 | 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요 |
 | `saveFile(파일)` | 내려받기. 아래 그대로 써도 돼요 |
 
@@ -59,12 +59,15 @@ function saveFile(file: File) {
 
 - `ok: true`면 끝이에요. `ok: false`면 `advice`가 꼭 하나 있어요. `advice.text`를 그대로 보이면 돼요. 고를 것은 없어요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 돼요. 앱이 스스로 다시 보내지는 마세요.
+- **"확인하고 있어요"로 끝난 요청의 결과는 `onChange`로 와요.** 들어갔는지, 못 들어갔는지, 지갑이 뒤늦게 거절했는지 한 번 말하고, 확인 중인 것이 없으면 버튼을 다시 켜요. 새로 고칠 필요가 없어요.
+- **`earlier`는 앞서 누른 요청의 소식이에요.** 예: 지갑이 뒤늦게 거절한 요청을 두고 다른 것을 누르면, 거절된 요청은 **보내지 않고** 이번 것만 보내며 그렇게 말해요. 거절된 요청은 같은 것을 다시 눌러야만 이어서 보내요.
 - `advice.code`로 갈라 앱의 말로 바꿔도 돼요([코드 목록](START-DETAILS.md#advicecode)).
 
 ## 백업
 
-- **파일 하나에 다 들어가요:** 이 기기의 비공개 데이터, 계약 관리용 서명 키, 아직 끝나지 않은 요청. 요청 도중에 만들어도 되고, 복구한 기기가 체인에 물어 그 요청을 이어서 끝내요.
-- **복구 코드는 기기에 하나예요.** 처음 만들 때 생기고, 그 뒤 백업 버튼을 누를 때마다 같은 코드가 나와요. 새 기기는 복구에 쓴 코드를 이어 써요. 파일과 코드를 함께 가진 사람은 비공개 데이터와 서명 키를 다 쓸 수 있으니, 서로 다른 곳에 두게 하세요.
+- **파일 하나에 다 들어가요:** 지금 계정의 비공개 데이터, 계약 관리용 서명 키, 아직 끝나지 않은 요청. 요청 도중에 만들어도 되고, 복구한 기기가 체인에 물어 그 요청을 이어서 끝내요.
+- **파일과 복구 코드는 지갑 계정마다 따로예요.** 파일에는 지금 연결한 계정의 데이터만 들어요. 같은 기기라도 다른 계정을 쓰면 그 계정으로 따로 만들어야 하고 코드도 달라요. 한 계정에서는 누를 때마다 같은 코드가 나오고, 새 기기는 복구에 쓴 코드를 이어 써요.
+- **파일 이름의 네 글자가 같으면 같은 코드로 열려요.** 예: `my-dapp-7QK2-2026-12-23-0915.cgbackup`. 이 글자로는 어느 계정인지 알 수 없어요. 파일과 코드를 함께 가진 사람은 비공개 데이터와 서명 키를 다 쓸 수 있으니, 서로 다른 곳에 두게 하세요.
 - **`backupNotice`는 "지금 데이터가 다 든 파일을 만들었는가"만 알려요.** 첫 참여 뒤와 데이터가 바뀔 때마다 문장이 오고, 파일을 만들면 사라져요. 사람이 그 파일을 저장했는지는 몰라요. 그래서 `makeBackup()`은 버튼에만 두고 저절로 부르지 마세요.
 - 새 데이터를 덮어쓰지 않아요. 저장해 둔 파일을 같은 기기에서 다시 골라 보면 파일과 코드가 맞는지 확인할 수 있어요.
 

@@ -8,26 +8,30 @@
 //
 // START.md line                                                        here
 //   1  import { startCallGuard } from '@proof-kit/call-guard/start'     the import below, from the tgz's dist/start/index.js
-//   2  startCallGuard({ providers, name, indexerUri, onBackup })        start(): the same four options, nothing else
+//   2  startCallGuard({ providers, name, indexerUri, onBackup, onChange })  start(): the same five options, nothing else
 //        onBackup: (a) => backupNotice(a?.text)                         shown beside the backup button. It asks for a backup file; WHEN a file is made is the scene's to say
 //                                                                       (exportBackup), so the person never presses the button by themselves here
-//   3  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
-//   4  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
-//   5  const spec = { contractAddress, privateStateId, compiledContract }   spec
-//   6  let voting = await cg.join(spec)                                 start(): j = await s.join(spec)
-//   7  if (!voting.ok) show(voting.advice.text)                         told: the person hears j.advice (one sentence) and does what it says
-//   8  if (!voting.ok) return show(voting.advice.text)                  call(): not joined -> ok: false, nothing sent, told again
-//   9  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
-//  10  if (r.ok) return r.result                                        call(): ok: true
-//  11  show(r.advice.text)                                              last = r (one sentence)
-//  12  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
-//  13  onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
+//   3  onChange: (rs) => { show each r.advice.text of kind 'show';      see(rs): the person hears what became of the request they were told to wait for
+//   4    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto') }   see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
+//                                                                       with the same rows, because in the lab the watch is slowed (below)
+//   5  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
+//   6  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
+//   7  const spec = { contractAddress, privateStateId, compiledContract }   spec
+//   8  let voting = await cg.join(spec)                                 start(): j = await s.join(spec)
+//   9  if (!voting.ok) show(voting.advice.text)                         told: the person hears j.advice (one sentence) and does what it says
+//  11  if (!voting.ok) return show(voting.advice.text)                  call(): not joined -> ok: false, nothing sent, told again
+//  12  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
+//  13  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
+//  14  if (!r.ok) return show(r.advice.text)                            last = r (one sentence)
+//  15  if (r.earlier) show(r.earlier.advice.text)                       call(): ok: true all the same; what became of an earlier request is one more sentence, and the person presses nothing for it here
+//  16  return r.result                                                  call(): ok: true
+//  18  onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
 //                                                                       exportBackup(): the person presses it when the scene says so and keeps the file and the code. No file
 //                                                                       (b.ok false) -> it throws what the person was told; pressed once, as every button here
-//  14  onRestoreButton(file, code) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec) }
+//  19  onRestoreButton(file, code) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec) }
 //                                                                       importBackup(): the person picks the file and types the code, once. This is what the advice of an empty device
 //                                                                       says first ("If you have taken part before, restore your backup file first")
-//  15  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
+//  20  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
 //                                                                       pressed only when this account takes part in this contract for the FIRST time in the run
 //                                                                       (a true new participant). On a second, empty device the advice is "restore your backup file first; join
 //                                                                       as new only if this is really your first time": without a file the person does not press it
@@ -89,7 +93,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
       const start = async () => {
         if (!s) {
           const providers = env.devnet ? ctx.providers : { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } };
-          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en', onBackup: () => { /* the sentence beside the backup button */ } }, {
+          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en', onBackup: () => { /* the sentence beside the backup button */ }, onChange: (rs: any[]) => { if (last) see(rs); } }, {
             journal: new pkg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: pkg.nodeLiveness(), locks: locksOf(ctx.storage.id),
             levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
             ...(env.devnet ? { chain: ctx.providers.indexer as any } : lab() as any),

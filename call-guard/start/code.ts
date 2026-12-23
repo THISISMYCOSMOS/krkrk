@@ -28,6 +28,17 @@ export async function drawCode(): Promise<string> {
 }
 
 /**
+ * Four characters for the file name: files that open with the same code have the same ones, on every device. One browser can hold
+ * several wallet accounts, each with a code of its own, and only the name tells their files apart. It says nothing about the
+ * account (the code is random), only which files belong together; 20 bits of a hash of the code do not help to guess 120.
+ */
+export async function labelOf(code: string): Promise<string> {
+  const h = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`call-guard backup label 1:${code}`)));
+  const n = (h[0] << 12) | (h[1] << 4) | (h[2] >> 4);
+  return Array.from({ length: 4 }, (_, i) => ALPHABET[(n >> (5 * (3 - i))) & 31]).join('');
+}
+
+/**
  * What a person typed or pasted, as the code it stands for; null: not a code (a typing mistake). Upper or lower case, spaces,
  * line breaks, any dash or none, and full-width letters are all the same; O is 0, I and L are 1 (none of them is in a code).
  */

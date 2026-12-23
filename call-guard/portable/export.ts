@@ -98,11 +98,11 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // I35 S8 (FIX12): slots with a refused call moved aside (<slot>.r.<id>, readable or not) are not exported: the aside
   // entry is not carried (entryFault), so a backup would lose what guards the double landing. A journal that cannot be
   // listed: no key is exported (as an unreadable entry: reconcile() / discard first).
-  const asideSlots = new Set<string>();
+  const asideSlots = new Set<string>(), landed = new Set<string>();
   let listed = true;
   try {
     const jl = await o.journal.list();
-    for (const e of jl.entries) if (e.landed === undefined && (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== ''))) asideSlots.add(lockKeyOf(e.key));
+    for (const e of jl.entries) if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) asideSlots.add(lockKeyOf(e.key));
     for (const u of jl.unreadable) if (isSideKey(u.key)) asideSlots.add(lockKeyOf(u.key));
   } catch { listed = false; }
 
@@ -116,6 +116,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
     if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
     if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
+    if (legacy && legacy.scope === undefined) landed.add(t.key);
     if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
     const slot = { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId };
@@ -169,6 +170,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     anchor: { height: anchor.height, blockHash: anchor.blockHash, chainTime: anchor.chainTime },
     source: { vaultId: vault.vaultId, scope, callGuard: PORTABLE_SOURCE, ...(o.app ? { app: o.app } : {}) },
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
+    ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password); }

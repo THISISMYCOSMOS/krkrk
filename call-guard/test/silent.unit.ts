@@ -163,14 +163,14 @@ console.log("3. call-guard's own send again (I47)");
   assert.ok(next.v && !(next.e instanceof RefusedCallLandedError), String(next.e)); assert.deepEqual(w.books(), [2, 2]);
   ok('a refused send again: noted, no refused-but-landed marker, a press hands the same transaction over again, the next wanted action goes');
 }
-{ // independent review 2026-12-23: the wallet stays locked, then the person opens it. By itself at most 3 times; a press is always a way out
+{ // independent review 2026-12-23: the wallet stays locked, then the person opens it. After a refusal nothing asks it again but a press of the same request
   const w = world({ lock: true }); const p = w.guard().press(); (await w.handed()).no(shutDown()); await p; w.locked = true;
-  const g = w.guard(); for (let i = 0; i < 8; i++) { const [r] = await g.reconcile(); assert.deepEqual([r.outcome, r.reason], ['pending', 'hand-over-refused']); assert.ok(r.retryAfterMs !== undefined); await sleep(60); }
-  assert.deepEqual([w.sent.length, (await w.entry())!.resent], [4, 3], 'three times by itself, with room between, then no more');
-  for (const x of [g, w.guard()]) { const r = await x.press(); assert.equal(r.e?.settled?.reason, 'hand-over-refused'); } assert.equal(w.sent.length, 6, 'each press asks the wallet again');
+  const g = w.guard(); for (let i = 0; i < 4; i++) { const [r] = await (i % 2 ? w.guard() : g).reconcile(); assert.deepEqual([r.outcome, r.reason], ['pending', 'hand-over-refused']); assert.ok(r.retryAfterMs !== undefined); await sleep(60); }
+  assert.deepEqual([w.sent.length, (await w.entry())!.resent], [2, 1], 'once by itself; the wallet refused that, so no prompt again without a press, in any tab');
+  for (const x of [g, w.guard(), g, w.guard()]) { const r = await x.press(); assert.equal(r.e?.settled?.reason, 'hand-over-refused'); } assert.deepEqual([w.sent.length, (await w.entry())!.resent], [6, 5], 'each press of the same request asks the wallet again, also past 3');
   w.locked = false; const n = w.sent.length; const q = w.guard().press({ add: 5n }); const s2 = await w.handed(n + 1); assert.deepEqual([s2.f, w.builds], [w.sent[0].f, 1], 'opened: the same transaction first'); s2.ok(); w.chain.add(s2.f.id);
   (await w.handed(n + 2)).ok(); w.chain.add(w.sent[n + 1].f.id); const { v, e } = await q; assert.ok(v, String(e)); assert.deepEqual([v.earlier?.outcome, w.state.total, w.chain.size, await w.entry()], ['stored', 6n, 2, null]);
-  ok('a wallet locked for long: at most 3 sends again by itself, a press always asks it again; opened and pressed: the same transaction lands once, then the new one');
+  ok('a wallet locked for long: one send again by itself, then only presses of the same request ask it again; opened and pressed: the same transaction lands once, then the new one');
 }
 { // the call itself refused late (a person may have said no): never again by itself, by a press at once
   const w = world(); const g = w.guard(); const p = g.press(); const s = await w.handed(); await p; s.no(locked()); await sleep(20);
@@ -230,12 +230,12 @@ console.log('5. what this call may no longer do');
 { // the runtime checks
   assert.throws(() => checkWaiting(true), /I49/); checkWaiting(false);
   const e = { id: 'i', key: K, phase: 'submitted', txIds: ['ab'], ttl: '2030-01-01T00:00:00.000Z' } as any; const at = new Date().toISOString();
-  assert.throws(() => checkTransition({ ...e, resent: 1 }, { ...e, resent: 1, refused: at }), /I35/); assert.throws(() => checkTransition({ ...e, noResend: at }, { ...e, noResend: at, refused: at }), /I35/); assert.throws(() => checkTransition({ ...e, noResend: at }, e), /I13/); assert.throws(() => checkTransition({ ...e, noResend: at, resent: 1 }, { ...e, resent: 1 }), /I13/); checkTransition({ ...e, noResend: at, resent: 1 }, { ...e, resent: 2 });
+  assert.throws(() => checkTransition({ ...e, resent: 1 }, { ...e, resent: 1, refused: at }), /I35/); assert.throws(() => checkTransition({ ...e, noResend: at }, { ...e, noResend: at, refused: new Date(Date.parse(at) + 1).toISOString() }), /I35/); checkTransition({ ...e, noResend: at, resent: 2 }, { ...e, noResend: at, resent: 2, refused: at }); assert.throws(() => checkTransition({ ...e, noResend: at }, e), /I13/); assert.throws(() => checkTransition({ ...e, noResend: at, resent: 1 }, { ...e, resent: 1 }), /I13/); checkTransition({ ...e, noResend: at, resent: 1 }, { ...e, resent: 2 });
   const b = { ...e, tx: 'ff', noResend: at }; const info = { txIds: ['ab'], ttl: Date.parse(e.ttl) }; const by = (press: boolean, refusedLast: boolean) => ({ press, refusedLast, max: 3 });
-  assert.throws(() => checkResend(b, info, 'ff', by(false, true)), /I47/); checkResend(b, info, 'ff', by(true, true)); checkResend({ ...b, resent: 1 }, info, 'ff', by(false, true)); checkResend({ ...b, resent: 9 }, info, 'ff', by(true, true));
+  assert.throws(() => checkResend(b, info, 'ff', by(false, true)), /I47/); checkResend(b, info, 'ff', by(true, true)); assert.throws(() => checkResend({ ...b, resent: 1 }, info, 'ff', by(false, true)), /I47/); checkResend({ ...b, resent: 9 }, info, 'ff', by(true, true));
   assert.throws(() => checkResend({ ...b, noResend: undefined, resent: 3 }, info, 'ff', by(true, false)), /I47/); assert.throws(() => checkResend({ ...b, resent: 3 }, info, 'ff', by(false, true)), /I47/); assert.throws(() => checkResend({ ...b, refused: at }, info, 'ff', by(true, true)), /I47/);
   checkTransition(e, { ...e, noResend: at }); checkTransition(e, { ...e, refused: at });
-  ok('checkWaiting (I49), a sent-again call is never marked refused (I35), noResend goes only with a send again (I13), who may send again (I47)');
+  ok('checkWaiting (I49), a sent-again call is marked refused only as passed over, with the time of its last refusal (I35), noResend goes only with a send again (I13), who may send again (I47)');
 }
 await sleep(30);
 assert.deepEqual(stray, [], 'no unhandled rejection');

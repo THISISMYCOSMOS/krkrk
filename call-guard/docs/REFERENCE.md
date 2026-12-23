@@ -19,12 +19,16 @@ call-guard가 돌려주는 값과 던지는 오류, 옵션, 앱이 해야 할 �
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL }); // 끊긴 요청 정리 + 감시
-const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });     // 저장된 상태를 열기만 함
-if (!voting.ok) show(voting.advice.text);       // 예: 이 기기에 비공개 데이터가 없어요(아무것도 안 씀)
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // 기다리던 요청의 결과
+    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요
+if (!voting.ok) show(voting.advice.text);               // 예: 이 기기에 비공개 데이터가 없어요
 else {
-  const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 던지지 않아요
-  if (!r.ok) { show(r.advice.text); sendButton.disabled = !r.sendAgain && r.status !== 'already-done'; }
+  const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 오류를 던지지 않아요
+  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
+  if (!r.ok) show(r.advice.text);                       // 사람에게 보일 문장 하나
+  else if (r.earlier) show(r.earlier.advice.text);      // 앞서 누른 요청이 어떻게 됐는지
 }
 ```
 
