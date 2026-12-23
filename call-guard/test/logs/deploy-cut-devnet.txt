@@ -1,0 +1,20 @@
+   7.9s wallet: starting and syncing, seed 1
+  33.1s wallet: ready
+  52.6s control (not cut): returned the address; {"exit":0,"knows":{"signingKeys":"some","key":"the contract's","state":{"privateCounter":41}},"find":"attached","after-find":{"key":"the contract's","state":{"privateCounter":41}}}
+  52.6s PASS control: address returned, the contract's key and the first state are stored
+  68.0s round 1: DApp ended by SIGKILL, best block then 24684; the deployment is on chain, block 24685, SUCCESS: 430c75d46f4e888101b2e62ce83e0672773ec2722e46c97aaa03710d30d1dbd3
+  69.1s round 1: opened again: the store holds {"signingKeys":"SigningKeyExportError","key":"none","state":null}; findDeployedContract(address, privateStateId): PrivateStateNotFoundError; the store then {"key":"NOT the contract's","state":null}
+  71.2s round 1: findDeployedContract with a new initialPrivateState: attached, no error and no warning; the store then {"key":"NOT the contract's","state":{"privateCounter":0}}; replaceAuthority with that key: ProviderFailedError: submitTx rejected the transaction. The provider's own failure is on `cause`, with its message redacted of anything that could carry transaction or witness mater
+  71.2s PASS round 1: the contract landed after the DApp was gone; address never returned, key none, first state none
+  71.2s PASS round 1: findDeployedContract stored a key that is not the contract's, without an error
+  92.6s round 2: DApp ended by SIGKILL, best block then 24688; the deployment is on chain, block 24689, SUCCESS: 2a6637c3c191042fa252ce0d38345425f2719a0ce72e9ff474d483cfe60f6b93
+  93.6s round 2: opened again: the store holds {"signingKeys":"SigningKeyExportError","key":"none","state":null}; findDeployedContract(address, privateStateId): PrivateStateNotFoundError; the store then {"key":"NOT the contract's","state":null}
+  94.6s round 2: findDeployedContract with a new initialPrivateState: attached, no error and no warning; the store then {"key":"NOT the contract's","state":{"privateCounter":0}}
+  94.6s PASS round 2: the contract landed after the DApp was gone; address never returned, key none, first state none
+  94.6s PASS round 2: findDeployedContract stored a key that is not the contract's, without an error
+ 111.4s round 3: DApp ended by SIGKILL, best block then 24691; the deployment is on chain, block 24692, SUCCESS: 8e7b0802cd9a584018162bd79d9f50b77146ca83558de6c10554fe73f49098bc
+ 112.4s round 3: opened again: the store holds {"signingKeys":"SigningKeyExportError","key":"none","state":null}; findDeployedContract(address, privateStateId): PrivateStateNotFoundError; the store then {"key":"NOT the contract's","state":null}
+ 113.5s round 3: findDeployedContract with a new initialPrivateState: attached, no error and no warning; the store then {"key":"NOT the contract's","state":{"privateCounter":0}}
+ 113.5s PASS round 3: the contract landed after the DApp was gone; address never returned, key none, first state none
+ 113.5s PASS round 3: findDeployedContract stored a key that is not the contract's, without an error
+ 113.5s a cut deployment with midnight-js 6.0.0 on a devnet: 3/3 rounds: the contract is on chain, and its key, first state and address are not on the device; 0 check(s) failed
