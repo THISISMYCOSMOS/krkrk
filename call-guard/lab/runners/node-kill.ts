@@ -47,7 +47,8 @@ export class NodeKillHost implements Host {
     child.on('message', async (m: any) => {
       if (m.t === 'reply') { const w = pending.get(m.id); pending.delete(m.id); if (!w) return; if (m.ok) w.ok(m.value); else w.bad(new Error(m.error)); return; }
       if (m.t === 'rpc') {
-        if (m.op === 'reached') { reached = true; if (!dead) child.send({ t: 'rpc-reply', id: m.id, ok: true, value: null }); return; }
+        if (m.op === 'reached') { reached = true; last = m.args?.[1] ?? last; // the probe at the cut: the process is gone after this
+          if (!dead) child.send({ t: 'rpc-reply', id: m.id, ok: true, value: null }); return; }
         try {
           if (!OPS.has(m.op)) throw new Error(`no backend op ${m.op}`);
           const value = await (lab.chain as any)[m.op](...m.args);
@@ -72,7 +73,7 @@ export class NodeKillHost implements Host {
       ...(has.resolve ? { resolve: (h) => cmd('resolve', h) } : {}),
       ...(has.labSetState ? { labSetState: (s: unknown) => cmd('labSetState', s) } : {}),
       close: async () => { await cmd('close'); await exited; },
-      kill: async () => { child.kill('SIGKILL'); await exited; },
+      kill: async () => { if (!dead) last = await cmd('probe').catch(() => last); child.kill('SIGKILL'); await exited; }, // (what it did is asked first: nobody can later)
       probe: async () => { if (!dead) last = await cmd('probe'); const p = last ?? { reached: false, counts: { prove: 0, balance: 0, submit: 0, get: 0, set: 0, indexer: 0 }, sets: 0, outage: false }; return { ...p, reached: p.reached || reached }; },
       endOutage: async () => { if (!dead) await cmd('endOutage'); },
       fireAfterCall: async () => { if (!dead) await cmd('fireAfterCall'); },

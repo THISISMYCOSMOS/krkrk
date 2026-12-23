@@ -60,6 +60,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `dropped` | retry | 이 의도 항목의 `dropped`(체인이 못 들어간다고 증명, I35) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `dropped.failed` | retry | `dropped`, detail FailEntirely(TTL+여유 지남) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회) |
 | `pending` | wait | `pending` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
+| `pending.no-wallet-answer` | wait | `pending`, reason `no-wallet-answer`(지갑이 바이트를 받고 아직 답하지 않음, 체인에도 아직 없음, I49) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.resent` | wait | `pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.failed-until-ttl` | wait | `pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `offline` | wait | `offline` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |

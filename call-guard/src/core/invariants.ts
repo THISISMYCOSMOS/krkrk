@@ -37,6 +37,10 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
   // tx bytes never change, and the count of sends again never goes down
   invariant(!from.refused || from.refused === to.refused, 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
+  // I35 / I47 (ACCEPTANCE-RC3-R2 CE1): `refused` is what callTx told its caller about its own hand-over. A refusal of a send again
+  // (the caller was told 'pending') is `noResend`, never `refused`: the next, wanted call would be stopped as "refused, but landed"
+  invariant(!to.refused || !!from.refused || !(to.resent || to.noResend), 'I35', 'a call that was sent again is marked as refused to its caller');
+  invariant(!from.noResend || from.noResend === to.noResend, 'I13', 'the mark that its bytes are not sent again was changed or dropped');
   // ACCEPTANCE-RC3 #1: only a refused, sent call is ever marked landed, and the mark is never taken back
   invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this refused call landed was changed or dropped');
   invariant(!to.landed || (!!to.refused && RANK[to.phase] >= RANK.submitting && !to.passedBy), 'I35', 'marked as a refused call that landed, but the wallet did not refuse it, it was never sent, or a later call went past it');
@@ -138,9 +142,9 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
  * encode back to the same hex), every id they carry is one of the entry's ids, and their TTL is the entry's. So the
  * node gets the same transaction again, never a new one: the ledger applies one transaction id once (replay protection).
  */
-export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string) {
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string) {
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
-  invariant(!e.refused, 'I47', 'send again of a call the wallet refused to send');
+  invariant(!e.refused && !e.noResend, 'I47', 'send again of a call the wallet refused to send');
   invariant(typeof e.tx === 'string' && e.tx.length > 0 && again === e.tx, 'I47', 'the bytes to send again are not the ones journaled with this call');
   const ids = Array.isArray(info.txIds) ? info.txIds.map(normTxId) : [];
   invariant(ids.length > 0 && ids.every((t) => t !== null && !!e.txIds?.includes(t)), 'I47', 'the bytes to send again carry a tx id this entry does not have');
@@ -225,4 +229,13 @@ export function checkOpened(durable: JournalEntry | null, want: { id?: string; t
   invariant(durable.nextHash === want.nextHash, 'I42', "open() returns, but the journal entry's candidate is not this call's nextPrivateState");
   invariant(want.prevHash === undefined || durable.prevHash === want.prevHash, 'I42', "open() returns, but the journal entry's starting state is not the one given (prevHash / prevPrivateState)");
   invariant(eraOf(durable) === want.era, 'I42', `open() returns, but the journal entry is of ledger era ${eraOf(durable)}, not ${want.era}`);
+}
+
+/**
+ * I49 (ACCEPTANCE-RC3-R2 N1): "the wallet's submitTx answers some day" is not assumed. While callTx waits for the wallet, the
+ * chain or both, it holds no lock another tab or process needs to settle the entry (held: this call's hold on the private
+ * state, still valid). Asked right before every such wait.
+ */
+export function checkWaiting(held: boolean) {
+  invariant(!held, 'I49', "waiting for the wallet or the chain while the private state's lock is held (a wallet that never answers would block it for good)");
 }

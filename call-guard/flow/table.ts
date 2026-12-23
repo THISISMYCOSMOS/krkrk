@@ -24,6 +24,7 @@ export const ROWS: readonly Row[] = [
   { row: 'dropped', verdict: 'retry', input: '이 의도 항목의 `dropped`(체인이 못 들어간다고 증명, I35)', action: SEND },
   { row: 'dropped.failed', verdict: 'retry', input: '`dropped`, detail FailEntirely(TTL+여유 지남)', action: SEND },
   { row: 'pending', verdict: 'wait', input: '`pending`', action: WAIT },
+  { row: 'pending.no-wallet-answer', verdict: 'wait', input: '`pending`, reason `no-wallet-answer`(지갑이 바이트를 받고 아직 답하지 않음, 체인에도 아직 없음, I49)', action: WAIT },
   { row: 'pending.resent', verdict: 'wait', input: '`pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47)', action: WAIT },
   { row: 'pending.failed-until-ttl', verdict: 'wait', input: '`pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능)', action: WAIT },
   { row: 'offline', verdict: 'wait', input: '`offline`', action: WAIT },

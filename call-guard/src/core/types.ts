@@ -27,6 +27,9 @@ export interface Owner { pid: number; host: string; run: string }
  *    (RefusedCallLandedError). Tell the user it is done: they were told "refused", and a second press would do it twice.
  *  - 'resent' (pending, I47 T3-RESULT): none of its ids was on chain before TTL, so the journaled bytes were sent again,
  *    exactly as they were (same tx ids, never rebuilt or re-proved); not on chain yet within the wait.
+ *  - 'no-wallet-answer' (pending, I49; only from callTx): the wallet was handed the bytes and has not answered within
+ *    waitMs, and none of its ids is on chain yet. Nothing is known about the bytes: they may be on their way, or the wallet
+ *    may still be asking the person. Settled from the chain like any sent call; reconcile() then says 'not-on-chain'.
  *  - 'double-landing' (conflict, I35 S8): a call the wallet refused and a later call on the same private state that went
  *    while it was still open (JournalEntry.passedBy / passedRefused) both started from one stored state; this one landed,
  *    and the stored state may already hold the other's change (even when the two candidates are equal), or the other may
@@ -44,7 +47,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
  */
 export type SettleReason =
-  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent'
+  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent' | 'no-wallet-answer'
   | 'refused-landed'
   | 'double-landing'
   | 'fail-entirely' | 'expired' | 'never-sent'
@@ -68,10 +71,11 @@ export interface JournalEntry {
   origin?: string;         // I14: hash of block 1 of the chain the call was made on (a re-created network can keep its genesis, B1 2026-12-21). Absent: written by 0.1.1-rc1 or earlier, on a chain with no block 1 yet, or through a reader without identity()
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an unscoped (rc3 or scope-less) entry
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent (0.1.1-rc1 and earlier): read as 'v9' (I37)
-  refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError). Kept until chain time passes TTL + margin; never sent again (I47); does not block the next call (it is moved aside)
+  refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError) AND callTx reported that (WalletRefusedError): never set by a send again (noResend). Kept until chain time passes TTL + margin; never sent again (I47); does not block the next call (it is moved aside)
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
+  noResend?: string;       // I47 (ACCEPTANCE-RC3-R2 CE1): ISO time the wallet refused a send again, or refused the call after callTx had already answered 'pending'. Its bytes are not sent again. NOT a refusal anyone was told (that is `refused`): it stays an ordinary sent call, and landing leaves no marker
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // I35 (ACCEPTANCE-RC3 #1): set only on a refused call: ISO time it was seen landed with its private state saved. From then on the entry is a marker, "a refused call landed, not acknowledged yet": the chain is not asked about it again, acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it
@@ -88,7 +92,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'passedBy', 'landed', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
@@ -128,8 +132,9 @@ export interface JournalStore {
    */
   remove(key: string, id?: string): Promise<void>;
   /**
-   * Optional cross-process lock for one private state, held by the guard around a whole callTx / reconcile / resolve /
-   * discard (I18) on top of Liveness.withLock. Returns a release function, or null at once if another live holder has it.
+   * Optional cross-process lock for one private state, held by the guard while it reads, decides and writes for that state
+   * (I18: callTx until its bytes are handed over and again to settle, reconcile, resolve, discard) on top of
+   * Liveness.withLock; and, under callLockOf(key), for a whole callTx (I49). Any string is a key. Returns a release function, or null at once if another live holder has it.
    * FileJournalStore implements it (lock file); IndexedDB needs none (Web Locks already span tabs).
    * The release function may carry lost(): true once the store saw the lock taken over by another process (the guard
    * then sends nothing more under it).
@@ -155,6 +160,11 @@ export const sideKey = (slot: string, id: string) => `${slot}.r.${id}`;
 const SIDE = /^([0-9a-f]{64})\.r\.([0-9A-Za-z-]+)$/;
 /** The key whose lock guards `key`: the slot's for an entry moved aside, else the key itself. */
 export const lockKeyOf = (key: string) => SIDE.exec(key)?.[1] ?? key;
+/**
+ * I49: the lock a whole callTx (and open()) holds, beside the private state's own lock `key`, which it lets go while it
+ * waits for the wallet and the chain: a second press is refused at once, and nobody sends this call's bytes again meanwhile.
+ */
+export const callLockOf = (key: string) => `${lockKeyOf(key)}.call`;
 /** Is `key` the key of an entry moved aside (sideKey)? */
 export const isSideKey = (key: string) => SIDE.test(key);
 
@@ -177,7 +187,10 @@ export interface Liveness {
   me(): Owner;
   /** Is the call that owns a pre-submit entry still running? Called only while holding withLock(key) (browser). */
   alive(o: Owner, updatedAt: string): boolean;
-  /** Run fn holding the per-private-state lock, or return BUSY at once if another live call holds it. */
+  /**
+   * Run fn holding the per-private-state lock, or return BUSY at once if another live call holds it. It must not wait: the
+   * guard asks for the call lock (callLockOf) while it holds the state's own, and callTx the other way round (I49).
+   */
   withLock<T>(key: string, fn: () => Promise<T>): Promise<T | typeof BUSY>;
 }
 export const BUSY = Symbol('call-guard busy');

@@ -29,6 +29,7 @@ const cases: [string, string, () => Decision][] = [
   ['pending', 'pending (reconcile row)', () => classifyResult(settle('pending'))],
   ['pending', 'CallNotStoredError pending', () => classifyError(new CallNotStoredError(entry, 'pending', 'not on chain yet', 9_000))],
   ['pending', 'PendingCallError.settled pending (B1)', () => classifyError(new PendingCallError(entry, 'earlier', settle('pending')))],
+  ['pending.no-wallet-answer', 'pending, reason no-wallet-answer (I49)', () => classifyResult({ ...settle('pending'), reason: 'no-wallet-answer' })],
   ['pending.resent', 'pending, reason resent (I47)', () => classifyResult({ ...settle('pending'), reason: 'resent' })],
   ['pending.failed-until-ttl', 'pending FailEntirely before TTL', () => classifyResult(settle('pending', 'landed in block 3 as FailEntirely, which leaves no replay protection'))],
   ['offline', 'offline', () => classifyResult(settle('offline'))],

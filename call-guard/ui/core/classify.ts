@@ -37,7 +37,8 @@ type EntryLike = { id?: string; refused?: string; slot?: string } | { key: strin
  * 5.1: a guard outcome (settled event, reconcile() result, CallNotStoredError, PendingCallError.settled) as a screen.
  * S8 (I35 / I47) reasons: 'refused-until-ttl' (the wallet said it refused this call; kept until TTL + margin, does not
  * block the next call: a new request goes through the same guard, which asks the chain about it first), 'resent' (the
- * journaled bytes were sent again, same tx ids), 'double-landing' (a refused call and a later one may both have landed:
+ * journaled bytes were sent again, same tx ids), 'no-wallet-answer' (I49, callTx only: the wallet was handed the bytes and
+ * has not answered; the chain decides), 'double-landing' (a refused call and a later one may both have landed:
  * a person decides). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
  * again"). An entry moved aside (slot set: a later call already went past it) has nothing to say while it waits or
  * once it is gone (idle): only its landing (a person's, double-landing) is shown.
@@ -56,7 +57,7 @@ export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: str
       return { state: 'dropped', reason: failed ? 'failed' : undefined, entryId, terminal: true, journal: r.journal };
     case 'pending':
       if (r.reason === 'refused-until-ttl') return aside ? { state: 'idle', entryId } : { state: 'not-sent', reason: 'refused-until-ttl', entryId, ...times };
-      if (r.reason === 'resent') return { state: 'pending', reason: 'resent', entryId, ...times };
+      if (r.reason === 'resent' || r.reason === 'no-wallet-answer') return { state: 'pending', reason: r.reason, entryId, ...times };
       return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
     case 'offline': return { state: 'offline', entryId, ...times };
     case 'busy': return { state: 'busy', entryId, ...times };

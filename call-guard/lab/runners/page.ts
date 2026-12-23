@@ -32,7 +32,7 @@ export function startLabPage(extra: Record<string, LabSubject> = {}) {
       const storage = browserStorage(m.storage);
       px = makeProxy({
         backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader, bench: m.bench, device: m.storage,
-        onCut: async (point: Point) => { await W.labReached(point); return new Promise<never>(() => {}); },
+        onCut: async (point: Point) => { await W.labReached(point, structuredClone(px!.probe)); return new Promise<never>(() => {}); },
       });
       probe = px.probe; endOutage = () => px!.endOutage();
       const ctx = makeContext({ providers: px.providers, storage, scope: m.scope, marker: m.marker, genesis: m.genesis, sdk: fakeSdk({ marker: m.marker, era: m.era }), contract: m.contract, timing: m.timing, instrumentStore: px.instrumentStore });
