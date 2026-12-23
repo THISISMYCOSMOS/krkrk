@@ -3,7 +3,7 @@ import type { Role } from './types.ts';
 
 export const DEVICE_STATES = ['vault-locked', 'present', 'absent', 'unreadable', 'recovering', 'foreign-network'] as const;
 export type DeviceState = typeof DEVICE_STATES[number];
-export type DeviceActionId = 'enter-password' | 'reenter-password' | 'open-original-device' | 'import-backup' | 'archive' | 'rebase-network';
+export type DeviceActionId = 'enter-password' | 'reenter-password' | 'import-backup' | 'archive' | 'rebase-network';
 
 /** What the app read (vault.meta, vault.network(), environment(), guard.pending()). */
 export interface DeviceFacts {
@@ -27,13 +27,13 @@ export function deviceState(f: DeviceFacts): DeviceState {
 }
 
 /**
- * absent: open it on the original device or import a backup. Never offer to vote again / make a new value
+ * absent: one action, import a backup (the sentence also names the original device). Never offer to vote again / make a new value
  * (CONTRACTS 5.4, MASTER-PLAN C2 ⑥): there is deliberately no 'call' here.
  */
 export const DEVICE_ACTIONS: Readonly<Record<DeviceState, { user: readonly DeviceActionId[]; operator: readonly DeviceActionId[] }>> = {
   'vault-locked': { user: ['enter-password'], operator: [] },
   present: { user: [], operator: [] },
-  absent: { user: ['open-original-device', 'import-backup'], operator: [] },
+  absent: { user: ['import-backup'], operator: [] },
   unreadable: { user: ['reenter-password'], operator: [] },
   recovering: { user: [], operator: [] },
   'foreign-network': { user: [], operator: ['archive', 'rebase-network'] },

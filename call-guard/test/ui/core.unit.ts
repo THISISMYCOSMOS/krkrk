@@ -82,7 +82,7 @@ const want5_1: Record<CallState, { user: string[]; operator: string[]; close: bo
   waiting: { user: [], operator: [], close: true }, done: { user: ['confirm'], operator: [], close: false },
   'not-sent': { user: ['retry'], operator: [], close: false }, dropped: { user: ['retry'], operator: [], close: false },
   pending: { user: [], operator: [], close: false }, offline: { user: ['recheck'], operator: [], close: false },
-  'needs-decision': { user: [], operator: ['resolve'], close: false }, busy: { user: [], operator: [], close: false },
+  'needs-decision': { user: ['doctor-bundle'], operator: ['resolve'], close: false }, busy: { user: [], operator: [], close: false },
   locked: { user: ['reenter-password'], operator: ['discard'], close: false }, foreign: { user: ['switch-account'], operator: ['discard'], close: false },
   halted: { user: ['doctor-bundle'], operator: [], close: false },
 };
@@ -139,8 +139,8 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
 {
   const nd = stepCall(initialCall(K), { type: 'reconciled', results: [result('conflict', 'A', { storedHash: H1 })] }).model;
   assert.equal(nd.state, 'needs-decision'); assert.deepEqual(nd.seen, { id: 'A', storedHash: H1 });
-  assert.deepEqual(callView(nd, { role: 'user' }).actions, []);
-  assert.deepEqual(callView(nd, { role: 'operator' }).actions.map((a) => a.id), ['resolve']);
+  assert.deepEqual(callView(nd, { role: 'user' }).actions.map((a) => a.id), ['doctor-bundle'], 'a user gets one way on, no choice');
+  assert.deepEqual(callView(nd, { role: 'operator' }).actions.map((a) => [a.id, a.operatorOnly]), [['doctor-bundle', false], ['resolve', true]]);
   const seen = { id: 'A', storedHash: H1 };
   // user role cannot resolve
   assert.deepEqual(stepCall(nd, { type: 'user', action: 'resolve', role: 'user', seen, choice: 'store', confirm: true }), { model: nd, effects: [] });
@@ -161,6 +161,13 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   // the screen changed under the operator (new storedHash): step 2 with the old seen sends nothing, looks again
   const moved = stepCall(s1.model, { type: 'reconciled', results: [result('conflict', 'A', { storedHash: H2 })] }).model;
   assert.equal(moved.confirm, undefined, 'a new result clears the half-done confirmation');
+  // watch() saying the same thing again keeps the open question (it used to close while the person was reading it); another entry closes it
+  const again = stepCall(s1.model, { type: 'reconciled', results: [result('conflict', 'A', { storedHash: H1 })] }).model;
+  assert.deepEqual(again.confirm, s1.model.confirm, 'the very same result keeps the second step open');
+  assert.deepEqual(stepCall(again, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'store', confirm: true }).effects, s2.effects);
+  assert.equal(stepCall(s1.model, { type: 'reconciled', results: [result('conflict', 'B', { storedHash: H1 })] }).model.confirm, undefined, 'another entry closes it');
+  assert.equal(stepCall(s1.model, { type: 'reconciled', results: [result('undecidable', 'A', { storedHash: H1 })] }).model.confirm, undefined, 'another reason closes it');
+  checks += 4;
   const st = stepCall(moved, { type: 'user', action: 'resolve', role: 'operator', seen, choice: 'store', confirm: true });
   assert.deepEqual(st.effects.map((e) => e.kind), ['reconcile']); assert.equal(st.model.state, 'checking'); assert.equal(st.model.reason, 'stale');
   // seen with another id, or no storedHash: stale
@@ -178,7 +185,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.equal(back.model.state, 'checking'); assert.equal(back.model.reason, 'stale'); assert.deepEqual(back.effects.map((e) => e.kind), ['reconcile']);
   // needs-decision without storedHash (a call outside the guard, 5.5): no resolve button and no resolve effect
   const ff = stepCall(initialCall(K), { type: 'callFailed', error: official.failFallible }).model;
-  assert.equal(ff.state, 'needs-decision'); assert.deepEqual(callActions(ff, 'operator'), []);
+  assert.equal(ff.state, 'needs-decision'); assert.deepEqual(callActions(ff, 'operator'), ['doctor-bundle']);
   assert.equal(stepCall(ff, { type: 'user', action: 'resolve', role: 'operator', seen: {}, choice: 'store' }).model.state, 'checking');
   // discard: unreadable (no id) and foreign (id), two steps
   const lk = stepCall(initialCall(K), { type: 'callFailed', error: errors.unreadable }).model;
@@ -266,10 +273,10 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
 {
   const dev = { generation: 3, stateHash: 'dh' };
   const want: Record<string, { screen: string; user: string[]; operator: string[] }> = {
-    fresh: { screen: 'ok', user: ['acknowledge'], operator: [] }, newer: { screen: 'ok', user: ['acknowledge'], operator: [] }, same: { screen: 'ok', user: ['acknowledge'], operator: [] },
-    carried: { screen: 'carried', user: [], operator: [] }, older: { screen: 'older', user: ['keep-device'], operator: ['allow-rollback'] },
-    diverged: { screen: 'choose', user: [], operator: ['take-device', 'take-backup'] }, unknown: { screen: 'choose', user: [], operator: ['take-device', 'take-backup'] },
-    busy: { screen: 'blocked', user: ['acknowledge'], operator: [] }, foreign: { screen: 'blocked', user: [], operator: [] },
+    fresh: { screen: 'ok', user: [], operator: [] }, newer: { screen: 'ok', user: [], operator: [] }, same: { screen: 'ok', user: [], operator: [] },
+    carried: { screen: 'carried', user: [], operator: [] }, older: { screen: 'older', user: [], operator: ['allow-rollback'] },
+    diverged: { screen: 'choose', user: [], operator: ['take-backup'] }, unknown: { screen: 'choose', user: [], operator: ['take-backup'] },
+    busy: { screen: 'blocked', user: [], operator: [] }, foreign: { screen: 'blocked', user: [], operator: [] },
     unreadable: { screen: 'unreadable', user: ['reenter-password'], operator: [] },
   };
   assert.equal(VERDICTS.length, 10); assert.equal(IMPORT_SCREENS.length, 6);
@@ -290,13 +297,20 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.deepEqual(s({ type: 'user', action: 'apply' }), []); // nothing to apply yet
   assert.deepEqual(s({ type: 'user', action: 'pick' }), [{ kind: 'inspect' }]); assert.equal(im.state, 'import-reading');
   const rows: ImportRow[] = [{ key: 'k1', verdict: 'older', device: dev }, { key: 'k2', verdict: 'diverged', device: dev }, { key: 'k3', verdict: 'busy' }, { key: 'k4', verdict: 'fresh' }];
-  s({ type: 'inspected', rows }); assert.equal(im.state, 'import-review');
-  assert.deepEqual(s({ type: 'user', action: 'acknowledge', key: 'k3' }), [{ kind: 'reconcile', key: 'k3' }]); // busy: 확인 -> checking
+  assert.deepEqual(s({ type: 'inspected', rows }), [{ kind: 'reconcile', key: 'k3' }], 'busy: its open call is looked at without asking'); assert.equal(im.state, 'import-review');
+  // nobody has to choose: no row offers a question to a user, and applying right away carries no choice (portable keeps the device value)
+  { const v = importView(im); assert.deepEqual(v.rows.map((r) => r.actions.length), [0, 0, 0, 0]); assert.equal(v.canApply, true);
+    assert.deepEqual(stepImport(im, { type: 'user', action: 'apply' }).effects, [{ kind: 'importBackup', choices: {} }]);
+    assert.ok(importView(im, { role: 'operator' }).rows.flatMap((r) => r.actions).every((a) => a.operatorOnly), 'every action on a row can lose a value: behind 자세히');
+    const none = { ...im, rows: rows.slice(0, 3) }; assert.equal(importView(none).canApply, false); assert.equal(importView(none).message, text('ko', 'import-review.nothing')); }
   s({ type: 'user', action: 'take-backup', key: 'k2', seen: dev }); assert.equal(im.state, 'import-review'); // user role: refused
   assert.deepEqual(im.choices, {});
   s({ type: 'user', action: 'take-backup', key: 'k2', seen: dev, role: 'operator' }); assert.equal(im.confirm?.key, 'k2'); assert.deepEqual(im.choices, {});
   s({ type: 'user', action: 'take-backup', key: 'k2', seen: dev, role: 'operator', confirm: true });
   assert.deepEqual(im.choices, { k2: { take: 'backup', seen: dev } });
+  { const r = importView(im, { role: 'operator' }).rows[1]; assert.equal(r.message, text('ko', 'import.chosen.backup')); assert.deepEqual(r.actions.map((a) => a.id), ['keep-device']);
+    assert.deepEqual(stepImport(im, { type: 'user', action: 'keep-device', key: 'k2' }).model.choices, im.choices, 'a user cannot change it');
+    assert.deepEqual(stepImport(im, { type: 'user', action: 'keep-device', key: 'k2', role: 'operator' }).model.choices, {}, 'a choice can be taken back'); }
   s({ type: 'user', action: 'allow-rollback', key: 'k1', seen: dev, role: 'operator' });
   s({ type: 'user', action: 'allow-rollback', key: 'k1', seen: dev, role: 'operator', confirm: true }); // no reason: nothing
   assert.equal(im.choices.k1, undefined);
@@ -308,7 +322,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   { let w = initialImport();
     const sw = (i: Parameters<typeof stepImport>[1]) => { const r = stepImport(w, i); w = r.model; return r.effects; };
     sw({ type: 'user', action: 'pick' }); sw({ type: 'inspected', rows: [{ verdict: 'unreadable' }] });
-    assert.deepEqual(sw({ type: 'user', action: 'acknowledge' }), []); assert.equal(w.state, 'import-review');
+    assert.deepEqual(sw({ type: 'user', action: 'keep-device' }), []); assert.equal(w.state, 'import-review');
     assert.deepEqual(sw({ type: 'user', action: 'reenter-password' }), [{ kind: 'askPassword' }]); assert.equal(w.state, 'import-idle'); }
   // cancel: first click -> back; a second click without a new first one does nothing
   { let w = initialImport();
@@ -332,7 +346,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.equal(im.state, 'import-reading'); assert.deepEqual(im.choices, {});
   s({ type: 'inspected', rows });
   // stale screen: a choice with an old device value is refused before anything is chosen
-  assert.deepEqual(s({ type: 'user', action: 'take-device', key: 'k2', seen: { generation: 2, stateHash: 'old' }, role: 'operator' }), [{ kind: 'inspect' }]);
+  assert.deepEqual(s({ type: 'user', action: 'take-backup', key: 'k2', seen: { generation: 2, stateHash: 'old' }, role: 'operator' }), [{ kind: 'inspect' }]);
   assert.equal(im.state, 'import-reading'); assert.equal(im.reason, 'stale');
   s({ type: 'inspected', rows }); s({ type: 'user', action: 'apply' }); s({ type: 'applied', rows }); assert.equal(im.state, 'import-done');
   s({ type: 'user', action: 'pick' }); s({ type: 'inspectFailed', error: Object.assign(new Error('x'), { name: 'ImportOfflineError' }) });
@@ -347,8 +361,8 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   const rows: [Parameters<typeof deviceState>[0], string, string[], string[]][] = [
     [{ unlocked: false }, 'vault-locked', ['enter-password'], []],
     [{ unlocked: true, meta: 'present' }, 'present', [], []],
-    [{ unlocked: true, meta: 'absent' }, 'absent', ['open-original-device', 'import-backup'], []],
-    [{ unlocked: true, meta: 'tombstone' }, 'absent', ['open-original-device', 'import-backup'], []],
+    [{ unlocked: true, meta: 'absent' }, 'absent', ['import-backup'], []],
+    [{ unlocked: true, meta: 'tombstone' }, 'absent', ['import-backup'], []],
     [{ unlocked: true, readFailed: true }, 'unreadable', ['reenter-password'], []],
     [{ unlocked: true, meta: 'present', pendingEntry: true }, 'recovering', [], []],
     [{ unlocked: true, meta: 'present', foreignNetwork: true }, 'foreign-network', [], ['archive', 'rebase-network']],
@@ -417,6 +431,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.equal(copyKey(d), 'needs-decision.double-landing'); assert.equal(callView(d, { role: 'operator' }).operatorMessage, text('ko', 'operator.needs-decision.double-landing'));
   d = stepCall(d, { type: 'user', action: 'resolve', role: 'operator', seen: { id: 'A', storedHash: H2 }, choice: 'drop' }).model;
   assert.equal(d.confirm?.landed, true);
+  { const c = callView(d, { role: 'operator' }).confirming!; assert.equal(c.message, text('ko', 'operator.confirm.drop-double')); assert.equal(c.recommendLabel, undefined, 'nothing is recommended when both may have landed'); }
   const de = stepCall(d, { type: 'user', action: 'resolve', role: 'operator', seen: { id: 'A', storedHash: H2 }, choice: 'drop', confirm: true }).effects;
   assert.deepEqual(de, [{ kind: 'resolve', key: K, action: 'drop', seen: { id: 'A', storedHash: H2 }, allowLanded: true }]);
   // an entry moved aside (key <slot>.r.<id>, its own model in the driver): quiet while it waits or once gone, shown when it double-lands
@@ -428,11 +443,12 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   assert.equal(copyKey(ad.model), 'needs-decision.double-landing'); assert.deepEqual(ad.model.seen, { id: 'R', storedHash: H1 });
   // portable N3 results and applied (ImportReport.applied)
   assert.deepEqual(fromPortableRow({ key: 'k', verdict: 'fresh', outcome: 'undone', detail: 'x' }), { key: 'k', verdict: 'fresh', result: 'undone' });
-  for (const r of ['not-written', 'undone', 'undo-failed', 'race', 'error'] as const) {
+  for (const r of ['written', 'not-written', 'undone', 'undo-failed', 'race', 'error'] as const) {
     assert.equal(fromPortableRow({ key: 'k', verdict: 'newer', outcome: r, detail: 'x' }).result, r);
     assert.equal(rowView({ key: 'k', verdict: 'newer', result: r }).copyKey, `import.result.${r}`);
   }
-  assert.equal(fromPortableRow({ key: 'k', verdict: 'fresh', outcome: 'written', detail: 'x' }).result, undefined);
+  assert.equal(fromPortableRow({ key: 'k', verdict: 'fresh', outcome: 'written', detail: 'x' }).result, 'written');
+  assert.equal(fromPortableRow({ key: 'k', verdict: 'carried', outcome: 'written', detail: 'x' }).result, undefined, 'a carried call: the call screen speaks');
   for (const applied of ['partial', 'none'] as const) {
     const im = stepImport({ ...initialImport(), state: 'import-applying' }, { type: 'applied', rows: [{ key: 'k', verdict: 'fresh', result: 'not-written' }], applied });
     assert.equal(importView(im.model).message, text('ko', `import-done.${applied}`)); assert.equal(importView(im.model).rows[0].message, text('ko', 'import.result.not-written'));
@@ -456,6 +472,8 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
     'operator.needs-decision.unconfirmed', 'operator.locked', 'operator.foreign', 'operator.confirm', 'operator.confirm.drop-landed', 'close-warning', 'close-warning.deploy', 'fee-note',
     'countdown.minutes', 'countdown.soon', 'import-error.offline', 'import-reading.stale',
     'done.refused-landed', 'not-sent.wallet-refused', 'not-sent.refused-until-ttl', 'pending.no-wallet-answer', 'pending.resent', 'pending.hand-over-refused', 'done.landed-untold', 'needs-decision.double-landing', 'operator.needs-decision.double-landing',
+    'needs-decision.conflict', 'needs-decision.undecidable', 'operator.confirm.drop-double', 'operator.choice.store', 'operator.choice.drop', 'action.more', 'action.backup-first', 'export-done.partial',
+    'import-review.nothing', 'import.same', 'import.chosen.backup', 'import.chosen.delete', 'import.result.written', 'action.keep-device',
     'import-done.partial', 'import-done.none', 'import.result.not-written', 'import.result.undone', 'import.result.undo-failed', 'import.result.race', 'import.result.error']) used.add(k);
   for (const s of CALL_STATES) for (const a of [...ACTIONS[s].user, ...ACTIONS[s].operator]) used.add(a === 'resolve' ? 'action.resolve.store' : `action.${a}`);
   ['action.resolve.drop', 'action.resolve.set'].forEach((k) => used.add(k));

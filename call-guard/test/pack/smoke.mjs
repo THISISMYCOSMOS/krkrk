@@ -1,5 +1,5 @@
 // Pack + install smoke (M5, C17): build, `npm pack`, install the tarball into a fresh folder, and
-//   - run the "Try it without the SDK" example extracted from README.en.md: cut -> rerun (stored) -> call;
+//   - run the "Try it without the SDK" example extracted from docs/TRY.en.md: cut -> rerun (stored) -> call;
 //   - import every entry point of package.json "exports" from the installed package;
 //   - walk the installed dist/ import graph of ".": no lab/ audit/ ui/ flow/ support/ bin/ file is reachable;
 //   - run the one CLI: npx call-guard audit <fixture>, lab --runs 1 (a few scenes; fake and kill runners), doctor, doctor --bundle.
@@ -33,11 +33,11 @@ for (const p of ['@proof-kit/call-guard', '@midnightntwrk/midnight-js-contracts'
   console.log(`installed ${p}@${existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).version : '(not installed)'}`);
 }
 
-// 3) the README.en.md example, verbatim
-const readme = readFileSync(join(root, 'README.en.md'), 'utf8');
-const sec = readme.indexOf('## Try it without the SDK');
-assert.ok(sec >= 0, 'README.en.md has no "## Try it without the SDK" section');
-const m = /```js\n([\s\S]*?)```/.exec(readme.slice(sec));
+// 3) the docs/TRY.en.md example, verbatim
+const guide = readFileSync(join(root, 'docs', 'TRY.en.md'), 'utf8');
+const sec = guide.indexOf('## Try it without the SDK');
+assert.ok(sec >= 0, 'docs/TRY.en.md has no "## Try it without the SDK" section');
+const m = /```js\n([\s\S]*?)```/.exec(guide.slice(sec));
 assert.ok(m, 'no ```js block in that section');
 writeFileSync(join(app, 'try-call-guard.mjs'), m[1]);
 
@@ -57,7 +57,7 @@ const call = run('call');
 assert.equal(call.status, 0);
 assert.match(call.stdout, /status: 'SucceedEntirely'/);
 assert.match(call.stdout, /private state: \{ votes: 2 \} \/ journal: 0 entries/);
-console.log('ok pack smoke: tarball installs; README.en.md example gives cut -> stored (votes 1) -> call (votes 2)');
+console.log('ok pack smoke: tarball installs; docs/TRY.en.md example gives cut -> stored (votes 1) -> call (votes 2)');
 
 // 4) every entry point imports from the installed package (vault/portable: added here when they are exported)
 const pkgDir = join(app, 'node_modules', '@proof-kit', 'call-guard');

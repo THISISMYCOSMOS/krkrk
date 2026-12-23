@@ -64,7 +64,7 @@ In both forms, since the B bundle a call that finds an earlier call's entry in i
 would (one `settled` event); `PendingCallError.settled` carries that result when the slot stays taken.
 
 A new request is safe only after `wasNotSent(e)` is true or a result is `dropped`. On a contract where the same request
-sent twice is applied twice, any other retry can apply it twice (see the README section on this).
+sent twice is applied twice, any other retry can apply it twice (see "Same request twice" in docs/REFERENCE.en.md).
 
 ## Line count (honest, counted by hand from the diffs above)
 

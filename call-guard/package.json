@@ -118,7 +118,18 @@
     "vault/README.md",
     "flow/README.md",
     "docs/START.md",
-    "docs/START.en.md"
+    "docs/START.en.md",
+    "docs/TRY.md",
+    "docs/TRY.en.md",
+    "docs/REFERENCE.md",
+    "docs/REFERENCE.en.md",
+    "docs/LIMITS.md",
+    "docs/LIMITS.en.md",
+    "docs/EVIDENCE.md",
+    "docs/EVIDENCE.en.md",
+    "docs/TOOLS.md",
+    "docs/TOOLS.en.md",
+    "docs/CHANGES.md"
   ],
   "dependencies": {
     "memory-level": "^3.1.0"

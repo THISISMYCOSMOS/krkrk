@@ -25,12 +25,13 @@ export function StatusBanner(p: { view: CallView; onAction: (id: CallActionId) =
 const short = (h?: string) => (h ? h.slice(0, 12) : '—');
 
 /**
- * The operator's panel for one key (5.2.2): two-step, irreversible actions only here. It keeps the `seen` it showed
- * when the screen (state + entry) appeared and sends exactly that with both steps, so a decision on a screen that
- * changed underneath is refused by the reducer (checking.stale) and by the guard (StaleDecisionError).
- * 5.3: `deviceEmpty` (the vault has no state for this key) puts "백업 가져오기" before resolve.
+ * The operator's panel for one key (5.2.2). In sight: one sentence and at most one button, which loses nothing (`onBackup`:
+ * make a backup first; 5.3 `deviceEmpty`: import one). Everything that can lose a value for good (resolve, discard) is
+ * behind "자세히", says what is lost, and takes two steps. The panel keeps the `seen` it showed when the screen (state +
+ * entry) appeared and sends exactly that with both steps, so a decision on a screen that changed underneath is refused by
+ * the reducer (checking.stale) and by the guard (StaleDecisionError).
  */
-export function DecisionDialog(p: { model: CallModel; lang?: Lang; act: (id: CallActionId, o?: ActOptions) => void; deviceEmpty?: boolean; onImportBackup?: () => void }) {
+export function DecisionDialog(p: { model: CallModel; lang?: Lang; act: (id: CallActionId, o?: ActOptions) => void; deviceEmpty?: boolean; onImportBackup?: () => void; onBackup?: () => void }) {
   const lang = p.lang ?? 'ko';
   const m = p.model;
   const view = callView(m, { role: 'operator', lang });
@@ -40,33 +41,50 @@ export function DecisionDialog(p: { model: CallModel; lang?: Lang; act: (id: Cal
   if (!view.visible.operatorPanel) return null;
   const seen = held.screen === screen ? held.seen : m.seen;
   const ops = view.actions.filter((a) => a.operatorOnly);
+  const canResolve = ops.some((a) => a.id === 'resolve'), canDiscard = ops.some((a) => a.id === 'discard');
   const confirm = m.confirm;
   const send = (action: 'resolve' | 'discard', choice: ResolveChoice | undefined, second: boolean) =>
     p.act(action, { key: m.key, role: 'operator', seen, choice, confirm: second, reason: action === 'discard' ? 'operator panel' : undefined });
+  const what = !confirm ? '' : confirm.action === 'discard' ? 'action.discard' : typeof confirm.choice === 'object' ? 'action.resolve.set' : `action.resolve.${confirm.choice}`;
+  // a double landing's key is not in a backup (portable leaves a slot with a refused call out): no backup button there
+  const backup = canResolve && !p.deviceEmpty && m.reason !== 'double-landing' ? p.onBackup : undefined;
+  const importFirst = p.deviceEmpty && !canDiscard && m.reason !== 'double-landing' ? p.onImportBackup : undefined;
+  const say = importFirst && canResolve ? t(lang, 'operator.needs-decision.device-empty') : view.operatorMessage ?? view.message;
   return (
-    <section className="cg-decision" role="dialog" aria-label={view.operatorMessage ?? view.message} data-state={m.state} data-copy={view.copyKey}>
-      <p className="cg-decision-message">{view.operatorMessage ?? view.message}</p>
-      <dl className="cg-decision-seen">
-        <dt>id</dt><dd data-part="seen-id">{short(seen?.id)}</dd>
-        {seen?.storedHash !== undefined ? (<><dt>stored</dt><dd data-part="seen-hash">{short(seen.storedHash)}</dd></>) : null}
-      </dl>
-      {p.deviceEmpty && p.onImportBackup ? <button type="button" data-action="import-backup" onClick={p.onImportBackup}>{t(lang, 'action.import-backup')}</button> : null}
-      {view.confirming && confirm ? (
-        <div className="cg-decision-confirm">
-          <p>{view.confirming.message}</p>
-          {view.confirming.landed ? <button type="button" data-action="resolve-store-instead" onClick={() => send('resolve', 'store', false)}>{view.confirming.recommendLabel}</button> : null}
-          <p data-part="confirm-what">{confirm.action === 'resolve' ? t(lang, `action.resolve.${typeof confirm.choice === 'object' ? 'set' : confirm.choice}`) : t(lang, 'action.discard')}</p>
-          <button type="button" data-action={`confirm-${confirm.action}`} onClick={() => send(confirm.action, confirm.choice, true)}>{t(lang, 'action.confirm')}</button>
-          <button type="button" data-action="cancel" onClick={() => p.act('cancel', { key: m.key, role: 'operator' })}>{view.confirming.cancelLabel}</button>
-        </div>
+    <section className="cg-decision" role="group" aria-label={say} data-state={m.state} data-copy={view.copyKey}>
+      {canDiscard ? null : <p className="cg-decision-message">{say}</p>}
+      {importFirst ? <button type="button" data-action="import-backup" onClick={importFirst}>{t(lang, 'action.import-backup')}</button> : null}
+      {backup ? <button type="button" data-action="backup-first" onClick={backup}>{t(lang, 'action.backup-first')}</button> : null}
+      {canResolve || canDiscard ? (
+        <details className="cg-more" data-part="more">
+          <summary>{t(lang, 'action.more')}</summary>
+          {view.confirming && confirm ? (
+            <div className="cg-decision-confirm">
+              <p data-part="confirm-what"><b>{t(lang, what)}</b></p>
+              <p>{view.confirming.message}</p>
+              <button type="button" data-action="cancel" onClick={() => p.act('cancel', { key: m.key, role: 'operator' })}>{view.confirming.cancelLabel}</button>
+              {view.confirming.recommendLabel ? <button type="button" data-action="resolve-store-instead" onClick={() => send('resolve', 'store', false)}>{view.confirming.recommendLabel}</button> : null}
+              <button type="button" data-action={`confirm-${confirm.action}`} onClick={() => send(confirm.action, confirm.choice, true)}>{t(lang, what)}</button>
+            </div>
+          ) : (
+            <>
+              {canResolve ? (['store', 'drop'] as const).map((c) => (
+                <div key={c} className="cg-choice">
+                  <p>{t(lang, `operator.choice.${c}`)}</p>
+                  <button type="button" data-action={`resolve-${c}`} onClick={() => send('resolve', c, false)}>{t(lang, `action.resolve.${c}`)}</button>
+                </div>
+              )) : null}
+              {canDiscard ? (
+                <div className="cg-choice">
+                  <p>{view.operatorMessage}</p>
+                  <button type="button" data-action="discard" onClick={() => send('discard', undefined, false)}>{t(lang, 'action.discard')}</button>
+                </div>
+              ) : null}
+            </>
+          )}
+          <p className="cg-decision-seen"><small><span data-part="seen-id">{seen?.id ? short(seen.id) : ''}</span>{seen?.storedHash !== undefined ? <> · <span data-part="seen-hash">{short(seen.storedHash)}</span></> : null}</small></p>
+        </details>
       ) : null}
-      {ops.map((a) => a.id === 'resolve'
-        ? (['store', 'drop'] as const).map((c) => (
-          <button key={`resolve-${c}`} type="button" data-action={`resolve-${c}`} onClick={() => send('resolve', c, false)}>{t(lang, `action.resolve.${c}`)}</button>
-        ))
-        : a.id === 'discard'
-          ? <button key="discard" type="button" data-action="discard" onClick={() => send('discard', undefined, false)}>{a.label}</button>
-          : null)}
     </section>
   );
 }

@@ -2,9 +2,10 @@
 import { text, type Lang } from './copy.ts';
 import { ACTIONS, TWO_STEP, type Visible } from './table.ts';
 import { CLOSE_WARNING_STATES, RETRY_STATES, type CallActionId, type CallModel, type Role } from './types.ts';
-import { rowView, type ImportModel } from './import.ts';
-import { deviceActions, deviceState, type DeviceFacts } from './device.ts';
+import { rowView, willWrite, type ImportActionId, type ImportModel } from './import.ts';
+import { DEVICE_ACTIONS, deviceActions, deviceState, type DeviceFacts } from './device.ts';
 
+/** operatorOnly: may lose a value for good; a screen shows it behind "자세히" (text 'action.more'), never beside the recommended action. */
 export interface ActionView { id: CallActionId; label: string; operatorOnly: boolean; twoStep: boolean; choices?: readonly ('store' | 'drop' | 'set')[] }
 export interface CallView {
   state: CallModel['state'];
@@ -63,8 +64,10 @@ export function callView(m: CallModel, o: { role?: Role; lang?: Lang; nowMs?: nu
     if (r !== undefined) { v.remainingMs = r; v.countdown = r < 60_000 ? text(lang, 'countdown.soon') : text(lang, 'countdown.minutes', { n: Math.ceil(r / 60_000) }); }
   }
   if (row.visible.feeNote) v.feeNote = text(lang, 'fee-note');
-  if (m.confirm && role === 'operator') v.confirming = m.confirm.landed
-    ? { action: m.confirm.action, message: text(lang, 'operator.confirm.drop-landed'), cancelLabel: text(lang, 'action.cancel'), landed: true, recommendLabel: text(lang, 'action.resolve.store') }
+  // double-landing: which value is right is not known here, so the landed confirmation recommends neither
+  if (m.confirm && role === 'operator') v.confirming = m.confirm.landed && m.reason === 'double-landing'
+    ? { action: m.confirm.action, message: text(lang, 'operator.confirm.drop-double'), cancelLabel: text(lang, 'action.cancel'), landed: true }
+    : m.confirm.landed ? { action: m.confirm.action, message: text(lang, 'operator.confirm.drop-landed'), cancelLabel: text(lang, 'action.cancel'), landed: true, recommendLabel: text(lang, 'action.resolve.store') }
     : { action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') };
   return v;
 }
@@ -85,17 +88,23 @@ export function closeWarning(models: readonly CallModel[], o: { deploying?: bool
 
 export function importView(m: ImportModel, o: { role?: Role; lang?: Lang } = {}) {
   const lang = o.lang ?? 'ko'; const role = o.role ?? 'user';
+  const canApply = m.rows.some((r) => willWrite(m, r));
+  const nothing = m.state === 'import-review' && !canApply;
   return {
     state: m.state,
-    message: text(lang, m.reason ? `${m.state}.${m.reason}` : m.state),
+    message: text(lang, m.reason ? `${m.state}.${m.reason}` : nothing ? 'import-review.nothing' : m.state),
     blocksCalls: m.state === 'import-applying',
+    /** false: "가져오기" would write nothing (every row keeps the device value): the screen offers only "닫기". */
+    canApply,
     /** The two-step choice waiting for its second click (operator only). */
     confirming: role === 'operator' && m.confirm ? { key: m.confirm.key, action: m.confirm.action, message: text(lang, 'operator.confirm'), cancelLabel: text(lang, 'action.cancel') } : undefined,
     rows: m.rows.map((r) => {
       const rv = rowView(r);
-      return { key: r.key, verdict: r.verdict, screen: rv.screen, message: text(lang, rv.copyKey), callState: rv.callState,
-        actions: [...rv.user, ...(role === 'operator' ? rv.operator : [])].map((id) => ({ id, label: text(lang, `action.${id}`), operatorOnly: !rv.user.includes(id) })),
-        choice: r.key ? m.choices[r.key] : undefined };
+      const choice = r.key ? m.choices[r.key] : undefined;
+      const operator: readonly ImportActionId[] = choice ? ['keep-device'] : rv.operator; // a choice made can be taken back
+      return { key: r.key, verdict: r.verdict, screen: rv.screen, message: text(lang, choice ? `import.chosen.${'allowDelete' in choice ? 'delete' : 'backup'}` : rv.copyKey), callState: rv.callState,
+        actions: [...rv.user, ...(role === 'operator' ? operator : [])].map((id) => ({ id, label: text(lang, `action.${id}`), operatorOnly: !rv.user.includes(id) })),
+        choice };
     }),
   };
 }
@@ -103,5 +112,5 @@ export function importView(m: ImportModel, o: { role?: Role; lang?: Lang } = {})
 export function deviceView(f: DeviceFacts, o: { role?: Role; lang?: Lang } = {}) {
   const lang = o.lang ?? 'ko';
   const s = deviceState(f);
-  return { state: s, message: text(lang, s), actions: deviceActions(s, o.role).map((id) => ({ id, label: text(lang, `action.${id}`) })) };
+  return { state: s, message: text(lang, s), actions: deviceActions(s, o.role).map((id) => ({ id, label: text(lang, `action.${id}`), operatorOnly: !DEVICE_ACTIONS[s].user.includes(id) })) };
 }
