@@ -1,0 +1,11 @@
+0 {"who":"P1","r":"CREATED","tries":12} {"who":"P2","r":"EXISTS","tries":20} final {"sk":"P1"}
+1 {"who":"P1","r":"EXISTS","tries":14} {"who":"P2","r":"CREATED","tries":7} final {"sk":"P2"}
+2 {"who":"P1","r":"CREATED","tries":11} {"who":"P2","r":"EXISTS","tries":12} final {"sk":"P1"}
+3 {"who":"P1","r":"EXISTS","tries":12} {"who":"P2","r":"CREATED","tries":3} final {"sk":"P2"}
+4 {"who":"P1","r":"CREATED","tries":7} {"who":"P2","r":"EXISTS","tries":10} final {"sk":"P1"}
+5 {"who":"P1","r":"CREATED","tries":1} {"who":"P2","r":"EXISTS","tries":12} final {"sk":"P1"}
+two processes: both told CREATED in 0/6
+one process, two vaults, separate memoryLocks(): both created 0/20 [
+  'VaultStateExistsError:call-guard vault: a private state is already stored for this'
+]
+exit=0

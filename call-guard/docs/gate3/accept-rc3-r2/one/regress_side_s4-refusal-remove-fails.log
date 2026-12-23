@@ -1,0 +1,8 @@
+refused: CallNotStoredError: call-guard: pending: not on chain yet; it can still land until 2026-12-22T22:32:24.880Z (chain time 2026-12-22T22:22:24.875Z) (the submit reported: User rejecte [outcome=pending reason=not-on-chain retryAfterMs=720005] | wasNotSent false | mentions journal? true | events journal:,beforeSubmit:,settled:pending
+again at +1s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T22:32:24.8
+again at +600s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T22:32:24.8
+again at +719s: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-22T22:32:24.8
+again at +721s: PendingCallError: call-guard: an earlier call on this private state is settled, but its journal entry is still there (dropped: the indexer has none of its ids and chain time 2026
+freed at undefined s
+HELD
+exit=0

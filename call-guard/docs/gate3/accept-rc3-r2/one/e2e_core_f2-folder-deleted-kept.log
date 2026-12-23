@@ -1,0 +1,4 @@
+callTx: CallNotStoredError: call-guard: pending: not on chain yet; it can still land until 2026-12-22T22:32:32.710Z (chain time 2026-12-22T22:22:32.578Z); this call's journal write after t [outcome=pending reason=not-on-chain retryAfterMs=720132] | e.journal: unknown | folder exists: false | pending(): "Error: ENOENT: no such file or directory, scandir '/tmp/cgf-NrVV7K/journal'"
+after landing + restart: reconcile [] | device state: null | landed: 1
+PASS (journal=unknown, entry there=false)
+exit=0

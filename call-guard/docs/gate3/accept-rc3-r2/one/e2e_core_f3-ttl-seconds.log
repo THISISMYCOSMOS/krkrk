@@ -1,0 +1,7 @@
+callTx: NotSentError: call-guard: transaction TTL 1797978752 is before 2001-09-09 (epoch ms < 1e12): a TTL in seconds read as milliseconds? Sdk.inspect must give epoch milliseconds;  | wasNotSent: true
+journal entries left: 0 | node received: 0
+reconcile after both landed: []
+second callTx: NotSentError: call-guard: transaction TTL 1797978752 is before 2001-09-09 (epoch ms < 1e12): a TTL in seconds read as milliseconds? Sdk.inspect must give epoch milliseconds;  | txs landed: 0 | device state: undefined
+open() with seconds TTL: NotSentError: call-guard: open({ ttl }) 1970-01-21T19:26:18.752Z is before 2001-09-09: a TTL in seconds read as milliseconds? Pass epoch milliseconds (new Date(seconds * 1000
+PASS
+exit=0

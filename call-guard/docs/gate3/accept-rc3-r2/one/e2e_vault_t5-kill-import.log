@@ -1,0 +1,9 @@
+kill after 300ms ( [SIGKILL]): keys present 0/40, re-inspect {"fresh":40}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+kill after 450ms ( [SIGKILL]): keys present 0/40, re-inspect {"fresh":40}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+kill after 600ms ( [SIGKILL]): keys present 0/40, re-inspect {"fresh":40}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+kill after 750ms ( [SIGKILL]): keys present 0/40, re-inspect {"fresh":40}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+kill after 900ms ( [SIGKILL]): keys present 0/40, re-inspect {"fresh":40}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+kill after 1100ms ( [SIGKILL]): keys present 3/40, re-inspect {"same":3,"fresh":37}, after re-import equal 40/40, meta=hash 40/40, warnings 0
+
+PASS t5 SIGKILL mid importBackup (real vault, on disk): re-import completes, nothing diverged
+exit=0

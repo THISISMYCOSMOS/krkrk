@@ -1,0 +1,5 @@
+three tabs: done/1 done/2 done/3 | node 3 | votes 3
+same flow, two presses: done done | node 5
+state moved by an unrelated writer: not-sent -> not-sent not-sent.no-entry | node 0
+HELD
+exit=0

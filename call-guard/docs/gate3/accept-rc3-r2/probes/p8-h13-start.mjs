@@ -1,0 +1,12 @@
+// ACCEPT round 2: H13 the way START.md's code does it. SIGKILL right after the node took the call; the page opens again and the app brings its fresh first state:
+//   new = joinAsNew(spec, fresh) (the only way START.md gives); set = the app writes over the stored value itself (vault set), as lab scene H13 does
+import { spawnSync } from 'node:child_process'; import { mkdtempSync, rmSync } from 'node:fs'; import path from 'node:path'; import { Level } from 'level';
+import { startCallGuard } from '@proof-kit/call-guard/start'; import { FileJournalStore, nodeLiveness } from '@proof-kit/call-guard'; import { memoryLocks } from '@proof-kit/call-guard/vault';
+import { ADDR, PSID, PW, fileWorld, fakeChain, fakeProviders, fakeSdk, fakeFind } from './start.fixture.ts';
+const [role, dir, how] = process.argv.slice(2);
+if (role) { const io = fileWorld(path.join(dir, 'world.json')), hooks = role === 'cut' ? { afterSubmit: () => process.kill(process.pid, 'SIGKILL') } : {}, lv = new Map(), spec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
+  const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'p8', indexerUri: 'http://x', lang: 'en' }, { journal: new FileJournalStore(path.join(dir, 'j'), PW), liveness: nodeLiveness(), locks: memoryLocks(), levelFactory: (n) => { let l = lv.get(n); if (!l) lv.set(n, l = new Level(path.join(dir, 'l-' + n))); return l; }, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind() });
+  if (role === 'cut') { const j = await s.joinAsNew(spec, { votes: 0, secret: 'OLD' }); await j.contract.callTx.vote(1); process.exit(3); }
+  if (how === 'new') await s.joinAsNew(spec, { votes: 0, secret: 'FRESH' }); else { await s.join(spec); await s.vault.forContract(ADDR).set(PSID, { votes: 0, secret: 'FRESH' }); }
+  const v = await s.vault.open(ADDR, PSID); console.log(`recovered ${s.recovered.map((r) => `${r.outcome}/${r.advice.code}`).join() || 'none'} | chain ${Object.keys(io.read().landed).length} stored ${v.votes} secret ${v.secret}`); s.stop(); process.exit(0); }
+for (const h of ['new', 'set']) { const t = {}; for (let i = 0; i < 20; i++) { const d = mkdtempSync('/tmp/acc2-p8-'); const me = process.argv[1]; spawnSync('node', [me, 'cut', d, h]); const r = spawnSync('node', [me, 'open', d, h], { encoding: 'utf8' }); const k = r.stdout.trim() || r.stderr.slice(0, 300); t[k] = (t[k] ?? 0) + 1; rmSync(d, { recursive: true }); } for (const [k, v] of Object.entries(t)) console.log(`${h}: ${v}/20 ${k}`); }

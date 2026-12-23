@@ -1,0 +1,5 @@
+watch() with empty journal, CLI ends: exits after 52 ms
+watch() with a pending entry: lookups/3s 1 | done | exit after stop(): 3102 ms
+reconcile({deadlineMs:10000}) on empty journal: exits after 59 ms
+PASS
+exit=0

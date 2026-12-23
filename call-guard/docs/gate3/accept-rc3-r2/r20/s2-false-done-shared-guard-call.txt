@@ -1,0 +1,100 @@
+## run 1
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 2
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 3
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 4
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 5
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 6
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 7
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 8
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 9
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 10
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 11
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 12
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 13
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 14
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 15
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 16
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 17
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 18
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 19
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0
+## run 20
+B: pending | A: done done (no own result) steps send > decision:checking.pending-call > sleep > decision:not-sent.no-entry > send > decision:pending > sleep > decision:done
+presses 2 | node received 2 | votes 2
+HELD
+exit=0

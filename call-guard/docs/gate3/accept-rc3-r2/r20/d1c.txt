@@ -1,0 +1,200 @@
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0
+[a_retry_wrapper] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[a_retry_wrapper settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[b_popup settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[c_no_type settled-first] 1st saved wasNotSent=- wasRefused=- entry kept 0 | 2nd not pressed | intents 1 chain 1 stored 1 -> ok
+[d_lace settled-first] 1st WalletRefusedError wasNotSent=false wasRefused=true entry kept 1 | 2nd RefusedCallLandedError | intents 1 chain 1 stored 1 -> ok
+[flow] human not-sent.wallet-refused -> retry done | intents 1 chain 1 stored 1 -> ok
+exit=0

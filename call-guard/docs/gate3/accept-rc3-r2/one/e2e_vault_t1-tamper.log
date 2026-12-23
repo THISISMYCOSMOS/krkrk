@@ -1,0 +1,30 @@
+flip@72                    -> unreadable
+flip@216                   -> unreadable
+flip@360                   -> unreadable
+flip@504                   -> unreadable
+flip@648                   -> unreadable
+flip@792                   -> unreadable
+flip@936                   -> unreadable
+flip@1081                  -> unreadable
+flip@1225                  -> unreadable
+flip@1369                  -> unreadable
+flip@1513                  -> unreadable
+flip@1657                  -> unreadable
+flip@1801                  -> unreadable
+flip@1945                  -> unreadable
+box.iv                     -> unreadable
+box.data                   -> unreadable
+box.v                      -> unreadable
+truncate-half              -> unreadable
+truncate-1                 -> unreadable
+empty                      -> unreadable
+outer v=3                  -> unreadable
+extra outer field          -> unreadable
+salt from other file       -> unreadable
+box from other file        -> unreadable
+wrong password             -> unreadable
+Buffer instead of string   -> unreadable
+data cut                   -> unreadable
+(no bad cases)
+PASS t1 tamper: 27 mutated files, all unreadable and B unchanged
+exit=0

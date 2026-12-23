@@ -1,0 +1,5 @@
+audit C-call-no-journal hits: ["root","filesScanned","skipped","findings","facts","privateStateSigns","notNeeded","ms"]
+witnesses.ts:73: ] => [privateState, privateState.secretKey],  <- returns the same privateState: no call changes it
+audit/RULES.md:171: **실제 예:** sereno `cli/src/api.ts:492`(증인 `newNoteRandomness`가 상태를 바꿔요). example-bboard `api/src/index.ts:141`, sotto `ui
+PASS
+exit=0

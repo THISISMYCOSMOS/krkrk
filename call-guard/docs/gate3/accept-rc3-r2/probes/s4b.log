@@ -1,0 +1,15 @@
+typed       lands  1s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+appNotSent  lands  1s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+wrapped     lands  1s after the refusal: 20/20 notSent=false | press 2: not pressed | chain 0 stored 0 | then pending/not-on-chain
+typed       lands  5s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+appNotSent  lands  5s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+wrapped     lands  5s after the refusal: 20/20 notSent=false | press 2: not pressed | chain 0 stored 0 | then pending/not-on-chain
+typed       lands 20s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+appNotSent  lands 20s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+wrapped     lands 20s after the refusal: 20/20 notSent=false | press 2: not pressed | chain 0 stored 0 | then pending/not-on-chain
+typed       lands 28s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+appNotSent  lands 28s after the refusal: 20/20 notSent=false | press 2: RefusedCallLandedError | chain 1 stored 1 | then nothing open
+wrapped     lands 28s after the refusal: 20/20 notSent=false | press 2: not pressed | chain 0 stored 0 | then pending/not-on-chain
+typed       lands 35s after the refusal: 20/20 notSent=false | press 2: SENT | chain 2 stored 1 | then conflict/double-landing
+appNotSent  lands 35s after the refusal: 20/20 notSent=false | press 2: SENT | chain 2 stored 1 | then conflict/double-landing
+wrapped     lands 35s after the refusal: 20/20 notSent=false | press 2: not pressed | chain 0 stored 0 | then pending/not-on-chain

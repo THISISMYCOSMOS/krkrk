@@ -1,0 +1,140 @@
+## run 1
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 2
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 3
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 4
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 5
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 6
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 7
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 8
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 9
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 10
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 11
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 12
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 13
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 14
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 15
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 16
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 17
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 18
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 19
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0
+## run 20
+press (indexer down): not-sent not-sent | node got 0 | intent.sent no
+tab A: done sends 1 decision:not-sent.no-entry > send
+tab B: claimed sends 0 claimed
+presses 1 | node received 1 | on chain 1 | votes 1
+HELD
+exit=0

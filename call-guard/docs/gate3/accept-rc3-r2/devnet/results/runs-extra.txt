@@ -1,0 +1,27 @@
+[duplicate after inclusion #1] chain +1 device +1 | node: NODE 1st answer ok, 1010: Invalid Transaction: Custom error: 244 | callTx: CALL OK   | then: 
+[duplicate after inclusion #2] chain +1 device +1 | node: NODE 1st answer ok, 1010: Invalid Transaction: Custom error: 244 | callTx: CALL OK   | then: 
+[duplicate after inclusion #3] chain +1 device +1 | node: NODE 1st answer ok, 1010: Invalid Transaction: Custom error: 244 | callTx: CALL OK   | then: 
+[duplicate after inclusion #4] chain +1 device +1 | node: NODE 1st answer ok, 1010: Invalid Transaction: Custom error: 244 | callTx: CALL OK   | then: 
+[duplicate after inclusion #5] chain +1 device +1 | node: NODE 1st answer ok, 1010: Invalid Transaction: Custom error: 244 | callTx: CALL OK   | then: 
+[race now #new-page-1] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR RefusedCallLandedError in 17.80s, proved: 1 | handed to the node: 0
+[race now #new-page-2] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR RefusedCallLandedError in 17.91s, proved: 1 | handed to the node: 0
+[race now #new-page-3] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR RefusedCallLandedError in 17.81s, proved: 1 | handed to the node: 0
+[race now #new-page-4] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR RefusedCallLandedError in 16.83s, proved: 1 | handed to the node: 0
+[race now #new-page-5] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR NotSentError in 0.63s, proved: 1 | handed to the node: 0
+[race now #new-page-6] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR NotSentError in 0.59s, proved: 1 | handed to the node: 0
+[race now #new-page-7] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR NotSentError in 0.65s, proved: 1 | handed to the node: 0
+[race now #new-page-8] chain +1 device +1 | 1st: ERR WalletRefusedError wasNotSent=false wasRefused=true | settled: | 2nd: ERR NotSentError in 0.53s, proved: 1 | handed to the node: 0
+[raw-twice now #new-page-1] chain +2 device +2 | 1st: ERR CallNotStoredError wasNotSent=false wasRefused=false | settled: | 2nd: CALL OK in 20.59s, proved: 1 | handed to the node: 2
+[raw-twice now #new-page-2] chain +2 device +2 | 1st: ERR CallNotStoredError wasNotSent=false wasRefused=false | settled: | 2nd: CALL OK in 22.41s, proved: 1 | handed to the node: 2
+[raw-twice now #new-page-3] chain +2 device +2 | 1st: ERR CallNotStoredError wasNotSent=false wasRefused=false | settled: | 2nd: CALL OK in 21.54s, proved: 1 | handed to the node: 2
+#1 cut, [guard reopened, wallet locked] first told pending/refused-until-ttl | pressed: ok (19.0s) | chain total 50 (+1 since reopening) device 1 | handed to the node now 1 | end pending/refused-until-ttl
+#2 cut, [guard reopened, wallet locked] first told pending/refused-until-ttl | pressed: ok (20.9s) | chain total 51 (+1 since reopening) device 1 | handed to the node now 1 | end pending/refused-until-ttl
+#1 cut-sent then=now, [guard reopened, wallet locked] first told stored/refused-landed | pressed: RefusedCallLandedError (0.0s) | chain total 52 (+1 since reopening) device 1 | handed to the node now 0 | end nothing open
+#1 cut-sent then=wait, [guard reopened, wallet locked, waits first] first told stored/refused-landed | pressed: RefusedCallLandedError (0.0s) | chain total 53 (+1 since reopening) device 1 | handed to the node now 0 | end nothing open
+#1 cut-sent then=now, [start reopened, wallet locked] first told stored/refused-landed | pressed: already-done/refused-landed (0.0s) | chain total 54 (+0 since reopening) device 1 | handed to the node now 0 | end nothing open
+#1 cut-sent then=wait, [start reopened, wallet locked, waits first] first told stored/refused-landed | pressed: already-done/refused-landed (0.0s) | chain total 55 (+0 since reopening) device 1 | handed to the node now 0 | end nothing open
+#2 cut-sent then=now, [guard reopened, wallet locked] first told stored/refused-landed | pressed: RefusedCallLandedError (0.0s) | chain total 56 (+1 since reopening) device 1 | handed to the node now 0 | end nothing open
+#2 cut-sent then=wait, [guard reopened, wallet locked, waits first] first told stored/refused-landed | pressed: RefusedCallLandedError (0.0s) | chain total 57 (+1 since reopening) device 1 | handed to the node now 0 | end nothing open
+#2 cut-sent then=now, [start reopened, wallet locked] first told stored/refused-landed | pressed: already-done/refused-landed (0.0s) | chain total 58 (+0 since reopening) device 1 | handed to the node now 0 | end nothing open
+#2 cut-sent then=wait, [start reopened, wallet locked, waits first] first told stored/refused-landed | pressed: already-done/refused-landed (0.0s) | chain total 59 (+0 since reopening) device 1 | handed to the node now 0 | end nothing open
+DONE2

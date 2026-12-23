@@ -1,0 +1,74 @@
+0 {
+  "format": "call-guard-support/1",
+  "producer": "cli",
+  "exportedAt": "2026-12-22T22:24:08.117Z",
+  "version": {
+    "callGuard": "0.1.1-rc3",
+    "node": "22.23.5"
+  },
+  "network": {
+    "source": "journal",
+    "genesis": null,
+    "networkId": null,
+    "indexer": null
+  },
+  "entries": [
+    {
+      "key": "6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0",
+      "id": "04af07ce-4f5d-4866-9f83-be90313408f3",
+      "contractAddress": "c1",
+      "privateStateId": "ps1",
+      "circuitId": "vote",
+      "phase": "submitting",
+      "prevHash": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "nextHash": "683cd288aeb0cedae770d9efe8cc0350fe8740a83e03cf13883b31e9af29608a",
+      "ttl": "2026-12-22T22:34:07.783Z",
+      "network": "fake-genesis",
+      "era": "v9",
+      "refused": "2026-12-22T22:24:07.900Z",
+      "createdAt": "2026-12-22T22:24:07.790Z",
+      "updatedAt": "2026-12-22T22:24:07.900Z",
+      "txIds": [
+        "3d3fe788afbd951f7df9ca1a9c8f0bbecc227a1edc96e136a9d65500a744b377"
+      ],
+      "owner": {
+        "pid": 461,
+        "host": "vm",
+        "run": "e89681f7-e005-4ede-88b9-11db0929401c"
+      }
+    }
+  ],
+  "unreadable": [],
+  "environment": {
+    "checks": [
+      {
+        "name": "node",
+        "status": "ok",
+        "detail": "22.23.5 on linux/x64 (needs >=22.18)"
+      },
+      {
+        "name": "journal-folder",
+        "status": "ok",
+        "detail": "exists"
+      },
+      {
+        "name": "password",
+        "status": "ok",
+        "detail": "length >= 12"
+      },
+      {
+        "name": "journal-writable",
+        "status": "ok",
+        "detail": "yes"
+      },
+      {
+        "name": "journal-salt",
+        "status": "ok",
+        "detail": "present"
+      }
+    ]
+  },
+  "redactions": 0
+}
+ 
+exit=0

@@ -1,0 +1,44 @@
+## control
+  callTx                     {"stored":"90d1bfac"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           []
+  state / entry              [{"votes":1},null]
+## block 1 pruned: b1=null at height 500, always
+  callTx                     {"stored":"fda2a9ca"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           []
+  state / entry              [{"votes":1},null]
+## block 1 query errors, always
+  callTx                     {"ERR":"NotSentError","notSent":true,"msg":"indexer error: block 1 is pruned"}
+  sent / landed              [0,0]
+  reconcile TTL+1h           []
+  state / entry              [null,null]
+## block 1 slow (hang > lookupMs)
+  callTx                     {"ERR":"NotSentError","notSent":true,"msg":"The operation was aborted due to timeout"}
+  sent / landed              [0,0]
+  reconcile TTL+1h           []
+  state / entry              [null,null]
+## pruned only after the call was sent (transport cut)
+  callTx                     {"stored":"b246dea7"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           []
+  state / entry              [{"votes":1},null]
+## load balancer: identity() from replica A, observe from replica B (other block 1), landed
+  callTx                     {"ERR":"CallNotStoredError","outcome":"foreign","notSent":false,"msg":"written on another instance of this network (block 1 000000000000…, now 000000000000…): the network was re-created with the same genesis; kept; discard() it if that chain"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           ["foreign/kept: written on another instance of this network (block 1 000000000000…, now 000000000000…): the network was re-created with the same genesis; kept; discar"]
+  state / entry              [null,"submitted origin=00000000000000000000000000000000000000000000000000000000000000b1"]
+  discard({id})              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is readable and from this network; use reconcile() or resolve()"}
+  discard force              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is readable and from this network; use reconcile() or resolve()"}
+  resolve store              {"ERR":"Error","notSent":false,"msg":"call-guard: entry is from another instance of this network (written on another instance of this network (block 1 000000000000…, now 000000000000…)); use discard()"}
+  next callTx                {"ERR":"PendingCallError","notSent":true,"msg":"call-guard: an earlier call on this private state was submitted and is not settled yet (foreign: written on another instance of this network (block 1 000000000000…, now 0"}
+## identity none yet, then instance with LATE block 1 time (> TTL) 
+  callTx                     {"ERR":"CallNotStoredError","outcome":"offline","notSent":false,"msg":"no answer from the chain: indexer error: block 1 is pruned"}
+  sent / landed              [1,1]
+  reconcile TTL+1h           ["foreign/kept: written before this chain began (its block 1 is from 2026-12-22T23:22:01.463Z, past the entry's TTL 2026-12-22T22:32:02.463Z + 120 s): the network was"]
+  state / entry              [null,"submitted origin=undefined"]
+  discard({id})              {"key":"cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35","action":"discard","entry":{"key":"cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35","id":"0bf11e01-3dc8-43c7-849f-7676fd061206","contractAddress":"c1","privateStateId":"ps","circuitId":"v","phase":"submitted","prevHash":"74234e98afe7498fb5
+  discard force              null
+  resolve store              {"ERR":"StaleDecisionError","notSent":false,"msg":"call-guard: the journal entry that was shown is gone (I32); nothing was changed. Run reconcile() and decide again on what it shows now"}
+  next callTx                {"txId":"851e5b1b11792527ac55b99172d6adf71d007aba9a3cb8e7a5a7cd98f24f1deb","status":"SucceedEntirely","blockHeight":502,"journal":"removed","cleanup":[],"private":{"nextPrivateState":{"votes":1}},"public":{"txId":"851e5b1b11792527ac55b99172d6adf71d007aba9a3cb8e7a5a7cd98f24f1deb","status":"SucceedEntirely","blockHeight":502}}
+exit=0

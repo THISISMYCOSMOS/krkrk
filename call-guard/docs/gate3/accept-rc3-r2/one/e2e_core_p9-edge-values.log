@@ -1,0 +1,7 @@
+proto      call: pending | reconcile: stored | exact: true | ({}).polluted: undefined
+tags       call: pending | reconcile: stored | exact: true | ({}).polluted: undefined
+bytes      call: pending | reconcile: stored | exact: true | ({}).polluted: undefined
+deep1000   call: pending | reconcile: stored | exact: true | ({}).polluted: undefined
+weirdKeys  call: pending | reconcile: stored | exact: true | ({}).polluted: undefined
+PASS: all edge values round-trip exactly
+exit=0
