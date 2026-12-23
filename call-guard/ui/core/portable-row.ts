@@ -29,6 +29,7 @@ export function fromPortableRow(r: PortableRow): ImportRow {
   if (r.needs === 'allowDelete') out.tombstone = true;
   if (r.verdict === 'carried' && typeof r.outcome === 'string' && (OUTCOMES as readonly string[]).includes(r.outcome)) out.outcome = { outcome: r.outcome as Outcome };
   if (r.verdict === 'foreign' && /network/i.test(r.detail)) out.network = true;
+  if (r.outcome === 'written' && r.verdict !== 'carried') out.result = 'written';
   if (r.outcome === 'not-written' || r.outcome === 'undone' || r.outcome === 'undo-failed' || r.outcome === 'race' || r.outcome === 'error') out.result = r.outcome;
   return out;
 }

@@ -18,6 +18,8 @@ const inFlight = (m: CallModel) => IN_FLIGHT.includes(m.state);
 const same = (m: CallModel): Step<CallModel, CallEffect> => ({ model: m, effects: [] });
 const close = (closed: readonly string[], id?: string) => (id && !closed.includes(id) ? [...closed, id].slice(-MAX_CLOSED) : closed);
 
+const sameSeen = (a?: SeenView, b?: SeenView) => a?.id === b?.id && a?.storedHash === b?.storedHash;
+
 /** Move to a new screen: everything about the old screen (seen, pending confirmation, times) goes. */
 function go(m: CallModel, t: Target, rank: number, at?: number): CallModel {
   const n: CallModel = { key: m.key, state: t.state, rank, closed: m.closed, importBlocking: m.importBlocking, operatorLog: m.operatorLog };
@@ -32,6 +34,9 @@ function go(m: CallModel, t: Target, rank: number, at?: number): CallModel {
   if (at !== undefined && (t.retryAfterMs !== undefined || t.settlesAfter !== undefined)) n.at = at;
   if (t.afterFlowFail) n.afterFlowFail = true;
   if (t.terminal) n.closed = close(n.closed, id);
+  // watch() reports a waiting entry again and again: the very same screen (entry, reason, seen) keeps the open second step,
+  // so the question does not close while a person reads it. Anything different drops it, as before (I32).
+  if (m.confirm && n.state === m.state && n.reason === m.reason && n.entryId === m.entryId && sameSeen(n.seen, m.seen) && sameSeen(m.confirm.seen, m.seen)) n.confirm = m.confirm;
   return n;
 }
 function apply(m: CallModel, t: Target, rank: number, at?: number): Step<CallModel, CallEffect> {

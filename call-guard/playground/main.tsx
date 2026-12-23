@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { callView, deviceView, type CallModel, type Lang, type Role } from '../ui/core/index.ts';
 import { useCallGuard, StatusBanner, DecisionDialog, useCloseWarning, BackupPanel, type ActOptions } from '../ui/react/index.ts';
+import { browserBundle } from '../support/browser.ts';
 import { DemoChain } from './chain.ts';
 import { leftDevice, rightDevice, JOURNAL_PW, CONTRACT, LEFT_ID, RIGHT_ID, type RightDevice } from './stack.ts';
 
@@ -66,7 +67,7 @@ function RightPane(p: { dev: RightDevice; role: Role; account: string; onAskPass
   const screen = useCallGuard({
     guard: dev.guard, key: dev.key, call: dev.call, events: dev.bus.subscribe, lang: LANG, importBlocking: applying,
     watch: { minMs: 300, maxMs: 1500, offlineMs: 1000 },
-    onAskPassword: p.onAskPassword, onSwitchAccount: p.onSwitchAccount, onDoctorBundle: () => {},
+    onAskPassword: p.onAskPassword, onSwitchAccount: p.onSwitchAccount, onDoctorBundle: () => { void saveBundle(dev); },
   });
   useCloseWarning(screen.models, { lang: LANG });
   const tick = useTick(400);
@@ -81,6 +82,7 @@ function RightPane(p: { dev: RightDevice; role: Role; account: string; onAskPass
   }, [tick, dev]);
   const device = deviceView({ unlocked: true, meta: facts.meta, pendingEntry: facts.pending }, { lang: LANG, role });
   const backupRef = useRef<HTMLDivElement>(null);
+  const toBackup = (field: string) => backupRef.current?.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.focus();
   const others = screen.models.slice(1);
   return (
     <section className="col" data-side="right">
@@ -89,7 +91,7 @@ function RightPane(p: { dev: RightDevice; role: Role; account: string; onAskPass
       <p>{D.onChain}: <b data-count="right-chain">{chain.votes(CONTRACT, RIGHT_ID)}</b></p>
       <p data-device-state={device.state}>{device.message}</p>
       <StatusBanner view={screen.view} onAction={(id) => screen.act(id)} />
-      {role === 'operator' ? <DecisionDialog model={screen.model} lang={LANG} act={screen.act} deviceEmpty={facts.meta !== 'present'} onImportBackup={() => backupRef.current?.querySelector('input[type=file]')?.scrollIntoView()} /> : null}
+      {role === 'operator' ? <DecisionDialog model={screen.model} lang={LANG} act={screen.act} deviceEmpty={facts.meta !== 'present'} onImportBackup={() => toBackup('backup-file')} onBackup={() => toBackup('export-password')} /> : null}
       {others.length ? (
         <div data-part="other-keys">
           <h3>{D.other}</h3>
@@ -106,6 +108,15 @@ function RightPane(p: { dev: RightDevice; role: Role; account: string; onAskPass
       </div>
     </section>
   );
+}
+
+/** What an app does with "진단 파일 만들기": the support bundle (no private state in it), saved as a file. */
+async function saveBundle(dev: RightDevice) {
+  const p = await dev.guard.pending();
+  const b = await browserBundle({ g: window, callGuardVersion: 'demo', entries: p.entries, unreadable: p.unreadable });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' })); a.download = 'call-guard-diagnostics.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 function OtherKey(p: { model: CallModel; act: (id: any, o?: ActOptions) => void; role: Role }) {

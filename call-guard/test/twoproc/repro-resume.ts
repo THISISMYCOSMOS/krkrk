@@ -24,7 +24,7 @@
 //     leftover-before-held    callTx() settling the previous call left in the slot (B1 takeSlot), same point
 //     resolve-before-held     resolve(key, 'store', seen) on a conflict: after its re-decision, before the held() re-check
 //   outside the supported range (NOT counted as pass; the result is written down as it is):
-//     reconcile-in-set        after held() said "still mine", inside ps.set before the store writes (README 한계 16)
+//     reconcile-in-set        after held() said "still mine", inside ps.set before the store writes (docs/LIMITS.md 한계 16)
 //     reconcile-in-set-locked STORE=level only: inside ps.set while the Level store has the database open (LevelDB LOCK)
 //     reconcile-in-remove     after the second held() re-check, inside journal.remove (after A's own, legitimate save)
 //
@@ -435,7 +435,7 @@ async function parent() {
     const locked = s.filter((x) => x.lock);
     if (locked.length) log(`held() before ps.set -> Level database open, LOCK held:          ${stat(locked.map((x) => x.lock - x.set[0]))}  (from here to the end of the write another process cannot open the store: see reconcile-in-set-locked)`);
     meas = `set window ${stat(s.map((x) => x.set[2] - x.set[0]))}${locked.length ? `, of it before the Level LOCK ${stat(locked.map((x) => x.lock - x.set[0]))}` : ''}; remove window ${stat(s.map((x) => x.rm[2] - x.rm[0]))}`;
-    log('documented (README 한계 16, INVARIANTS I34 지원 범위): "그 확인과 쓰기 사이의 밀리초 창" — a stop longer than holdStaleMs (default 30 min) that starts inside this window is outside the supported range');
+    log('documented (docs/LIMITS.md 한계 16, INVARIANTS I34 지원 범위): "그 확인과 쓰기 사이의 밀리초 창" — a stop longer than holdStaleMs (default 30 min) that starts inside this window is outside the supported range');
   }
 
   log(`\n## summary (store ${STORE}, holdStaleMs ${HOLD_STALE_MS})`);

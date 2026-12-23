@@ -12,8 +12,8 @@
 
 | 관문 | 기준 (미리 정함) | 지금 |
 |---|---|---|
-| 공개망 틈 | Preview에서 제출→저장 창 중앙값 **5초 이상**, 또는 끊김 30회+ 중 "착지·미저장" 2회 이상 | **미리 정한 문구로는 미충족. 다시 읽은 정의로는 넘음. "끊김 30회+"는 못 채움.** 미리 정한 "제출→저장"을 "지갑에 넘긴 뒤(증명·잔액 맞추기 끝)→저장"으로 읽었어요. Preview 2026-12-19: 이 구간 중앙값 21.5초(18.5~22.3초, 끊김 없는 5회, testkit 지갑). 지갑 제출이 돌아온 뒤→저장은 0.4초이고, 노드가 거래를 받은 시각은 기록하지 않았어요. 2차 30회 중 실제로 끊긴 건 25회(나머지 5회는 끊기기 전에 끝남)라 "끊김 30회+" 문구는 채우지 못했어요. 일반 SDK는 끊긴 12회 중 12회 착지·미저장이고, 3군 시험의 일반 SDK 8/8(`test/logs/3arm-RESULT.md`)을 더하면 20회 중 20회예요. 근거: `test/logs/preview-run2.txt`, `test/logs/preview-RESULT.md`. **정정:** 그 결과 문서의 "기기를 떠난 뒤", "노드가 받고"는 잰 구간이 아니에요(`bal`·`sub`는 지갑 `/balance`·`/submit` 반환 시각, `test/rolling.ts:33-34`). 로그는 고치지 않고 여기와 README 한계 4에서 정정해요. 결과 문서 끝에는 "정정(2026-12-20)" 문단을 덧붙였어요. 로컬 devnet(브라우저 시험)은 제출 뒤 저장까지 약 1초 |
-| 실제 사례 | Midnight 포럼·Discord에서 사람이 겪은 글 **1건 이상** | **0건.** 포럼·Discord는 아직 못 봄(클라우드에서 막힘). README 한계 1번 |
+| 공개망 틈 | Preview에서 제출→저장 창 중앙값 **5초 이상**, 또는 끊김 30회+ 중 "착지·미저장" 2회 이상 | **미리 정한 문구로는 미충족. 다시 읽은 정의로는 넘음. "끊김 30회+"는 못 채움.** 미리 정한 "제출→저장"을 "지갑에 넘긴 뒤(증명·잔액 맞추기 끝)→저장"으로 읽었어요. Preview 2026-12-19: 이 구간 중앙값 21.5초(18.5~22.3초, 끊김 없는 5회, testkit 지갑). 지갑 제출이 돌아온 뒤→저장은 0.4초이고, 노드가 거래를 받은 시각은 기록하지 않았어요. 2차 30회 중 실제로 끊긴 건 25회(나머지 5회는 끊기기 전에 끝남)라 "끊김 30회+" 문구는 채우지 못했어요. 일반 SDK는 끊긴 12회 중 12회 착지·미저장이고, 3군 시험의 일반 SDK 8/8(`test/logs/3arm-RESULT.md`)을 더하면 20회 중 20회예요. 근거: `test/logs/preview-run2.txt`, `test/logs/preview-RESULT.md`. **정정:** 그 결과 문서의 "기기를 떠난 뒤", "노드가 받고"는 잰 구간이 아니에요(`bal`·`sub`는 지갑 `/balance`·`/submit` 반환 시각, `test/rolling.ts:33-34`). 로그는 고치지 않고 여기와 docs/LIMITS.md 한계 4에서 정정해요. 결과 문서 끝에는 "정정(2026-12-20)" 문단을 덧붙였어요. 로컬 devnet(브라우저 시험)은 제출 뒤 저장까지 약 1초 |
+| 실제 사례 | Midnight 포럼·Discord에서 사람이 겪은 글 **1건 이상** | **0건.** 포럼·Discord는 아직 못 봄(클라우드에서 막힘). docs/LIMITS.md 한계 1번 |
 
 ## 대상 (누구, 얼마나 자주)
 
@@ -102,7 +102,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - Node: 일지에 주인(프로세스 번호, 호스트, 실행마다 새로 뽑는 난수)이 적혀 있어요. 같은 번호인데 난수가 다르면 죽었다 다시 뜬 것(컨테이너의 1번 프로세스)으로 봐요. 다른 호스트이거나 판단이 안 되면 `maxBuildMs`(기본 30분) 뒤 버려진 것으로 봐요.
 - 같은 파일 일지 폴더를 쓰는 OS 프로세스 사이: guard가 두 잠금마다 프로세스 간 잠금 `hold`(`<key>.hold`, `<key>.call.hold`)도 잡아 읽고 정리하고 쓰는 구간이 겹치지 않아요(I18). 주인이 죽은 잠금은 바로 깨요. 쥔 쪽은 `holdStaleMs / 3`마다 시각을 새로 적고, `holdStaleMs`(기본 30분) 동안 새로 적히지 않은 잠금(다른 호스트의 죽은 주인, 멈춘 프로세스)만 나이로 깨요(0.1.0-rc2). 실제 두 프로세스 시험 3경우 × 50회(`test/twoproc/twoproc.ts`).
 - 브라우저 탭 사이: Web Locks + IndexedDB 일지(`call-guard/browser`). 같은 상태에 두 탭이 동시에 호출하면 하나만 통과해요. 다른 탭 호출 중의 `reconcile`은 그 호출이 짓거나 정리하는 동안 `busy`이고, 블록을 기다리는 동안은 그 항목을 체인으로 정리해요(아직 안 보이면 `pending`). 잠금을 잡은 상태에서만 주인을 묻고, 닫히거나 죽은 탭은 잠금을 놓아요. 실제 Chromium 시험 8/8(`test/browser/run.ts`; 7번은 한 프로필의 두 계정, 8번은 `reconcile` 도중 새로고침).
-- 남은 틈(다른 일지 폴더, `hold` 없는 직접 만든 저장소, NFS 잠금 한도, 잠금 깨기 3자 경합, 3개 이상 프로세스)은 README 한계 절과 INVARIANTS.md I2·I9·I18에 있어요.
+- 남은 틈(다른 일지 폴더, `hold` 없는 직접 만든 저장소, NFS 잠금 한도, 잠금 깨기 3자 경합, 3개 이상 프로세스)은 docs/LIMITS.md 끝의 목록과 INVARIANTS.md I2·I9·I18에 있어요.
 
 ## 시험으로 지키는 것
 
@@ -140,7 +140,7 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - 권장(코드): `open()` TTL < 1e12 거부, `OpenSpec.era`, `stored` 뒤 던지지 않음(I44), `wrap()`의 era·`circuitIds`(I43), guard의 era는 만들 때 한 번(I46), 백그라운드 `InvariantError`는 `warning`(`invariant`)·`watch` `onError`, `DiscardOptions.storedHash`(선택), 둘째 `submitTx` 거부(I45), 이 실행 자신의 제출 전 잔여물은 바로 지움(I20).
 - `reason`(`SettleReason`): 같은 이름의 결과를 화면이 가를 수 있게(ui 갈래 요청, CONTRACTS 5.1). 판정표 줄은 그대로이고 줄마다 `reason`이 정해졌어요(`docs/DECISIONS.md`).
 - 새 조건 I38–I46, runtime `checkForce`·`checkOpened`, 변이 X49–X65. 그때 `npm test` ok 325줄(`e1bf292`), model 30000개와 변이 전체는 `934b23a`에서 다시 돌림(로그 파일 없음).
-- Node `worker_threads`는 지원 범위 밖으로 적었어요(README 한계 19).
+- Node `worker_threads`는 지원 범위 밖으로 적었어요(docs/LIMITS.md 한계 19).
 
 ### B 묶음 (2026-12-20, `3d364e0`·`7254dbe`, 판 번호는 아직 0.1.1-rc1)
 
@@ -153,19 +153,19 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 
 ### 0.1.0 (2026-12-20)
 
-- 이름만 고정했어요. 코드는 0.1.0-rc5와 같아요(`src/` 차이 0줄). F5 권장 2(`callInfo` 상한)·3(모델 무작위 단계)은 고치지 않고 README 한계 15에 적었어요.
+- 이름만 고정했어요. 코드는 0.1.0-rc5와 같아요(`src/` 차이 0줄). F5 권장 2(`callInfo` 상한)·3(모델 무작위 단계)은 고치지 않고 docs/LIMITS.md 한계 15에 적었어요.
 
 ### 0.1.0-rc5 (2026-12-20, Fable rc4 검토 반영, `docs/FABLE-REVIEW-F4.md`)
 
 - **올림 검사가 닫힌 실패로(F4 필수 1).** `scope` guard가 같은 쌍의 옛(`scope` 없는) 자리를 읽을 때 읽기 실패를 삼키지 않아요(`.catch(() => null)` 뺌). 읽을 수 없는 옛 항목이나 읽기 오류면 새 호출이 아무것도 예약·전송하지 않고 막혀요(`discard(옛 키)` 또는 읽기가 될 때까지). rc4는 "없음"으로 보고 내보내서, 옛 항목이 착지한 호출이면 한 상태에 호출 둘이 들어갈 수 있었어요(I6).
-- **`scope`의 양방향 전제를 적음(F4 권장 1).** `scope`가 다르면 비공개 상태 저장소도 달라야 해요. 코드로 막지 않기로 했어요(일지는 같은 저장소를 쓰는 두 `scope`와 두 계정을 가를 수 없음). INVARIANTS I6·I27 남은 틈 ②, README 전제 넷째·한계 14.
+- **`scope`의 양방향 전제를 적음(F4 권장 1).** `scope`가 다르면 비공개 상태 저장소도 달라야 해요. 코드로 막지 않기로 했어요(일지는 같은 저장소를 쓰는 두 `scope`와 두 계정을 가를 수 없음). INVARIANTS I6·I27 남은 틈 ②, docs/REFERENCE.md 전제 넷째·docs/LIMITS.md 한계 14.
 - **`callInfo`가 던지지 않음(F4 권장 2).** 직접 만든 `ChainReader`가 깨진 `segments`·`calls`를 주면 그 부분을 빼요. 전에는 저장·삭제가 끝난 뒤 던져서 `offline`("entry kept")으로 잘못 알렸어요.
 - **다른 계정 항목의 `force`(F4 권장 3).** `discard(key, { force: true, reason })`는 다른 계정의 항목을 지우지 않고, `allowOtherScope: true`가 더 있어야 해요. rc4는 다른 계정의 멀쩡한 항목도 다른 망 것이면 지웠어요.
 - 문서: INVARIANTS I5 형식(`resolve('store')`는 `stateHash(value)`와 비교), DEMO의 `FailFallible` 원인을 "가장 그럴듯한 원인(따로 증명 안 함)"으로, README의 `segments: null`(실제 인덱서에서 구간 목록을 본 적 없음)과 옛 인덱서에서의 `offline`. 모델에 옛 항목 + `scope` guard 고정 시나리오 2개(F4 권장 8). Preview 인덱서를 rc5 조회로 100회 다시 돌림(F4 권장 7).
 
 ### 0.1.0-rc4 (2026-12-20, Astra 검토 분류 반영, `docs/CODEX-ASTRA-TRIAGE.md`)
 
-- 계정 범위 `scope`(I27, A11): 항목에 적고 일지 키에 섞어요. 다른 계정의 항목은 `foreign`. `scope` 없는 항목은 예전 키 그대로(README 한계 14).
+- 계정 범위 `scope`(I27, A11): 항목에 적고 일지 키에 섞어요. 다른 계정의 항목은 `foreign`. `scope` 없는 항목은 예전 키 그대로(docs/LIMITS.md 한계 14).
 - 인덱서의 구간 성공 여부·호출 진입점을 `detail`에 읽기 전용으로 붙여요. 판정은 그대로예요.
 - 문서 정정: 관문 "공개망 틈"의 21.5초는 "지갑에 넘긴 뒤 → 저장"이고, "끊김 30회+"는 채우지 못했어요(A2). `FailFallible`에서 `resolve('store')`를 쓰는 조건(A8·A9).
 
@@ -174,16 +174,16 @@ reserve ─▶ built ─▶ submitting ─▶ submitted ─▶ (착지 확인) �
 - **rc1 항목의 `resolve('store')`(F2 권장 1).** 저장 뒤 다시 읽은 값을 일지의 `nextHash`가 아니라 방금 쓴 값의 `stateHash`와 비교해요. rc1 항목의 `nextHash`는 rc1 방식(열쇠 순서 그대로) 해시라, 저장은 됐는데 거짓 `I5` 오류를 내고 항목을 남겼어요. rc2 이후 항목에서는 두 값이 같아요(일지의 후보는 I26 범위 안).
 - **`holdStaleMs` 확인(F2 권장 2).** 유한한 양수가 아니면 `FileJournalStore` 생성자가 던져요. 새로 적는 간격은 `min(2**31-1, max(10, holdStaleMs/3))`. `Infinity`·`NaN`·약 74.5일 이상이면 `setInterval`이 1ms로 넘쳐 `hold` 파일을 초당 수백 번 다시 썼어요.
 - **빼앗긴 `hold`(F2 권장 3).** 새로 적다가 파일이 남의 것이면 `hold`를 잃은 것으로 표시하고 새로 적기를 멈춰요(`HoldRelease.lost()`). guard의 `withLock`이 그 표시를 `callTx`에 넘기고, `callTx`는 `submitting`을 적기 직전에 보고 잃었으면 보내지 않아요(`PendingCallError`, 보내기 전이라 항목 지움). `refresh`의 주석은 "읽기와 rename 사이에 아무도 못 깬다"에서 "한도보다 오래 멈췄다 깬 주인은 그 사이 남의 잠금을 덮어쓸 수 있다(아주 좁은 창)"로 고쳤어요.
-- README "쓰는 법"에 끼우기 전 `assertJournalable(await provider.get(id))` 확인과 `Buffer`·`undefined` 칸 거부(F2 권장 4), 한계 13에 해시 비용(1MB 약 0.25초, F2 권장 7). 일지 형식·판정 경로(`decide`, `settle`)는 그대로예요. 시험: `journalable.unit.ts` rc1 항목 1개, `journal.unit.ts` 3개, 변이 X16·X17.
+- docs/REFERENCE.md "쓰는 법"에 끼우기 전 `assertJournalable(await provider.get(id))` 확인과 `Buffer`·`undefined` 칸 거부(F2 권장 4), docs/LIMITS.md 한계 13에 해시 비용(1MB 약 0.25초, F2 권장 7). 일지 형식·판정 경로(`decide`, `settle`)는 그대로예요. 시험: `journalable.unit.ts` rc1 항목 1개, `journal.unit.ts` 3개, 변이 X16·X17.
 
 ### 0.1.0-rc2 (2026-12-20, Fable F 검토 반영)
 
 - **비공개 상태 값 범위(I26, F 필수 1).** `encode`는 `bigint`·`Uint8Array` 밖의 객체를 `JSON.stringify`에 맡겨서 `Map`·`Set`·`Date`·클래스 인스턴스가 `{}`로, `NaN`·`Infinity`가 `null`로 바뀌었어요. 그래서 `Map` 안만 바뀐 호출은 `prevHash = nextHash`로 "already saved"가 되어 끊김 없이도 새 상태를 잃었고, 끊긴 뒤 `reconcile`은 `{}`를 저장해 상태를 망가뜨렸어요. 코덱을 넓히지 않고(일지 형식 그대로) 닫힌 실패로 막았어요: `assertJournalable`이 `callTx`의 바탕(빌드 전)·후보(`built` 전)를 보고 범위 밖이면 `JournalValueError`(보내지 않음, 예약 지움). `settle`은 범위 밖 저장 상태를 해시로 정하지 않고 `conflict`(아무것도 안 씀, 항목 남김, `resolve()`로)로 돌려줘요. `conflict`를 고른 이유: 바탕·후보는 범위 안이라 범위 밖 저장 상태는 "시작 때와 다른 상태"이고, 그건 I2의 `conflict` 정의 그대로예요. `undecidable`은 착지 모양(FailFallible·TTL 없음)에 쓰는 이름이라 섞지 않았어요. `resolve({ set })`도 범위를 봐요.
 - **`stateHash`가 열쇠 순서와 무관(F 권장 5).** 정렬한 정규 문자열(`canonical`)의 SHA-256. 일지에 적는 `encode`는 그대로예요. rc1이 남긴 항목은 해시가 달라 `conflict`로 보일 수 있어요(안전한 쪽).
-- **살아 있는 주인의 `hold`를 새로 적음(F 권장 3).** `holdStaleMs / 3`마다. F까지는 처음 잡은 시각부터 세서, 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요(문서는 "다른 호스트"만 적었음). 대가: 빌드·증명이 멈춘 채 살아 있는 프로세스는 그 키를 끝날 때까지 쥐어요(README 한계 12).
+- **살아 있는 주인의 `hold`를 새로 적음(F 권장 3).** `holdStaleMs / 3`마다. F까지는 처음 잡은 시각부터 세서, 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요(문서는 "다른 호스트"만 적었음). 대가: 빌드·증명이 멈춘 채 살아 있는 프로세스는 그 키를 끝날 때까지 쥐어요(docs/LIMITS.md 한계 12).
 - **파일 일지: 파일 이름과 다른 `key`의 항목은 읽을 수 없음(F 권장 7).** 다른 키의 암호문을 옮겨 놓으면 `JournalUnreadableError`.
-- 판 이름을 `0.1.0-rc2`로(F 권장 2). 문서의 "0.1.0-rc1"은 처음 꾸린 rc1(T10 이전)을 말해요. 확정 전제를 INVARIANTS.md I1·README 한계 11에(F 권장 1), 빌드·증명 시간 제한 없음을 README 한계 12에(F 권장 4). `test/twoproc/twoproc.ts`의 기본 로그는 임시 폴더(F 권장 8).
-- 공개 API: `JournalValueError`(`path`, `kind`), `assertJournalable(value, path?)`를 `index.ts`·`browser.ts`에서 내보내요. 범위 밖 상태를 쓰던 앱은 이제 `callTx`가 던져요(옮기는 법: README "쓰는 법" 전제 셋째).
+- 판 이름을 `0.1.0-rc2`로(F 권장 2). 문서의 "0.1.0-rc1"은 처음 꾸린 rc1(T10 이전)을 말해요. 확정 전제를 INVARIANTS.md I1·docs/LIMITS.md 한계 11에(F 권장 1), 빌드·증명 시간 제한 없음을 docs/LIMITS.md 한계 12에(F 권장 4). `test/twoproc/twoproc.ts`의 기본 로그는 임시 폴더(F 권장 8).
+- 공개 API: `JournalValueError`(`path`, `kind`), `assertJournalable(value, path?)`를 `index.ts`·`browser.ts`에서 내보내요. 범위 밖 상태를 쓰던 앱은 이제 `callTx`가 던져요(옮기는 법: docs/REFERENCE.md "쓰는 법" 전제 셋째).
 
 ### 0.1.0-rc1에서 바뀐 것 (2026-12-20, Fable 검토 필수 수정)
 - **버리는 근거는 "명시적 빈 답"뿐.** 인덱서에 한 요청으로 `{ block { timestamp } transactions(offset:{identifier}) }`를 묻고, 목록이 비었다는 답과 그 답의 체인 시간이 TTL+여유를 넘을 때만 버려요. 조회가 멈추거나 시간 초과·오류면 `offline`이고 절대 버리지 않아요(0.0.2는 `watchForTxData` 시간 초과를 "못 찾음"으로 세서, 멈춘 구독 때문에 착지한 거래를 버릴 수 있었어요). 기다릴 때도 `watchForTxData` 대신 1초마다 같은 요청을 해요. 12/20 Preview 인덱서에서 실제 거래·없는 번호·잘못된 주소로 확인.

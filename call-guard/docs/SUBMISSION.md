@@ -7,7 +7,7 @@
 ## 한국어
 
 ### 문제
-- **누구:** 금액·잔액·누적 값처럼 다시 계산할 수 없는 값을 비공개 상태에 두는 Midnight DApp 개발자와 그 사용자. 조사한 제3자 DApp 26개 중 일지가 꼭 필요한 것은 6개예요(README 한계 9, DESIGN.md).
+- **누구:** 금액·잔액·누적 값처럼 다시 계산할 수 없는 값을 비공개 상태에 두는 Midnight DApp 개발자와 그 사용자. 조사한 제3자 DApp 26개 중 일지가 꼭 필요한 것은 6개예요(docs/LIMITS.md 한계 9, DESIGN.md).
 - **무엇이 깨지나:** 계약 호출을 지갑에 넘긴 뒤 저장되기 전에 앱이 사라지면(탭 닫기, 프로세스 종료, 연결 끊김) 거래는 체인에 들어갔는데 기기의 비공개 상태는 옛 값으로 남아요. 다음 호출은 계속 실패하고, 투표 DApp이면 표가 사라져요. 공식 가이드도 이때 비공개 상태는 저장되지 않고 복구는 수작업이라고 적어요.
 - **기대는 Midnight 메커니즘(R01):** (1) Compact witness가 만든 **비공개 상태는 기기에만 있고** 체인 기록으로 다시 계산할 수 없어요. (2) 그래서 확정 전에는 맞는 상태가 둘(옛 상태 / 새 후보)이고, midnight-js는 `watchForTxData`로 확정을 본 **뒤에** `privateStateProvider.set`을 불러 하나를 골라요. 그 사이가 틈이에요.
 - **이 메커니즘이 없는 체인에서는 가치가 사라져요.** Ethereum·Solana는 계약·계정 상태가 전부 체인에 있어 다시 읽으면 끝나요. Cardano는 datum이 공개 데이터이고 거래를 만든 쪽이 제출 전에 이미 알아서 "확정 뒤 저장" 순서가 없어요. 같은 구조를 가진 Miden 같은 체인에서는 틈이 그대로 있어요. 그래도 논증은 약해지지 않아요. 기준은 이 메커니즘이 없는 체인에서 가치가 사라지느냐예요.
@@ -18,7 +18,7 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 ### 숫자와 근거
 | 숫자 | 근거 파일 |
 |---|---|
-| 틈: 지갑에 넘긴 뒤 → 저장 중앙값 21.5초(18.5~22.3초, 끊김 없는 5회, testkit 지갑). 제출 반환 → 저장은 0.4초 | `test/logs/preview-run2.txt`, README 한계 4 |
+| 틈: 지갑에 넘긴 뒤 → 저장 중앙값 21.5초(18.5~22.3초, 끊김 없는 5회, testkit 지갑). 제출 반환 → 저장은 0.4초 | `test/logs/preview-run2.txt`, docs/LIMITS.md 한계 4 |
 | Preview 끊김: 일반 SDK 12/12 분실, call-guard 13/13 복구, 잘못 저장 0(0.1.0 이전 판) | `test/logs/preview-RESULT.md` |
 | 0.1.0-rc1(cd83ca5) Preview: 끊김 13회, stored 11·dropped 2, 잘못 저장·착지한 거래 버림·덮어쓰기 0, 15/15 일치 | `test/logs/v010/RESULT.md` |
 | rc4(97965a6) Preview: 끊김 12회, stored 10·dropped 2, 위 셋과 FailFallible 0, 15/15 일치 | `test/logs/v010/RESULT-rc4.md` |
@@ -42,10 +42,10 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 3. **call-guard를 실제 Lace 지갑에 붙여 시험하지 않았어요.** 브라우저 시험도 시험 지갑을 연결했어요. midnight-js는 6.0.x에서만 시험했어요. Preview 끊김 시험은 rc1과 rc4로 했고, 최종 0.1.0(= rc5)은 Preview에서 다시 돌리지 않았어요.
 4. **요령을 아는 33줄 일지와 갈린 칸은 하나뿐이고 칸당 1~4회예요.** 큰 차이(12/12 대 7/7)만 믿을 만해요. 직접 일지는 모델이 개발자 역할로 쓴 것이고, 3군 시험의 call-guard는 0.1.0이 아니라 0.0.2에 조회 시간 제한을 더한 판이에요. 저장 직후 죽음·부분 성공(FailFallible) 칸은 Preview에서 재현하지 못했어요. 가치는 코드 양보다 "어디서 적고 언제 버리나"라는 지식과 그것을 실제 망에서 시험한 기록이에요.
 5. **0.1.0 때의 시험은 손으로 돌렸어요.** 로그는 `test/logs/`에 있어요. CI(`.github/workflows/ci-call-guard.yml`)는 0.1.0 뒤에 생겼고, 지금은 `call-guard/`가 바뀔 때마다 `npm test`와 망가뜨리기 등을 돌려요.
-6. 가상 사용자 시험은 대용 검증이고 사람 시험이 아니에요. 한계 전부는 README "한계" 절에 있어요(위 1–3·6과 겹침).
+6. 가상 사용자 시험은 대용 검증이고 사람 시험이 아니에요. 한계 전부는 [LIMITS.md](LIMITS.md)에 있어요(위 1–3·6과 겹침).
 
 ### 0.1.0 뒤에 나온 증거 (2026-12-23에 더함)
-위 숫자는 0.1.0 때의 기록이에요. 그 뒤 결과는 아래와 같아요. 자세한 것은 [README.md](../README.md) "시험 결과"와 "한계"예요.
+위 숫자는 0.1.0 때의 기록이에요. 그 뒤 결과는 아래와 같아요. 자세한 것은 [EVIDENCE.md](EVIDENCE.md)와 [LIMITS.md](LIMITS.md)예요.
 - **주장의 대상과 무게:** 시작 길의 대상은 "공식 안내대로만 만든 앱"이에요(평범한 과제만 받은 AI 개발자의 앱은 첫 연구에서 8개 중 0개가 상태를 잃었고, 사람 개발자는 재지 않았어요). 상태를 잃는 것과 같은 일이 모르게 두 번 들어가는 것을 같은 무게로 봐요. 시작 길은 새로 고친 뒤의 같은 요청을 한 번 멈추고 알려요(I50). 다른 기기, 지운 저장소, 새로 만든 인자는 못 막아요.
 - **있는 앱(T1, call-guard 없음):** 고른 공개 앱 네 개를 로컬 devnet에서 일부러 끊은 480회 중 잘못은 앱 그대로 126/240, 진행 표시와 떠나기 경고를 더해도 124/240이에요(앞 196회 56/90·65/106, 장치를 다시 만든 뒤 284회 70/150·59/134). 상태를 잃은 앱은 셋이고 나머지 하나는 모두 두 번 올라간 것이에요. 앱 그대로의 126회 중 102회에는 같은 일이 두 번 들어간 것이 있었어요(그중 25회는 그 나머지 하나, 다시 연 뒤 결과가 안 보이면 곧 다시 누르는 사람 모형). 모든 Midnight 앱이나 실제 사용자의 비율이 아니에요.
 - **불리한 결과:** 끊김 이야기 없이 평범한 과제만 받은 AI 개발자의 앱 8개는 비공개 상태를 잃지 않았어요(착지한 끊김 60회에서 0). 2개가 한 번씩 두 번 착지했어요. 8개 모두 midnight-js의 비공개 상태 저장소를 쓰지 않았어요.
@@ -66,7 +66,7 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 ## English
 
 ### The problem
-- **Who:** developers (and their users) of Midnight DApps that keep values in private state that cannot be recomputed, such as amounts, balances or running totals. Of 26 third-party DApps we read, 6 strictly need a journal (README limit 9, DESIGN.md).
+- **Who:** developers (and their users) of Midnight DApps that keep values in private state that cannot be recomputed, such as amounts, balances or running totals. Of 26 third-party DApps we read, 6 strictly need a journal (docs/LIMITS.md limit 9, DESIGN.md).
 - **What breaks:** if the app goes away after a call is handed to the wallet but before it is saved (tab closed, process killed, connection lost), the transaction lands on chain while the device keeps the old private state. Later calls keep failing; in a voting DApp the vote is lost. The official guide says the private state is not stored in this case and recovery is a manual job.
 - **The Midnight mechanism it relies on:** (1) private state produced by Compact witnesses **lives only on the device** and cannot be rebuilt from chain data. (2) So before finality there are two candidate states (old / new), and midnight-js picks one by calling `privateStateProvider.set` only **after** `watchForTxData` sees the transaction finalized. The gap is in between.
 - **Without that mechanism the value disappears.** On Ethereum and Solana all contract/account state is on chain; the app just re-reads it. On Cardano the datum is public and known to the builder before submission, so there is no "save after finality" step. Chains with the same design, such as Miden, keep the gap; that does not weaken the argument, because the test is whether the value disappears on chains without the mechanism. We describe it as "a gap that opens on every Midnight call", not as a problem unique to Midnight.
@@ -77,7 +77,7 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 ### Numbers and sources
 | Number | Source |
 |---|---|
-| Gap: handed to wallet → saved, median 21.5 s (18.5–22.3 s, 5 uncut runs, testkit wallet). Submit returned → saved: 0.4 s | `test/logs/preview-run2.txt`, README limit 4 |
+| Gap: handed to wallet → saved, median 21.5 s (18.5–22.3 s, 5 uncut runs, testkit wallet). Submit returned → saved: 0.4 s | `test/logs/preview-run2.txt`, docs/LIMITS.md limit 4 |
 | Preview cuts: plain SDK lost 12/12, call-guard recovered 13/13, 0 wrong saves (pre-0.1.0 build) | `test/logs/preview-RESULT.md` |
 | 0.1.0-rc1 build (cd83ca5) on Preview: 13 cuts, stored 11 / dropped 2, 0 wrong saves, 0 landed tx dropped, 0 overwrites, 15/15 match | `test/logs/v010/RESULT.md` |
 | rc4 (97965a6) on Preview: 12 cuts, stored 10 / dropped 2, the same three at 0, FailFallible 0, 15/15 match | `test/logs/v010/RESULT-rc4.md` |
@@ -101,10 +101,10 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 3. **call-guard has not been run with the real Lace wallet.** The browser tests also used a test wallet. Only midnight-js 6.0.x was tested. The Preview interruption runs used rc1 and rc4; the final 0.1.0 code (= rc5) was not re-run on Preview.
 4. **Only one cell differs from an informed 33-line journal, with 1–4 runs per cell.** Only the large gap (12/12 vs 7/7) is solid. The hand-written journals were written by a model in a developer role, and the 3-arm call-guard was 0.0.2 plus an indexer timeout, not 0.1.0. The "die right after save" and partial-success (FailFallible) cells were not reproduced on Preview. The value is the knowledge of where to write and when to drop, tested on a real network, more than the amount of code.
 5. **The 0.1.0 tests were run by hand**; logs are in `test/logs/`. CI (`.github/workflows/ci-call-guard.yml`) was added after 0.1.0 and now runs `npm test`, the mutation tests and more on every change under `call-guard/`.
-6. Virtual-user trials are agent stand-ins, not human tests. All limits (overlapping 1–3 and 6 above) are in the Korean README "한계" section and in README.en.md.
+6. Virtual-user trials are agent stand-ins, not human tests. All limits (overlapping 1–3 and 6 above) are in [LIMITS.md](LIMITS.md) (Korean) and [LIMITS.en.md](LIMITS.en.md).
 
 ### Evidence since 0.1.0 (added 2026-12-23)
-The numbers above are the 0.1.0 record. Later results, in short; details are in [README.en.md](../README.en.md) "Test evidence" and "Key limits".
+The numbers above are the 0.1.0 record. Later results, in short; details are in [EVIDENCE.en.md](EVIDENCE.en.md) and [LIMITS.en.md](LIMITS.en.md).
 - **Who the claim is about, and its weight:** the start path is for apps built only by following the official guide (apps AI developers wrote from a plain task lost no state in our first study, 0 of 8; human developers were not measured). Losing state and the same thing landing twice without anyone knowing get the same weight. After a reload the start path stops the same request once and says so (I50); it cannot do that for another device, cleared storage or arguments made anew.
 - **Existing apps (T1, no call-guard):** four chosen public apps, interrupted on purpose on a local devnet, 480 runs: wrong in 126/240 as they are and 124/240 with a progress display and a leave warning (first 196 runs: 56/90, 65/106; the later 284 on a rebuilt rig: 70/150, 59/134). Three apps lost state; the fourth only landed twice. In 102 of the 126 wrong runs of the apps as they are, the same thing landed twice (25 of them that fourth app; the simulated person presses again soon after reopening when no result shows). Not a rate for all Midnight apps or for real users.
 - **A result against us:** 8 apps written by AI developers from a plain task that did not mention interruptions lost no private state (0 in 60 interrupted runs that landed); 2 landed twice, once each. None of the 8 used the midnight-js private state store.
@@ -126,14 +126,14 @@ Past report against the first-edition criteria (a draft not yet approved by the 
 
 | SPEC 자리 | 채운 값 | 근거 |
 |---|---|---|
-| 04-3 틈 "약 21초(18.5~22.3초)", 구간 이름 | 21.5초(18.5~22.3초), 구간은 "지갑에 넘긴 뒤 → 저장"(제출 반환 → 저장 0.4초) | README 한계 4 정정 |
+| 04-3 틈 "약 21초(18.5~22.3초)", 구간 이름 | 21.5초(18.5~22.3초), 구간은 "지갑에 넘긴 뒤 → 저장"(제출 반환 → 저장 0.4초) | docs/LIMITS.md 한계 4 정정 |
 | 08 "비교 시험 스레드가 칸별로 재는 중" | A·B 12/12 분실, C는 1칸 2/2 막힘, call-guard 재현한 칸 모두 0 | `test/logs/3arm-RESULT.md` |
 | 15 "직접 일지 대비 차이" | 위와 같음. 차이는 1칸(노드에 안 간 거래) | 같음 |
 | 18-4 "직접 일지와의 칸별 비교" | 위 3군 숫자 | 같음 |
 | 19 기술적: 바꾸는 코드 줄 수 | +15/−3(`package.json` +1) | `test/logs/adopt-diff-F.txt` |
 | 19 사용자: 끊긴 뒤 체인 사용 횟수와 기기 상태가 맞는 회차 | 일반 SDK 0/12, call-guard 13/13(다음 호출을 실제로 부른 수치가 아니에요. 이 계약은 둘이 어긋나면 다음 호출이 막혀요. 실제 후속 호출 근거는 devnet 투표 E2E의 공개 단계예요: `test/logs/devnet-F5.txt`). 0.1.0-rc1 재시험: 끊긴 13회 모두 맞게 정리(stored 11, dropped 2), 15/15 일치 | `preview-RESULT.md`, `v010/RESULT.md` |
-| 19 비교: 칸별 틀린 판정 | call-guard 0(재현한 칸 전부) | `3arm-RESULT.md`, README 비교 표 |
-| 칸별 숫자 [대기 거래 성급한 실패] | A·B 0/4, C 0/2, call-guard 0/2 | README 비교 V표 |
+| 19 비교: 칸별 틀린 판정 | call-guard 0(재현한 칸 전부) | `3arm-RESULT.md`, docs/EVIDENCE.md 비교 표 |
+| 칸별 숫자 [대기 거래 성급한 실패] | A·B 0/4, C 0/2, call-guard 0/2 | docs/EVIDENCE.md 비교 표 |
 | [두 탭] | 두 프로세스로 잼: A 무효, B 0/1, C 안 돌림, call-guard 0/2 | 같음 |
 | [TTL 모름] | A 0/1, C 2/2(막힘), call-guard 0/2 | 같음 |
 | [인덱서 멈춤] | 모두 일지 지킴(틀림 0), 회차 수 기록 없음 | 같음 |

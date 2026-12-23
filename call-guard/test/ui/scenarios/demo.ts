@@ -92,7 +92,6 @@ async function voteBoth(p: any) {
   await q.fill(`${R} [data-field="import-password"]`, BPW);
   await q.waitForSelector(`${R} [data-action="pick"]:not([disabled])`); await q.click(`${R} [data-action="pick"]`);
   await q.waitForSelector(`${R} .cg-backup-rows li[data-screen="ok"]`);
-  await q.click(`${R} .cg-backup-rows li [data-action="acknowledge"]`);
   await q.click(`${R} [data-action="apply"]`);
   await q.waitForSelector(`${R} .cg-backup[data-state="import-done"]`);
   await settle(q, { 'right-mine': 1 }).catch(() => {});

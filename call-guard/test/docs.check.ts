@@ -3,7 +3,10 @@
 //      README.md and README.en.md (ACCEPTANCE-RC3 #5: twice the title moved on and the install line did not)
 //   2. links (REPORT §4): a relative link goes to a file that is in the package too; a GitHub link into this package's folder
 //      names a file that exists; a #fragment names a heading of its file. Links to other sites are not fetched.
-//   3. both READMEs' advice table lists exactly the start path's codes (start/advice.ts), with the same kind and sendAgain
+//   3. the advice tables (docs/REFERENCE.md, docs/REFERENCE.en.md) list exactly the start path's codes (start/advice.ts), with
+//      the same kind and sendAgain
+//   4. the READMEs stay a first page: at most 200 lines, the same sections in both, a link to every guide in docs/, the backup
+//      mark in both; the numbered limits (docs/LIMITS*.md) have no gap, and a limit number a shipped doc cites exists
 //   node test/docs.check.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -89,14 +92,34 @@ for (const doc of docs) {
   const table = (text: string) => new Map([...text.matchAll(/^\| `([a-z-]+)` \|.*\| `(auto|show)` \| (예|yes|아니요|no|–) \|$/gm)].map((m) => [m[1], `${m[2]} ${({ 예: 'yes', 아니요: 'no' } as Record<string, string>)[m[3]] ?? m[3]}`]));
   const src = [...read('start/advice.ts').matchAll(/advice: (auto|show)\('([a-z-]+)', c\)[^}]*sendAgain: (true|false)/g)].map((m) => ({ code: m[2], says: `${m[1]} ${m[3] === 'true' ? 'yes' : 'no'}` }));
   want(src.length >= 15, `start/advice.ts: only ${src.length} advice literals found, the check reads them by shape`);
-  for (const [f, text] of Object.entries(readmes)) {
-    const t = table(text);
+  for (const f of ['docs/REFERENCE.md', 'docs/REFERENCE.en.md']) {
+    const t = table(read(f));
     for (const c of ADVICE_CODES) want(t.has(c), `${f}: the advice table has no row for ${c} (start/advice.ts)`);
     for (const c of t.keys()) want((ADVICE_CODES as string[]).includes(c), `${f}: the advice table names ${c}, which start/advice.ts does not have`);
     for (const x of src) if (t.has(x.code)) want(t.get(x.code) === x.says, `${f}: the advice table says ${x.code} is ${t.get(x.code)}, start/advice.ts says ${x.says}`);
   }
 }
 
+// ---- 4. the first page and the numbered limits
+{
+  const heads = (text: string) => [...text.replace(/^(```|~~~)[\s\S]*?^\1/gm, '').matchAll(/^(#{2,6}) /gm)].map((m) => m[1].length).join('');
+  want(heads(readmes['README.md']) === heads(readmes['README.en.md']), 'README.md and README.en.md do not have the same sections');
+  for (const [f, text] of Object.entries(readmes)) {
+    const n = text.trimEnd().split('\n').length, en = f.endsWith('.en.md') ? '.en' : '';
+    want(n <= 200, `${f}: ${n} lines, at most 200 (move the detail to docs/)`);
+    for (const d of ['START', 'TRY', 'REFERENCE', 'LIMITS', 'EVIDENCE', 'TOOLS']) want(text.includes(`](docs/${d}${en}.md`), `${f}: no link to docs/${d}${en}.md`);
+    want(/<!-- BACKUP-START-PATH:[^]*?-->\n[^]+?\n<!-- \/BACKUP-START-PATH -->/.test(text), `${f}: the backup mark (BACKUP-START-PATH) is gone`);
+  }
+  const numbers = (f: string) => [...read(f).matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]));
+  const ko = numbers('docs/LIMITS.md'), en = numbers('docs/LIMITS.en.md');
+  want(ko.length >= 30 && ko.every((n, i) => n === i + 1), `docs/LIMITS.md: the numbers are not 1..${ko.length} (at least 30)`);
+  want(en.length >= 27 && en.every((n, i) => n === i + 1), `docs/LIMITS.en.md: the numbers are not 1..${en.length} (at least 27)`);
+  const cited = (f: string, re: RegExp, max: number, list: string) => { for (const m of read(f).matchAll(re)) want(Number(m[1]) >= 1 && Number(m[1]) <= max, `${f}: cites limit ${m[1]}, ${list} ends at ${max}`); };
+  // a bare "한계 n" / "limit n" is a number of LIMITS; "vault 한계 n" is vault/README.md's own
+  for (const f of ['README.md', 'docs/REFERENCE.md', 'docs/EVIDENCE.md', 'docs/TOOLS.md', 'docs/LIMITS.md', 'DESIGN.md']) cited(f, /(?<!vault |flow )한계 (\d+)/g, ko.length, 'docs/LIMITS.md');
+  for (const f of ['README.en.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.en.md', 'docs/LIMITS.en.md']) cited(f, /(?<!vault |flow )[Ll]imits? (\d+)/g, en.length, 'docs/LIMITS.en.md');
+}
+
 if (problems.length) { for (const p of problems) console.error(`not ok ${p}`); console.error(`FAIL docs check: ${problems.length} problem(s)`); process.exit(1); }
 for (const p of pending) console.log(`  pending: ${p} is not in the package`);
-console.log(`ok docs check: version ${pkg.version} in package.json, package-lock.json, README.md, README.en.md; ${links} links in ${docs.length} shipped docs; ${ADVICE_CODES.length} advice codes in both READMEs (${checks} checks)`);
+console.log(`ok docs check: version ${pkg.version} in package.json, package-lock.json, README.md, README.en.md; ${links} links in ${docs.length} shipped docs; ${ADVICE_CODES.length} advice codes in docs/REFERENCE.md and docs/REFERENCE.en.md; READMEs at most 200 lines with the same sections (${checks} checks)`);

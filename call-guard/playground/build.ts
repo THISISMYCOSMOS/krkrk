@@ -15,7 +15,7 @@ export const PAGES: Record<string, { entry: string; title: string }> = {
   vanilla: { entry: 'vanilla.ts', title: 'vote (call-guard, no React)' },
 };
 // Plain, neutral: browser defaults plus enough layout to put the two devices side by side.
-const CSS = 'body{font-family:system-ui,sans-serif;margin:16px;line-height:1.4}.cols{display:flex;gap:16px;align-items:flex-start}.col{flex:1;border:1px solid #999;padding:8px 12px}.knobs{border:1px dashed #999;padding:8px 12px;margin-top:16px}button{margin:2px 4px 2px 0}.cg-status,.cg-decision,.cg-backup{border:1px solid #bbb;padding:6px 10px;margin:8px 0}label{margin-right:8px}';
+const CSS = 'body{font-family:system-ui,sans-serif;margin:16px;line-height:1.4}.cols{display:flex;gap:16px;align-items:flex-start}.col{flex:1;border:1px solid #999;padding:8px 12px}.knobs{border:1px dashed #999;padding:8px 12px;margin-top:16px}button{margin:2px 4px 2px 0}.cg-status,.cg-decision,.cg-backup{border:1px solid #bbb;padding:6px 10px;margin:8px 0}label{margin-right:8px}@media(max-width:640px){.cols{flex-direction:column}.col{box-sizing:border-box;width:100%}input{max-width:100%;box-sizing:border-box}label{display:block;margin:4px 0}}';
 
 export async function buildAll(only?: string[]) {
   const out = path.join(here, 'dist');

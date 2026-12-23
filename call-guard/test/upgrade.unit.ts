@@ -12,7 +12,7 @@
 // The app around both versions is the same small fake: a private state {v?, total | totalMilli, txs[]} where a call adds 1
 // (v1, old unit) or 1000 (v2, the new unit after the format change), a chain of files <row>/chain/<tx> ({status, at}) and a
 // private-state store of files <row>/ps/<id>. "Migration" is the new app's v1 -> v2 rewrite ({v: 2, totalMilli: total*1000}).
-// Expected outcomes per row come from INVARIANTS I29 / I36 / I37 and README "앱을 올릴 때" (cited in each row).
+// Expected outcomes per row come from INVARIANTS I29 / I36 / I37 and docs/REFERENCE.md "앱을 올릴 때" (cited in each row).
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { fork, execFileSync } from 'node:child_process';
@@ -162,7 +162,7 @@ async function main() {
     const call = async (psId: string) => g.callTx({ contractAddress: CONTRACT, privateStateId: psId, circuitId: 'inc' });
     return { g, f, j, call, real };
   }
-  /** README "앱을 올릴 때" start function of the new version (format v2): ① never hide an old journal (③), ② reconcile, ③ pending() empty, ④ migrate. */
+  /** docs/REFERENCE.md "앱을 올릴 때" start function of the new version (format v2): ① never hide an old journal (③), ② reconcile, ③ pending() empty, ④ migrate. */
   async function startApp(app: ReturnType<typeof fresh>, psId: string, o: { oldJournals?: { dir: string; password: string }[]; migrateFirst?: boolean; migrate?: (s: St) => St | null } = {}) {
     const migrate = o.migrate ?? ((s: St) => (s.v === 1 ? migrateV2(s) : null));
     let migrations = 0;
@@ -201,7 +201,7 @@ async function main() {
       assert.equal(r.outcome, 'stored'); assert.equal(r.journal, 'removed');
       const saves = app.f.n.sets; assert.equal(saves, kind === '미저장' ? 1 : 0);
       await app.call(L.psId); assert.equal(val(L.ps()), 'v1 5'); assert.equal((await app.g.pending()).entries.length, 0);
-      row(`A16-${tag}1`, `${kind} (${L.entry.phase})`, '호환(형식 그대로)', `stored, 추가 저장 ${kind === '미저장' ? 1 : 0}회, 후속 호출 성공 (MASTER-PLAN A16)`, `stored/removed, 저장 ${saves}회, 후속 호출 stored, 값 ${val(L.ps())}`, 'README 앱을 올릴 때 1-3');
+      row(`A16-${tag}1`, `${kind} (${L.entry.phase})`, '호환(형식 그대로)', `stored, 추가 저장 ${kind === '미저장' ? 1 : 0}회, 후속 호출 성공 (MASTER-PLAN A16)`, `stored/removed, 저장 ${saves}회, 후속 호출 stored, 값 ${val(L.ps())}`, 'docs/REFERENCE.md 앱을 올릴 때 1-3');
     }
     // 형식 바뀜 · 정리 먼저 (the README order)
     {
@@ -256,14 +256,14 @@ async function main() {
         action === 'store' ? 'I36 ①, I2' : kind === '미저장' ? 'I32 다, I36 ① (예전 drop 안내는 여기서 v2 4000)' : 'I32 다, I36 ①');
     }
   }
-  // I36 남은 틈 (README 한계 18): no format number, wrong order, and the migration leaves the bytes the same (the new
+  // I36 남은 틈 (docs/LIMITS.md 한계 18): no format number, wrong order, and the migration leaves the bytes the same (the new
   // version only reads `total` in another unit): the old-unit candidate is stored. Written down as the documented gap.
   {
     const L = await leave('gap-same-bytes', { ...UNSAVED, fmt: 'none' }, seedNone);
     const app = fresh(L.dir);
     const s = await startApp(app, L.psId, { migrateFirst: true, migrate: () => null });
     assert.equal(sawStored(s.results, L.key)?.outcome, 'stored'); assert.equal(val(L.ps()), '4 (no v)');
-    row('A16-G1', '미저장 (형식 번호 없음)', '형식 바뀜(바이트 같음) · 이전 먼저', '옛 단위 후보가 저장됨 = 문서에 적은 틈 (I36 남은 틈, README 한계 18)', `stored, 값 ${val(L.ps())}: 옛 단위 +1이 새 단위 값에 그대로 들어감 (틈 재현)`, 'I36 남은 틈');
+    row('A16-G1', '미저장 (형식 번호 없음)', '형식 바뀜(바이트 같음) · 이전 먼저', '옛 단위 후보가 저장됨 = 문서에 적은 틈 (I36 남은 틈, docs/LIMITS.md 한계 18)', `stored, 값 ${val(L.ps())}: 옛 단위 +1이 새 단위 값에 그대로 들어감 (틈 재현)`, 'I36 남은 틈');
   }
   {
     const L = await leave('no-v-bytes-change', { ...UNSAVED, fmt: 'none' }, seedNone);
@@ -311,7 +311,7 @@ async function main() {
     row('A16-R3', '미저장', 'privateStateId를 바꾼 판(상태를 새 id로 복사)', '(③ 위반의 결과를 적음)', `reconcile()은 옛 id에 저장(stored, 결과의 entry.privateStateId = 옛 id) → 새 id 값 ${val(readJson<St>(path.join(L.dir, 'ps', newId)))}: 옛 호출이 새 id에 없음`, 'I36 ③');
   }
 
-  // ======================= the old and the new version running at the same time (README 계정 이전 절차 1 says don't) =======================
+  // ======================= the old and the new version running at the same time (docs/REFERENCE.md 계정 이전 절차 1 says don't) =======================
   // The 0.1.0 process is alive in the middle of a call (it holds the key's .hold and its entry is 'reserved'). The new
   // version's reconcile and callTx on that key see a live holder: busy / PendingCallError, nothing written, nothing sent
   // (I18 across the two versions: the .hold and the entry format are the same). When the old call ends, the new one goes on top.
@@ -331,7 +331,7 @@ async function main() {
     assert.equal(msgs.find((m) => !m.building)?.stored !== undefined, true, 'the old call ends stored');
     assert.equal(val(readJson<St>(path.join(dir, 'ps', psId))), 'v1 4');
     assert.deepEqual(await app.g.reconcile(), []); await app.call(psId); assert.equal(val(readJson<St>(path.join(dir, 'ps', psId))), 'v1 5');
-    row('A16-L1', '진행 중 (0.1.0 프로세스가 살아서 빌드 중, .hold 쥠)', '같은 일지를 여는 새 판', '살아 있는 주인: busy·PendingCallError, 쓰기·제출 0 (I18, 두 판의 .hold·항목 형식이 같음)', `reconcile ${rs.map((r) => r.outcome).join(',')}, 새 호출 PendingCallError(보내지 않음), 쓰기·제출·삭제 0 → 옛 호출 stored(v1 4) → 새 호출 stored(v1 5)`, 'I18, README 계정 이전 절차 1');
+    row('A16-L1', '진행 중 (0.1.0 프로세스가 살아서 빌드 중, .hold 쥠)', '같은 일지를 여는 새 판', '살아 있는 주인: busy·PendingCallError, 쓰기·제출 0 (I18, 두 판의 .hold·항목 형식이 같음)', `reconcile ${rs.map((r) => r.outcome).join(',')}, 새 호출 PendingCallError(보내지 않음), 쓰기·제출·삭제 0 → 옛 호출 stored(v1 4) → 새 호출 stored(v1 5)`, 'I18, docs/REFERENCE.md 계정 이전 절차 1');
   }
 
   // ======================= I29: entries without scope (0.1.0 default) and with scope (0.1.0 rc4+) =======================

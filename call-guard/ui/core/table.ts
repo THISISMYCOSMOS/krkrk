@@ -1,5 +1,7 @@
 // The U1 table: state -> what is visible -> which actions are allowed (CONTRACTS 5.1 with FABLE-REVIEW-CONTRACTS
 // must-fix 6; 5.2; 5.4). Selectors and the reducer both read it, so the screen cannot offer what the reducer refuses.
+// One recommended action per state (`user`, always the one that loses nothing). `operator` actions can lose a value: a
+// screen puts them behind "자세히", never next to the recommended one.
 import type { CallActionId, CallState } from './types.ts';
 
 export interface Visible {
@@ -29,7 +31,7 @@ export const ACTIONS: Readonly<Record<CallState, Row>> = {
   dropped:          { visible: v(), user: ['retry'], operator: [] },
   pending:          { visible: v({ countdown: true, feeNote: true }), user: [], operator: [] }, // waits; watch() asks again
   offline:          { visible: v(), user: ['recheck'], operator: [] },
-  'needs-decision': { visible: v({ operatorPanel: true }), user: [], operator: ['resolve'] },
+  'needs-decision': { visible: v({ operatorPanel: true }), user: ['doctor-bundle'], operator: ['resolve'] },
   busy:             { visible: v({ spinner: true }), user: [], operator: [] },
   locked:           { visible: v({ operatorPanel: true }), user: ['reenter-password'], operator: ['discard'] },
   foreign:          { visible: v({ operatorPanel: true }), user: ['switch-account'], operator: ['discard'] },

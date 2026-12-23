@@ -76,7 +76,7 @@ export async function rightDevice(o: RightOptions) {
     /** Demo knob: another tab writes this key's private state directly (a conflict for a call in flight). */
     async otherTabWrite() { const s: any = await vault.forContract(CONTRACT).get(RIGHT_ID); await vault.forContract(CONTRACT).set(RIGHT_ID, { ...(s ?? { secret: MARKER, sk: new Uint8Array([1]) }), count: BigInt(countOf(s) + 10) }); },
     backup: {
-      exportBackup: async (password: string) => (await exportBackup({ password, vault: port, journal, networkId: NETWORK_ID, anchor })).file,
+      exportBackup: (password: string) => exportBackup({ password, vault: port, journal, networkId: NETWORK_ID, anchor }),
       inspect: (file: string, password: string) => inspectBackup(file, ctx(password)),
       apply: (file: string, password: string, choices: Record<string, ImportChoice>) => importBackup(file, ctx(password), choices),
       reconcile: () => guard.reconcile(),
