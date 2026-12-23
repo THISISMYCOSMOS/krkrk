@@ -1,0 +1,107 @@
+call-guard start backup mutation check (I51-I53), 2026-12-23T14:10:32.010Z
+source: git HEAD (0decd78); node v22.23.5; copies: 4; stop at the first failing file
+tests (in this order): start.backup.ts, start.backup.prop.ts
+copies: /tmp/call-guard-start-mutants-ed17Nf, /tmp/call-guard-start-mutants-1zWZWi, /tmp/call-guard-start-mutants-iEL99G, /tmp/call-guard-start-mutants-qjMFsE (the real start/ untouched)
+
+baseline (unmutated copy): start.backup.ts ok 5s, start.backup.prop.ts ok 18s
+
+B1 [I52] 파일마다 새 코드를 만듦: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: the same code, not a new one
+B2 [I52] 두 탭이 동시에 첫 파일을 만들면 저장된 코드와 다른 코드를 내줌: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: two tabs making the first file at once: one code
+B3 [I52] 파일이 안 만들어졌는데도 코드를 저장함 (사람이 본 적 없는 코드가 기기의 코드가 됨): caught by start.backup.prop.ts
+    start.backup.prop.ts (37s): throw new Error(message, includeErrorInReport ? void 0 : { cause: out.errorInstance });
+B4 [I52] 복구에 쓴 코드를 새 기기가 이어 쓰지 않음: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: no notes
+B5 [I52] 이미 제 코드가 있는 기기의 코드를 복구한 파일의 코드로 바꿈: caught by start.backup.ts
+    start.backup.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B6 [I52] 끊긴 복구의 코드를 잊고 새 코드를 뽑음: caught by start.backup.ts
+    start.backup.ts (6s): AssertionError [ERR_ASSERTION]: no second code
+B7 [I52] 제 코드를 계속 쓴다는 말을 안 함 (코드가 둘인 줄 모름): caught by start.backup.ts
+    start.backup.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B8 [I52] 오타 검사를 안 함 (틀린 코드와 손상된 파일이 같은 말): caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: 216 of 328 typing mistakes passed the check characters
+B9 [I52] 소문자로 친 코드를 안 받음: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: "50h3-0hrn-wm5n-y7z3-qyt4-1gsj-7f84"
+B10 [I52] O와 0을 다르게 봄: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: "GXC7CR7CQQE2lKDoW9HA6RCBMYTT"
+B11 [I52] 코드가 문장에 섞여 나감: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B12 [I52] 코드가 파일 이름에 들어감: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^unit-dapp-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/. Input:
+B13 [I52] 코드를 로그에 적음: caught by start.backup.ts
+    start.backup.ts (6s): AssertionError [ERR_ASSERTION]: the log holds the code
+B14 [I52] 코드가 저장소의 (암호화되지 않는) 키 이름에 들어감: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: A store !private-states:cb8620ef43fe2ad198bf1ef6b12ea4b7!0000000000000000000000000000000000000000000000000000000000000000:cg~r~backup~{"v":1,"code":"KG6P-0K0T-2P6Y-W3NW-PZGH-HZF3-YBWW","holds":{"e6a6daafda964b9c49e224587eb284e77
+B15 [I51] 서명 키를 빼고 만듦: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B16 [I51] 일부만 담은 파일을 다 담은 것처럼 말함: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B17 [I51] 비공개 상태가 하나도 없는 파일도 내줌: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: nothing to back up
+B18 [I51] 못 담은 것까지 담았다고 적음 (백업 알림이 꺼짐): caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: the notice stays: that file does not hold everything
+B19 [I51] 실린 요청이 끝난 상태를 파일이 못 되찾는 것으로 침 (까닭 없는 알림): caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: the device itself: the state this call stored is in reach of that file, no reminder
+B20 [I51] 파일이 하나도 없는데 알리지 않음: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: right after taking part
+B21 [I51] 바뀐 뒤에도 알리지 않음 (키만 비교): caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: the stored state changed: the file is old
+B22 [I51] 호출 뒤에 다시 보지 않음: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: the stored state changed: the file is old
+B23 [I51] 같은 알림을 볼 때마다 되풀이함: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: nothing stored: nothing to say
+B24 [I51] 파일을 만든 뒤에도 알림이 남음: caught by start.backup.ts
+    start.backup.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B25 [I51] 오래된 파일을 복구해 보면 새 파일의 기록을 지움: SURVIVED (ran start.backup.ts, start.backup.prop.ts)
+B26 [I51] 복구한 파일을 이 기기의 백업으로 안 침 (복구하자마자 "파일이 없어요"): caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: the file it was restored from holds everything: no notice
+B27 [I51] 아무도 못 들은 요청이 파일에 있다는 말을 안 함: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B28 [I51] 못 담은 까닭을 안 가름 (못 읽는 기록·다른 망도 "몇 분 뒤에"): caught by start.backup.ts
+    start.backup.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B29 [I53] 호출이 가는 중에도 복구함: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: the file it was restored from holds everything: no notice
+B30 [I53] 호출이 복구를 기다리지 않음: caught by start.backup.ts
+    start.backup.ts (6s): AssertionError [ERR_ASSERTION]: nothing is sent while a restore runs
+B31 [I53] 복구 중이라는 표시를 안 남김 (끊겨도 모름): caught by start.backup.ts
+    start.backup.ts (3s): TypeError: Cannot read properties of null (reading 'restoring')
+B32 [I53] 일부만 복구되고도 표시를 지움: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B33 [I53] 아무 일도 못 한 파일이 앞의 끊긴 복구를 잊게 함: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: a file that did nothing does not end it
+B34 [I53] 연결이 없어 시작도 못 한 복구를 끊긴 복구로 남김: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B35 [I53] 갈라진 데이터를 복구했다고 말함: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B36 [I53] 옛 파일이 새 데이터를 덮음 (사람 대신 고름): caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: an older file changes nothing
+B37 [I53] 다른 서명 키를 안 바꿨다는 말을 안 함: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B38 [I53] 요청을 이어서 확인한다는 말을 안 함: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: before the block
+B39 [I53] 거절됐다던 요청을 알린 뒤에도 알린 것으로 안 적음 (끝없이 멈춤): caught by start.backup.ts
+    start.backup.ts (4s): AssertionError [ERR_ASSERTION]: told by that result: the next one goes on
+B40 [I53] 끊긴 복구 뒤의 join이 "처음이면 새로 참여"를 권함: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: join: not "are you new here?"
+B41 [I53] 끊긴 복구가 남긴 요청을 "값이 바뀌었다"로 말함: caught by start.backup.ts
+    start.backup.ts (6s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B42 [I53] 새로 참여해도 끊긴 복구 알림이 끝나지 않음: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B43 [I53] 다른 계정의 파일을 손상된 파일이라 말함: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B44 [I53] 다시 시작한 망의 옛 파일에 "망을 바꾸라"고 말함: caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B45 [I53] 고른 파일이 무엇이든 통째로 읽음 (3GB 영화): caught by start.backup.ts
+    start.backup.ts (3s): AssertionError [ERR_ASSERTION]: not read
+B46 [I53] 비공개 데이터가 없는 기기에 새 참여를 먼저 권함: caught by start.backup.ts
+    start.backup.ts (2s): AssertionError [ERR_ASSERTION]: The input did not match the regular expression /restore your backup file first; join as new only if/. Input:
+B47 [I53] 가는 중인 요청에 걸려 못 넣은 것이 있어도 복구했다고 말함: caught by start.backup.ts
+    start.backup.ts (6s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+B48 [I53] 끊긴 복구 뒤에 백업 파일을 만들면 끊긴 복구를 잊음: caught by start.backup.ts
+    start.backup.ts (5s): AssertionError [ERR_ASSERTION]: a file of the part does not end the reminder
+B49 [I53] 다른 계약의 파일을 넣고도 이 앱의 데이터를 복구한 것처럼 말함: caught by start.backup.ts
+    start.backup.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+after restoring the copies: 5 patched files equal the source in every copy
+RESULT start backup mutants: 48/49 caught (not caught: B25 SURVIVED)

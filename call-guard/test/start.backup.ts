@@ -100,6 +100,7 @@ const A = device(io, 'A'); let fileA: File, codeA = '', a = await A.open();
 let fileMid: File; const B = device(io, 'B');
 {
   const b = await B.open(); const j = await b.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing'); if (!j.ok) assert.match(j.advice.text, /restore your backup file first; join as new only if/);
+  assert.deepEqual(said(await b.makeBackup()), [false, 'state-missing'], 'no file, so no code of its own either (seen below: it takes over the one it restores with)');
   const r = await b.restoreBackup(fileA!, codeA.toLowerCase().replaceAll('-', ' ')); assert.deepEqual(said(r), [true, 'restored']); assert.equal(r.advice.text, textOf('restored', 'en'), 'no notes');
   assert.deepEqual(await state(b), await state(a)); assert.deepEqual(await b.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR), 'the contract signing key too');
   const call = await joined(b); assert.deepEqual(await settled(b), [], 'the file it was restored from holds everything: no notice');
@@ -109,7 +110,7 @@ let fileMid: File; const B = device(io, 'B');
   const mine = made(await b.makeBackup()); assert.equal(mine.code, codeA, 'this device goes on with the code it restored with');
   // the newer file onto the device it came from, which did nothing since; then the old file there
   assert.deepEqual(said(await a.restoreBackup(mine.file, codeA)), [true, 'restored'], 'a later point of the same history'); assert.deepEqual(await state(a), await state(b));
-  assert.deepEqual(said(await a.restoreBackup(fileA!, codeA)), [true, 'backup-older']); assert.deepEqual(await state(a), await state(b), 'an older file changes nothing');
+  assert.deepEqual(said(await a.restoreBackup(fileA!, codeA)), [true, 'backup-older']); assert.deepEqual(await state(a), await state(b), 'an older file changes nothing'); assert.deepEqual((await settled(a)).filter(Boolean), [], 'nor what the newer file is known to hold');
   // both used now: they part, and neither file overwrites the other
   await (await joined(a)).vote('yes'); await (await joined(b)).vote('yes');
   const [sa, sb] = [await state(a), await state(b)]; assert.notDeepEqual(sa, sb);
