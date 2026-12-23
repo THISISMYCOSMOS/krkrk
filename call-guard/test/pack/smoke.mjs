@@ -63,7 +63,7 @@ console.log('ok pack smoke: tarball installs; docs/TRY.en.md example gives cut -
 const pkgDir = join(app, 'node_modules', '@proof-kit', 'call-guard');
 const pkgJson = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
 const ENTRIES = Object.keys(pkgJson.exports).filter((k) => k !== './package.json');
-const WANT = { '.': 'createCallGuard', './seal': 'encode', './browser': 'createCallGuard', './flow': 'createFlow', './ui': 'stepCall', './support/schema': 'buildBundle', './vault': 'createVault', './portable': 'exportBackup' };
+const WANT = { '.': 'createCallGuard', './seal': 'encode', './browser': 'createCallGuard', './flow': 'createFlow', './ui': 'stepCall', './support/schema': 'buildBundle', './vault': 'createVault', './portable': 'exportBackup', './start': 'startCallGuard' };
 for (const k of Object.keys(WANT)) assert.ok(ENTRIES.includes(k), `package.json exports has no ${k}`);
 for (const k of ENTRIES) {
   const spec = k === '.' ? '@proof-kit/call-guard' : `@proof-kit/call-guard/${k.slice(2)}`;

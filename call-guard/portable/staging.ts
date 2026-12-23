@@ -26,3 +26,9 @@ export async function withStaging<T>(password: string, fn: (p: Staging) => Promi
     try { if (db.status !== 'open') await db.open(); await db.clear(); await db.close(); counters.closed++; } catch { /* already gone */ }
   }
 }
+
+/** Does this password meet the policy Level asks of every store and export password (1.5.2)? For a tool that draws one. */
+export async function passwordOk(password: string): Promise<boolean> {
+  try { await withStaging(password, async () => {}); return true; }
+  catch (err) { if ((err as { name?: unknown } | null)?.name === 'PasswordValidationError') return false; throw err; }
+}

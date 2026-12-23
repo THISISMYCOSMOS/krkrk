@@ -96,7 +96,7 @@ else {
 ### 백업
 
 <!-- BACKUP-START-PATH: 시작 길에 백업이 들어오면 표시 사이의 글을 바꿔요. README.en.md의 같은 표시, docs/START.md "지키지 않는 것" 2도 함께. -->
-시작 길에는 아직 백업이 없어요. 그래서 기기를 바꾸거나 브라우저 데이터를 지우면 되살릴 수 없어요. 필요하면 백업 파일을 만들고 가져오는 도구 `@proof-kit/call-guard/portable`을 직접 붙여야 해요([docs/TOOLS.md](docs/TOOLS.md#portable-백업-내보내기가져오기)).
+시작 길에서 버튼 하나로 백업 파일을 만들고, 다른 기기에서 되살려요(`makeBackup`, `restoreBackup`). 파일은 암호화되고, 여는 데 복구 코드가 필요해요. 서버에는 올리지 않아요. **마지막 백업 뒤에 바뀐 것과 백업한 적 없는 것은 되살릴 수 없어요.** 이 기능은 아직 실제 체인에서 돌리지 않았어요([자세히](docs/START-DETAILS.md)).
 <!-- /BACKUP-START-PATH -->
 
 ## 확인한 것과 아직 아닌 것

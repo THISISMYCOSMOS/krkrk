@@ -1,0 +1,4 @@
+$ FC_RUNS=1000 FC_SEED=20261223 node test/start.backup.prop.ts   (at 7426b8c)
+start backup model: 1000 runs, seed 20261223
+ok I51-I53 model: 1000 histories of 3 devices, 13526 steps, seed 20261223: value, open calls, signing key, notice, code and the verdict as in the model after every step; {"backup-older":241,"backup-parted":254,"backup-same":553,"held once, then sent":7,"made mid-call":183,"made":1169,"not sent: a call is open":233,"opened at the end":1352,"previous-call-open":114,"restored with an open call":140,"restored":453} (227.2 s)
+exit 0

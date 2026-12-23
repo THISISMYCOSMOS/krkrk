@@ -27,7 +27,7 @@ export async function openBox(text: unknown, password: string): Promise<{ payloa
   for (const pw of new Set([password, password.normalize('NFC'), password.normalize('NFD')])) {
     try { plain = await unseal(await deriveKey(pw, outer.salt), outer.box); used = pw; break; } catch { /* the next form */ }
   }
-  if (plain === undefined) throw new Unreadable('wrong password or damaged file');
+  if (plain === undefined) throw Object.assign(new Unreadable('wrong password or damaged file'), { why: 'password' as const });
   let inner: unknown;
   try { inner = decode(plain); } catch { throw new Unreadable('the box does not hold a payload'); }
   return { payload: checkPayloadShape(inner, outer.v), password: used };

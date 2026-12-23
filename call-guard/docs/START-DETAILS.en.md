@@ -1,0 +1,146 @@
+# The start path: details and every limit
+
+> 한국어: [START-DETAILS.md](START-DETAILS.md) · Read first: [START.en.md](START.en.md)
+
+For looking things up once the code of START.en.md is in place. There is no need to read it from the top.
+
+- [The fields of a result](#the-fields-of-a-result) · [Codes](#advicecode) · [What is decided for you](#what-the-start-path-decides-for-you)
+- [Backup and restore](#backup-and-restore) · [What it protects](#what-it-protects) · [What it does not protect](#what-it-does-not-protect) · [Tests](#tests)
+
+## The fields of a result
+
+- `providers` are the midnight-js providers the DApp already builds (`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). Their `privateStateProvider` is replaced by call-guard's store (the vault). Use `cg.providers` for anything else (deploying, for example).
+- `INDEXER_GRAPHQL_URL` is the http address you give `indexerPublicDataProvider` (indexer GraphQL v4).
+- `show`, `backupNotice`, `showCode`, `saveFile`, `freshPrivateState` and `sendButton` are app code.
+- A result is one of two. `ok: true`: done. `ok: false`: it always carries exactly one `advice`.
+  - `advice.kind === 'show'`: one sentence for the person (`advice.text`).
+  - `advice.kind === 'auto'`: something the app may do without asking (`advice.run()`: look at the chain again). The watch the start path turns on already does it, so calling it is optional. `text` is what to show meanwhile.
+  - `sendAgain`: whether the same request may be sent again. True only when nothing was sent (`not-sent`), the chain showed it can no longer land (`did-not-land`), or the wallet refused (`wallet-refused`). For `wallet-refused` it holds **only when sent again through this start path's `callTx`**: the same guard over the same journal first asks the chain about the refused request and does not send if it landed (`refused-landed`). It is false for `already-done`: it is done, so an app must not send it again by itself. The person may want one more, so the button stays on (the `sendButton.disabled` line of the code in START.en.md).
+  - `status` (on failure): `not-sent`, `refused` (the wallet refused), `already-done` (an earlier request is already done and nobody had been told: the **same request**, cut off, or one the wallet said it refused; this one was not sent), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
+  - `earlier` (only when there is one): this press found an **earlier request** of the same private state still open, and this is what became of it (one `Recovery`). With `ok: true` and `earlier.advice.code === 'saved'`, **both** requests are on chain (on this path only when they were different requests; the same one is held once). One more line in that code shows it: `if (r.earlier) show(r.earlier.advice.text);`.
+- **When it cannot start**, `startCallGuard` throws a `StartError`, which has an `advice` too: `wallet-locked` (the wallet is locked or not connected), `device-secret-changed` (what is stored cannot be opened any more), `storage-unavailable` (this window cannot save data), `store-other-network`, `network-down`, `app-config`, otherwise `start-failed`. Nothing was sent or removed; the original error is its `cause`. A mistake in the options (no `name`, no `indexerUri`...) is for the developer and stays a plain `Error`.
+
+### `advice.code`
+
+You can switch on `advice.code`. Requests, joining, starting: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and four for wallet refusals (S8): `wallet-refused` (the wallet did not approve; it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press again, and **the same transaction** is sent on), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+
+Backup and restore: `backup-missing` (no file was made yet), `backup-stale` (the last file does not hold all of the present data) and `restore-unfinished` (a restore was cut off: the same file once more) come through `onBackup`. `backup-made`, `backup-partial` (some of it could not be put in) and `backup-failed` are results of `makeBackup()`; `restored`, `backup-same`, `backup-older`, `backup-parted`, `backup-unreadable`, `backup-code-typo`, `backup-code-other`, `backup-other-account` and `backup-other-network` of `restoreBackup()` (what they mean: [what a restore answers](#what-a-restore-answers)). Both also use `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down` and `app-config`, with a sentence that fits a backup or a restore.
+
+`Recovery` carries the guard's `reason` too. The `Recovery` of a request that landed and nobody was told (`reason` `landed-untold`: it was cut off, or `refused-landed`) has `acknowledge()`: call it when you **know the person has seen it** (they closed the notice, for example), not straight from `onChange`. Leaving it out is safe: the next press of the same request is just stopped once with `already-done`.
+
+Sentences are Korean when `navigator.language` starts with `ko`, English otherwise (`lang` overrides).
+
+## What the start path decides for you
+
+| Decided | Value |
+|---|---|
+| Private-state store | the vault (wraps the official Level store), Web Locks between tabs, signing keys kept too (`signingKeys: 'include'`) |
+| Password | a device secret (`deviceSecret`): kept in this device's IndexedDB in plaintext. Never asked for |
+| Journal | IndexedDB (`<name>-call-guard-journal`), encrypted with the same device secret |
+| Account | `walletProvider.getCoinPublicKey()` = the store's account = the journal `scope` = `scopeNow` |
+| Joining (N1) | `join()` only opens the stored state. Nothing stored: `state-missing`, **nothing written** (no new secret). The only way to create is `joinAsNew()` |
+| TTL | 600 s when `providers.config.ttlSeconds` is absent. An app's own value is kept |
+| At start | settles cut-off requests once (`cg.recovered`) and turns the watch on (`cg.stop()` ends it; `onChange`, if given, gets `Recovery[]` on every change). Asks once that storage not be cleared (`navigator.storage.persist()`; the browser may say no) |
+| The contract address | `join()` and `joinAsNew()` first ask whether a contract is there (`publicDataProvider.queryContractState`). If not, they ask again for up to 30 s (one deployed moments ago), then `wrong-contract`. midnight-js waits for ever for an address nobody deployed at |
+| A wallet that never answers | the chain is watched at the same time. Once the transaction is visible it is saved and the call ends, without the wallet's answer. If it is not visible, the call ends after 2 minutes (`waitMs`) with `checking` (`sendAgain: false`) and a sentence asking to look at the wallet; the watch goes on from there. No reload is needed |
+| Pressing a request again whose result nobody heard (also after a reload) | when the **same request** (same circuit, same arguments) has already landed and the press that made it never got its result, the next press is stopped once and told (`already-done`, "The request you made before is already done …"). Pressed once more, it goes. If it has not landed yet, nothing new is sent and the earlier transaction is waited for (`checking`, `previous-call-open`). Another request (other circuit or arguments) is never stopped for this (its result has `earlier`). Only two things count as "told": the request's own `callTx` returned its result, or the app called `acknowledge()`. What went out through `cg.recovered` or `onChange` does not count (nobody can know whether a person saw it) |
+| A person's results | `conflict`, `undecidable`, `foreign`, `unreadable` get one sentence, no choices. Nothing is overwritten or removed |
+| Backup file | one `.cgbackup` file ([format](BACKUP-FORMAT.md), Korean). Inside is the official export format as it is, sealed with the recovery code (PBKDF2-SHA256 600,000 rounds, AES-256-GCM). It is uploaded nowhere. Its name is `<name>-year-month-day-hourminute.cgbackup` |
+| Recovery code | one per device, drawn with the first file. Kept encrypted in this device's store and used for every file. Not made from the device secret |
+| Restore | newer data and data that went another way are not overwritten. One recommendation per result, nothing to choose |
+| Backup notice | `onBackup`. It looks beside the calls and never makes them wait; called again only when the reason for a new file changed |
+
+## Backup and restore
+
+`makeBackup()` gives `{ ok: true, file, code, advice }` or `{ ok: false, advice }`; `restoreBackup(file, code)` gives `{ ok, advice, report? }`. Neither throws, and nothing is sent to a server. `report` is for a developer's log (keys and state hashes; no data, no code).
+
+### What is in the file
+
+- **Every private state, the contract signing keys, and requests that are not finished.** Why the signing keys: losing the authority to maintain a contract on a new device is a loss too. In return, **whoever has both the file and the code also has the authority to maintain those contracts.** When the device already has another signing key, it is not replaced and the sentence says so.
+- It can be made in the middle of a request. The restoring device asks the chain, saves the new state when the request landed and drops it once its time is over.
+- Data that cannot be put in is not left out silently. When none of it can, there is no file, and the reason is said. When only a part can, there is a file and `backup-partial` says so, and the backup notice stays.
+
+### The recovery code
+
+- 28 characters (7 groups of 4): digits and capital letters without the confusing `I`, `L`, `O` and `U`. The first 24 are random (120 bits), the last 4 are there to catch typing mistakes. Case, spaces, line breaks and hyphens do not matter; `O` is read as 0, `I` and `L` as 1.
+- A typing mistake is `backup-code-typo`. A code that is typed correctly but is not this file's, or a damaged file, is `backup-code-other`; the seal alone cannot tell these two apart.
+- **One per device.** It is stored with the first file, and every later file opens with it. So old files stay openable.
+- **A new device goes on with the code it was restored with**, so one person is left with one code. A device that already made files with a code of its own keeps that code, and the sentence says that the code just entered is still needed for the file just used.
+- Who can read the code on this device: whoever can run code on this site or read this browser profile (they can already read the data). The code is kept encrypted in the store, but the device secret that opens it lies beside it in plaintext. The code is in no error, log, sentence, journal, or diagnosis or support bundle of `cg.guard`.
+
+### What "backed up" means here
+
+All this path knows is that a file with everything stored now was made on this device, or that the device was restored from such a file. Whether the file was saved, the code written down, or either still exists is not known. So no sentence says "you are backed up". `onBackup` gives `backup-missing` or `backup-stale` after the first participation and whenever a stored state or signing key changed, and `null` once a file holds everything. A state that changed because a request carried in the file was finished can be brought back from that file, so it is not reported again. To check, a person can pick the saved file on this device again and enter the code: `backup-same` means the two work together.
+
+### What a restore answers
+
+| `advice.code` | `ok` | When | This device's data |
+|---|---|---|---|
+| `restored` | yes | put in, or replaced by a later state; a request that was under way is checked on | changed |
+| `backup-same` | yes | everything in the file is already here | as it was |
+| `backup-older` | yes | this device is newer than the file | as it was |
+| `backup-parted` | no | the two went separate ways, or it cannot be told which is newer | what parted is as it was |
+| `restore-unfinished` | no | cut off or not written; the same file once more | what was there is as it was |
+| `backup-unreadable` | no | not a backup file, or damaged | as it was |
+| `backup-code-typo`, `backup-code-other` | no | see "The recovery code" | as it was |
+| `backup-other-account`, `backup-other-network` | no | a file of another wallet account or network; a file from before the network was started over is told so | as it was |
+| `previous-call-open` | no | a request, or a restore in another tab, is under way here; again once it is done | that data is as it was |
+| `refused-landed` | no | first tells that a request said to be refused is on this device after all; once more to restore anyway | as it was |
+| `network-down` | no | the network cannot be asked | as it was |
+
+- A restore starts only while no call of this device runs, and a call pressed during a restore waits for it (across tabs too).
+- A file of another app or another contract of the same wallet account is taken in too when its code is right (this app's data stays as it is). When it holds nothing for the contract in use, the `restored` sentence says so and recommends another file.
+- When a restore is cut off (the tab is killed), `onBackup` and `join()` say `restore-unfinished` at the next start. "Join as new" is not recommended then.
+- On a device without private data, `join()` (`state-missing`) recommends **restoring a backup first, and joining as new only if this is really the first time**.
+
+## What it protects
+
+1. **A tab closed, reloaded or killed after sending**: next time it opens, the chain is read and the new private state saved (`saved`). The plain SDK loses it here.
+2. **Cut off before sending**: dropped next time (`did-not-land`, `sendAgain: true`), state unchanged.
+3. **No second send while waiting for the chain** (`checking`, `offline`, `previous-call-open` have `sendAgain: false`). When the app leaves the button on and the person presses again at once, or presses **after a reload or a restart**, the same request having landed stops that press once and says so (table above); one that is not visible yet gives `previous-call-open` and nothing is sent.
+4. **No silent new secret on a device that holds no private data** (N1): what the official examples' `existing ?? fresh` does is refused.
+5. Two tabs sending on the same private state at once: one goes. Store writes are locked between tabs too.
+6. A request made with another account or on another network is never saved into, or removed from, this account.
+7. **A request the wallet said it refused is not forgotten** (I35 S8). It stays in the journal and is settled from the chain until TTL + margin; when the person presses again, the earlier request is asked about first. If it landed, nothing is sent (`refused-landed`, counted once). When the built-in watch or the next start noticed it first, that fact stays in the journal and **the next press is stopped once** and told (with the 20 lines of START.en.md as they are, without `onChange`; ACCEPTANCE-RC3 #1). When the person presses again **right away**, the earlier transaction may still be on its way to a block: the new request is proved as always, and right before it is sent the earlier one is asked about until 30 s have passed since the refusal (ACCEPTANCE-RC3 #2; 13 to 23 s to become visible on a devnet). A real refusal costs the rest of that time and no more. If it lands even later and both may have landed, a person gets `double-landing`.
+8. **When the wallet never answers `submitTx`**, a transaction that shows up on the chain is still saved and the call ends ([INVARIANTS](INVARIANTS.md) I49, Korean). Other tabs can settle that request while it waits.
+9. **When the device is lost or its storage was cleared**, a backup file and its recovery code bring back the data as of the moment the file was made. A request that was under way then is finished by the restoring device, which asks the chain (I51 to I53). A restore that is cut off loses nothing that was there before; the same file once more finishes it.
+
+## What it does not protect
+
+1. **Deploying is not guarded.** `deployContract(cg.providers, …)` keeps the signing key and first state in the vault, but a cut during the deploy is as with the plain SDK.
+2. **The device secret gives no protection against code or people on this device.** Whoever can run code on this site or read this browser profile can read the private data and the recovery code. Clearing browser data removes the private state, the journal, the secret and the recovery code together; only the backup file is left. Private windows are cleared on close; Safari can clear storage of sites not used for a while.
+3. **Private state already in another store (e.g. the app's own `levelPrivateStateProvider`) is not moved.** The start path shows `state-missing` for it.
+4. **A person's decision is not made for them.** Only a sentence is shown; choosing (`cg.guard.resolve`) is outside the start path. So are `device-secret-changed` and a `store-other-network` whose network no longer exists (a re-created testnet): do not clear the store; start with another `name` and bring a backup in with `restoreBackup()` (after a re-created testnet an old file cannot be used), or use `archive()` and `rebaseNetwork()` of `cg.vault`.
+5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
+6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).
+7. **`sendAgain: true` after a wallet refusal holds on this device and this journal only.** 0.1.1-rc2 adversarial review (2026-12-22) item 1 (after the wallet answers "rejected" the request can still land) is fixed in S8 (`wallet-refused` instead of `not-sent`). Sent again from another device, another tool or a cleared journal, the earlier request cannot be asked about and both may land. A `{ code: 'Rejected' }` without `type` (not a real DApp connector error) is not read as a refusal: `checking` (wait, `sendAgain: false`). An app that knows nothing was sent throws `NotSentError`. With the same journal too, a refused request that lands more than 30 s after the refusal can land together with the next one (`double-landing`; measured numbers: limit 21 in README.en.md).
+8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract (a nullifier, for example).
+   - Pressed on another device or in another browser, or after storage was cleared.
+   - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. If it is meant as a retry, the app has to use the same value again.
+   - An app not on the start path (`createCallGuard` alone sends by default and says so in `earlier.sameRequest`; `holdUntold: true` gives the same protection), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
+   - The page dies in the very moment the result is handed back (after the journal entry went, before the app shows it: a few ms).
+   - The other way round, **someone who wants exactly the same request once more** has to press once more when nobody had heard the earlier result. A request that differs only in the private state or a witness, not in its arguments, looks the same and is stopped once too.
+9. **A wallet that does not answer while proving or balancing** leaves that call unfinished. Nothing was sent, so nothing is lost; a reload settles it as `did-not-land`.
+10. **What a backup does not bring back.**
+   - Data that changed and requests sent after the last backup file, and data that was never backed up. The new device does not know of such a request, so pressing it again can send it twice (as in 8, the contract has to stop it).
+   - A new device cannot always tell whether the file it got is the newest. When an old file is restored, `restored` cannot tell what happened after it. It may show when joining or calling, when the data does not fit the chain, but not always.
+   - When the same backup is restored on two devices and both are used, their data goes separate ways. There is no way to join them, and each other's later files are `backup-parted`. With a file made in the middle of a request, it is enough that both devices finish that request by themselves.
+   - When a person who took part before presses `joinAsNew()` first and restores afterwards, that is `backup-parted`. The app's team has to help.
+   - The mark "nobody heard the result of this request" (I50) and requests the wallet refused (I35) are not put in the file. With only such a mark, the data is in the file and the sentence says so. While a refused request is open, its data cannot be put in until the request is settled (TTL 600 s + 2 minutes), and that is said (`previous-call-open`, `backup-partial`).
+   - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
+11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device that made the file, by pressing the backup button. A file without its code cannot be opened by anyone.
+12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`, and neither is a file over 256 MB.
+
+## Tests
+
+| Test | What | Result |
+|---|---|---|
+| `node test/start.unit.ts` | one process; fake chain, wallet, SDK and `findDeployedContract` (same order as 6.0.0). Option checks, wiring, N1 (an empty device's `join` refused, nothing written; `joinAsNew` once, never over a stored state), one advice per result (9 outcomes × 2 languages), landed, not sent, cut then reload, pending, second call refused, expired, value error, `conflict`, a start that fails (`StartError`: locked wallet, changed secret, no storage), 12 kinds of `join` failure (each with its own advice), an address with no contract, another network's store (F9), four wallet refusals (refused before relaying → the next call goes, after TTL `refused-gone`; refused after relaying and landed → `refused-landed`; pressed again → `already-done`, not sent; both landed → `double-landing`), a wallet that never answers (landed → `ok`; not visible → `checking` with the sentence about the wallet, saved later), the same request pressed again (in one page and after a reload: stopped once, then sent; other arguments or another circuit go at once; `recovered` and `onChange` do not count as told, `acknowledge()` does), a send-on refused by a locked wallet → opened and pressed, the same transaction goes | 26/26 (with this page's code line count and type check, `test/logs/start-unit.txt`) |
+| `node test/start.kill.ts` | child processes (Level store on disk, file journal, fake chain in a file). SIGKILL right after the node accepted → next start `saved`; SIGKILL while proving → `did-not-land` (`sendAgain: true`); clean exit before the block (a reload) → `checking` → after the block `saved`. After a SIGKILL, reopened, the same button → stopped once, pressed again → sent; another button → sent at once | 10 rounds × 3 scenes (`test/logs/start-kill.txt`; 3 by default), landed requests lost 0, counted twice 0, sent twice without knowing 0 |
+| `node test/start.backup.ts` | one process, fake chain. Make, restore, one code per device, a file made in the middle of a request (sent, the device is lost, the transaction lands, restored elsewhere), data that cannot be put in (a refused request, an unreadable record), a typo and another code, another account, network or a re-created network, two tabs, a cut-off restore, 20 shapes of a restore report → one recommendation each, the code leaks nowhere (19 places) | 10/10 (`7426b8c`, `test/logs/start-backup-unit.txt`) |
+| `node test/start.backup.prop.ts` | a model test (fast-check) that mixes joining, requests, backups, restores and lost devices on three devices. Newer data overwritten 0, files that do not open with the codes the person has 0, notices that differ from the model 0 | 1,000 histories, 13,526 steps pass (`7426b8c`, `test/logs/start-backup-model.txt`; `npm test` runs 120) |
+| `node test/start.backup.kill.ts` | child processes and a store on disk. SIGKILL at every step of a backup and a restore and at random moments, then opened again. Lost data 0; the same file once more finishes it | 9 steps of a backup + 6 random moments, 24 steps of a restore + 6, all pass (`0decd78`, `start/` unchanged since, `test/logs/start-backup-kill.txt`). Not in `npm test` (3.5 minutes) |
+| `node test/start.browser.ts` | real Chromium, two profiles, the real IndexedDB, Web Locks and device secret. On a page made of the 20 lines of START.en.md as they are, the file is really downloaded, picked in the other profile, and the code typed in. A file made in the middle of a request, SIGKILL of the browser, two tabs. Chain and wallet are fakes | 8/8, browser SIGKILL 10 times in a restore and 5 in a backup (`7426b8c`, `test/logs/start-browser.txt`). Not in `npm test` |
+| `node test/start.backup.mutants.ts` | whether these tests catch backup code broken on purpose | 49/49 caught (`7426b8c`, `test/logs/start-backup-mutants.txt`) |
+
+**Honest status:** the chain is a fake in all of them, and all but `start.browser.ts` run in Node. On a real devnet only the 12 wallet-refusal runs were done, from Node ([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) section 1, Korean; file journal and `classic-level`). A wallet that never answers was run on a devnet with a stand-in wallet (R5, Node). The same request after a reload and a locked wallet were run 35 times on a devnet (R7, Node, stand-in wallet, run by the fixer: a held press answered within 0.1 s, the press after it took 15.9 to 22.3 s). Backup and restore have **not run on a devnet yet** (`test/devnet/start-backup.ts` is ready). Nothing here has run with the real Lace yet. In the last acceptance round ([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md), Korean) the start path lost every cell in which the device is lost, because it had no backup; the backup was added after that and has not been measured again. In place of the browser's IndexedDB and Web Locks the Node tests pass a file journal, `memoryLocks()` and process liveness (`StartEnvironment`; a browser DApp passes none).

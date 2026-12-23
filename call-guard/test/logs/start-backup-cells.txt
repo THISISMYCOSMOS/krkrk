@@ -1,0 +1,12 @@
+$ node lab/cli.ts lab --bench --bench-cells "*.*.backup-import" --subjects cg-start --runs 2   (the package packed from this branch before its commit; runner fake)
+# A check that lab/subjects/t3/cg-start.ts carries a file from one device to the other. Not a T3 measurement: 2 runs per cell, run by the fixer, after these cells were known to fail.
+# lab checker (lab/judge/check.ts): 76 runs, 38 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              38     1      0      0     37    | 38    1     0     | 76    1     1.3%   [0.2%, 7.1%]                                0           1              0
+void runs (not counted): 0
+
+the one lost run: S3.wallet-reject.backup-import #2: export failed (person: told previous-call-open, no file): a call the wallet refused may still land until TTL + margin, and its state goes into no file before that (START-DETAILS, limit 10)

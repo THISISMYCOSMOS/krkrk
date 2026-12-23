@@ -48,7 +48,7 @@ interface Mutation { id: string; name: string; inv: string; patches: Patch[]; al
 const G = 'src/guard.ts', D = 'src/core/decide.ts', RQ = 'src/core/request.ts', SI = 'start/index.ts', SA = 'start/advice.ts';
 const START_TESTS = ['test/start.unit.ts'];
 /** What start/ needs beside src/ and test/ (its docs are type-checked by its test). */
-const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md'];
+const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'];
 /** I50: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
 const NO_CHECK_TOLD: Patch = { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I50',", to: "  invariant(!m || true, 'I50'," };
 const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
@@ -635,7 +635,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "    holdUntold: true,\n", to: "" }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "try { opts.onChange!(rs.map(view)); }", to: "try { const v = rs.map(view); opts.onChange!(v); for (const x of v) void x.acknowledge?.(); }" }] },
+    { file: SI, from: "try { opts.onChange?.(rs.map(view)); }", to: "try { const v = rs.map(view); opts.onChange?.(v); for (const x of v) void x.acknowledge?.(); }" }] },
   // R7 (2026-12-23): I50 the same request twice after a reload; I47 a refusal is not for good; the review's small ones
   { id: 'X171', name: 'I50: 인자를 비교하지 않음 (같은 회로면 다른 요청도 멈춤)', inv: 'I50', patches: [
     { file: RQ, from: 'undefined : mac(m[1], r.text) === m[2];', to: 'undefined : undefined;' }] },

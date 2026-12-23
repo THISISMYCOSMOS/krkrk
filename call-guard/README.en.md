@@ -96,7 +96,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-The start path has no backup yet. So after a change of device or cleared browser data, nothing can be brought back. If you need it, attach `@proof-kit/call-guard/portable` yourself; it makes and imports backup files ([docs/TOOLS.en.md](docs/TOOLS.en.md#portable-backup-export-and-import)).
+The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** This has not been run on a real chain yet ([details](docs/START-DETAILS.en.md)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not

@@ -1,4 +1,4 @@
-# node test/start.unit.ts — 2026-12-23T10:42:31Z, on 708024c + the last R7 fix (uncommitted at run time), node v22.23.5
+# node test/start.unit.ts — 2026-12-23T15:23:19Z, on 7426b8c + the results filled into docs/START-DETAILS*.md, node v22.23.5
 ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
 ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
 ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches
@@ -23,7 +23,6 @@ ok watch: onChange called (first pass, [] on an empty device); stop() ends it
 ok ACCEPTANCE-RC3: cannot start -> StartError with one advice: locked / disconnected wallet or no account -> wallet-locked, changed device secret -> device-secret-changed, no storage -> storage-unavailable, else start-failed; nothing removed; an entry that breaks an invariant -> its row says stopped, the app starts
 ok ACCEPTANCE-RC3: join() failures: 12 kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing
 ok ACCEPTANCE-RC3 #9: the store refuses to save a landed call (VaultNetworkError) -> needs-person / store-other-network (was: waiting / offline), entry kept, the same for recover() and the next press; saved once the store's own network is back
-ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 31 codes have text
-ok docs: START code is 20 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
+ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 46 codes have text
+ok docs: START code is 20 lines (≤ 20) with backup and restore, the same in ko and en, and type-checks against start/index.ts; START-DETAILS names all 46 codes in both languages
 start unit: 26 ok
-# exit 0

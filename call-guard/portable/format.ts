@@ -48,8 +48,10 @@ const isGen = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numb
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** A file the import cannot use at all (verdict 1, CONTRACTS 2.1.2 / 2.2.2). Carries no plaintext. */
-export class Unreadable extends Error { readonly name = 'Unreadable'; }
+export class Unreadable extends Error { readonly name = 'Unreadable'; why: 'file' | 'password' | 'contents' = 'contents'; }
 const bad = (why: string): never => { throw new Unreadable(why); };
+/** The outer file itself: not a backup file, or damaged. Told apart from a box that did not open and from bad contents (ImportRow.why). */
+const notFile = (why: string): never => { throw Object.assign(new Unreadable(why), { why: 'file' as const }); };
 
 function checkPoint(p: unknown, where: string): void {
   if (!isObj(p)) bad(`${where} is not an object`);
@@ -69,23 +71,23 @@ function checkExport(x: unknown, format: string, where: string): void {
 
 /** The outer file (2.1): format, v, salt, box and nothing else. */
 export function parseOuter(text: unknown): BackupFile {
-  if (typeof text !== 'string') bad('the file is not text');
+  if (typeof text !== 'string') notFile('the file is not text');
   let o: unknown;
-  try { o = JSON.parse(text as string); } catch { bad('the file is not JSON'); }
-  if (!isObj(o)) bad('the file is not a JSON object');
+  try { o = JSON.parse(text as string); } catch { notFile('the file is not JSON'); }
+  if (!isObj(o)) notFile('the file is not a JSON object');
   const f = o as Record<string, unknown>;
-  if (f.format !== FORMAT) bad('format is not call-guard-backup');
-  if (f.v !== VERSION) bad(`outer v is ${String(f.v).slice(0, 8)}, not 2`);
-  if (!(typeof f.salt === 'string' && HEX64.test(f.salt))) bad('salt is not 32 bytes of hex');
-  if (typeof f.box !== 'string') bad('box is missing');
+  if (f.format !== FORMAT) notFile('format is not call-guard-backup');
+  if (f.v !== VERSION) notFile(`outer v is ${String(f.v).slice(0, 8)}, not 2`);
+  if (!(typeof f.salt === 'string' && HEX64.test(f.salt))) notFile('salt is not 32 bytes of hex');
+  if (typeof f.box !== 'string') notFile('box is missing');
   const extra = Object.keys(f).filter((k) => !['format', 'v', 'salt', 'box'].includes(k));
-  if (extra.length) bad(`outer fields beyond format / v / salt / box: ${extra.slice(0, 3).join(', ')}`);
+  if (extra.length) notFile(`outer fields beyond format / v / salt / box: ${extra.slice(0, 3).join(', ')}`);
   let env: unknown;
-  try { env = JSON.parse(f.box as string); } catch { bad('box is not an envelope'); }
-  if (!isObj(env) || env.v !== 3) bad('box is not envelope v3');
+  try { env = JSON.parse(f.box as string); } catch { notFile('box is not an envelope'); }
+  if (!isObj(env) || env.v !== 3) notFile('box is not envelope v3');
   // the two are outside the authenticated part and are not used to derive the key: any other value is a file this code did not write
   const e = env as Record<string, unknown>;
-  if (e.kdf !== 'pbkdf2-sha256' || e.it !== PBKDF2_ITERATIONS) bad('box names another key derivation than pbkdf2-sha256 with this version\'s iteration count');
+  if (e.kdf !== 'pbkdf2-sha256' || e.it !== PBKDF2_ITERATIONS) notFile('box names another key derivation than pbkdf2-sha256 with this version\'s iteration count');
   return f as unknown as BackupFile;
 }
 

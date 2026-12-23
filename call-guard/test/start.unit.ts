@@ -546,30 +546,36 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok(`table: ${OUT.length} outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; ${ADVICE_CODES.length} codes have text`);
 }
 
-// ---- 7. docs/START.md and START.en.md: the code block is at most 20 lines, the same in both, and type-checks
+// ---- 7. docs/START.md and START.en.md: the first code block is at most 20 lines, the same in both, and both blocks type-check
+// together (the second one is the app's saveFile); every advice code and every limit number is in both START-DETAILS
 {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const block = (f: string) => { const m = /```ts\n([\s\S]*?)```/.exec(readFileSync(path.join(root, 'docs', f), 'utf8')); assert.ok(m, `${f}: no ts block`); return m[1]; };
-  const ko = block('START.md'), en = block('START.en.md');
+  const doc = (f: string) => readFileSync(path.join(root, 'docs', f), 'utf8');
+  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 2, `${f}: the code and saveFile`); return m; };
+  const [ko, save] = blocks('START.md'), [en, saveEn] = blocks('START.en.md');
   const lines = ko.trimEnd().split('\n').length;
   assert.ok(lines <= 20, `START.md code is ${lines} lines`);
   const code = (s: string) => s.split('\n').map((l) => l.replace(/\/\/.*$/, '').trimEnd()).join('\n');
-  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments aside)');
-  for (const [f, s] of [['START.md', ko], ['START.en.md', en]] as const) assert.match(readFileSync(path.join(root, 'docs', f), 'utf8'), new RegExp(`\\(${lines}(줄| lines)\\)`), `${f} heading says ${lines}`);
+  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments aside)'); assert.equal(save, saveEn);
+  assert.ok(Math.max(...ko.split('\n').map((l) => l.replace(/\s*\/\/.*$/, '').length)) <= 150, 'no line is a paragraph');
+  for (const [f, s] of [['START.md', ko], ['START.en.md', en]] as const) assert.match(doc(f), new RegExp(`\\(${lines}(줄| lines)\\)`), `${f} heading says ${lines}`);
+  for (const f of ['START-DETAILS.md', 'START-DETAILS.en.md']) { const d = doc(f); for (const c of ADVICE_CODES) assert.ok(d.includes(`\`${c}\``), `${f} names ${c}`); }
+  const limits = (f: string, h: RegExp) => { const d = doc(f); const from = d.search(h); assert.ok(from > 0); return [...d.slice(from).split('\n## ')[0].matchAll(/^(\d+)\. /gm)].map((m) => m[1]).join(); };
+  assert.equal(limits('START-DETAILS.md', /^## 지키지 않는 것/m), limits('START-DETAILS.en.md', /^## What it does not protect/m));
   const dir = mkdtempSync(path.join(tmpdir(), 'cg-start-doc-'));
   try {
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: { disabled: boolean };',
-      ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))),
-      'export { vote, onNewParticipantButton };',
+      'declare function show(s: string): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: { disabled: boolean };',
+      save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))),
+      'export { vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: [] }, files: ['start-doc.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
     assert.equal(tsc.status, 0, `the START code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  ok(`docs: START code is ${lines} lines (≤ 20), the same in ko and en, and type-checks against start/index.ts`);
+  ok(`docs: START code is ${lines} lines (≤ 20) with backup and restore, the same in ko and en, and type-checks against start/index.ts; START-DETAILS names all ${ADVICE_CODES.length} codes in both languages`);
 }
 
 console.log(`start unit: ${passed} ok`);

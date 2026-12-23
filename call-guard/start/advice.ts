@@ -17,7 +17,11 @@ export type AdviceCode =
   | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
   | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
-  | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract';
+  | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract'
+  // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
+  | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
+  | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
+  | 'backup-unreadable' | 'backup-code-typo' | 'backup-code-other' | 'backup-other-account' | 'backup-other-network';
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
 export type Advice =
@@ -82,8 +86,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'It is not known whether the request was sent. Please wait and do not send it again; it is sorted out by itself once the chain answers.',
   },
   'state-missing': {
-    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 원래 쓰던 기기나 백업에서 가져와 주세요.',
-    en: 'This device holds no private data for this contract. Please bring it from the device you used before, or from a backup.',
+    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업 파일로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요.',
+    en: 'This device holds no private data for this contract. If you have taken part before, restore your backup file first; join as new only if this is really your first time.',
   },
   'store-other-network': {
     ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라, 아무것도 쓰거나 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
@@ -130,8 +134,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The network cannot be reached, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
   },
   'state-mismatch': {
-    ko: '이 기기에 저장된 비공개 데이터가 체인에 있는 것과 맞지 않아서 쓰지 않았어요. 원래 쓰던 기기나 백업에서 가져와 주세요.',
-    en: 'The private data saved on this device does not match what is on the chain, so it was not used. Please bring it from the device you used before, or from a backup.',
+    ko: '이 기기에 저장된 비공개 데이터가 체인에 있는 것과 맞지 않아서 쓰지 않았어요. 가장 최근의 백업 파일로 복구해 주세요.',
+    en: 'The private data saved on this device does not match what is on the chain, so it was not used. Please restore your newest backup file.',
   },
   'changed-elsewhere': {
     ko: '이 기기의 데이터가 방금 다른 탭이나 창에서 바뀌어서 아무것도 덮어쓰지 않았어요. 이 페이지를 새로 고쳐 주세요.',
@@ -148,6 +152,67 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'wrong-contract': {
     ko: '앱이 가리키는 계약이 이 네트워크에 없거나 이 앱과 맞지 않아요. 아무것도 바뀌지 않았고 다시 해도 같으니, 앱 운영자에게 알려 주세요.',
     en: 'The contract this app points to is not on this network or does not fit this app. Nothing changed and trying again will not help; please tell the app\'s team.',
+  },
+  // The words say "a file was made", never "you are backed up": only the person knows whether the file and the code are safe.
+  'backup-missing': {
+    ko: '이 기기의 비공개 데이터는 아직 백업 파일이 없어요. 이 기기를 잃으면 되찾을 수 없으니 백업 파일을 만들어 주세요.',
+    en: 'There is no backup file of this device\'s private data yet. If you lose this device it cannot be brought back, so please make a backup file.',
+  },
+  'backup-stale': {
+    ko: '마지막 백업 파일에는 지금 이 기기의 비공개 데이터가 다 들어 있지 않아요. 백업 파일을 새로 만들어 주세요.',
+    en: 'The last backup file does not hold all of this device\'s private data as it is now. Please make a new backup file.',
+  },
+  'backup-made': {
+    ko: '백업 파일을 만들었어요. 파일을 저장하고, 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 둘 다 있어야 해요.',
+    en: 'A backup file was made. Save the file and write the recovery code down somewhere else; you need both to get your data back.',
+  },
+  'backup-partial': {
+    ko: '확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 몇 분 뒤에 백업 파일을 하나 더 만들어 주세요.',
+    en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one in a few minutes.',
+  },
+  'backup-failed': {
+    ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
+    en: 'No backup file could be made. Your saved data did not change; please reload this page and try again.',
+  },
+  'restored': {
+    ko: '백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라져요.',
+    en: 'The backup is restored on this device. From now on use this device only; if the old one is used too, the data of the two goes separate ways.',
+  },
+  'backup-same': {
+    ko: '이 파일과 복구 코드는 서로 맞고, 파일에 든 것은 이 기기에 이미 다 있어요. 바꾼 것은 없으니 둘 다 잘 보관해 주세요.',
+    en: 'This file and recovery code work together, and this device already holds everything in the file. Nothing was changed; please keep both safe.',
+  },
+  'backup-older': {
+    ko: '이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 이 기기에서 그대로 쓰면 돼요.',
+    en: 'This device\'s data is newer than the backup file, so nothing was changed. Just go on using this device.',
+  },
+  'backup-parted': {
+    ko: '이 기기의 데이터와 백업 파일의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 둘 다 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'The data on this device and the data in the backup file went separate ways, so it was not overwritten. Please keep both and tell the app\'s team.',
+  },
+  'restore-unfinished': {
+    ko: '복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요.',
+    en: 'The restore did not finish. Nothing was lost; please restore the same backup file once more.',
+  },
+  'backup-unreadable': {
+    ko: '이 파일은 백업 파일이 아니거나 손상됐어요. 이름이 .cgbackup으로 끝나는 백업 파일을 다시 골라 주세요.',
+    en: 'This is not a backup file, or it is damaged. Please choose your backup file again; its name ends in .cgbackup.',
+  },
+  'backup-code-typo': {
+    ko: '복구 코드가 잘못 입력됐어요. 적어 둔 28글자와 하나씩 맞춰 보고 다시 넣어 주세요.',
+    en: 'The recovery code has a typing mistake. Please compare it with the 28 letters and digits you wrote down and enter it again.',
+  },
+  'backup-code-other': {
+    ko: '복구 코드는 바르게 입력됐지만 이 파일이 열리지 않아요. 이 파일을 만들 때 나온 코드인지 확인하고, 맞다면 파일이 손상된 것이니 다른 백업 파일을 써 주세요.',
+    en: 'The recovery code is typed correctly but does not open this file. Check that it is the code shown when this file was made; if it is, the file is damaged, so please use another backup file.',
+  },
+  'backup-other-account': {
+    ko: '이 백업 파일은 다른 지갑 계정의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 계정으로 바꾸고 이 페이지를 다시 열어 복구해 주세요.',
+    en: 'This backup file belongs to another wallet account, so nothing was changed. Please switch the wallet to that account, open this page again and restore it there.',
+  },
+  'backup-other-network': {
+    ko: '이 백업 파일은 다른 네트워크의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 네트워크로 바꾸고 이 페이지를 다시 열어 복구해 주세요.',
+    en: 'This backup file is from another network, so nothing was changed. Please switch the wallet to that network, open this page again and restore it there.',
   },
 };
 
@@ -174,6 +239,63 @@ export const SAY = {
     ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 지갑을 열고 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. Please open your wallet and press again; the same transaction is sent on, so it is not done twice.',
   },
+  // makeBackup() and restoreBackup(): 'previous-call-open' twice, 'refused-landed', 'state-missing', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
+  backupHeld: {
+    ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 몇 분 뒤에 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so no backup file was made. Please try again in a few minutes.',
+  },
+  restoreHeld: {
+    ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
+    en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
+  },
+  refusedLandedFirst: {
+    ko: '지갑이 거절했다던 앞 요청이 결국 체인에 들어가 이 기기에 저장돼 있어서 복구를 멈췄어요. 그래도 복구하려면 다시 해 주세요.',
+    en: 'An earlier request the wallet said it refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
+  },
+  nothingToBackUp: {
+    ko: '이 기기에는 아직 비공개 데이터가 없어서 백업 파일을 만들지 않았어요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'There is no private data on this device yet, so no backup file was made. If you have a backup file from before, please restore it.',
+  },
+  partialForGood: {
+    ko: '이 기기의 데이터 일부는 백업 파일에 넣지 못했어요. 파일을 저장하고, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Some of this device\'s data could not be put in this backup file. Save the file, do not clear this device\'s data, and tell the app\'s team.',
+  },
+  notForBackup: {
+    ko: '이 기기의 데이터가 백업 파일에 넣을 수 없는 꼴이라 만들지 못했어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s data is in a form that cannot be put in a backup file, so none was made. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  /** restoreBackup(): it worked, and the contract this page could not join still has no state (another app's file, or another contract's). */
+  restoredOther: {
+    ko: '백업을 이 기기에 넣었지만, 이 앱이 지금 쓰는 계약의 데이터는 그 파일에 없어요. 이 앱에서 만든 다른 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'The backup is on this device now, but it holds nothing for the contract this app uses. If you have another backup file made in this app, please restore that one.',
+  },
+  networkRestarted: {
+    ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
+  },
+} satisfies Record<string, Record<Lang, string>>;
+/** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
+export const NOTE = {
+  /** makeBackup(): a request that landed and nobody was told (I50, I35) is in the file: another device will not know to say so. */
+  untold: {
+    ko: '앞서 보낸 요청이 이미 반영됐고, 그 내용도 파일에 들어 있어요.',
+    en: 'A request you made before has already gone through, and the file holds it.',
+  },
+  /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
+  underWay: {
+    ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요.',
+    en: 'A request was under way, and this device goes on checking it.',
+  },
+  /** restoreBackup() on a device that made files with a code of its own: that code stays. */
+  ownCode: {
+    ko: '이 기기가 만드는 백업 파일은 앞으로도 이 기기의 복구 코드를 쓰고, 방금 넣은 코드는 방금 쓴 파일에 계속 필요해요.',
+    en: 'Backup files made on this device keep using this device\'s own recovery code; the code you just entered is still needed for the file you just used.',
+  },
+  /** restoreBackup(): the device has another signing key for the contract, which was not replaced. */
+  otherKey: {
+    ko: '계약 관리용 서명 열쇠는 이 기기에 다른 것이 있어서 바꾸지 않았으니 백업 파일을 버리지 마세요.',
+    en: 'A contract signing key was left as it is because this device has another one, so do not throw the backup file away.',
+  },
 } satisfies Record<string, Record<Lang, string>>;
 
 // ACCEPTANCE-RC3 (F9 and the missing advice): what an error says about itself, by the class name (its own or a cause's), so
@@ -186,6 +308,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   VaultConfigError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
   PrivateStateDecryptionError: 'device-secret-changed',
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
+  ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
   QuotaExceededError: 'storage-unavailable', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
@@ -211,6 +334,11 @@ const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', co
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
 /** The same advice with a sentence of its own (SAY). */
 const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => ({ ...a, text: SAY[what][c.lang] });
+/** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
+export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = []): Advice => {
+  const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
+  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ') };
+};
 /** `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one. */
 export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext) => (r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) } : r);
 

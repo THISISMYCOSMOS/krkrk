@@ -35,6 +35,7 @@ const rejected = () => Object.assign(new Error('user rejected the transaction'),
 export function fakeChain(io: WorldIo) {
   return {
     async genesis() { const w = io.read(); if (w.offline) throw new Error('fetch failed'); return w.genesis ?? GENESIS; },
+    async anchor() { const w = io.read(); if (w.offline) throw new Error('fetch failed'); return { height: Object.keys(w.landed).length + 1, blockHash: 'b1'.repeat(32), chainTime: new Date(w.chainTime).toISOString() }; },
     async observe(txIds: string[]) {
       const w = io.read();
       if (w.offline) throw new Error('fetch failed');
@@ -80,12 +81,12 @@ export function fakeSdk(io: WorldIo, hooks: Hooks = {}) {
 }
 
 /** findDeployedContract as midnight-js-contracts 6.0.0 does it (dist/index.js 5110-5122, 5250-5260), minus the chain. */
-export function fakeFind(calls: { n: number } = { n: 0 }) {
+export function fakeFind(calls: { n: number } = { n: 0 }, key: unknown = { tag: 'schnorr', value: 'fe'.repeat(32) }) {
   return async (p: any, o: any) => {
     calls.n++;
     const ps = p.privateStateProvider;
     let signingKey = await ps.getSigningKey(o.contractAddress);
-    if (!signingKey) { signingKey = 'fe'.repeat(32); await ps.setSigningKey(o.contractAddress, signingKey); }
+    if (!signingKey) { signingKey = key; await ps.setSigningKey(o.contractAddress, signingKey); }
     if ('initialPrivateState' in o) await ps.forContract(o.contractAddress).set(o.privateStateId, o.initialPrivateState);
     const initialPrivateState = await ps.forContract(o.contractAddress).get(o.privateStateId);
     if (initialPrivateState === null) { const e = new Error(`No private state found at private state ID '${o.privateStateId}'`); e.name = 'PrivateStateNotFoundError'; throw e; }

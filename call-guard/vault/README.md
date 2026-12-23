@@ -2,7 +2,7 @@
 
 `@midnightntwrk/midnight-js-level-private-state-provider` 6.0.0의 `levelPrivateStateProvider`를 감싸요. 암호화·계정 분리·비밀번호 교체·남음은 **Level 것 그대로**이고 새 암호는 없어요(CONTRACTS 1.0, 0.6). `src/`는 건드리지 않고 call-guard 공개 진입점(`src/browser.ts`, `src/seal.ts`)만 써요.
 
-vault가 더하는 것은 여섯이에요.
+vault가 더하는 것은 일곱이에요.
 
 - **메타·상태 일관성과 `update()`.** 쓰기마다 메타에 `next` 표시 → Level 쓰기 → 본값(1.2.4). 끊긴 뒤 첫 접근이 상태 해시로 풀어요(1.2.5). `update(addr, id, fn)`은 키 잠금 안에서 읽고-고치고-써요. 잠금은 Web Locks 세 층(`…:all` → `…:<키>` → `…:index`, 1.2.6).
 - **소금 경주 막기(PROBE L3).** 처음 열 때 `…:all`(exclusive) 안에서 `cg~canary`를 써서 상태 하위 저장소의 소금을 정하고, `signingKeys: 'include'`면 서명 키 하위 저장소의 소금도 정해요.
@@ -11,6 +11,7 @@ vault가 더하는 것은 여섯이에요.
 - **망 기준점(Q4, ACCEPTANCE-RC3 #9).** 저장소가 만들어진 망을 머리 줄에 적어요: `networkId`, 제네시스(블록 0) 해시, 그리고 리더가 주면 블록 1 해시(`origin`, 체인 인스턴스). 로컬 devnet은 다시 만들어도 `networkId`와 제네시스가 같아서 블록 1로 가려요. 하나라도 다르면 `foreign-network`예요: `open()`·`create()`·모든 쓰기가 `VaultNetworkError`(`storedNetwork`, `currentNetwork`)로 멈추고, `forContract().get()`·내보내기·`archive()`는 되고, **아무것도 지우지 않아요**(1.6). `open()`은 그때마다 망을 다시 읽고, `networkId`가 다르면 체인을 못 읽어도 거부해요. 앱이 직접 물을 때는 `checkNetwork()`. 옛 이름 `VaultForeignNetworkError`(`recorded`, `current`)는 같은 클래스예요.
 - **`environment()`.** Web Locks·IndexedDB·`persist()`·서명 키 방식·망 상태·비밀번호 출처·범위 밖(`'opaque'`) 키.
 - **열기와 만들기 나누기(N1, CONTRACTS 1.3.7).** `open(addr, id, { check? })`은 저장된 상태를 돌려주고, 없으면(쓴 적 없음·저장소가 지워짐·지움 표시) `VaultStateMissingError`로 멈춰요. **새 상태를 만들지 않고 아무것도 쓰지 않아요.** `create(addr, id, initial)`은 아무것도 없을 때만 첫 상태를 쓰고, 있으면 `VaultStateExistsError`(쓴 것 0). 읽기와 판단은 쓰기와 같은 키 잠금 안이라 두 탭이 동시에 만들어도 하나만 들어가요. `check`(선택)는 앱이 주는 체인 비교 함수예요(예: 저장된 비밀에서 만든 공개 키 = 계약 원장의 주인). vault가 체인을 직접 읽어 비교하지는 않고, `false`면 `VaultStateMismatchError`(쓴 것 0).
+- **`record(name, fn?)`.** 이 저장소를 쓰는 쪽(시작 길)의 작은 기록 한 줄이에요. 제 잠금 안에서 읽고-고치고-쓰고, 저장소 비밀번호로 암호화돼요. 앱 상태가 아니라서 `list()`·`archive()`·백업에 안 나오고 `clearAll()`이 지우지 않아요(CONTRACTS 3.3.3 메모).
 
 앱 상태는 `forContract(앱 주소)`에 공식 형식 그대로 있어요. vault를 빼도 같은 `midnightDbName`·`accountId`·비밀번호의 맨 Level이 다 읽어요(V-I7). vault 메타는 고정 주소 `META`(32바이트 0)에 있고 Level이 같이 암호화해요.
 

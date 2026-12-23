@@ -72,6 +72,21 @@ else {
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
 | `storage-unavailable` | nothing can be stored in this window (private window, quota) | `show` | no |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
+| `backup-missing` | `onBackup`: something is stored and no backup file was made yet | `show` | – |
+| `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
+| `backup-made` | `makeBackup`: a file was made (whether it was saved is not known) | `show` | – |
+| `backup-partial` | `makeBackup`: a file was made, but some of the data could not be put in | `show` | – |
+| `backup-failed` | `makeBackup`: no file could be made | `show` | – |
+| `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
+| `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
+| `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed | `show` | – |
+| `backup-parted` | `restoreBackup`: the data of the device and of the file went separate ways, not overwritten | `show` | – |
+| `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
+| `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |
+| `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
+| `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |
+| `backup-other-account` | `restoreBackup`: a file of another wallet account | `show` | – |
+| `backup-other-network` | `restoreBackup`: a file of another network, or from before the network was started over | `show` | – |
 
 ## Notes on installing
 

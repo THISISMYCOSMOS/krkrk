@@ -72,6 +72,21 @@ else {
 | `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |
 | `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창, 가득 참 등) | `show` | 아니요 |
 | `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
+| `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음 | `show` | – |
+| `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
+| `backup-made` | `makeBackup`: 파일을 만듦(저장했는지는 모름) | `show` | – |
+| `backup-partial` | `makeBackup`: 파일을 만들었지만 일부는 못 담음 | `show` | – |
+| `backup-failed` | `makeBackup`: 파일을 만들지 못함 | `show` | – |
+| `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
+| `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
+| `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음 | `show` | – |
+| `backup-parted` | `restoreBackup`: 이 기기와 파일의 데이터가 갈라져 덮어쓰지 않음 | `show` | – |
+| `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
+| `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨 | `show` | – |
+| `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
+| `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |
+| `backup-other-account` | `restoreBackup`: 다른 지갑 계정의 파일 | `show` | – |
+| `backup-other-network` | `restoreBackup`: 다른 망, 또는 다시 시작하기 전 망의 파일 | `show` | – |
 
 ## 설치에서 알아 둘 것
 

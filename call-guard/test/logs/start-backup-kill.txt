@@ -1,0 +1,4 @@
+ok I51/I52: makeBackup() killed at 9 steps (list:before, list:after, record:before, record:after, made, saved) and 6 random moments: states, keys and the open call are all there each time, a new file is made, and 1 files that had been handed out open with the code the device shows afterwards (15 reopened)
+ok I53: restoreBackup() killed at 24 steps (record:before, record:after, list:before, list:after, importRecord:before, importRecord:after, importSigningKeyRecord:before, importSigningKeyRecord:after, open:before, open:after, reconcile:before, reconcile:after, done) and 6 random moments: 24 said restore-unfinished at the next start, the others held nothing or everything; the same file again finished every time (2 states, 2 signing keys, the interrupted call once, the code of the first device); words of recovered: {"saved":11,"restore-unfinished":2}
+start backup kill: 2 ok (208 s; no landed call lost, none counted twice)
+exit 0
