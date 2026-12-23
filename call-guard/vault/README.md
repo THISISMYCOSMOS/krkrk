@@ -52,7 +52,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 
 13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
 14. **비밀번호는 vault 저장소에서는 글자 그대로 견줘요.** 같은 한글·악센트 글자를 NFC와 NFD로 쳐서 넣으면 Level이 다른 비밀번호로 봐요(`PrivateStateDecryptionError`, 지우는 것 없음). 앱이 `password`에서 `.normalize('NFC')`를 하세요. 백업 파일을 열 때는 portable이 두 꼴을 다 시도해요.
-15. **앱이 끝난 호출의 상태를 스스로 덮어쓰면 막지 못해요(ACCEPTANCE-RC3 #8, 장면 H13).** `set()`은 언제나 써요: 앱이 정한 새 값과 실수로 새로 만든 값을 vault가 가릴 근거가 없어요. 첫 값은 `create()`로 쓰면 이미 있는 상태를 `VaultStateExistsError`로 지켜요. 호출이 **아직 열려 있을 때** 덮어쓴 것은 guard가 `conflict`로 알리고, 착지한 다음 상태는 일지에 남아 있어요(`test/vault.h13.ts`).
+15. **앱이 끝난 호출의 상태를 스스로 덮어써도 기본으로는 막지 않아요(엄격 모드 없음)(ACCEPTANCE-RC3 #8, 장면 H13).** `set()`은 언제나 써요: 앱이 정한 새 값과 실수로 새로 만든 값을 vault가 가릴 근거가 없어요. 앱이 할 일: 첫 값은 `set()` 대신 `create()`(시작 길은 `joinAsNew()`)로 쓰세요. 그러면 이미 있는 상태를 `VaultStateExistsError`로 지켜요. 호출이 **아직 열려 있을 때** 덮어쓴 것은 guard가 `conflict`로 알리고, 착지한 다음 상태는 일지에 남아 있어요(`test/vault.h13.ts`).
 
 ## 시험
 
@@ -86,6 +86,6 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 주장하지 않는 것:
 
 - 새 암호나 Level보다 강한 보호. 암호화·계정 분리·비밀번호 교체는 Level 것이에요.
-- 실제 devnet·Lace에서의 동작. 가짜 체인 + 실제 Chromium 1243에서만 돌렸어요. 제3자 앱에 끼우기(V5)도 아직이에요.
+- 브라우저 + devnet, 실제 Lace에서의 동작. 가짜 체인 + 실제 Chromium 1243에서 돌렸고, 로컬 devnet에서는 시작 길 안에서 Node로만 돌렸어요(`docs/gate3/ACCEPTANCE-RC3-R2.md`). 제3자 앱에 끼우기(V5)도 아직이에요.
 - OS 크래시·전원 차단 뒤의 마지막 쓰기(한계 2).
 - "직접 짠 구현으로는 못 지킨다." 격자의 두 칸은 백업·이동을 하지 않는 대상과 견준 결과예요.

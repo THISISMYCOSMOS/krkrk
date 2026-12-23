@@ -39,10 +39,18 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 ### 한계 (먼저 읽어 주세요)
 1. **사람이 실제로 겪은 기록은 0건이에요.** 근거는 모두 일부러 끊은 시험이에요.
 2. **호출당 실제 유실 빈도는 몰라요.** 말할 수 있는 것은 "비공개 상태를 바꾸는 호출마다 약 21.5초 틈이 열린다"까지예요. 이 값도 testkit 지갑 기준이라 Lace에서는 짧을 수 있어요.
-3. **Lace 지갑으로는 시험하지 않았어요.** 브라우저 시험도 시험 지갑을 연결했어요. midnight-js는 6.0.x에서만 시험했어요. Preview 끊김 시험은 rc1과 rc4로 했고, 최종 0.1.0(= rc5)은 Preview에서 다시 돌리지 않았어요.
+3. **call-guard를 실제 Lace 지갑에 붙여 시험하지 않았어요.** 브라우저 시험도 시험 지갑을 연결했어요. midnight-js는 6.0.x에서만 시험했어요. Preview 끊김 시험은 rc1과 rc4로 했고, 최종 0.1.0(= rc5)은 Preview에서 다시 돌리지 않았어요.
 4. **요령을 아는 33줄 일지와 갈린 칸은 하나뿐이고 칸당 1~4회예요.** 큰 차이(12/12 대 7/7)만 믿을 만해요. 직접 일지는 모델이 개발자 역할로 쓴 것이고, 3군 시험의 call-guard는 0.1.0이 아니라 0.0.2에 조회 시간 제한을 더한 판이에요. 저장 직후 죽음·부분 성공(FailFallible) 칸은 Preview에서 재현하지 못했어요. 가치는 코드 양보다 "어디서 적고 언제 버리나"라는 지식과 그것을 실제 망에서 시험한 기록이에요.
 5. **0.1.0 때의 시험은 손으로 돌렸어요.** 로그는 `test/logs/`에 있어요. CI(`.github/workflows/ci-call-guard.yml`)는 0.1.0 뒤에 생겼고, 지금은 `call-guard/`가 바뀔 때마다 `npm test`와 망가뜨리기 등을 돌려요.
 6. 가상 사용자 시험은 대용 검증이고 사람 시험이 아니에요. 한계 전부는 README "한계" 절에 있어요(위 1–3·6과 겹침).
+
+### 0.1.0 뒤에 나온 증거 (2026-12-23에 더함)
+위 숫자는 0.1.0 때의 기록이에요. 그 뒤 결과는 아래와 같아요. 자세한 것은 [README.md](../README.md) "시험 결과"와 "한계"예요.
+- **있는 앱(T1, call-guard 없음):** 고른 공개 앱 네 개를 로컬 devnet에서 일부러 끊은 480회 중 잘못은 앱 그대로 126/240, 진행 표시와 떠나기 경고를 더해도 124/240이에요(앞 196회 56/90·65/106, 장치를 다시 만든 뒤 284회 70/150·59/134). 상태를 잃은 앱은 셋이고 나머지 하나는 모두 두 번 올라간 것이에요. 모든 Midnight 앱이나 실제 사용자의 비율이 아니에요.
+- **불리한 결과:** 끊김 이야기 없이 평범한 과제만 받은 AI 개발자의 앱 8개는 비공개 상태를 잃지 않았어요(착지한 끊김 60회에서 0). 2개가 한 번씩 두 번 착지했어요. 8개 모두 midnight-js의 비공개 상태 저장소를 쓰지 않았어요.
+- **봉인 대조군과의 비교(T3, 0.1.1-rc2):** 나은 칸 0으로 FAIL이에요. 새 기준(5판)의 T3는 아직 안 쟀어요.
+- **0.1.1-rc3 후보 합격 시험 2회차:** 표 전체는 통과하지 못했어요([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md)).
+- **실제 Lace 2.5.3(call-guard 없이):** 한 번 낸 거래를 보낸 뒤 `Rejected`로 답한 적은 없었고, 같은 바이트를 다시 내면 6/6이 `Rejected`였는데 거래는 모두 들어갔어요.
 
 ### 완료 기준
 1판(사용자 승인 전 초안) 기준의 과거 보고: **27개 중 27개 통과**(0.1.0, 열린 것 0개). 2판 기준은 [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md)이고 아직 판정 전이에요: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md), 기준 정의 [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
@@ -89,10 +97,18 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 ### Limits (read these first)
 1. **No human-reported incident so far.** All evidence comes from deliberate cuts.
 2. **The real per-call loss rate is unknown.** What we can say is that a ~21.5 s gap opens on every call that changes private state, and that figure is for the testkit wallet; Lace may be shorter.
-3. **Not tested with the Lace wallet.** The browser tests also used a test wallet. Only midnight-js 6.0.x was tested. The Preview interruption runs used rc1 and rc4; the final 0.1.0 code (= rc5) was not re-run on Preview.
+3. **call-guard has not been run with the real Lace wallet.** The browser tests also used a test wallet. Only midnight-js 6.0.x was tested. The Preview interruption runs used rc1 and rc4; the final 0.1.0 code (= rc5) was not re-run on Preview.
 4. **Only one cell differs from an informed 33-line journal, with 1–4 runs per cell.** Only the large gap (12/12 vs 7/7) is solid. The hand-written journals were written by a model in a developer role, and the 3-arm call-guard was 0.0.2 plus an indexer timeout, not 0.1.0. The "die right after save" and partial-success (FailFallible) cells were not reproduced on Preview. The value is the knowledge of where to write and when to drop, tested on a real network, more than the amount of code.
 5. **The 0.1.0 tests were run by hand**; logs are in `test/logs/`. CI (`.github/workflows/ci-call-guard.yml`) was added after 0.1.0 and now runs `npm test`, the mutation tests and more on every change under `call-guard/`.
 6. Virtual-user trials are agent stand-ins, not human tests. All limits (overlapping 1–3 and 6 above) are in the Korean README "한계" section and in README.en.md.
+
+### Evidence since 0.1.0 (added 2026-12-23)
+The numbers above are the 0.1.0 record. Later results, in short; details are in [README.en.md](../README.en.md) "Test evidence" and "Key limits".
+- **Existing apps (T1, no call-guard):** four chosen public apps, interrupted on purpose on a local devnet, 480 runs: wrong in 126/240 as they are and 124/240 with a progress display and a leave warning (first 196 runs: 56/90, 65/106; the later 284 on a rebuilt rig: 70/150, 59/134). Three apps lost state; the fourth only landed twice. Not a rate for all Midnight apps or for real users.
+- **A result against us:** 8 apps written by AI developers from a plain task that did not mention interruptions lost no private state (0 in 60 interrupted runs that landed); 2 landed twice, once each. None of the 8 used the midnight-js private state store.
+- **Against the sealed control (T3, 0.1.1-rc2):** FAIL, 0 better cells. T3 under the new criteria (v5) is not measured yet.
+- **0.1.1-rc3 candidate, acceptance round 2:** did not pass as a whole ([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md), Korean).
+- **Real Lace 2.5.3 (without call-guard):** a single submit never answered `Rejected` after sending; submitting the same bytes again was `Rejected` 6/6 although every transaction landed.
 
 ### Completion criteria
 Past report against the first-edition criteria (a draft not yet approved by the user): **27 of 27 pass** (0.1.0, 0 open). The second-edition criteria are in [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md) and have not been judged yet: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md); definitions in [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).

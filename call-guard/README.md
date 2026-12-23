@@ -28,7 +28,7 @@ else {
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 아래 "설치"와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(20줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](docs/START.md).
-- **주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 이 주장은 아직 재지 않았어요(측정 예정).** "직접 짠 것보다 더 지킨다"는 주장하지 않아요. 0.1.1-rc2로 잰 T3(봉인 대조군보다 나은 칸이 있나)는 나은 칸 0으로 FAIL이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 시작 길의 지금 근거는 가짜 체인 시험(`test/start.unit.ts` 22/22, `test/start.kill.ts` SIGKILL·새로고침 3장면 × 10회)과, 로컬 devnet에서 Node로 돌린 지갑 거절 장면 12회([docs/gate3/ACCEPT-R3A.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절)예요. 실제 Chromium·Lace에서는 아직 돌리지 않았어요.
+- **주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 이 주장은 아직 재지 않았어요(새 기준 5판의 T3, 측정 예정).** "직접 짠 것보다 더 지킨다"는 주장하지 않아요. 0.1.1-rc2로 잰 T3(봉인 대조군보다 나은 칸이 있나)는 나은 칸 0으로 FAIL이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 시작 길의 지금 근거는 가짜 체인 시험(`test/start.unit.ts` 22/22, `test/start.kill.ts` SIGKILL·새로고침 3장면 × 10회)과, 로컬 devnet에서 Node로 돌린 지갑 거절 장면 12회([docs/gate3/ACCEPT-R3A.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절), rc3 후보의 독립 합격 시험 2회차([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))예요. 2회차에서 시작 길은 로컬 devnet의 끊김 5/5를 저장했고 lab 격자의 주장 범위 108칸에서 틀림이 0이었지만, 장면 H13(한계 27)이 10/10 틀리고 답 없는 제출(한계 12)에서 멈춰서 **표 전체는 통과하지 못했어요.** 실제 Chromium·Lace에서는 아직 돌리지 않았어요.
 - 아래부터는 guard를 직접 붙이는 길(Node·브라우저)과 모든 한계예요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
@@ -71,7 +71,7 @@ else {
 
 ## 왜
 
-midnight-js `submitTx`는 거래가 블록에 들어간 걸 확인한 **뒤에야** 새 비공개 상태를 저장해요. 그 사이에 탭이 닫히거나 프로세스가 죽거나 연결이 끊기면, 거래는 체인에 들어갔는데 기기엔 옛 상태가 남아요. 그 뒤 같은 상태로 하는 호출은 계속 실패해요. 투표 DApp이라면 표가 사라져요(SDK 문서에도 "Private state updates are NOT stored"라고 적혀 있어요). 일반 SDK 대조 기록은 `test/logs/devnet-F5.txt`(로컬 devnet)와 `test/logs/lab-grid-summary.txt` 5절 (a)(가짜 체인, 넘긴 뒤 끊김 15/15칸 분실)예요.
+midnight-js `submitTx`는 거래가 블록에 들어간 걸 확인한 **뒤에야** 새 비공개 상태를 저장해요. 그 사이에 탭이 닫히거나 프로세스가 죽거나 연결이 끊기면, 거래는 체인에 들어갔는데 기기엔 옛 상태가 남아요. 그 뒤 같은 상태로 하는 호출은 계속 실패해요. 투표 DApp이라면 표가 사라져요(SDK 문서에도 "Private state updates are NOT stored"라고 적혀 있어요). 일반 SDK 대조 기록은 `test/logs/devnet-F5.txt`(로컬 devnet)와 `test/logs/lab-grid-summary.txt` 5절 (a)(가짜 체인, 넘긴 뒤 끊김 15/15칸 분실)예요. 공개된 앱 네 개를 call-guard 없이 로컬 devnet에서 일부러 끊었을 때도 240회 중 126회가 잘못됐어요(상태를 잃거나 같은 일이 두 번 올라감, [시험 결과](#시험-결과)의 T1).
 
 이 틈은 짧지 않아요. Preview에서 증명·잔액 맞추기가 끝나 거래를 지갑에 넘긴 뒤 저장까지 중앙값 약 21.5초가 걸렸어요(끊김 없는 5회, testkit 지갑). 대부분은 지갑 제출 호출이 돌아오기를 기다린 시간이고, 제출이 돌아온 뒤 저장까지는 약 0.4초였어요. 노드가 거래를 받은 시각은 기록하지 않았어요. 사람이 그 사이에 탭을 닫을 수 있는 시간이에요(정의와 정정은 한계 4).
 
@@ -181,7 +181,7 @@ callTx: { txId: 'fa2c6f11…63bc823', status: 'SucceedEntirely', blockHeight: 2,
 
 - 이 예시에는 `providers.config.ttlSeconds`가 없어요. 진짜 midnight-js는 `ttlSeconds`(초)로 거래의 TTL을 정하고, call-guard는 그 거래에서 TTL을 밀리초 시각으로 읽어요. 이 예시에서는 가짜 SDK가 거래를 직접 만들면서 TTL을 밀리초 시각(`Date.now() + 600_000`, 지금부터 10분)으로 넣고 `inspect`가 그 값을 돌려줘서 `ttlSeconds`가 필요 없어요. `ttlSeconds: 600`과 `ttl: Date.now() + 600_000`은 같은 10분이에요.
 
-첫 실행은 거래가 "체인"에 들어간 뒤 저장 전에 죽어요. 일반 SDK라면 여기서 `votes: 1`을 잃어요. 다시 실행하면 일지와 체인을 맞춰 `stored`가 돼요. 다시 하려면 `journal/`, `fake-chain.json`, `fake-state.json`을 지워요. `MemoryJournalStore`(메모리 일지)는 프로세스가 끝나면 사라지니, 재시작을 흉내 내려면 위처럼 `FileJournalStore`를 써요.
+첫 실행은 거래가 "체인"에 들어간 뒤 저장 전에 죽어요. 이 가짜 체인에서는 일지가 없으면 여기서 `votes: 1`을 잃어요(일반 SDK도 확정을 본 뒤에 저장해요). 다시 실행하면 일지와 체인을 맞춰 `stored`가 돼요. 다시 하려면 `journal/`, `fake-chain.json`, `fake-state.json`을 지워요. `MemoryJournalStore`(메모리 일지)는 프로세스가 끝나면 사라지니, 재시작을 흉내 내려면 위처럼 `FileJournalStore`를 써요.
 
 다른 결과도 이 예시를 한두 줄 고쳐서 볼 수 있어요(새로 하기 전에 위 파일 셋을 지워요).
 
@@ -257,7 +257,7 @@ try {
 }
 ```
 
-- **새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때, 그리고 `wasRefused(e)`가 참이고 같은 guard로 다시 할 때뿐이에요**(I35). `wasNotSent`는 이 호출의 바이트가 노드에 가기 **전에** 난 오류에만 참이에요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·`JournalUnreadableError`도 참이에요. 노드에 넘기기 전에 난 남의 오류(인덱서, 증명, 지갑, 일지 쓰기)는 같은 문장의 `NotSentError`로 감싸 나오고, 원래 오류는 `e.cause`에 있어요. `midnightProvider.submitTx` 안에서 지갑이 **명시적으로 거절**한 것(`type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected` 또는 `PermissionRejected`)은 `WalletRefusedError`예요. **`NotSentError`가 아니고, `wasNotSent(e)`는 거짓, `wasRefused(e)`가 참이에요.** 지갑이 바이트를 넘긴 **뒤에** 거절이라고 답할 수 있어서 그 항목은 **지우지 않고** 거절 표시(`refused`)를 적어 `e.refusedEntry`로 남겨요. TTL + 여유(`e.settlesAfter`)까지 체인에서 정하고 다시 보내지 않아요(I47). 다음 호출을 막지는 않아요: 같은 guard의 다음 `callTx`·`open()`이 먼저 그 항목을 체인에 묻고, 착지했으면 보내지 않고 `RefusedCallLandedError`(`PendingCallError`의 하위, `settled`가 보통 `stored`)를 던져요. 거절 바로 뒤라 아직 안 보일 수 있으면, 새 바이트가 나가기 직전에 거절부터 30초(`refusedSettleMs`)가 찰 때까지 계속 물어요. 그래서 "다시 해도 괜찮아요"는 **같은 일지를 쓰는 guard로** 다시 할 때만 맞는 말이에요(다른 기기·지운 일지로 다시 하면 이 확인이 없어요). 지갑의 오류가 `e.cause`예요("취소했어요"를 보일 수 있음). 지갑이 다른 모양으로 거절을 알리면 앱의 `submitTx`가 `NotSentError`를 던지면 같아요. `type` 없는 `{ code: 'Rejected' }`는 거절로 읽지 않아요: 모호한 쪽(`CallNotStoredError`, `pending`, `cause` 있음)이라 TTL + 여유까지 기다려요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던져요. 넘겼을 수 있는 지갑 오류(`Disconnected`, `InternalError`, `InvalidRequest`, 전송 오류)는 `CallNotStoredError`(`pending` 등)이고, 그 오류가 `e.cause`, 언제까지 기다리는지가 `e.settlesAfter`예요(`watch()`가 그때 정리). `CallNotStoredError`와 `InvariantError`는 거짓이에요. 그 밖에는 `reconcile()`만 다시 해요. 같은 요청을 두 번 보내면 두 번 반영되는 계약이면 아래 "같은 요청을 두 번 보내면" 절도 읽어요.
+- **새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때, 그리고 `wasRefused(e)`가 참이고 같은 guard로 다시 할 때뿐이에요**(I35). **예외는 `RefusedCallLandedError`예요:** 이번 호출은 안 보냈으니 `wasNotSent`가 참이지만 앞 거래가 이미 들어갔어요. 새 요청을 권하지 말고 "이미 됐어요"를 보여요. `wasNotSent`는 이 호출의 바이트가 노드에 가기 **전에** 난 오류에만 참이에요. `PendingCallError`·`CoinConflictError`·`JournalValueError`·`JournalUnreadableError`도 참이에요. 노드에 넘기기 전에 난 남의 오류(인덱서, 증명, 지갑, 일지 쓰기)는 같은 문장의 `NotSentError`로 감싸 나오고, 원래 오류는 `e.cause`에 있어요. `midnightProvider.submitTx` 안에서 지갑이 **명시적으로 거절**한 것(`type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected` 또는 `PermissionRejected`)은 `WalletRefusedError`예요. **`NotSentError`가 아니고, `wasNotSent(e)`는 거짓, `wasRefused(e)`가 참이에요.** 지갑이 바이트를 넘긴 **뒤에** 거절이라고 답할 수 있어서 그 항목은 **지우지 않고** 거절 표시(`refused`)를 적어 `e.refusedEntry`로 남겨요. TTL + 여유(`e.settlesAfter`)까지 체인에서 정하고 다시 보내지 않아요(I47). 다음 호출을 막지는 않아요: 같은 guard의 다음 `callTx`·`open()`이 먼저 그 항목을 체인에 묻고, 착지했으면 보내지 않고 `RefusedCallLandedError`(`PendingCallError`의 하위, `settled`가 보통 `stored`)를 던져요. 거절 바로 뒤라 아직 안 보일 수 있으면, 새 바이트가 나가기 직전에 거절부터 30초(`refusedSettleMs`)가 찰 때까지 계속 물어요. 그래서 "다시 해도 괜찮아요"는 **같은 일지를 쓰는 guard로** 다시 할 때만 맞는 말이에요(다른 기기·지운 일지로 다시 하면 이 확인이 없어요). 지갑의 오류가 `e.cause`예요("취소했어요"를 보일 수 있음). 지갑이 다른 모양으로 거절을 알리면 앱의 `submitTx`가 `NotSentError`를 던지면 같아요. `type` 없는 `{ code: 'Rejected' }`는 거절로 읽지 않아요: 모호한 쪽(`CallNotStoredError`, `pending`, `cause` 있음)이라 TTL + 여유까지 기다려요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던져요. 넘겼을 수 있는 지갑 오류(`Disconnected`, `InternalError`, `InvalidRequest`, 전송 오류)는 `CallNotStoredError`(`pending` 등)이고, 그 오류가 `e.cause`, 언제까지 기다리는지가 `e.settlesAfter`예요(`watch()`가 그때 정리). `CallNotStoredError`와 `InvariantError`는 거짓이에요. 그 밖에는 `reconcile()`만 다시 해요. 같은 요청을 두 번 보내면 두 번 반영되는 계약이면 아래 "같은 요청을 두 번 보내면" 절도 읽어요.
 - 성공 값의 `journal`은 일지 정리 결과예요: `removed`(지움), `kept`(지우기 실패, 다시 읽어 남은 것을 확인함), `unknown`(지웠는지 확인 못 함). 셋 다 새 상태는 저장된 뒤라 `stored`예요. `kept`·`unknown`이면 다음 `reconcile()`이 쓰기·제출 없이 일지만 정리해요(I31). `cleanup`은 끝난 뒤 실패한 정리 단계(지금은 프로세스 간 잠금 해제 실패) 목록이고, 결과를 바꾸지 않아요(I30, `warning` 사건도 나감).
 - **저장 뒤의 앱 뒤처리는 call-guard가 다시 해 주지 않아요.** 끊긴 호출을 `reconcile()`이 `stored`로 저장해도, 앱이 `submitCallTx` 뒤에 하던 일(화면 캐시, "내 기록" 목록, 알림)은 아무도 다시 안 해요. 뒤처리는 비공개 상태에서 다시 계산하거나, 두 번 해도 같게 짜요.
 - `reconcile()`은 끊긴 호출이 착지했으면 그 자리에서 새 비공개 상태를 저장해요. 그래서 명령마다 시작할 때 부르면 `state` 같은 읽기 전용 명령에서도 저장이 일어날 수 있어요.
@@ -350,7 +350,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 
 ### 0.1.1 B 묶음: 스스로 정리, `watch`, `wrap`, `open`
 
-B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이고, 시험은 가짜 SDK의 `npm test`(B1–B9 단위, 모델, 변이 X36–X48)뿐이에요. 실제 devnet·Preview·Chromium에서는 아직 돌리지 않았어요.
+B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가짜 SDK의 `npm test`(B1–B9 단위, 모델, 변이 X36–X48)뿐이었어요. 그 뒤 판을 어디서 돌렸는지는 한계 3에 있어요.
 
 - **`callTx`가 남은 앞 호출을 먼저 정리해요(B1).** 같은 비공개 상태의 자리에 앞 호출의 항목이 남아 있으면, `callTx`는 그 항목을 `reconcile()`과 **똑같이** 한 번 정리해요: 같은 잠금 안, 같은 판정표, 같은 실행 중 검사, `settled` 사건 하나. `stored`·`dropped`로 정리되고 항목이 남지 않았으면(`journal`이 `kept`가 아니면) 자리를 잡고 새 호출을 이어가요(앞 호출이 착지했으면 그 상태 위에서 새 호출을 만들어요). 아니면(`pending`·`offline`·`conflict`·`undecidable`·`busy` 등, 또는 정리했지만 항목이 남음) `PendingCallError`이고, `e.settled`가 그 정리 결과예요. `conflict`·`undecidable`이면 `e.settled.entry.id`와 `e.settled.storedHash`를 `resolve()`에 넘길 수 있어요. 죽은 주인의 예약도 이제 `settled` 사건을 내고 지워요. 그래서 시작 때 `reconcile()`을 빼먹어도 잃지는 않지만, 시작 때 `reconcile()`은 그대로 권해요(다른 비공개 상태의 항목은 `callTx`가 보지 않아요). `open()`도 같은 자리 규칙이에요.
 - **`reconcile({ deadlineMs, signal })`(B1).** 앱 시작을 붙잡지 않으려면 마감(밀리초)이나 `AbortSignal`을 줘요. 그때까지 보지 못한 항목은 `offline`(`detail`이 `not looked at: …`, `reason: 'not-looked-at'`, 읽기·쓰기 없음)이고 `journal`은 `'unknown'`이에요(G 고침, I40: 안 봤으니 남았다고 말하지 않아요. 그 사이 다른 탭이 정리했을 수 있어요). 그리고 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`)예요. 그 정리는 잠금 안에서 끝까지 가서, 끝날 때 자기 `settled` 사건을 내요. 일지 목록 자체를 마감 안에 못 읽으면 던져요(아무것도 정리 안 함). `deadlineMs`는 0 이상의 유한한 수여야 해요.
@@ -420,7 +420,7 @@ B 묶음(`3d364e0`)에서 더한 것이에요. 판 번호는 아직 0.1.1-rc1이
 
 ### 0.1.1-rc3 고침(독립 인수): 다시 누름, 표식, 다른 망의 저장소
 
-독립 인수가 rc3에서 찾은 것을 고쳤어요([ACCEPTANCE-RC3](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3.md), 고친 뒤의 재기 [ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md)). 고친 뒤의 독립 인수는 아직이에요.
+독립 인수가 rc3에서 찾은 것을 고쳤어요([ACCEPTANCE-RC3](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3.md), 고친 뒤의 재기 [ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md)). 고친 뒤 독립 합격 시험 2회차([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 1회차의 무거운 실패(조용한 두 번 착지, 착지했는데 `wasNotSent=true`, `fastDrop` 분실)는 다시 나오지 않았어요. 그래도 표 전체는 통과하지 못했어요(한계 12·27, E2E 일부 안 돌림).
 
 - **거절은 "안 보냄"이 아니에요.** `WalletRefusedError`는 `NotSentError`가 아니고 `wasNotSent`가 거짓, 새 `wasRefused`가 참이에요.
 - **거절 뒤 바로 다시 누르면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
@@ -466,7 +466,7 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 
 call-guard는 같은 인자의 두 번째 `callTx`를 **새 작업**으로 봐요. 막지 않아요. 앞 호출이 끝난 뒤(`stored`·`dropped`) 같은 요청을 또 보내면, 누적형 계약(잔액 더하기, 카운터, 같은 사람의 여러 표를 받는 계약)에서는 두 번 반영돼요.
 
-- 새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요(지갑 거절 `wasRefused(e)`는 같은 guard로 다시 할 때만). 이때는 앞 거래가 체인에 들어가지 않았음이 확인된 거예요.
+- 새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요(지갑 거절 `wasRefused(e)`는 같은 guard로 다시 할 때만). 예외는 `RefusedCallLandedError`예요: `wasNotSent`가 참이어도 앞 거래가 이미 들어갔으니, 또 보내면 두 번 반영돼요.
 - `CallNotStoredError`(`pending`·`offline`·`busy` 등)나 넘겼는지 모르는 오류 뒤에는 새 요청을 권하지 말고 `reconcile()`만 다시 해요. 앞 거래가 아직 들어갈 수 있어요.
 - 응답을 잃은 뒤에도 "같은 작업"임을 알아봐야 하면 call-guard 밖에서 풀어야 해요. 앱이 작업 식별자와 결과를 따로 보관하거나, 계약이 같은 작업을 두 번 받지 않게(일회용 값, 순번) 만들어요.
 - 모델 시험은 이 규칙대로만 다시 요청하는 모의 사용자로 이것을 봐요: N번 의도하면 체인 반영 N = 기기 합계 N, 남은 일지 0(`P-intent`, 1000명). 사람 사용자로는 재지 않았어요.
@@ -546,7 +546,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - **다른 망의 저장소는 붙이지 않아요.** 저장소에 망 id, 제네시스(0번 블록), 1번 블록을 함께 적고, 다르면 `open()`·`create()`와 모든 쓰기가 `VaultNetworkError`(`storedNetwork`, `currentNetwork`)를 던져요. 아무것도 안 지우고, 맨 `get()`은 읽기가 되고, 원래 망으로 돌아가면 그대로 열려요. 같은 망 id와 제네시스로 다시 만든 devnet도 1번 블록으로 갈라요. 이 칸이 없는 옛 저장소는 그대로 열리고 다음에 망을 읽을 때 채워요. 옛 망의 상태를 치우고 새 망에서 시작하려면 `archive()` 뒤 `rebaseNetwork()`예요.
 - guard와는 `privateStateProvider: vault`, `scope: vault.scope`로 묶어요. 쓰는 법과 한계 전부: [vault/README.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/vault/README.md).
 - 시험(실제 Chromium 1243, `test/logs/vault-*.txt`): V1 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료 × 20 = **80/80** 상태·서명 키 같음. V2 두 탭 `update()` 50회씩 → **3/3회** 100 반영·세대 +100(감싸지 않은 대조군은 3회 모두 쓰기를 잃음: 7개, 18개, 14개, `test/logs/vault-browser-v2.txt`). 소금 경주 상태·서명 키 각 **0/10**(대조군 10/10). V3 프로필 파일 전체 표식 **0건**(대조군은 찾힘). V4 본체 브라우저 시험이 vault 위에서 8종 8/8, 전체 **14/14**. 망 바뀜 Q4 20/20, "망 검사 빼기" 변이 20/20 빨강(`test/logs/vault-q4.txt`).
-- **정직한 상태:** 가짜 체인 + 실제 Chromium이에요. 실제 devnet·Lace로는 안 돌렸고, 제3자 앱에 끼우기(V5, bboard)는 아직이에요. 서명 키 멤버 셋(`signingKeyMeta` 등)은 VAULT3(`ac0ff11`)에서 더했어요. 서명 키가 든 백업의 내보내기·가져오기는 Node + memory-level의 진짜 vault 위에서만 시험했어요(`test/logs/portable-realvault.txt`).
+- **정직한 상태:** 가짜 체인 + 실제 Chromium이에요. 실제 devnet에서는 시작 길 안에서 Node로만 돌렸고(합격 시험 2회차), 브라우저 + devnet과 Lace로는 안 돌렸어요. 제3자 앱에 끼우기(V5, bboard)는 아직이에요. 서명 키 멤버 셋(`signingKeyMeta` 등)은 VAULT3(`ac0ff11`)에서 더했어요. 서명 키가 든 백업의 내보내기·가져오기는 Node + memory-level의 진짜 vault 위에서만 시험했어요(`test/logs/portable-realvault.txt`).
 
 ### portable: 백업 내보내기·가져오기
 
@@ -577,8 +577,8 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 ## 한계
 
 1. **사람이 실제로 겪은 기록은 0건이에요.** 모든 근거는 일부러 끊은 시험이에요. 호출당 실제 유실 빈도는 몰라요.
-2. **Lace 지갑으로는 시험하지 않았어요.** 지갑은 testkit 지갑(wallet-sdk-facade)을 따로 띄워 대신했어요.
-3. **midnight-js 6.0.x에서만 시험했어요.** 0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 설치 smoke, T3(lab 격자 + 로컬 devnet, [docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md))예요. 아래 "시험 결과"의 나머지 기록은 0.1.0 이전 판이에요. Preview·실제 Lace에서는 rc2를 돌리지 않았어요.
+2. **call-guard를 실제 Lace에 붙여 돌린 적은 없어요.** 지갑은 testkit 지갑(wallet-sdk-facade)을 따로 띄워 대신했어요. Lace만 따로 본 것은 있어요(2026-12-22, 스토어 배포판 2.5.3, 자체 devnet, NIGHT 이체. 계약 호출 아님): 노드 연결을 끊으면 거래가 들어갔는데도 약 40초 동안 답이 없었고(1회), 만료된 거래의 거절은 이름 `Error`, 빈 메시지, `code` 없음이었어요(2/2). 거절 답은 한계 24예요.
+3. **midnight-js 6.0.x에서만 시험했어요.** 0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 설치 smoke, T3(lab 격자 + 로컬 devnet, [docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md))예요. 0.1.1-rc3 후보(`70ac09b`, 판 고정 아님)는 독립 합격 시험 2회차에서 자동 시험 묶음과 로컬 devnet 장면을 돌렸어요([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md)). 아래 "시험 결과"의 나머지 기록은 0.1.0 이전 판이에요. Preview·실제 Lace에서는 rc2·rc3를 돌리지 않았어요.
 4. **약 21.5초라는 틈은 testkit 지갑, 계약 1개, 끊김 없는 5회 기준이고, 잰 구간은 "지갑에 넘긴 뒤(증명·잔액 맞추기 끝) → 저장"이에요.** 지갑 제출이 돌아온 뒤 저장까지는 약 0.4초이고, 노드가 거래를 받은 시각은 기록하지 않았어요. 21.5초의 대부분은 testkit 지갑의 제출 호출이 돌아오기까지의 시간이라, Lace가 더 빨리 돌려주면 줄 수 있어요. 로컬 devnet(브라우저 시험)에서는 제출 뒤 저장까지 약 1초였어요. **정정:** `test/logs/preview-RESULT.md`의 "거래가 기기를 떠난 뒤 … 약 21.5초", "노드가 받고 최종 확정될 때까지 기다림 약 21초"는 잰 구간이 아니에요. 원본 `test/logs/preview-run2.txt`의 `bal`·`sub`·`saved`는 지갑 `/balance` 반환, 지갑 `/submit` 반환, 저장 시각이에요(`test/rolling.ts:33-34`). 끊김 없는 5회(#9·#11·#23·#24·#29)에서 `bal`→`saved` 중앙값 21,515ms(18,460~22,251), `sub`→`saved` 중앙값 407ms예요. 그 로그는 시험 장치 기록이라 고치지 않고 여기서 정정해요.
 5. **다른 기기에서 바꾼 비공개 상태는 감지하지 못해요.** 한 기기의 일지와 저장소만 봐요.
 6. **부하 분산기 뒤에 높이가 다른 인덱서 복제본이 여럿이면** 착지한 거래를 "없음"으로 볼 수 있는 틈이 남아요. `indexerUri`를 인덱서 하나(또는 고정 세션)로 두면 없어져요. 이런 인덱서로는 시험하지 않았어요. 인덱서의 전제(착지한 거래는 결과와 함께 찾음, 없는 번호는 명시적 빈 답, 연속 100회 높이가 줄지 않고 같은 높이의 해시가 같음, 제네시스 해시가 읽힘)는 실제 인덱서 하나씩으로 확인했어요: Preview 8/8(rc5 조회와 구간·호출 정보 검사 P5 포함, `test/logs/indexer-live-F5.txt`; 앞선 7/7 `test/logs/indexer-live.txt`는 rc4 이전 조회), 로컬 devnet 8/8(`test/logs/indexer-live-devnet-F5.txt`), 두 망의 제네시스가 다름(`test/logs/indexer-live-devnet.txt`).
@@ -587,7 +587,7 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 9. **조사한 제3자 DApp 26개 중 일지가 꼭 필요한 건 6개예요.** 나머지는 상태가 체인에 다 있거나, 비밀을 주 비밀에서 파생하면 일지 없이 풀려요(DESIGN.md).
 10. **비공개 상태의 값 범위가 닫혀 있어요**(I26, "쓰는 법" 전제 셋째). 범위 밖 값이 든 상태로는 호출이 시작되지 않아요(`JournalValueError`, 아무것도 안 보냄). 저장된 상태가 대기 중에 범위 밖 값으로 바뀌면 `reconcile`은 해시로 정하지 않고 `conflict`(아무것도 안 씀, 항목 남김)로 돌려주니 `resolve()`로 정하세요. `stateHash`는 0.1.0-rc2부터 객체 열쇠 순서와 무관해요. 그래서 rc1이 남긴 일지 항목은 `conflict`로 보일 수 있으니, 올리기 전에 rc1로 `reconcile()`해서 일지를 비우세요. 그런 항목도 `resolve()`로 정할 수 있어요(0.1.0-rc3부터 `resolve(key, 'store')`가 저장 뒤 거짓 I5 오류 없이 항목을 지워요). 실제 DApp 상태에 이런 값이 얼마나 흔한지는 조사하지 않았어요.
 11. **인덱서가 확정된(finalized) 블록만 보여 준다는 전제에 기대요.** `stored`(저장)와 `dropped`(버림의 근거인 체인 시간)는 인덱서가 보여 준 블록이 되돌려지지 않는다는 뜻이에요. Midnight 인덱서(`midnight-indexer` v4.4.0)는 노드의 확정 블록 구독만 원천으로 써요(코드 읽기: `chain-indexer/src/application.rs:422`, `src/domain/node.rs:36-43`; 돌린 이미지 4.4.101과 같은 판인지는 확인 못 함). 확정 전 블록을 보여 주는 인덱서나 직접 만든 `ChainReader`라면 되돌려진 블록 때문에 착지하지 않은 거래를 저장할 수 있어요(docs/INVARIANTS.md I1 "전제").
-12. **빌드·증명에는 시간 제한이 없어요.** `createUnprovenCallTx`나 증명 서버가 멈추면 그 `callTx`는 끝나지 않고, 그 비공개 상태의 다음 호출은 그 프로세스를 끝낼 때까지 `PendingCallError`, `reconcile`은 `busy`예요(같은 프로세스든 같은 일지 폴더를 쓰는 다른 프로세스든: 멈춘 호출도 `hold`를 계속 새로 적어요). 블록 기다림만 `waitMs`로 묶여 있어요. 아무것도 보내지 않았으니 안전 문제는 아니고, 프로세스를 끝내면 다음 호출이 그 예약을 지우고 시작해요. 필요하면 증명 공급자 쪽에 시간 제한을 두세요.
+12. **빌드·증명과 지갑의 제출 답에는 시간 제한이 없어요.** **제출:** 지갑의 `submitTx`가 끝내 답하지 않으면 거래가 들어갔어도 `callTx`가 끝나지 않고 저장도 안 해요. rc3 후보(`70ac09b`)로 로컬 devnet에서 10/10이 체인 +1 / 기기 0이었어요(120초 관찰, 대역 지갑). 페이지를 새로 열면 저장되지만(16/16) 새로 열라고 알려 주지 않으니, 앱이 오래 답이 없을 때 새로 열기를 권하세요. **빌드·증명:** `createUnprovenCallTx`나 증명 서버가 멈추면 그 `callTx`는 끝나지 않고, 그 비공개 상태의 다음 호출은 그 프로세스를 끝낼 때까지 `PendingCallError`, `reconcile`은 `busy`예요(같은 프로세스든 같은 일지 폴더를 쓰는 다른 프로세스든: 멈춘 호출도 `hold`를 계속 새로 적어요). 블록 기다림만 `waitMs`로 묶여 있어요. 이 경우는 아무것도 보내지 않았으니 안전 문제는 아니고, 프로세스를 끝내면 다음 호출이 그 예약을 지우고 시작해요. 필요하면 증명 공급자 쪽에 시간 제한을 두세요.
 13. **해시와 일지 쓰기는 동기이고 상태 크기에 비례해요.** 정규 해시(`stateHash`)는 1MB 상태에 한 번 약 0.25초(8MB 약 1.9초) 이벤트 루프를 멈춰요. 호출 하나가 해시 4번쯤과 일지 쓰기 3번을 하니 1MB 상태면 합쳐 1초가 넘어요. 보통의 비공개 상태(열쇠, 카운터; 투표 DApp 크기면 범위 검사와 해시를 합쳐 호출당 약 0.014ms)에서는 무시할 만해요(Fable F2 측정, `docs/FABLE-REVIEW-F2.md` "성능").
 14. **`scope` 없이 적힌 항목은 `scope` 있는 guard가 건드리지 않아요**(I29, 0.1.1). rc3 이하나 `scope` 없이 만든 항목은 `scope` 있는 guard에게 `foreign`이에요(저장·삭제·`resolve` 안 함). 그 항목을 만든 계정에서 `scope` 없는 guard로 `reconcile()`해 비운 뒤 `scope`를 주기 시작하세요("계정 이전 절차"). 0.1.0까지는 `scope` 있는 guard도 옛 항목을 예전처럼 정리해서, 다른 계정의 guard가 열면 그 계정 저장소에 쓸 수 있었어요. `scope`를 준 guard는 같은 (계약, 비공개 상태 id)에 그런 옛 항목이 남아 있으면 새 호출을 `PendingCallError`로 막아요. 옛 항목이 읽히지 않으면(비밀번호가 다름, 파일 손상, 읽기 오류) `discard(key)` 전까지 막혀요(0.1.0-rc5부터). 반대로 `scope`를 빼거나 값을 바꾸는 쪽은 막지 못해요("쓰는 법" 전제 넷째의 양방향 전제). `scope` 값이 계정을 제대로 가르는지는 앱 몫이고, 실제 Lace 계정 전환으로는 시험하지 않았어요(가짜 SDK, 실제 Chromium + 가짜 인덱서 `test/browser/run.ts`; I28·I29의 Chromium 시험 9–14번은 A13에서 돌려 14/14, `test/logs/browser-A13.txt`).
 15. **인덱서 세부 정보(`detail`) 글자에 길이 상한이 없어요.** 직접 만든 `ChainReader`가 구간·호출을 수천 개 주면 `detail`이 수만 자가 되고, 16자 이하 주소·진입점의 제어 문자는 걸러지지 않아요. 판정과 저장 상태에는 닿지 않고 이벤트·오류 글자만 길어져요(Fable F5 권장 2, `docs/FABLE-REVIEW-F5.md`; `src/`를 고정하려고 0.1.0에서 고치지 않음). 모델 시험의 무작위 생성기에 읽기 실패 단계(`corrupt`·`eio`)는 0.1.1-rc1에 더했어요. 올림은 여전히 고정 시나리오 3개로만 봐요(F5 권장 3).
@@ -599,10 +599,10 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 21. **vault: OS 크래시·전원 차단은 마지막 쓰기를 잃을 수 있어요.** 일지 DB(IndexedDB 일지)와 Level DB 사이의 쓰기 순서는 보장하지 않아요. V1의 80/80은 새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료이고 이 둘 밖이에요(vault 한계 2).
 22. **vault: vault를 거치지 않은 쓰기는 감지만 해요.** 맨 Level이나 다른 코드의 쓰기는 다음 접근에서 `outsideWrites + 1`, 세대 +1, `warning`으로 알리고 지우지 않아요. 그런 쓰기끼리 직렬화는 없고, 범위 밖(`'opaque'`) 값에서 범위 밖 값으로 바뀐 쓰기는 해시가 같아 감지하지 못해요(vault 한계 3).
 23. **vault: `deviceSecret()`은 비밀번호를 IndexedDB에 평문으로 둬요.** 같은 기기의 코드·사람에게 보호가 없어요. 그 DB를 잃으면 저장소는 읽기 불가로 멈춰요(덮어쓰거나 지우지는 않음). 백업에 실리지 않아요(vault 한계 5).
-24. **지갑 거절 뒤 "다시 해도 괜찮아요"는 같은 일지에서만 맞아요**(I35 S8). 거절된 항목을 먼저 묻는 것은 같은 일지를 쓰는 guard예요. 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청이 늦게 착지해 두 번 될 수 있어요. **같은 일지에서도 30초 창 뒤가 남아요:** 다시 누르면 거절부터 30초(`refusedSettleMs`)까지 앞 거래를 기다렸다 보내는데, 거절됐다던 거래가 그보다 늦게 보이면 둘 다 착지해요. 조용하지는 않아요: `conflict`(`double-landing`)로 사람에게 가요. 잰 것(로컬 devnet, 6초 블록): 넘긴 뒤 보이기까지 25번에서 13.1–19.7초(중앙값 16.7초), 부하가 걸린 한 번은 거절 뒤 22.6초라 여유는 7초쯤, 블록 하나예요. 창을 끄면 2/2가 둘 다 착지했고, 창을 켠 뒤 30초를 넘긴 사례는 나오지 않았어요. 더 느린 망이면 `refusedSettleMs`를 늘리세요. 완전히 막으려면 TTL + 여유(약 12분)를 기다려야 해서 고르지 않았어요. **비용:** 진짜 거절 뒤 바로 다시 누르면 창의 나머지만큼 느려요(devnet 3/3에서 약 17.5초 → 44.5–46.4초). **얼마나 생기나:** 공개된 Lace 확장 2.5.3의 소스를 읽으면 `submitTransaction`은 보내기 **전**에만(지갑이 잠김, 또는 잠금 해제 창을 닫음) `Rejected`를 돌려줘요. 그러면 "거절 뒤 착지"는 앱이 `submitTx`를 자기 재시도로 감쌀 때 생겨요. 이것은 소스 읽기이고 체인에서 재지 않았어요.
+24. **지갑 거절 뒤 "다시 해도 괜찮아요"는 같은 일지에서만 맞아요**(I35 S8). 거절된 항목을 먼저 묻는 것은 같은 일지를 쓰는 guard예요. 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청이 늦게 착지해 두 번 될 수 있어요. **같은 일지에서도 30초 창 뒤가 남아요:** 다시 누르면 거절부터 30초(`refusedSettleMs`)까지 앞 거래를 기다렸다 보내는데, 거절됐다던 거래가 그보다 늦게 보이면 둘 다 착지해요. 조용하지는 않아요: `conflict`(`double-landing`)로 사람에게 가요. 잰 것(로컬 devnet, 6초 블록): 넘긴 뒤 보이기까지 25번에서 13.1–19.7초(중앙값 16.7초), 부하가 걸린 한 번은 거절 뒤 22.6초라 여유는 7초쯤, 블록 하나예요. 창을 끄면 2/2가 둘 다 착지했고, 창을 켠 뒤 30초를 넘긴 사례는 나오지 않았어요. 더 느린 망이면 `refusedSettleMs`를 늘리세요. 완전히 막으려면 TTL + 여유(약 12분)를 기다려야 해서 고르지 않았어요. **비용:** 진짜 거절 뒤 바로 다시 누르면 창의 나머지만큼 느려요(devnet 3/3에서 약 17.5초 → 44.5–46.4초). **언제 생기나:** 실제 Lace 2.5.3을 devnet에서 돌려 보니(2026-12-22, call-guard 없이) 한 번의 `submitTransaction`이 보낸 뒤 `Rejected`로 답한 적은 없었고 소스에도 그런 길이 없었어요. **같은 바이트를 다시 내면** 생겨요: 보낸 뒤 확장이 꺼졌거나(5회) 자동으로 잠겼을 때(1회) 다시 내자 6/6이 `Rejected`였는데 거래는 모두 들어갔어요. 그래서 앱이 `submitTx`를 자기 재시도로 감싸면 만날 수 있어요. 실제 사용에서 얼마나 잦은지는 몰라요.
 25. **`open({ phase: 'submitted' })`는 옆의 거절된 호출을 지나간 것으로 적지 않아요**(I35 8 남은 틈). 이미 보낸 호출을 다른 기기에서 옮겨 와 옆으로 옮긴 거절된 호출 곁에 열면 `passedRefused`가 없어요. 둘 다 착지하면 연 호출은 혼자인 듯 `stored`, 옆 호출은 `conflict`(이유 `double-landing`이 아님)로 사람에게 가요(`test/portable.realvault.ts` "limit"). portable은 이 길에 들어가지 않아요: 옆 항목이 있는 키는 내보내지도 가져오지도 않아요(`busy`, open 직전에 다시 물어 `race`). 앱이 `open()`을 직접 부를 때만 남아요.
 26. **`type` 없는 `{ code: 'Rejected' }`는 거절이 아니에요**(S8 좁힘). 모호한 쪽(`CallNotStoredError`, `pending`)이라 TTL + 여유까지 그 비공개 상태의 다음 호출을 기다리게 해요. 진짜 DApp connector 오류는 `type`을 실어요. 앱이 확실히 안 보낸 것을 알면 `submitTx`에서 `NotSentError`를 던져요.
-27. **앱이 저장이 끝난 상태를 스스로 덮어쓰면 막지 못해요**(심사 장면 H13). 끊긴 호출을 다음 시작 때 정리해 저장한 **뒤에** 앱이 새로 만든 값을 `set()`으로 쓰면, 열린 항목이 없고 원해서 한 쓰기와 구별할 표시도 없어요. 첫 값은 `set()` 대신 vault `create()`(시작 길 `joinAsNew()`)로 쓰세요: 저장된 상태가 있으면 거부해요. 정리가 **끝나기 전에** 덮어쓰면 조용하지 않아요: `conflict`로 남고 `resolve(key, 'store', seen)`로 되살려요(`test/vault.h13.ts`).
+27. **앱이 저장이 끝난 상태를 스스로 덮어써도 기본으로는 막지 않아요(엄격 모드 없음)**(심사 장면 H13, 합격 시험 2회차에서 10/10 분실). 끊긴 호출을 다음 시작 때 정리해 저장한 **뒤에** 앱이 새로 만든 값을 `set()`으로 쓰면, 열린 항목이 없고 원해서 한 쓰기와 구별할 표시도 없어요. 첫 값은 `set()` 대신 vault `create()`(시작 길 `joinAsNew()`)로 쓰세요: 저장된 상태가 있으면 거부해요. 정리가 **끝나기 전에** 덮어쓰면 조용하지 않아요: `conflict`로 남고 `resolve(key, 'store', seen)`로 되살려요(`test/vault.h13.ts`).
 28. **vault 저장소의 비밀번호는 한글·악센트 글자의 꼴(NFC·NFD)이 다르면 다른 비밀번호예요.** 앱이 비밀번호를 받을 때 `.normalize('NFC')`를 하세요. 틀리면 읽기 불가로 멈추고 지우지 않아요. 일지와 백업 파일(portable)은 두 꼴을 다 시도해요.
 29. **설치한 꾸러미에서 안 되는 것 둘.** `lab --runner tab`·`all`, `lab --bench`, `lab --mutants`는 저장소의 소스와 시험 파일이 있어야 해서 한 줄 오류로 멈춰요(종료 4). 브라우저용 `browserBundle()`은 공개 진입점이 없어요: 앱에서 진단 묶음이 필요하면 저장소의 `support/browser.ts`를 복사하거나 Node에서 `npx call-guard doctor --bundle`을 쓰세요.
 
@@ -639,7 +639,7 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 
 ## 시험 결과
 
-기록 경로는 저장소 기준이에요(`test/`는 꾸러미에 없어요). 이 글의 `test/`·`docs/gate3/`·`docs/product/`·`lab/*.ts` 같은 코드 글꼴 경로는 저장소에서 찾아요. 꾸러미에 든 문서는 링크로 걸었어요. 저장소 CI(`.github/workflows/ci-call-guard.yml`)가 `npm test`, 망가뜨리기(이름 붙은 12개와 덤 전부 요구), 두 프로세스, Chromium 8종과 평문 검사, 꾸러미 설치 smoke를 돌려요. 아래 표의 기록은 손으로 돌린 결과예요. **0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 smoke, T3뿐이에요.** 나머지 줄은 0.1.0(=rc5) 이전 판의 기록이에요.
+기록 경로는 저장소 기준이에요(`test/`는 꾸러미에 없어요). 이 글의 `test/`·`docs/gate3/`·`docs/product/`·`lab/*.ts` 같은 코드 글꼴 경로는 저장소에서 찾아요. 꾸러미에 든 문서는 링크로 걸었어요. 저장소 CI(`.github/workflows/ci-call-guard.yml`)가 `npm test`, 망가뜨리기(이름 붙은 12개와 덤 전부 요구), 두 프로세스, Chromium 8종과 평문 검사, 꾸러미 설치 smoke를 돌려요. 아래 표의 기록은 손으로 돌린 결과예요. **0.1.1-rc2로 다시 돌린 것은 `npm test`, 꾸러미 smoke, T3이고, rc3 후보로 돌린 것은 아래 합격 시험 2회차 줄이에요.** 판이 따로 적히지 않은 줄은 0.1.0(=rc5) 이전 판의 기록이에요(lab 격자 비교와 T1은 빼고요).
 
 | 시험 | 환경 | 결과 | 기록 |
 |---|---|---|---|
@@ -655,11 +655,15 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 | 꾸러미 설치 smoke (`node test/pack/smoke.mjs`) | `npm pack` tgz를 새 폴더에 설치, README.en.md의 "Try it without the SDK" 예시를 그대로 돌림 | 0.1.1-rc2(이 갈래): 끊김 → `stored`(votes 1) → 정상 호출(votes 2, `journal: 'removed'`), 진입점 9개(`./start` 포함) 가져오기, `audit`·`lab`·`doctor` 명령 | `test/logs/pack-smoke-begin.txt`, CI의 같은 작업 |
 | 기존 DApp에 끼우는 변경 | `npm pack` 꾸러미를 투표 DApp(일반 SDK)에 설치, 실제 `git diff --stat`, 로컬 devnet 호출 | 소스 추가 15줄, 삭제 3줄(`package.json` +1). 끼운 뒤 호출 3회 모두 `SucceedEntirely`, 저장됨 | `test/logs/adopt-diff-F.txt`; 0.1.0-rc5 꾸러미로 다시 `test/logs/adopt-F5.txt`(앞선 `adopt-F4.txt`, `adopt-F3.txt`) |
 | 직접 짠 일지와의 비교(lab 격자) | 가짜 체인. 격자 셋, 강한 직접 일지 C(`lab/subjects/journal-c.ts`)와 call-guard | 격자마다 숫자가 달라요: 격자 1은 39칸 중 38칸 같음, 격자 3은 64칸 중 23칸 갈림(그중 8칸은 C가 정상인데 call-guard가 사람을 기다림), bench/1은 146칸 중 0칸 갈림. 무엇을 쟀는지는 아래 ["격자 숫자 셋"](#격자-숫자-셋). 비교 우위의 근거가 아니에요 | `test/logs/lab-grid-summary.txt`, `test/logs/lab-grid3-summary.txt`, `test/logs/gate3-bench-fake-summary.txt` |
-| T3: 봉인 대조군보다 나은가 (0.1.1-rc2, 2026-12-22) | lab 격자 146칸 + 다른 출처 장면, 칸마다 10회; 로컬 devnet 18칸 86회. 대조군 B4 = 봉인된 `official-best-real` | **FAIL**: 나은 칸 0(합격선 3칸 이상), 나쁜 칸 lab 1(BS4, 사람 개입) + devnet 7(다음 호출까지 시간, 그중 3칸은 구조적) | `docs/gate3/T3-RESULT.md`, `test/logs/gate3-T3/` |
+| T3: 봉인 대조군보다 나은가 (0.1.1-rc2, 2026-12-22) | lab 격자 146칸 + 다른 출처 장면, 칸마다 10회; 로컬 devnet 18칸 86회. 대조군 B4 = 봉인된 `official-best-real` | **FAIL**: 나은 칸 0(합격선 3칸 이상), 나쁜 칸 lab 1(BS4, 사람 개입) + devnet 7(다음 호출까지 시간, 그중 3칸은 구조적). 기준 5판의 T3는 아직 안 쟀어요 | `docs/gate3/T3-RESULT.md`, `test/logs/gate3-T3/` |
+| 독립 합격 시험 2회차 (0.1.1-rc3 후보 `70ac09b`, 판 고정 아님, 2026-12-22~23) | 가짜 체인, lab, 실제 Chromium, 로컬 devnet(대역 지갑). Preview·실제 Lace는 안 돌림 | **표 전체는 통과 못 함.** 거절 뒤 30초 안에 보이면 두 번 착지 0·분실 0, flow와 시험 빈틈 통과, 자동 시험 묶음 모두 exit 0, 변이 12/12 + 156/156. 미달: 답 없는 제출 devnet 10/10 저장 안 됨(한계 12), H13 10/10 분실(한계 27), E2E 6건 중 지갑 거절은 기대가 낡음·devnet 다시 만들기는 안 돌림 | `docs/gate3/ACCEPTANCE-RC3-R2.md` |
+| T1: 있는 앱이 끊기면 실제로 잘못되나 (call-guard 없음, 2026-12-21~22) | 고른 공개 앱 네 개, 로컬 devnet, Chromium, 시험용 지갑. 끊김 6가지 × 앱 그대로(B0)·진행 표시와 떠나기 경고(B1), 480회 | 잘못(상태를 잃음 또는 두 번 올라감) **B0 126/240, B1 124/240**. 앞 196회는 56/90·65/106, 장치를 다시 만들어 돌린 뒤 284회는 70/150·59/134. 통과선 셋 모두 넘음: 잘못이 나온 앱 4/4, B0 새로고침 25/40, B1 강제 종료 + 브라우저 닫기 54/80. 상태를 잃은 앱은 셋이고, capacity-exchange의 45/120은 모두 두 번 올라간 것이에요. **일부러 끊은 비율이라 모든 Midnight 앱이나 실제 사용자의 빈도가 아니에요** | `docs/gate3/SEALS.md`(해시. 원자료는 저장소 밖) |
 
 ### 직접 짠 일지와의 비교
 
-비교는 두 번 했어요. 둘 다 "call-guard 없이는 못 지킨다"를 보이지 않아요. 보인 것은 "어디서 적고 언제 버리나"를 모르면 잃는다는 것, 그리고 그 규칙을 알면 직접 짠 일지도 거의 같은 결과를 낸다는 것이에요.
+비교는 두 번 했어요. 둘 다 "call-guard 없이는 못 지킨다"를 보이지 않아요. 보인 것은 거래 번호를 보낸 **뒤에** 적은 일지 둘이 잃었다는 것, 그리고 규칙을 아는 직접 짠 일지는 거의 같은 결과를 낸다는 것이에요.
+
+**우리 쪽에 불리한 결과도 있어요(2026-12-22).** 끊김 이야기를 하지 않고 평범한 과제만 준 AI 개발자의 앱 8개는 비공개 상태를 하나도 잃지 않았어요(끊겼는데 착지한 60회에서 분실 0). 2개가 한 번씩 두 번 착지했어요. 8개 모두 midnight-js의 비공개 상태 저장소를 쓰지 않아서, 그것을 쓰는 앱에 대해서는 말해 주지 않아요.
 
 #### Preview 3군 비교 (실제 공개망, 2026-12-20)
 
@@ -682,7 +686,7 @@ npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                  
 
 - 일반 SDK는 넘긴 뒤·무작위·인덱서 끊김 칸에서 8/8 분실이었어요.
 - 재서 나온 것: A·B를 합치면 지갑에 넘긴 뒤 끊긴 12번 중 12번 분실이에요. 같은 칸에서 call-guard(0.0.2 계열)는 7번 중 7번 복구했어요. 지갑 제출은 확정까지 기다렸다 돌아와서(19.5~26.5초, n=4), 돌아온 뒤에 적으면 그 사이 끊김에서 번호가 없어요.
-- 이것이 뜻하는 것: "적는 때"를 모르면 잃어요. call-guard라는 코드가 꼭 있어야 한다는 뜻은 아니에요. 요령 하나만 안 33줄 C도 같은 칸 4번을 모두 되살렸어요.
+- 이것이 뜻하는 것: 이 비교에서는 번호를 적는 때가 결과를 갈랐어요. 직접 짜면 잃는다는 뜻도, call-guard라는 코드가 꼭 있어야 한다는 뜻도 아니에요. 요령 하나만 안 33줄 C도 같은 칸 4번을 모두 되살렸어요.
 - C가 진 칸(거래가 노드에 안 감)은 짧은 C에 버리는 규칙이 없어서예요. 버리는 규칙을 넣은 강한 C로는 이 차이가 재현되지 않았어요(아래 격자).
 - 한계: 칸당 1~4회라 큰 차이(12/12 대 7/7)만 믿을 만해요. 부분 성공(FailFallible)과 동시 호출 칸은 Preview에서 제대로 재현하지 못했어요(동시 호출 4회는 Node LevelDB 잠금 때문에 무효). 저장 직후 죽음 칸은 Preview에서 노려 끊지 않았어요. 직접 일지는 모델이 개발자 역할로 쓴 것이고, 실제 브라우저·Lace가 아니라 프로세스 강제 종료와 provider 차단으로 끊었어요. 부분 성공은 이 비교 밖에서 로컬 devnet에서 1회 관측했어요(call-guard는 `undecidable`로 일지 보존, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함).
 - 기록: `test/logs/3arm-RESULT.md`(결과 문서의 사본. 회차 기록 `preview-3arm-run1~4.jsonl`과 직접 일지 코드는 저장소 밖).
@@ -714,8 +718,8 @@ lab 격자는 세 벌이고, 강한 직접 일지 C와 call-guard를 견준 숫�
 
 위 두 비교를 놓고 남는 주장이에요. 각 줄은 측정한 결과로만 받쳐요.
 
-1. **규칙 목록과, 그 목록이 맞다는 시험.** 넘기기 전에 적기, 모든 거래 번호, 체인 시간 + 여유, 실패는 "없음"이 아님, 쓰기 전 비교, 계정·망을 열쇠와 판정에 넣기, 잠금이에요(`docs/DECISIONS.md`, `docs/INVARIANTS.md`). 근거: 요령을 모른 A·B는 12/12 잃었고(`test/logs/3arm-RESULT.md`), 규칙을 안 강한 C는 격자 1에서 38/39칸, bench/1에서 146/146칸 같은 판정이었어요(격자 3에서는 23/64칸이 갈렸고 그중 8칸은 call-guard가 사람을 기다린 쪽, 위 ["격자 숫자 셋"](#격자-숫자-셋)). 한계: 목록이 빠짐없다는 증명은 없어요. 갈린 칸은 가짜 체인에서만 봤어요.
-2. **그 목록의 시험된 구현.** 망가뜨리기(`test/logs/mutants-F5.txt`), 모델 30,000회 위반 0(`test/logs/npm-test-F5.txt:153`), 로컬 devnet 브라우저 11/11(`test/logs/browser-devnet-F.txt`)·Node 5/5(`test/logs/devnet-F5.txt`). 직접 짠 일지는 이 시험을 갖고 있지 않아요. 직접 짜도 돼요. 그러면 같은 시험을 다시 해야 해요. 한계: devnet·Preview 기록은 0.1.0 이전 판이에요(한계 3).
+1. **규칙 목록과, 그 목록이 맞다는 시험.** 넘기기 전에 적기, 모든 거래 번호, 체인 시간 + 여유, 실패는 "없음"이 아님, 쓰기 전 비교, 계정·망을 열쇠와 판정에 넣기, 잠금이에요(`docs/DECISIONS.md`, `docs/INVARIANTS.md`). 근거: 번호를 보낸 뒤에 적은 일지 둘(A·B)은 12/12 잃었고(`test/logs/3arm-RESULT.md`. 개발자 일반의 이야기가 아니에요: 위 비교 절의 앱 8개는 분실 0), 규칙을 안 강한 C는 격자 1에서 38/39칸, bench/1에서 146/146칸 같은 판정이었어요(격자 3에서는 23/64칸이 갈렸고 그중 8칸은 call-guard가 사람을 기다린 쪽, 위 ["격자 숫자 셋"](#격자-숫자-셋)). 한계: 목록이 빠짐없다는 증명은 없어요. 갈린 칸은 가짜 체인에서만 봤어요.
+2. **그 목록의 시험된 구현.** 망가뜨리기(`test/logs/mutants-F5.txt`), 모델 30,000회 위반 0(`test/logs/npm-test-F5.txt:153`), 로컬 devnet 브라우저 11/11(`test/logs/browser-devnet-F.txt`)·Node 5/5(`test/logs/devnet-F5.txt`). 직접 짜도 돼요. 이 시험 기록은 call-guard 코드의 것이라, 직접 짠 것은 `lab`으로 따로 재 볼 수 있어요. 한계: devnet·Preview 기록은 0.1.0 이전 판이에요(한계 3).
 3. **체인 읽기 순서(`indexerChain`).** 시간을 먼저 읽고, 그다음 번호를 찾고, 명시적인 빈 답만 "없음"으로 봐요. 실제 인덱서 전제는 Preview 8/8, 로컬 devnet 8/8로 확인했어요(`test/logs/indexer-live-F5.txt`, `test/logs/indexer-live-devnet-F5.txt`). 한계: 이 순서를 안 지킨 직접 읽기가 실제로 잃는다는 것은 아직 재지 않았어요. 그래서 "이 순서가 값을 한다"는 가설이에요.
 4. **lab 자체.** 내 일지가 어느 칸에서 틀리는지 재는 도구예요(위 "lab: 손실 시험기"). 한계: 가짜 체인뿐이고, 장면과 합격 문장은 call-guard 쪽 명세로 썼어요.
 5. **vault·portable.** 격자에서 강한 C와 call-guard가 **함께 잃은** 두 칸(`device-store-wiped`, `move-pending-export`)을 vault + portable 대상이 10/10씩 지켰어요. 공식 내보내기·가져오기(`official-best`)는 `move-pending-export`에서 잃었어요(`test/logs/lab-grid-summary.txt` 3·4절). 한계: 가짜 체인의 2칸 × 10회이고, 장면을 자기 명세로 썼어요. vault·portable의 다른 시험은 위 "vault"·"portable" 절과 한계 20–23에 있어요.
@@ -727,7 +731,7 @@ lab 격자는 세 벌이고, 강한 직접 일지 C와 call-guard를 견준 숫�
 - **"직접 짠 구현보다 더 지킨다"고 하지 않아요.** 0.1.1-rc2의 T3에서 봉인 대조군보다 나은 칸이 0이었어요([docs/gate3/T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md)). 지금 주장은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"(시작 길)이고, **아직 재지 않았어요.**
 - **"직접 짠 일지로는 이 결과를 못 낸다"고 하지 않아요.** 강한 C가 격자 1에서 39칸 중 38칸, bench/1에서 146칸 모두 같은 판정이었어요(위 ["격자 숫자 셋"](#격자-숫자-셋)).
 - **"C는 한 칸에서 영원히 잠긴다"고 하지 않아요.** 짧은 33줄 C의 결과였고, 강한 C로는 재현되지 않았어요(같은 파일 5절 (b), `docs/COMPLETION-CRITERIA-V2.md` L3 메모).
-- **"call-guard 없이는 잃는다"를 일반 문장으로 쓰지 않아요.** 참인 문장은 둘이에요. midnight-js 6.0.x의 `submitCallTx`만 쓰면 넘긴 뒤 끊김에서 잃어요(가짜 체인 15/15칸, `test/logs/lab-grid-summary.txt` 5절 (a)). 요령을 모르고 짠 일지 둘은 12/12 잃었어요(`test/logs/3arm-RESULT.md`).
+- **"call-guard 없이는 잃는다"를 일반 문장으로 쓰지 않아요.** 잰 범위까지만 말해요. 우리가 만든 가짜 체인 장면에서 midnight-js 6.0.x의 `submitCallTx`만 쓴 대상은 넘긴 뒤 끊김 15/15칸에서 잃었어요(`test/logs/lab-grid-summary.txt` 5절 (a)). 번호를 보낸 뒤에 적은 일지 둘은 Preview에서 12/12 잃었어요(`test/logs/3arm-RESULT.md`). T1의 앱 넷 가운데 셋이 상태를 잃었어요. 반대로 AI 개발자가 짠 앱 8개는 분실 0이었어요.
 - **390/390을 비교 우위로 쓰지 않아요.** 격자 장면의 합격 문장은 call-guard 쪽 명세로 썼어요. 그래서 그 숫자는 자기 명세 적합 시험이에요. 장면 17·18은 call-guard의 "다음 호출 막힘"을 재지 않아요(`docs/FABLE-JUDGE-GRID.md` 4절 A1·A2).
 - **코드 양을 가치로 쓰지 않아요.** call-guard 코드가 강한 C보다 훨씬 길어도, 격자 1에서 결과가 갈린 칸은 둘뿐이었고 bench/1에서는 0이었어요(위 격자).
 - **보수적인 답을 이득으로 세지 않아요.** `FailFallible` 뒤의 `undecidable`, 다른 원장 시대 항목의 `undecidable`(I37)은 안전 쪽으로 기운 선택이고, 값은 사람 개입이에요.

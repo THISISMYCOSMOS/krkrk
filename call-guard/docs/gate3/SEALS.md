@@ -44,3 +44,13 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 
 ## 인수 시험 1차 (판 고정 아님, 2026-12-22)
 - 시험한 tgz 84fc1f544ac3300d2083b1a0528dbfb6511ed4da52a5f61ab44fbcb8eeeac89d, 결과: 통과 못 함([ACCEPTANCE-RC3.md](ACCEPTANCE-RC3.md)). rc3는 아직 고정하지 않았어요.
+
+## 인수 시험 2회차 (판 고정 아님, 2026-12-22~23)
+- 시험한 tgz 4cafd4c400f0f137ce5a1c1b532a84aa4e51acdc28e6d600d16dbc23493f488a (`70ac09b`에서 묶음), 결과: 표 전체는 통과 못 함([ACCEPTANCE-RC3-R2.md](ACCEPTANCE-RC3-R2.md)). rc3는 아직 고정하지 않았어요.
+
+## T1 480회 채움 (call-guard 없음, 2026-12-22, 원자료는 저장소 밖 /mnt/project-files/call-guard-gate3-seals/t1-fill/)
+- 74880ae0c31fbd37b22feffaa38111c4cf113af78940bcea2138649672191b1c  apps/runs.jsonl
+- db5576d615973707a15c85792efdf21ea27244790186d85a59c09997363c73e9  capacity/runs.jsonl
+- fc60c079d8b22ad1923944a964d4ea92368b5105fecbad52823e9c0c12076fc1  RESULT.md
+- 664bbbbc2c769110795b5f8345c25a44e8deda020f65ca0fa0169075a1601fb5  SHA256SUMS
+- 새 284회(장치를 다시 만듦): B0 잘못 70/150, B1 59/134. 위 196회와 합친 480회: B0 126/240, B1 124/240. 통과선 (가) 4/4 앱, (나) 25/40, (다) 54/80 모두 예. (라)는 앞 판정 그대로(다시 보지 않음).
