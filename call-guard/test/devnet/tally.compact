@@ -1,0 +1,11 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+export ledger total: Counter;
+export ledger calls: Counter;
+// device-side running count: every landed add() must be matched by exactly one private-state step
+witness bump(): Uint<64>;
+export circuit add(n: Uint<16>): [] {
+  const seen = bump();
+  total.increment(disclose(n));
+  calls.increment(1);
+}

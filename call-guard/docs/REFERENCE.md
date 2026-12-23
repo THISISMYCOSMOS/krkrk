@@ -32,7 +32,7 @@ else {
 }
 ```
 
-- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START.md](START.md) "지키지 않는 것" 8이에요.
+- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(20줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
@@ -59,7 +59,7 @@ else {
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음 | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
-| `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`), 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 다시 누르면 같은 거래가 감) | `show` | 예 |
+| `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`), 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |
@@ -296,7 +296,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 | `refused-landed` | `stored` | 지갑이 거절했다던 호출이 착지해서 저장했어요. 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, 위 `acknowledge()`) |
 | `landed-untold` | `stored` | `holdUntold`를 켠 guard(시작 길)에서만. 끊긴 호출이 들어가 저장됐는데 그 누름이 결과를 못 들었어요(I50). 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, `acknowledge()`). 같은 요청의 다음 누름은 한 번 멈춰요 |
 | `resent` | `pending` | 번호가 TTL 전에 체인에 없어서, 일지에 적은 **같은 바이트**를 다시 넘겼어요(I47: 다시 만들거나 다시 증명하지 않음, 스스로는 최대 3번, `refused`가 있는 항목은 안 함). 아직 안 보여요 |
-| `hand-over-refused` | `pending` | 마지막으로 넘긴 것을 지갑이 거절했어요(대개 지갑이 잠겨 있음, I47). 끝이 아니에요: "지갑을 열고 다시 눌러 주세요"를 보여요. 다음 `callTx`가 **같은 바이트**를 바로 이어 보내요(두 번 들어갈 수 없음) |
+| `hand-over-refused` | `pending` | 마지막으로 넘긴 것을 지갑이 거절했어요(대개 지갑이 잠겨 있음, I47). 끝이 아니에요: "지갑을 열고 같은 요청을 다시 눌러 주세요"를 보여요. **같은 요청**의 다음 `callTx`가 **같은 바이트**를 바로 이어 보내요(두 번 들어갈 수 없음). 다른 요청은 그것을 거절된 호출로 지나가고, 스스로는 다시 보내지 않아요(R10) |
 | `no-wallet-answer` | `pending` | `callTx`에서만. 지갑에 바이트를 넘겼는데 `waitMs` 안에 답이 없고 체인에도 안 보여요(I49). 보냈는지 모르고, 지갑이 아직 사람에게 묻는 중일 수도 있어요: "지갑을 확인해 주세요"를 보여요. 그 뒤 `reconcile()`은 `not-on-chain`이라고 말해요 |
 | `fail-entirely-until-ttl` | `pending` | 체인이 `FailEntirely`로 적었지만, 같은 바이트가 TTL + 여유(`settlesAfter`)까지 아직 착지할 수 있어요. 아직 최종 실패가 아니에요(새 요청 금지, `wasNotSent` 거짓) |
 | `not-on-chain` | `pending` | 거래 번호가 아직 체인에 없고, 체인 시간이 TTL + 여유 전이에요 |
@@ -316,7 +316,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 - **지갑 거절은 항목을 남겨요(I35).** 위 `WalletRefusedError`·`RefusedCallLandedError` 줄이에요. 다음 호출은 자리를 잡기 전에, 그리고 바이트가 나가기 직전에 한 번 더 거절된 항목을 체인에 물어요. 아직 안 보이면 그 항목을 `<자리 키>.r.<id>`(`sideKey`, `isSideKey`, `lockKeyOf`)로 옆에 옮기고 새 호출이 가요. 옆 항목도 `pending()`·`reconcile()`·`settled` 사건에 나오고, `entry.slot`이 원래 자리 키예요. `callTx`의 거절 자체는 `settled` 사건을 내지 않아요(`journal`·`beforeSubmit`까지). 그 항목이 나중에 정해질 때(`reconcile()`·`watch()`·다음 `callTx`) `entry.refused`가 붙은 `settled`가 나가요. `outcome: 'stored'`면 "결국 됐어요"이고, 화면은 "다시 해 보세요"를 보이면 안 돼요.
 - **둘 다 착지하면 사람에게 가요(I35 8).** 거절된 호출이 실은 넘겨졌고 그 옆을 지나간 뒤 호출도 착지하면, 두 항목에 `passedBy`·`passedRefused`가 적혀 있어서 후보가 같아도 `conflict`(`reason: 'double-landing'`)예요. `resolve()`로 정하고, `drop`이면 `allowLanded`가 있어야 해요.
-- **같은 바이트를 다시 보내요(I47).** `submitting`을 적을 때 노드에 넘길 바이트(`tx`, `Sdk.txBytes`)도 적어요. 끊긴 호출의 번호가 TTL 전에 체인에 없으면 `reconcile()`과 B1 자리 정리가 그 바이트를 그대로 다시 넘겨요(`reason: 'resent'`, 최대 3번, 다시 만들거나 다시 증명하지 않음, 거절된 항목은 안 함). 다시 보낸 것을 지갑이 거절하면 `refused`가 아니라 `noResend`를 적어요(R5). 다음 누름이 같은 바이트를 이어 보내요(R7). 이미 들어간 사본은 원장이 두 번 받지 않아요.
+- **같은 바이트를 다시 보내요(I47).** `submitting`을 적을 때 노드에 넘길 바이트(`tx`, `Sdk.txBytes`)도 적어요. 끊긴 호출의 번호가 TTL 전에 체인에 없으면 `reconcile()`과 B1 자리 정리가 그 바이트를 그대로 다시 넘겨요(`reason: 'resent'`, 최대 3번, 다시 만들거나 다시 증명하지 않음, 거절된 항목은 안 함). 다시 보낸 것을 지갑이 거절하면 `refused`가 아니라 `noResend`를 적어요(R5). 같은 요청의 다음 누름만 같은 바이트를 이어 보내요(R7, R10). 이미 들어간 사본은 원장이 두 번 받지 않아요.
 - **앞을 잘라 낸 인덱서(I14).** 머리는 있는데 block 1이 없는 인덱서로는 보내지 않아요(`NotSentError`: "Point indexerUri at an indexer with the whole chain"). 그 전에 보낸 항목은 그런 답의 "없음"으로 지우지 않고(`offline`), 체인 시간이 TTL + 여유를 넘으면 `discard(key, { id, force: true, reason })`가 나갈 길이에요.
 - **초 단위 TTL을 거부해요(I42).** `sdk.inspect`가 준 TTL이 `< 1e12`면 `submitting`을 적기 전에 `NotSentError`예요.
 - **노드 거절 판정을 좁혔어요(I35 7).** 노드 거절이라는 말(오류 문장에만 써요)은 "Invalid Transaction" 또는 `1010:` 꼴이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요.
@@ -356,7 +356,8 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **"알렸다"는 둘뿐이에요.** 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `guard.acknowledge(key, { id })`를 불렀을 때예요. `reconcile()`의 결과, `watch`의 `onChange`, 사건으로 나간 것은 치지 않아요: 사람이 봤는지 guard는 몰라요.
 - **끈 guard도 말은 해요.** `earlier.sameRequest`가 앞 호출과 이번 호출이 같은 요청이었는지 알려요(`true`·`false`, 모르면 없음: 옛 항목, 비교할 수 없는 인자). `earlier.outcome === 'stored' && earlier.sameRequest`면 같은 일이 두 번 들어간 것이에요.
 - **인자는 적지 않아요.** 일지에는 항목마다 새 난수로 만든 지문(`req`)만 있어요. 사건·오류·백업·진단 묶음에는 지문도 없어요. 다만 일지를 열 수 있는 사람은 짐작한 인자를 맞춰 볼 수 있어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md) 2절).
-- **잠긴 지갑이 거절해도 막히지 않아요(I47).** 다시 보낸 것이나 늦은 답이 거절이면 `pending`, `reason: 'hand-over-refused'`예요. 지갑을 열고 다시 누르면 **같은 거래**를 이어 보내요(전에는 약 12분 막혔어요). 스스로는 다시 보낸 것이 거절된 때만, 많아야 3번이에요. 호출 자체의 거절은 사람이 누를 때만 다시 보내요.
+- **잠긴 지갑이 거절해도 막히지 않아요(I47).** 다시 보낸 것이나 늦은 답이 거절이면 `pending`, `reason: 'hand-over-refused'`예요. 지갑을 열고 같은 요청을 다시 누르면 **같은 거래**를 이어 보내요(전에는 약 12분 막혔어요). 거절된 뒤에는 `reconcile()`·`watch()`가 스스로 다시 보내지 않아요(R10).
+- **거절된 뒤 다른 요청을 누르면(R10).** 앞 요청의 바이트는 다시 나가지 않아요. 앞 요청은 보통의 거절된 호출(`refused`)이 되어 옆으로 옮겨지고, 이번 요청은 거절부터 30초(`refusedSettleMs`)를 지킨 뒤 가요. 결과의 `earlier`가 앞 요청이에요(`refused-until-ttl`, `sameRequest: false`). 이번 요청을 보내기 직전에 앞 요청이 체인에 보이면 보내지 않고 `RefusedCallLandedError`(`settled.sameRequest: false`)예요. 같은 요청인지 비교할 수 없으면(`req` 없는 옛 항목, `args` 없는 `open()`) 둘 다 보내지 않고 `PendingCallError`로 앞 요청이 정해질 때까지 기다려요.
 - **진단 묶음(`support`)** 에 `origin`·`slot`·`passedBy`·`passedRefused`가 실려요. `req`는 안 실려요.
 
 ### doctor

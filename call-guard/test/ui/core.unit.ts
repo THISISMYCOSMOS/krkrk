@@ -415,9 +415,9 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   // 'no-wallet-answer' (I49): the same, and it says to look at the wallet
   const nw = stepCall(inState('pending'), { type: 'event', event: settled('pending', 'A', { reason: 'no-wallet-answer', retryAfterMs: 5_000 } as never) }).model;
   assert.equal(copyKey(nw), 'pending.no-wallet-answer'); assert.deepEqual(callActions(nw, 'operator'), []);
-  // 'hand-over-refused' (I47): the same, and it says to open the wallet; never "do it again" (a guard without holdUntold would send a new one too)
+  // 'hand-over-refused' (I47): the same, and it says to wait (opening the wallet alone sends nothing, R10); never "do it again" (a guard without holdUntold would send a new one too)
   const hr = stepCall(inState('pending'), { type: 'event', event: settled('pending', 'A', { reason: 'hand-over-refused', retryAfterMs: 5_000 } as never) }).model;
-  assert.equal(copyKey(hr), 'pending.hand-over-refused'); assert.deepEqual(callActions(hr, 'operator'), []); assert.match(text('ko', 'pending.hand-over-refused'), /지갑을 열어 주세요/);
+  assert.equal(copyKey(hr), 'pending.hand-over-refused'); assert.deepEqual(callActions(hr, 'operator'), []); assert.match(text('ko', 'pending.hand-over-refused'), /결과가 정해질 때까지 기다려/);
   // 'landed-untold' (I50, a guard with holdUntold): done, and confirming it acknowledges the entry; a press held for it is done too, both entries closed
   const lu = stepCall(inState('pending'), { type: 'event', event: settled('stored', 'A', { reason: 'landed-untold', journal: 'kept' } as never) }).model;
   assert.equal(copyKey(lu), 'done.landed-untold'); assert.deepEqual(callActions(lu), ['confirm']);

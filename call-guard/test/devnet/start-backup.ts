@@ -1,4 +1,4 @@
-// The start path's backup on a real devnet (INVARIANTS I51-I53): NOT RUN YET (2026-12-23: the shared devnet was down). What
+// The start path's backup on a real devnet (INVARIANTS I51-I53); results: test/logs/start-backup-devnet.txt. What
 // only a devnet can show: the real proof, wallet and indexer; a real contract signing key in the file; how long a transaction
 // is under way when the file is made; and that a call carried in a file is found on the chain by another device.
 //
@@ -11,7 +11,9 @@
 //   plain     new device A: join as new, +1, backup, folder deleted; B: restore, +1            -> B's value = A's and B's calls
 //   midcall   A: +1, then +1 and SIGKILL right after the wallet took the bytes and a backup was made; the block comes; B restores
 //   before    the same, B restores at once, before the block
-//   parted    B1 and B2 restore one file and both call; B1's file onto B2                       -> backup-parted, nothing overwritten
+//   same      Q and R restore one file and both call; Q's file onto R. The counter's private state is a count, so both
+//             devices hold the very same data                                                  -> backup-same
+//   parted    the same, but the app wrote a value of its own on Q first (own=100)              -> backup-parted, R's data kept
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -57,6 +59,7 @@ async function device(dir: string, wallet: string, address: string, steps: strin
     else if (what === 'join') { j = await cg.join(spec); say('join', j.ok || j.advice.code); }
     else if (what === 'call') { const s0 = performance.now(), r = await j.contract.callTx.increment(); say('call', r.ok ? ['ok', Math.round(performance.now() - s0)] : [r.status, r.advice.code]); }
     else if (what === 'midcall') { const gone = new Promise<void>((r) => { taken = r; }); void j.contract.callTx.increment(); await gone; await backup(arg); process.kill(process.pid, 'SIGKILL'); }
+    else if (what === 'own') { await cg.vault.forContract(address).set(PSID, { privateCounter: Number(arg) }); say('own', Number(arg)); }
     else if (what === 'backup') await backup(arg);
     else if (what === 'restore') { const { file, code } = JSON.parse(fs.readFileSync(arg, 'utf8')), r = await cg.restoreBackup(file, code); say('restore', [r.ok, r.advice.code, ...(r.report?.rows ?? []).map((x: any) => `${x.target?.signingKey ? 'key' : 'state'}:${x.verdict}${x.outcome ? `/${x.outcome}` : ''}`)]); }
     else if (what === 'settle') { for (let i = 0; i < 60 && (await cg.guard.pending()).entries.some((e: any) => !e.landed); i++) { await sleep(3000); await cg.recover(); } say('open', (await cg.guard.pending()).entries.filter((e: any) => !e.landed).length); }
@@ -102,11 +105,14 @@ async function run(rounds: number) {
         b = await dev(`${when}B${i}`, `restore=${f(when)}`, 'settle', 'join', 'value'); await sleep(15_000); const d = await P.round(address) - c0;
         check(a.exit === 'SIGKILL' && b.restore?.[0] === true && b.open === 0 && b.value === d && d >= 1, `${when} ${i}: device ${b.value}, chain +${d}, ${b.restore?.slice(2)}`);
       }
-      const one = await dev(`qB${i}`, `restore=${f('plain')}`, 'join', 'call', `backup=${f('parted')}`, 'value'), two = await dev(`qC${i}`, `restore=${f('plain')}`, 'join', 'call', `restore=${f('parted')}`, 'value');
-      check(two.restore?.[1] === 'backup-parted' && one.value === two.value, `parted ${i}: ${two.restore}, values ${one.value} and ${two.value} kept`);
+      for (const kind of ['same', 'parted'] as const) {
+        const one = await dev(`${kind}Q${i}`, `restore=${f('plain')}`, 'join', ...(kind === 'parted' ? ['own=100'] : []), 'call', `backup=${f(kind)}`, 'value');
+        const two = await dev(`${kind}R${i}`, `restore=${f('plain')}`, 'join', 'call', `restore=${f(kind)}`, 'value');
+        check(two.restore?.[1] === `backup-${kind}` && one.value === (kind === 'parted' ? 101 : 2) && two.value === 2, `${kind} ${i}: ${two.restore}, Q has ${one.value}, R keeps ${two.value}`);
+      }
     }
   } finally { server.close(); fs.rmSync(root, { recursive: true, force: true }); }
-  log(`start backup on a devnet: ${rounds} round(s) of 4 scenes, ${bad} failed`);
+  log(`start backup on a devnet: ${rounds} round(s) of 5 scenes, ${bad} failed`);
   const file = opt('--log'); if (file) fs.writeFileSync(file, `${out.join('\n')}\n`);
   process.exit(bad ? 1 : 0);
 }

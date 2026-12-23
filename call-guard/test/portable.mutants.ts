@@ -173,9 +173,9 @@ const MUTATIONS: Mutation[] = [
     { file: I, from: '      if (untold(dev)) { /* settled here', to: '      if (false) { /* settled here' }] },
   { id: 'X51', name: '옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음', rule: 'I50', patches: [
     { file: I, from: '...list.entries.filter((e) => !untold(e) && (', to: '...list.entries.filter((e) => (' }] },
-  { id: 'X52', name: '아무도 못 들은 요청이 든 키를 파일에 적지 않음 (새 기기가 말할 수 없음)', rule: '2.3.6, I50', patches: [
+  { id: 'X52', name: '아무도 못 들은 요청이 든 키를 파일에 적지 않음 (새 기기가 말할 수 없음)', rule: '2.3.5, I50', patches: [
     { file: E, from: '...(taken.some((t) => landed.has(t.slot.key)) ?', to: '...(false ?' }] },
-  { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.6, I50', patches: [
+  { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.5, I50', patches: [
     { file: I, from: '  for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;\n', to: '' }] },
   { id: 'X54', name: '쓸 것이 없어도, 파일이 열리기만 하면 beforeWrite를 부름', rule: '3.7, I53', patches: [
     { file: I, from: '  if (todo.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },

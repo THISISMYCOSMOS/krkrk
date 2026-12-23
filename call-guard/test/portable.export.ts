@@ -106,7 +106,7 @@ test('I35: a landed marker (in the slot, moved aside, unscoped) does not keep a 
   assert.deepEqual(r.skipped, []); assert.equal(r.carried, 0);
   const p = await openPayload(r.file); assert.deepEqual(p.journal, []);
   assert.deepEqual(p.contracts.flatMap((c: any) => c.points.map((pt: any) => pt.privateStateId)).sort(), ['s1', 's2', 'x']);
-  // the marker stays here, but the file names the keys (2.3.6): the device that imports them cannot know it otherwise
+  // the marker stays here, but the file names the keys (2.3.5): the device that imports them cannot know it otherwise
   assert.deepEqual(p.untold.sort(), [k1, k2, kx].sort());
   const b = await makeDevice('B', net); const got = await doImport(b, r.file); assert.deepEqual(got.rows.filter((x) => x.untold).map((x) => x.key).sort(), [k1, k2, kx].sort()); assert.equal(b.journal.m.size, 0, 'no marker is made there');
   assert.equal((await openPayload((await backupOf((await source()).a)).file)).untold, undefined, 'absent when there is none');
