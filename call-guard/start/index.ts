@@ -1,4 +1,4 @@
-// @proof-kit/call-guard/start: the beginner's path for a browser DApp. One function, no choices:
+// @proof-kit/call-guard/start: the default path for a browser DApp. One function, no choices:
 //   const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri });
 //   const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });
 //   if (voting.ok) { const r = await voting.contract.callTx.vote(choice); if (!r.ok) show(r.advice.text); }
@@ -10,10 +10,12 @@
 //     against code or people on this device (docs/START.md says so);
 //   - the guard (createCallGuard, ./browser) on an IndexedDB journal, scope = scopeNow = the wallet's coin public key;
 //   - N1 by default: join() opens the stored state and never makes a fresh one; joinAsNew() is the only way to create;
-//   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once.
+//   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once;
+//   - holdUntold (I50): a request that was cut off and landed is not sent a second time because nobody heard of it: the next
+//     press of the same request, also after a reload or in another tab, is held once and says so.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { createCallGuard, CallNotStoredError, IndexedDbJournalStore, InvariantError, PendingCallError, keyOf, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { createCallGuard, IndexedDbJournalStore, InvariantError, PendingCallError, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, codeOfCause, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
@@ -54,13 +56,15 @@ export interface Recovery {
   key: string; circuitId?: string; outcome: Outcome; detail: string;
   /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
   reason?: string;
-  /** Safe to start the same request again (after dropped; S8: a refused call still in its slot, through this start path only). */
+  /** Safe to start the same request again (after dropped; S8 / I47: one the wallet refused, through this start path only). */
   sendAgain: boolean;
   advice: Advice;
   /**
-   * Only with advice 'refused-landed' (a request the wallet said it refused got onto the chain after all): the person has
-   * seen it. Until then it is shown again at every start and the next call on this private state is not sent, once
-   * ('already-done'): nothing is done twice when an app never calls this. Never throws.
+   * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
+   * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
+   * from onChange by itself. Until then it is shown again at every start, and the next press of the same request (after a
+   * refusal: of any request) on this private state is not sent, once ('already-done'): nothing is done twice when an app
+   * never calls this. Never throws.
    */
   acknowledge?: () => Promise<void>;
 }
@@ -156,16 +160,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
   const t = env.timing ?? {};
-  // ACCEPTANCE-RC3-R2 CE1b: the open requests this page told the person not to send again (entry id). When such a request
-  // lands and the same circuit is pressed again before anyone told them so, the new one is held, once: or one wish is done
-  // twice. That is at that very press (stopAfterLanded), or earlier, by the built-in watch in an app without onChange
-  // (landedUnheard, by journal key). Only what this page itself said: after a reload, or for another circuit, a press is a
-  // new request and goes (its result carries `earlier`).
-  const toldToWait = new Set<string>();
-  const landedUnheard = new Map<string, SettleResult>();
   const guard = createCallGuard(providers, {
-    stopAfterLanded: (earlier, next) => !!earlier.entry && toldToWait.has(earlier.entry.id) && earlier.entry.circuitId === next.circuitId,
-    onEvent: (e) => { if (e.kind === 'settled' && e.outcome === 'stored' && 'id' in e.entry && toldToWait.has(e.entry.id)) landedUnheard.set(e.entry.key, { key: e.entry.key, entry: e.entry, outcome: e.outcome, detail: e.detail, ms: e.ms, journal: e.journal }); },
+    // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
+    // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
+    // said, by circuit; after a reload the same press went twice.)
+    holdUntold: true,
     journal: env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword),
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
@@ -179,10 +178,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
 
   const ctx = { lang, scope: vault.scope, recover: () => recover() };
   const view = (r: SettleResult): Recovery => {
-    if (landedUnheard.get(r.key)?.entry?.id === r.entry?.id) landedUnheard.delete(r.key); // this result tells them
     const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r));
     return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
-      ...(r.reason === 'refused-landed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next call stops once */ } } } : {}) };
+      ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) };
   };
   async function recover(): Promise<Recovery[]> {
     let rs: SettleResult[];
@@ -197,16 +195,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
 
   const beside = (x: SettleResult | undefined) => { if (!x) return {}; const r = view(x); return { earlier: { ...r, ...adviceForEarlier(r, ctx) } }; };
-  const guarded = (fn: () => Promise<CallResult>, key: string, circuitId: string) => async (): Promise<CallOutcome> => {
+  const guarded = async (fn: () => Promise<CallResult>): Promise<CallOutcome> => {
     try {
-      const x = landedUnheard.get(key);
-      if (x?.entry?.circuitId === circuitId) throw new PendingCallError(x.entry, 'an earlier call on this private state landed and its private state is saved, and nobody was told yet; this call was not sent. Call again only if you want it a second time', x);
       const result = await fn(); return { ok: true, result, ...beside(result.earlier) };
     } catch (error) {
-      const out = adviceForError(error, ctx);
-      const open = error instanceof CallNotStoredError ? error.entry : error instanceof PendingCallError ? error.settled?.entry : undefined;
-      if (open && !out.sendAgain) toldToWait.add(open.id);
-      return { ok: false, ...out, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
+      return { ok: false, ...adviceForError(error, ctx), error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
     }
   };
 
@@ -221,7 +214,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     const callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>> = {};
     for (const [circuit, f] of Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>)) {
-      callTx[circuit] = (...args: unknown[]) => guarded(() => f(...args), keyOf(spec.contractAddress, spec.privateStateId, vault.scope), circuit)();
+      callTx[circuit] = (...args: unknown[]) => guarded(() => f(...args));
     }
     return { ok: true, contract: { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, callTx: Object.freeze(callTx), deployed } };
   }

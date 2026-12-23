@@ -153,7 +153,9 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
 
 /**
  * ACCEPTANCE-RC3-R2: a sentence of its own under an existing code (same kind, same sendAgain): 'checking' while the wallet has not answered at all
- * (I49), and 'saved' for an earlier request that landed, told with the result of the one pressed after it.
+ * (I49); 'saved' for an earlier request that landed, told with the result of the one pressed after it, or in place of the
+ * one that was held for it (I50); and 'wallet-refused' for a request the wallet refused after this page had already
+ * answered (I47: pressing again hands over the same transaction, never a new one).
  */
 export const SAY = {
   walletSilent: {
@@ -165,8 +167,12 @@ export const SAY = {
     en: 'The request you sent before this one got onto the chain too and is saved on this device. It counts separately from this one.',
   },
   earlierLandedHeld: {
-    ko: '앞서 보낸 요청이 체인에 들어가 이 기기에 저장했어요. 두 번 반영되지 않게 이번 요청은 보내지 않았으니, 한 번 더 할 때만 다시 해 주세요.',
-    en: 'The request you sent before this one got onto the chain and is saved on this device. This one was not sent, so it is not done twice; send it again only if you want it a second time.',
+    ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
+    en: 'The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.',
+  },
+  handOverRefused: {
+    ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 지갑을 열고 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
+    en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. Please open your wallet and press again; the same transaction is sent on, so it is not done twice.',
   },
 } satisfies Record<string, Record<Lang, string>>;
 
@@ -233,6 +239,8 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
     if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show('wallet-refused', c), sendAgain: true };
   }
+  // I47: a locked wallet refused the request that is being sent on: opening it and pressing again sends the same transaction
+  if (outcome === 'pending' && d.reason === 'hand-over-refused') return { advice: saying(show('wallet-refused', c), 'handOverRefused', c), sendAgain: true };
   // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
   if (d.reason === 'invariant') return { advice: show('stopped', c), sendAgain: false };
   // ACCEPTANCE-RC3 #9: not the chain but the store (or the app) stopped it: "it goes on by itself" would be untrue
@@ -279,8 +287,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (e instanceof PendingCallError) {
     const s: SettleResult | undefined = e.settled;
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
-    // ACCEPTANCE-RC3-R2 CE1b: pressed again on a request it was told not to send again, which landed at this press: held (start/index.ts)
-    if (s?.outcome === 'stored' && s.journal !== 'kept') return { status: 'already-done', advice: saying(show('saved', c), 'earlierLandedHeld', c), sendAgain: false };
+    // I50: the same request landed before and nobody was told: held, once
+    if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), 'earlierLandedHeld', c), sendAgain: false };
+    if (s?.outcome === 'pending' && s.reason === 'hand-over-refused') return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));

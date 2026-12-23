@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournalStore, keyOf } from '../src/journal.ts';
+import { sideKey } from '../src/core/types.ts';
 import { SUPPORT_SCHEMA, validate, buildBundle, findSecrets, type VaultProbe } from '../support/schema.ts';
 import { collectBundle } from '../support/bundle.ts';
 import { browserBundle } from '../support/browser.ts';
@@ -55,6 +56,21 @@ ok(validate(badVault).length === 0 && (badVault as any).vault.present === true, 
   const full = buildBundle({ producer: 'browser', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [mk('rsnt0001', { phase: 'submitted', tx: bytes, resent: 2, noResend: at })], checks: [], secrets: [...M, bytes] });
   ok(full.entries[0].noResend === at && full.entries[0].resent === 2 && !('tx' in full.entries[0]), 'a full JournalEntry given by mistake: the same fields, no tx bytes');
   ok(validate({ ...b, entries: [{ ...e, resent: 'x' }] }).length > 0 && validate({ ...b, entries: [{ ...e, noResend: { message: 'x' } }] }).length > 0, 'resent is a count, noResend a string');
+}
+
+// --- B3: what explains a double landing (I35 S8) and which chain it was (I14) is in the bundle; the request fingerprint (I50) never is
+{
+  const d3 = mkdtempSync(path.join(tmpdir(), 'cg-support-')); const at = '2026-12-23T00:00:00.000Z'; const st = new FileJournalStore(d3, PW); const req = `${'5a'.repeat(32)}.${'c3'.repeat(32)}`;
+  const slot = keyOf('c', 'dbl00001'); const later = mk('dbl00001', { phase: 'submitted', txIds: ['44'.repeat(32)], ttl: at, origin: 'bb'.repeat(32), passedRefused: ['old00001'], req });
+  const old = { ...mk('dbl00001', { phase: 'submitted', txIds: ['55'.repeat(32)], ttl: at, origin: 'bb'.repeat(32), refused: at, slot, passedBy: 'dbl00001', req }), id: 'old00001', key: sideKey(slot, 'old00001') };
+  const mark = mk('mark0001', { phase: 'submitted', txIds: ['66'.repeat(32)], ttl: at, refused: '', landed: at, req }); delete mark.nextPrivateState;
+  for (const e of [later, old, mark]) await st.create(e);
+  const b = await collectBundle({ journalDir: d3, password: PW }); const text = JSON.stringify(b); const by = (id: string) => b.entries.find((e) => e.id === id)!;
+  ok(validate(b).length === 0 && by('dbl00001').origin === 'bb'.repeat(32) && by('old00001').slot === slot && by('old00001').passedBy === 'dbl00001', 'origin, slot and passedBy are in the bundle');
+  assert.deepEqual(by('dbl00001').passedRefused, ['old00001']); checks++;
+  ok(by('mark0001').landed === at && !('refused' in by('mark0001')), 'a call nobody refused does not read as refused (I50 marker)');
+  const full = buildBundle({ producer: 'browser', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [later, old, mark], checks: [], secrets: [...M, req, '5a'.repeat(32), 'c3'.repeat(32)] });
+  ok(!text.includes('"req"') && !text.includes('5a'.repeat(32)) && !text.includes('c3'.repeat(32)) && !('req' in full.entries[0]) && !('refused' in full.entries[2]), 'no request fingerprint, also when a full JournalEntry is given by mistake');
 }
 
 // --- C: browser producer (fake window; page data under extra, incl. forbidden keys and the page's journal password)

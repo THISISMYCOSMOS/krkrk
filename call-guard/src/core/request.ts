@@ -1,0 +1,54 @@
+// I50: which request a journal entry was, without the request itself. Pure; no node: or browser APIs.
+// After a reload the guard must tell "the same request pressed again" from "another one" to not do one wish twice, and the
+// arguments of a circuit can be private. So the entry carries a random key of its own and the SHA-256 keyed with it:
+//   - never the arguments: not in the journal, an event, an error, a backup or the support bundle;
+//   - a new key per entry: two entries (or two devices) never show that their requests were equal;
+//   - what it does not hide: whoever can open the entry can try guesses against it (a yes / no is guessed at once). The same
+//     person reads the call's private state and its transaction there, and all of it is encrypted by the journal store.
+import { sha256hex } from './hash.ts';
+import { toHex } from './codec.ts';
+
+class NoText extends Error {}
+/** Arguments as text: equal exactly for equal values. Throws for what it cannot tell apart (a function, a class instance, a cycle). */
+function text(x: unknown, seen: Set<object>): string {
+  switch (typeof x) {
+    case 'undefined': return 'u';
+    case 'boolean': return x ? 't' : 'f';
+    case 'number': return `d${Object.is(x, -0) ? '-0' : String(x)}`;
+    case 'bigint': return `i${x.toString()}`;
+    case 'string': return `s${JSON.stringify(x)}`;
+    case 'object': break;
+    default: throw new NoText();
+  }
+  if (x === null) return 'n';
+  if (ArrayBuffer.isView(x)) return `b${x instanceof Uint8Array ? '' : x.constructor.name}:${toHex(new Uint8Array(x.buffer, x.byteOffset, x.byteLength))}`; // a Buffer is a Uint8Array
+  if (seen.has(x) || seen.size > 200) throw new NoText();
+  seen.add(x);
+  try {
+    if (Array.isArray(x)) return `[${Array.from(x, (v) => text(v, seen)).join(',')}]`;
+    // plain objects only: a class instance can hold its value out of sight (a wasm handle is a pointer that differs every time)
+    const proto = Object.getPrototypeOf(x);
+    if (proto !== null && Object.getPrototypeOf(proto) !== null) throw new NoText();
+    return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${text((x as Record<string, unknown>)[k], seen)}`).join(',')}}`;
+  } finally { seen.delete(x); }
+}
+
+/** One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). */
+export interface Request { circuitId: string; text: string | null }
+export function requestOf(circuitId: string, args: unknown): Request {
+  if (args !== undefined && !Array.isArray(args)) return { circuitId, text: null };
+  try { return { circuitId, text: text([circuitId, ...(args ?? [])], new Set()) }; } catch { return { circuitId, text: null }; }
+}
+const mac = (key: string, t: string) => sha256hex(`${key}${sha256hex(`${key}${t}`)}`);
+/** JournalEntry.req for a new entry; undefined when there is no text. */
+export function fingerprint(r: Request): string | undefined {
+  if (r.text === null) return undefined;
+  const key = toHex(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+  return `${key}.${mac(key, r.text)}`;
+}
+/** Was the entry this very request? undefined: the same circuit, but its arguments (or these) are not known. */
+export function sameRequest(e: { circuitId?: string; req?: string }, r: Request): boolean | undefined {
+  if (e.circuitId !== r.circuitId) return false;
+  const m = /^([0-9a-f]{64})\.([0-9a-f]{64})$/.exec(e.req ?? '');
+  return !m || r.text === null ? undefined : mac(m[1], r.text) === m[2];
+}

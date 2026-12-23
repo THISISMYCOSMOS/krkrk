@@ -16,7 +16,7 @@ const ENTRIES: Record<string, { file: string; banned: string[] }> = {
   './flow': { file: 'flow/index.ts', banned: ['lab/', 'audit/', 'support/', 'bin/'] },
   './ui': { file: 'ui/core/index.ts', banned: ['lab/', 'audit/', 'flow/', 'support/', 'bin/'] },
   './support/schema': { file: 'support/schema.ts', banned: ['lab/', 'audit/', 'ui/', 'flow/', 'bin/'] },
-  // the beginner's path: guard (./browser) + vault (./vault, which reads portable/format.ts) only
+  // the start path (apps built by following the official guide): guard (./browser) + vault (./vault, which reads portable/format.ts) only
   './start': { file: 'start/index.ts', banned: ['lab/', 'audit/', 'ui/', 'flow/', 'support/', 'bin/', 'src/index.ts', 'src/journal/file.ts', 'src/lock/owner.ts'] },
 };
 let bad = 0;

@@ -40,12 +40,17 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   // I35 / I47 (ACCEPTANCE-RC3-R2 CE1): `refused` is what callTx told its caller about its own hand-over. A refusal of a send again
   // (the caller was told 'pending') is `noResend`, never `refused`: the next, wanted call would be stopped as "refused, but landed"
   invariant(!to.refused || !!from.refused || !(to.resent || to.noResend), 'I35', 'a call that was sent again is marked as refused to its caller');
-  invariant(!from.noResend || from.noResend === to.noResend, 'I13', 'the mark that its bytes are not sent again was changed or dropped');
-  // ACCEPTANCE-RC3 #1: only a refused, sent call is ever marked landed, and the mark is never taken back
-  invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this refused call landed was changed or dropped');
-  invariant(!to.landed || (!!to.refused && RANK[to.phase] >= RANK.submitting && !to.passedBy), 'I35', 'marked as a refused call that landed, but the wallet did not refuse it, it was never sent, or a later call went past it');
+  // I47: the wallet's refusal of the last hand-over goes only with the next one (counted in the same write)
+  invariant(!from.noResend || from.noResend === to.noResend || (to.noResend === undefined && (to.resent ?? 0) > (from.resent ?? 0)), 'I13', 'the mark that the wallet refused the last hand-over was changed or dropped without a send again');
+  // ACCEPTANCE-RC3 #1 / I50: only a sent call is ever marked landed, and the mark is never taken back. One the wallet did not
+  // refuse says so to an older reader (refused: '', written with the mark and never without it)
+  invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this call landed was changed or dropped');
+  invariant(!to.landed || (typeof to.refused === 'string' && RANK[to.phase] >= RANK.submitting && !to.passedBy), 'I35', 'marked as landed, but it was never sent, a later call went past it, or an older version would read the mark as an open call');
+  invariant(to.refused !== '' || !!to.landed, 'I50', 'an empty refusal on a call that is not marked as landed');
+  // I50: the fingerprint of the request is written when the slot is taken and never changes
+  invariant(from.req === to.req, 'I13', 'the request fingerprint of the entry changed');
   invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
-  invariant(!from.tx || from.tx === to.tx, 'I13', 'the journaled tx bytes changed');
+  invariant(!from.tx || from.tx === to.tx || (to.tx === undefined && !!to.landed && !to.refused), 'I13', 'the journaled tx bytes changed'); // (I50: a marker needs them no more)
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
   // I35 (S8): the marks that a later call went past a refused call (and which ones it went past) are never dropped
   invariant(!from.passedBy || !!to.passedBy, 'I13', 'the mark that a later call went past this refused call was dropped');
@@ -138,13 +143,17 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
 
 /**
  * I47 (T3-RESULT): right before journaled bytes are sent again, they are exactly this entry's call: the entry was sent
- * (submitting / submitted), the wallet did not refuse it, the bytes are the ones journaled with its ids (they decode and
- * encode back to the same hex), every id they carry is one of the entry's ids, and their TTL is the entry's. So the
- * node gets the same transaction again, never a new one: the ledger applies one transaction id once (replay protection).
+ * (submitting / submitted), callTx did not tell anyone that the wallet refused it, the bytes are the ones journaled with its
+ * ids (they decode and encode back to the same hex), every id they carry is one of the entry's ids, and their TTL is the
+ * entry's. So the node gets the same transaction again, never a new one: the ledger applies one transaction id once
+ * (replay protection). by: a person's press (callTx / open()) or not, whether the wallet refused the last hand-over, and
+ * the most times it is sent again otherwise: one the wallet itself refused goes again only on a press.
  */
-export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string) {
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number }) {
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
-  invariant(!e.refused && !e.noResend, 'I47', 'send again of a call the wallet refused to send');
+  invariant(!e.refused && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');
+  invariant(by.press || !!e.resent || !(e.noResend || by.refusedLast), 'I47', 'a call the wallet itself refused is sent again without a press');
+  invariant((e.resent ?? 0) < by.max || (by.press && by.refusedLast), 'I47', `sent again more than ${by.max} times without the wallet having refused the last one`);
   invariant(typeof e.tx === 'string' && e.tx.length > 0 && again === e.tx, 'I47', 'the bytes to send again are not the ones journaled with this call');
   const ids = Array.isArray(info.txIds) ? info.txIds.map(normTxId) : [];
   invariant(ids.length > 0 && ids.every((t) => t !== null && !!e.txIds?.includes(t)), 'I47', 'the bytes to send again carry a tx id this entry does not have');
@@ -238,4 +247,14 @@ export function checkOpened(durable: JournalEntry | null, want: { id?: string; t
  */
 export function checkWaiting(held: boolean) {
   invariant(!held, 'I49', "waiting for the wallet or the chain while the private state's lock is held (a wallet that never answers would block it for good)");
+}
+
+/**
+ * I50: with GuardOptions.holdUntold, right before a new call's bytes go: no entry of this private state (marks: its slot's
+ * and the ones moved aside, read again just now) says that the same request landed and nobody was told. same: this entry's
+ * request against the new one (undefined: cannot be told, taken as the same one).
+ */
+export function checkTold(marks: ReadonlyArray<{ id: string; untold: boolean; same: boolean | undefined }>) {
+  const m = marks.find((x) => x.untold && x.same !== false);
+  invariant(!m, 'I50', `the same request landed before (journal ${String(m?.id).slice(0, 8)}) and nobody was told: sending it again would do it twice`);
 }

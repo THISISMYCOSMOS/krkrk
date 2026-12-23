@@ -21,11 +21,13 @@ export const ROWS: readonly Row[] = [
   // 9 outcomes of call-guard (reconcile() row, 'settled' event, CallNotStoredError, PendingCallError.settled)
   { row: 'done', verdict: 'done', input: '의도가 적어 둔 항목(`entryId`)의 `stored`, callTx 값', action: '의도 지움, 끝' },
   { row: 'done.refused-landed', verdict: 'done', input: '이 의도의 거절된 항목(`entry.refused`)의 `stored` 줄, 또는 RefusedCallLandedError(`settled` stored)이고 그 항목이 이 의도가 거절로 적어 둔 것(`refusedIds`): 지갑이 거절했다던 보내기가 결국 착지(I35 S8)', action: '의도 지움, 끝(다시 보내지 않음)' },
+  { row: 'done.landed-untold', verdict: 'done', input: '이 의도의 항목의 `stored`, reason `landed-untold`(`holdUntold`를 켠 guard, I50: 착지했고 아직 아무도 못 들음)', action: '의도 지움, `acknowledge(key, { id })`, 끝. 다음 의도는 새 동작이라 이 항목이 막으면 안 됨' },
   { row: 'dropped', verdict: 'retry', input: '이 의도 항목의 `dropped`(체인이 못 들어간다고 증명, I35)', action: SEND },
   { row: 'dropped.failed', verdict: 'retry', input: '`dropped`, detail FailEntirely(TTL+여유 지남)', action: SEND },
   { row: 'pending', verdict: 'wait', input: '`pending`', action: WAIT },
   { row: 'pending.no-wallet-answer', verdict: 'wait', input: '`pending`, reason `no-wallet-answer`(지갑이 바이트를 받고 아직 답하지 않음, 체인에도 아직 없음, I49)', action: WAIT },
   { row: 'pending.resent', verdict: 'wait', input: '`pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47)', action: WAIT },
+  { row: 'pending.hand-over-refused', verdict: 'wait', input: '`pending`, reason `hand-over-refused`(같은 바이트를 다시 넘겼는데 지갑이 거절함, 잠긴 지갑도 이렇게 답함, I47)', action: WAIT },
   { row: 'pending.failed-until-ttl', verdict: 'wait', input: '`pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능)', action: WAIT },
   { row: 'offline', verdict: 'wait', input: '`offline`', action: WAIT },
   { row: 'busy', verdict: 'wait', input: '`busy`', action: WAIT },
@@ -55,7 +57,7 @@ export const ROWS: readonly Row[] = [
   { row: 'not-sent.no-entry', verdict: 'retry', input: '일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄 포함) + flow가 마지막 보내기의 "안 보냄"(wasNotSent)·`dropped`를 직접 봄(의도 `sent: \'no\'`)', action: SEND },
   { row: 'needs-decision.no-entry', verdict: 'human', input: '일지에 이 의도의 항목 없음(다른 항목의 `stored`·`dropped` 줄, 항목을 적어 두지 못한 의도 포함) + 마지막 보내기의 결과를 flow가 못 봄(의도 `sent: \'maybe\'`·없음): 다른 reconcile()·watch()가 저장했거나 안 갔을 수 있음. 저장된 상태가 같든 다르든', action: `${STOP}: 반영을 확인한 뒤 abandon(key), 안 됐으면 그 뒤 새 call()` },
   { row: 'checking.handed-over', verdict: 'wait', input: 'wasNotSent 표시인데 flow가 이 보내기의 `beforeSubmit`·`submitted` 이벤트를 이미 봄: 노드에 갔을 수 있음(REPORT §1)', action: `${WAIT}. 의도는 \`sent: 'maybe'\` 그대로` },
-  { row: 'needs-decision.refused-landed-other', verdict: 'human', input: 'RefusedCallLandedError인데 그 거절된 항목이 이 의도가 적어 둔 것이 아님(앱이 같은 비공개 상태로 직접 부른 호출, 다른 탭): 이 의도는 보내지 않았음', action: `${STOP}: 이 동작을 한 번 더 원하는지 사람이 정함(retry(key)면 보냄, 아니면 abandon(key))` },
+  { row: 'needs-decision.refused-landed-other', verdict: 'human', input: 'RefusedCallLandedError인데 그 거절된 항목이 이 의도가 적어 둔 것이 아님(앱이 같은 비공개 상태로 직접 부른 호출, 다른 탭) 또는 `holdUntold` guard가 같은 요청이 앞서 반영됐다며 붙잡음(PendingCallError, `settled` `landed-untold`, I50): 이 의도는 보내지 않았음', action: `${STOP}: 이 동작을 한 번 더 원하는지 사람이 정함(retry(key)면 보냄, 아니면 abandon(key))` },
   { row: 'needs-decision.not-comparable', verdict: 'human', input: 'call() 시작 때 저장된 상태가 I26 밖(해시로 비교 불가)', action: STOP },
 ];
 

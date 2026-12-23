@@ -78,7 +78,7 @@ async function main() {
     const stuck = stuckReason(e as any);
     if (isLandedMark(e)) {
       // I35: nothing is left to settle, whatever the indexer says; only the app can know that its user was told
-      line = `saved, the app has not told the user yet: ${head}: the wallet said it refused this call, but it landed (seen ${e.landed}) and its private state is saved; once the user knows, the DApp clears it with guard.acknowledge('${e.key}', { id: '${e.id}' })`;
+      line = `saved, the app has not told the user yet: ${head}: ${e.refused ? 'the wallet said it refused this call, but it landed' : 'it landed after the page that made it was gone'} (seen ${e.landed}) and its private state is saved; once the user knows, the DApp clears it with guard.acknowledge('${e.key}', { id: '${e.id}' })`;
     } else if (stuck) {
       // I21: reconcile() can never settle it. discard refuses if the chain shows its tx landed (then resolve()).
       line = `stuck: ${head}: ${stuck}; reconcile() can never settle it. If the chain does not show it landed, the DApp removes it with guard.discard('${e.key}', { force: true, reason: '<why>' }) (its candidate private state is lost; discard refuses a landed tx: use resolve())`;

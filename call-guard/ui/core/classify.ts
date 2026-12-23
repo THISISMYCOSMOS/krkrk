@@ -39,8 +39,10 @@ type EntryLike = { id?: string; refused?: string; slot?: string } | { key: strin
  * block the next call: a new request goes through the same guard, which asks the chain about it first), 'resent' (the
  * journaled bytes were sent again, same tx ids), 'no-wallet-answer' (I49, callTx only: the wallet was handed the bytes and
  * has not answered; the chain decides), 'double-landing' (a refused call and a later one may both have landed:
- * a person decides). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
- * again"). An entry moved aside (slot set: a later call already went past it) has nothing to say while it waits or
+ * a person decides), 'hand-over-refused' (I47: a locked wallet refused the last hand-over of the same bytes; still open, so no
+ * new request from here). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
+ * again"); 'landed-untold' (I50, a guard with holdUntold): done, and its entry stays until the person confirms (acknowledge).
+ * An entry moved aside (slot set: a later call already went past it) has nothing to say while it waits or
  * once it is gone (idle): only its landing (a person's, double-landing) is shown.
  */
 export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: string; entry?: EntryLike; storedHash?: string; retryAfterMs?: number; chainTime?: string; settlesAfter?: string; journal?: JournalState }): Target {
@@ -51,13 +53,13 @@ export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: str
   const times = { retryAfterMs: r.retryAfterMs, chainTime: r.chainTime, settlesAfter: r.settlesAfter, journal: r.journal };
   const failed = FAIL_ENTIRELY.test(r.detail ?? '');
   switch (r.outcome) {
-    case 'stored': return { state: 'done', ...(refused ? { reason: 'refused-landed' } : {}), entryId, terminal: true, journal: r.journal };
+    case 'stored': return { state: 'done', ...(refused ? { reason: 'refused-landed' } : r.reason === 'landed-untold' ? { reason: r.reason } : {}), entryId, terminal: true, journal: r.journal };
     case 'dropped':
       if (aside) return { state: 'idle', entryId, terminal: true };
       return { state: 'dropped', reason: failed ? 'failed' : undefined, entryId, terminal: true, journal: r.journal };
     case 'pending':
       if (r.reason === 'refused-until-ttl') return aside ? { state: 'idle', entryId } : { state: 'not-sent', reason: 'refused-until-ttl', entryId, ...times };
-      if (r.reason === 'resent' || r.reason === 'no-wallet-answer') return { state: 'pending', reason: r.reason, entryId, ...times };
+      if (r.reason === 'resent' || r.reason === 'no-wallet-answer' || r.reason === 'hand-over-refused') return { state: 'pending', reason: r.reason, entryId, ...times };
       return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
     case 'offline': return { state: 'offline', entryId, ...times };
     case 'busy': return { state: 'busy', entryId, ...times };
@@ -102,6 +104,8 @@ export function fromError(e: unknown): Target {
     // RefusedCallLandedError (a PendingCallError, I35 S8): the earlier call the wallet said it refused landed after all;
     // this call was not sent, so the action is not done twice. Stored: it went through (never "try again").
     if (e.name === 'RefusedCallLandedError' && isObj(s) && s.outcome === 'stored') return { state: 'done', reason: 'refused-landed', entryId: typeof e.entry.id === 'string' ? e.entry.id : undefined, terminal: true };
+    // I50 (holdUntold): the same request landed before and nobody was told; this one was not sent, so it is not done twice.
+    if (isObj(s) && s.outcome === 'stored' && s.reason === 'landed-untold' && s.sameRequest !== false) return { state: 'done', reason: 'landed-untold', entryId: typeof e.entry.id === 'string' ? e.entry.id : undefined, terminal: true };
     // PendingCallError: another call holds the slot. B1: `settled` is the earlier call's result, decided like reconcile().
     if (isObj(s) && isOutcome(s.outcome) && s.outcome !== 'stored' && s.outcome !== 'dropped') return fromOutcome(s as SettleResult);
     return { state: 'checking', reason: 'pending-call', reconcile: true };

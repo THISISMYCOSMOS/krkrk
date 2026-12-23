@@ -1,0 +1,85 @@
+// The journal between 0.1.1-rc3 (its last code before I50, from git) and this checkout, on ONE journal folder written by
+// each version's own FileJournalStore: an upgrade, an old tab beside a new one, a step back.
+//   node test/upgrade.rc3.ts      (UPGRADE_RC3_REF=<git ref>, UPGRADE_GIT_DIR=<dir>: as test/upgrade.unit.ts)
+//   1. entries rc3 left have no `req`: the arguments are not known, so the same circuit is held once, another never (I50)
+//   2. `noResend` as rc3 wrote it ("never again"): rc3 refuses every press until TTL + margin; here the next press goes on (I47)
+//   3. a marker of this version read by rc3: settled and kept, never a conflict, also after the state moved on. Its next press is
+//      not held (in the slot: sent, and named in `earlier`), or held whatever the request (aside): rc3 knows no requests
+//   4. an open entry of this version settled by rc3: stored and removed, nobody told (the limit of an old tab)
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as now from '../src/index.ts';
+
+const GIT_DIR = process.env.UPGRADE_GIT_DIR ?? path.dirname(fileURLToPath(import.meta.url));
+const git = (...a: string[]) => execFileSync('git', a, { cwd: GIT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const has = (ref: string) => { try { git('cat-file', '-e', ref); return true; } catch { return false; } };
+const ref = process.env.UPGRADE_RC3_REF ?? ['54f9a86'].find(has) ?? (() => { try { return git('log', '--all', '--format=%h', '-1', '--grep=^call-guard docs: R5 (I49'); } catch { return ''; } })();
+if (!ref || !has(ref)) { console.error('upgrade.rc3: the 0.1.1-rc3 commit is not in this clone (shallow checkout?). Fetch the full history (fetch-depth: 0) or set UPGRADE_RC3_REF.'); process.exit(1); }
+const prefix = has(`${ref}:call-guard/src/index.ts`) ? 'call-guard/' : '';
+const root = mkdtempSync(path.join(tmpdir(), 'cg-rc3-'));
+const files = git('ls-tree', '-r', '--full-tree', '--name-only', ref, `${prefix}src`).split('\n').filter(Boolean);
+for (const f of files) { const to = path.join(root, 'code', f.slice(prefix.length)); mkdirSync(path.dirname(to), { recursive: true }); writeFileSync(to, execFileSync('git', ['show', `${ref}:${f}`], { cwd: GIT_DIR })); }
+const old: typeof now = await import(pathToFileURL(path.join(root, 'code/src/index.ts')).href);
+assert.equal(JSON.parse(git('show', `${ref}:${prefix}package.json`)).version, '0.1.1-rc3');
+assert.ok(!files.some((f) => f.endsWith('core/request.ts')), `${ref} already has I50`);
+
+const PW = 'upgrade-journal-password'; const K = now.keyOf('c', 'p'); let folders = 0;
+const refusal = () => Object.assign(new Error('Wallet is locked'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'Wallet is locked' });
+/** One device: a chain, a stored state, a wallet; both versions' guards work on it. */
+function device() {
+  const dir = path.join(root, `j${folders++}`);
+  const d = {
+    chain: new Set<string>(), sent: [] as string[], state: { total: 0n } as any, builds: 0, wallet: 'ok' as 'ok' | 'locked' | 'gone', dir,
+    guard(v: typeof now, extra: Record<string, unknown> = {}) {
+      const g = v.createCallGuard({ privateStateProvider: { get: async () => d.state, set: async (_k: string, x: any) => { d.state = x; } },
+        midnightProvider: { submitTx: async (f: any) => { d.sent.push(f.id); if (d.wallet === 'locked') throw refusal(); if (d.wallet === 'gone') throw new Error('Remote API shut down'); d.chain.add(f.id); return f.id; } } } as any, {
+        journal: new v.FileJournalStore(dir, PW), waitMs: 60, pollMs: 2, refusedSettleMs: 0, ...extra,
+        chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => d.chain.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
+        sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: d.state.total + 1n }, unprovenTx: { id: `ab${(d.builds++).toString(16).padStart(4, '0')}`, ttl: Date.now() + 600_000 } } }),
+          submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
+          txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) } as any } as any);
+      const press = (args: unknown[] = ['yes'], circuitId = 'vote') => g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId, args } as any).then((r: any) => ({ v: r, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
+      return Object.assign(g, { press });
+    },
+    entry: async () => (await new now.FileJournalStore(dir, PW).get(K)) as any, count: () => [d.chain.size, Number(d.state.total)],
+  };
+  return d;
+}
+const HOLD = { holdUntold: true }; let n = 0; const ok = (what: string) => { n++; console.log(`ok ${what}`); };
+
+{ // 1
+  const d = device(); d.wallet = 'gone'; assert.equal((await d.guard(old).press()).e.outcome, 'pending'); const e = await d.entry(); assert.ok(e.tx && !('req' in e)); d.wallet = 'ok'; d.chain.add(e.txIds[0]);
+  const g = d.guard(now, HOLD); const [r] = await g.reconcile(); assert.deepEqual([r.outcome, r.reason, r.journal], ['stored', 'landed-untold', 'kept'], r.detail);
+  assert.ok((await g.press([1n], 'reveal')).v, 'another circuit goes at once'); assert.deepEqual(d.count(), [2, 2]);
+  const h = await g.press(['no']); assert.deepEqual([h.e.settled.outcome, h.e.settled.reason, 'sameRequest' in h.e.settled], ['stored', 'landed-untold', false], h.e.message); assert.match(h.e.message, /its arguments are not known/); assert.deepEqual(d.count(), [2, 2]);
+  assert.ok((await g.press(['no'])).v); assert.deepEqual(d.count(), [3, 3]); assert.equal((await g.pending()).entries.length, 0);
+  ok('1. an entry rc3 left open landed: kept until told; another circuit goes at once, the same circuit is held once (arguments not known), then sent');
+}
+{ // 2
+  const d = device(); d.wallet = 'gone'; const g3 = d.guard(old); await g3.press(); d.wallet = 'locked'; await g3.reconcile(); await new Promise((r) => setTimeout(r, 80)); // sent again, refused
+  const e = await d.entry(); assert.deepEqual([e.resent, typeof e.noResend, e.refused], [1, 'string', undefined]); d.wallet = 'ok'; const before = d.sent.length;
+  for (let i = 0; i < 3; i++) assert.equal((await g3.press()).e?.name, 'PendingCallError'); assert.equal(d.sent.length, before, 'rc3: unlocked, and still nothing goes (until TTL + margin)');
+  const r = await d.guard(now, HOLD).press(); assert.equal(r.e.settled.reason, 'landed-untold', String(r.e)); assert.deepEqual([d.sent.length, d.sent.at(-1), d.count()], [before + 1, e.txIds[0], [1, 1]], 'the very same bytes, once');
+  ok('2. noResend as rc3 wrote it: rc3 refuses 3/3 presses after the wallet is unlocked; here the first press hands the same bytes over, it lands once, and that press is where it is told');
+}
+for (const aside of [false, true]) { // 3
+  const d = device(); d.wallet = 'gone'; const g = d.guard(now, HOLD); await g.press(); d.wallet = 'ok'; d.chain.add((await d.entry()).txIds[0]); assert.equal((await g.reconcile())[0].reason, 'landed-untold');
+  if (aside) assert.ok((await g.press(['no'])).v); else d.state = { total: 7n }; // another call went past it / the app wrote the state itself
+  const total = Number(d.state.total); const g3 = d.guard(old); const [r] = await g3.reconcile(); assert.deepEqual([r.outcome, r.reason, r.journal, Number(d.state.total)], ['stored', 'refused-landed', 'kept', total], r.detail);
+  const landed = d.chain.size; const p = await g3.press(['later']);
+  if (aside) { assert.equal(p.e?.name, 'RefusedCallLandedError'); assert.equal(d.chain.size, landed); assert.ok((await g3.press(['later'])).v); } // rc3 stops one call for whatever lies aside
+  else assert.deepEqual([p.v?.earlier?.outcome, p.v?.earlier?.journal], ['stored', 'removed'], String(p.e)); // in the slot: as any landed call was in rc3, sent and mentioned in `earlier`
+  assert.deepEqual([d.chain.size, Number(d.state.total), (await g3.pending()).entries.length], [landed + 1, total + 1, 0]);
+  ok(`3. a marker of this version${aside ? ' moved aside' : ', the stored state changed since'}, read by rc3: settled and kept, no conflict; ${aside ? 'the next press is stopped once (whatever the request), then goes' : 'the next press goes and mentions it (`earlier`), as rc3 always did'}`);
+}
+{ // 4
+  const d = device(); d.wallet = 'gone'; await d.guard(now, HOLD).press(); d.wallet = 'ok'; d.chain.add((await d.entry()).txIds[0]);
+  const [r] = await d.guard(old).reconcile(); assert.deepEqual([r.outcome, r.journal], ['stored', 'removed']); assert.ok((await d.guard(now, HOLD).press()).v); assert.deepEqual(d.count(), [2, 2]);
+  ok('4. (limit) an old tab settles an open entry of this version: stored and removed as it always did, so the next press of the same request goes; both are saved');
+}
+rmSync(root, { recursive: true, force: true });
+console.log(`\nupgrade.rc3: ${n} ok (0.1.1-rc3 = ${git('rev-parse', '--short', ref)}, ${files.length} files of src/, against this checkout)`);

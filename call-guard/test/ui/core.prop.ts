@@ -21,7 +21,7 @@ const arbInput: fc.Arbitrary<CallInput> = fc.oneof(
   fc.record({ o: fc.constantFrom(...OUTS), id: fc.option(arbId, { nil: null }), h: fc.constantFrom(...HASHES), fe: fc.boolean() })
     .map(({ o, id, h, fe }) => ({ type: 'event', event: settled(o, id, { storedHash: h, detail: fe ? 'landed as FailEntirely' : 'x' } as never) } as CallInput)),
   // S8 (I35 / I47): results of an entry the wallet refused, and the new reasons
-  fc.record({ o: fc.constantFrom('stored', 'pending', 'dropped', 'conflict', 'undecidable') as fc.Arbitrary<'stored'>, id: arbId, h: fc.constantFrom(...HASHES), why: fc.constantFrom('refused-until-ttl', 'resent', 'no-wallet-answer', 'double-landing', 'expired', undefined), refused: fc.boolean() })
+  fc.record({ o: fc.constantFrom('stored', 'pending', 'dropped', 'conflict', 'undecidable') as fc.Arbitrary<'stored'>, id: arbId, h: fc.constantFrom(...HASHES), why: fc.constantFrom('refused-until-ttl', 'resent', 'no-wallet-answer', 'hand-over-refused', 'landed-untold', 'double-landing', 'expired', undefined), refused: fc.boolean() })
     .map(({ o, id, h, why, refused }) => ({ type: 'event', event: { ...settled(o, id, { storedHash: h, ...(why ? { reason: why } : {}) } as never), ...(refused ? { entry: refusedInfo(id) } : {}) } } as CallInput)),
   fc.array(fc.record({ o: fc.constantFrom(...OUTS), id: fc.option(arbId, { nil: null }), h: fc.constantFrom(...HASHES) }), { maxLength: 2 })
     .chain((rs) => fc.boolean().map((complete) => ({ type: 'reconciled', complete, results: rs.map(({ o, id, h }) => result(o, id, { storedHash: h })) } as CallInput))),

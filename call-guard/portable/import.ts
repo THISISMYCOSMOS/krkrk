@@ -21,14 +21,16 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
-export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; landed?: string }
+export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; refused?: string; landed?: string }
+/** I50: a call nobody refused that landed and is saved, only not told yet: nothing open is left of it, so it holds up no import. */
+const untold = (e: DeviceEntry) => e.landed !== undefined && !e.refused;
 /** I35 S8 (FIX12): the slot keys that have a refused call moved aside (<slot>.r.<id>), readable or not. */
 const asideOf = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }) => new Set([
-  ...list.entries.filter((e) => isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')).map((e) => lockKeyOf(e.key)),
+  ...list.entries.filter((e) => !untold(e) && (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== ''))).map((e) => lockKeyOf(e.key)),
   ...list.unreadable.filter((u) => isSideKey(u.key)).map((u) => lockKeyOf(u.key)),
 ]);
 /** I35 (ACCEPTANCE-RC3 #1): slots whose moved-aside refused call landed and is saved; only its user was not told yet. */
-const toldAsideOf = (entries: ReadonlyArray<DeviceEntry>) => new Set(entries.filter((e) => isSideKey(e.key) && e.landed !== undefined).map((e) => lockKeyOf(e.key)));
+const toldAsideOf = (entries: ReadonlyArray<DeviceEntry>) => new Set(entries.filter((e) => isSideKey(e.key) && e.landed !== undefined && !untold(e)).map((e) => lockKeyOf(e.key)));
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
@@ -175,9 +177,10 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     if (open.has(key)) {
       const dev = open.get(key)!;
       if (dev === null) return 'this device has an unreadable journal entry on this key: fix or discard it first';
-      if (dev.landed !== undefined) return TELL_FIRST;
-      if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
-      if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
+      if (dev.landed !== undefined && !untold(dev)) return TELL_FIRST;
+      if (untold(dev)) { /* settled here; a carried call goes past it (guard.open()) */ }
+      else if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
+      else if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
     }
     if (toldAside.has(key)) return TELL_FIRST; // reconcile() alone never clears a marker
     if (aside.has(key)) return 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first';

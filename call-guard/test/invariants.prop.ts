@@ -579,7 +579,8 @@ const callA = fc.record({
   // (APIError 'Disconnected'): it may land
   // silent / silentLost (I49, ACCEPTANCE-RC3-R2 N1): the wallet relayed the bytes / nothing left, and submitTx does not answer:
   // never, or in a later step ('answer') or while another tab works ('tabs')
-  again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'relayRefused', 'silent', 'silentLost', 'err'), // what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
+  arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'no', '?'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again)
+  again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'refused', 'relayRefused', 'silent', 'silentLost', 'err'), // what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
 });
 /** What a silent wallet says in the end: accepted, refused, an error without a meaning, or accepted under an id the entry does not have. */
 const lateA = fc.constantFrom('ok', 'refused', 'refused', 'err', 'otherId');
@@ -589,7 +590,7 @@ const openA = fc.record({
   t: fc.constant('open' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'never', 'fail', 'partial'), landSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 900 })),
   lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 })), ttlSec: fc.integer({ min: 30, max: 600 }),
-  node: fc.constantFrom('ok', 'ok', 'ok', 'lost', 'reject', 'arrivedErr'), cut: cutA,
+  node: fc.constantFrom('ok', 'ok', 'ok', 'lost', 'reject', 'arrivedErr'), cut: cutA, arg: fc.constantFrom(undefined, 'yes', 'yes', 'no'), // I50: open() with or without the arguments
   // I42 (FABLE-REVIEW-G must-fix 1, 2): after the open, the app opens again with the same id: the same call ('same': must be
   // opened: false), another tx under that id ('other': never opened: false), or a carried 'submitted' call without the
   // state it was built on ('bare': refused, nothing journaled)
@@ -623,7 +624,7 @@ const stepA = fc.oneof(
   { weight: 1, arbitrary: fc.record({ t: fc.constant('recreate' as const) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
   // a damaged entry (file damage, another writer; the guard never writes these): no tx ids, no TTL, broken TTL, no hex id (I21)
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('damage' as const), ps: fc.constantFrom('a', 'b'), how: fc.constantFrom('noIds', 'noTtl', 'badTtl', 'nonHex', 'noOrigin', 'noOrigin') }) }, // noOrigin: as an app of before I14 wrote it
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('damage' as const), ps: fc.constantFrom('a', 'b'), how: fc.constantFrom('noIds', 'noTtl', 'badTtl', 'nonHex', 'noOrigin', 'noOrigin', 'noReq', 'noReq') }) }, // noReq: as 0.1.1-rc3 wrote it (I50) // noOrigin: as an app of before I14 wrote it
   { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh') }) }, // discard(key, { id, force: true, reason })
   { weight: 3, arbitrary: fc.record({ t: fc.constant('external' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }) }) }, // the app (or another device) writes the private state itself
   // the app restores the private state to the one before its current value (a backup, the app's repair): with a dialog
@@ -653,14 +654,18 @@ type Step = any;
 /** ACCEPTANCE-RC3 #2: the settling window of a refused call in the scenarios that use it (virtual time). */
 const WINDOW = 30_000;
 const MARGIN = 120_000;
-const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'refused-landed': 'stored', resent: 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'refused-landed': 'stored', 'landed-untold': 'stored', resent: 'pending', 'hand-over-refused': 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
 const big = (_k: string, x: unknown) => (typeof x === 'bigint' ? String(x) : x);
+/** I50, restated independently of src/core/request.ts: a request by its circuit and arguments ('?': not known), and whether two are the same one. */
+const reqOf = (s: { arg?: string; circ?: string }) => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : [s.arg ?? 'yes', 1n] });
+const reqName = (o: { circuitId: string; args?: unknown[] }) => `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
+const sameReq = (a: string, b: string) => (a.split('(')[0] !== b.split('(')[0] ? false : a.includes('?') || b.includes('?') ? undefined : a === b);
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string }
+interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; hands?: number }
 const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on the first chain instance (W.base after a 'recreate')
 
@@ -668,8 +673,10 @@ const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on 
  * scoped: the guards pass scope (account A / B) over one journal. pinned (scoped only): every guard's private-state store is
  * bound to its account (levelPrivateStateProvider({ accountId }), no scopeNow); otherwise one store object follows the
  * wallet's current account and the guards pass scopeNow (I28).
+ * hold: every guard runs with holdUntold (I50), as the start path: a call that landed is told (its own callTx returned it, the press of
+ * the same request that was held for it, acknowledge()) before its entry goes, and no request goes out while the same one landed untold.
  */
-async function scenario(window: boolean, steps: Step[], scoped = false, pinned = false, intents = false) {
+async function scenario(window: boolean, steps: Step[], scoped = false, pinned = false, intents = false, hold = false) {
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
     now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, step: 0, // step: the scenario step running (I35/S8: what a lookup showed in it)
@@ -699,7 +706,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     bsCall: new Set<string>(), // I45: (entry id, tx ids) a 'beforeSubmit' event was sent for: once per call
     openEra: undefined as string | undefined, // the era an open() in progress was given (a carried entry), else the guard's
     told: new Set<string>(), // ACCEPTANCE-RC3 #1: entry ids of refused calls that landed and the app was told about (or acknowledged)
-    waiting: [] as { tx: Tx; run: string; entryId?: string; again: boolean; answer: (how: string) => void }[], onSilent: null as null | (() => void), handed: 0, asleep: 0, // I49: submitTx promises not answered yet; hand-overs so far
+    waiting: [] as { tx: Tx; run: string; entryId?: string; again: boolean; last: () => boolean; answer: (how: string) => void }[], onSilent: null as null | (() => void), handed: 0, asleep: 0, // I49: submitTx promises not answered yet; hand-overs so far
+    beside: false, // two operations at once in this step: a result of one may be from before the other's send again
+    window: 0, pressing: 0, lastHand: new Map<string, { byItself: boolean; more: boolean }>(), // I47: callTx / open() running now; per entry, what its last send again came after
     newRefused: new Set<string>(), toldRefused: new Set<string>(), // I35 (CE1): entries marked refused in this step; refusals this step's callers were told
     seq: 0, keptSaid: new Map<string, number>(), goneAt: new Map<string, number>(), // I31: the order of "journal kept" (its 'settled' event) and of the entry going
     pause: null as null | { point: string; nth: number; n: number; hit: boolean; ac: AbortController; gate: Promise<void> }, // B1 reconcileA
@@ -752,10 +761,10 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const journal: JournalStore = {
     async create(e) {
       if (W.lost.has(e.key)) bad(`I34 journal create (${e.phase}) after the cross-process lock was lost`);
-      if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 created submitting without tx ids / TTL');
+      if ((e.phase === 'submitting' || e.phase === 'submitted') && !e.landed && (!e.txIds?.length || !e.ttl)) bad('I4 created submitting without tx ids / TTL'); // (a marker damaged since is moved as it is)
       if (e.slot === undefined && eraOf(e) !== (W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
       // I35 (S8): an entry moved aside is the slot's refused entry under another key, unchanged (its own era, ids, TTL)
-      if (e.slot !== undefined) { const was = await rawGet(e.slot); if (!was || was.id !== e.id || !was.refused || eraOf(was) !== eraOf(e) || JSON.stringify(was.txIds) !== JSON.stringify(e.txIds) || was.ttl !== e.ttl || was.nextHash !== e.nextHash) bad(`I35 moved aside an entry that is not the slot's refused one (${was?.id ?? 'none'})`); }
+      if (e.slot !== undefined) { const was = await rawGet(e.slot); if (!was || was.id !== e.id || !(was.refused || (hold && was.landed)) || eraOf(was) !== eraOf(e) || JSON.stringify(was.txIds) !== JSON.stringify(e.txIds) || was.ttl !== e.ttl || was.nextHash !== e.nextHash) bad(`I35 moved aside an entry that is not the slot's refused one (or, I50, a marker) (${was?.id ?? 'none'})`); }
       const r = await inner.create(e); if (r && !entInst.has(e.id)) entInst.set(e.id, W.inst); await hook('create:after'); return r;
     },
     async put(e) {
@@ -772,12 +781,15 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (cur && cur.id === e.id && eraOf(cur) !== eraOf(e)) bad(`I13 the era of entry ${e.id} changed: ${eraOf(cur)} -> ${eraOf(e)}`);
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 submitting without tx ids / TTL');
       if (e.landed && !(cur as any)?.landed) {
-        const tx = W.byId.get(e.txIds?.[0] ?? ''); count('RC3#1 marked: a refused call landed, not told yet');
-        if (!e.refused || e.passedBy || !tx || !landed(tx) || !ancestry(W.stores.get(tx.acct)!.get(tx.ps).tag).includes(tx.tag) && !W.human.has(tx.tag)) bad(`RC3#1 entry ${e.id} marked landed, but ${!e.refused ? 'the wallet did not refuse it' : e.passedBy ? 'a later call went past it' : 'its call did not land or its state is not saved'}`);
+        const tx = W.byId.get(e.txIds?.[0] ?? ''); count(e.refused ? 'RC3#1 marked: a refused call landed, not told yet' : 'I50 marked: a call landed, not told yet');
+        if (!e.refused && (e.refused !== '' || e.tx !== undefined || e.nextPrivateState !== undefined)) bad(`I50 the marker of ${e.id} reads as a refused or open call to an older version, or still holds its bytes / private state`);
+        if (!(e.refused || hold) || e.passedBy || !tx || !landed(tx) || !ancestry(W.stores.get(tx.acct)!.get(tx.ps).tag).includes(tx.tag) && !W.human.has(tx.tag)) bad(`RC3#1 entry ${e.id} marked landed, but ${!(e.refused || hold) ? 'the wallet did not refuse it' : e.passedBy ? 'a later call went past it' : 'its call did not land or its state is not saved'}`);
       }
       if ((cur as any)?.landed && e.landed !== (cur as any).landed) bad(`RC3#1 the mark of entry ${e.id} was taken back`);
       if (e.refused && !(cur as any)?.refused) W.newRefused.add(e.id);
-      if (e.noResend && !(cur as any)?.noResend) count(`I35 (CE1) "do not send again"${e.resent ? ' after a send again' : ' (the wallet refused late)'}`);
+      if ((e.resent ?? 0) > ((cur as any)?.resent ?? 0)) W.lastHand.set(e.id, { byItself: !W.pressing && !!(cur as any)?.noResend && !(cur as any)?.resent, more: e.resent! > 3 && !(cur as any)?.noResend });
+      if (cur && cur.id === e.id && e.req !== cur.req) bad(`I50 the request fingerprint of entry ${e.id} changed`);
+      if (e.noResend && !(cur as any)?.noResend) count(`I47 the last hand-over was refused${e.resent ? ' (a send again)' : ' (the call itself, late)'}`);
       if (e.refused) for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) tx.markedRefused = true; }
       await inner.put(e); await hook(`put:${e.phase}:after`);
     },
@@ -849,12 +861,12 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   // account like a store that follows it (FABLE-81654d1: the submitter follows while the store may be pinned).
   const nodeFor = (bound: string | null, run = 'app') => ({
     async submitTx(f: any) {
-      const tx: Tx = f.tx; W.handed++;
+      const tx: Tx = f.tx; W.handed++; tx.hands = (tx.hands ?? 0) + 1; const hand = tx.hands;
       const rejected = () => Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' });
       // I49: the promise a silent wallet leaves behind; answered by a later step, or never
       const silent = (entryId: string | undefined) => new Promise((ok, no) => {
-        W.waiting.push({ tx, run, entryId, again: !!f.resent, answer: (how) => {
-          if (how === 'refused') { if (!f.resent) (tx as any).saidNo = true; no(rejected()); } else if (how === 'err') no(new Error('Remote API shut down'));
+        W.waiting.push({ tx, run, entryId, again: !!f.resent, last: () => hand === tx.hands, answer: (how) => {
+          if (how === 'refused') { if (!f.resent) (tx as any).saidNo = true; if (hand === tx.hands) tx.lastNo = tx.everNo = true; no(rejected()); } else if (how === 'err') no(new Error('Remote API shut down'));
           else if (how === 'otherId') { const id = `ef${++W.n}`; W.byId.set(id, tx); ok(id); } else ok(tx.ids[0]);
         } }); W.onSilent?.();
       });
@@ -863,7 +875,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (f.resent) {
         count('I47 sent again');
         const e = [...(await inner.list()).entries].find((x) => x.txIds?.some((i) => tx.ids.includes(i)));
-        if (!e || e.refused || e.noResend) bad(`I47 ${tx.tag} sent again although ${!e ? 'no entry journals it' : 'its entry says the wallet refused it'}`);
+        if (!e || e.refused || e.landed || e.noResend) bad(`I47 ${tx.tag} sent again although ${!e ? 'no entry journals it' : e.landed ? 'it is a marker' : 'its entry says the wallet refused it (the refusal of the last hand-over goes with the count, before the next one)'}`);
+        // a refusal of a hand-over is not final (a locked wallet says the same): a press sends the same bytes on at once, also after
+        // RESEND_MAX; by itself the guard does so only after a refused send again, and at most RESEND_MAX times
+        const last = e && W.lastHand.get(e.id);
+        if (last?.byItself) bad(`I47 ${tx.tag}, which the wallet itself refused late, was sent again without a press`);
+        if (last?.more && !tx.lastNo) bad(`I47 ${tx.tag} sent again ${e!.resent} times, the last hand-over not refused`);
+        if (tx.lastNo) count(`I47 sent on after the wallet had refused it${W.pressing ? ' (a press)' : ' (by itself, a send again was refused)'}`);
+        tx.lastNo = false;
         if (e && calling.has(e.id)) bad(`I49 ${tx.tag} sent again while its own callTx still runs`);
         if ((tx as any).saidNo) count('I47 sent again: the wallet refused it, but the refusal was not journaled (lock lost / write failed)');
         if (e && e.phase !== 'submitting' && e.phase !== 'submitted') bad(`I47 ${tx.tag} sent again from a ${e.phase} entry`);
@@ -877,14 +896,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           if (shows) bad(`I35/I47 ${tx.tag} sent again although the refused call ${xt.tag} beside it shows landed`);
         }
         const again = tx.again ?? 'ok';
-        if (again === 'refused') { count('I47 sent again: the wallet refuses (locked, CE1)'); throw rejected(); }
+        if (again === 'refused') { tx.lastNo = tx.everNo = true; if ((e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: the wallet refuses (locked, CE1)'); throw rejected(); } // (unlocked after the second refusal)
         if (again === 'silentLost') { count('I49 sent again: nothing left, and no answer'); return silent(e?.id); }
-        const said = () => { if (again === 'relayRefused') { count('I47 sent again: relayed, then "refused"'); throw rejected(); } if (again === 'err') throw new Error('Remote API shut down'); if (again === 'silent') { count('I49 sent again: relayed, no answer'); return silent(e?.id); } return tx.ids[0]; };
+        const said = () => { if (again === 'relayRefused') { tx.lastNo = tx.everNo = true; count('I47 sent again: relayed, then "refused"'); throw rejected(); } if (again === 'err') throw new Error('Remote API shut down'); if (again === 'silent') { count('I49 sent again: relayed, no answer'); return silent(e?.id); } return tx.ids[0]; };
         if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return said(); }
         // the same bytes meet the same refusal: the node's 1010 is final for these bytes, and a wallet
         // that refused them asks again (here: refuses again)
         if (tx.node === 'reject') { count('I47 sent again: the node refuses it again'); throw new Error('1010: Invalid Transaction: Custom error'); }
-        if (tx.node === 'refused') { count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+        if (tx.node === 'refused') { tx.lastNo = tx.everNo = true; count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
         if (W.now > tx.ttl) { count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
         tx.arrived = true; tx.entryId = e?.id; (tx as any).viaResend = true; count('I47 sent again: arrived'); // (not this call's own hand-over)
         const at = W.now + Math.max(0, tx.landSec) * 1000;
@@ -907,7 +926,10 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I35 (S8): a refused call of this private state that the indexer shows landed stops the next call before its bytes
       // go (checkAside, takeSlot, recheckAside). Asked in this step: what the indexer answered then (a lagging indexer that
       // hid it is the residual of I35: it lands for the guard after the last look). Not asked: a caught-up indexer shows it.
-      if (!tx.carried) for (const x of (await inner.list()).entries) if (x.landed && x.privateStateId === tx.ps && x.scope === tx.scope) bad(`RC3#1 ${tx.tag} went out while a refused call that landed (${x.id}) was not told yet`);
+      if (!tx.carried) for (const x of (await inner.list()).entries) if (x.landed && x.refused && x.privateStateId === tx.ps && x.scope === tx.scope) bad(`RC3#1 ${tx.tag} went out while a refused call that landed (${x.id}) was not told yet`);
+      // I50, over the model's own record of what landed (not the journal's): no request goes out while the same one landed on
+      // this private state and nobody was told. Refused calls are S8's and RC3#1's (their caller was told "refused")
+      if (hold && !tx.carried && tx.req !== undefined) for (const t of W.txs) if (t !== tx && t.req !== undefined && sameReq(t.req, tx.req) !== false && t.ps === tx.ps && t.acct === tx.acct && t.scope === tx.scope && t.entryId !== undefined && !t.markedRefused && landed(t) && !W.told.has(t.tag) && !W.human.has(t.tag)) bad(`I50 ${tx.tag} went out (request ${tx.req}) although the same request ${t.tag} landed and nobody was told`);
       // (a carried call, opened 'submitted', is no new send: its bytes went out before, from another device)
       if (!W.down && !tx.carried) for (const x of (await inner.list()).entries) {
         const xt: any = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
@@ -956,7 +978,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       await hook('build');
       const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era, req: reqName(o) };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
@@ -1058,10 +1080,11 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     // earlier process is judged by the clocks in the entry and on the chain; a pause runs over (a throttled background tab)
     // (the module's memory of refusals is one here, so a second LIVE guard ('tabs') shares its page's clock: a page's own refusals)
     const origin = o.origin ?? pid * 1e13; const clock = { mono: () => W.now - origin, wall: () => W.now, sleep: async (ms: number) => { if (dead.has(run)) return never;  W.now += Math.max(ms, 1_700); count('RC3#2 held'); W.asleep++; await hook('hold'); await new Promise((r) => setImmediate(r)); W.asleep--; } };
-    return { run, origin, guard: createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock }) };
+    const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: async (o: any) => { W.pressing++; try { return await g.callTx(o); } finally { if (!dead.has(run)) W.pressing--; } }, open: async (o: any) => { W.pressing++; try { return await g.open(o); } finally { if (!dead.has(run)) W.pressing--; } } });
+    return { run, origin, guard: press(createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock, holdUntold: hold })) };
   }
   let P = proc();
-  const kill = () => { liveRuns.delete(P.run); dead.add(P.run); calling.clear(); W.asleep = 0; W.waiting = W.waiting.filter((x) => liveRuns.has(x.run)); P = proc(); }; // (what a wallet tells a dead page reaches nobody)
+  const kill = () => { liveRuns.delete(P.run); dead.add(P.run); calling.clear(); W.pressing = 0; W.asleep = 0; W.waiting = W.waiting.filter((x) => liveRuns.has(x.run)); P = proc(); }; // (what a wallet tells a dead page reaches nobody)
 
   /** Run one guard operation; a crash point makes it hang forever, which kills its process. */
   async function op<T>(f: () => Promise<T>, cut: Cut = null, sw: Sw = null): Promise<{ v?: T; e?: any; crashed?: true }> {
@@ -1086,7 +1109,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     for (const e of entries) {
       const slot = keyOf(e.contractAddress, e.privateStateId, e.scope);
       // I35 (S8): a call the wallet refused may sit beside its slot (moved aside by a later call): sideKey(slot, id), refused
-      if (e.key !== slot && !(e.slot === slot && e.key === sideKey(slot, e.id) && !!e.refused)) bad(`I6 entry under the wrong key`);
+      if (e.key !== slot && !(e.slot === slot && e.key === sideKey(slot, e.id) && (!!e.refused || !!e.landed))) bad(`I6 entry under the wrong key`);
+      if (e.landed && !e.refused && !hold) bad('I50 a marker of a call nobody refused, without holdUntold');
       if (e.slot !== undefined && e.key === slot) bad('I35 an entry moved aside is back in its slot');
     }
     for (const e of entries) { const tx = W.byId.get(e.txIds?.[0] ?? ''); if (tx && e.scope !== tx.scope) bad(`I27 entry scope ${e.scope} is not the scope of its call's guard (${tx.scope}, account ${tx.acct})`); }
@@ -1107,6 +1131,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // ACCEPTANCE-RC3 #1: a call journaled as refused that landed is told (RefusedCallLandedError, callTx's own value) or
       // acknowledged before its entry goes; stored in silence is not enough
       if (tx.markedRefused && !journaled && !W.told.has(tx.tag)) bad(`RC3#1 ${tx.tag}, which the wallet said it refused, landed and was stored, and its entry is gone without anyone being told (${where})`);
+      // I50: with holdUntold so is every other call
+      else if (hold && !journaled && !W.told.has(tx.tag)) bad(`I50 ${tx.tag} landed and was stored, and its entry is gone without anyone being told (${where})`);
     }
   }
 
@@ -1128,6 +1154,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const tx = W.byId.get(r.entry?.txIds?.[0] ?? '');
       if (r.reason === 'fail-entirely-until-ttl' && !(tx && seen(tx, 'FailEntirely'))) bad(`reason fail-entirely-until-ttl but the chain has no FailEntirely for ${tx?.tag}`);
       if ((r.outcome === 'stored' && !!r.entry?.refused) !== (r.reason === 'refused-landed')) bad(`RC3#1 ${r.outcome} result of a ${r.entry?.refused ? 'refused' : 'not refused'} call with reason ${r.reason}`);
+      if (r.reason === 'landed-untold' && !hold) bad("I50 reason 'landed-untold' without holdUntold");
+      if (r.reason === 'hand-over-refused' && !(tx?.lastNo || (W.beside && tx?.everNo))) bad(`I47 reason hand-over-refused, but the wallet did not refuse the last hand-over of ${tx?.tag}`);
+      if (hold && r.outcome === 'stored' && !r.entry?.refused && r.journal !== 'removed' && r.entry && !['landed-untold'].includes(r.reason)) count(`I50 stored, entry still there, reason ${r.reason ?? 'none'}`);
       if (r.reason === 'cross-era' && r.entry && eraOf(r.entry) === W.era) bad(`reason cross-era for an entry of the guard's own era ${W.era}`);
       // I35 (S8): a refused call a later call went past is never stored by itself; neither it nor a call that went past one
       // is "already saved" (the stored state may be the other's equal candidate): 'double-landing' for a person
@@ -1168,16 +1197,28 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
    * died in the operation that was about to say it, after the marker was cleared (documented window: a crash between
    * that remove and the app showing the error); counted, and the model stops holding the rule for that call.
    */
-  async function told(r: { v?: any; e?: any; crashed?: true }) {
+  async function told(r: { v?: any; e?: any; crashed?: true }, req: string | undefined) {
+    if (r.v?.earlier || r.e?.earlier) { const x = r.v?.earlier ?? r.e.earlier; count(`I50 earlier: ${x.outcome}, sameRequest ${x.sameRequest}`); const t = W.byId.get(x.entry?.txIds?.[0] ?? ''); if (t?.req && !t.markedRefused && x.sameRequest !== (req === undefined ? undefined : sameReq(req, t.req))) bad(`I50 earlier.sameRequest ${x.sameRequest}: this request ${req}, the earlier one ${t.req}`); if (t && x.outcome === 'dropped' && visible(t)) bad(`I1 earlier says dropped, but ${t.tag} landed`); }
     // I35 (CE1): the caller hears "refused" from WalletRefusedError, or from the detail of an error whose refusal could not be journaled for sure
     if (r.e instanceof WalletRefusedError) W.toldRefused.add(r.e.refusedEntry.id); if (r.e instanceof CallNotStoredError && /said it refused to send it/.test(r.e.detail)) W.toldRefused.add(r.e.entry.id);
     if (r.crashed) for (const id of W.newRefused) W.toldRefused.add(id); // the process died in the call that was about to say so
     if (r.e instanceof RefusedCallLandedError) for (const i of (r.e.entry.txIds ?? []).slice(0, 1)) { const t = W.byId.get(i); if (t) { if (W.told.has(t.tag)) count('RC3#1 told again (its entry could not be removed)'); W.told.add(t.tag); } }
-    if (r.v?.txId) { const t = W.byId.get(r.v.txId); if (t?.markedRefused) W.told.add(t.tag); }
-    if (r.crashed) { const here = await presentIds(); for (const t of W.txs) if (t.markedRefused && t.entryId && landed(t) && !here.has(t.entryId) && !W.told.has(t.tag)) { W.told.add(t.tag); count('RC3#1 window: the process died after the marker was cleared, before the error was shown'); } }
+    if (r.v?.txId) { const t = W.byId.get(r.v.txId); if (t) W.told.add(t.tag); }
+    // I50: the press of the same request that was not sent is told what became of the earlier one: "told", and only once
+    const held = r.e instanceof PendingCallError && !(r.e instanceof RefusedCallLandedError) && r.e.settled?.reason === 'landed-untold' && r.e.settled.sameRequest !== false ? r.e.settled : undefined;
+    if (held) for (const i of (held.entry?.txIds ?? []).slice(0, 1)) {
+      const t = W.byId.get(i); if (!t) continue; count(`I50 held: the same request landed before${held.sameRequest === undefined ? ' (its arguments are not known)' : ''}`);
+      if (!hold) bad('I50 a request was held without holdUntold');
+      if (!landed(t)) bad(`I50 held for ${t.tag}, which did not land`);
+      if (req === undefined) bad('I50 a carried call was held');
+      else if (sameReq(req, t.req!) === false) bad(`I50 request ${req} was held for ${t.tag}, another request (${t.req})`);
+      else if (held.sameRequest !== sameReq(req, t.req!)) bad(`I50 held with sameRequest ${held.sameRequest}: this request ${req}, the earlier one ${t.req}`);
+      if (W.told.has(t.tag)) count('I50 told again (its entry could not be removed)'); W.told.add(t.tag);
+    }
+    if (r.crashed) { const here = await presentIds(); for (const t of W.txs) if ((t.markedRefused || hold) && t.entryId && landed(t) && !here.has(t.entryId) && !W.told.has(t.tag)) { W.told.add(t.tag); count(`${t.markedRefused ? 'RC3#1' : 'I50'} window: the process died after the entry was cleared, before its result was shown`); W.window++; } }
   }
   async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
-    await told(r);
+    await told(r, reqName(reqOf(s)));
     if (r.crashed) return;
     if (r.e) leak(r.e, `callTx ${r.e.constructor?.name}`);
     // I35: "not sent" only when the node's submitTx was never called in this call ; every
@@ -1230,7 +1271,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (st.journal === 'kept' && cur?.id !== st.entry?.id && !racedAway.has(st.entry?.id ?? '')) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal kept, but the journal holds ${cur?.id ?? 'nothing'}`);
       if (st.journal === 'removed' && cur?.id === st.entry?.id) bad(`I31 the slot's earlier entry settled ${st.outcome}, journal removed, but it is there`);
       // settled away and removed: the slot is the call's, unless the lock was lost right then (I34)
-      if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key) && !(r.e instanceof RefusedCallLandedError)) bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
+      if (['stored', 'dropped'].includes(st.outcome) && st.journal === 'removed' && !W.lastLost.has(st.key) && !(r.e instanceof RefusedCallLandedError) && st.reason !== 'landed-untold') bad(`B1 the slot's earlier entry was settled away (${st.outcome}) but the call did not take the slot: ${r.e.message.slice(0, 100)}`);
       // I35 (S8): a refused call that landed stops the next call; only a refused one, only one the chain shows landed
       if (r.e instanceof RefusedCallLandedError) {
         count(`callTx:refused call landed, not sent (${st.outcome})`);
@@ -1266,14 +1307,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
 
   /** B1 / I22: an operation that took a slot holding an earlier entry settled it first and said so ('settled' event). */
   function healed(slot0: JournalEntry | null, took: boolean, evFrom: number, what: string) {
-    if (!slot0 || wiped.has(slot0.id)) return;
+    if (!slot0 || wiped.has(slot0.id) || (slot0.landed && !slot0.refused)) return; // (I50: a marker was settled before; another request goes past it)
     const ev = events.slice(evFrom).find((e) => e.kind === 'settled' && (e.entry as { id?: string }).id === slot0.id) as Extract<GuardEvent, { kind: 'settled' }> | undefined;
     if (ev) count(`heal:${what}:${ev.outcome}`);
     if (took && !ev) bad(`B1/I22 ${what} went out over the slot's earlier entry ${slot0.id} (${slot0.phase}) without settling it ('settled' event)`);
   }
 
   for (const s of steps) {
-    W.step++; W.newRefused.clear(); W.toldRefused.clear(); W.keptSaid.clear(); W.goneAt.clear();
+    W.step++; W.beside = ['race', 'reconcile2', 'reconcileA', 'tabs', 'answer'].includes(s.t); W.newRefused.clear(); W.toldRefused.clear(); W.keptSaid.clear(); W.goneAt.clear();
     W.log.push(JSON.stringify(s));
     const before = await snapshot();
     // (a marker of a refused call that landed is settled: it is told whatever network the app is on now, ACCEPTANCE-RC3 #1)
@@ -1285,7 +1326,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I6/I27 upgrade (Fable F4): an unscoped entry for the same pair (readable or not) blocks a scoped call; nothing is sent.
       const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const sentBefore = W.txs.filter((t) => t.arrived && !(t as any).viaResend).length;
       const acct0 = W.acct; const slot0 = await rawGet(keyOf('c', s.ps, sc()));
-      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', step: s }), s.cut, s.sw);
+      const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.ps, ...reqOf(s), step: s }), s.cut, s.sw);
       count(r.v ? 'callTx:stored' : r.crashed ? 'callTx:crashed' : `callTx:${r.e?.constructor?.name}`);
       // B1 / I22: a call that went out over an earlier entry in its slot settled that entry first, with a 'settled' event
       healed(slot0, W.txs.filter((t) => t.arrived && !(t as any).viaResend).length > sentBefore, evFrom, 'callTx');
@@ -1347,13 +1388,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // s.era: a carried entry instead (phase 'submitted', its own id, the state it was built on, that ledger era).
       const key = keyOf('c', s.ps, sc()); const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const slot0 = await rawGet(key);
       const cur = W.state.get(s.ps); const tag = `o${++W.n}`; const ids = [`ab${W.n}`]; const carried = s.era !== undefined;
-      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: s.era ?? W.era, carried };
+      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: s.era ?? W.era, carried, req: s.arg === undefined ? 'x(?)' : reqName(reqOf(s)) };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx); W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
-      const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur,
+      const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur, ...(s.arg === undefined ? {} : { args: reqOf(s).args }),
         ...(carried ? { phase: 'submitted', id: `carried-${tag}`, era: s.era } : {}) };
       W.openEra = s.era;
       const r = await op(() => P.guard.open(spec), s.cut);
-      W.openEra = undefined; await told(r);
+      W.openEra = undefined; await told(r, carried ? undefined : tx.req!); // (a carried call is no press: nothing to compare)
       count(r.v ? `open:${r.v.opened ? 'opened' : 'same'}${carried ? ' (carried)' : ''}` : r.crashed ? 'open:crashed' : `open:${r.e?.constructor?.name}`);
       if (r.e !== undefined) {
         leak(r.e, `open ${r.e?.constructor?.name}`);
@@ -1386,7 +1427,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
             spec2 = { ...spec, id, txIds: ids2, nextPrivateState: v(cur.total + s.delta + 1, tag2, cur.tag) };
             if (s.re === 'bare') { delete spec2.prevPrivateState; spec2.phase = 'submitted'; spec2.id = `bare-${tag2}`; }
           }
-          W.openEra = s.era; const r2 = await op(() => P.guard.open(spec2)); W.openEra = undefined; await told(r2);
+          W.openEra = s.era; const r2 = await op(() => P.guard.open(spec2)); W.openEra = undefined; await told(r2, carried ? undefined : tx.req!);
           count(`open:again ${s.re} -> ${r2.v ? (r2.v.opened ? 'opened' : 'same') : r2.e?.constructor?.name}`);
           if (r2.e !== undefined) { if (!(r2.e instanceof InvariantError) && !wasNotSent(r2.e)) bad(`I42 open() again threw an error not marked "not sent": ${String(r2.e?.message).slice(0, 80)}`); if (unexpected(r2.e, null)) bad(`runtime ${r2.e.message}`); if (r2.e instanceof PendingCallError && r2.e.settled) { checkResults([r2.e.settled]); remember(r2.e.settled); } }
           if (s.re === 'bare') { // I42 ③: refused before anything (no lock, no write, no event)
@@ -1408,7 +1449,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       for (const x of rs) if (x.status === 'fulfilled') checkResults(x.value); else if (x.reason instanceof InvariantError) bad(`runtime ${x.reason.message}`);
     } else if (s.t === 'race') {
       W.submitCalled = false; W.nodeRejected = false; W.walletRefused = false; W.refusedEntry = undefined;
-      const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call }), P.guard.reconcile()]);
+      const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: s.call }), P.guard.reconcile()]);
       // the reconcile() beside it says it removed that entry, and it went after the call had said 'kept' about it (seed 703, also on 3c59421)
       racedAway = new Set(rc.status === 'fulfilled' ? rc.value.filter((x) => x.journal === 'removed').map((x) => x.entry?.id ?? '').filter((id) => (W.keptSaid.get(id) ?? Infinity) < (W.goneAt.get(id) ?? -1)) : []);
       calling.clear();
@@ -1436,19 +1477,20 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           }
         }
         const e = now.find((y) => y.id === x.entryId); if (e?.refused && !was.get(e.id)?.refused) bad('I35 (CE1) a late refusal, which no caller was told, was journaled as `refused`');
-        if (e && !e.refused && s.how === 'refused' && !run) { const k = lockKeyOf(e.key); if (e.noResend) count('I49 late refusal journaled (noResend)'); else if (!eioOn(e.key) && !corruptNow(e.key) && e.key === k && stuckReason(e) === null) bad('I49 a late refusal was not journaled: its bytes could be sent again'); }
+        if (e && !e.refused && !e.landed && s.how === 'refused' && !run && !x.last()) { count('I47 a refusal of an earlier hand-over than the last: not about the last one'); if (e.noResend !== was.get(e.id)?.noResend) bad('I47 the refusal of an earlier hand-over was journaled about the last one'); }
+        else if (e && !e.refused && !e.landed && s.how === 'refused' && !run) { const k = lockKeyOf(e.key); if (e.noResend) count('I49 late refusal journaled (noResend)'); else if (!eioOn(e.key) && !corruptNow(e.key) && e.key === k && stuckReason(e) === null) bad('I49 a late refusal was not journaled: its bytes could be sent again without a press'); }
       }
     } else if (s.t === 'tabs') {
       const A = P; W.submitCalled = false; W.nodeRejected = false; W.walletRefused = false; W.refusedEntry = undefined;
       const C = proc({ waitMs: 12, origin: A.origin }); const from = W.waiting.length; let over = false;
       const silentNow = new Promise<boolean>((res) => { W.onSilent = () => res(true); });
-      const call = op(() => C.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: s.call })).then((r) => { over = true; return r; });
+      const call = op(() => C.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: s.call })).then((r) => { over = true; const t = W.byId.get(r.v?.txId ?? ''); if (t) W.told.add(t.tag); return r; }); // (told now, not when this step looks at it)
       const waits = await Promise.race([silentNow, call.then(() => false)]); W.onSilent = null; const w0 = waits ? W.waiting[from] : undefined; const x = w0?.again ? undefined : w0; // (a send again of the slot's earlier call is not this call's own)
       if (x) {
         const t = performance.now(); const rs = await A.guard.reconcile().catch((err) => { if (unexpected(err, null)) bad(`runtime ${err.message}`); return []; }); checkResults(rs);
         const y = rs.find((z) => z.entry?.id === x.entryId);
         if (!over && performance.now() - t < 8) { count(`I49 another tab settles beside the waiting call: ${y?.outcome ?? 'not there'}`); if (y?.outcome === 'busy') bad("I49 another tab was 'busy' while a call only waited for a silent wallet"); }
-        if (s.press) { const built = W.txs.length; W.submitCalled = false; const q = await A.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, circuitId: 'x', step: { ...s.call, node: 'ok' } }).then((v: any) => ({ v }), (e: any) => ({ e })); if (!over) { count('I49 a second press beside the waiting call'); if (W.txs.length !== built || !((q as any).e instanceof PendingCallError)) bad('I49 a second call started while the first waits'); } else await afterCall(q, { ...s.call, node: 'ok' }); W.submitCalled = true; }
+        if (s.press) { const built = W.txs.length; W.submitCalled = false; const q = await A.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: { ...s.call, node: 'ok' } }).then((v: any) => ({ v }), (e: any) => ({ e })); if (!over) { count('I49 a second press beside the waiting call'); if (W.txs.length !== built || !((q as any).e instanceof PendingCallError)) bad('I49 a second call started while the first waits'); } else await afterCall(q, { ...s.call, node: 'ok' }); W.submitCalled = true; }
         if (s.how && !over) { W.waiting.splice(W.waiting.indexOf(x), 1); x.answer(s.how); }
       }
       const r = await call; if (r.e instanceof WalletRefusedError && s.how === 'refused' && x) { W.walletRefused = true; W.refusedEntry = x.entryId; } else if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) { W.walletRefused = true; W.refusedEntry = r.e.entry.id; }
@@ -1501,7 +1543,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       for (let attempt = 0; !done && attempt < 12 && !W.violations.length; attempt++) {
         const c = attempt < s.tries.length ? s.tries[attempt] : clean;
         if (attempt >= s.tries.length) W.down = false;
-        const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', circuitId: 'x', step: c }), c.cut);
+        const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf(c), step: c }), c.cut);
         await afterCall(r, c);
         if (r.v) { done = true; count('intent:stored'); break; }
         const proven = r.e instanceof CallNotStoredError && r.e.outcome === 'dropped';
@@ -1536,7 +1578,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           // intent, else stores the landed call's candidate (which does). The second is also the cost of the rule: a call
           // that went past a refused call, saved, whose remove failed, reads "already saved" as a person's
           // ACCEPTANCE-RC3 #1: this user looks at every result here: one that says the refused call landed is confirmed
-          for (const x of rr.v ?? []) if (x.reason === 'refused-landed' && x.entry?.landed) { const a = await op(() => P.guard.acknowledge(x.key, { id: x.entry!.id })); if (a.e) bad(`RC3#1 the user could not acknowledge: ${a.e.message}`); count('intent:the user confirms a refused call that landed'); for (const i of x.entry.txIds ?? []) { const t = W.byId.get(i); if (t) W.told.add(t.tag); } }
+          for (const x of rr.v ?? []) if ((x.reason === 'refused-landed' || x.reason === 'landed-untold') && x.entry?.landed) { const a = await op(() => P.guard.acknowledge(x.key, { id: x.entry!.id })); if (a.e) bad(`RC3#1 the user could not acknowledge: ${a.e.message}`); count(`intent:the user confirms a call that landed (${x.reason})`); for (const i of x.entry.txIds ?? []) { const t = W.byId.get(i); if (t) W.told.add(t.tag); } }
           for (const x of rr.v ?? []) if ((twice || x.reason === 'double-landing') && x.outcome === 'conflict' && x.storedHash && x.entry) {
             const tag = W.byId.get(x.entry.txIds?.[0] ?? '')?.tag; if (tag) W.human.add(tag);
             const keep = twice || x.storedHash === x.entry.nextHash || W.state.get('a').total >= target;
@@ -1554,6 +1596,23 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       }
       if (!done && !W.violations.length) bad(`P-intent: intent ${target} not done after 12 requests`);
       W.intents = target;
+    } else if (s.t === 'press') {
+      // P-press (I50, holdUntold): a user who reads nothing but the answer to a press, and presses the same request until one says it is
+      // done: stored, or held because it landed before. Crashes, reloads and a watch that settles things unseen lie between presses.
+      W.intents++; let done = false;
+      for (let attempt = 0; !done && attempt < 45 && !W.violations.length; attempt++) {
+        const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null, again: 'ok', gap: { sec: 60, rec: false } };
+        const c = attempt < s.tries.length ? s.tries[attempt] : clean; if (attempt >= s.tries.length) W.down = false;
+        if (attempt > 20 && attempt % 10 === 0) kill(); // a reservation of a live process (left by a failed remove, I20)
+        const before = new Set(W.told); const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf({}), step: c }), c.cut);
+        await afterCall(r, { ...c, arg: undefined, circ: undefined });
+        const st = r.e instanceof PendingCallError ? r.e.settled : undefined;
+        if (r.v) { done = true; count('press:stored'); }
+        else if (st?.reason === 'landed-untold') { const t = W.byId.get(st.entry?.txIds?.[0] ?? ''); if (t && !before.has(t.tag)) { done = true; count('press:told it is done already (not sent)'); } else count('press:told again of an earlier wish (its entry could not be removed): pressed once more'); }
+        else count(r.crashed ? 'press:crashed -> press again' : `press:${r.e?.constructor?.name}${r.e?.outcome ? ` ${r.e.outcome}` : ''} -> press again`);
+        if (!done && c.gap) { W.now += c.gap.sec * 1000; if (c.gap.rec) { const w = await op(() => P.guard.reconcile()); if (w.v) { checkResults(w.v); if (w.v.some((x) => x.reason === 'landed-untold')) count('press:the watch settled it unseen before the next press'); } } }
+      }
+      if (!done && !W.violations.length) bad('P-press: no answer after 45 presses');
     } else if (s.t === 'ack') {
       const slot = keyOf('c', s.ps, sc()); const mark = (await inner.list()).entries.find((e) => lockKeyOf(e.key) === slot && !!e.landed) ?? (await inner.list()).entries.find((e) => lockKeyOf(e.key) === slot);
       const id = mark?.id ?? 'none'; const r = await op(() => P.guard.acknowledge(s.bySlot || !mark ? slot : mark.key, { id }));
@@ -1610,7 +1669,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (e && (e.phase === 'submitting' || e.phase === 'submitted')) {
         const d: any = { ...e };
         if (s.how === 'noIds') delete d.txIds; else if (s.how === 'nonHex') d.txIds = (e.txIds ?? ['00']).map((i) => `zz-${i}`);
-        else if (s.how === 'noTtl') delete d.ttl; else if (s.how === 'noOrigin') delete d.origin; else d.ttl = 'not-a-date';
+        else if (s.how === 'noTtl') delete d.ttl; else if (s.how === 'noOrigin') delete d.origin; else if (s.how === 'noReq') { delete d.req; for (const i of e.txIds ?? []) { const t = W.byId.get(i); if (t?.req) t.req = `${t.req.split('(')[0]}(?)`; } } else d.ttl = 'not-a-date';
         await inner.put(d); count(`damage:${s.how}`); if (foreignE(d) && cannotTell(d)) untold.set(d.id, W.inst);
         // without a hex id the chain can never be asked: the model no longer holds the guard to I1 for this tx
         if (s.how === 'noIds' || s.how === 'nonHex') for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }
@@ -1679,7 +1738,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const r1 = await op(() => d.guard.reconcile()); const r2 = await op(() => d.guard.reconcile()); d.done?.();
       if (r1.e || r2.e) bad(`drain reconcile threw ${String(r1.e ?? r2.e)}`);
       const stuckIds = new Set((await inner.list()).entries.filter((e) => stuckReason(e) !== null).map((e) => e.id)); // damaged: outside I24
-      for (const x of r2.v ?? []) if (!['foreign', 'undecidable', 'conflict'].includes(x.outcome) && !stuckIds.has(x.entry?.id) && !(x.reason === 'refused-landed' && x.entry?.landed)) bad(`I24 drain: entry left as ${x.outcome}: ${x.detail}`);
+      for (const x of r2.v ?? []) if (!['foreign', 'undecidable', 'conflict'].includes(x.outcome) && !stuckIds.has(x.entry?.id) && !((x.reason === 'refused-landed' || x.reason === 'landed-untold') && x.entry?.landed)) bad(`I24 drain: entry left as ${x.outcome}: ${x.detail}`);
       for (const x of r2.v ?? []) if (x.outcome === 'foreign' && x.entry?.scope === d.scope && x.entry && !foreignE(x.entry)) bad(`I24 drain: own-account entry left foreign: ${x.detail}`);
     }
     await checkAll('drain');
@@ -1705,8 +1764,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     }
     if ((await inner.list()).entries.length) bad('I21 drain: entries left after discard / force / resolve');
   }
+  // P-press: N wishes -> N landed calls; one more only where the process died between clearing the entry and showing the result
+  if (steps.some((s) => s.t === 'press') && !W.violations.length) {
+    const onChain = W.txs.filter((t) => t.ps === 'a' && landed(t)).length; const total = W.stores.get('A')!.get('a').total;
+    if (onChain < W.intents || onChain > W.intents + W.window || total !== onChain) bad(`P-press: ${W.intents} wishes, ${onChain} landed on chain (${W.window} answers lost with a dying process), device total ${total}`);
+    else count(onChain > W.intents ? 'P-press window: done twice, the process died between clearing the entry and showing the result' : `P-press ok (${W.intents} wishes)`);
+  }
   // P-intent: N intents -> exactly N landed calls on the chain, the device's total N, the journal empty
-  if (intents && !W.violations.length) {
+  else if (intents && !W.violations.length) {
     const onChain = W.txs.filter((t) => t.ps === 'a' && landed(t)).length; const total = W.stores.get('A')!.get('a').total;
     // I35 (S8, the residual named in INVARIANTS.md I35): a wallet that relayed the bytes and then said Rejected, and the
     // relayed tx landed only after the next call's last look (the chain did not show it then): both landed. Never silent:
@@ -1889,8 +1954,8 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 1, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null },
     { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: { kind: 'fail', point: 'remove:before', nth: 1 }, sw: null }] as Step[], false, true],
 ];
-await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), (f, st, sc, pn) => scenario(f, st, sc, pn)), // (fast-check passes a context as a 5th argument)
-  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])] });
+await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.boolean(), (f, st, sc, pn, h) => scenario(f, st, sc, pn, false, h)), // (fast-check passes a context as a 5th argument)
+  { numRuns: runs(3000), seed, examples: [...CATCHUP_EXAMPLES.map(([f, st]) => [f, st, false, false] as [boolean, Step[], boolean, boolean]), ...ACCOUNT_EXAMPLES, ...I32_EXAMPLES, ...A9_EXAMPLES, ...B_EXAMPLES, ...UPGRADE_EXAMPLES.map(([f, st, sc]) => [f, st, sc, false] as [boolean, Step[], boolean, boolean])].flatMap((x) => [false, true].map((h) => [...x, h] as [boolean, Step[], boolean, boolean, boolean])) });
 console.log(`ok model: ${runs(3000)} random scenarios (cut at random points, chain lands/never/fails/partial/fail-then-lands/lags/down/catches up, wallet retry 1010, reconcile/resolve/discard/restart/reset, damaged entries + force discard, account switches over one journal (scope, I27) in 2 of 3, also DURING calls (I28: a store following the wallet + scopeNow, or stores bound to their account in 1 of 4); ${CATCHUP_EXAMPLES.length} fixed catch-up/genesis + ${ACCOUNT_EXAMPLES.length} account-switch + ${UPGRADE_EXAMPLES.length} upgrade (legacy unscoped entry, then scoped guard) + ${I32_EXAMPLES.length} stale-decision (I32) + ${A9_EXAMPLES.length} rc1 (stale drop, made-up seen, unreadable / EIO entry, switch while proving) + ${B_EXAMPLES.length} B-bundle (callTx settles the slot first, reconcile aborted mid-way, era upgrade with a blind indexer, open()) scenarios first; resolve / discard on what an earlier result showed (I32, drop included); the cross-process lock taken over mid-operation (I34); clean-up failures (I30 I31, removed: true); account switches while proving (I28-1b); restores of the stored state; unreadable and EIO journal entries (I33); B1 callTx / open() settle the slot's earlier entry, reconcile({ signal }) aborted mid-way; B7 open() + the app's own submit; B8 ledger-era upgrades, the indexer blind to the other era (I37)), invariants held after every step, every leftover entry had a way out (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 
@@ -1936,7 +2001,27 @@ const S8_INTENT_EXAMPLES: [boolean, Step[]][] = [
   [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: { kind: 'crash', point: 'hold', nth: 2 }, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }] as Step[]],
   [true, [{ t: 'intent', tries: [{ t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'refused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 6, lagSec: 14, ttlSec: 300, noTtl: false, multiId: false, node: 'relayRefused', cut: null, sw: null }, { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null }] }, { t: 'intent', tries: [] }] as Step[]],
 ];
-await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), (f, st) => scenario(f, st, false, false, true)),
-  { numRuns: runs(1000), seed, examples: S8_INTENT_EXAMPLES });
+await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(intentStepA, { minLength: 1, maxLength: 8 }), fc.boolean(), (f, st, h) => scenario(f, st, false, false, true, h)),
+  { numRuns: runs(1000), seed, examples: S8_INTENT_EXAMPLES.flatMap(([f, st]) => [false, true].map((h) => [f, st, h] as [boolean, Step[], boolean])) });
 console.log(`ok P-intent: ${runs(1000)} users of an accumulating contract who ask again only after wasNotSent(e), wasRefused(e) or 'dropped' (else reconcile()): N intents -> N landed on chain = device total N, journal empty (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+
+// P-press (I50): what holdUntold (the start path) is for. Users who only press, and stop when a press says it is done. Without it the
+// same users do it twice after every reload that hid a landing (the 'without' count below: the check is not vacuous).
+// (no refusals at the first hand-over: a person who is told "refused" is S8's and RC3 #1's)
+const pressTryA = fc.tuple(callA, gapA).map(([c, gap]) => ({ ...c, gap, ps: 'a', delta: 1, sw: null, fate: c.fate === 'partial' ? ('land' as Fate) : c.fate, node: c.node === 'refused' ? 'lost' : c.node === 'relayRefused' ? 'arrivedErr' : c.node, cut: c.cut?.point === 'put:submitted:wipe' ? null : c.cut }));
+const pressStepA = fc.oneof(
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('press' as const), tries: fc.array(pressTryA, { maxLength: 4 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('advance' as const), sec: fc.integer({ min: 1, max: 900 }) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA, sw: fc.constant(null) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
+);
+stats.clear();
+const t2 = performance.now();
+const reloaded = { ...landedCall, landSec: 0, cut: { kind: 'crash', point: 'observe', nth: 1 }, arg: 'yes', circ: 'x', again: 'ok' };
+await fc.assert(fc.asyncProperty(fc.array(pressStepA, { minLength: 1, maxLength: 8 }), (st) => scenario(false, st, false, false, true, true)),
+  { numRuns: runs(1000), seed, examples: [[[{ t: 'press', tries: [{ ...reloaded, gap: { sec: 60, rec: true } }] }, { t: 'press', tries: [{ ...reloaded, gap: { sec: 0, rec: false } }] }, { t: 'press', tries: [] }] as Step[]]] });
+console.log(`ok P-press (I50): ${runs(1000)} users who press the same request until a press says it is done, across crashes, reloads and a watch nobody looks at: N wishes -> N landed on chain (one more only where the process died between clearing the entry and showing the result) (${((performance.now() - t2) / 1000).toFixed(1)} s)`);
+console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+const without = await scenario(false, [{ t: 'press', tries: [{ ...reloaded, gap: { sec: 60, rec: true } }] }] as Step[], false, false, true, false).then(() => 'held', (e) => String(e.message));
+assert.match(without, /P-press: 1 wishes, 2 landed on chain/); console.log('ok P-press is not vacuous: the same press after the same reload lands twice without holdUntold');

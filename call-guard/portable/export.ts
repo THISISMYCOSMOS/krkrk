@@ -106,7 +106,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     let entry: JournalEntry | null, legacy: JournalEntry | null;
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
-    if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1): settled and saved, only not told yet: nothing to carry
+    if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
     if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
     if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
@@ -116,7 +116,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (got === 'moving') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }
     taken.push({ slot, point: point(got.meta), state: got.state });
-    if (entry) journal.push(entry);
+    if (entry) { const { req: _req, ...rest } = entry; journal.push(rest); } // I50: the request fingerprint stays on this device (JournalEntry.req)
   }
 
   // signing keys (1.4.2, off by default)

@@ -127,6 +127,9 @@
           "network": {
             "type": "string"
           },
+          "origin": {
+            "type": "string"
+          },
           "scope": {
             "type": "string"
           },
@@ -145,6 +148,18 @@
           },
           "noResend": {
             "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "passedBy": {
+            "type": "string"
+          },
+          "passedRefused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "createdAt": {
             "type": "string"

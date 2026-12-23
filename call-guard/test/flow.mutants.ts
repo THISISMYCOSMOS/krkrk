@@ -102,7 +102,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'F25', name: '지갑 거절(WalletRefusedError)을 "안 보냄" 증거로 받음 (sent: no)', rule: 'I35 S8', patches: [
     { file: R, from: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && (wasNotSent(err) || walletRefusal(err) || d.state === 'dropped');" }] },
   { id: 'F26', name: '다른 호출의 거절 착지(RefusedCallLandedError)도 이 의도의 완료로 받음', rule: 'I35 S8', patches: [
-    { file: R, from: "if (d.row === 'done.refused-landed' && !(isObj(err)", to: "if (false && d.row === 'done.refused-landed' && !(isObj(err)" }] },
+    { file: R, from: "d.row === 'done.refused-landed' && !(isObj(err)", to: "false && d.row === 'done.refused-landed' && !(isObj(err)" }] },
   { id: 'F27', name: '거절된 항목 id를 의도에 안 적음 (refusedIds)', rule: 'I35 S8', patches: [
     { file: R, from: 'if (refused && own && !(c.refusedIds ?? []).includes(own.id)) n.refusedIds', to: 'if (refused && own && (c.refusedIds ?? []).includes(own.id)) n.refusedIds' }] },
   { id: 'F28', name: '옆 항목(<key>.r.<id>)의 두 번 착지 줄을 안 봄', rule: 'I35 8', patches: [
@@ -113,6 +113,10 @@ const MUTATIONS: Mutation[] = [
     { file: R, from: " || (r.outcome === 'stored' && r.reason === 'refused-landed')));", to: '));' }] },
   { id: 'F29', name: '표: 지갑 거절을 다시 보내기로', rule: 'I35 S8', patches: [
     { file: T, from: "{ row: 'not-sent.wallet-refused', verdict: 'human'", to: "{ row: 'not-sent.wallet-refused', verdict: 'retry'" }] },
+  { id: 'F32', name: '멈춘 누름(앞서 누른 같은 요청이 들어감)을 이 의도의 완료로 받음', rule: 'I50', patches: [
+    { file: R, from: "if (d.row === 'done.landed-untold' || d.row", to: "if (d.row" }] },
+  { id: 'F33', name: '이 의도의 "안 알림" 표시를 확인(acknowledge)하지 않음 (다음 같은 의도가 멈춤)', rule: 'I50', patches: [
+    { file: R, from: "(d.row === 'done.refused-landed' || d.row === 'done.landed-untold') ? { landed", to: "d.row === 'done.refused-landed' ? { landed" }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

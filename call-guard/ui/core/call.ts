@@ -108,8 +108,8 @@ function onUser(m: CallModel, u: CallInput & { type: 'user' }): Step<CallModel, 
       return { model: go(m, { state: 'working' }, 0), effects: [{ kind: 'callTx', key: m.key }] };
     case 'confirm': return {
       model: go({ ...m, closed: close(m.closed, m.entryId) }, { state: 'idle' }, 0),
-      // the guard keeps a refused call that landed until the person knows (ACCEPTANCE-RC3 #1): they do now
-      effects: m.state === 'done' && m.reason === 'refused-landed' && m.entryId !== undefined ? [{ kind: 'acknowledge', key: m.key, id: m.entryId }] : [],
+      // the guard keeps a refused call that landed (ACCEPTANCE-RC3 #1), or any with holdUntold (I50), until the person knows: they do now
+      effects: m.state === 'done' && (m.reason === 'refused-landed' || m.reason === 'landed-untold') && m.entryId !== undefined ? [{ kind: 'acknowledge', key: m.key, id: m.entryId }] : [],
     };
     case 'recheck': return apply(m, { state: 'checking', reconcile: true }, 0);
     case 'reenter-password': return { model: m, effects: [{ kind: 'askPassword', key: m.key }] };
@@ -145,7 +145,7 @@ export function stepCall(m: CallModel, input: CallInput): Step<CallModel, CallEf
       // WalletRefusedError keeps its entry (refusedEntry, the screen's entryId): its late landing must still move the
       // screen to "it went through after all"; RefusedCallLandedError ends both this call's entry (not sent) and the
       // refused one (stored).
-      const ends = (t.state === 'not-sent' && t.reason !== 'wallet-refused') || (t.state === 'done' && t.reason === 'refused-landed');
+      const ends = (t.state === 'not-sent' && t.reason !== 'wallet-refused') || (t.state === 'done' && (t.reason === 'refused-landed' || t.reason === 'landed-untold'));
       const base = ends ? { ...m, closed: close(m.closed, m.entryId) } : m;
       return apply(base, t, t.state === 'checking' ? 0 : RANK.settled, input.at);
     }

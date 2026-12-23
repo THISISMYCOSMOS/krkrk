@@ -18,7 +18,7 @@
 //  10  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
 //  11  if (r.ok) return r.result                                        call(): ok: true
 //  12  show(r.advice.text)                                              last = r (one sentence)
-//  13  sendButton.disabled = !r.sendAgain                               call(): while last.sendAgain is false the person cannot press; a reopened app starts with it enabled
+//  13  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
 // advice.kind 'auto' (START.md: advice.run() looks at the chain, the watch does the same): the person waits, the app looks;
 // when their own call turns out saved it is done (no second press), once it cannot land any more they press again.
 // Any other 'show' with sendAgain false: they stop. No resolve(), no discard(), no portable backup: the start path has none
@@ -109,7 +109,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
             await start();
             if (last && last.advice.kind === 'auto') await look();
             if (ownDone) { ownDone = false; return { ok: true }; }
-            if (last && !last.sendAgain) return { ok: false, error: `person: told ${last.advice.code}, does not press` };
+            if (last && !last.sendAgain && last.status !== 'already-done') return { ok: false, error: `person: told ${last.advice.code}, does not press` };
             if (!j.ok) return { ok: false, error: `person: told ${j.advice.code}, does not press` };
             const r = await j.contract.callTx[circuit](...args);
             if (r.ok) { last = undefined; return { ok: true }; }

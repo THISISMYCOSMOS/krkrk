@@ -1,10 +1,10 @@
-# node test/start.unit.ts — 2026-12-23T02:09:36Z, on 7cced60 + the R5 changes (uncommitted at run time), node v22.23.5
+# node test/start.unit.ts — 2026-12-23T07:36:06Z, on b1c22ea + the R7 changes (uncommitted at run time), node v22.23.5
 ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
 ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
 ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches
 ok landed: ok true, state saved through the vault, journal empty
 ok not sent (proving failed): status not-sent, sendAgain true, one sentence
-ok offline after submit: waiting (auto offline, sendAgain false); after a reload with the chain back: recovered stored / saved, votes 2
+ok offline after submit: waiting (auto offline, sendAgain false); after a reload with the chain back: recovered stored / saved, votes 2; the same press again: held once
 ok pending: waiting (auto checking); a second call meanwhile: previous-call-open, sendAgain false; advice.run() after the block -> stored, votes 3
 ok expired unseen: recover -> dropped / did-not-land, sendAgain true, state unchanged
 ok JournalValueError: not sent, app-bug, sendAgain false
@@ -15,8 +15,9 @@ ok ACCEPTANCE-RC3 #1: settled by the built-in watch, no onChange, then pressed a
 ok S8 c: refused after relaying, landed, pressed again -> RefusedCallLandedError: already-done / refused-landed (show, sendAgain false), not sent, votes 3
 ok S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice; a { code: Rejected } without type -> waiting / checking (auto, sendAgain false)
 ok I49 the wallet never answers: landed -> ok and saved; not in a block within the wait -> waiting / checking (sendAgain false) with its own sentence, then saved from the chain
-ok CE1b pressed again on "do not send again": still open -> not sent, names it; landed -> already-done, held once (chain 1 = device 1), the press after it goes; another circuit or a reopened app -> goes, `earlier` says both are on chain
-ok CE1b settled by the built-in watch meanwhile: an app without onChange -> the next press is held once with the sentence; with onChange (told) -> it goes
+ok I50 the same request pressed again: held once and says so (already-done, sendAgain false), in one page and after a reload, whoever settled it; then it goes; other arguments or another circuit go at once, and the untold one is still held later
+ok I50 told = the press itself or acknowledge(): recovered / onChange are not; two tabs pressed at once: neither is sent; never landed -> the same press goes; died between saving and telling -> held, saved once
+ok I47 a locked wallet refused the request being sent on, 6 times: each says open your wallet and press again; opened and pressed -> the same transaction lands, once, and the press says so
 ok another network: join -> store-other-network (show), opens again on its own network; joinAsNew -> store-other-network (show), nothing written
 ok watch: onChange called (first pass, [] on an empty device); stop() ends it
 ok ACCEPTANCE-RC3: cannot start -> StartError with one advice: locked / disconnected wallet or no account -> wallet-locked, changed device secret -> device-secret-changed, no storage -> storage-unavailable, else start-failed; nothing removed; an entry that breaks an invariant -> its row says stopped, the app starts
@@ -24,5 +25,5 @@ ok ACCEPTANCE-RC3: join() failures: 12 kinds (by class name, also as a cause) ->
 ok ACCEPTANCE-RC3 #9: the store refuses to save a landed call (VaultNetworkError) -> needs-person / store-other-network (was: waiting / offline), entry kept, the same for recover() and the next press; saved once the store's own network is back
 ok table: 9 outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; 31 codes have text
 ok docs: START code is 20 lines (≤ 20), the same in ko and en, and type-checks against start/index.ts
-start unit: 25 ok
+start unit: 26 ok
 # exit 0

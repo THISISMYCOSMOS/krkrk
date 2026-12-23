@@ -46,7 +46,8 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 
 ### 0.1.0 뒤에 나온 증거 (2026-12-23에 더함)
 위 숫자는 0.1.0 때의 기록이에요. 그 뒤 결과는 아래와 같아요. 자세한 것은 [README.md](../README.md) "시험 결과"와 "한계"예요.
-- **있는 앱(T1, call-guard 없음):** 고른 공개 앱 네 개를 로컬 devnet에서 일부러 끊은 480회 중 잘못은 앱 그대로 126/240, 진행 표시와 떠나기 경고를 더해도 124/240이에요(앞 196회 56/90·65/106, 장치를 다시 만든 뒤 284회 70/150·59/134). 상태를 잃은 앱은 셋이고 나머지 하나는 모두 두 번 올라간 것이에요. 모든 Midnight 앱이나 실제 사용자의 비율이 아니에요.
+- **주장의 대상과 무게:** 시작 길의 대상은 "공식 안내대로만 만든 앱"이에요(평범한 과제만 받은 AI 개발자의 앱은 첫 연구에서 8개 중 0개가 상태를 잃었고, 사람 개발자는 재지 않았어요). 상태를 잃는 것과 같은 일이 모르게 두 번 들어가는 것을 같은 무게로 봐요. 시작 길은 새로 고친 뒤의 같은 요청을 한 번 멈추고 알려요(I50). 다른 기기, 지운 저장소, 새로 만든 인자는 못 막아요.
+- **있는 앱(T1, call-guard 없음):** 고른 공개 앱 네 개를 로컬 devnet에서 일부러 끊은 480회 중 잘못은 앱 그대로 126/240, 진행 표시와 떠나기 경고를 더해도 124/240이에요(앞 196회 56/90·65/106, 장치를 다시 만든 뒤 284회 70/150·59/134). 상태를 잃은 앱은 셋이고 나머지 하나는 모두 두 번 올라간 것이에요. 앱 그대로의 126회 중 102회에는 같은 일이 두 번 들어간 것이 있었어요(그중 25회는 그 나머지 하나, 다시 연 뒤 결과가 안 보이면 곧 다시 누르는 사람 모형). 모든 Midnight 앱이나 실제 사용자의 비율이 아니에요.
 - **불리한 결과:** 끊김 이야기 없이 평범한 과제만 받은 AI 개발자의 앱 8개는 비공개 상태를 잃지 않았어요(착지한 끊김 60회에서 0). 2개가 한 번씩 두 번 착지했어요. 8개 모두 midnight-js의 비공개 상태 저장소를 쓰지 않았어요.
 - **봉인 대조군과의 비교(T3, 0.1.1-rc2):** 나은 칸 0으로 FAIL이에요. 새 기준(5판)의 T3는 아직 안 쟀어요.
 - **0.1.1-rc3 후보 합격 시험 2회차:** 표 전체는 통과하지 못했어요([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md)).
@@ -104,7 +105,8 @@ It wraps one midnight-js 6 call. Before proving it writes the next private state
 
 ### Evidence since 0.1.0 (added 2026-12-23)
 The numbers above are the 0.1.0 record. Later results, in short; details are in [README.en.md](../README.en.md) "Test evidence" and "Key limits".
-- **Existing apps (T1, no call-guard):** four chosen public apps, interrupted on purpose on a local devnet, 480 runs: wrong in 126/240 as they are and 124/240 with a progress display and a leave warning (first 196 runs: 56/90, 65/106; the later 284 on a rebuilt rig: 70/150, 59/134). Three apps lost state; the fourth only landed twice. Not a rate for all Midnight apps or for real users.
+- **Who the claim is about, and its weight:** the start path is for apps built only by following the official guide (apps AI developers wrote from a plain task lost no state in our first study, 0 of 8; human developers were not measured). Losing state and the same thing landing twice without anyone knowing get the same weight. After a reload the start path stops the same request once and says so (I50); it cannot do that for another device, cleared storage or arguments made anew.
+- **Existing apps (T1, no call-guard):** four chosen public apps, interrupted on purpose on a local devnet, 480 runs: wrong in 126/240 as they are and 124/240 with a progress display and a leave warning (first 196 runs: 56/90, 65/106; the later 284 on a rebuilt rig: 70/150, 59/134). Three apps lost state; the fourth only landed twice. In 102 of the 126 wrong runs of the apps as they are, the same thing landed twice (25 of them that fourth app; the simulated person presses again soon after reopening when no result shows). Not a rate for all Midnight apps or for real users.
 - **A result against us:** 8 apps written by AI developers from a plain task that did not mention interruptions lost no private state (0 in 60 interrupted runs that landed); 2 landed twice, once each. None of the 8 used the midnight-js private state store.
 - **Against the sealed control (T3, 0.1.1-rc2):** FAIL, 0 better cells. T3 under the new criteria (v5) is not measured yet.
 - **0.1.1-rc3 candidate, acceptance round 2:** did not pass as a whole ([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md), Korean).

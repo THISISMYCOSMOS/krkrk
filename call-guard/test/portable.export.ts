@@ -125,6 +125,21 @@ test('I35: importing onto a key with a landed marker (in the slot or moved aside
   }
 });
 
+test('I50: a marker of a call nobody refused (in the slot or aside) holds up no import, also of a carried call; the request fingerprint is not carried', async () => {
+  const net = new FakeNet(); const src = await makeDevice('S', net); await src.vault.forContract(A1).set('s1', v(5));
+  const p = await pendingCall(src, A1, 's1', v(6)); const k = sk(src, A1, 's1'); src.journal.m.set(k, JSON.stringify({ ...JSON.parse(src.journal.m.get(k)!), req: `${'5a'.repeat(32)}.${'c3'.repeat(32)}` }));
+  const { file, carried } = await backupOf(src); assert.equal(carried, 1);
+  const pay = await openPayload(file); assert.ok(!('req' in pay.journal[0])); assert.ok(!Object.values(pay.journal[0]).some((x) => typeof x === 'string' && x.includes('c3'.repeat(32))));
+  for (const where of ['slot', 'aside']) {
+    const b = await makeDevice(`M-${where}`, net); const key = sk(b, A1, 's1'); const at = new Date(net.time).toISOString(); const at2 = where === 'slot' ? key : sideKey(key, 'mk1');
+    b.journal.m.set(at2, JSON.stringify({ key: at2, ...(where === 'aside' ? { slot: key } : {}), circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', refused: '', landed: at }));
+    const r = rowOf(await doImport(b, file), key);
+    assert.deepEqual([r.verdict, r.carriedEntry, r.changed], ['carried', 'written', true], `${where}: ${r.detail}`);
+    const left = (await b.guard.pending()).entries.map((e) => [e.id, e.key, e.landed !== undefined]).sort();
+    assert.deepEqual(left, [['mk1', sideKey(key, 'mk1'), true], [p.id, key, false]].sort(), 'the carried call has the slot, the marker is beside it');
+  }
+});
+
 test('2.3.4: a vault on another network makes only an archive, under the recorded network', async () => {
   const { a } = await source();
   const old = { networkId: NETWORK_ID, genesis: 'ee'.repeat(32) };

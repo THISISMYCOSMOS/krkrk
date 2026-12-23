@@ -89,7 +89,7 @@ async function stoppedOnce(w: ReturnType<typeof world>, id: string) {
 }
 { // acknowledge(): refused before it landed, once after, idempotent; then the next press goes
   const w = world(); w.relay = false; const g = w.guard(); const { e } = await g.press(); const id = e.refusedEntry.id; w.refuse = false;
-  await assert.rejects(g.acknowledge(K, { id }), /not a refused call that landed.*not seen landed yet/); assert.equal((await w.jj.list()).entries.length, 1);
+  await assert.rejects(g.acknowledge(K, { id }), /not one that landed.*refused, not seen landed yet/); assert.equal((await w.jj.list()).entries.length, 1);
   w.landed.add('ab02'); await g.reconcile();
   await assert.rejects(g.acknowledge(K, {} as any), /needs the key and entry\.id/);
   assert.equal(await g.acknowledge(K, { id: 'another' }), null); assert.equal((await w.jj.list()).entries.length, 1, 'another id clears nothing');

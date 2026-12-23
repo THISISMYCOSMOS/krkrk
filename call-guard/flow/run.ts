@@ -365,7 +365,7 @@ export function createFlow(o: FlowOptions) {
     const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped');
     const d = row && !gone ? classifyResult(row) : noEntry(it);
     step({ kind: 'decision', key: it.key, from: row && !gone ? 'reconcile' : 'no-entry', decision: d });
-    return { d, mine, ...(mine && d.row === 'done.refused-landed' ? { landed: { key: row!.key, id: id! } } : {}) };
+    return { d, mine, ...(mine && (d.row === 'done.refused-landed' || d.row === 'done.landed-untold') ? { landed: { key: row!.key, id: id! } } : {}) };
   }
 
   async function drive(h: Hold, first: 'send' | 'check', allowSend: boolean): Promise<FlowResult> {
@@ -396,7 +396,8 @@ export function createFlow(o: FlowOptions) {
         d = classifyError(err);
         // I35 S8: the refused call that landed (RefusedCallLandedError) is this intent's only if flow recorded it as one
         // of its own refused sends; another call's landing says nothing of this intent (it was not sent): a person decides
-        if (d.row === 'done.refused-landed' && !(isObj(err) && isObj((err as any).entry) && (h.it.refusedIds ?? []).includes((err as any).entry.id))) {
+        // I50: a held press (landed-untold) names an earlier call of the same request: never this send, which did not go
+        if (d.row === 'done.landed-untold' || d.row === 'done.refused-landed' && !(isObj(err) && isObj((err as any).entry) && (h.it.refusedIds ?? []).includes((err as any).entry.id))) {
           d = { verdict: 'human', row: 'needs-decision.refused-landed-other', state: 'needs-decision', reason: 'refused-landed-other' };
         }
         // flow saw this send handed over (beforeSubmit / submitted), and then "not sent" (another guard, REPORT §1: this

@@ -462,6 +462,26 @@ await t('RC3 #1 with a real guard: refused after relaying, reconcile() settles i
   const r2 = await flow.resume(key); assert.deepEqual([r2.status, r2.decision?.row, (await guard.pending()).entries.length], ['done', 'done.refused-landed', 0]);
   const r3 = await flow.call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc' }); assert.equal(r3.status, 'done', JSON.stringify(r3.decision)); assert.deepEqual([landed.size, submits, state.n], [2, 2, 2n]);
 });
+// I50: a guard with holdUntold (GuardOptions, off by default). The process that sent the intent died; a watch settled it. Resuming it says done and
+// acknowledges it, so the next intent of the same request, a new action, goes. One that landed outside flow is a person's: the press was held
+await t('I50 with a real guard and holdUntold: a cut-off intent that landed -> resume() done, acknowledged, the next same intent goes; the same request landed outside flow -> human, retry(key) sends', async () => {
+  const landed = new Set<string>(); let submits = 0, state: any = { n: 0n }; let show = true; const journal = new MemoryJournalStore();
+  let flow!: ReturnType<typeof createFlow>;
+  const guard = createCallGuard({ privateStateProvider: { get: async () => state, set: async (_k: string, v: any) => { state = v; } }, midnightProvider: { submitTx: async (f: any) => { submits++; landed.add(f.id); return f.id; } } } as any, {
+    journal, waitMs: 20, pollMs: 2, holdUntold: true, onEvent: (e) => flow?.onEvent(e as any),
+    chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = show ? ids.find((i) => landed.has(i)) : undefined; return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
+    sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: state.n + 1n }, unprovenTx: { id: `ab0${landed.size + 1}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any });
+  const o = { contractAddress: 'c1', privateStateId: 'ps', circuitId: 'inc', args: [1n] };
+  const intents = new MemoryIntentStore(); const deps = { guard, intents, readState: async () => state, maxWaits: 1, sleep: async () => {} } as any;
+  flow = createFlow(deps); const key = flow.keyFor('c1', 'ps'); show = false;
+  const r = await flow.call(o); assert.notEqual(r.status, 'done'); show = true; await guard.reconcile(); // the watch, seen by nobody
+  assert.equal((await guard.pending()).entries[0]?.landed !== undefined, true);
+  flow = createFlow(deps); const r2 = await flow.resume(key); assert.deepEqual([r2.status, r2.decision?.row, (await guard.pending()).entries.length], ['done', 'done.landed-untold', 0]);
+  const r3 = await flow.call(o); assert.deepEqual([r3.status, landed.size, state.n], ['done', 2, 2n], JSON.stringify(r3.decision));
+  show = false; await guard.callTx(o as any).catch(() => {}); show = true; await guard.reconcile(); // the app's own call, not flow's
+  const r4 = await flow.call(o); assert.deepEqual([r4.status, r4.decision?.row, landed.size], ['human', 'needs-decision.refused-landed-other', 3]);
+  const r5 = await flow.retry(key); assert.deepEqual([r5.status, landed.size, submits, state.n], ['done', 4, 4, 4n]);
+});
 await t('S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)', async () => {
   const key = keyOfFlow();
   const { flow, log, intents } = setup({ calls: [async () => { throw landedErr('eOther'); }, async () => ok], recs: [async () => []] }, { v: null });

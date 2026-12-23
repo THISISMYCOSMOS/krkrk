@@ -48,7 +48,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'P2', name: '계보 검사 빼기 (계보가 달라도 같은 계보처럼 세대만 비교)', rule: '3.5 R, 3.6', patches: [
     { file: R, from: '  if (d.lineage === b.lineage) return', to: '  if (true) return' }] },
   { id: 'P3', name: '일지 싣기 빼기 (대기 중인 submitting·submitted 항목을 백업에 안 실음)', rule: '2.3.3, V-I13', patches: [
-    { file: E, from: '    if (entry) journal.push(entry);\n', to: '' }] },
+    { file: E, from: "    if (entry) { const { req: _req, ...rest } = entry; journal.push(rest); } // I50: the request fingerprint stays on this device (JournalEntry.req)\n", to: '' }] },
   { id: 'P4', name: '순서 바꾸기 (실린 호출: 상태를 먼저 쓰고 guard.open은 그 뒤)', rule: '3.7, V-I13', patches: [
     { file: I, from: "    const e = x.entry!;\n    let rec: { opened: boolean };\n", to: "    const e = x.entry!;\n    if (writeState) await write(x, expect, 'copy');\n    let rec: { opened: boolean };\n" },
     { file: I, from: "    if (writeState) await write(x, expect, 'copy');\n  };", to: '  };' }] },
@@ -83,9 +83,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X12', name: '두 ancestry의 같은 계보를 diverged로 안 봄 (unknown으로 떨어짐)', rule: '3.5 R', patches: [
     { file: R, from: "  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';\n", to: '' }] },
   { id: 'X13', name: '기기의 미정 호출을 busy로 안 봄', rule: '3.3 row 3', patches: [
-    { file: I, from: "      if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';\n", to: '' }] },
+    { file: I, from: "      else if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';\n", to: '' }] },
   { id: 'X14', name: '같은 id면 다른 호출이어도 이어 하기 (I42 ①)', rule: '3.3 row 3, 3.7', patches: [
-    { file: I, from: '      if (!sameCall(dev, entry)) return', to: '      if (false) return' }] },
+    { file: I, from: '      else if (!sameCall(dev, entry)) return', to: '      else if (false) return' }] },
   { id: 'X15', name: '시대 검사 빼기 (다른 ledger 시대의 실린 호출을 받음)', rule: '3.3 row 3, I37', patches: [
     { file: I, from: '    if (entry && eraOf(entry) !== era) return', to: '    if (false) return' }] },
   { id: 'X16', name: 'older·diverged·unknown에서도 일지를 씀', rule: '3.3.2', patches: [
@@ -166,7 +166,13 @@ const MUTATIONS: Mutation[] = [
     { file: E, from: '    if (entry?.landed !== undefined) entry = null;', to: '    if (false) entry = null;' },
     { file: E, from: 'if (e.landed === undefined && (isSideKey(e.key)', to: 'if ((isSideKey(e.key)' }] },
   { id: 'X48', name: '표식이 있는 기기로 가져올 때 "알린 뒤 acknowledge()" 대신 "먼저 reconcile()"이라고 함', rule: 'I35, ACCEPT-R3A', patches: [
-    { file: I, from: '      if (dev.landed !== undefined) return TELL_FIRST;\n', to: '' }, { file: I, from: '    if (toldAside.has(key)) return TELL_FIRST;', to: '    if (false) return TELL_FIRST;' }] },
+    { file: I, from: '      if (dev.landed !== undefined && !untold(dev)) return TELL_FIRST;\n', to: '' }, { file: I, from: '    if (toldAside.has(key)) return TELL_FIRST;', to: '    if (false) return TELL_FIRST;' }] },
+  { id: 'X49', name: '요청 지문(req)을 백업에 실음', rule: 'I50', patches: [
+    { file: E, from: 'const { req: _req, ...rest } = entry; journal.push(rest);', to: 'journal.push(entry);' }] },
+  { id: 'X50', name: '아무도 거절하지 않은 "안 알림" 표식이 자리에 있으면 가져오기를 막음', rule: 'I50', patches: [
+    { file: I, from: '      if (untold(dev)) { /* settled here', to: '      if (false) { /* settled here' }] },
+  { id: 'X51', name: '옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음', rule: 'I50', patches: [
+    { file: I, from: '...list.entries.filter((e) => !untold(e) && (', to: '...list.entries.filter((e) => (' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

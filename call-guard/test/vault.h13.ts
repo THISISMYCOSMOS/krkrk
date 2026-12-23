@@ -43,7 +43,7 @@ await check('H13, written after the call was settled and saved (the lab\'s order
   const { s2, land } = await refreshedMidCall(); land();
   assert.deepEqual((await s2.recover()).map((r) => r.outcome), ['stored']); assert.deepEqual(await s2.vault.open(ADDR, PSID), LANDED);
   await s2.vault.forContract(ADDR).set(PSID, NEW);
-  assert.deepEqual((await s2.recover()), [], 'nothing is open any more: no one to tell'); assert.deepEqual(await s2.vault.open(ADDR, PSID), NEW); s2.stop();
+  assert.deepEqual((await s2.recover()).map((r) => [r.outcome, r.reason, r.sendAgain]), [['stored', 'landed-untold', false]], 'nothing is open any more: only the note that this request was done (I50), which writes nothing'); assert.deepEqual(await s2.vault.open(ADDR, PSID), NEW); s2.stop();
 });
 await check('H13, the new value written with create() / joinAsNew(): refused / joined with the saved state, in both orders', async () => {
   for (const settledFirst of [true, false]) {
