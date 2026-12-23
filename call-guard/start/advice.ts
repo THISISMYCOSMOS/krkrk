@@ -239,7 +239,7 @@ export const SAY = {
     ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 지갑을 열고 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. Please open your wallet and press again; the same transaction is sent on, so it is not done twice.',
   },
-  // makeBackup() and restoreBackup(): 'previous-call-open' twice, 'refused-landed', 'state-missing', 'backup-partial', 'backup-failed', 'backup-other-network'
+  // makeBackup() and restoreBackup(): 'previous-call-open' twice, 'refused-landed', 'state-missing', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
     ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 몇 분 뒤에 다시 해 주세요.',
     en: 'An earlier request is still being checked, so no backup file was made. Please try again in a few minutes.',
@@ -263,6 +263,11 @@ export const SAY = {
   notForBackup: {
     ko: '이 기기의 데이터가 백업 파일에 넣을 수 없는 꼴이라 만들지 못했어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'This device\'s data is in a form that cannot be put in a backup file, so none was made. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  /** restoreBackup(): it worked, and the contract this page could not join still has no state (another app's file, or another contract's). */
+  restoredOther: {
+    ko: '백업을 이 기기에 넣었지만, 이 앱이 지금 쓰는 계약의 데이터는 그 파일에 없어요. 이 앱에서 만든 다른 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'The backup is on this device now, but it holds nothing for the contract this app uses. If you have another backup file made in this app, please restore that one.',
   },
   networkRestarted: {
     ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',

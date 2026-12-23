@@ -203,11 +203,14 @@ let fileMid: File; const B = device(io, 'B');
   const r = await e.restoreBackup(fd.file, fd.code); assert.deepEqual(said(r), [true, 'restored']); assert.equal(r.advice.text, `${textOf('restored', 'en')} ${NOTE.ownCode.en}`);
   const all = made(await e.makeBackup()); assert.equal(all.code, fe.code); assert.equal((await settled(e)).at(-1), null, 'one file for both contracts');
   const n = await device(w).open(); assert.deepEqual(said(await n.restoreBackup(all.file, fe.code)), [true, 'restored']); assert.deepEqual([(await state(n)).votes, (await state(n, SPEC2.contractAddress)).votes], [0, 0]); n.stop();
+  // a file with nothing for the contract this page uses (another app's, another contract's): taken in, and said; the right one after it
+  { const p = await device(w).open(); assert.equal((await p.join(SPEC2) as any).advice.code, 'state-missing'); const x = await p.restoreBackup(fd.file, fd.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(x.advice.text, SAY.restoredOther.en);
+    const y = await p.restoreBackup(fe.file, fe.code); assert.ok(y.advice.text.startsWith(textOf('restored', 'en'))); assert.ok((await p.join(SPEC2)).ok); assert.ok((await p.join(SPEC)).ok); p.stop(); }
   // another signing key on the device for the same contract: the state comes, the key stays, and it is said
   const G = device(w), g = await G.open(); await newcomer(g, { ...SPEC, privateStateId: 'someone' }); const key = await g.vault.getSigningKey(ADDR);
   const k = await g.restoreBackup(fd.file, fd.code); assert.deepEqual(said(k), [true, 'restored']); assert.equal(k.advice.text, `${textOf('restored', 'en')} ${NOTE.otherKey.en}`); assert.deepEqual(await g.vault.getSigningKey(ADDR), key); assert.deepEqual(await state(g), await state(d));
   d.stop(); e.stop(); g.stop();
-  ok("I52: a device that made files with its own code keeps it after restoring another device's file, both files stay openable, and the sentence says which code is for what; another signing key on the device is not replaced, and that is said");
+  ok("I52: a device that made files with its own code keeps it after restoring another device's file, both files stay openable, and the sentence says which code is for what; another signing key on the device is not replaced, and that is said; a file with nothing for the contract this page asked for says so");
 }
 
 // ---- 8. a write that fails half-way: put back (all or nothing), the same file again finishes; a mark without a running restore is a cut

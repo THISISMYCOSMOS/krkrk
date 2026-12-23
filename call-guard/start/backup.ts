@@ -48,6 +48,8 @@ export interface BackupDeps {
   ctx: AdviceContext;
   /** Acknowledges the refused calls that landed on these slots (I35): the result of this restore tells the person. */
   tell: (slots: string[]) => Promise<void>;
+  /** Contracts (lower-case addresses) this page asked for and found no state of. */
+  missing: ReadonlySet<string>;
   onBackup?: (advice: Advice | null) => void;
 }
 
@@ -205,6 +207,8 @@ export function createBackups(d: BackupDeps) {
           if (!s.ok) return { ok: false, advice: say(s), report };
           const holds = holdsOf(report.rows), now = await stored();
           const k = (await keep((c) => ({ ...without(c), code: c.code ?? code, holds: !c.holds || holdsAll(holds, now) ? holds : c.holds })))!;
+          // the file of another app or another contract: brought in, but what this page needs is still not here
+          if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
           return { ok: true, advice: say({ ...s, notes: [...s.notes!, ...(s.code === 'restored' && k.code !== code ? ['ownCode' as const] : [])] }), report };
         } catch (error) {
           if (error instanceof ImportOfflineError || error instanceof PortableConfigError) mark = 'before'; // thrown before anything is written

@@ -2,27 +2,39 @@
 // simulated person who does only what the ONE default recommendation says. The package is loaded from the unpacked tgz in
 // lab/subjects/t3/node_modules (by path: inside call-guard/ the bare name resolves to the working tree itself).
 //
+// Backup and restore were ADDED TO THE PACKAGE (R8) AFTER THE ACCEPTANCE ROUND HAD SHOWN THESE CELLS FAILING: with no backup in
+// the start path, all 38 "*.backup-import" cells were lost, 380/380 (docs/gate3/ACCEPTANCE-RC3-R2.md, "범위 밖 38칸"). This
+// file only maps the new START.md lines; a result in those cells is a result after a known failure, not a first look.
+//
 // START.md line                                                        here
 //   1  import { startCallGuard } from '@proof-kit/call-guard/start'     the import below, from the tgz's dist/start/index.js
-//   2  startCallGuard({ providers, name, indexerUri })                  start(): the same three options, nothing else
+//   2  startCallGuard({ providers, name, indexerUri, onBackup })        start(): the same four options, nothing else
+//        onBackup: (a) => backupNotice(a?.text)                         shown beside the backup button. It asks for a backup file; WHEN a file is made is the scene's to say
+//                                                                       (exportBackup), so the person never presses the button by themselves here
 //   3  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
 //   4  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
 //   5  const spec = { contractAddress, privateStateId, compiledContract }   spec
 //   6  let voting = await cg.join(spec)                                 start(): j = await s.join(spec)
 //   7  if (!voting.ok) show(voting.advice.text)                         told: the person hears j.advice (one sentence) and does what it says
-//   8  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
+//   8  if (!voting.ok) return show(voting.advice.text)                  call(): not joined -> ok: false, nothing sent, told again
+//   9  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
+//  10  if (r.ok) return r.result                                        call(): ok: true
+//  11  show(r.advice.text)                                              last = r (one sentence)
+//  12  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
+//  13  onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
+//                                                                       exportBackup(): the person presses it when the scene says so and keeps the file and the code. No file
+//                                                                       (b.ok false) -> it throws what the person was told; pressed once, as every button here
+//  14  onRestoreButton(file, code) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec) }
+//                                                                       importBackup(): the person picks the file and types the code, once. This is what the advice of an empty device
+//                                                                       says first ("If you have taken part before, restore your backup file first")
+//  15  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
 //                                                                       pressed only when this account takes part in this contract for the FIRST time in the run
-//                                                                       (a true new participant). On a second, empty device the advice is "bring it from the other device
-//                                                                       or a backup", not "you are new": the person does not press it
-//   9  if (!voting.ok) return                                           call(): not joined -> ok: false, nothing sent
-//  10  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
-//  11  if (r.ok) return r.result                                        call(): ok: true
-//  12  show(r.advice.text)                                              last = r (one sentence)
-//  13  sendButton.disabled = !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
-// advice.kind 'auto' (START.md: advice.run() looks at the chain, the watch does the same): the person waits, the app looks;
+//                                                                       (a true new participant). On a second, empty device the advice is "restore your backup file first; join
+//                                                                       as new only if this is really your first time": without a file the person does not press it
+// advice.kind 'auto' (START.md: the app may look at the chain, the watch does the same): the person waits, the app looks;
 // when their own call turns out saved it is done (no second press), once it cannot land any more they press again.
-// Any other 'show' with sendAgain false: they stop. No resolve(), no discard(), no portable backup: the start path has none
-// (START.md "지키지 않는 것" 2), so caps.backup is false and the bench's backup-import cells start device B empty.
+// Any other 'show' with sendAgain false: they stop. No resolve(), no discard(), nothing of ./portable by hand.
+// The string the bench carries from one device to the other holds what a person carries: { file, code }.
 //
 // StartEnvironment (START.md: "tests, the lab or a Node script put in place of the browser's own pieces") gets only what a
 // browser gives and Node does not: the journal file (IndexedDB), locks (Web Locks: one set per device storage, as B4's
@@ -59,7 +71,7 @@ export interface CgStartEnv {
 export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } {
   return {
     name: env.name ?? 'cg-start', ownJoin: true,
-    caps: { journal: true, durableStore: true, backup: false, tabs: true },
+    caps: { journal: true, durableStore: true, backup: true, tabs: true },
     async open(ctx: LabContext) {
       const { address, privateStateId } = ctx.contract;
       const spec = { contractAddress: address, privateStateId, compiledContract: env.devnet ? env.devnet.compiledContract : {} };
@@ -77,7 +89,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
       const start = async () => {
         if (!s) {
           const providers = env.devnet ? ctx.providers : { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } };
-          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en' }, {
+          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en', onBackup: () => { /* the sentence beside the backup button */ } }, {
             journal: new pkg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: pkg.nodeLiveness(), locks: locksOf(ctx.storage.id),
             levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
             ...(env.devnet ? { chain: ctx.providers.indexer as any } : lab() as any),
@@ -124,6 +136,17 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         },
         // E9: the default recommendation never decides for the person; all they get is the sentence (counted as a person step)
         async resolve() { const rs = s ? await s.recover().catch(() => []) : []; return { actions: [...rs.map((r: any) => `told-${r.advice.code}`), ...(j && !j.ok ? [`told-${j.advice.code}`] : [])] }; },
+        async exportBackup() {
+          const b: any = await (await start()).makeBackup();
+          if (!b.ok) throw new Error(`person: told ${b.advice.code}, no file`);
+          return JSON.stringify({ file: await b.file.text(), code: b.code });
+        },
+        async importBackup(kept) {
+          const { file, code } = JSON.parse(kept);
+          const x = await start(); const r: any = await x.restoreBackup(new Blob([file]), code);
+          j = await x.join(spec); if (j.ok) joinedOnce.add(who);
+          return { verdicts: (r.report?.rows ?? []).filter((q: any) => !q.target?.signingKey).map((q: any) => String(q.verdict)), outcomes: (r.report?.rows ?? []).filter((q: any) => q.verdict === 'carried' && q.outcome).map((q: any) => String(q.outcome)) };
+        },
         async stateHash(_a, id) {
           if (!s) try { await start(); } catch { return null; }
           const v: any = s ? await s.vault.forContract(address).get(id) : null;

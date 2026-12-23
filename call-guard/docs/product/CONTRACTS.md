@@ -343,3 +343,10 @@ interface BackupPayload {
 
 9.2.1 **서명 키 지움 표시 점을 받아들여요.** 지운 서명 키는 산 키 옆에 지움 표시 점(`stateHash: 'absent'`)으로 실리고(`vault.archive()`가 쓰는 꼴), 가져오기는 이 점을 3.3 표(3.3.3)로 판정해요. 지우는 쪽은 `allowDelete` + `seen`이 있어야 해요(`test/logs/portable-P1-verdicts.txt` 마지막 줄).
 9.2.2 **서명 키 멤버가 없는 vault면 가져오기가 쓰기 전에 던져요.** 백업에 서명 키가 실렸는데 vault가 `signingKeyMeta`·`listSigningKeys`·`importSigningKeyRecord`(1.3 밖)를 주지 않으면 아무것도 쓰기 전에 오류예요. 지금 vault(`df353a1`)는 이 셋이 없어서, 서명 키가 든 백업은 파일로는 열리지만(2.2.2) 가져오기는 쓰기 전에 멈춰요(`test/logs/portable-realvault.txt` 6·7번). 멤버를 더하는 일은 VAULT3예요.
+
+### 9.3 시작 길의 백업 (R8, `start/backup.ts`)
+
+9.3.1 **`makeBackup()`** = `exportBackup({ password: 복구 코드, includeSigningKeys: true, vault: fromVault(vault), journal, networkId, … })`. 고른 키가 아니라 언제나 전부예요. `skipped`가 있으면 권고가 말하고, 상태를 하나도 못 실으면 파일을 버려요(I51).
+9.3.2 **복구 코드가 곧 백업 비밀번호예요**(`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`, 하이픈 포함 그대로). 그래서 시작 길 없이도 `./portable`의 `importBackup(파일, { password: 코드, … })`로 열려요. 코드는 `vault.record('backup')`에 있어요(I52).
+9.3.3 **`restoreBackup(파일, 코드)`** = `importBackup(파일, ctx)`, `choices` 없이. 판정과 거부는 3절 그대로이고, 줄마다의 판정을 권고 하나로 줄여요(I53). `ctx.contracts`는 넘기지 않아요: 시작 길의 파일은 이 앱(같은 이름의 저장소)의 모든 계약이고, 앱은 붙기 전이라 주소 목록을 몰라요. 그래서 같은 계정의 다른 앱이 만든 파일도 열리면 들어와요(다른 계약의 키라 이 앱의 상태를 바꾸지는 않아요).
+9.3.4 **잠금:** 호출은 `call-guard-start:<name>:backup`을 함께, 복구는 혼자(`ifAvailable`) 쥐어요. V-I17의 맨 앞이에요: 이 잠금 → guard 호출 잠금 → guard 키 → vault. 3.2.2가 "ui가 막음"이라 한 틈을 시작 길에서는 이 잠금이 막아요.

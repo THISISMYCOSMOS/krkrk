@@ -89,6 +89,7 @@ All this path knows is that a file with everything stored now was made on this d
 | `network-down` | no | the network cannot be asked | as it was |
 
 - A restore starts only while no call of this device runs, and a call pressed during a restore waits for it (across tabs too).
+- A file of another app or another contract of the same wallet account is taken in too when its code is right (this app's data stays as it is). When it holds nothing for the contract in use, the `restored` sentence says so and recommends another file.
 - When a restore is cut off (the tab is killed), `onBackup` and `join()` say `restore-unfinished` at the next start. "Join as new" is not recommended then.
 - On a device without private data, `join()` (`state-missing`) recommends **restoring a backup first, and joining as new only if this is really the first time**.
 

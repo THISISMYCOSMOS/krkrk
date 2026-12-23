@@ -592,5 +592,16 @@ await check('REPORT §2 사: importRecord copy keeps point.undone on a tombstone
   assert.equal((await v.meta(ADDR_A, 'u'))!.undone, undefined, 'a later remove is a plain tombstone');
 });
 
+await check('record() (CONTRACTS 3.3.3 memo): one encrypted row per name, read-change-write under its own lock, never in list() or an archive, kept by clearAll and changePassword', async () => {
+  let cur = PW; const NEW = 'Another-Vault-Pass!7w'; const e = env(); const v = await open(e, { password: () => cur });
+  assert.equal(await v.record('note'), null); assert.deepEqual(await v.record('note', () => ({ marker: 'record-marker-1', n: 0 })), { marker: 'record-marker-1', n: 0 });
+  await Promise.all(Array.from({ length: 10 }, () => v.record<any>('note', (c) => ({ ...c, n: c.n + 1 })))); assert.equal((await v.record<any>('note'))!.n, 10, 'no change lost');
+  assert.equal((await v.record<any>('note', () => undefined))!.n, 10, 'undefined changes nothing');
+  await v.forContract(ADDR_A).set('a', { n: 1n }); assert.deepEqual((await v.list()).entries.map((x) => x.privateStateId), ['a']);
+  assert.ok((await metaRowNames(e)).includes('cg~r~note')); await v.clearAll(); assert.equal((await v.record<any>('note'))!.n, 10);
+  await v.changePassword(() => PW, () => NEW); cur = NEW; assert.equal((await v.record<any>('note'))!.n, 10);
+  for (const bad of ['', 'A', 'a b', '../x', 'x'.repeat(33), 7 as any]) await assert.rejects(v.record(bad), InvalidArgumentError);
+});
+
 summary('vault unit');
 void stateHash;

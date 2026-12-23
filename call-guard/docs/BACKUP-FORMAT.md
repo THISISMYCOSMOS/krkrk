@@ -15,6 +15,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 - `salt`: 파일마다 `newSalt()`. 키 = `deriveKey(백업 비밀번호, salt)`(PBKDF2-SHA256 600,000회).
 - `box`: `{ v: 3, kdf: 'pbkdf2-sha256', it: 600000, iv, data }`, AES-256-GCM. 안쪽 전체가 `data`에 들어가고 인증돼요. `kdf`와 `it`은 인증 밖이고 열쇠를 만들 때 쓰지 않아요. 그래서 저 두 값과 다르면 파일 전체 `unreadable`이에요.
 - 겉에는 망·계정·계약 주소·상태 해시·vault id가 없어요. 겉 `v`는 인증 밖이라 안쪽 `v`와 같은지 다시 봐요.
+- 시작 길(`@proof-kit/call-guard/start`)이 만든 파일의 비밀번호는 그 기기의 **복구 코드**예요: 하이픈을 넣은 28글자 그대로(`XXXX-` 7묶음). `./portable`로도 그 코드로 열려요.
 - 백업 비밀번호는 vault 비밀번호와 따로이고, 봉인 전에 Level의 정책(16자 이상, 문자군 3/4, 반복·순차 금지)을 통과해야 해요(1.5.2).
 
 ## 3. 안 (`encode(payload)`: bigint는 `{ $b }`, 바이트는 `{ $u }`)
@@ -39,6 +40,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 2. 복호화(비밀번호는 친 그대로, 안 되면 NFC, NFD 꼴로. 틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
 4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나, S8 표시(`refused`·`slot`·`passedBy`·비지 않은 `passedRefused`) 없음. 점이 없는 키의 항목은 그 키만 `busy`.
+
+`importBackup`의 보고서는 거부 까닭을 `why`에 이름으로도 줘요(파일 전체: `file`·`password`·`contents`·`account`·`network`·`restarted`, 키마다: `open-call`·`tell-first`·`entry-unreadable`·`other-network`·`era`·`no-point`·`contract`). 비밀번호가 틀린 것과 봉인된 칸이 손상된 것은 둘 다 `password`예요(봉인만 보고는 가를 수 없음). `exportBackup`은 `held`에 실은 키와 그 해시를 줘요.
 
 내보내기는 봉인 전에 같은 검사를 스스로 돌려요. 그래서 이 코드가 쓴 파일이 이 검사에 걸리면 내보내기가 먼저 실패해요.
 
@@ -92,13 +95,14 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
 | REPORT 2026-12-22 §2 라·사 | 고치기 전 0/2(재현), 고친 뒤 2/2(판정표), 실제 vault 2/2. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 그대로 다시 가져오면 14/14 끝남(`applied: 'all'`, `older` 0) | `test/logs/portable-R22-before.txt`, `test/logs/portable-P1-verdicts.txt`, `test/logs/portable-realvault.txt`, `test/logs/portable-P4-kill.txt` |
 | I35 S8 (FIX12) 지갑이 거절한 호출 | 내보내기 `busy` 1/1(옆 항목·거절·지나감 세 키), 조작된 S8 표시 4/4 `unreadable`, archive가 3/3 버림, 옆 항목 있는 기기로 가져오기 `busy` 뒤 정해지면 `carried` 1/1, `open` 직전 생긴 옆 항목 `race` 1/1, 한계(`open({ phase: 'submitted' })`) 확인 1/1 | `test/logs/portable-realvault.txt`, `test/logs/portable-P1-verdicts.txt` |
+| 시작 길의 백업·복구(R8) | 이 형식을 시작 길에서 쓴 것: 한 프로세스 10장면, 모형, SIGKILL, 실제 Chromium 두 프로필에서 내려받고 고름 | `test/start.backup*.ts`, `test/logs/start-browser.txt`, `test/logs/start-backup-kill.txt` |
 | P6 변이 | 이름 붙은 5/5, 덤 48/48(N3 X33–X39, REPORT §2 라·사 X40–X45, S8 표시 X46, "들어갔다" 표시 X47·X48 포함, `--ref HEAD`, 커밋은 로그 머리)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
 ## 8. 이 문서가 주장하지 않는 것
 
 - 새 암호가 아니에요. 안쪽은 공식 `PrivateStateExport`, 겉은 `call-guard/seal` 봉투예요(0.6).
-- 기기 이동 흐름이 아니에요. 파일 형식과 판정만 다뤄요. 기기 이동·복구 흐름은 Passport SDK 몫이에요.
-- 시험은 Node + memory-level에서만 했어요. 브라우저 가져오기와 실제 망은 안 돌렸어요.
+- 이 문서는 파일 형식과 판정만 다뤄요. 버튼 둘로 만들고 복구하는 흐름은 시작 길에 있어요([START-DETAILS](START-DETAILS.md#백업과-복구)). 두 기기가 데이터를 맞춰 가는 동기화는 어디에도 없어요.
+- `./portable`의 시험은 Node + memory-level이에요. 브라우저에서는 시작 길을 거쳐서만 돌렸어요(실제 Chromium, 체인은 가짜). 실제 망은 안 돌렸어요.
 - 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older` 판정이 틀릴 수 있어요(vault 한계 8).
 - 대상 칸 검사(N3)는 비밀번호를 아는 사람이 봉인 안의 계약 주소를 바꿔 다시 봉인한 파일을 가려내지 못해요. 공식 내보내기에 주소가 없어서예요. 한 계약에 묶인 port가 **빈** 칸을 읽으면(메타 `null`) 볼 `key`가 없어 막지 못해요. 그래서 앱은 `ctx.contracts`를 주는 편이 안전해요.
 - 전부 아니면 전무는 한 프로세스 안의 실패까지예요. 쓰는 도중 프로세스가 죽으면 되돌리기도 못 하고 P4 보장(잃는 상태 0, 다시 가져오면 끝남)만 남아요. 되돌리기 도중에 죽어도 같아요: 되돌린 새 키는 `undone` 지움 표시라 `fresh`, 못 되돌린 키는 `same`이라 그대로 다시 가져오면 끝나요(`test/portable.kill.ts` §2 사). 여러 키를 한 번에 묶는 vault 트랜잭션은 없어요.

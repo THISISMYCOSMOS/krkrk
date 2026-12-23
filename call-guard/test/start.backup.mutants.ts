@@ -182,6 +182,9 @@ const MUTATIONS: Mutation[] = [
   one('B48', 'I53', "끊긴 복구 뒤에 백업 파일을 만들면 끊긴 복구를 잊음", S,
     "{ ...c, code, holds }",
     "{ ...without(c), code, holds }"),
+  one('B49', 'I53', "다른 계약의 파일을 넣고도 이 앱의 데이터를 복구한 것처럼 말함", S,
+    "s.what = 'restoredOther';",
+    ";"),
 ];
 
 

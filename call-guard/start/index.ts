@@ -215,7 +215,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try { return await guard.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
   };
+  const missing = new Set<string>(); // contracts this page could not join for want of a state
   const backups = createBackups({
+    missing,
     name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: settleAll },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
@@ -260,6 +262,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     for (const [circuit, f] of Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>)) {
       callTx[circuit] = (...args: unknown[]) => guarded(() => f(...args));
     }
+    missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
     return { ok: true, contract: { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, callTx: Object.freeze(callTx), deployed } };
   }
@@ -298,6 +301,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         if (error instanceof VaultStateMissingError) {
           try { await contractThere(spec.contractAddress); }
           catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: show('wrong-contract'), error: other }; }
+          missing.add(spec.contractAddress.toLowerCase());
           if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
         return { ok: false, advice: joinAdvice(error), error };
