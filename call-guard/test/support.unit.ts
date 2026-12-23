@@ -45,6 +45,18 @@ ok(validate(withVault).length === 0 && (withVault as any).vault.generations[0].g
 const badVault = await collectBundle({ journalDir: dir, password: PW, vault: { generations: async () => { throw new Error('boom'); } } });
 ok(validate(badVault).length === 0 && (badVault as any).vault.present === true, 'unreadable vault is reported, not thrown');
 
+// --- B2: an entry sent again whose resend the wallet refused (I47): `resent` and `noResend` are in the bundle, the tx bytes and the state are not
+{
+  const d2 = mkdtempSync(path.join(tmpdir(), 'cg-support-')); const at = '2026-12-23T00:00:00.000Z'; const bytes = 'deadbeef'.repeat(8);
+  await new FileJournalStore(d2, PW).create(mk('rsnt0001', { phase: 'submitted', txIds: ['33'.repeat(32)], ttl: at, tx: bytes, resent: 2, noResend: at }));
+  const b = await collectBundle({ journalDir: d2, password: PW }); const text = JSON.stringify(b); const e = b.entries[0];
+  ok(validate(b).length === 0 && e.resent === 2 && e.noResend === at, 'resent and noResend are in the bundle');
+  ok(!('tx' in e) && !text.includes(bytes) && findSecrets(text, M).length === 0, 'no tx bytes, no marker beside them');
+  const full = buildBundle({ producer: 'browser', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [mk('rsnt0001', { phase: 'submitted', tx: bytes, resent: 2, noResend: at })], checks: [], secrets: [...M, bytes] });
+  ok(full.entries[0].noResend === at && full.entries[0].resent === 2 && !('tx' in full.entries[0]), 'a full JournalEntry given by mistake: the same fields, no tx bytes');
+  ok(validate({ ...b, entries: [{ ...e, resent: 'x' }] }).length > 0 && validate({ ...b, entries: [{ ...e, noResend: { message: 'x' } }] }).length > 0, 'resent is a count, noResend a string');
+}
+
 // --- C: browser producer (fake window; page data under extra, incl. forbidden keys and the page's journal password)
 const g = { isSecureContext: true, indexedDB: {}, crypto: { subtle: {} }, navigator: { userAgent: 'UA-test', locks: {}, storage: { persisted: async () => false, estimate: async () => ({ usage: 1, quota: 2 }) } } };
 const pageEntries = [...(await s.list()).entries].map((e) => ({ ...e })); // a full JournalEntry slipped in by mistake: allow-list drops the state

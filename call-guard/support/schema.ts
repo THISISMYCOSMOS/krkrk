@@ -10,9 +10,12 @@ const entryInfoSchema = {
   type: 'object', required: ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'createdAt', 'updatedAt'], additionalProperties: false,
   properties: {
     key: str, id: str, contractAddress: str, privateStateId: str, circuitId: str, phase: str, prevHash: str, nextHash: str, ttl: str, network: str, scope: str, era: str,
-    // I35: the wallet said it refused this call (why, as journaled) / that call was seen landed and its state is saved: the app
+    // I35: when the wallet said it refused this call (ISO time) / that call was seen landed and its state is saved: the app
     // has not told the user yet. Without them a marker reads as a call still waiting for the chain.
     refused: str, landed: str,
+    // I47: how often its journaled bytes were sent again / when the wallet refused that, or refused after the call had ended (ISO time):
+    // why an entry still open is not being sent again. A count and a time: no wallet text, no tx bytes (`tx` stays out).
+    resent: { type: 'integer', minimum: 0 }, noResend: str,
     createdAt: str, updatedAt: str,
     txIds: { type: 'array', items: str },
     owner: { type: 'object', additionalProperties: false, properties: { pid: { type: 'number' }, host: str, run: str } },

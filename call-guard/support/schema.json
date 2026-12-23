@@ -139,6 +139,13 @@
           "landed": {
             "type": "string"
           },
+          "resent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "noResend": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string"
           },
