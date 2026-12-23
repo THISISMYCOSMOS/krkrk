@@ -1,0 +1,80 @@
+   2.2s wallet: starting and syncing
+  29.2s wallet: ready
+  47.2s   deployer: {"exit":0,"deployed":"a131b9040cb05f1823665998ead74deb3a520a64f84f0459eb0eb8ce868b1b0f"}
+  47.2s deployed a131b9040cb05f1823665998ead74deb3a520a64f84f0459eb0eb8ce868b1b0f
+  72.6s   pA1: {"exit":0,"new":true,"call":["ok",22573],"backup":[true,"backup-made"]}
+  95.3s   pB1: {"exit":0,"join":true,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"call":["ok",20613],"value":2}
+  95.4s PASS plain 1: device 2, chain +2, state:fresh/written,key:fresh/written
+ 115.8s   midcallA1: {"exit":"SIGKILL","new":true,"call":["ok",15978],"backup":[true,"backup-made"]}
+ 148.1s   midcallB1: {"exit":0,"restore":[true,"restored","state:carried/stored","key:fresh/written"],"open":0,"join":true,"value":2}
+ 163.1s PASS midcall 1: device 2, chain +2, state:carried/stored,key:fresh/written
+ 188.4s   beforeA1: {"exit":"SIGKILL","new":true,"call":["ok",20380],"backup":[true,"backup-made"]}
+ 202.9s   beforeB1: {"exit":0,"restore":[true,"restored","state:carried/pending","key:fresh/written"],"open":0,"join":true,"value":2}
+ 217.9s PASS before 1: device 2, chain +2, state:carried/pending,key:fresh/written
+ 239.3s   sameQ1: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"call":["ok",18101],"backup":[true,"backup-made"],"value":2}
+ 262.8s   sameR1: {"exit":0,"restore":[true,"backup-same","state:same","key:same"],"join":true,"call":["ok",20858],"value":2}
+ 262.8s PASS same 1: true,backup-same,state:same,key:same, Q has 2, R keeps 2
+ 282.2s   partedQ1: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"own":100,"call":["ok",16018],"backup":[true,"backup-made"],"value":101}
+ 305.5s   partedR1: {"exit":0,"restore":[false,"backup-parted","state:diverged/refused","key:same"],"join":true,"call":["ok",20107],"value":2}
+ 305.5s PASS parted 1: false,backup-parted,state:diverged/refused,key:same, Q has 101, R keeps 2
+ 330.3s   pA2: {"exit":0,"new":true,"call":["ok",21948],"backup":[true,"backup-made"]}
+ 352.9s   pB2: {"exit":0,"join":true,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"call":["ok",20488],"value":2}
+ 352.9s PASS plain 2: device 2, chain +2, state:fresh/written,key:fresh/written
+ 379.7s   midcallA2: {"exit":"SIGKILL","new":true,"call":["ok",22668],"backup":[true,"backup-made"]}
+ 411.9s   midcallB2: {"exit":0,"restore":[true,"restored","state:carried/stored","key:fresh/written"],"open":0,"join":true,"value":2}
+ 426.9s PASS midcall 2: device 2, chain +2, state:carried/stored,key:fresh/written
+ 452.4s   beforeA2: {"exit":"SIGKILL","new":true,"call":["ok",20559],"backup":[true,"backup-made"]}
+ 467.3s   beforeB2: {"exit":0,"restore":[true,"restored","state:carried/pending","key:fresh/written"],"open":0,"join":true,"value":2}
+ 482.3s PASS before 2: device 2, chain +2, state:carried/pending,key:fresh/written
+ 503.5s   sameQ2: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"call":["ok",17776],"backup":[true,"backup-made"],"value":2}
+ 527.0s   sameR2: {"exit":0,"restore":[true,"backup-same","state:same","key:same"],"join":true,"call":["ok",20544],"value":2}
+ 527.0s PASS same 2: true,backup-same,state:same,key:same, Q has 2, R keeps 2
+ 546.3s   partedQ2: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"own":100,"call":["ok",16143],"backup":[true,"backup-made"],"value":101}
+ 569.7s   partedR2: {"exit":0,"restore":[false,"backup-parted","state:diverged/refused","key:same"],"join":true,"call":["ok",20473],"value":2}
+ 569.7s PASS parted 2: false,backup-parted,state:diverged/refused,key:same, Q has 101, R keeps 2
+ 594.5s   pA3: {"exit":0,"new":true,"call":["ok",22041],"backup":[true,"backup-made"]}
+ 617.1s   pB3: {"exit":0,"join":true,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"call":["ok",20434],"value":2}
+ 617.2s PASS plain 3: device 2, chain +2, state:fresh/written,key:fresh/written
+ 637.5s   midcallA3: {"exit":"SIGKILL","new":true,"call":["ok",15932],"backup":[true,"backup-made"]}
+ 670.0s   midcallB3: {"exit":0,"restore":[true,"restored","state:carried/stored","key:fresh/written"],"open":0,"join":true,"value":2}
+ 685.0s PASS midcall 3: device 2, chain +2, state:carried/stored,key:fresh/written
+ 709.7s   beforeA3: {"exit":"SIGKILL","new":true,"call":["ok",20109],"backup":[true,"backup-made"]}
+ 727.1s   beforeB3: {"exit":0,"restore":[true,"restored","state:carried/pending","key:fresh/written"],"open":0,"join":true,"value":2}
+ 742.1s PASS before 3: device 2, chain +2, state:carried/pending,key:fresh/written
+ 762.4s   sameQ3: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"call":["ok",17163],"backup":[true,"backup-made"],"value":2}
+ 784.9s   sameR3: {"exit":0,"restore":[true,"backup-same","state:same","key:same"],"join":true,"call":["ok",19951],"value":2}
+ 784.9s PASS same 3: true,backup-same,state:same,key:same, Q has 2, R keeps 2
+ 810.6s   partedQ3: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"own":100,"call":["ok",22055],"backup":[true,"backup-made"],"value":101}
+ 834.0s   partedR3: {"exit":0,"restore":[false,"backup-parted","state:diverged/refused","key:same"],"join":true,"call":["ok",20235],"value":2}
+ 834.0s PASS parted 3: false,backup-parted,state:diverged/refused,key:same, Q has 101, R keeps 2
+ 858.8s   pA4: {"exit":0,"new":true,"call":["ok",21681],"backup":[true,"backup-made"]}
+ 881.4s   pB4: {"exit":0,"join":true,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"call":["ok",20253],"value":2}
+ 881.4s PASS plain 4: device 2, chain +2, state:fresh/written,key:fresh/written
+ 908.7s   midcallA4: {"exit":"SIGKILL","new":true,"call":["ok",22306],"backup":[true,"backup-made"]}
+ 940.8s   midcallB4: {"exit":0,"restore":[true,"restored","state:carried/stored","key:fresh/written"],"open":0,"join":true,"value":2}
+ 955.8s PASS midcall 4: device 2, chain +2, state:carried/stored,key:fresh/written
+ 980.7s   beforeA4: {"exit":"SIGKILL","new":true,"call":["ok",20299],"backup":[true,"backup-made"]}
+ 995.2s   beforeB4: {"exit":0,"restore":[true,"restored","state:carried/pending","key:fresh/written"],"open":0,"join":true,"value":2}
+1010.2s PASS before 4: device 2, chain +2, state:carried/pending,key:fresh/written
+1032.1s   sameQ4: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"call":["ok",18426],"backup":[true,"backup-made"],"value":2}
+1055.5s   sameR4: {"exit":0,"restore":[true,"backup-same","state:same","key:same"],"join":true,"call":["ok",20514],"value":2}
+1055.5s PASS same 4: true,backup-same,state:same,key:same, Q has 2, R keeps 2
+1080.1s   partedQ4: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"own":100,"call":["ok",21346],"backup":[true,"backup-made"],"value":101}
+1103.5s   partedR4: {"exit":0,"restore":[false,"backup-parted","state:diverged/refused","key:same"],"join":true,"call":["ok",20595],"value":2}
+1103.5s PASS parted 4: false,backup-parted,state:diverged/refused,key:same, Q has 101, R keeps 2
+1128.4s   pA5: {"exit":0,"new":true,"call":["ok",21767],"backup":[true,"backup-made"]}
+1150.9s   pB5: {"exit":0,"join":true,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"call":["ok",20341],"value":2}
+1150.9s PASS plain 5: device 2, chain +2, state:fresh/written,key:fresh/written
+1171.2s   midcallA5: {"exit":"SIGKILL","new":true,"call":["ok",15952],"backup":[true,"backup-made"]}
+1203.5s   midcallB5: {"exit":0,"restore":[true,"restored","state:carried/stored","key:fresh/written"],"open":0,"join":true,"value":2}
+1218.5s PASS midcall 5: device 2, chain +2, state:carried/stored,key:fresh/written
+1243.7s   beforeA5: {"exit":"SIGKILL","new":true,"call":["ok",20435],"backup":[true,"backup-made"]}
+1260.8s   beforeB5: {"exit":0,"restore":[true,"restored","state:carried/pending","key:fresh/written"],"open":0,"join":true,"value":2}
+1275.8s PASS before 5: device 2, chain +2, state:carried/pending,key:fresh/written
+1296.5s   sameQ5: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"call":["ok",16802],"backup":[true,"backup-made"],"value":2}
+1319.7s   sameR5: {"exit":0,"restore":[true,"backup-same","state:same","key:same"],"join":true,"call":["ok",20389],"value":2}
+1319.7s PASS same 5: true,backup-same,state:same,key:same, Q has 2, R keeps 2
+1344.3s   partedQ5: {"exit":0,"restore":[true,"restored","state:fresh/written","key:fresh/written"],"join":true,"own":100,"call":["ok",21352],"backup":[true,"backup-made"],"value":101}
+1367.8s   partedR5: {"exit":0,"restore":[false,"backup-parted","state:diverged/refused","key:same"],"join":true,"call":["ok",20835],"value":2}
+1367.8s PASS parted 5: false,backup-parted,state:diverged/refused,key:same, Q has 101, R keeps 2
+1368.1s start backup on a devnet: 5 round(s) of 5 scenes, 0 failed

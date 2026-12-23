@@ -109,7 +109,7 @@ try {
   await press(A.page, 'new'); await notice(A.page, NONE_YET);
   await press(A.page, 'vote'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, NONE_YET);
   const f1 = await backup(A); await notice(A.page, null);
-  assert.match(f1.said, /^A backup file was made\. Save the file and write the recovery code down/); assert.match(f1.code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/); assert.match(path.basename(f1.file), /^0-my-dapp-\d{4}-\d\d-\d\d-\d{4}/);
+  assert.match(f1.said, /^A backup file for the wallet account connected now was made\. Save the file, and write the recovery code down/); assert.match(f1.code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/); assert.match(path.basename(f1.file), /^0-my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);
   await press(A.page, 'vote'); await notice(A.page, STALE);
   await A.page.close(); A.page = await open(A); await notice(A.page, STALE); // kept across a reload, as is the code
   const f2 = await backup(A); await notice(A.page, null); assert.equal(f2.code, f1.code);
@@ -124,7 +124,7 @@ try {
   const careless = f2.code.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
   assert.match(await restore(B.page, f2.file, careless), RESTORED); assert.equal(await t(B.page, 'votes'), '2'); await notice(B.page, null);
   await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
-  const fB = await backup(B); assert.equal(fB.code, f2.code, 'the new device goes on with the same code');
+  const fB = await backup(B); assert.equal(fB.code, f2.code, 'the new device goes on with the same code'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
   ok('2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code');
 
   // 3. the same file on the device it came from; the newer file; an older one; then both devices are used
@@ -139,7 +139,7 @@ try {
   // 4. the middle of a call: handed over, not in a block, backed up, the device is gone; it lands; another device finishes it
   const C = await boot('C'); const mark = count.size; await press(C.page, 'new'); await press(C.page, 'vote');
   hold = true; const n = submits; await press(C.page, 'vote', false); while (submits === n) await sleep(20); await sleep(200);
-  const fC = await backup(C); assert.match(fC.said, /^A backup file was made/);
+  const fC = await backup(C); assert.match(fC.said, /^A backup file for the wallet account connected now was made/);
   await kill(C); release(); await sleep(100);
   const D = await boot('D'); assert.match(await restore(D.page, fC.file, fC.code), RESTORED);
   await D.page.waitForFunction(async () => (await (window as any).t.votes()) === '2', undefined, { timeout: 30_000 });

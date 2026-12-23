@@ -1,7 +1,7 @@
-call-guard flow mutation check, 2026-12-22T08:01:37.881Z
-source: git HEAD (22cd1cc); node v22.23.5; copies: 3; stop at the first failing test
+call-guard flow mutation check, 2026-12-23T21:18:05.703Z
+source: working tree at 4fe6dd9 (uncommitted changes in src/, ui/, flow/, lab/ or test/); node v22.23.5; copies: 3; stop at the first failing test
 tests (in this order): flow.table.ts, flow.run.ts, flow.grid.ts --runs 2; each mutant must type-check first (tsc -p flow/tsconfig.json)
-copies: /tmp/call-guard-flow-mutants-1xHkMN, /tmp/call-guard-flow-mutants-DwJ6IY, /tmp/call-guard-flow-mutants-l4wVWV (real flow/ untouched)
+copies: /tmp/call-guard-flow-mutants-AuRtUF, /tmp/call-guard-flow-mutants-thBgSV, /tmp/call-guard-flow-mutants-8n8CCa (real flow/ untouched)
 
 baseline (unmutated copy): tsc -p flow/tsconfig.json ok 3s, flow.table.ts ok 1s, flow.run.ts ok 1s, flow.grid.ts --runs 2 ok 8s
 
@@ -52,7 +52,7 @@ F22 [다시 보내기 문턱] 기다림 뒤에 묻지 않고 보냄: caught by f
 F23 [다시 보내기 문턱 (I35)] 표: pending을 다시 보내기로: caught by flow.table.ts
     flow.table.ts (1s): if (verdict === 'retry' && !RETRY_STATES.includes(t.state)) throw new Error(`flow: "${row}" may have reached the chain; retry refused (I35)`);
 F24 [§1 (flow 쪽)] 표: 전달을 본 뒤의 "안 보냄"을 다시 보내기로: caught by flow.table.ts
-    flow.table.ts (2s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    flow.table.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 F25 [I35 S8] 지갑 거절(WalletRefusedError)을 "안 보냄" 증거로 받음 (sent: no): caught by flow.run.ts
     flow.run.ts (1s): FAIL S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx :: a refusal is no evidence of "not sent" |  | 'no' !== 'maybe'
 F26 [I35 S8] 다른 호출의 거절 착지(RefusedCallLandedError)도 이 의도의 완료로 받음: caught by flow.table.ts
@@ -60,9 +60,17 @@ F26 [I35 S8] 다른 호출의 거절 착지(RefusedCallLandedError)도 이 의�
 F27 [I35 S8] 거절된 항목 id를 의도에 안 적음 (refusedIds): caught by flow.run.ts
     flow.run.ts (1s): FAIL S8: WalletRefusedError -> human (not-sent.wallet-refused), intent stays maybe and records the refused entry; resume() does not send; retry(key) sends through callTx :: Expected values to be strictly deep-equal: | + actual - expected |
 F28 [I35 8] 옆 항목(<key>.r.<id>)의 두 번 착지 줄을 안 봄: caught by flow.run.ts
-    flow.run.ts (1s): FAIL S8: double landing -> a person: the slot row (conflict double-landing) and an aside row of this intent's refused entry both win over "done" :: Expected values to be strictly equal: |  | 'done' !== 'human'
+    flow.run.ts (1s): FAIL RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone :: cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35.r.eR | + actual - expected |
+F30 [I35 (RC3 #1)] 들어간 거절 요청의 표시를 확인(acknowledge)하지 않음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone :: after the intent is gone | + actual - expected |
+F31 [I35 (RC3 #1)] 옆으로 옮긴 거절 항목이 들어간 표시를 안 봄: caught by flow.run.ts
+    flow.run.ts (1s): FAIL RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone :: cf71078fba73d862097e06c587d29d82b30c97b5b7669e3ff55b4db981246f35.r.eR | + actual - expected |
 F29 [I35 S8] 표: 지갑 거절을 다시 보내기로: caught by flow.table.ts
     flow.table.ts (1s): AssertionError [ERR_ASSERTION]: flow/README.md table differs from flow/table.ts
+F32 [I50] 멈춘 누름(앞서 누른 같은 요청이 들어감)을 이 의도의 완료로 받음: caught by flow.run.ts
+    flow.run.ts (1s): FAIL I50 with a real guard and holdUntold: a cut-off intent that landed -> resume() done, acknowledged, the next same intent goes; the same request landed outside flow -> human, retry(key) sends :: Expected values to be strictly deep-equal: | + actual - expected |
+F33 [I50] 이 의도의 "안 알림" 표시를 확인(acknowledge)하지 않음 (다음 같은 의도가 멈춤): caught by flow.run.ts
+    flow.run.ts (1s): FAIL I50 with a real guard and holdUntold: a cut-off intent that landed -> resume() done, acknowledged, the next same intent goes; the same request landed outside flow -> human, retry(key) sends :: Expected values to be strictly deep-equal: | + actual - expected |
 
 after restoring the copies: 2 patched files equal the source in every copy
-RESULT flow mutants: 29/29 caught
+RESULT flow mutants: 33/33 caught

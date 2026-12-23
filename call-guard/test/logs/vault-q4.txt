@@ -1,9 +1,9 @@
 === Q4 (CONTRACTS 1.6): genesis changes under a vault with states, a tombstone, a signing key and a pending call; 20 rounds
   [vault] round 1: call notstored:pending; network foreign-network; refused 12/12; rows changed 0; reconcile foreign; journal [submitted]
   [vault] 20/20 rounds kept every expectation
-=== mutant "망 검사 빼기": vault.ts: `if (current && header.network && !sameNet(header.network, current))` -> `if (false)`
-  [mutant] round 1: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultForeignNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed si
-  [mutant] round 20: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultForeignNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed si
+=== mutant "망 검사 빼기": vault.ts: `if (other)` -> `if (false)`
+  [mutant] round 1: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed since it 
+  [mutant] round 20: call notstored:pending; network foreign-network; refused 0/12; rows changed 14; reconcile foreign; journal [submitted] <- every write refused with VaultNetworkError (set went through; set new id went through; set null went through; remove went through; update went through; clear went through; clearAll went through; importPrivateStates went through; importRecord other:call-guard vault: the stored value changed since it 
   [mutant] 0/20 rounds kept every expectation
 PASS Q4: 20/20 (foreign-network, H(S) and generations unchanged, every write refused, 0 rows changed, pending entry foreign and kept)
 PASS Q4 mutant (network check removed): red in 20/20 rounds
