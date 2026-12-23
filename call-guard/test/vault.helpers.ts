@@ -67,11 +67,11 @@ export async function metaRowNames(e: Env): Promise<string[]> {
   return [...(await rawRows(e)).keys()].map((k) => /!0{64}:(cg~.*)$/.exec(k)?.[1]).filter((x): x is string => !!x);
 }
 
-/** V-I17: records every lock request with what the same async chain already holds. */
+/** V-I17: records every lock request with what the same async chain already holds. callTx holds its call lock (callLockOf, I49) around its key's. */
 export function orderedLocks() {
   const inner = memoryLocks(); const als = new AsyncLocalStorage<string[]>();
   const violations: string[] = []; const names = new Set<string>(); let requests = 0;
-  const rank = (n: string) => n.startsWith('call-guard:') ? 0 : n.endsWith(':all') ? 1 : n.endsWith(':index') ? 3 : 2;
+  const rank = (n: string) => n.startsWith('call-guard:') ? (n.endsWith('.call') ? -1 : 0) : n.endsWith(':all') ? 1 : n.endsWith(':index') ? 3 : 2;
   const locks: LockManagerLike = {
     request(name, o, cb) {
       requests++; names.add(name);

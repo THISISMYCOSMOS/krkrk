@@ -187,7 +187,10 @@ export interface Liveness {
   me(): Owner;
   /** Is the call that owns a pre-submit entry still running? Called only while holding withLock(key) (browser). */
   alive(o: Owner, updatedAt: string): boolean;
-  /** Run fn holding the per-private-state lock, or return BUSY at once if another live call holds it. */
+  /**
+   * Run fn holding the per-private-state lock, or return BUSY at once if another live call holds it. It must not wait: the
+   * guard asks for the call lock (callLockOf) while it holds the state's own, and callTx the other way round (I49).
+   */
   withLock<T>(key: string, fn: () => Promise<T>): Promise<T | typeof BUSY>;
 }
 export const BUSY = Symbol('call-guard busy');

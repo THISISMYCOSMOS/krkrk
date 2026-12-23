@@ -327,7 +327,7 @@ await check('V-I16: no state plaintext or password in events, error messages, lo
 });
 
 // ---------- V-I17 lock order with the guard
-await check('V-I17: guard key -> all -> <key> -> index, never reversed, with callTx, update, clear, list, export/import and archive running at once; the vault never takes a guard lock', async () => {
+await check('V-I17: guard call lock -> guard key -> all -> <key> -> index, never reversed, with callTx, update, clear, list, export/import and archive running at once; the vault never takes a guard lock', async () => {
   const ol = orderedLocks(); const e = { ...env(), locks: ol.locks }; const v = await open(e);
   await v.forContract(ADDR_A).set('vote', { votes: 0n });
   const landed = new Set<string>(); let n = 0;

@@ -24,7 +24,7 @@ type Sent = { f: any; ok: (id?: unknown) => void; no: (err: unknown) => void };
 /** One device (journal, private state), one wallet that answers only when told to, and one chain. guard(): another tab, or after a reload. */
 function world(o: { journal?: JournalStore; resend?: boolean } = {}) {
   const w = {
-    builds: 0, state: { total: 0n } as any, sent: [] as Sent[], chain: new Set<string>(), block1: true, genesis: 'g', events: [] as GuardEvent[], j: o.journal ?? (new MemoryJournalStore() as JournalStore),
+    builds: 0, state: { total: 0n } as any, sent: [] as Sent[], chain: new Set<string>(), block1: true, down: false, genesis: 'g', events: [] as GuardEvent[], j: o.journal ?? (new MemoryJournalStore() as JournalStore),
     guard(extra: Record<string, unknown> = {}) {
       const g = createGuardCore({
         privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } },
@@ -33,7 +33,7 @@ function world(o: { journal?: JournalStore; resend?: boolean } = {}) {
         journal: w.j, liveness: nodeLiveness(), waitMs: 120, pollMs: 5, refusedSettleMs: 0, onEvent: (e: GuardEvent) => { w.events.push(e); },
         chain: {
           genesis: async () => w.genesis, identity: async () => ({ network: w.genesis, origin: w.block1 ? { hash: 'b1', time: new Date(0) } : null }),
-          observe: async (ids: string[]) => { const id = ids.find((i) => w.chain.has(i)); return { time: new Date(), network: w.genesis, origin: w.block1 ? { hash: 'b1', time: new Date(0) } : null, found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; },
+          observe: async (ids: string[]) => { if (w.down) throw new Error('fetch failed'); const id = ids.find((i) => w.chain.has(i)); return { time: new Date(), network: w.genesis, origin: w.block1 ? { hash: 'b1', time: new Date(0) } : null, found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; },
         } as any,
         sdk: {
           createUnprovenCallTx: async (_p: any, x: any) => { const id = `ab${(2 + w.builds++).toString(16).padStart(2, '0')}`; return { private: { nextPrivateState: { total: w.state.total + (x.add ?? 1n) }, unprovenTx: { id, ttl: Date.now() + 600_000 } } }; },
@@ -143,6 +143,13 @@ console.log("3. call-guard's own send again (I47)");
   const [ab, ta] = await q; assert.deepEqual(outcomes(ab), [['pending', 'resent', 'kept']]); assert.ok(ta < 1_000, `aborted (${ta.toFixed(0)} ms)`);
   s2.ok(); w.chain.add(s2.f.id); await sleep(20); assert.deepEqual(outcomes(await b.reconcile()), [['stored', undefined, 'removed']]); assert.deepEqual([w.books(), w.sent.length], [[1, 1], 2]);
   ok('a send again the wallet never answers: bounded, stops on abort, no lock held, stored once it lands');
+}
+{ // the indexer fails near the end of either wait: the last clear answer ("not on chain") stands, not 'offline' (I7)
+  const w = world(); const p = w.guard().press(); await w.handed(); setTimeout(() => { w.down = true; }, 40);
+  const { e } = await p; assert.ok(e instanceof CallNotStoredError, String(e)); assert.deepEqual([e.outcome, e.reason], ['pending', 'no-wallet-answer']);
+  w.down = false; const run = w.guard().reconcile(); await w.handed(2); await sleep(15); w.down = true;
+  assert.deepEqual(outcomes(await run), [['pending', 'resent', 'kept']]);
+  ok('a failed look after a clear one does not make either wait say offline');
 }
 { // CE1: refused ("Wallet is locked"), then the first copy lands
   const w = world(); const g = w.guard(); const p = g.press(); const s = await w.handed(); s.no(shutDown()); await p;

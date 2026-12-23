@@ -481,7 +481,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X99', name: 'REPORT §3 H9: callTx가 노드가 돌려준 tx id를 적지 않음 (inspect가 준 것만)', inv: 'I21', patches: [
     { file: G, from: 'nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!]', to: 'entry.txIds' }] },
   { id: 'X100', name: 'REPORT §3 H6: 착지 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음', inv: 'I7/I17', patches: [
-    { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
+    { file: G, from: 'if (c.ok || !last?.ok) last = c;', to: 'last = c;' }] },
   { id: 'X101', name: "REPORT §3 H5b: confirmKept가 id를 비교하지 않음 (다른 호출의 항목도 'kept'; 런타임 검사도 뺌)", inv: 'I31', patches: [
     { file: G, from: 'now.id === e.id;\n    const wrote', to: 'true;\n    const wrote' },
     { file: G, from: "if (there) { checkCleanupClaim('kept', now, e.id); return wrote", to: 'if (there) { return wrote' }],
@@ -624,6 +624,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "    if (forCall && id.origin === null && !id.pruned) throw", to: "    if (false as boolean) throw" }] },
   { id: 'X169', name: '기다리는 사이 지워진(사이트 데이터 삭제) 항목을 다시 쓰지 않음 (착지해도 아무도 저장하지 못함)', inv: 'I31/I49', patches: [
     { file: G, from: "          if (here === false && !journalFault && locked() && heldCall()) {\n", to: "          if (false as boolean) {\n" }] },
+  { id: 'X170', name: '다시 보낸 뒤 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음 (X100의 다른 고리)', inv: 'I7/I47', patches: [
+    { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "toldToWait.has(earlier.entry.id) && earlier.entry.circuitId === next.circuitId,", to: "(false as boolean) && next.circuitId === ''," }] },
   { id: 'X168', name: "CE1b: 시작 길의 watch가 저장한 앞 요청은 아무도 듣지 못함 (다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
