@@ -281,7 +281,7 @@ export class FileJournalStore implements JournalStore {
     try { writeSync(fd, next); } finally { closeSync(fd); }
     // Not atomic with the read: a holder that was frozen longer than holdStaleMs can wake between the read and the
     // rename after another process broke and re-took the lock, and then overwrites that lock (a very narrow window;
-    // two holders can overlap then, see README "겹칠 수 있어요"). A live, running holder refreshes long before that.
+    // two holders can overlap then, see docs/LIMITS.md). A live, running holder refreshes long before that.
     try { renameSync(tmp, f); } catch (err) { rmSync(tmp, { force: true }); throw err; }
     return next;
   }

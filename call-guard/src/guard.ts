@@ -2097,7 +2097,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // state migrated before the old entry settled is the call's STARTING state in the new format ('drop' loses the call,
     // 'store' and migrating again keeps it). So only on the person's explicit word (allowLanded); otherwise nothing changes.
     const droppedLanded = action === 'drop' && s === 'SucceedEntirely';
-    if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (README "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
+    if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (docs/REFERENCE.md "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
     checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
     checkLandedDrop(typeof action === 'string' ? action : 'set', s, allowLanded);
     if (action !== 'drop') {
