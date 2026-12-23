@@ -3,6 +3,8 @@
 //  2. cut times are uniform from the seed, paired across subjects (no subject in the hash), in the stage's sub-points
 //  3. a small bench through the lab CLI: runs.jsonl has one bench/1 record per run, the checker judges it (in process and
 //     as a separate `node lab/judge/check.ts` reading the file alone, same verdicts), no plaintext, exit 0
+//  3b. the same bench with real child processes (--runner kill): a killed child had no time to say that it reached its cut, so
+//     every such run was void, also call-guard's (900 of 1460): no void, and the verdicts of the fake runner, run for run
 //  4. the checker reads only node:fs / node:path / node:url (it cannot call the runner)
 //  5. on fresh scene runs (obs scene/1) the checker's verdict equals the inline judge's `result`, run for run
 //   node test/lab/bench.unit.ts [--log test/logs/lab-bench.txt]
@@ -82,6 +84,20 @@ try {
   assert.equal(cellsJ.find((c: any) => c.id === 'plain-sdk/S5.kill.reopen@block').status, 'wrong');
   assert.match(readFileSync(path.join(d, 'summary.txt'), 'utf8'), /## source: grid/);
   say(`ok lab --bench: ${recs.length} bench/1 records (2 subjects × ${pick.length} cells × 2 runs), plain-sdk S5.kill.reopen lost 2/2, call-guard ok 2/2; node lab/judge/check.ts on runs.jsonl alone gives the same ${sep.length} verdicts; exit 0, no plaintext`);
+
+  // 3b. real processes: every cut is judged
+  const cut = ['N.none.reopen', 'S1.kill.reopen', 'S2.refresh.other-tab', 'S3.kill.reopen', 'S4.offline.reopen', 'S5.kill.reopen', 'S6.tab-close.reopen', 'S6.kill.reopen'];
+  const by = async (runner: string) => {
+    const dir = path.join(tmp, `runner-${runner}`);
+    const x = await quiet(['lab', '--bench', '--bench-cells', cut.join(','), '--runner', runner, '--subjects', 'plain-sdk,call-guard', '--runs', '1', '--out', dir, '--quiet']);
+    assert.equal(x.code, 0, x.lines.join('\n'));
+    return readFileSync(path.join(dir, 'verdicts.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((y) => `${y.subject} ${y.cell} ${y.verdict}`).sort();
+  };
+  const killed = await by('kill');
+  assert.equal(killed.length, 2 * cut.length);
+  assert.deepEqual(killed.filter((x) => x.endsWith(' void')), [], 'a cut that killed the process was not judged');
+  assert.deepEqual(killed, await by('fake'));
+  say(`ok lab --bench --runner kill: ${killed.length} runs in real processes, 0 void, each verdict the same as with the fake runner`);
 
   // 4. the checker stands alone
   const src = readFileSync(path.join(root, 'lab/judge/check.ts'), 'utf8');

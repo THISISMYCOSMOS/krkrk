@@ -442,8 +442,8 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
 {
   const jc = new MemoryJournalStore(); let v: any = { n: 1 }; let writes = 0; const landedAt = new Set<string>(); let lost = false; let lose = true;
   (jc as any).hold = async () => { lost = false; const rel: any = async () => {}; rel.lost = () => lost; return rel; };
-  const store = { get: async () => v, set: async (_k: string, x: any) => { writes++; v = x; } };
-  const ch = { genesis: async () => 'g', observe: async (ids: string[]) => { if (lose && landedAt.size) lost = true; return { time: new Date(), network: 'g', found: ids.some((i) => landedAt.has(i)) ? { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 1 } : null }; } };
+  const store = { get: async () => { if (lose && landedAt.size) lost = true; return v; }, set: async (_k: string, x: any) => { writes++; v = x; } }; // lost while it settles (I49: the lock is taken again for that)
+  const ch = { genesis: async () => 'g', observe: async (ids: string[]) => { return { time: new Date(), network: 'g', found: ids.some((i) => landedAt.has(i)) ? { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 1 } : null }; } };
   const prov: any = { privateStateProvider: store, midnightProvider: { submitTx: async (tx: any) => { landedAt.add(tx.id); return tx.id; } } };
   const sdk: any = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: 2 }, unprovenTx: { id: 'dd0001', ttl: Date.now() + 600_000 } } }),
     submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }) };

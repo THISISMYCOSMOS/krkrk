@@ -397,6 +397,9 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
   // 'resent' (I47): pending, no retry, its own line
   const rs = stepCall(inState('pending'), { type: 'event', event: settled('pending', 'A', { reason: 'resent', retryAfterMs: 5_000 } as never) }).model;
   assert.equal(copyKey(rs), 'pending.resent'); assert.deepEqual(callActions(rs, 'operator'), []);
+  // 'no-wallet-answer' (I49): the same, and it says to look at the wallet
+  const nw = stepCall(inState('pending'), { type: 'event', event: settled('pending', 'A', { reason: 'no-wallet-answer', retryAfterMs: 5_000 } as never) }).model;
+  assert.equal(copyKey(nw), 'pending.no-wallet-answer'); assert.deepEqual(callActions(nw, 'operator'), []);
   // 'double-landing' (I35 8): a person decides; 'drop' is a drop over a landed call (two steps, allowLanded)
   let d = stepCall(inState('pending'), { type: 'event', event: settled('conflict', 'A', { reason: 'double-landing', storedHash: H2 } as never) }).model;
   assert.equal(copyKey(d), 'needs-decision.double-landing'); assert.equal(callView(d, { role: 'operator' }).operatorMessage, text('ko', 'operator.needs-decision.double-landing'));
@@ -440,7 +443,7 @@ ok('5.1: 15 rows state -> visible -> actions; close warning only in submitting/w
     'operator.needs-decision.conflict', 'operator.needs-decision.undecidable', 'operator.needs-decision.fail-fallible', 'operator.needs-decision.not-stored',
     'operator.needs-decision.unconfirmed', 'operator.locked', 'operator.foreign', 'operator.confirm', 'operator.confirm.drop-landed', 'close-warning', 'close-warning.deploy', 'fee-note',
     'countdown.minutes', 'countdown.soon', 'import-error.offline', 'import-reading.stale',
-    'done.refused-landed', 'not-sent.wallet-refused', 'not-sent.refused-until-ttl', 'pending.resent', 'needs-decision.double-landing', 'operator.needs-decision.double-landing',
+    'done.refused-landed', 'not-sent.wallet-refused', 'not-sent.refused-until-ttl', 'pending.no-wallet-answer', 'pending.resent', 'needs-decision.double-landing', 'operator.needs-decision.double-landing',
     'import-done.partial', 'import-done.none', 'import.result.not-written', 'import.result.undone', 'import.result.undo-failed', 'import.result.race', 'import.result.error']) used.add(k);
   for (const s of CALL_STATES) for (const a of [...ACTIONS[s].user, ...ACTIONS[s].operator]) used.add(a === 'resolve' ? 'action.resolve.store' : `action.${a}`);
   ['action.resolve.drop', 'action.resolve.set'].forEach((k) => used.add(k));

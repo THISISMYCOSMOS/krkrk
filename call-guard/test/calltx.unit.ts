@@ -1316,7 +1316,7 @@ const GMARGIN = 120_000;
       const ch: any = { genesis: async () => 'g', observe: async () => ({ time: new Date(), network: 'g', found: null }) };
       const gf = createGuardCore(prov, { journal: fj, chain: ch, sdk: sdk3, liveness: nodeLiveness(), waitMs: 10, pollMs: 2, refusedSettleMs: 5, onEvent: (ev) => { if (ev.kind === 'beforeSubmit') hit(dir); } });
       const e: any = await gf.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x' } as any).then(() => undefined, (x) => x);
-      assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', `${name}: ${e}`); assert.equal(e.journal, 'unknown', `${name}: ${e.journal} — ${e.detail}`); assert.match(e.detail, /after a restart/, name);
+      assert.ok(e instanceof CallNotStoredError && e.outcome === 'pending', `${name}: ${e}`); assert.equal(e.journal, 'unknown', `${name}: ${e.journal} — ${e.detail}`); assert.match(e.detail, name.startsWith('folder') ? /holds no entry for it/ : /after a restart/, name); // I49: the call lock went with the folder, so another process may have the slot: nothing is written into the new one
       fs.rmSync(base, { recursive: true, force: true });
     }
     const base = fs.mkdtempSync(join(tmpdir(), 'calltx-s8-')); const fj = new FileJournalStore(join(base, 'j'), 'S8 journal password'); assert.equal(await fj.reopenable(), null, 'a healthy journal reopens'); fs.rmSync(base, { recursive: true, force: true });

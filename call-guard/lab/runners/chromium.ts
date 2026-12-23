@@ -82,13 +82,13 @@ export class ChromiumHost implements Host {
     let c = this.contexts.get(storage);
     if (!c) {
       c = await this.browser.newContext();
-      const reachedBy = new WeakMap<any, boolean>();
+      const reachedBy = new WeakMap<any, Probe | true>(); // page -> its probe at the cut (it cannot be asked once closed)
       c.__reached = reachedBy;
       await c.exposeBinding('labRpc', async (_src: any, op: string, args: unknown[]) => {
         if (!OPS.has(op)) throw new Error(`no backend op ${op}`);
         return (this.lab.chain as any)[op](...args);
       });
-      await c.exposeBinding('labReached', async (src: any) => { reachedBy.set(src.page, true); setTimeout(() => src.page.close().catch(() => {}), 0); return null; });
+      await c.exposeBinding('labReached', async (src: any, _point: string, probe?: Probe) => { reachedBy.set(src.page, probe ?? true); setTimeout(() => src.page.close().catch(() => {}), 0); return null; });
       this.contexts.set(storage, c);
     }
     return c;
@@ -120,9 +120,10 @@ export class ChromiumHost implements Host {
       ...(has.resolve ? { resolve: (h) => ev('resolve', h) as any } : {}),
       ...(has.labSetState ? { labSetState: (s: unknown) => ev('labSetState', encodeLab(s)) as any } : {}),
       close: async () => { if (!closed) { await ev('close').catch(() => {}); await page.close().catch(() => {}); } },
-      kill: async () => { await page.close().catch(() => {}); },
+      kill: async () => { if (!closed) last = await ev('probe').catch(() => last) as any; await page.close().catch(() => {}); },
       probe: async () => {
         if (!closed) last = await ev('probe').catch(() => last) as any;
+        const at = c.__reached.get(page); if (at && at !== true) last = at;
         const p = last ?? { reached: false, counts: { prove: 0, balance: 0, submit: 0, get: 0, set: 0, indexer: 0 }, sets: 0, outage: false };
         return { ...p, reached: p.reached || reached() };
       },

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
-import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, type Advice, type AdviceCode } from '../start/advice.ts';
+import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import * as V from '../vault/index.ts';
@@ -283,6 +283,55 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('S8 d: refused call and the later call both land -> recovery conflict / double-landing (show, sendAgain false); the next call is refused with the same advice; a { code: Rejected } without type -> waiting / checking (auto, sendAgain false)');
 }
 
+// ---- 4d. I49 (ACCEPTANCE-RC3-R2 N1): the wallet never answers submitTx (Lace after its node connection broke; start path 5/5
+// hung for good, the request on chain). And CE1b: pressed again on a request it was told not to send again.
+{
+  const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: number } = {}) => {
+    const io = memoryWorld(); const d = device(io); const hooks: Hooks = {};
+    const start = () => startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', ...(extra.onChange ? { onChange: extra.onChange } : {}) },
+      { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: extra.watchMinMs ?? 60_000, refusedSettleMs: 5 } });
+    const s = await start(); await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); const j = await s.join(SPEC); if (!j.ok) throw new Error('join');
+    const books = async () => [Object.keys(io.read().landed).length, ((await s.vault.forContract(ADDR).get(PSID)) as any).votes];
+    const block = () => edit(io, (w) => { for (const id of Object.keys(w.mempool)) w.landed[id] = 99; w.mempool = {}; });
+    return { io, hooks, start, s, c: j.contract.callTx, books, block };
+  };
+  // a) it landed: ok, saved, although the wallet never answers; nothing left open
+  { const x = await setup(); x.hooks.answer = new Promise(() => {}); const r = await x.c.vote('yes'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(await x.books(), [1, 1]); assert.equal((await x.s.guard.pending()).entries.length, 0); x.s.stop(); }
+  // b) not in a block within the wait: one sentence that says the wallet is silent; then saved from the chain
+  { const x = await setup(); x.hooks.answer = new Promise(() => {}); edit(x.io, (w) => { w.landOnSubmit = false; });
+    const t = performance.now(); const r = notOk(await x.c.vote('yes')); assert.ok(performance.now() - t < 1_000, 'bounded');
+    assert.deepEqual([r.status, r.advice.kind, r.advice.code, r.sendAgain, (r.error as any).reason, r.advice.text], ['waiting', 'auto', 'checking', false, 'no-wallet-answer', SAY.walletSilent.ko]); oneSentence(r.advice);
+    x.block(); assert.deepEqual((await x.s.recover()).map((y) => y.advice.code), ['saved']); assert.deepEqual(await x.books(), [1, 1]); x.s.stop(); }
+  ok('I49 the wallet never answers: landed -> ok and saved; not in a block within the wait -> waiting / checking (sendAgain false) with its own sentence, then saved from the chain');
+  // c) CE1b: told "do not send it again", it lands, and the same circuit is pressed again at once: held, once
+  { const x = await setup(); edit(x.io, (w) => { w.landOnSubmit = false; }); assert.equal(notOk(await x.c.vote('yes')).sendAgain, false);
+    const again = notOk(await x.c.vote('yes')); assert.deepEqual([again.status, again.advice.code, again.earlier?.advice.code], ['waiting', 'previous-call-open', 'checking']); // still open: names it
+    x.block(); edit(x.io, (w) => { w.landOnSubmit = true; });
+    const held = notOk(await x.c.vote('yes')); assert.deepEqual([held.status, held.advice.kind, held.advice.code, held.sendAgain, held.earlier?.outcome, await x.books()], ['already-done', 'show', 'saved', false, 'stored', [1, 1]]); assert.equal(held.advice.text, SAY.earlierLandedHeld.ko); oneSentence(held.advice);
+    const next = await x.c.vote('yes'); assert.equal(next.ok, true); assert.equal(next.earlier, undefined); assert.deepEqual(await x.books(), [2, 2]); x.s.stop(); }
+  // d) another circuit is another request: it goes, and its result says the earlier one is on chain too
+  { const x = await setup(); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.block(); edit(x.io, (w) => { w.landOnSubmit = true; });
+    const r = await x.c.reveal(); assert.equal(r.ok, true); assert.deepEqual([r.earlier?.outcome, r.earlier?.circuitId, r.earlier?.advice.code, r.earlier?.advice.text, await x.books()], ['stored', 'vote', 'saved', SAY.earlierLanded.ko, [2, 2]]); x.s.stop(); }
+  // e) after a reload a press is a new request: it goes and names the earlier one
+  { const x = await setup(); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.s.stop();
+    const s2 = await x.start(); assert.deepEqual(s2.recovered.map((y) => y.advice.code), ['checking']); const j2 = await s2.join(SPEC); if (!j2.ok) throw new Error('join'); x.block(); edit(x.io, (w) => { w.landOnSubmit = true; });
+    const r = await j2.contract.callTx.vote('yes'); assert.equal(r.ok, true); assert.equal(r.earlier?.advice.code, 'saved'); assert.deepEqual(await x.books(), [2, 2]); s2.stop(); }
+  ok('CE1b pressed again on "do not send again": still open -> not sent, names it; landed -> already-done, held once (chain 1 = device 1), the press after it goes; another circuit or a reopened app -> goes, `earlier` says both are on chain');
+  // f) the built-in watch settles it: without onChange nobody was told, so the next press is held, once; with onChange it goes
+  for (const heard of [false, true]) {
+    const wake: (() => void)[] = []; (globalThis as any).addEventListener = (t: string, f: () => void) => { if (t === 'online') wake.push(f); }; // what a browser sends when the network is back
+    const told: string[] = []; const x = await setup({ watchMinMs: 5, ...(heard ? { onChange: (rs) => told.push(...rs.map((y) => y.advice.code)) } : {}) }); delete (globalThis as any).addEventListener;
+    edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.block(); edit(x.io, (w) => { w.landOnSubmit = true; });
+    for (let k = 0; k < 400 && (await x.s.guard.pending()).entries.length; k++) { wake.forEach((f) => f()); await new Promise((r) => setTimeout(r, 5)); }
+    assert.equal((await x.s.guard.pending()).entries.length, 0, 'the watch settled it'); await new Promise((r) => setTimeout(r, 5));
+    const r = await x.c.vote('yes');
+    if (heard) { assert.ok(told.includes('saved')); assert.equal(r.ok, true); assert.deepEqual(await x.books(), [2, 2]); }
+    else { assert.deepEqual([notOk(r).status, notOk(r).advice.text, await x.books()], ['already-done', SAY.earlierLandedHeld.ko, [1, 1]]); assert.equal((await x.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [2, 2]); }
+    x.s.stop();
+  }
+  ok('CE1b settled by the built-in watch meanwhile: an app without onChange -> the next press is held once with the sentence; with onChange (told) -> it goes');
+}
+
 // ---- 4b. a store made on another network: join and joinAsNew are refused (store-other-network), nothing is lost (ACCEPTANCE-RC3 #9)
 {
   const io = memoryWorld(); const d = device(io);
@@ -371,7 +420,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   // an address nobody deployed at: findDeployedContract would wait for ever, so it is asked first
   const asked: string[] = []; let state: (n: number) => unknown = () => null; const finds = { n: 0 };
   const at = async (dev = d) => startCallGuard({ providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async (a: string) => { asked.push(a); return state(asked.length); } } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
-    { journal: dev.journal, liveness: nodeLiveness(), locks: dev.locks, levelFactory: () => dev.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind(finds), timing: { watchMinMs: 60_000, contractWaitMs: 5 } });
+    { journal: dev.journal, liveness: nodeLiveness(), locks: dev.locks, levelFactory: () => dev.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind(finds), timing: { watchMinMs: 60_000, contractWaitMs: 100 } });
   let x = await at(); assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract'); assert.deepEqual([asked[0], finds.n], [ADDR, 0]); assert.ok(asked.length >= 2, 'asked again before saying so (a contract deployed moments ago)');
   asked.length = 0; state = (n) => (n < 2 ? null : { data: 1 }); assert.ok((await x.join(SPEC)).ok, 'there after all'); assert.equal(finds.n, 1);
   state = () => { throw named('InvalidArgumentError'); }; assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract');

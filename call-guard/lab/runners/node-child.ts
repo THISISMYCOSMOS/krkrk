@@ -1,6 +1,7 @@
 // lab kill runner, child side: one device in its own Node process. The chain, proof server, wallet and indexer are
 // the lab's (parent) and reached over IPC through the same providers proxy; at the injection point the child tells
-// the parent "reached <point>", waits for the ack, then SIGKILLs itself (no finally, no flush, no close).
+// the parent "reached <point>" with its probe (counts, whether and when the bench cut fired: it cannot be asked later),
+// waits for the ack, then SIGKILLs itself (no finally, no flush, no close).
 //   started by runners/node-kill.ts with fork(); not meant to be run by hand.
 import { makeProxy, type Probe } from '../engine/proxy.ts';
 import { fakeSdk } from '../engine/fake-sdk.ts';
@@ -36,7 +37,7 @@ async function open(m: any) {
   const storage = nodeStorage(m.storage);
   px = makeProxy({
     backend, kv: storage.kv(m.kvName ?? 'private-state'), method: m.cut?.method ?? 'block', point: m.cut?.point, waitMs: m.timing.waitMs, pollMs: m.timing.pollMs, account: m.scope, reader: m.reader, bench: m.bench, device: m.storage,
-    onCut: async (point: Point) => { await rpc('reached', [point]); process.kill(process.pid, 'SIGKILL'); return new Promise<never>(() => {}); },
+    onCut: async (point: Point) => { await rpc('reached', [point, structuredClone(px!.probe)]); process.kill(process.pid, 'SIGKILL'); return new Promise<never>(() => {}); },
   });
   probe = px.probe; endOutage = () => px!.endOutage();
   const ctx = makeContext({ providers: px.providers, storage, scope: m.scope, marker: m.marker, genesis: m.genesis, sdk: fakeSdk({ marker: m.marker, era: m.era }), contract: m.contract, timing: m.timing, instrumentStore: px.instrumentStore });

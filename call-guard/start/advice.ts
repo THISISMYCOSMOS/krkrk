@@ -151,6 +151,25 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   },
 };
 
+/**
+ * ACCEPTANCE-RC3-R2: a sentence of its own under an existing code (same kind, same sendAgain): 'checking' while the wallet has not answered at all
+ * (I49), and 'saved' for an earlier request that landed, told with the result of the one pressed after it.
+ */
+export const SAY = {
+  walletSilent: {
+    ko: '지갑이 아직 답하지 않아서, 요청이 들어갔는지 체인에서 직접 확인하고 있어요. 같은 요청을 다시 하지 말고, 지갑을 열어 잠겨 있거나 기다리는 창이 있는지 봐 주세요.',
+    en: 'The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.',
+  },
+  earlierLanded: {
+    ko: '앞서 보낸 요청도 체인에 들어가 이 기기에 저장했어요. 이번 요청과 따로 반영됐어요.',
+    en: 'The request you sent before this one got onto the chain too and is saved on this device. It counts separately from this one.',
+  },
+  earlierLandedHeld: {
+    ko: '앞서 보낸 요청이 체인에 들어가 이 기기에 저장했어요. 두 번 반영되지 않게 이번 요청은 보내지 않았으니, 한 번 더 할 때만 다시 해 주세요.',
+    en: 'The request you sent before this one got onto the chain and is saved on this device. This one was not sent, so it is not done twice; send it again only if you want it a second time.',
+  },
+} satisfies Record<string, Record<Lang, string>>;
+
 // ACCEPTANCE-RC3 (F9 and the missing advice): what an error says about itself, by the class name (its own or a cause's), so
 // that any copy of the vault or of midnight-js counts. Never by its message, except a failed connection: those have no
 // class of their own in a browser (TypeError 'Failed to fetch' / 'Load failed').
@@ -184,6 +203,10 @@ export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
 export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown> }
 const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang) });
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
+/** The same advice with a sentence of its own (SAY). */
+const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => ({ ...a, text: SAY[what][c.lang] });
+/** `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one. */
+export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext) => (r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) } : r);
 
 /**
  * What else a settle result says (S8): its reason, whether its entry is a wallet-refused one (entry.refused), and whether
@@ -218,7 +241,9 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   switch (outcome) {
     case 'stored': return { advice: show('saved', c), sendAgain: false };
     case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
-    case 'pending': case 'busy': return { advice: auto('checking', c), sendAgain: false };
+    // I49: the wallet was handed the request and has not answered (it may never): the chain is asked instead
+    case 'pending': if (d.reason === 'no-wallet-answer') return { advice: saying(auto('checking', c), 'walletSilent', c), sendAgain: false };
+    case 'busy': return { advice: auto('checking', c), sendAgain: false };
     case 'offline': return { advice: auto('offline', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
     case 'undecidable': return { advice: show('partly-landed', c), sendAgain: false };
@@ -228,7 +253,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   }
 }
 
-/** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': a refused call landed. */
+/** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': an earlier request (refused, or not to be sent again) landed; this one was not sent. */
 export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
 const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' ? 'refused'
@@ -254,6 +279,8 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (e instanceof PendingCallError) {
     const s: SettleResult | undefined = e.settled;
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
+    // ACCEPTANCE-RC3-R2 CE1b: pressed again on a request it was told not to send again, which landed at this press: held (start/index.ts)
+    if (s?.outcome === 'stored' && s.journal !== 'kept') return { status: 'already-done', advice: saying(show('saved', c), 'earlierLandedHeld', c), sendAgain: false };
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));
