@@ -31,6 +31,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
 | `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era` 포함). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) |
+| `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 

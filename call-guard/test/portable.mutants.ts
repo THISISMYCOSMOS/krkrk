@@ -164,7 +164,7 @@ const MUTATIONS: Mutation[] = [
     { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`, { cause: (err as Error)?.name });" }] },
   { id: 'X47', name: '알리지 않은 거절 표식(landed)이 있는 키를 백업에서 뺌 (자리·옆으로 옮긴 것)', rule: 'I35, ACCEPT-R3A', patches: [
     { file: E, from: '    if (entry?.landed !== undefined) entry = null;', to: '    if (false) entry = null;' },
-    { file: E, from: 'if (e.landed === undefined && (isSideKey(e.key)', to: 'if ((isSideKey(e.key)' }] },
+    { file: E, from: 'if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (', to: 'if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); if (' }] },
   { id: 'X48', name: '표식이 있는 기기로 가져올 때 "알린 뒤 acknowledge()" 대신 "먼저 reconcile()"이라고 함', rule: 'I35, ACCEPT-R3A', patches: [
     { file: I, from: "      if (dev.landed !== undefined && !untold(dev)) return ['tell-first', TELL_FIRST];\n", to: '' }, { file: I, from: '    if (toldAside.has(key)) return [', to: '    if (false) return [' }] },
   { id: 'X49', name: '요청 지문(req)을 백업에 실음', rule: 'I50', patches: [
@@ -173,6 +173,16 @@ const MUTATIONS: Mutation[] = [
     { file: I, from: '      if (untold(dev)) { /* settled here', to: '      if (false) { /* settled here' }] },
   { id: 'X51', name: '옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음', rule: 'I50', patches: [
     { file: I, from: '...list.entries.filter((e) => !untold(e) && (', to: '...list.entries.filter((e) => (' }] },
+  { id: 'X52', name: '아무도 못 들은 요청이 든 키를 파일에 적지 않음 (새 기기가 말할 수 없음)', rule: '2.3.5, I50', patches: [
+    { file: E, from: '...(taken.some((t) => landed.has(t.slot.key)) ?', to: '...(false ?' }] },
+  { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.5, I50', patches: [
+    { file: I, from: '  for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;\n', to: '' }] },
+  { id: 'X54', name: '쓸 것이 없어도, 파일이 열리기만 하면 beforeWrite를 부름', rule: '3.7, I53', patches: [
+    { file: I, from: '  if (todo.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },
+  { id: 'X55', name: 'beforeWrite의 실패를 삼키고 씀 (표시 없이 복구가 시작됨)', rule: '3.7, I53', patches: [
+    { file: I, from: 'await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!));', to: 'await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!)).catch(() => {});' }] },
+  { id: 'X56', name: '남의 기기가 만든 파일도 제 파일이라 함', rule: 'I53', patches: [
+    { file: I, from: '...(p.source.vaultId === ctx.vault.vaultId ? { ownFile', to: '...(true ? { ownFile' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

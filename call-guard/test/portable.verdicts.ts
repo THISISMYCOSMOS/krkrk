@@ -789,4 +789,13 @@ test('REPORT §2 사: a fresh key put back after a failed import is fresh again:
   assert.equal(r3.needs, 'allowRollback');
 });
 
+test('beforeWrite: once, with the keys, after the file has opened and before the first write; not for a file that brings nothing or is only inspected; if it throws, nothing is written; ownFile only on the device that made the file', async () => {
+  const { a, b } = await pair(); const { file } = await backupOf(a); const k1 = sk(b, A1, 's1'), k2 = sk(b, A1, 's2');
+  const calls: string[][] = []; const beforeWrite = async (keys: string[]) => { calls.push(keys); assert.equal(await b.vault.forContract(A1).get('s1'), null, 'nothing written yet'); };
+  await inspect(b, file, { beforeWrite }); await doImport(b, file, {}, { beforeWrite, password: 'Other-Pass-Word-8k$' }); assert.deepEqual(calls, []);
+  const before = await snapshot(b, UNIVERSE); await assert.rejects(doImport(b, file, {}, { beforeWrite: async () => { throw new Error('no room for a mark'); } }), /no room for a mark/); assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), []);
+  const rep = await doImport(b, file, {}, { beforeWrite }); assert.deepEqual((calls as string[][]).map((x) => [...x].sort()), [[k1, k2].sort()]); assert.equal(rep.applied, 'all'); assert.equal(rep.ownFile, undefined);
+  await doImport(b, file, {}, { beforeWrite }); assert.equal(calls.length, 1, 'the same file again: nothing to write'); assert.equal((await doImport(a, file)).ownFile, true);
+});
+
 await finish('portable P1 verdicts');

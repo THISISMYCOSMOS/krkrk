@@ -155,20 +155,20 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   },
   // The words say "a file was made", never "you are backed up": only the person knows whether the file and the code are safe.
   'backup-missing': {
-    ko: '이 기기의 비공개 데이터는 아직 백업 파일이 없어요. 이 기기를 잃으면 되찾을 수 없으니 백업 파일을 만들어 주세요.',
-    en: 'There is no backup file of this device\'s private data yet. If you lose this device it cannot be brought back, so please make a backup file.',
+    ko: '이 지갑 계정으로 이 기기에 저장한 비공개 데이터는 아직 백업 파일이 없어요. 이 기기를 잃으면 되찾을 수 없으니 백업 파일을 만들어 주세요.',
+    en: 'There is no backup file yet of the private data saved on this device for this wallet account. If you lose this device it cannot be brought back, so please make a backup file.',
   },
   'backup-stale': {
-    ko: '마지막 백업 파일에는 지금 이 기기의 비공개 데이터가 다 들어 있지 않아요. 백업 파일을 새로 만들어 주세요.',
-    en: 'The last backup file does not hold all of this device\'s private data as it is now. Please make a new backup file.',
+    ko: '마지막 백업 파일에는 지금 이 기기에 있는 이 지갑 계정의 비공개 데이터가 다 들어 있지 않아요. 백업 파일을 새로 만들어 주세요.',
+    en: 'The last backup file does not hold all the private data this device has now for this wallet account. Please make a new backup file.',
   },
   'backup-made': {
-    ko: '백업 파일을 만들었어요. 파일을 저장하고, 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 둘 다 있어야 해요.',
-    en: 'A backup file was made. Save the file and write the recovery code down somewhere else; you need both to get your data back.',
+    ko: '지금 연결한 지갑 계정의 백업 파일을 만들었어요. 파일을 저장하고, 복구 코드는 파일 이름과 함께 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
+    en: 'A backup file for the wallet account connected now was made. Save the file, and write the recovery code down somewhere else together with the file\'s name; you need both the file and the code to get your data back.',
   },
   'backup-partial': {
-    ko: '확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 몇 분 뒤에 백업 파일을 하나 더 만들어 주세요.',
-    en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one in a few minutes.',
+    ko: '확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 확인이 끝나면(길어도 {min}분쯤) 백업 파일을 하나 더 만들어 주세요.',
+    en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one once the check is done (about {min} minutes at most).',
   },
   'backup-failed': {
     ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
@@ -203,8 +203,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The recovery code has a typing mistake. Please compare it with the 28 letters and digits you wrote down and enter it again.',
   },
   'backup-code-other': {
-    ko: '복구 코드는 바르게 입력됐지만 이 파일이 열리지 않아요. 이 파일을 만들 때 나온 코드인지 확인하고, 맞다면 파일이 손상된 것이니 다른 백업 파일을 써 주세요.',
-    en: 'The recovery code is typed correctly but does not open this file. Check that it is the code shown when this file was made; if it is, the file is damaged, so please use another backup file.',
+    ko: '복구 코드는 바르게 입력됐지만 이 파일이 열리지 않아요. 코드는 지갑 계정마다 다르니 이 파일을 만들 때 나온 코드인지 확인하고, 맞다면 파일이 손상된 것이니 다른 백업 파일을 써 주세요.',
+    en: 'The recovery code is typed correctly but does not open this file. Each wallet account has its own code, so check that it is the one shown when this file was made; if it is, the file is damaged, so please use another backup file.',
   },
   'backup-other-account': {
     ko: '이 백업 파일은 다른 지갑 계정의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 계정으로 바꾸고 이 페이지를 다시 열어 복구해 주세요.',
@@ -236,13 +236,33 @@ export const SAY = {
     en: 'The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.',
   },
   handOverRefused: {
-    ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 지갑을 열고 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
-    en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. Please open your wallet and press again; the same transaction is sent on, so it is not done twice.',
+    ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
+    en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
   },
-  // makeBackup() and restoreBackup(): 'previous-call-open' twice, 'refused-landed', 'state-missing', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
+  /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
+  earlierGivenUp: {
+    ko: '앞서 누른 요청은 지갑이 승인하지 않아서 더 보내지 않아요. 아직 원하면 그 요청을 다시 눌러 주세요.',
+    en: 'The wallet did not approve the request you made before this one, so it is not sent any more. If you still want it, please make that request again.',
+  },
+  /** A refused request moved aside for a later one, not on the chain (recover(), `recovered`; onChange leaves it out: nothing waits for it). */
+  refusedAside: {
+    ko: '지갑이 거절했던 앞 요청이 혹시 늦게 체인에 들어가는지 확인하고 있어요. 지금 할 일은 없고, 다른 요청은 그대로 해도 돼요.',
+    en: 'An earlier request the wallet refused is being watched in case it still gets onto the chain. There is nothing to do now, and you can go on with other requests.',
+  },
+  /** 'refused-landed' on the press of a different request: that one was not sent (it was built on the state before the refused one landed). */
+  refusedLandedOther: {
+    ko: '지갑이 거절했다던 앞 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 방금 누른 요청은 보내지 않았으니 다시 눌러 주세요.',
+    en: 'An earlier request the wallet said it refused got onto the chain after all and is now saved on this device. The request you just made was not sent, so please make it again.',
+  },
+  // makeBackup() and restoreBackup(): 'previous-call-open' three times, 'refused-landed', 'state-missing', 'backup-older', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
-    ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 몇 분 뒤에 다시 해 주세요.',
-    en: 'An earlier request is still being checked, so no backup file was made. Please try again in a few minutes.',
+    ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤) 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most).',
+  },
+  /** The request in the way is one the wallet refused: it is watched until it can no longer land, whatever else happens. */
+  backupHeldRefused: {
+    ko: '지갑이 거절한 앞 요청이 늦게라도 체인에 들어가는지 지켜보고 있어서 백업 파일을 만들지 않았어요. {min}분쯤 뒤에 다시 해 주세요.',
+    en: 'An earlier request the wallet refused is still being watched in case it gets onto the chain after all, so no backup file was made. Please try again in about {min} minutes.',
   },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
@@ -264,6 +284,11 @@ export const SAY = {
     ko: '이 기기의 데이터가 백업 파일에 넣을 수 없는 꼴이라 만들지 못했어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'This device\'s data is in a form that cannot be put in a backup file, so none was made. Please do not clear this device\'s data and tell the app\'s team.',
   },
+  /** restoreBackup(), 'backup-older': the file also carries a call that was open when it was made, and this device cannot know what became of it. */
+  olderCall: {
+    ko: '이 기기의 데이터가 백업 파일보다 새것이라 바꾸지 않았어요. 다만 그 파일을 만들 때 보내던 요청의 결과가 이 기기에 들어 있는지는 알 수 없으니, 백업 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s data is newer than the backup file, so it was not changed. But a request was under way when that file was made, and this device cannot tell whether it holds its result; please keep the file and tell the app\'s team.',
+  },
   /** restoreBackup(): it worked, and the contract this page could not join still has no state (another app's file, or another contract's). */
   restoredOther: {
     ko: '백업을 이 기기에 넣었지만, 이 앱이 지금 쓰는 계약의 데이터는 그 파일에 없어요. 이 앱에서 만든 다른 백업 파일이 있으면 그 파일로 복구해 주세요.',
@@ -281,6 +306,16 @@ export const NOTE = {
     ko: '앞서 보낸 요청이 이미 반영됐고, 그 내용도 파일에 들어 있어요.',
     en: 'A request you made before has already gone through, and the file holds it.',
   },
+  /** restoreBackup(): the same, on the device that now holds it: its call guard has never seen that request, so it would send it again. */
+  untoldThere: {
+    ko: '백업 파일을 만들 때 이미 반영된 요청이 있었어요. 같은 요청을 다시 하면 한 번 더 들어가니, 지금 값을 먼저 확인해 주세요.',
+    en: 'A request had already gone through when the backup file was made. Making the same request again would do it once more, so please check what you have now first.',
+  },
+  /** restoreBackup(): a part of the file could not be brought in (the sentence before says which); the rest was. */
+  restRestored: {
+    ko: '백업 파일의 나머지 데이터 가운데 이 기기에 없던 것은 복구했어요.',
+    en: 'Of the rest of the backup file, what this device did not have is restored.',
+  },
   /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
   underWay: {
     ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요.',
@@ -288,8 +323,8 @@ export const NOTE = {
   },
   /** restoreBackup() on a device that made files with a code of its own: that code stays. */
   ownCode: {
-    ko: '이 기기가 만드는 백업 파일은 앞으로도 이 기기의 복구 코드를 쓰고, 방금 넣은 코드는 방금 쓴 파일에 계속 필요해요.',
-    en: 'Backup files made on this device keep using this device\'s own recovery code; the code you just entered is still needed for the file you just used.',
+    ko: '이 지갑 계정으로 이 기기가 만드는 백업 파일은 앞으로도 이 기기에서 전에 나온 복구 코드를 쓰고, 방금 넣은 코드는 방금 쓴 파일에 계속 필요해요.',
+    en: 'Backup files made on this device for this wallet account keep using the recovery code this device showed before; the code you just entered is still needed for the file you just used.',
   },
   /** restoreBackup(): the device has another signing key for the contract, which was not replaced. */
   otherKey: {
@@ -329,7 +364,8 @@ const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed
 export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
 
-export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown> }
+/** minutes: how long an open call can last at most (its TTL and the margin after it); the {min} of a text. Default 12 (600 s + 120 s). */
+export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown>; minutes?: number }
 const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang) });
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
 /** The same advice with a sentence of its own (SAY). */
@@ -337,10 +373,16 @@ const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => 
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = []): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ') };
+  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ').replaceAll('{min}', String(c.minutes ?? 12)) };
 };
-/** `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one. */
-export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext) => (r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) } : r);
+/**
+ * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one.
+ * givenUp (I47): the wallet had refused it, and this different request went past it: pressing it again asks the chain about it first (S8).
+ */
+export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false) => (
+  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) }
+  : givenUp ? { ...r, advice: saying(show('wallet-refused', c), 'earlierGivenUp', c), sendAgain: true }
+  : r);
 
 /**
  * What else a settle result says (S8): its reason, whether its entry is a wallet-refused one (entry.refused), and whether
@@ -366,8 +408,9 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     if (outcome === 'dropped' && d.aside) return { advice: show('refused-gone', c), sendAgain: false };
     // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
     if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show('wallet-refused', c), sendAgain: true };
+    if (outcome === 'pending' && d.aside) return { advice: saying(auto('checking', c), 'refusedAside', c), sendAgain: false };
   }
-  // I47: a locked wallet refused the request that is being sent on: opening it and pressing again sends the same transaction
+  // I47: the wallet (locked, or the person said no) refused the last hand-over: pressing that same request again sends the same transaction
   if (outcome === 'pending' && d.reason === 'hand-over-refused') return { advice: saying(show('wallet-refused', c), 'handOverRefused', c), sendAgain: true };
   // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
   if (d.reason === 'invariant') return { advice: show('stopped', c), sendAgain: false };
@@ -409,6 +452,8 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {
     const s = e.settled;
+    // pressed for something clearly else: that was not done, and it is safe to press again (the refused one is told, here)
+    if (s?.outcome === 'stored' && s.sameRequest === false) return { status: 'not-sent', advice: saying(show('refused-landed', c), 'refusedLandedOther', c), sendAgain: true };
     if (!s || s.outcome === 'stored') return pick({ advice: show('refused-landed', c), sendAgain: false });
     return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)), sendAgain: false });
   }
@@ -417,7 +462,8 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
     // I50: the same request landed before and nobody was told: held, once
     if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), 'earlierLandedHeld', c), sendAgain: false };
-    if (s?.outcome === 'pending' && s.reason === 'hand-over-refused') return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
+    // I47: only the press of that very request sends it on; one that cannot be compared waits like any other
+    if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));

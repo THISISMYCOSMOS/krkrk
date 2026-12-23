@@ -1,21 +1,21 @@
-U4 demo page (C11): 2026-12-23T13:11:38.714Z
-   0.9s -- scene 1: reload
-   4.1s    before reload: left device 1 / chain 1, right device 1 / chain 1
-   5.2s    after reload:  left device 0 / chain 1, right device 1 / chain 1
-   5.2s PASS left lost its vote on reload (chain 1, device 0)
-   5.2s PASS right kept it (chain 1 = device 1)
-   5.4s -- scene 2: close after submit
-   6.4s    both submitted (chain submits 2), right screen waiting
-   7.9s PASS closing while the right call waits asks first (close warning)
-   9.2s    reopened: left device 0 / chain 1, right device 1 / chain 1
-   9.2s PASS left: the vote landed on the chain but the device does not have it
-   9.2s PASS right: reopened, call-guard settled it: chain 1 = device 1 (screen done)
-   9.4s -- scene 3: backup -> new profile
-  13.1s    backup file 2278 bytes
-  14.0s PASS new profile, right: "이 기기에는 이 계약의 값이 없어요… 백업을 가져와 주세요" (absent)
-  15.8s    new profile after restore: left device 0 (no backup to restore), right device 1
-  15.8s PASS left: nothing to restore in the new profile (device 0)
-  15.8s PASS right: the backup restored the vote (device 1)
-  15.9s PASS no request left localhost (0 refused)
-  15.9s PASS no uncaught page error (0)
-  15.9s OK: 10 passed, 0 failed
+U4 demo page (C11): 2026-12-23T19:56:27.515Z
+   0.8s -- scene 1: reload
+   3.8s    before reload: left device 1 / chain 1, right device 1 / chain 1
+   4.4s    after reload:  left device 0 / chain 1, right device 1 / chain 1
+   4.4s PASS left lost its vote on reload (chain 1, device 0)
+   4.4s PASS right kept it (chain 1 = device 1)
+   4.5s -- scene 2: close after submit
+   5.5s    both submitted (chain submits 2), right screen waiting
+   7.0s PASS closing while the right call waits asks first (close warning)
+   8.2s    reopened: left device 0 / chain 1, right device 1 / chain 1
+   8.2s PASS left: the vote landed on the chain but the device does not have it
+   8.2s PASS right: reopened, call-guard settled it: chain 1 = device 1 (screen done)
+   8.3s -- scene 3: backup -> new profile
+  12.1s    backup file 2278 bytes
+  12.8s PASS new profile, right: "이 기기에는 이 계약의 값이 없어요… 백업을 가져와 주세요" (absent)
+  14.6s    new profile after restore: left device 0 (no backup to restore), right device 1
+  14.6s PASS left: nothing to restore in the new profile (device 0)
+  14.6s PASS right: the backup restored the vote (device 1)
+  14.7s PASS no request left localhost (0 refused)
+  14.7s PASS no uncaught page error (0)
+  14.7s OK: 10 passed, 0 failed

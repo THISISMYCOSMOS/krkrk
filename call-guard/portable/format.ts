@@ -27,6 +27,8 @@ export interface BackupPayload {
   contracts: Array<{ contractAddress: string; export: PrivateStateExport | null; points: KeyPoint[] }>;
   signingKeys?: { export: SigningKeyExport; points: SigningPoint[] };
   journal: JournalEntry[];
+  /** Journal keys whose state holds a call that landed and that nobody had been told of when the file was made (I50, I35): another device cannot know it otherwise. Absent in files up to 0.1.1-rc3 and when there is none. */
+  untold?: string[];
 }
 /** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
 export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
@@ -141,6 +143,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
     if (!(sk.points as Array<{ tombstone?: true }>).some((pt) => !pt.tombstone)) bad('signingKeys carries an export but only tombstones');
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
+  if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }
 

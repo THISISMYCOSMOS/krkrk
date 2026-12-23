@@ -20,6 +20,8 @@
 
 > **두 번 보냄 막기와 검토 권고(R7, 2026-12-23, 판 번호는 0.1.1-rc3 그대로):** 새 조건은 **I50** 하나예요(들어갔는데 아무도 못 들은 요청을 같은 요청으로 다시 보내지 않음). I47을 고쳤어요: 다시 보낸 것을 지갑이 거절해도 끝이 아니라, 다음 누름이 같은 바이트를 이어 보내요(전에는 지갑을 열어도 약 12분 막혔음). I13(`noResend`·`tx`·`req`), I18 R5(옛 판 탭), I35(`landed` 표시가 두 가지가 됨)의 문장을 맞췄어요. 기다리는 사이 사라진 앞 호출은 체인 시간이 TTL + 여유를 넘긴 뒤에만 `dropped`라고 해요(I1). 변이 X171–X198.
 >
+> **거절된 요청과 계정(R10, 2026-12-23, 판 번호는 0.1.1-rc3 그대로):** 독립 검토가 찾은 것이에요. 새 조건은 없어요. I47을 고쳤어요: 지갑이 거절한 요청은 **같은 요청을 다시 누른 것만** 이어 보내고, 다른 요청은 그것을 거절된 호출로 지나가요. I52의 "기기마다 하나"를 "기기와 지갑 계정마다 하나"로 바로잡았고, I51·I53에 적지 않았던 전제를 적었어요. 변이 X200–X217, B50–B62, portable X52–X56.
+>
 > **시작 길의 백업(R8, 2026-12-23, 판 번호는 0.1.1-rc3 그대로):** 새 조건은 **I51·I52·I53** 셋이고, guard가 아니라 시작 길(`start/backup.ts`)의 조건이에요. 파일과 판정은 `portable` 그대로라 V-I 조건(CONTRACTS 8절)은 바뀌지 않았어요. I50까지의 문장도 그대로예요.
 
 **두 가지를 같은 무게로 봐요(R7).** 이 목록이 막으려는 사고는 둘이에요: 들어간 호출의 비공개 상태를 **잃는 것**, 그리고 사람이 한 번 원한 일이 **모르게 두 번 들어가는 것**. 예전 문장은 앞의 것을 먼저 놓았지만, 지금부터는 어느 쪽도 다른 쪽을 막으려고 내주지 않아요. 두 번째를 보는 조건은 I35(거절됐다던 호출), I45(호출마다 한 번 넘김), I47(같은 바이트만 다시), I50(새로 고친 뒤의 같은 요청)이에요.
@@ -96,12 +98,12 @@
 | I44 | `stored`가 정해진 뒤 `callTx`는 던지지 않아요 **(새로, G 권장 2)** |
 | I45 | `beforeSubmit`은 지속된 `submitting` 뒤, 제출 앞에, 호출마다 많아야 한 번이에요 **(새로, G 권장 9)** |
 | I46 | guard 하나의 era는 사는 동안 하나예요 **(새로, G 권장 5)** |
-| I47 | 다시 보내는 것은 일지에 적은 그 바이트뿐이고, TTL 전에, 거절됐다고 알리지 않은 호출만이에요 **(새로, S8, T3-RESULT; R7: 지갑의 거절은 끝이 아니고, 누르면 이어 보냄)** |
+| I47 | 다시 보내는 것은 일지에 적은 그 바이트뿐이고, TTL 전에, 거절됐다고 알리지 않은 호출만이에요 **(새로, S8, T3-RESULT; R7: 지갑의 거절은 끝이 아님; R10: 거절된 뒤에는 **같은 요청을 다시 누른 것만** 이어 보냄)** |
 | I48 | 자기 망을 아는 저장소가 다른 망이라고 하면 guard는 아무것도 예약·증명·전송하지 않아요 **(새로, R4, ACCEPTANCE-RC3 #9)** |
 | I49 | 지갑의 `submitTx`가 언젠가 답한다고 가정하지 않아요: 기다림에는 끝이 있고, 다른 탭에 필요한 잠금을 쥐지 않아요 **(새로, R5, ACCEPTANCE-RC3-R2 N1)** |
 | I50 | 들어갔는데 아무도 결과를 못 들은 요청은, 같은 요청을 다시 눌러도 한 번 멈추고 알려요 **(새로, R7; `holdUntold`, 시작 길)** |
 | I51 | 백업 파일이 담지 못한 것은 반드시 말하고, 저장된 것이 마지막 파일에 다 없으면 앱에 알려요 **(새로, R8, 시작 길)** |
-| I52 | 복구 코드는 기기마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 **(새로, R8, 시작 길)** |
+| I52 | 복구 코드는 기기와 지갑 계정마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 **(새로, R8, 시작 길)** |
 | I53 | 복구는 새 데이터나 갈라진 데이터를 덮지 않고, 결과마다 권고는 하나이며, 끊긴 복구는 끝날 때까지 말해요 **(새로, R8, 시작 길)** |
 
 ---
@@ -208,7 +210,7 @@
 - **왜:** 개발자가 안 들어간 거래를 "저장"하면 I8이 사람 손으로 깨져요.
 - **지키는 곳:** `src/guard.ts:356-373`.
 - **검사:** unit `settle.unit.ts`; model(무작위 `resolve`, 성공했는데 체인이 착지를 안 보였으면 위반, 거부됐는데 상태가 바뀌어도 위반).
-- **남은 틈(`FailFallible`):** I11은 거래가 착지했다는 것만 보장해요. call-guard는 거래 전체 상태만 보고, 이 호출의 효과가 체인에 있는지는 보지 않아요. `resolve('store')`는 전체 실행을 가정한 후보(`nextPrivateState`)를 저장하므로, `FailFallible`에서는 개발자가 계약의 공개 상태에서 이 호출의 효과를 확인한 뒤에만 써야 해요. 효과가 없음을 확인했으면 `'drop'`, 확인할 수 없으면 그대로 둬요(README `resolve` 설명). 실제로 생기는 경우: 체크포인트 없는 투표 계약에서 같은 인스턴스에 동시 `voteCommit` 두 개 중 하나가 `FailFallible`(로컬 devnet, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함).
+- **남은 틈(`FailFallible`):** I11은 거래가 착지했다는 것만 보장해요. call-guard는 거래 전체 상태만 보고, 이 호출의 효과가 체인에 있는지는 보지 않아요. `resolve('store')`는 전체 실행을 가정한 후보(`nextPrivateState`)를 저장하므로, `FailFallible`에서는 개발자가 계약의 공개 상태에서 이 호출의 효과를 확인한 뒤에만 써야 해요. 효과가 없음을 확인했으면 `'drop'`, 확인할 수 없으면 그대로 둬요([REFERENCE](REFERENCE.md)의 `resolve` 설명). 실제로 생기는 경우: 체크포인트 없는 투표 계약에서 같은 인스턴스에 동시 `voteCommit` 두 개 중 하나가 `FailFallible`(로컬 devnet, `test/logs/demo-run.txt:12-17`, 원인은 따로 증명 안 함).
 
 ### I12. 단계는 앞으로만 가요
 
@@ -223,7 +225,7 @@
 - **지키는 곳/검사:** I12와 같아요.
 - **B 묶음(B8):** `eraOf(e') = eraOf(e)`. 항목의 원장 시대는 바뀌지 않아요(`era`가 없으면 `'v9'`로 읽어서, 없음 ↔ `'v9'`는 같은 값이고 없음 → `'v10'`은 거부). 시대를 바꾸면 I37이 기댈 사실이 사라져서예요. `checkTransition`(`src/core/invariants.ts`)이 봐요. unit `settle.unit.ts` "B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)".
 - **S7(B1):** `e'.origin = e.origin`. 항목이 적은 체인 인스턴스(block 1의 해시, I14)도 바뀌지 않아요. 새 항목에만 처음 적고(`callTx`·`open()`), 그 뒤 쓰기는 이 칸을 건드리지 않아요. `checkTransition`이 봐요.
-- **S8:** `e.refused ≠ ⊥ ⇒ e'.refused = e.refused`(거절 표시는 지워지지도 바뀌지도 않음), `e'.slot = e.slot`, `e.tx ≠ ⊥ ⇒ e'.tx = e.tx`(넘긴 바이트는 바뀌지 않음, I47), `e'.resent ≥ e.resent`(다시 보낸 횟수는 늘기만), `e.passedBy ≠ ⊥ ⇒ e'.passedBy ≠ ⊥`, `e.passedRefused ⊆ e'.passedRefused`(지나간 표시는 지워지지 않음, I35 8), `e.landed ≠ ⊥ ⇒ e'.landed = e.landed`(들어갔지만 알리지 않았다는 표시, I35 RC3 #1·I50). **R7:** `e'.req = e.req`(요청의 지문, I50), `e.noResend ≠ ⊥ ⇒ e'.noResend = e.noResend ∨ (e'.noResend = ⊥ ∧ e'.resent > e.resent)`(마지막 넘기기의 거절은 다음 넘기기를 세는 그 쓰기에서만 지워짐, I47), `tx`는 거절되지 않은 호출이 `landed` 표시가 될 때만 빠짐. `checkTransition`이 봐요. 옆으로 옮기기(I6 S8)는 새 키의 `create`라 이 검사를 지나지 않지만, 옮긴 항목은 `key`·`slot`·`updatedAt`만 다른 같은 항목이에요.
+- **S8:** `e.refused ≠ ⊥ ⇒ e'.refused = e.refused`(거절 표시는 지워지지도 바뀌지도 않음; R10: 나중에 `noResend`와 같은 시각으로 새로 적힐 수는 있음), `e'.slot = e.slot`, `e.tx ≠ ⊥ ⇒ e'.tx = e.tx`(넘긴 바이트는 바뀌지 않음, I47), `e'.resent ≥ e.resent`(다시 보낸 횟수는 늘기만), `e.passedBy ≠ ⊥ ⇒ e'.passedBy ≠ ⊥`, `e.passedRefused ⊆ e'.passedRefused`(지나간 표시는 지워지지 않음, I35 8), `e.landed ≠ ⊥ ⇒ e'.landed = e.landed`(들어갔지만 알리지 않았다는 표시, I35 RC3 #1·I50). **R7:** `e'.req = e.req`(요청의 지문, I50), `e.noResend ≠ ⊥ ⇒ e'.noResend = e.noResend ∨ (e'.noResend = ⊥ ∧ e'.resent > e.resent)`(마지막 넘기기의 거절은 다음 넘기기를 세는 그 쓰기에서만 지워짐, I47), `tx`는 거절되지 않은 호출이 `landed` 표시가 될 때만 빠짐. `checkTransition`이 봐요. 옆으로 옮기기(I6 S8)는 새 키의 `create`라 이 검사를 지나지 않지만, 옮긴 항목은 `key`·`slot`·`updatedAt`만 다른 같은 항목이에요.
 
 ### I14. 다른 망(또는 같은 제네시스로 다시 만든 망)에서 제출된 항목은 자동으로 지우지 않아요
 
@@ -271,7 +273,7 @@
 - **검사:** reg `I18`; unit `settle.unit.ts` "HELD shared across two copies"(`owner.ts`를 다른 URL로 두 번 불러온 두 사본: 한쪽이 잡은 키를 다른 쪽이 `BUSY`로 봄); model(같은 프로세스 동시 `reconcile` 둘, `callTx`+`reconcile` 동시).
 - **프로세스 사이(T10 2차):** `JournalStore`에 선택 메서드 `hold(key)`를 두고, guard는 `Liveness.withLock` 안에서 그것도 잡아요(`src/guard.ts` `withLock`). `FileJournalStore.hold`는 `<key>.hold` 잠금 파일(완성된 임시 파일을 `link()`, 내용은 pid·호스트·실행 난수·시각)이고 기다리지 않아요: 살아 있는 다른 주인이 쥐고 있으면 `BUSY` → `reconcile`은 `busy`, `callTx`는 `PendingCallError`. 주인이 죽었으면(같은 호스트의 죽은 pid, 같은 pid의 다른 실행, 부팅 전, 깨진 내용) 바로 깨요. 나이 한도 `holdStaleMs`(기본 30분)는 **새로 적힌 뒤로** 센 시간이에요: 쥔 쪽이 `holdStaleMs / 3`마다 같은 내용에 시각만 바꿔 원자적으로(rename) 다시 적으니, 살아 있는 주인은 호스트와 상관없이 한도에 닿지 않아요(F2, Fable F 권장 3: F까지는 처음 잡은 시각부터 세서 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요. 문서는 "다른 호스트"만 적었어요). unit `journal.unit.ts` "hold: a live holder keeps it past holdStaleMs (refreshed) …". 브라우저는 Web Locks가 이미 탭 사이라 `hold`가 없어요.
 - **검사(프로세스 사이):** unit `journal-xproc.unit.ts` "guard takes the journal's cross-process hold: other process holding the key -> reconcile busy, callTx refused; released -> settles", "locks: …"; 2프로세스 시험 3경우 × 50회 × 씨앗 2개 모두 50/50(case 2·3의 `rec:busy`가 이 잠금). 변이 X13(guard가 `hold`를 안 잡음)을 unit이 잡아요.
-- **남은 틈:** ① 프로세스마다 다른 일지 폴더, 또는 `hold`가 없는 직접 만든 `JournalStore`면 프로세스 사이는 못 막아요(I2 ①). ② 다른 호스트·잠금 깨기 경합은 I9 남은 틈과 같아요. ③ 충돌 직후 같은 호스트에서 pid가 재사용되면(다른 프로그램이 그 pid를 받음) 그 `hold`는 `holdStaleMs`까지 살아 있는 것으로 보여요(부팅 전 잠금은 `os.uptime()`으로 바로 깸). ④ 빌드·증명이 멈춘 채 **살아 있는** 프로세스는 `hold`를 계속 새로 적으니, 그 키는 그 프로세스가 끝날 때까지 다른 프로세스에서도 `busy`예요(F까지는 30분 뒤 넘겨받았어요; 안전 문제는 아님, README 한계 12). ⑤ **(0.1.1, I34 지원 범위로 바꿈)** `holdStaleMs`보다 오래 멈춘(얼어붙은) 프로세스의 `hold`는 깨져요. 0.1.1부터 `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 다시 보고, 잃었으면 쓰지 않아요(I34). 그래서 겹칠 수 있는 창은 30분 넘게에서 밀리초로 줄어요. 남는 것: 확인과 `set` 사이는 원자적이지 않아서, "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. 비공개 상태 저장소에 조건부 쓰기가 없어 0으로는 못 만들어요. 같은 기계가 통째로 잠들면 안 생기고, SIGSTOP·VM 일시정지·공유 폴더에서만 생겨요. 이것이 지원 범위의 끝이에요. (0.1.0-rc3부터 이미 있는 것: 새로 적다가 남의 내용을 보면 `hold`를 잃은 것으로 표시하고, `callTx`는 보내기 직전에 그 표시를 보고 잃었으면 보내지 않아요; unit `journal.unit.ts` "callTx under a hold taken over …", 변이 X17. `holdStaleMs`는 유한한 양수만 받고 새로 적는 간격은 `2**31-1`ms로 묶어요, Fable F2 권장 2.) **0.1.0 코드:** `held()`는 제출 직전에만 봐요. `settle`의 판정과 `ps.set` 사이에서 오래 멈추면 겹칠 수 있어요(Astra 8229cb2 가정 4-3).
+- **남은 틈:** ① 프로세스마다 다른 일지 폴더, 또는 `hold`가 없는 직접 만든 `JournalStore`면 프로세스 사이는 못 막아요(I2 ①). ② 다른 호스트·잠금 깨기 경합은 I9 남은 틈과 같아요. ③ 충돌 직후 같은 호스트에서 pid가 재사용되면(다른 프로그램이 그 pid를 받음) 그 `hold`는 `holdStaleMs`까지 살아 있는 것으로 보여요(부팅 전 잠금은 `os.uptime()`으로 바로 깸). ④ 빌드·증명이 멈춘 채 **살아 있는** 프로세스는 `hold`를 계속 새로 적으니, 그 키는 그 프로세스가 끝날 때까지 다른 프로세스에서도 `busy`예요(F까지는 30분 뒤 넘겨받았어요; 안전 문제는 아님, [LIMITS](LIMITS.md) 12). ⑤ **(0.1.1, I34 지원 범위로 바꿈)** `holdStaleMs`보다 오래 멈춘(얼어붙은) 프로세스의 `hold`는 깨져요. 0.1.1부터 `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 다시 보고, 잃었으면 쓰지 않아요(I34). 그래서 겹칠 수 있는 창은 30분 넘게에서 밀리초로 줄어요. 남는 것: 확인과 `set` 사이는 원자적이지 않아서, "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. 비공개 상태 저장소에 조건부 쓰기가 없어 0으로는 못 만들어요. 같은 기계가 통째로 잠들면 안 생기고, SIGSTOP·VM 일시정지·공유 폴더에서만 생겨요. 이것이 지원 범위의 끝이에요. (0.1.0-rc3부터 이미 있는 것: 새로 적다가 남의 내용을 보면 `hold`를 잃은 것으로 표시하고, `callTx`는 보내기 직전에 그 표시를 보고 잃었으면 보내지 않아요; unit `journal.unit.ts` "callTx under a hold taken over …", 변이 X17. `holdStaleMs`는 유한한 양수만 받고 새로 적는 간격은 `2**31-1`ms로 묶어요, Fable F2 권장 2.) **0.1.0 코드:** `held()`는 제출 직전에만 봐요. `settle`의 판정과 `ps.set` 사이에서 오래 멈추면 겹칠 수 있어요(Astra 8229cb2 가정 4-3).
 - **B 묶음(B1):** `callTx`·`open()`이 자리에 남은 앞 호출을 정리하는 것도 이 조건 안이에요. 새 호출이 이미 쥔 잠금(`Liveness.withLock` + `hold`) 안에서 `settle()`을 불러서, `reconcile()`과 겹치지 않아요. `reconcile({ deadlineMs, signal })`이 멈춰도 정리 중이던 항목은 잠금을 쥔 채 끝까지 가요(결과는 `busy`, 끝나면 자기 `settled` 사건). 잠금을 놓고 다른 쪽에 넘기는 일은 없어요. unit `calltx.unit.ts` "B1 the next callTx without reconcile(): …", "B1 reconcile({ deadlineMs: 60 }) …"; model `reconcileA`(`signal`이 한 정리를 멈춘 사이).
 - **ACCEPTANCE-RC3 주의 2(0.1.1-rc3): 이 guard 자신의 정리는 남의 `busy`가 아니에요.** 찾은 것: 다시 연 세션이 계속 `busy`라고 답했어요(lab `S4.refresh.reopen` 30회 중 6회에서 11번 연속, 인수 40회 중 6회). 잠금을 쥔 쪽은 세션 자신의 `watch()`였어요: ① 그 차례가 착지한 호출의 상태를 저장하는 동안(암호화 저장 약 42 ms)이나 인덱서 답을 기다리는 동안 앱이 `recover()`를 부르면 그때마다 `busy`, 그 사이의 누름은 `PendingCallError`였어요. lab은 1 ms마다 물어서 길게 보였지만, 인덱서가 느리면 실제로도 길어요. ② 끊긴 호출의 바이트를 다시 보낸 뒤(I47) 블록을 기다리는 동안(`waitMs`, 기본 120초) 잠금을 쥐었어요. 고른 동작: 한 guard의 두 번째 차례는 진행 중인 정리의 결과를 같이 받고(`ownSettle`: 정리 한 번, 저장 한 번, `settled` 사건 하나), `callTx`·`open()`·`resolve()`·`discard()`·`acknowledge()`는 그 정리가 끝나기를 최대 10초 기다렸다가 자기 차례를 해요(`lockAfterOwn`). 기다리는 대상은 **정리뿐**이에요: 진행 중인 호출(증명이 길 수 있음)과 다른 탭·프로세스가 쥔 것은 예전처럼 바로 `busy`예요. [읽기 … 실행] 구간이 겹치지 않는 것은 그대로예요(잠금은 언제나 하나). ②는 I47에 적었어요. 검사: unit `busy.unit.ts`(6줄, 980147d에서 여섯 모두 실패), Chromium 16번(진짜 Web Locks), 변이 X127·X130. 고친 뒤 lab 같은 칸 20회와 `S4.*.reopen` 120회에서 `busy` 0.
 - **R5(I49): 잠금이 둘이에요.** 비공개 상태의 잠금 `k`(위의 것)는 읽기·짓기·넘기기·판정·쓰기 동안만 쥐고, 지갑과 블록을 기다리는 동안은 놓아요. 호출 잠금 `callLockOf(k)`(`k` + `.call`, 같은 `withLock` + `hold`)는 `callTx`·`open()`이 시작부터 끝까지 쥐어요. 그래서 ① 두 번째 누름은 예전처럼 바로 `PendingCallError`이고, ② 기다리는 동안 다른 탭·프로세스의 `reconcile()`은 `busy`가 아니라 그 항목을 정리할 수 있고, ③ 호출이 도는 동안 아무도 그 바이트를 또 보내지 않고(`callRunning`, I47), 사람의 결정(`resolve`·`discard`·`acknowledge`)도 받지 않아요. 이 guard 자신의 `reconcile()`·`watch()`는 자기 `callTx`가 넘긴 항목을 건드리지 않아요(`busy`, `inFlight`): 그 호출이 정리하고 `settled` 사건도 하나예요. [읽기 … 실행] 구간이 겹치지 않는 것은 그대로예요. **순서:** `callTx`는 호출 잠금 → `k`, 정리는 `k`를 쥔 채 호출 잠금을 물어봐요. 두 잠금 모두 기다리지 않고 바로 `BUSY`라 서로 물리지 않아요. `Liveness.withLock`이나 `journal.hold`를 직접 만들면 꼭 바로 `BUSY`(`null`)를 줘야 해요(V-I17의 순서 시험에 호출 잠금을 더함). **섞어 쓰기:** 이 판 전의 탭은 `k`만 알아서, 새 탭의 호출이 기다리는 동안 누르면 그 항목을 앞 호출로 정리해요(착지했으면 저장하고 새 호출을 보냄, 아니면 다시 보내고 `pending`). 저장은 제대로 되지만 새 탭이 아는 것을 옛 탭은 몰라요: ① 옛 탭은 `earlier`로 알리지 않고, 표시(I50)도 남기지 않아요. ② R4까지의 탭은 다시 보낸 것이 거절되면 새 탭의 항목에 `refused`를 적고, 그다음 누름이 그것을 옆으로 옮기고 지나가요. **고친 것(R7, 검토 2026-12-23):** 그때 새 탭의 `callTx`가 자리에 제 항목을 하나 더 만들었어요. 옆 사본에 적힌 `passedBy`가 없는 사본이라, 둘 다 착지하면 "이미 저장됨"으로 조용히 끝날 수 있었어요(전에 여기 적었던 "잃는 것은 없지만"은 틀린 말이었어요). 이제 옆 키(`sideKey(k, id)`)를 먼저 보고, 있으면 그 사본의 표시대로 정리해요(`double-landing`은 사람 몫). 검사: unit `told.unit.ts` "I35 its entry moved aside by another tab …", 변이 X195.
@@ -339,7 +341,7 @@
 - **지키는 곳:** `reconcile`의 항목별 `try`(`src/guard.ts`).
 - **무엇이 던졌는지(ACCEPTANCE-RC3 #9):** 정리가 던져서 `offline`이면 결과(`SettleResult`·`CallNotStoredError`·`settled` 사건)에 `fault`(던진 오류의 클래스 이름, 이름만)를 실어요. 체인이 답하지 않은 `offline`에는 없어요. 찾은 것(F9): 다른 망의 저장소에 붙은 뒤의 호출은 착지해도 저장이 거부되는데, 시작 길은 "연결이 돌아오면 저절로"라고 했어요. 저절로 풀리지 않는 까닭(다른 망, 바뀐 비밀, 설정 오류)은 이제 제 권고를 받아요. 시작 길에서는 항목 하나의 `InvariantError`가 앱의 시작을 막지 않아요: 그 줄이 `reason: 'invariant'`, 권고 `stopped`예요. 검사: unit `start.unit.ts` "ACCEPTANCE-RC3 …" 3줄, 변이 X131–X135.
 - **검사:** unit `test/settle.unit.ts` "I23 one failing entry". 0.1.1-rc1: unit `settle.unit.ts` "I33 a failed read again under the lock: that entry offline …"(목록 뒤 재조회 `EIO`), 변이 X29.
-- **B 묶음(B1):** 마감(`deadlineMs`)이나 `signal`도 한 항목의 실패처럼 다뤄요. 멈춘 뒤 아직 보지 않은 항목은 `offline`(`detail: 'not looked at: …'`, 읽기·쓰기 없음; G 고침부터 `journal: 'unknown'`, `reason: 'not-looked-at'`, I40), 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`: 백그라운드에서 지워질 수 있어서)예요. 어느 항목도 결과에서 빠지지 않고, 멈춘 뒤에는 새 항목을 판정하지 않아요. 일지 목록을 제때 못 읽으면 던져요(아무것도 정리 안 함). unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) returned in … ms: in-flight entry busy (journal unknown), the next offline (kept, nothing read); …", "B1 reconcile({ signal }) aborted mid-way: …", "B1 reconcile deadline while the journal lists: throws (nothing settled); …"; 변이 X39·X40.
+- **B 묶음(B1):** 마감(`deadlineMs`)이나 `signal`도 한 항목의 실패처럼 다뤄요. 멈춘 뒤 아직 보지 않은 항목은 `offline`(`detail: 'not looked at: …'`, 읽기·쓰기 없음; G 고침부터 `journal: 'unknown'`, `reason: 'not-looked-at'`, I40), 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`: 백그라운드에서 지워질 수 있어서)예요. 어느 항목도 결과에서 빠지지 않고, 멈춘 뒤에는 새 항목을 판정하지 않아요. 일지 목록을 제때 못 읽으면 던져요(아무것도 정리 안 함). unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) returned in … ms: in-flight entry busy (journal unknown), the next offline (kept, nothing read); …", "B1 reconcile({ signal }) aborted mid-way: …", "B1 reconcile deadline while the journal lists: throws (nothing settled); …"; 변이 X39·X40. R10(모델이 찾음): S8의 "사람 몫의 결과를 한 번 더 정리"(I32)도 마감과 `signal`에 멈춰요. 전에는 그동안 저장소나 체인이 답하지 않으면 `reconcile()`이 끝나지 않았어요. 멈추면 앞서 낸 결과가 그대로 남고(결정은 I32가 다시 확인), 뒤에서 끝난 정리는 제 `settled` 사건을 내요(변이 X218).
 
 ### I24. 체인이 답하고 TTL+여유가 지나면 사람 몫만 남아요 (새로)
 
@@ -367,7 +369,7 @@
 - **왜:** `encode`는 `bigint`·`Uint8Array`만 따로 적고 나머지는 `JSON.stringify`에 맡겨서, `Map`·`Set`·`Date`·클래스 인스턴스는 내용과 상관없이 `{}`, `NaN`·`Infinity`는 `null`이 됐어요. 그래서 ① 호출이 `Map` 안만 바꾸면 `prevHash = nextHash`라 착지 뒤 "already saved"로 **저장 없이** 일지를 지웠고(끊김 없이도 새 상태를 잃음), ② 끊긴 뒤 `reconcile`은 일지에서 되읽은 `{}`를 저장해 상태를 **망가뜨렸어요**. I5의 다시 읽기 검사도 같은 해시라 못 봤어요. midnight-js의 Level 공급자는 superjson으로 이런 값을 그대로 저장하니 SDK에서는 정상인 상태예요. 코덱을 넓히는 대신(일지 형식이 바뀜) 닫힌 실패로 막았어요.
 - **지키는 곳:** `src/core/codec.ts` `assertJournalable`·`JournalValueError`·`canonical`, `src/core/hash.ts` `stateHash`(정규 문자열), `src/guard.ts:247, 250`(`callTx`: 바탕은 빌드 전, 후보는 `built` 전), `:174-180, 186`(`settle`), `:356`(`resolve`).
 - **검사:** unit `test/journalable.unit.ts`: 범위(허용 22꼴, 거부 26꼴과 경로), 열쇠 순서 무관 해시·왕복, `callTx`의 후보에 `Map`·`Set`·`Date`·클래스·`NaN` → `JournalValueError`(경로), 노드 호출 0, 일지 0, 사건 0, 다음 평범한 호출은 저장됨; 바탕에 `Map` → 빌드 전에 거부; 대기 중 앱이 `Map`을 써 넣은 뒤 `reconcile` → `conflict`(경로가 `detail`에), 저장소 그대로, 항목 남음; `resolve({ set: Map })` 거부, `resolve('store')`는 저장; 열쇠 순서가 바뀐 저장 상태도 `stored`. prop `I26 allowed range …`(왕복), `I26 stateHash injective …`(무작위 두 값: 해시가 같음 ⇔ 값이 같음, 작은 잎 도메인으로 `1`·`1n`·`"1"`, `[]`·`{}`, 바이트·배열, 표지 비슷한 열쇠가 실제로 만남), `I26 a value outside the range anywhere inside is refused with its path`. unit `hash.unit.ts`(정규 문자열 고정). 변이 X14(`callTx`의 검사 두 줄 뺌)·X15(`settle`이 범위 밖 저장 상태도 해시로 판정)를 `journalable.unit.ts`가 잡아요(`test/logs/mutants-F2.txt`).
-- **옮기는 법(사용자):** 상태에 `Map`·`Set`·`Date`·클래스 인스턴스·`Buffer`가 있으면 평범한 객체·배열로 바꿔 저장하세요(예: `Map` → `[[k, v], …]` 또는 문자열 열쇠 객체, `Set` → 배열, `Date` → 밀리초 수, `Buffer` → `new Uint8Array(buf)`). README "전제와 한계" 참고.
+- **옮기는 법(사용자):** 상태에 `Map`·`Set`·`Date`·클래스 인스턴스·`Buffer`가 있으면 평범한 객체·배열로 바꿔 저장하세요(예: `Map` → `[[k, v], …]` 또는 문자열 열쇠 객체, `Set` → 배열, `Date` → 밀리초 수, `Buffer` → `new Uint8Array(buf)`). [REFERENCE](REFERENCE.md)의 전제와 [LIMITS](LIMITS.md) 참고.
 - **해시가 바뀜(판 올림 주의):** `stateHash`가 열쇠를 정렬하므로 rc1이 남긴 일지 항목의 `prevHash`·`nextHash`는 열쇠가 이미 정렬된 상태가 아니면 새 해시와 달라요. 그런 항목은 `conflict`(안전한 쪽, `resolve()`로 정함)가 돼요. `resolve(key, 'store')`는 rc2까지 일지의 `nextHash`(rc1 해시)와 비교해서 저장한 뒤 거짓 I5 오류를 냈어요. 0.1.0-rc3부터 방금 쓴 값의 `stateHash`와 비교해요(Fable F2 권장 1; unit `journalable.unit.ts` "rc1 entry …", 변이 X16). 올리기 전에 rc1로 `reconcile()`해서 일지를 비우는 게 깔끔해요.
 - **기계로 못 보는 것:** 실제 DApp 상태에 이런 값이 얼마나 흔한지는 조사하지 않았어요(Fable 검토도 추론). 범위는 닫힌 쪽이라, 예전에 조용히 통과하던 상태(예: 바이트를 `Buffer`로 든 상태)가 이제 `JournalValueError`로 멈춰요.
 
@@ -379,7 +381,7 @@
 - **지키는 곳:** `src/core/decide.ts:49-52, 64, 70`(`otherScope`, `foreign`), `src/core/invariants.ts:81`(`checkDecision`, 저장·삭제 전), `src/guard.ts:204`(settle 관측), `:247, 260`(키·항목), `:264-271`(올림: 옛 항목이 있으면 자리 안 잡음), `:407`(resolve), `:455`(discard), `src/core/hash.ts:46`(`keyOf`).
 - **검사:** unit `settle.unit.ts` "I27 …" 5줄(두 경우: B의 `reconcile` → `foreign`, B 저장소 그대로, A 항목 남음, B의 `resolve`·`discard`·`force` 거부, B의 같은 쌍 호출은 B에 저장, A의 `reconcile` → A에 저장; `scope` 없는 guard도 `scope` 있는 항목은 `foreign`; 올림: 옛 항목이 새 호출을 막고 `scope` guard가 예전처럼 정리(**0.1.1-rc1에서 기대값을 뒤집었어요:** `scope` guard는 `foreign`, 같은 저장소의 `scope` 없는 guard가 정리, "I29 upgrade: …"); rc5: 읽을 수 없는 옛 항목·옛 자리 `get()`의 `EIO` → 새 호출 거부, 전송 0; 다른 계정 + 다른 망 항목의 `force`는 `allowOtherScope` 없이 거부); prop `I27 another account => foreign, no action`(그리고 `scope` 없는 항목은 guard의 `scope`와 상관없이 예전과 같은 판정. **0.1.1-rc1에서 둘로 나눴어요**(prop `I27/I29 e.scope != o.scope …`, `I27/I29 both without scope …`): "`e.scope ≠ o.scope` ⇒ `foreign`·`none`(⊥ 포함)"과 "둘 다 ⊥ ⇒ 예전 판정"으로 나눠요), `runtime checkDecision accepts …`, `runtime checkDecision rejects 8 …`(다른 계정 저장·삭제 → `InvariantError('I27')`); model(시나리오 3개 중 2개에서 `scope`를 주고 `account` 단계로 계정 A↔B 전환, 계정마다 저장소, 시작 상태 같음; 다른 계정 후보를 저장하면 위반, `xresolve`로 다른 계정 항목 `resolve`·`discard`가 받아지거나 무엇이든 바뀌면 위반, 마무리는 계정마다 따로) + 고정 시나리오 1개(A11 재현) + 올림 고정 시나리오 2개(rc5, F4 권장 8: `scope` 없는 guard의 호출이 착지 뒤 저장 전에 죽고 `upgrade` 단계로 `scope` guard가 시작; 옛 항목이 있는 쌍의 `scope` 호출이 나가면 위반, 옛 자리 읽기 `EIO` 중에도; 아직 착지 안 한 옛 항목 변형); 변이 X18(decide의 범위 검사 두 줄과 settle의 조회 생략을 뺌)을 `settle.unit.ts`·`invariants.prop.ts`가 잡아요; X19(올림 검사의 `.catch(() => null)` 되살림)·X21(`allowOtherScope` 확인 뺌)도 덤 변이; 실제 Chromium `test/browser/run.ts` 7번(한 프로필에 두 계정).
 - **옛 항목(0.1.1, I29로 옮김):** "호환" 문단을 지웠어요. `scope` 없는 항목(rc3 이하, 또는 `scope` 없이 만든 guard)은 `scope` 있는 guard가 저장·삭제·`resolve`하지 않아요(I29). 빠져나갈 길은 그 항목을 만든 계정에서 **`scope` 없는 guard(이전 설정)**로 `reconcile()`하는 것이고, 계정이 없어졌으면 `discard(key, { force: true, reason, allowOtherScope: true })`예요. 반대로 `scope` 있는 항목은 `scope` 없는 guard에게도 `foreign`이라, 한 번 `scope`를 주기 시작하면 계속 줘야 해요. **0.1.0 코드:** `scope` 있는 guard도 옛 항목을 예전처럼 정리해서, 다른 계정 B의 guard가 열면 B 저장소에 쓰고 원래 일지를 지웠어요. 시작 상태가 다르면 `conflict` 뒤 B의 `resolve('store')`가 A의 후보를 B 저장소에 넣었어요(Astra 4fbb9c4 반례 2, Fable 재현 `sk:"A"`). 0.1.0은 공개된 적이 없어 지킬 호환 사용자가 없어요.
-- **남은 틈:** ① `scope`를 안 주면 rc3과 같아요(A11 그대로): 한 일지 저장소를 여러 계정이 볼 수 있으면 꼭 줘야 해요(README 전제). ② `scope` 값이 계정을 제대로 가르는지는 앱 몫이에요(같은 값을 두 계정에 주면 보호 없음). 반대 방향도 전제예요: **`scope`가 다르면 비공개 상태 저장소도 달라야 해요.** 한 저장소를 두 `scope`(같은 계정의 `scope` 값을 바꿈, Fable F4 탐침 P2)나 `scope` 있는 guard와 없는 guard(`scope`를 주다가 뺌, P1)가 쓰면 서로 막지 못해 한 상태에 열린 호출이 둘이 되고, 두 후보가 같으면 둘째 정리가 `stored`로 조용히 지나가요(다르면 `conflict`). 코드로 막지 않기로 했어요(rc5 결정): 일지는 두 `scope`가 같은 저장소를 쓰는지(잘못 씀) 다른 저장소를 쓰는지(두 계정, 바른 쓰임) 가를 수 없어서, 막으면 두 계정 쓰임(이 불변 조건의 목적)을 깨요. `scope`를 뺄 때만 막는 검사(`scope` 없는 호출마다 일지 전체를 훑음)는 기본 경로 모든 호출에 `list()`와 그 실패 경로를 더하는 데 비해 잘못 쓴 경우 하나만 막아서 넣지 않았어요. 대신 README 전제 넷째·한계 14에 "`scope`를 바꾸거나 빼기 전에 옛 설정으로 `reconcile()`해서 일지를 비움"을 적었어요. ③ 키는 `\0`으로 이어 붙여요: `scope`나 계약 주소, 비공개 상태 id에 `\0`이 들어 있으면 이론상 다른 쌍과 키가 겹칠 수 있어요(I6의 `create`가 막으니 덮어쓰지는 않고 `PendingCallError`). ④ 실제 Lace 계정 전환에서 DApp이 일지·저장소를 어떻게 여는지는 시험하지 않았어요(가짜 SDK·실제 Chromium 가짜 인덱서까지). 한 저장소 객체가 "지금 계정"을 따라가는 연결이면 `scope`만으로는 못 막아요(Astra 4fbb9c4 반례 1). 그 경우는 I28(`scopeNow`)이 맡고, Lace에서 무엇이 맞는 탐침인지는 I28 남은 틈 ③과 같아요(MASTER-PLAN D6에서 확인).
+- **남은 틈:** ① `scope`를 안 주면 rc3과 같아요(A11 그대로): 한 일지 저장소를 여러 계정이 볼 수 있으면 꼭 줘야 해요([REFERENCE](REFERENCE.md) 전제). ② `scope` 값이 계정을 제대로 가르는지는 앱 몫이에요(같은 값을 두 계정에 주면 보호 없음). 반대 방향도 전제예요: **`scope`가 다르면 비공개 상태 저장소도 달라야 해요.** 한 저장소를 두 `scope`(같은 계정의 `scope` 값을 바꿈, Fable F4 탐침 P2)나 `scope` 있는 guard와 없는 guard(`scope`를 주다가 뺌, P1)가 쓰면 서로 막지 못해 한 상태에 열린 호출이 둘이 되고, 두 후보가 같으면 둘째 정리가 `stored`로 조용히 지나가요(다르면 `conflict`). 코드로 막지 않기로 했어요(rc5 결정): 일지는 두 `scope`가 같은 저장소를 쓰는지(잘못 씀) 다른 저장소를 쓰는지(두 계정, 바른 쓰임) 가를 수 없어서, 막으면 두 계정 쓰임(이 불변 조건의 목적)을 깨요. `scope`를 뺄 때만 막는 검사(`scope` 없는 호출마다 일지 전체를 훑음)는 기본 경로 모든 호출에 `list()`와 그 실패 경로를 더하는 데 비해 잘못 쓴 경우 하나만 막아서 넣지 않았어요. 대신 [REFERENCE](REFERENCE.md) 전제 넷째·[LIMITS](LIMITS.md) 14에 "`scope`를 바꾸거나 빼기 전에 옛 설정으로 `reconcile()`해서 일지를 비움"을 적었어요. ③ 키는 `\0`으로 이어 붙여요: `scope`나 계약 주소, 비공개 상태 id에 `\0`이 들어 있으면 이론상 다른 쌍과 키가 겹칠 수 있어요(I6의 `create`가 막으니 덮어쓰지는 않고 `PendingCallError`). ④ 실제 Lace 계정 전환에서 DApp이 일지·저장소를 어떻게 여는지는 시험하지 않았어요(가짜 SDK·실제 Chromium 가짜 인덱서까지). 한 저장소 객체가 "지금 계정"을 따라가는 연결이면 `scope`만으로는 못 막아요(Astra 4fbb9c4 반례 1). 그 경우는 I28(`scopeNow`)이 맡고, Lace에서 무엇이 맞는 탐침인지는 I28 남은 틈 ③과 같아요(MASTER-PLAN D6에서 확인).
 
 ### I28. `scope` 있는 guard는 "지금 계정"이 `scope`와 같을 때만 비공개 상태 저장소를 읽고 써요 (새로, 0.1.1-rc1, Astra 4fbb9c4 반례 1; I28-1b는 FABLE-81654d1)
 
@@ -435,7 +437,7 @@
 - **런타임 검사:** `checkSeen(e, storedHash, seen, action, status?)`(`src/core/invariants.ts:119`). `resolve`는 체인 상태까지 넘겨요(`src/guard.ts:634`), `discard`는 id만 봐요(`:702, 719`, `action = 'discard'`). `decide()`를 다시 부르지 않고 (나)를 따로 적어요: 체인이 `SucceedEntirely`이고 번호·TTL이 멀쩡하고 저장값이 `prevHash`나 `nextHash`면 `reconcile()`이 정할 호출이라 `InvariantError('I32')`예요.
 - **G 고침(`discard`의 `storedHash`):** `discard`는 저장소를 읽지도 쓰지도 않아서 `{ id }`만 필수예요(검토 G "discard는 { id }만 받는데" 절). 선택 인자 `DiscardOptions.storedHash`를 주면 잠금 안에서 지금 저장값과 비교하고, 다르면 `StaleDecisionError`(아무것도 안 바뀜)예요. 빈 문자열은 거부해요. `undecidable` 결과를 보고 "저장값이 이미 후보와 같으니 버려도 된다"고 `force`를 고른 경우에 써요. 안 주면 예전과 같아요. runtime `checkSeen(…, 'discard')`; unit `calltx.unit.ts` "FABLE-G rec 6: … discard({ storedHash }) compared …"; 변이 X62.
 - **(다) 착지한 호출 위의 `drop`(A16 고침, 2026-12-21):** `resolve(key, 'drop', seen)`은 저장값을 그대로 두고 항목과 후보를 지워요. 체인이 `SucceedEntirely`를 보이면(`conflict`는 모두 그래요) 그 뒤 기기에는 착지한 그 호출이 남지 않아요. 저장값에 이미 그 호출이 들어 있을 때(저장한 뒤 바뀜: 저장 뒤 이전, 앱이 합침)만 맞는 결정인데, call-guard는 해시로 그것을 가리지 못해요. 그래서 그런 `drop`은 `resolve(key, 'drop', seen, { allowLanded: true })`(`ResolveOptions`)로만 받아요. 없거나 `false`면 저장 0, 삭제 0, 사건 0으로 거부해요(`StaleDecisionError`가 아니에요: 다시 판정해도 같아요). `allowLanded`는 `drop`에만, `true`·`false`만 받고(그 밖은 잠금 전 거부), `FailFallible`(`undecidable`)의 `drop`에는 필요 없어요(이 호출의 효과가 체인에 없을 수 있어요, I11 남은 틈). 받은 `drop`의 기록과 `resolved` 사건에는 `droppedLanded: true`가 붙고, 사건 `detail`이 그렇다고 말해요. 식으로: `resolve(k, 'drop', seen, o)` 성공 ∧ 그때 `found.status = SucceedEntirely` ⇒ `o.allowLanded = true`.
-  - **왜:** 올림 시험표 A16-U3b(`test/upgrade.unit.ts`, `test/logs/upgrade-A16.txt`). 0.1.0이 제출 직후 저장 전에 죽어 남긴 항목 위에서 새 판이 먼저 이전하면(형식 번호 있음) `conflict`예요. README "앱을 올릴 때"와 I36이 권하던 `drop`은 이전한 **시작값**을 두고 항목을 지워서 착지한 옛 호출 1회분이 빠졌어요(5000이 아니라 4000, 체인에는 있음). 같은 꼴의 `conflict`가 저장 후 미삭제 항목(A16-S3b)에서는 `drop`으로 맞아서, 해시로는 둘을 가르지 못해요. (나)의 재판정은 둘 다 `conflict`라 막지 못했어요.
+  - **왜:** 올림 시험표 A16-U3b(`test/upgrade.unit.ts`, `test/logs/upgrade-A16.txt`). 0.1.0이 제출 직후 저장 전에 죽어 남긴 항목 위에서 새 판이 먼저 이전하면(형식 번호 있음) `conflict`예요. [REFERENCE](REFERENCE.md#앱을-올릴-때) "앱을 올릴 때"와 I36이 권하던 `drop`은 이전한 **시작값**을 두고 항목을 지워서 착지한 옛 호출 1회분이 빠졌어요(5000이 아니라 4000, 체인에는 있음). 같은 꼴의 `conflict`가 저장 후 미삭제 항목(A16-S3b)에서는 `drop`으로 맞아서, 해시로는 둘을 가르지 못해요. (나)의 재판정은 둘 다 `conflict`라 막지 못했어요.
   - **지키는 곳:** `src/guard.ts` `resolveLocked`(재판정 뒤, `checkSeen` 앞), 실행 중 `checkLandedDrop`(`src/core/invariants.ts`, `checkSeen` 바로 뒤).
   - **검사:** unit `settle.unit.ts` "4-2 migration while an entry is open: … 'drop' refused (I32 다, nothing changed), 'store' + migrate again -> the call is in; …", "I36 migrated before the old entry settled: … resolve('drop', seen) refused …", "I32 (다) allowLanded: …"; `calltx.unit.ts` "B1 leftover landed over a changed state: …"(먼저 거부, `allowLanded`로 풀림); `upgrade.unit.ts` A16-U3b·S3b; model 무작위 `resolve`에 `allow`(받은 `drop`이 `SucceedEntirely` 위인데 `allowLanded`가 없으면 위반, 거부됐으면 일지 그대로), 고정 시나리오 1개(A9 묶음); 변이 X66.
 - **남은 틈:** 확인과 `ps.set` 사이는 잠금으로만 지켜요(I18, I34와 같은 한계). (다)의 `allowLanded`가 맞는지(저장값에 정말 그 호출이 있는지)는 사람 몫이에요.
@@ -454,7 +456,7 @@
 
 - **형식:** `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 봐요. 거짓이면 쓰기·삭제 없이 `busy`(`reconcile`), `CallNotStoredError('busy')`(`callTx`), 오류(`resolve`·`discard`)예요.
 - **`set` 둘레의 최종 순서(I28·I31과 합침):** `held()`(I34) → `scopeNow`(I28-2) → `set` → I5 다시 읽기 → `scopeNow`(I28-3) → `held()` → `remove`를 `try`로(I31).
-- **지원 범위(남은 틈):** 확인과 `set` 사이는 원자적이지 않아요. "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. README 한계에 지원 범위로 적어요(MASTER-PLAN A12). I18 남은 틈 ⑤를 이 문장으로 바꿨어요.
+- **지원 범위(남은 틈):** 확인과 `set` 사이는 원자적이지 않아요. "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. [LIMITS](LIMITS.md) 16에 지원 범위로 적어요(MASTER-PLAN A12). I18 남은 틈 ⑤를 이 문장으로 바꿨어요.
 - **검사:** unit `settle.unit.ts` "I34 lock lost after the decision …", "I34 lock lost during the write …", "I34 resolve (store / set / drop) and discard with the lock lost …", "I34 callTx: lock lost after landing …"; `journal.unit.ts` "hold taken over: lost() true …", "callTx under a hold taken over while building …"; model 프로세스 간 잠금을 작업 도중 빼앗김(`lose:*`); 변이 X31. 실제 두 프로세스를 멈췄다 깨우는 시험은 MASTER-PLAN A15이고 아직 안 돌렸어요.
 - **B 묶음(B1):** 자리 잡기(`takeSlot`)에도 같은 규칙이에요. 첫 `create` 전, 앞 호출을 정리하기 전, 정리한 뒤 자리를 잡기 전에 `held()`를 봐요. 잃었으면 새 항목을 만들지 않고 아무것도 보내지 않아요(`PendingCallError`). 앞 호출의 정리 자체는 위 `settle` 규칙대로예요(저장 전이면 `busy`, 저장 뒤면 항목을 새 주인에게 남김). unit `calltx.unit.ts` "B1 I34 lock lost while settling the leftover: before the save -> busy, nothing written; after it -> PendingCallError, no new entry created, nothing sent"; model "I34 no create after the lock is lost"(쓰는 쪽이 새로 잡은 잠금은 허용); 변이 X37·X38·X48.
 
@@ -496,7 +498,7 @@
   - **남은 틈(받아들인 것):** 지갑이 넘긴 뒤 거절이라고 답했고 그 거래가 **다음 호출의 마지막 확인(`recheckAside`, RC3 #2부터는 정착 창이 끝난 뒤의 확인) 뒤에** 착지하면(또는 먼저 착지했어도 인덱서가 뒤처져 마지막 확인의 답에 아직 없으면: 30000개 모델이 찾음, seed -545204372, 고정 시나리오로 넣고 셈) 둘 다 착지해요. 조용하지는 않아요(8): 거절된 쪽은 `passedBy`, 다음 호출은 `passedRefused`를 지녀서, 두 후보가 같아도 착지한 쪽은 `conflict`(`double-landing`)가 되고 사람이 `resolve`로 정해요. 후보가 다르면 예전처럼 바탕이 달라 `conflict`예요. (8 전의 이 문장은 "두 항목의 바탕이 같아서 나중 쪽은 `conflict`"였는데, 후보가 같으면 틀렸어요: 위 8의 구멍.) 막으려면 다음 호출이 앞 거래의 TTL+여유까지 기다려야 하는데, 그건 REPORT §1이 고르지 않은 쪽이에요(사람이 거절한 뒤 TTL+여유 동안 막힘). model은 이 경우를 세고 사람 몫으로 넘겨요(`intent:person drops one of a double landing (refused call relayed)`).
   - **검사:** unit `calltx.unit.ts` "I35/F1+S8 wallet refused (3 kinds + the app's own NotSentError from submitTx): WalletRefusedError, wasRefused true, wasNotSent false, the wallet's error as cause, entry KEPT (refused, reconcile: refused-until-ttl), the next call goes through and moves it aside", "S8 refused after relaying: the next call finds it landed (RefusedCallLandedError, not sent, its state stored), also when it lands while the next call builds; never landed: dropped after TTL + margin; a refused call of another era stays in the way (I37); refusal not journaled or lock lost: CallNotStoredError (not "not sent") …", `isNodeRejection` 표와 `timeout1010`("노드가 거절"이라 말하지 않음); model 노드 종류 `relayRefused`(넘긴 뒤 `Rejected`), "거절된 항목이 착지로 보이는데 다음 호출의 바이트가 나가면 위반"(I35/S8), P-intent의 사람 몫; 변이 X70·X71·X81–X86·X102. 8: unit `calltx.unit.ts` "S8 a refused call relayed and the next call with an equal candidate both land (either order): conflict 'double-landing' for a person, never 'already saved' or saved by itself (passedBy / passedRefused journaled before the bytes go, open() too) …"(고치기 전 코드: `stored landed in block 1; already saved`, 항목 지움), "S8 I47 … or while a refused call beside it shows landed (S8)"; prop `I1`·`I2/I8`·`I37`·`reason`(`passedBy`·`passedRefused`를 섞은 항목); runtime `checkDecision` I35(저장·"이미 저장됨" 지우기 금지), `checkTransition` I13; model "옆의 거절된 항목이 열린 채 바이트가 나가면 둘 다 표시돼 있어야 함", "다시 보내기는 착지로 보이는 옆의 거절된 항목이 있으면 위반", "`passedBy` 항목의 `stored`, 둘 중 하나의 '이미 저장됨'은 위반", P-intent 사람 몫(저장값이 그 후보이거나 의도를 담으면 `drop`, 아니면 `store`)과 고정 예 둘; 변이 X104–X110.
   - **R5(`70ac09b` 검토 CE1, [ACCEPTANCE-RC3-R2.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md)): `refused`는 "이 호출을 부른 쪽이 거절됐다고 들었다"는 뜻이에요.** 찾은 구멍: 서비스 워커가 죽은 Lace는 첫 제출에 `RemoteApiShutdownError`(뜻 없는 오류, 거래는 이미 나감), 그 뒤 모든 제출에 진짜 `Rejected`("Wallet is locked")를 답해요(6/6). guard가 스스로 다시 보낸 제출(I47)이 그 거절을 받으면 항목을 `refused`로 적었고, 그 거래가 착지하면 "거절됐다던 호출이 들어갔다" 표시가 남아 **사람이 원한 다음 새 동작**이 한 번 막혔어요. 그 사람은 거절이라는 말을 들은 적이 없어요. 고른 동작: 다시 보내기의 거절과, 호출이 끝난 뒤 온 늦은 거절(I49)은 `noResend`(시각)만 적어요. R7부터 그 뜻은 "마지막 넘기기를 지갑이 거절함"이에요(I47: 다음 누름이 이어 보냄; 그 전에는 "이 바이트를 또 보내지 않음"이었어요).
-    - 형식: `e.refused가 새로 적힘 ⇒ 그 호출의 callTx가 WalletRefusedError(또는 거절을 적지 못했다는 CallNotStoredError)로 알림`. 따라서 `e.landed ≠ ⊥ ∧ e.refused ≠ '' ⇒ 부른 쪽이 거절을 들음`(R7: `refused = ''`인 표시는 I50의 것). `e.resent ∨ e.noResend ⇒ refused를 새로 적지 않음`(runtime `checkTransition`). `noResend`는 다시 넘기는 쓰기에서만 지워져요(I13).
+    - 형식: `e.refused가 새로 적힘 ⇒ 그 호출의 callTx가 WalletRefusedError(또는 거절을 적지 못했다는 CallNotStoredError)로 알림`. 따라서 `e.landed ≠ ⊥ ∧ e.refused ≠ '' ⇒ 부른 쪽이 거절을 들음`(R7: `refused = ''`인 표시는 I50의 것). `e.resent ∨ e.noResend ⇒ refused를 새로 적지 않음`(runtime `checkTransition`). **R10의 예외 하나:** 분명히 다른 요청이 그 항목을 지나갈 때 `e'.refused = e.noResend`(같은 시각)로 적어요. 이때 부른 쪽은 그 요청이 거절됐다는 말을 지나간 요청의 `earlier`(`refused-until-ttl`)로 들어요(I47 R10). `noResend`는 다시 넘기는 쓰기에서만 지워져요(I13).
     - 대가(**R7에서 없앰**, I47): 첫 바이트가 정말 안 나갔고 다시 보내기도 거절된 호출은 보통 `pending`이에요. TTL+여유(약 12분)가 지나 `dropped`가 될 때까지 그 비공개 상태의 다음 호출은 `PendingCallError`예요(예전에는 `refused`라 옆으로 비켰어요). 둘 다 착지하는 길을 열지 않으려고 고른 쪽이에요.
     - 검사: unit `silent.unit.ts` "refused: only \"do not send again\", …"; model "I35 (CE1) entry … was marked refused …, but no caller was told"(모든 단계), 고정 시나리오; 변이 X155–X157.
   - **R5(CE1b): 앞 호출이 어떻게 됐는지 새 호출의 결과가 말해요.** 한 번 눌렀다고 아는 사람이 `pending` 뒤에 바로 또 누르면, 자리 정리(B1)가 앞 호출을 저장하고 새 호출도 보내요: 둘 다 맞게 저장되지만 결과는 새 호출만 말했어요. 이제 `CallResult.earlier`·오류의 `earlier`·`OpenRecord.earlier`가 앞 호출의 정리 결과를 실어요(기다리는 사이 다른 탭이 정리했어도 체인에 물어 말함). 앱이 `stopAfterLanded(earlier, { circuitId })`에 `true`를 주면 새 호출은 짓지도 보내지도 않아요(`PendingCallError`, `settled`에 앞 호출). guard는 스스로 멈추지 않아요: 새 누름이 같은 요청인지 새 동작인지 알 수 없어서예요. 시작 길이 언제 멈추는지는 [START.md](START.md). unit `silent.unit.ts` 4절; 변이 X164·X165, 시작 길 X167·X168.
@@ -506,8 +508,8 @@
 - **앱 전제 셋:** ① 비공개 상태 안에 형식 번호 칸을 둬요. 그러면 이전은 언제나 저장값의 해시를 바꿔요. ② 앱을 올린 뒤 시작 순서는 `reconcile()` → `pending()`이 빈 것을 확인 → 이전이에요. 안 비었으면 이전을 미뤄요. ③ 올릴 때 일지 저장소 이름·비밀번호·`privateStateId`를 바꿔 옛 일지를 숨기지 않아요.
 - **call-guard가 보장하는 것:** ①이 지켜지면 순서를 틀려 먼저 이전했더라도 옛 후보는 `h(S) ∉ {prevHash, nextHash}`라 `conflict`예요(쓰기 0, 삭제 0, I2). 사람이 `resolve(key, 'store', seen)`으로 풀고 시작 함수가 다시 이전해요. 옛 후보는 옛 꼴에 그 호출이 반영된 값이라 저장한 뒤 이전하면 새 꼴 값에 그 호출이 들어가요(A16-U3a·S3a: 5000). ②가 지켜지면 옛 후보는 옛 꼴 저장소에 한 번 들어가고 그 뒤 이전돼요.
 - **A16 고침(2026-12-21):** 처음 문장은 "사람이 `resolve(key, 'drop', seen)`으로 풀어요"였고, 그게 틀렸어요. 옛 판이 저장 전에 끊긴 항목(미저장)이면 먼저 이전한 값은 그 호출의 **시작값**이라, `drop`은 그 값을 두고 착지한 호출 1회분을 잃어요(A16-U3b: 4000, 맞는 값 5000). 저장 후 미삭제 항목(A16-S3b)이면 이전한 값에 이미 그 호출이 있어 `drop`도 맞지만, guard는 둘을 가리지 못해요(둘 다 `conflict`). 그래서 문장을 `store` + 다시 이전으로 바꾸고, 착지한 호출의 `drop`은 `allowLanded` 없이는 거부해요(I32 다). 고치기 전 unit "I36 …"은 (b)의 `drop`을 "이전한 상태 유지"로 받았어요(시작값 3을 남기고 착지한 4를 잃은 것을 맞다고 본 시험).
-- **guard 안에 넣지 않는 것:** `stateVersion` 같은 옵션. guard는 상태의 뜻을 몰라요(FABLE-8229cb2 6절 판단 그대로). 실행 중 확인은 앱의 시작 함수가 `pending()`과 형식 번호를 봐요(README "앱을 올릴 때").
-- **남은 틈:** ①을 안 지키고(형식 번호 없음) ②도 틀리고 이전 뒤 바이트가 같은 값이면, 옛 단위의 후보가 저장돼요. README 한계에 적었어요.
+- **guard 안에 넣지 않는 것:** `stateVersion` 같은 옵션. guard는 상태의 뜻을 몰라요(FABLE-8229cb2 6절 판단 그대로). 실행 중 확인은 앱의 시작 함수가 `pending()`과 형식 번호를 봐요([REFERENCE](REFERENCE.md#앱을-올릴-때) "앱을 올릴 때").
+- **남은 틈:** ①을 안 지키고(형식 번호 없음) ②도 틀리고 이전 뒤 바이트가 같은 값이면, 옛 단위의 후보가 저장돼요. [LIMITS](LIMITS.md)에 적었어요.
 - **검사:** unit `settle.unit.ts` "I36 migrated before the old entry settled: …"(형식 번호 없음·같은 바이트 → 옛 단위 후보가 저장됨, 틈 재현; 형식 번호 있음 → `conflict`, 쓰기 0, 삭제 0, `resolve('drop', seen)` 거부·아무것도 안 바뀜, `resolve('store', seen)` → 옛 꼴 4·일지 0, 다시 이전 → `{ fmt: 2, total: 4 }`), "4-2 migration while an entry is open …"(같은 것을 다른 꼴로, 저장 후 미삭제는 `drop` + `allowLanded`). 올림 시험표 `test/upgrade.unit.ts`(MASTER-PLAN A16, 0.1.0 코드가 git에서 꺼내 남긴 항목, 25줄, 기록 `test/logs/upgrade-A16.txt`): U3a·S3a `store` → 5000, U3b `drop` 거부 → `store` → 5000, S3b `drop` 거부 → `drop` + `allowLanded` → 5000.
 
 
@@ -567,7 +569,7 @@
 - **왜:** midnight-js 6 핸들에는 `era: 'v8' | 'v9'`가 있고 v8 핸들은 다른 호출 인터페이스를 써요. `wrap`은 핸들의 함수를 안 부르니, `findDeployedContract({ circuitIds })`의 "확인 안 한 회로 거부"가 사라져요.
 - **지키는 곳:** `src/guard.ts` `wrap`.
 - **검사:** unit `calltx.unit.ts` "FABLE-G rec 3 / 4 / 5 / 7: wrap() refuses a v8 handle and honours circuitIds (NotSentError) …"; 변이 X55·X56.
-- **남은 틈:** 실제 v8 핸들로는 안 봤어요(가짜 핸들의 `era`). `circuitIds`는 선택이라, 안 주면 핸들의 회로 거부는 여전히 안 보여요(README에 적음).
+- **남은 틈:** 실제 v8 핸들로는 안 봤어요(가짜 핸들의 `era`). `circuitIds`는 선택이라, 안 주면 핸들의 회로 거부는 여전히 안 보여요([REFERENCE](REFERENCE.md)에 적음).
 
 ### I44. `stored`가 정해진 뒤 `callTx`는 던지지 않아요 (새로, G 권장 2)
 
@@ -591,24 +593,37 @@
 - **왜:** `sdk`를 안 준 guard는 첫 `callTx` 전의 `reconcile()`에서 상수 `LEDGER_ERA`를, 그 뒤에는 `loadSdk().era`를 봤어요. 한쪽만 올리면 시작 때의 `reconcile()`이 틀린 era로 I37을 판정해요.
 - **지키는 곳:** `src/guard.ts`(`ERA` 상수, `loadSdk`의 `era: LEDGER_ERA`, 늦은 불러오기의 `invariant(…'I46')`).
 - **검사:** unit `calltx.unit.ts` "FABLE-G rec 3 / 4 / 5 / 7: … sdk.era read once (I46) …"; runtime `invariant(…'I46')`; model(항목의 era = 이 프로세스 guard의 era 또는 `open({ era })`로 준 값); 변이 X58.
-- **남은 틈:** 만든 뒤 `sdk.era`를 바꾸면 보이지 않아요(새 guard를 만들어야 해요). README에 적었어요.
+- **남은 틈:** 만든 뒤 `sdk.era`를 바꾸면 보이지 않아요(새 guard를 만들어야 해요). [REFERENCE](REFERENCE.md)에 적었어요.
 
 ### I47. 다시 보내는 것은 일지에 적은 그 바이트뿐이고, TTL 전에, 거절됐다고 알리지 않은 호출만이에요 (새로, S8, T3-RESULT; R7 고침)
 
-- **형식:** guard가 이미 넘긴 호출 `e`의 거래 `f'`를 다시 넘기면 ① `bytes(f') = e.tx`(넘길 때 적은 바이트 그대로: 다시 짓거나 다시 증명하지 않음), `ids(f') ⊆ e.txIds`, `ttl(f') = e.ttl`; ② `phase(e) ∈ {submitting, submitted} ∧ e.refused = ⊥ ∧ e.landed = ⊥ ∧ eraOf(e) = E`, 그리고 `e`를 만든 `callTx`가 더는 돌고 있지 않음(R5, 호출 잠금); ③ 체인 시간 `< e.ttl`이고 그 시각까지 `e`의 번호가 체인에 하나도 없음; ④ 넘기기 **전에** `e.resent`를 하나 올려 일지에 적음, `e.resent ≤ RESEND_MAX = 3`(R7: 마지막 넘기기를 지갑이 거절했고 **사람이 누른 것**이면 그 위로도); ⑤ 이 비공개 상태의 잠금을 쥐고, 이 guard의 계정(`scopeHere`)일 때만.
+- **형식:** guard가 이미 넘긴 호출 `e`의 거래 `f'`를 다시 넘기면 ① `bytes(f') = e.tx`(넘길 때 적은 바이트 그대로: 다시 짓거나 다시 증명하지 않음), `ids(f') ⊆ e.txIds`, `ttl(f') = e.ttl`; ② `phase(e) ∈ {submitting, submitted} ∧ e.refused = ⊥ ∧ e.landed = ⊥ ∧ eraOf(e) = E`, 그리고 `e`를 만든 `callTx`가 더는 돌고 있지 않음(R5, 호출 잠금); ③ 체인 시간 `< e.ttl`이고 그 시각까지 `e`의 번호가 체인에 하나도 없음; ④ 넘기기 **전에** `e.resent`를 하나 올려 일지에 적음, `e.resent ≤ RESEND_MAX = 3`(R7·R10: 마지막 넘기기를 지갑이 거절했고 **사람이 같은 요청을 다시 누른 것**이면 그 위로도); ⑤ 이 비공개 상태의 잠금을 쥐고, 이 guard의 계정(`scopeHere`)일 때만; ⑥ R10: 마지막 넘기기를 지갑이 거절했으면(`e.noResend ≠ ⊥`, 또는 그 거절을 이 guard가 메모리로 기억하면) `sameRequest(e, 이번 누름) = true`인 `callTx`·`open()`일 때만.
 - **왜:** T3 측정(gate 3, [T3-RESULT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md))에서 앱이 직접 짠 대조군은 "TTL 전에 같은 바이트를 다시 넘기기"로 제출 직전·도중에 끊긴 호출을 착지시켰는데, call-guard는 그 호출을 TTL+여유까지 `pending`으로 두고 `dropped` 뒤 앱이 새로 요청하게 했어요(체인 시간과 사람 개입이 더 듦). 같은 바이트만 다시 보내면 두 번 적용될 수 없어요: 원장은 한 거래 번호를 한 번만 적용하고(이미 들어간 사본이면 노드가 거부, replay protection), TTL이 지나면 받지 않아요. 다시 지으면 새 번호라 이 보장이 사라져요.
 - **지키는 곳:** `src/guard.ts`: `submitTx` 감싸개가 넘기기 직전 `sdk.txBytes(finalized)`를 `submitting` 기록에 함께 적어요(`JournalEntry.tx`, 16진수). `resend(e, held, time)`은 `settle(…, mayResend)`에서만 불려요: `reconcile()`과 B1 자리 정리(`takeSlot`)가 `pending`(`not-on-chain`)을 정할 때예요. `sdk.fromBytes(bytes, era)`로 되살리고, `checkResend`로 확인한 뒤 횟수를 적고 넘겨요. 결과는 `pending`, `reason: 'resent'`, `retryAfterMs`는 기다린 만큼이에요. 넘기기가 지갑 거절이면 `noResend`를 적어요(R4까지는 `refused`였어요, I35 R5; 그 뒤는 아래 R7). 지갑의 답은 기다리지 않아요(I49): 답은 나중에 `lateAnswer()`가 듣고, 결과의 `detail`에는 그때까지 들은 것만 실려요. `callTx` 자신은 다시 보내지 않아요(I45: 한 호출에 한 번의 넘기기, 그 뒤 기다림).
 - **기다리는 동안 잠금을 쥐지 않아요(ACCEPTANCE-RC3 주의 2):** `reconcile()`·`watch()`는 다시 보낸 뒤 잠금을 놓고 블록을 기다렸다가(`waitMs`까지), 다시 잠그고 항목을 다시 읽어 한 번 더 정리해요. 그동안 다른 차례·다른 탭은 `busy`가 아니라 `pending`(`resent`)이에요. `reconcile({ deadlineMs })`의 기한이 먼저 오면 결과는 `pending`(`resent`, `kept`)이고 뒤에 남는 일이 없어요(예전: `busy`이고 `waitMs`가 끝날 때까지 계속 `busy`). `callTx`·`open()`의 자리 정리도 R5부터 잠금을 놓고 기다렸다가 자리를 다시 잡아요(호출 잠금은 쥔 채라 다른 누름은 그동안 거절돼요). 잠금이 없으니 다른 차례가 바로 또 보내지 않게, 마지막 다시 보내기에서 `waitMs − pollMs`가 지나야 다음 것을 보내요(같은 guard는 단조 시계, 다른 탭은 항목의 `updatedAt`). `watch()`는 `resent` 항목을 `offlineMs`(기본 15초) 안에 다시 봐요. 검사: unit `busy.unit.ts`, 변이 X128·X129.
 - **R7: 지갑의 거절은 끝이 아니에요(검토 2026-12-23).** 찾은 틈: 스스로 다시 보낸 것이나 호출이 끝난 뒤의 늦은 답이 "Wallet is locked"이면 `noResend`가 영영 남아서, 사람이 지갑을 열고 눌러도 TTL + 여유(약 12분)까지 모든 누름이 거절됐어요. 화면은 "지갑을 열어 주세요"라고 말하는데 열어도 소용이 없었어요.
-  - 고른 것: **누름(`callTx`·`open()`)이 같은 바이트를 바로 이어 보내요**(`RESEND_MAX`를 넘어서도). 같은 거래 번호라 몇 번을 보내도 한 번만 들어가요. `reconcile()`·`watch()`는 **다시 보내기**가 거절된 것만 `RESEND_MAX`와 간격 안에서 스스로 이어 보내요. 호출 **자체**의 늦은 거절은 스스로 보내지 않아요(사람이 "아니요"를 눌렀을 수 있고, 그것을 무르는 것도 사람이에요).
-  - 고르지 않은 것: 거절된 항목처럼 옆으로 옮기고 새 호출을 보내기. 새로 지은 거래는 번호가 달라서 앞 것과 **둘 다** 들어갈 수 있어요.
+  - 고른 것: **같은 요청을 다시 누르면 같은 바이트를 바로 이어 보내요**(`RESEND_MAX`를 넘어서도). 같은 거래 번호라 몇 번을 보내도 한 번만 들어가요.
   - 결과: 거절이 오면 기다림을 바로 끝내고 `pending`, `reason: 'hand-over-refused'`예요. 시작 길은 "지갑을 열고 다시 눌러 주세요"(`wallet-refused`, `sendAgain: true`), ui·flow는 "지갑을 여세요"라고 하고 새 요청을 내지 않아요.
   - 앞 넘기기에 온 늦은 거절은 그 뒤의 넘기기에 대해 아무 말도 아니에요: 몇 번째 넘기기의 답인지(`resent`)를 같이 봐요.
-  - 형식: `누름이 아님 ∧ 마지막 넘기기가 거절됨 ⇒ e.resent > 0`(다시 보낸 적이 있을 때만 스스로 또 보냄).
-- **런타임 검사:** `checkResend(e, info, again, { press, refusedLast, max })`(`src/core/invariants.ts`): 단계, `refused`·`landed`, 바이트 같음, 번호 ⊆, TTL 같음, R7: 누르지 않았는데 지갑이 거절한 호출을 보내지 않음, 거절된 적 없이 `max`를 넘지 않음. 어기면 `InvariantError('I47')`이고 아무것도 넘기지 않아요.
+- **R10: 누가 다시 보내게 할 수 있나(독립 검토 2026-12-23, MUST 1).** 찾은 구멍: 늦게 거절된 요청 X가 있을 때 사람이 **다른** 요청 Y를 누르면, R7의 "누름"이 X의 바이트를 다시 넘겼어요. 사람이 거절한 X가 들어갔고, 그 말은 `earlier`로만 나갔어요. 또 다시 보낸 것이 거절되면 `reconcile()`·`watch()`가 두 번 더 지갑 창을 띄웠어요. 잠긴 지갑과 "아니요"를 누른 사람은 여기서 같은 모양이라, 둘 다 사람이 거절한 것으로 봐요. 고른 동작:
+
+  | 거절된 X가 자리에 있을 때 | X의 바이트 | 이번 누름 |
+  |---|---|---|
+  | 같은 요청을 누름(`sameRequest = true`) | 이어 보냄 | X의 결과를 돌려줌 |
+  | 분명히 다른 요청 Y(`false`) | **안 보냄**. X는 보통의 거절된 호출이 됨(`refused = noResend`, 쓰기 하나) | S8 그대로: X를 체인에 묻고, 옆으로 옮기고, 거절부터 30초 창을 지킨 뒤 Y가 감. Y의 결과에 `earlier` = X(`refused-until-ttl`, 옆 키, `sameRequest: false`) |
+  | 비교할 수 없음(`undefined`: `req` 없는 옛 항목, 인자를 안 준 `open()`, 지문을 못 뜨는 인자) | 안 보냄 | 안 보냄: X가 정해질 때까지(많아야 TTL + 여유) `PendingCallError` |
+  | 누름 없음(`reconcile()`, `watch()`, 다른 탭, 새로 고침) | 안 보냄 | – |
+
+  - **왜 S8의 길인가:** Y를 12분 막는 것은 X를 원하지 않는 사람에게 벌이에요. X를 지나가는 것의 위험은 하나예요: 거절됐다던 X가 실은 넘겨졌고 늦게 들어감. S8이 이미 그 위험을 다뤄요(보내기 직전에 다시 물음, 30초 창, `passedBy`·`passedRefused`, 둘 다 들어가면 `double-landing`으로 사람에게). 새 길을 만들지 않고 X를 그 상태로 옮겨요.
+  - X가 Y의 바이트보다 먼저 보이면: Y를 짓기 전이면 X를 저장하고 Y를 그 위에 지어 보내요(`earlier`). Y를 증명한 뒤면 Y는 옛 상태 위에 지은 것이라 보내지 않고 `RefusedCallLandedError`(`settled.sameRequest = false`)예요. 시작 길은 "방금 누른 요청은 보내지 않았으니 다시 눌러 주세요"(`not-sent`)라고 해요.
+  - 거절을 일지에 못 적으면 그 페이지의 guard는 메모리로 기억해 스스로 보내지 않아요. `lateAnswer()`는 거절을 **들은 때**의 시각을 적어요(30초 창이 그때부터예요).
+  - 형식: `e.noResend ≠ ⊥ ∧ 누름 y ∧ sameRequest(e, y) = false ⇒ e'.refused = e.noResend ∧ e의 바이트는 다시 나가지 않음`. `누름이 아님 ∧ 마지막 넘기기가 거절됨 ⇒ 다시 보내지 않음`.
+  - **대가와 남는 것:** ① 끊긴 뒤 지갑이 잠겨 있으면 저절로 다시 보내는 것은 한 번이고, 그 뒤는 사람이 눌러야 이어져요. ② 페이지가 없을 때 준 거절은 아무도 못 들었으니, 다시 열면 한 번 더 보내요(지갑 창이 한 번 더 뜰 수 있음). ③ 다른 요청에 밀려 옆으로 간 X를 다시 누르면 같은 거래가 아니라 **새 거래**예요(S8 규칙대로 앞 것을 먼저 물음). ④ ui·flow는 거절된 X가 있는 동안 새 요청을 내지 않아요: 보내지는 않지만 TTL + 여유까지 기다려요.
+  - 검사: unit `pressed.unit.ts`(19줄), `silent.unit.ts`, `start.unit.ts` 4g; 올림 `upgrade.rc3.ts` 2; model 누름마다 요청 비교와 `refusedThen` 단계; devnet `test/devnet/refused-late.ts`; 변이 X200–X211·X213·X215·X216.
+- **런타임 검사:** `checkResend(e, info, again, { press, refusedLast, max })`(`src/core/invariants.ts`): 단계, `refused`·`landed`, 바이트 같음, 번호 ⊆, TTL 같음, R7·R10: 지갑이 거절한 호출은 같은 요청의 누름(`press`)이 아니면 보내지 않음, 거절된 적 없이 `max`를 넘지 않음. 어기면 `InvariantError('I47')`이고 아무것도 넘기지 않아요.
 - **검사:** unit `calltx.unit.ts` 31절 "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes (same bytes, no rebuild) by reconcile() and by callTx settling the slot; a copy that already arrived …"(넘긴 바이트를 적음, `reconcile()`·B1이 같은 바이트로 다시 보냄, 이미 들어간 사본은 두 번 적용 안 됨, 최대 3번, 다른 번호를 실은 바이트는 `InvariantError('I47')`); model(`resent` 표시가 붙은 넘기기: 항목 없음·거절된 항목·제출 전 항목·다른 TTL이면 위반, 이미 들어간 사본은 replay protection으로 한 번만, 노드·지갑의 거절은 다시 거절, TTL 뒤는 노드가 거부; 체인 합계 = 기기 합계는 그대로; R7: 누름·스스로를 가려 누가 왜 보냈는지, 거절 없이 3번 넘게 보내지 않는지); 변이 X87–X90. R7: unit `silent.unit.ts` "a refused send again …", "a wallet locked for long …", "the call itself refused late …"; `start.unit.ts`(잠긴 지갑 → 열고 누름); 올림 `upgrade.rc3.ts` 2; 변이 X157·X190–X194.
 - **전제:** 노드는 같은 거래 번호를 두 번 적용하지 않아요(원장 규칙). `sdk.txBytes`·`sdk.fromBytes`가 같은 거래를 오가게 해요(`loadSdk()`는 midnight-js-types의 `LedgerTransaction`으로, 불러올 수 없으면 이 기능을 끔: 그때는 예전처럼 기다리기만). 직접 준 `sdk`에 둘이 없으면 다시 보내지 않아요.
-- **남은 틈:** ① 실제 devnet에서 같은 바이트를 두 번 넘겨 노드의 거부(1010)를 이 갈래에서 다시 보지는 못했어요(공유 devnet에 닿지 않음, [gate3/ACCEPT-S8.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-S8.md)). ② 지갑이 바이트를 바꿔 넘기는 경우(다시 균형을 맞추는 지갑)는 적은 바이트가 노드에 간 바이트가 아니에요: 그런 지갑이면 다시 보내도 착지하지 않고(TTL이 같아 번호가 다름) 예전처럼 TTL+여유 뒤 정리돼요. ③ 다시 보낸 넘기기가 지갑 거절이었는데 그 거절을 적지 못하면(잠금을 잃음·쓰기 실패) 새로 고친 페이지·다른 탭의 다음 정리가 한 번 더 보낼 수 있어요(그 guard 자신은 메모리로 기억해요)(최대 3번, 같은 바이트라 두 번 적용은 없음). 모델이 세는 줄: "I47 sent again: the wallet refused it, but the refusal was not journaled".
+- **남은 틈:** ① 실제 devnet에서 같은 바이트를 두 번 넘겨 노드의 거부(1010)를 이 갈래에서 다시 보지는 못했어요(공유 devnet에 닿지 않음, [gate3/ACCEPT-S8.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-S8.md)). ② 지갑이 바이트를 바꿔 넘기는 경우(다시 균형을 맞추는 지갑)는 적은 바이트가 노드에 간 바이트가 아니에요: 그런 지갑이면 다시 보내도 착지하지 않고(TTL이 같아 번호가 다름) 예전처럼 TTL+여유 뒤 정리돼요. ③ 다시 보낸 넘기기가 지갑 거절이었는데 그 거절을 적지 못하면(잠금을 잃음·쓰기 실패) 새로 고친 페이지·다른 탭의 다음 정리가 한 번 더 보낼 수 있어요(그 guard 자신은 메모리로 기억하고, R10부터 다음 기회에 다시 적어요)(최대 3번, 같은 바이트라 두 번 적용은 없음). 모델이 세는 줄: "I47 sent again: the wallet refused it, but the refusal was not journaled".
 
 ### I48. 자기 망을 아는 저장소가 다른 망이라고 하면 guard는 아무것도 예약·증명·전송하지 않아요 (새로, R4, ACCEPTANCE-RC3 #9)
 
@@ -672,31 +687,36 @@
 - **왜:** 시작 길의 앱은 백업이 없어 기기를 잃으면 비공개 상태를 다 잃었어요(ACCEPTANCE-RC3-R2의 백업 칸). 파일이 있어도 "다 들어 있다"고 잘못 믿게 하면 같은 사고예요. `portable`은 거절된 호출(I35)이 걸린 키를 건너뛰고 `skipped`로만 말하므로, 시작 길이 그것을 사람 말로 바꿔요.
 - **"백업됐다"는 말을 쓰지 않아요.** 아는 것은 파일을 만들었다(또는 그 파일로 복구했다)는 것뿐이에요. 저장했는지, 코드를 적었는지는 몰라요.
 - **호출을 막지 않아요.** 알림은 호출 옆에서 보고, 보다가 실패하면 다음 호출 뒤에 다시 봐요.
+- **담음을 적는 때(R10):** `담음(F*)`은 파일을 건넨 **다음 차례**에 적어요. 그 사이에 페이지가 죽으면 파일 없이 알림만 꺼지는 대신, 알림이 한 번 더 와요(코드는 건네기 전에 적으니 같은 코드). 적을 때 비교 후 쓰기라, 그 사이 다른 탭이나 복구가 적은 것을 덮지 않아요. 변이 B59·B62.
 - **모르는 값:** 코덱이 못 다루는 상태(`'opaque'`)는 어떤 파일에도 못 담아요. 파일을 만들 때마다 말하고(`partialForGood`), 알림은 되풀이하지 않아요.
-- **검사:** `start.backup.ts` "I51 …", `start.backup.prop.ts`(기기 셋의 모형, 걸음마다 알림·값·열린 호출 비교), `start.browser.ts`; 변이 B15–B28.
+- **검사:** `start.backup.ts` "I51 …", `start.backup.prop.ts`(기기 셋의 모형, 걸음마다 알림·값·열린 호출 비교), `start.browser.ts`; 변이 B15–B28·B59·B61·B62.
 
-### I52. 복구 코드는 기기마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 (새로, R8)
+### I52. 복구 코드는 기기와 지갑 계정마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 (새로, R8)
 
-- **형식:** `코드(d) = ⊥`에서 값이 되는 때는 둘뿐이에요: 첫 파일을 만들어 저장한 뒤 건네기 직전, 또는 다른 기기의 파일을 복구한 때(그 파일의 코드). 한 번 있으면 바뀌지 않아요. `makeBackup()`이 준 모든 파일은 그때의 `코드(d)`로 열려요.
+- **형식:** `d`는 기기와 지갑 계정(`scope`)의 짝이에요(R10에서 바로잡음: 전에는 "기기마다 하나"라고 적었지만 코드·`holds`·복구 표시는 늘 계정마다의 저장소에 있었고, 파일도 그 계정의 것만 담아요). `코드(d) = ⊥`에서 값이 되는 때는 둘뿐이에요: 첫 파일을 만들어 저장한 뒤 건네기 직전, 또는 다른 기기의 파일을 복구한 때(그 파일의 코드). 한 번 있으면 바뀌지 않아요. `makeBackup()`이 준 모든 파일은 그때의 `코드(d)`로 열려요.
 - **왜:** 파일마다 코드가 다르면 어느 코드가 어느 파일의 것인지 사람이 모르고, 그러면 파일이 있어도 못 열어요. 새 기기가 복구에 쓴 코드를 이어 쓰면 한 사람에게 코드가 하나로 남고, 잃은 기기에서 만든 옛 파일도 계속 열려요. 이미 제 코드로 파일을 만든 기기는 그 코드를 지켜요(바꾸면 그 기기의 옛 파일이 다른 코드의 것이 돼요). 이때는 문장이 말해요.
 - **본 적 없는 코드가 기기의 코드가 되면 안 돼요.** 처음 판은 파일을 못 만든 때에도 뽑은 코드를 저장했고, 그 기기에 백업을 복구하면 사람이 본 적 없는 코드가 남았어요(모형 시험이 찾음). 지금은 만들어진 파일과 함께만 저장해요.
 - **두 탭:** 저장은 비교 후 쓰기예요. 다른 탭이 먼저 저장했으면 그 코드로 파일을 다시 만들어요.
 - **새지 않음:** 오류·권고·일지·사건·지원 묶음·파일 이름·평문 저장소에 없어요. 저장소의 암호는 기기 비밀이고 곁에 평문으로 있으니, 이 사이트의 코드나 프로필을 읽는 사람에게는 보호가 없어요(START-DETAILS). 복구 칸에 `autocomplete="off"`가 없으면 **브라우저가** 친 코드를 세션 파일에 평문으로 남겨요(`start.browser.ts`가 찾음). 앱 몫이라 START.md가 말해요.
-- **검사:** `start.backup.ts` "I52 …"(19곳), `start.browser.ts` 7(세 프로필의 모든 파일과 보낸 요청), 모형; 변이 B1–B14.
+- **검사:** `start.backup.ts` "I52 …"(19곳), `start.browser.ts` 7(세 프로필의 모든 파일과 보낸 요청), 모형; 변이 B1–B14·B50·B51.
+- **파일 이름의 네 글자(R10):** 계정이 둘이면 파일도 둘이라, 이름에 `SHA-256("call-guard backup label 1:" + 코드)`의 앞 20비트를 네 글자로 넣어요. 같은 코드의 파일은 어느 기기에서 만들어도 같은 글자예요. 계정에서 만들지 않은 까닭: 지갑 주소는 공개라 파일 이름만 보고 누구 것인지 맞춰 볼 수 있어요. 코드는 120비트 임의 값이라 20비트를 알아도 남은 100비트를 맞출 수 없어요. 다른 코드가 같은 글자일 확률은 약 백만분의 일이에요(그때는 `backup-code-other`가 말해요). 변이 B50·B51.
 - **남은 틈:** 코드를 바꾸는 길이 없어요. 샌 코드로 만든 파일은 지우는 수밖에 없어요.
 
 ### I53. 복구는 새 데이터나 갈라진 데이터를 덮지 않고, 결과마다 권고는 하나이며, 끊긴 복구는 끝날 때까지 말해요 (새로, R8)
 
 - **형식:** `restoreBackup(F, 코드)` 뒤에 `값(k)`가 바뀌면 `portable`의 판정이 `fresh`·`newer`·`carried`였어요. 시작 길은 `allowRollback`·`take`·`allowDelete`를 넘기지 않아요. 보고서의 줄이 여럿이면 가장 나쁜 줄 하나가 권고가 돼요(`sayOfReport`).
 - **호출과 겹치지 않아요:** 호출은 `call-guard-start:<이름>:backup` 잠금을 함께 쥐고, 복구는 혼자 쥘 수 있을 때만 시작해요(탭 사이). 갈아 끼우는 상태 위에 호출이 서지 않아요. 잠금 밖에서도 `portable`은 비교 후 쓰기예요.
-- **끊긴 복구:** 쓰기 전에 표시(`restoring`)를 남기고, 끝까지 갔거나 아무것도 안 썼으면 지워요. 표시가 남아 있고 아무도 복구하지 않으면 `onBackup`·`join()`·그 복구가 남긴 `conflict`가 모두 `restore-unfinished`("같은 파일로 한 번 더")예요. "처음이면 새로 참여"를 권하지 않아요: 그러면 갈라져요. 아무 일도 못 한 다른 파일, 그 사이 만든 백업 파일은 이 표시를 지우지 못해요. 사람이 `joinAsNew()`를 고르면 끝나요.
+- **적지 않았던 전제(R10에서 적음):** ① `reconcile()`과 `watch()`는 이 백업 잠금을 **쥐지 않아요.** 복구와 겹칠 수 있고, 그때 안전한 것은 키마다의 잠금과 비교 후 쓰기(I5·I18·I34, `portable` 3.7) 때문이에요. ② 잠금 이름에는 앱 이름만 있고 계정이 없어요. 그래서 한 계정의 복구는 같은 앱의 다른 계정 호출도 기다리게 해요(느릴 뿐 틀리지 않음). ③ 복구 코드·`holds`·`took`·`restoring`은 계정마다의 저장소 기록이에요. 다른 계정으로 시작하면 서로 보이지 않아요.
+- **끊긴 복구:** 파일이 열리고 쓸 것이 정해진 뒤, 첫 쓰기 전에(`beforeWrite`) 표시(`restoring`: 코드와 쓸 키들)를 남기고(R10: 전에는 파일을 열기 전에 적어서, 틀린 코드가 저장됐어요), 끝까지 갔거나 아무것도 안 썼으면 지워요. 표시가 남아 있고 아무도 복구하지 않으면 `onBackup`·`join()`·그 복구가 쓰려던 키의 `conflict`(R10: 다른 키의 `conflict`는 그대로 `landed-but-changed`)가 모두 `restore-unfinished`("같은 파일로 한 번 더")예요. "처음이면 새로 참여"를 권하지 않아요: 그러면 갈라져요. 아무 일도 못 한 다른 파일, 그 사이 만든 백업 파일은 이 표시를 지우지 못해요. 사람이 `joinAsNew()`를 고르면 끝나요.
+- **일부만 들어온 복구(R10):** 한 계약은 넣고 한 계약은 갈라졌으면 문장이 둘 다 말하고(`backup-parted`와 "나머지는 복구했어요"), 들어온 것이 있으니 코드와 `holds`도 이어 써요. 변이 B57·B58.
+- **더 옛 파일에 모르는 요청(R10):** 이 기기가 파일보다 새것이어도, 파일에 실린 요청이 어떻게 됐는지 이 기기가 모르면 "그대로 쓰세요"라고 하지 않아요(`backup-older`, `ok: false`). 아는 경우는 셋이에요: 이 저장소가 만든 파일(`ownFile`), 지금 상태가 바로 그 요청의 결과(`carriedHash`), 전에 복구로 가져와 이 기기가 끝낸 요청(`took`, 마지막 64개). 변이 B52–B54.
 - **`state-missing`의 권고 순서:** 백업으로 복구가 먼저, 새 참여가 나중이에요.
 - **다른 계약의 파일:** 이름(`name`)이 다르다고 거부하지 않아요(앱이 이름을 바꿨을 수 있어요). 넣기는 하고, 이 페이지가 붙지 못한 계약의 상태가 파일에 없으면 `restored`의 문장이 그렇게 말해요.
-- **검사:** `start.backup.ts` "I53 …", `start.backup.prop.ts`, `start.backup.kill.ts`(걸음마다 SIGKILL), `start.browser.ts` 2–6; 변이 B29–B49. `portable` 자신의 덮지 않음은 `portable.mutants.ts`.
+- **검사:** `start.backup.ts` "I53 …", `start.backup.prop.ts`, `start.backup.kill.ts`(걸음마다 SIGKILL), `start.browser.ts` 2–6; 변이 B29–B49·B52–B58·B60. `portable` 자신의 덮지 않음은 `portable.mutants.ts`.
 - **남은 틈(말로 적어 두는 것):**
   - 파일을 만든 뒤의 변경과 요청은 새 기기가 몰라요. 받은 파일이 가장 새것인지도 늘 알지는 못해요.
   - 같은 백업을 두 기기에서 다 쓰면 갈라지고, 합치지 못해요(`backup-parted`). 실린 호출을 두 기기가 따로 정리한 것만으로도 그 뒤 파일끼리는 갈라져요(세대 표가 달라서).
-  - I50의 "아무도 못 들음" 표시와 요청 지문은 파일에 없어요. 실려 온 호출의 같은 회로는 새 기기에서 한 번 멈춰요. 표시만 남은 착지는 상태만 실려요(문장이 말함).
+  - I50의 "아무도 못 들음" 표시와 요청 지문은 파일에 없어요. 실려 온 호출의 같은 회로는 새 기기에서 한 번 멈춰요. 표시만 남은 착지는 상태만 실리고, 그 키의 이름은 파일의 `untold`에 실려요(R10): 만든 기기와 복구한 기기의 문장이 둘 다 말해요. 그래도 새 기기의 guard는 같은 요청을 멈추지 못해요.
 
 ---
 
@@ -752,7 +772,7 @@
 | I44 | unit, 변이 | unit `calltx.unit.ts` "FABLE-G rec 2 / 9: an undefined candidate is stored and returned (no throw after stored, I44) …"; 변이 X54 | — |
 | I45 | unit, prop, model, 변이 | unit `calltx.unit.ts` "FABLE-G rec 2 / 9: … an SDK retry of submitTx is refused …", "B3 events: …"; prop `invariants.prop.ts` "I12/I13 + I45: a second submitTx of one call is refused …"; model `bsCall`(같은 호출의 둘째 `beforeSubmit`), `tx.sends > 1`; 변이 X44·X59 | `open()` 뒤 앱이 직접 보내는 횟수는 앱 몫(model은 한 번 보내는 앱만 흉내) |
 | I46 | unit, runtime, model, 변이 | unit `calltx.unit.ts` "FABLE-G rec 3 / 4 / 5 / 7: … sdk.era read once (I46) …"; runtime `invariant(…'I46')`(SDK를 늦게 불러올 때); model "B8/I46 entry written with era …"; 변이 X58 | — |
-| I47 | unit, runtime, model, 변이 | unit `calltx.unit.ts` "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"; runtime `checkResend`; model `resent` 넘기기(항목·거절·단계·TTL 확인, replay protection); R7: 누름·스스로를 가림, `silent.unit.ts` 3줄; 변이 X87–X90·X157·X190–X194 | 실제 노드의 같은 번호 거부는 devnet에서 다시 보지 못함(ACCEPT-S8) |
+| I47 | unit, runtime, model, 변이 | unit `calltx.unit.ts` "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"; runtime `checkResend`; model `resent` 넘기기(항목·거절·단계·TTL 확인, replay protection); R7: 누름·스스로를 가림, `silent.unit.ts` 3줄; R10: `pressed.unit.ts`, devnet `refused-late.ts`; 변이 X87–X90·X157·X190–X194·X200–X211 | 실제 노드의 같은 번호 거부는 devnet에서 다시 보지 못함(ACCEPT-S8) |
 | I48 | unit, vault, 변이 | unit `calltx.unit.ts` "I48 a store of another network …"; `vault.network.ts` "I48 …" 2줄(실제 vault, 시작 길); 변이 X136–X138 | 증명 도중 망이 바뀌는 순간은 시험하지 않음 |
 | I49 | unit, runtime, model, 변이 | unit `silent.unit.ts` 20줄, `start.unit.ts` 4d; runtime `checkWaiting`; model `silent`·`silentLost`·`answer`·`tabs`, 연산마다 5초 한도; 변이 X149–X163·X169; devnet은 답 없는 대역 지갑으로(실제 Lace 아님) | 짓기·증명·균형 맞추기와 저장소가 답하지 않는 것 |
 | I50 | unit, runtime, model, 변이 | unit `told.unit.ts`, `start.unit.ts` "I50 …", `start.kill.ts`; runtime `checkTold`, `checkTransition`(`req`, 빈 `refused`); model(체인 기록으로 따로 셈), P-press; 올림 `upgrade.rc3.ts`; 변이 X171–X189·X197–X199 | 다른 기기·지운 저장소·새로 만든 인자; 결과를 돌려주는 몇 밀리초 |
@@ -764,7 +784,7 @@
 
 | 검사 | 부르는 곳 | 조건 |
 |---|---|---|
-| `checkTransition` | `update()` 안, 일지 쓰기 전 (B 묶음 `src/guard.ts:327`) | I12, I13(B 묶음: 원장 시대도; S7: `origin`도; S8: `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`도; R5: `noResend`도; R7: `req`도, `noResend`는 다시 넘기는 쓰기에서만 지움), I35(R5: 다시 보낸 적이 있거나 `noResend`인 항목에 `refused`를 새로 적지 않음), I50(R7: 빈 `refused`는 `landed` 표시에만) |
+| `checkTransition` | `update()` 안, 일지 쓰기 전 (B 묶음 `src/guard.ts:327`) | I12, I13(B 묶음: 원장 시대도; S7: `origin`도; S8: `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`도; R5: `noResend`도; R7: `req`도, `noResend`는 다시 넘기는 쓰기에서만 지움), I35(R5: 다시 보낸 적이 있거나 `noResend`인 항목에 `refused`를 새로 적지 않음; R10: 다른 요청이 지나갈 때 `noResend`와 같은 시각으로는 적음), I50(R7: 빈 `refused`는 `landed` 표시에만) |
 | `checkSubmittable` | 노드에 넘기기 직전, 일지를 다시 읽고 (B 묶음 `src/guard.ts:667`); `open()`이 항목을 적은 뒤 (`:1049`, 그 앞 `invariant(…'I3')` `:1048`) | I3, I4, I21(번호가 16진수) |
 | `checkDecision` | `decide` 직후, 저장·삭제 전 (B 묶음 `src/guard.ts:463`) | I1, I2, I7, I8, I14(S7: block 1 ①②③도; S8: block 1 없는 인덱서의 답은 보인 착지의 저장만), I27, I37, I35(S8: `passedBy` 항목의 저장, `passedBy`·`passedRefused` 항목의 "이미 저장됨" 지우기 금지) |
 | `assertJournalable` | `callTx`의 바탕(빌드 전)·후보(`built` 전), `settle`의 저장 상태(`conflict`로), `resolve({ set })` (`src/core/codec.ts`) | I26 (던지는 것은 `JournalValueError`, `InvariantError` 아님: 제출 전이라 항목을 지움) |
@@ -774,7 +794,7 @@
 | `checkForce(e, era, answer, margin)` | `discard(key, { force })`의 삭제 직전, `stuckReason(e) = null`인 항목만 (G 고침 `src/guard.ts:1109`) | I38(S7: 답의 block 1이 항목의 `origin`과 같음; S8: block 1 없는 인덱서의 답이면 era·`origin` 비교를 놓음) |
 | `checkOpened(durable, want)` | `open()`이 돌려주기 직전, 다시 읽은 항목에 (`opened: false` 길 `src/guard.ts:1181`, 새로 쓴 길 `:1193`) | I42 ① |
 | `invariant(…'I46')` | SDK를 늦게 불러올 때, 예약 전 (`src/guard.ts:680`) | I46 |
-| `checkResend(e, info, again, by)` | 일지의 바이트를 다시 넘기기 직전, 횟수를 적기 전 (S8 `src/guard.ts` `resend`; R7: 누름인지, 마지막 넘기기가 거절됐는지, 한도) | I47 |
+| `checkResend(e, info, again, by)` | 일지의 바이트를 다시 넘기기 직전, 횟수를 적기 전 (S8 `src/guard.ts` `resend`; R7·R10: 같은 요청의 누름인지, 마지막 넘기기가 거절됐는지, 한도) | I47 |
 | `checkTold(marks)` | `callTx`의 바이트가 나가기 직전과 `open()`이 돌려주기 직전, 일지를 다시 읽고 (R7 `checkUntold`, `holdUntold`일 때만) | I50 |
 | `checkWaiting(held)` | 지갑·블록을 기다리기 직전: 넘긴 뒤(`afterHandOver`), 자리의 앞 호출을 다시 보낸 뒤(`waitAgain`) (R5) | I49 2 |
 | `invariant(…'I35')` | 항목을 옆으로 옮기기 직전 (S8 `moveAside`) | I35·I6(옮기는 것은 제출 뒤 단계인 자리의 항목 중 거절된 것, R7: 또는 다른 요청의 I50 표시뿐) |
@@ -802,6 +822,8 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 **R5에서 더한 것(ACCEPTANCE-RC3-R2):** 지갑이 답하지 않는 노드 종류 `silent`(넘긴 뒤 답 없음)·`silentLost`(안 나가고 답 없음), 다시 보내기의 답 `again`(거절·넘긴 뒤 거절·답 없음·오류), 단계 `answer`(답하지 않던 지갑이 이제 답함: 받음·거절·오류·다른 번호, 다른 정리가 도는 동안에도)와 `tabs`(두 탭), `damage: noOrigin`(I14 이전 판이 적은 항목). 새 검사: 연산마다 5초 안에 끝남, 늦은 답이 바꿔도 되는 것은 `noResend`와 번호뿐, `refused`가 새로 적히면 그 단계의 부른 쪽이 거절을 들었어야 함(CE1), 도는 호출의 바이트를 다시 보내면 위반. 예외를 좁혔어요: `untold`는 다시 만든 그 인스턴스에서만(I14 R5), `racedAway`(동시 `reconcile()`이 지운 항목)는 `callTx`가 `kept`라고 **먼저** 말하고 그 뒤에 지워졌을 때만. 끊김(`crash`)도 고쳤어요: 죽은 프로세스는 이제 하던 일이 모두 멈춰요(예전에는 멈춘 자리의 약속만 멈춰서, 지갑의 답을 안 기다리는 새 코드에서는 "죽은" 호출이 계속 돌았어요).
 
 **R7에서 더한 것(2026-12-23):** 모든 시나리오를 `holdUntold` 켬·끔 둘로 돌려요. 단계마다 요청(인자 `yes`·`no`·모름, 회로 둘)이 있고, "알렸다"를 모델이 스스로 셈해요(누름의 결과, 멈춘 누름, `acknowledge()`). 새 검사: 들어갔고 아무도 못 들은 같은 요청 위로 바이트가 나가면 위반(I50, 일지가 아니라 모델의 체인 기록으로), 표시의 모양, 다른 요청이 멈추면 위반, 지문이 바뀌면 위반, 다시 보내기를 누름·스스로로 갈라 봄(I47). 새 손상 `noReq`(옛 판의 항목). 새 속성 **P-press**. 이 모델이 고친 코드에서 찾은 것 여섯: ① 표시를 지운 직후 잠금을 잃은 누름이 아무 말도 안 함 ② 기다리던 호출이 다른 탭이 남긴 표시 위에 `submitted`를 씀 ③ 앞 넘기기에 온 늦은 거절을 마지막 넘기기의 답으로 읽음 ④ `open({ id })`가 표시의 id를 다시 쓰면 둘째 호출을 잃음 ⑤ 표시를 못 적었는데 `landed-untold`라고 함 ⑥ 비교할 수 없는 누름이 다른 두 요청의 표시를 다 지우고 하나만 말함(30,000회 seed 201에서만 나왔어요).
+
+**R10에서 더한 것(2026-12-23):** 단계 `refusedThen`: X를 넘기고 지갑이 거절(호출 중, 끝난 뒤, 다시 보낸 뒤)한 다음, 사이에 다시 시작·`reconcile()`을 끼우고 X나 다른 Y를 눌러요. 모델은 거절을 일지가 아니라 자기 지갑 기록(마지막 넘기기의 답)으로 셈해요. 새 검사: 거절된 바이트가 같은 요청의 누름이 아닌 까닭(다른 요청, 모르는 요청, `reconcile()`, `watch()`)으로 나가면 위반, 다른 요청이 지나갈 때 `refused = noResend`가 아니면 위반, 결과의 `earlier`에 앞 요청이 없으면 위반.
 
 ## 아직 기계로 보지 않는 것
 
@@ -988,7 +1010,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 | X169 | I31/I49 | 기다리는 사이 지워진 항목을 다시 쓰지 않음 |
 | X170 | I7/I47 | 다시 보낸 뒤 기다리는 동안 나중의 실패한 조회가 마지막 분명한 답을 덮음(X100은 이제 `callTx`의 기다림, 이것은 다시 보내기의 기다림) |
 
-R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36·X37·X43·X46·X83·X88–X90·X108·X114·X116·X122·X152·X157·X160·X167–X169의 자리를 다시 맞췄어요(X157은 "새로고침 뒤 누르지도 않았는데 또 보냄", X168은 "`onChange`로 넘긴 것만으로 알린 것으로 침"으로 뜻이 좁아졌어요). 덤은 **207개**예요.
+R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36·X37·X43·X46·X83·X88–X90·X108·X114·X116·X122·X152·X157·X160·X167–X169의 자리를 다시 맞췄어요(X157은 "새로고침 뒤 누르지도 않았는데 또 보냄", X168은 "`onChange`로 넘긴 것만으로 알린 것으로 침"으로 뜻이 좁아졌어요). 덤은 **207개**예요. R10(2026-12-23)에서 X200–X218 19개를 더했고(X218은 R10의 모델 단계가 찾은 앞선 틈: S8의 "한 번 더 정리"가 멈춤 신호를 안 봤어요), X131·X168·X197의 패치를 고친 코드에 맞췄어요.
 
 | 번호 | 조건 | 망가뜨리기 |
 |---|---|---|
@@ -1012,7 +1034,7 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X188 | I50/I47 | 다른 요청의 표식이 다음 호출의 다시 보내기를 막음 |
 | X189 | I50 | 실행 중 검사 checkTold가 아무것도 막지 않음 |
 | X190 | I47 | 지갑이 잠겨 거절된 뒤 잠금을 풀고 눌러도 다시 보내지 않음 |
-| X191 | I47 | 사람이 거절한 호출을 reconcile()이 스스로 다시 보냄 |
+| X191 | I47 | 지갑이 거절한 호출을 reconcile()이 스스로 다시 보냄 |
 | X192 | I47/I13 | 다시 보낸 뒤에도 앞 거절 표시가 남음 (누를 때마다 또 보냄) |
 | X193 | I47 | 앞 전달에 온 늦은 거절을 마지막 전달의 답으로 봄 |
 | X194 | I47 | 지갑이 거절한 다시 보내기를 말하지 않음 ('hand-over-refused' 없음: 지갑을 열라는 말이 안 나옴) |
@@ -1021,5 +1043,24 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X197 | 시작 길 | 시작할 때 돌려준 recovered만으로 알린 것으로 침 |
 | X198 | I50/I22 | 앞 호출이 같은 요청이었는지 말하지 않음 (earlier.sameRequest) |
 | X199 | I50 | 비교할 수 없는 누름이 하나만 알리고 표식을 모두 지움 (안 알린 요청이 두 번 들어감) |
+| X200 | I47 | I47: 다른 요청을 눌러도 지갑이 거절한 앞 호출의 바이트를 다시 보냄 (거절한 것이 들어감) |
+| X201 | I47 | I47: 같은 요청인지 모르는 누름(옛 항목, open()에 args 없음)이 거절된 바이트를 다시 보냄 |
+| X202 | I47 | I47: 다시 보내기가 거절됐으면 reconcile()이 스스로 또 보냄 (아무도 누르지 않은 지갑 창) |
+| X203 | I47 | I47: 늦게 거절된 앞 호출이 다른 요청을 TTL + 여유까지 막음 (옆으로 비키지 않음) |
+| X204 | I35/I47 | I35: 모르는 요청이 늦게 거절된 앞 호출을 지나감 (같은 일이면 두 번) |
+| X205 | I35 | I35: 지나간 호출의 거절 시각을 지금으로 적음 / 정착 창이 마지막 거절이 아니라 처음 안 거절부터 |
+| X206 | I35/I47 | I35: 지나간 호출을 'refused'로 적지 않고 옆으로 옮김 (정착 창과 double-landing이 지켜보지 않음) |
+| X207 | I22/I47 | CE1b: 지나간 호출을 새 호출의 결과(earlier)가 말하지 않음 |
+| X208 | I47 | I47: 거절을 일지에 못 적은 호출(CallNotStoredError)을 같은 페이지의 reconcile()이 다시 보냄 |
+| X209 | I47 | watch(): 기다리라고 한 누름 뒤에도 달라진 것이 없으면 onChange를 부르지 않음 (꺼진 버튼이 돌아오지 않음) |
+| X210 | I47 | watch(): 늦은 거절을 onChange가 말하지 않음 ('다시 눌러 주세요'가 안 보임) |
+| X211 | I47 | 'hand-over-refused'(같은 것을 다시 누르세요)를 누름으로 이어 보낼 수 없는 옛 항목에도 말함 |
+| X212 | I50 | 시작 길: onChange가 이미 말한 결과를 되풀이함 (새 요청 위에 옛 결과가 마지막 말로 남음) |
+| X213 | I47 | 시작 길: 옆으로 옮긴 거절된 요청을 onChange가 "확인 중"으로 줌 (버튼이 12분 동안 안 돌아옴) |
+| X214 | I50 | 시작 길: 까닭 모를 오류 뒤에 onChange가 안 와서 버튼이 꺼진 채로 남음 |
+| X215 | I47 | 시작 길: 다른 요청 때문에 그만둔 거절된 요청을 "확인 중"이라 말함 |
+| X216 | I35 | 시작 길: 거절됐다던 앞 요청이 들어가서 안 보낸 다른 요청을 "이미 반영됐다"고 말함 |
+| X217 | I50 | 시작 길: cg.recovered로 보인 것을 onChange가 한 번 더 말함 |
+| X218 | I18 | reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음) |
 
-I51–I53의 변이 49개(B1–B49)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`.
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`.

@@ -1,0 +1,27 @@
+  11.8s wallet: ready, seed 2
+  30.1s deployed bf16fe54313037f1687c5f3274c32b7bdea3b5c70f03cebe14c482946d9c00b6
+ 128.9s PASS other 1: chain +1 (sum +2; X 1, Y 2), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | Y ok+earlier:wallet-refused/pending | onChange: 
+ 201.0s PASS resend 1: chain +1 (sum +4; X 3, Y 4), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | recover: refused after 2 hand-overs | Y ok+earlier:wallet-refused/pending | onChange: 
+ 252.6s PASS same 1: chain +1 (sum +5; X 5, Y 6), device 1; X's bytes again: by itself 0, on the press 1 | X waiting/checking | X again already-done/saved+earlier:saved/stored | onChange: checking(resent)
+ 308.4s PASS relayed 1: chain +2 (sum +15; X 7, Y 8), device 2; X's bytes again: by itself 0, on the press 0; Y held once | X waiting/checking | Y not-sent/refused-landed+earlier:refused-landed/stored | Y again waiting/checking | onChange: checking(resent), saved(landed-untold)
+ 405.2s PASS other 2: chain +1 (sum +10; X 9, Y 10), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | Y ok+earlier:wallet-refused/pending | onChange: 
+ 477.2s PASS resend 2: chain +1 (sum +12; X 11, Y 12), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | recover: refused after 2 hand-overs | Y ok+earlier:wallet-refused/pending | onChange: 
+ 528.8s PASS same 2: chain +1 (sum +13; X 13, Y 14), device 1; X's bytes again: by itself 0, on the press 1 | X waiting/checking | X again already-done/saved+earlier:saved/stored | onChange: checking(resent)
+ 584.9s PASS relayed 2: chain +2 (sum +31; X 15, Y 16), device 2; X's bytes again: by itself 0, on the press 0; Y held once | X waiting/checking | Y not-sent/refused-landed+earlier:refused-landed/stored | Y again waiting/checking | onChange: checking(resent), saved(landed-untold)
+ 681.4s PASS other 3: chain +1 (sum +18; X 17, Y 18), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | Y ok+earlier:wallet-refused/pending | onChange: 
+ 753.4s PASS resend 3: chain +1 (sum +20; X 19, Y 20), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | recover: refused after 2 hand-overs | Y ok+earlier:wallet-refused/pending | onChange: 
+ 804.0s PASS same 3: chain +1 (sum +21; X 21, Y 22), device 1; X's bytes again: by itself 0, on the press 1 | X waiting/checking | X again already-done/saved+earlier:saved/stored | onChange: checking(resent)
+ 859.4s PASS relayed 3: chain +2 (sum +47; X 23, Y 24), device 2; X's bytes again: by itself 0, on the press 0; Y held once | X waiting/checking | Y not-sent/refused-landed+earlier:refused-landed/stored | Y again waiting/checking | onChange: checking(resent), saved(landed-untold)
+ 956.3s PASS other 4: chain +1 (sum +26; X 25, Y 26), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | Y ok+earlier:wallet-refused/pending | onChange: 
+1028.4s PASS resend 4: chain +1 (sum +28; X 27, Y 28), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | recover: refused after 2 hand-overs | Y ok+earlier:wallet-refused/pending | onChange: 
+1080.4s PASS same 4: chain +1 (sum +29; X 29, Y 30), device 1; X's bytes again: by itself 0, on the press 1 | X waiting/checking | X again already-done/saved+earlier:saved/stored | onChange: checking(resent)
+1136.1s PASS relayed 4: chain +2 (sum +63; X 31, Y 32), device 2; X's bytes again: by itself 0, on the press 0; Y held once | X waiting/checking | Y not-sent/refused-landed+earlier:refused-landed/stored | Y again waiting/checking | onChange: checking(resent), saved(landed-untold)
+1232.6s PASS other 5: chain +1 (sum +34; X 33, Y 34), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | Y ok+earlier:wallet-refused/pending | onChange: 
+1304.6s PASS resend 5: chain +1 (sum +36; X 35, Y 36), device 1; X's bytes again: by itself 0, on the press 0 | X waiting/checking | recover: refused after 2 hand-overs | Y ok+earlier:wallet-refused/pending | onChange: 
+1356.1s PASS same 5: chain +1 (sum +37; X 37, Y 38), device 1; X's bytes again: by itself 0, on the press 1 | X waiting/checking | X again already-done/saved+earlier:saved/stored | onChange: checking(resent)
+1412.7s PASS relayed 5: chain +2 (sum +79; X 39, Y 40), device 2; X's bytes again: by itself 0, on the press 0; Y held once | X waiting/checking | Y not-sent/refused-landed+earlier:refused-landed/stored | Y again waiting/checking | onChange: checking(resent), saved(landed-untold)
+1412.7s other: chain/device 1/1 1/1 1/1 1/1 1/1
+1412.7s resend: chain/device 1/1 1/1 1/1 1/1 1/1
+1412.7s same: chain/device 1/1 1/1 1/1 1/1 1/1
+1412.7s relayed: chain/device 2/2 2/2 2/2 2/2 2/2
+1412.7s refused late on a devnet: 5 round(s) of 4 scenes, 0 failed

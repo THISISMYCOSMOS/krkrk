@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
-import { FakeNet, makeDevice, pendingCall, sk, test, finish, A1, A2, BPW, NETWORK_ID, backupOf, doImport, rowOf, openPayload, type Device } from './portable.fixture.ts';
+import { FakeNet, makeDevice, pendingCall, sk, test, finish, A1, A2, BPW, NETWORK_ID, backupOf, doImport, rowOf, openPayload, forge, type Device } from './portable.fixture.ts';
 import { keyOf, sideKey, stateHash } from './portable.src.ts';
 
 const v = (n: number, tag = 'v') => ({ votes: BigInt(n), tag });
@@ -106,6 +106,11 @@ test('I35: a landed marker (in the slot, moved aside, unscoped) does not keep a 
   assert.deepEqual(r.skipped, []); assert.equal(r.carried, 0);
   const p = await openPayload(r.file); assert.deepEqual(p.journal, []);
   assert.deepEqual(p.contracts.flatMap((c: any) => c.points.map((pt: any) => pt.privateStateId)).sort(), ['s1', 's2', 'x']);
+  // the marker stays here, but the file names the keys (2.3.5): the device that imports them cannot know it otherwise
+  assert.deepEqual(p.untold.sort(), [k1, k2, kx].sort());
+  const b = await makeDevice('B', net); const got = await doImport(b, r.file); assert.deepEqual(got.rows.filter((x) => x.untold).map((x) => x.key).sort(), [k1, k2, kx].sort()); assert.equal(b.journal.m.size, 0, 'no marker is made there');
+  assert.equal((await openPayload((await backupOf((await source()).a)).file)).untold, undefined, 'absent when there is none');
+  for (const bad of ['x', [1], {}]) assert.equal(rowOf(await doImport(b, await forge(r.file, (q) => { q.untold = bad; }))).verdict, 'unreadable', JSON.stringify(bad));
   // the same three without `landed`: refused, maybe still landing -> skipped as before
   mark(k1, 's1', A1, v(1), { landed: undefined }); mark(sideKey(k2, 'm-s2'), 's2', A1, v(2), { slot: k2, landed: undefined }); mark(keyOf(A2, 'x'), 'x', A2, v(3), { scope: undefined, landed: undefined });
   assert.deepEqual((await backupOf(a)).skipped.map((x) => [x.key, x.reason]).sort(), [[k1, 'busy'], [k2, 'busy'], [kx, 'busy']].sort());

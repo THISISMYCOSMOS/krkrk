@@ -256,7 +256,12 @@ export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal }
  * retrying callTx) still give one pass per delay. It only calls reconcile(): no decision of its own.
  */
 export interface WatchOptions {
-  /** Called after a pass whenever the results (key, entry id, outcome, journal) differ from the last ones told; the first pass always. */
+  /**
+   * Called after a pass whenever the results (key, entry id, outcome, journal, and whether the wallet refused the last
+   * hand-over: 'hand-over-refused') differ from the last ones told; the first pass always, and so is the next pass after a
+   * callTx / open() of this guard ended with an entry still open or was refused because of one: whoever was told "wait"
+   * then hears how it stands now, also when it is over and nothing differs from before that press.
+   */
   onChange?: (results: SettleResult[]) => void;
   /**
    * A pass that threw (InvariantError, the journal could not list): told here, asked again after offlineMs. An
@@ -369,9 +374,10 @@ const SHOWN_BY_MS = 30_000;
  * When this page or process saw a wallet refuse a call (entry id -> monotonic ms). Shared by every guard here, because the
  * wall clock can jump. Another tab or a restarted page has only the entry's own `refused` time (waitedSince).
  */
-const REFUSED_AT = new Map<string, number>();
-const noteRefused = (id: string, at: number) => {
-  REFUSED_AT.delete(id); REFUSED_AT.set(id, at);
+const REFUSED_AT = new Map<string, { at: number; nth: number }>();
+/** nth: which hand-over was refused (0: the call's own, else JournalEntry.resent): a refusal of an earlier one says nothing about when the last one was refused. */
+const noteRefused = (id: string, at: number, nth: number) => {
+  REFUSED_AT.delete(id); REFUSED_AT.set(id, { at, nth });
   if (REFUSED_AT.size > 256) REFUSED_AT.delete(REFUSED_AT.keys().next().value!); // oldest first: its window is long over
 };
 
@@ -755,6 +761,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return gone === null ? r : { ...r, journal: 'unknown', detail: `${r.detail}; ${gone}, so whether reconcile() can settle the call then is unknown (I31)` };
   }
 
+  /** I47: who has journaled bytes sent again: reconcile() / watch() by themselves, a press of another request (or one that cannot be told), a press of this very request. */
+  type By = 'after' | 'call' | 'press';
   type Settled = { outcome: Outcome; detail: string; journal: JournalState; found?: ChainAnswer['found']; retryAfterMs?: number; storedHash?: string; chainTime?: string; reason?: SettleReason; fault?: string;
     /** I47: its bytes were just sent again: the caller waits (ms) with the lock released, then settles once more (afterResend with the note). */
     wait?: { ms: number; note: () => string } };
@@ -805,13 +813,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * Decide one entry and carry out the decision. ans: a chain answer already in hand (callTx's wait loop).
    * mayResend (I47, T3-RESULT): reconcile() and B1 (callTx / open() settling the slot's earlier entry) send a sent call's
    * journaled bytes again when the chain shows none of its ids before its TTL (resend), then wait for them as callTx does:
-   * 'after' (reconcile) and 'call' (callTx / open(), which hold the call lock): the caller waits for them with the lock
-   * released (`wait`) and settles once more. callTx's own settles never do (it has just handed them over).
+   * 'after' (reconcile), 'call' and 'press' (callTx / open(), which hold the call lock; 'press' only when what was pressed is
+   * this very request, sameRequest true): the caller waits for them with the lock released (`wait`) and settles once more.
+   * callTx's own settles never do (it has just handed them over).
    * told (ACCEPTANCE-RC3 #1, I50): the caller tells the press waiting for it at once that this call landed (callTx's own result,
    * RefusedCallLandedError, the held press of the same request), so its entry goes; otherwise it stays as a marker
    * (markLanded): always for a refused call, with holdUntold for any.
    */
-  async function settle(e: JournalEntry, held: () => boolean, ans?: Extract<Observation, { pre: false }>['chain'], mayResend: false | 'after' | 'call' = false, told = false): Promise<Settled> {
+  async function settle(e: JournalEntry, held: () => boolean, ans?: Extract<Observation, { pre: false }>['chain'], mayResend: false | By = false, told = false): Promise<Settled> {
     let o: Observation;
     let outOfRange: JournalValueError | undefined;
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
@@ -836,10 +845,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let pre = ''; // I47: what a send again that did not happen says
     let unsure = false; // I31: a journal write of this settle failed, so 'kept' needs a read back
     if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' && !o.pre && o.chain.ok) {
-      const again = await resend(e, held, o.chain.answer.time, mayResend === 'call');
+      const again = await resend(e, held, o.chain.answer.time, mayResend);
       if (again && again.left > 0) {
         const k = await readBack(e); // I31
-        return { ...afterResend({ outcome: 'pending', detail: d.detail + k.note, journal: k.journal, retryAfterMs: d.retryAfterMs, reason: reasonNow(e, d) }, again.note()), ...(again.sent || mayResend === 'call' ? { wait: { ms: again.left, note: again.note } } : {}) };
+        return { ...afterResend({ outcome: 'pending', detail: d.detail + k.note, journal: k.journal, retryAfterMs: d.retryAfterMs, reason: reasonNow(e, d) }, again.note()), ...(again.sent || mayResend !== 'after' ? { wait: { ms: again.left, note: again.note } } : {}) };
       }
       if (again) { pre = `${again.note()}; `; unsure = !!again.fault; }
     }
@@ -876,15 +885,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
     const reason = after ? 'refused-landed' as const : mark && isUntoldMark(e) ? 'landed-untold' as const : reasonNow(e, d); // (not marked: the write failed, the next pass does it)
-    const retryAfterMs = reason === 'hand-over-refused' ? (e.resent && e.resent < RESEND_MAX && d.retryAfterMs !== undefined ? Math.min(d.retryAfterMs, waitMs) : d.retryAfterMs)
-      : !mayResend && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
+    const retryAfterMs = !mayResend && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
     return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs, found,
       ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(reason !== undefined ? { reason } : {}) };
   }
-  /** I47: a call not on chain yet whose last hand-over the wallet refused after callTx had answered, and that a press can still hand over again. */
+  /** I47: a call whose last hand-over the wallet refused after callTx had answered. */
   const refusedLast = (e: JournalEntry) => !!e.noResend || refusedHere(e);
+  /** 'hand-over-refused' only while a press of the same request can hand it over again: its bytes are journaled, and so is which request it was (req). */
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
-    d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA ? 'hand-over-refused' : d.reason;
+    d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused' : d.reason;
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
   const afterResend = (r: Settled, note: string): Settled => ({ ...r, detail: `${note}; ${r.detail}`, ...(r.outcome === 'pending' && r.reason === 'not-on-chain' ? { reason: 'resent' as const, retryAfterMs: Math.min(r.retryAfterMs ?? waitMs, waitMs) } : {}) });
@@ -999,18 +1008,23 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const HAND_OVER_REFUSED = new Map<string, number>(); // entry id -> which hand-over (0: the call's own, else `resent`): known here at once, also if the write below fails
   /** An answer to an earlier hand-over than the last one says nothing about the last one (another tab may have sent it on). */
   const refusedHere = (e: Pick<JournalEntry, 'id' | 'resent'>) => HAND_OVER_REFUSED.get(e.id) === (e.resent ?? 0);
+  const noteNo = (id: string, nth: number) => {
+    noteRefused(id, clock.mono(), nth); HAND_OVER_REFUSED.set(id, Math.max(nth, HAND_OVER_REFUSED.get(id) ?? 0));
+    if (HAND_OVER_REFUSED.size > 256) HAND_OVER_REFUSED.delete(HAND_OVER_REFUSED.keys().next().value!);
+  };
   async function lateAnswer(e: Pick<JournalEntry, 'key' | 'id' | 'txIds' | 'resent'>, a: Answer): Promise<void> {
     const no = !a.ok && walletRefused(a.err);
     const id = a.ok && typeof a.id === 'string' ? normTxId(a.id) : null;
-    const nth = e.resent ?? 0;
-    if (no) { HAND_OVER_REFUSED.set(e.id, Math.max(nth, HAND_OVER_REFUSED.get(e.id) ?? 0)); if (HAND_OVER_REFUSED.size > 256) HAND_OVER_REFUSED.delete(HAND_OVER_REFUSED.keys().next().value!); }
+    const nth = e.resent ?? 0; const heard = new Date(clock.wall()).toISOString(); // (the lock may take a while)
+    if (no) noteNo(e.id, nth);
     if (!no && (id === null || e.txIds?.includes(id))) return;
     try {
       await retake(e.key, async (held) => {
         const cur = await journal.get(e.key);
         if (!cur || cur.id !== e.id || isPreSubmit(cur) || cur.refused || isLandedMark(cur) || stuckReason(cur) !== null || !held()) return; // (a damaged entry is a person's, I21)
-        if (no ? !cur.noResend && (cur.resent ?? 0) === nth : !cur.txIds?.includes(id!)) await update(cur, no ? { noResend: iso() } : { txIds: [id!, ...(cur.txIds ?? [])] });
+        if (no ? !cur.noResend && (cur.resent ?? 0) === nth : !cur.txIds?.includes(id!)) await update(cur, no ? { noResend: heard } : { txIds: [id!, ...(cur.txIds ?? [])] });
       });
+      if (no) poke(0); // the person was told "checking": from now on it waits for them (a running watch says so)
     } catch (err) { if (err instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: err.message }); fail(err); } }
   }
 
@@ -1034,14 +1048,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * twice. null: nothing sent and nothing to say; sent false: a note on why not. left: ms to wait for it to land (0: do not).
    * Not again while the last send again may still be on its way (RESEND_GAP_MS since it, in any tab: the entry's updatedAt):
    * the lock is not held during that wait (ACCEPTANCE-RC3 caution 2), so a second pass must not use up RESEND_MAX.
-   * Nor while the call itself still runs (I49: it waits with the lock released; inCall: the running call is the caller).
+   * Nor while the call itself still runs (I49: it waits with the lock released; by 'call' / 'press': the running call is the caller).
    * The wallet's answer is not waited for (I49: it may never come); note() says what it was once it is known.
-   * A refusal (HAND_OVER_REFUSED / noResend: a send again the wallet refused, or the call itself, late) ends nothing for good:
-   * it is most often a locked wallet, and the bytes are the same, so sending them again can never do the request twice.
-   * A press (inCall) sends them again at once, also after RESEND_MAX: it is the person who asks. By itself reconcile() goes on
-   * within RESEND_MAX and the gap when it was a send again that was refused, and never when it was the call itself: a person may
-   * have said no, and only a person takes that back. The call is not moved aside for the next one (as a refusal the app was
-   * told is, S8): then two different transactions could land.
+   * by (independent review 2026-12-23): a refusal of the last hand-over (HAND_OVER_REFUSED / noResend: a send again, or the call
+   * itself, late) is a locked wallet or a person who said no, and the two cannot be told apart. So from then on only a press
+   * of THIS request ('press') sends the bytes again, at once and also after RESEND_MAX: that person asks for exactly this, and the
+   * same bytes can never do it twice. Never reconcile() / watch() ('after'), and never a press of another request or of one that
+   * cannot be compared ('call'): what the person refused would land on the way to something else they wanted. The clearly
+   * other request does not wait for it: takeSlot() moves it aside, as a refusal the app was told is (S8).
    */
   const RESEND_MAX = 3;
   const RESEND_GAP_MS = Math.max(0, waitMs - pollMs); // waitFor() ends no sooner than this
@@ -1056,18 +1070,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (refusedHere(e)) await within(RETAKE_MS, AGAIN.get(e.id) ?? Promise.resolve());
     return c;
   }
-  async function resend(e: JournalEntry, held: () => boolean, time: Date, inCall: boolean): Promise<{ sent: boolean; note: () => string; left: number; fault?: true } | null> {
+  async function resend(e: JournalEntry, held: () => boolean, time: Date, by: By): Promise<{ sent: boolean; note: () => string; left: number; fault?: true } | null> {
     if (typeof e.tx !== 'string' || !e.tx || e.refused || eraOf(e) !== ERA || !validTtl(e.ttl)) return null;
     if (!(time instanceof Date && time.getTime() < Date.parse(e.ttl!)) || !held()) return null;
-    const no = refusedLast(e), asked = no && inCall;
-    if (no && !inCall && !e.resent) return null;
+    const no = refusedLast(e), asked = no && by === 'press';
+    if (no && !asked) return null;
     const not = (note: string, x: { left?: number; fault?: true } = {}) => ({ sent: false, left: 0, note: () => note, ...x });
     if (e.resent && !asked) {
       const mine = sentAgainAt.get(e.id); const ago = mine !== undefined ? performance.now() - mine : Date.now() - Date.parse(e.updatedAt);
       if (ago >= 0 && ago < RESEND_GAP_MS) return not(`its journaled transaction was sent again ${Math.round(ago / 1000)} s ago (${e.resent} of ${RESEND_MAX})`, { left: RESEND_GAP_MS - ago });
     }
     if ((e.resent ?? 0) >= RESEND_MAX && !asked) return null;
-    if (!inCall && await callRunning(e.key)) return null;
+    if (by === 'after' && await callRunning(e.key)) return null;
     // I35 (S8): a refused call beside it that shows landed (or cannot be asked about) stops the send again
     const stop = await asideStops(e.key);
     if (stop !== null) return not(`${stop}, so its journaled transaction was not sent again`);
@@ -1080,7 +1094,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
     try { f = await s.fromBytes(fromHex(e.tx), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
     catch (err) { return not(`its journaled transaction could not be read back (${why(err)}), so it was not sent again`); }
-    checkResend(e, info, again, { press: inCall, refusedLast: no, max: RESEND_MAX });
+    if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
+    checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX });
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press after the wallet had refused it` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
@@ -1111,7 +1126,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I34: the lock was taken over: nothing is written; the new holder settles it as any sent call
     if (!held()) return { unmarked: `${LOST}, so the refusal is not journaled (I34)` };
     let fault: unknown;
-    noteRefused(entry.id, clock.mono());
+    noteRefused(entry.id, clock.mono(), 0);
     try { await update(entry, { refused: new Date(clock.wall()).toISOString() }); } catch (x) { fault = x; }
     let back: JournalEntry | null | undefined; let readFault: unknown;
     try { back = await journal.get(entry.key); } catch (x) { readFault = x; }
@@ -1259,7 +1274,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   function waitedSince(s: JournalEntry, began: number, at: number, wall: number, chainMs: number | undefined): number {
     const here = REFUSED_AT.get(s.id);
-    if (here !== undefined && here <= at) return at - here;
+    if (here !== undefined && here.nth === (s.resent ?? 0) && here.at <= at) return at - here.at;
     const refused = Date.parse(s.refused ?? '');
     const both = Number.isFinite(refused) && chainMs !== undefined ? Math.min(wall, chainMs) - refused : 0;
     return Math.max(at - began, Number.isFinite(both) ? both : 0);
@@ -1272,7 +1287,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * every pollMs until refusedSettleMs has passed since the refusal (waitedSince). The time is read BEFORE the chain is
    * asked: the look that lets the new call go was made after the window ended. began: when this call started (monotonic).
    */
-  async function recheckAside(keys: readonly string[], held: () => boolean, call: JournalEntry, began: number): Promise<string[]> {
+  async function recheckAside(keys: readonly string[], held: () => boolean, call: JournalEntry, began: number, next: Request): Promise<string[]> {
     for (;;) {
       const at = clock.mono(), wall = clock.wall();
       const open: string[] = [];
@@ -1288,7 +1303,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
         const t = performance.now();
         const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, true))); // told: it stops this call right below
-        const x = resultOf(s, r, performance.now() - t);
+        const x = beside(resultOf(s, r, performance.now() - t), s, next);
         emit(settledEvent(x));
         throw new RefusedCallLandedError(s, x);
       }
@@ -1346,6 +1361,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return null;
   }
   /**
+   * I47 (independent review 2026-12-23): the wallet refused the last hand-over of `other` after its callTx had answered (locked, or
+   * the person said no), and now a clearly different request is pressed. Sending `other` on would land what was refused; keeping
+   * the slot would hold the new one up until TTL + margin. So `other` becomes a refused call like one the app was told of (S8):
+   * one durable write, then everything of S8 holds for it (moveAside, the settling window counted from the refusal, passedBy,
+   * 'double-landing'), also if the page dies in between. Never for the same request: that press sends the same bytes on, and a
+   * new transaction for it could do it twice; nor for one that cannot be compared, for the same reason.
+   */
+  async function passOver(other: JournalEntry, held: () => boolean): Promise<void> {
+    if (!held()) throw new PendingCallError(other, `${LOST}; nothing written, not sent (I34)`);
+    const at = other.noResend ?? new Date(clock.wall()).toISOString(); // (known only here when that write had failed)
+    await update(other, { refused: at, noResend: at });
+  }
+  /**
    * I35: a refused call still not on chain (I50: or the marker of another request that landed) steps out of the slot so a new call can take it: the same entry under
    * sideKey(slot, id) with slot set is created first, then the slot's copy is removed by id. A crash between the two
    * leaves two copies of one call (one id, one lock): the next callTx removes the slot's copy, and reconcile() settles
@@ -1380,6 +1408,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * accept(other): an entry that already is this call (B7 open() of a carried entry); the slot is left as it is.
    * I35 (REPORT §1): a call the wallet refused that the chain still does not show is moved aside (moveAside, its key
    * pushed to aside) and the slot is taken; one that landed stops the new call (RefusedCallLandedError, not sent).
+   * I47: so does one whose last hand-over the wallet refused later on, when this is clearly another request (passOver).
    * I47 / I49: that settle may send the earlier call's bytes again: 'wait' (nothing journaled). The caller lets the lock go,
    * asks the chain for past.wait.ms (past.wait.ans) and takes the slot again: this settles it once more, never sending again.
    * past.earlier: what became of the earlier call, for the new call's result (CallResult.earlier).
@@ -1429,9 +1458,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const t = performance.now();
         const again = past.wait?.ans && past.wait.entry.id === other.id ? past.wait : undefined; // its bytes went again, and the wait for them is over
         // told: a refused one that landed, or this same request (I50), stops this call below; another request stays untold
-        const told = !!other.refused || (holdUntold && next !== null && sameRequest(other, next) !== false);
+        const same = next === null ? undefined : sameRequest(other, next);
+        const told = !!other.refused || (holdUntold && next !== null && same !== false);
         const r = await reopened(other, await settleOrKeep(other, async () => {
-          return again ? afterResend(await settle(other, held, again.ans, false, told), again.note()) : settle(other, held, undefined, 'call', told);
+          return again ? afterResend(await settle(other, held, again.ans, false, told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told);
         }));
         if (r.wait) { past.wait = { entry: other, ms: r.wait.ms, note: r.wait.note, held }; return 'wait'; }
         healed = beside(resultOf(other, r, performance.now() - t), other, next);
@@ -1454,8 +1484,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         }
       }
       const mine = healed !== undefined && healed.entry?.id === other.id;
-      if (mine && aside && other.refused && eraOf(other) === ERA && healed!.outcome === 'pending' && (healed!.reason === 'refused-until-ttl' || healed!.reason === 'fail-entirely-until-ttl')) {
-        aside.push(await moveAside(other, held));
+      const waits = mine && !!aside && eraOf(other) === ERA && healed!.outcome === 'pending';
+      if (waits && !other.refused && refusedLast(other) && healed!.sameRequest === false && ['hand-over-refused', 'not-on-chain', 'fail-entirely-until-ttl'].includes(healed!.reason!)) {
+        await passOver(other, held);
+        const { retryAfterMs: _again, ...was } = healed!;
+        past.earlier = { ...was, key: sideKey(other.key, other.id), entry: entryInfo({ ...other, key: sideKey(other.key, other.id), slot: other.key }), reason: 'refused-until-ttl', detail: `the wallet refused its last hand-over (${other.refused}), and another request was pressed: its bytes are not sent again, and that request goes on without it; ${healed!.detail}` };
+        healed = { ...healed!, reason: 'refused-until-ttl' };
+      }
+      if (waits && other.refused && (healed!.reason === 'refused-until-ttl' || healed!.reason === 'fail-entirely-until-ttl')) {
+        aside!.push(await moveAside(other, held));
         if (!held()) throw new PendingCallError(other, `${LOST} after a refused call was moved aside; nothing journaled, not sent (I34)`);
         continue;
       }
@@ -1494,7 +1531,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const past: Past = {};
     /** ACCEPTANCE-RC3-R2 CE1b: an earlier call this one settled away is named on its result, whatever that is (`earlier`). */
     const withEarlier = <T>(x: T): T => {
-      if (past.earlier && typeof x === 'object' && x !== null) { try { Object.defineProperty(x, 'earlier', { value: past.earlier, writable: true, configurable: true, enumerable: true }); } catch { /* a frozen error of someone else's */ } }
+      // a refused call passed over that then showed landed and stopped this one: how it stands now, not how it stood before
+      const now = x instanceof PendingCallError && x.settled !== undefined && x.settled.entry?.id === past.earlier?.entry?.id ? x.settled : past.earlier;
+      if (past.earlier && typeof x === 'object' && x !== null) { try { Object.defineProperty(x, 'earlier', { value: now, writable: true, configurable: true, enumerable: true }); } catch { /* a frozen error of someone else's */ } }
       return x;
     };
     let r: CallResult | typeof BUSY;
@@ -1626,7 +1665,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
         // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
         // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
-        const open = await recheckAside(aside, held, entry, began);
+        const open = await recheckAside(aside, held, entry, began, request);
         // I35 (S8): the refused calls still open are marked as passed by this call before its bytes go, and it journals them
         const past = open.length ? await markPassed(open, entry, held) : [];
         await checkUntold(key, entry, request);
@@ -1690,7 +1729,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         return true;
       };
       inFlight.add(entry.id); // this guard's own passes leave the entry to this call
-      let late = false; // the entry stays and the wallet has not answered yet: its answer goes to lateAnswer()
+      let late = false; // the entry stays and the wallet's answer is not on it (none yet, or a refusal that could not be journaled): lateAnswer()
       try {
         checkWaiting(held()); // I49: the hold this call was handed over under is over
         const w = given ? await landing(entry, given, accepted) : {};
@@ -1723,12 +1762,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           // app can tell "you cancelled" from a failure), but the entry is KEPT, marked refused: a wallet may say so after it
           // relayed the bytes. The next call steps past it after asking the chain (checkAside); reconcile() drops it after
           // TTL + margin. Was: removed at once with no chain look (the action could land twice).
-          // Not journaled (the write failed, the lock was lost, the entry is gone): CallNotStoredError. Unmarked, the entry is settled (and
-          // its bytes may be sent again, I47) as any sent call's, so an app that offered a new request could land the action twice.
+          // Not journaled (the write failed, the lock was lost, the entry is gone): CallNotStoredError. Unmarked, the entry is settled as any
+          // sent call's, so an app that offered a new request could land the action twice. This page does not send its bytes again by
+          // itself (I47: the person has just said no), and tries once more to journal that when this call is over (lateAnswer: noResend).
           let refusal = '';
           if (failed && walletRefused(failed.err)) {
             const x = mark ? { unmarked: 'it landed, and another tab or process has saved it' } : here === false ? { unmarked: aside ? 'another tab moved its entry aside' : 'the journal holds no entry for it (settled by another tab or process, or lost)' } : await refusedCall(entry, held, failed.err);
             if ('refused' in x) return x;
+            if (!mark) { noteNo(entry.id, 0); late = true; }
             refusal = `; the wallet said it refused to send it, but ${x.unmarked}: it is settled from the chain as any sent call (I35)`;
           }
           // Handed over but the submit call failed (transport error or node refusal; 1010 is also the answer for a copy of a tx
@@ -1757,7 +1798,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         throw new CallNotStoredError(entry, r.outcome, r.detail + said + refusal, r.retryAfterMs, { journal: r.journal, cleanup, storedHash: r.storedHash, ...times(entry, r), ...reasonOf(r), ...(cause ? { cause } : {}) });
       } finally {
         inFlight.delete(entry.id);
-        if (late) void given!.then((a) => lateAnswer(entry, a)); // the answer nobody waited for
+        if (late) void given!.then((a) => lateAnswer(entry, a)); // the answer nobody waited for (or that is not journaled yet)
         await registry?.release(entry.id).catch(() => {});
       }
     }
@@ -1902,9 +1943,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const group = lockKeyOf(e.key);
         if (!placed.slice(i + 1).some((p) => lockKeyOf(p.e.key) === group && out[p.at].outcome === 'stored')) continue;
         const t = performance.now();
-        let got: Settled | null | typeof BUSY; let read = false;
-        try { got = (await ownSettle(e, () => stop.reason() !== null, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try { return await reopened(cur, await settle(cur, held)); } finally { Object.assign(e, cur); } })).v; }
-        catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err, read); }
+        let read = false;
+        const run = ownSettle(e, () => stop.reason() !== null, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try { return await reopened(cur, await settle(cur, held)); } finally { Object.assign(e, cur); } });
+        const took: Promise<{ v: Settled | null | typeof BUSY; x?: unknown }> = run.then((x) => ({ v: x.v }), (x: unknown) => ({ v: failed(x, read), x }));
+        const raced = await Promise.race([took, stop.at.then(() => null)]);
+        if (raced === null) { // B1: stopped meanwhile: the result above stands (a decision on it is checked again, I32); this one goes on under its lock and sends its event
+          void took.then((r) => {
+            if (r.v !== null && r.v !== BUSY) emit(settledEvent(resultOf(e, r.v, performance.now() - t)));
+            if (r.x instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: r.x.message }); fail(r.x); }
+          });
+          break;
+        }
+        if (raced.x instanceof InvariantError) broken ??= raced.x;
+        const got = raced.v;
         if (got === null || got === BUSY) continue; // gone meanwhile, or held elsewhere: the result stays as it was
         const y = resultOf(e, got, performance.now() - t);
         emit(settledEvent(y)); out[at] = y;
@@ -1933,6 +1984,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null; let due = Infinity; let stopped = false;
     let running: Promise<SettleResult[]> | null = null; let again = false; let told: string | undefined;
+    const signOf = (rs: SettleResult[]) => JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal, r.reason === 'hand-over-refused']).sort());
     const schedule = (ms: number) => {
       if (stopped) return;
       const wait = Math.max(0, ms); const at = performance.now() + wait;
@@ -1961,7 +2013,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         try {
           const rs = await reconcileFor({ deadlineMs, signal: ctl.signal }, me);
           if (stopped) return rs;
-          const sig = JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal]).sort());
+          const sig = signOf(rs);
           if (sig !== told) { told = sig; try { o.onChange?.(rs); } catch { /* the app's handler must not stop the watch */ } }
           const next = nextDelay(rs); if (next !== undefined) schedule(next);
           return rs;
@@ -1969,7 +2021,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           if (!stopped) {
             // an InvariantError of one entry: the other entries' results of the same pass still reach onChange (always, as told)
             const rs = err instanceof InvariantError && Array.isArray(err.results) ? (err.results as SettleResult[]) : null;
-            if (rs) { told = JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal]).sort()); try { o.onChange?.(rs); } catch { /* as above */ } }
+            if (rs) { told = signOf(rs); try { o.onChange?.(rs); } catch { /* as above */ } }
             try { o.onError?.(err); } catch { /* as above */ } schedule(clamp(offlineMs));
           }
           return [];
@@ -1981,7 +2033,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       return running;
     }
     const me: Watcher = {
-      poke: (ms) => schedule(clamp(ms === 'busy' ? offlineMs : ms)),
+      poke: (ms) => { told = undefined; schedule(clamp(ms === 'busy' ? offlineMs : ms)); },
       // another reconcile()'s results: asked again by the same rules as after a pass of this watch (nothing open: nothing)
       saw: (rs) => { const next = nextDelay(rs); if (next !== undefined) schedule(next); },
       fail: (err) => { if (!stopped) { try { o.onError?.(err); } catch { /* as above */ } } },
@@ -2055,7 +2107,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // state migrated before the old entry settled is the call's STARTING state in the new format ('drop' loses the call,
     // 'store' and migrating again keeps it). So only on the person's explicit word (allowLanded); otherwise nothing changes.
     const droppedLanded = action === 'drop' && s === 'SucceedEntirely';
-    if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (README "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
+    if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (docs/REFERENCE.md "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
     checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
     checkLandedDrop(typeof action === 'string' ? action : 'set', s, allowLanded);
     if (action !== 'drop') {
@@ -2318,7 +2370,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // journals them (passedRefused). A write that fails: its own entry goes (nothing was sent), do not submit.
         if (next) {
           try {
-            const past = aside.length ? await markPassed(await recheckAside(aside, held, entry, began), entry, held) : []; // RC3 #2: its settling window first
+            const past = aside.length ? await markPassed(await recheckAside(aside, held, entry, began, next), entry, held) : []; // RC3 #2: its settling window first
             if (past.length) await update(entry, { passedRefused: past });
             await checkUntold(key, entry, next); // I50
           } catch (err) {

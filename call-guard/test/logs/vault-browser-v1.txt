@@ -1,9 +1,9 @@
-   0.4s Chromium chromium-1243; parts v1,v2,race,v3
-   0.4s === V1: 4 cut methods x 20; after each cut: state (key k) and signing key equal to the last acknowledged write, generation exact; in-flight write on key f cut with the tab: settled (no next mark, H(S) = stateHash), value before or after
-   1.5s PASS META pin: official Level 6.0.0 accepts the META address in Chromium ({"ok":1})
-  29.6s   reload           20/20 equal
-  55.0s   tab close        20/20 equal
-  81.8s   renderer crash   20/20 equal
- 111.7s   browser SIGKILL  20/20 equal
- 111.7s   in-flight key f after the cut: 64 had the new value, 16 the value before (both allowed; all settled); 7 cuts left a next/provisional mark that the first access resolved
- 111.7s PASS V1: 80/80 (state and signing key equal after reload / tab close / renderer crash / browser SIGKILL, 20 each)
+   0.5s Chromium chromium-1243; parts v1,v2,race,v3
+   0.5s === V1: 4 cut methods x 20; after each cut: state (key k) and signing key equal to the last acknowledged write, generation exact; in-flight write on key f cut with the tab: settled (no next mark, H(S) = stateHash), value before or after
+   1.2s PASS META pin: official Level 6.0.0 accepts the META address in Chromium ({"ok":1})
+  28.1s   reload           20/20 equal
+  52.2s   tab close        20/20 equal
+  77.5s   renderer crash   20/20 equal
+ 109.4s   browser SIGKILL  20/20 equal
+ 109.4s   in-flight key f after the cut: 55 had the new value, 25 the value before (both allowed; all settled); 8 cuts left a next/provisional mark that the first access resolved
+ 109.4s PASS V1: 80/80 (state and signing key equal after reload / tab close / renderer crash / browser SIGKILL, 20 each)

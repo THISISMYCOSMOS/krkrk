@@ -26,7 +26,7 @@
 
 ## 1. vault: 공식 Level 저장소를 감싸는 얇은 층
 
-1.0 **결정(M1):** vault는 `levelPrivateStateProvider`(6.0.0)를 감싸고 암호화·계정 분리·비밀번호 교체·남음은 Level 것. 더하는 것: (가) vault 자신의 메타·상태 두 줄 일관성(1.2.4–1.2.5)과 `update()`로 하는 읽고-고치고-쓰기(PROBE L4), Web Locks로 vault 연산 직렬화 (나) 소금 경주 막기(L3, 두 하위 저장소) (다) 세대·계보 (라) 망 기준점(Q4) (마) `environment()`. **README 한계:** `get` 뒤 `set`만 쓰는 앱 코드의 경주는 못 막음. OS 크래시·전원 차단은 마지막 쓰기를 잃을 수 있고 일지 DB와 Level DB 사이 순서는 보장 없음(V1 강제 종료 80/80 밖).
+1.0 **결정(M1):** vault는 `levelPrivateStateProvider`(6.0.0)를 감싸고 암호화·계정 분리·비밀번호 교체·남음은 Level 것. 더하는 것: (가) vault 자신의 메타·상태 두 줄 일관성(1.2.4–1.2.5)과 `update()`로 하는 읽고-고치고-쓰기(PROBE L4), Web Locks로 vault 연산 직렬화 (나) 소금 경주 막기(L3, 두 하위 저장소) (다) 세대·계보 (라) 망 기준점(Q4) (마) `environment()`. **vault/README 한계 1·2:** `get` 뒤 `set`만 쓰는 앱 코드의 경주는 못 막음. OS 크래시·전원 차단은 마지막 쓰기를 잃을 수 있고 일지 DB와 Level DB 사이 순서는 보장 없음(V1 강제 종료 80/80 밖).
 
 ### 1.1 저장 배치 (전부 Level 안, 같은 `accountId`·비밀번호)
 
@@ -52,9 +52,9 @@ interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   /
 1.2.2 **계보 만들기:** 메타 없는 키의 첫 쓰기는 `lineage = root = vaultId.uuid`, `generation = 1`. 상태만 있고 메타가 없으면(vault 전 Level, 공식 가져오기로 들어온 새 id) 같은 방법으로 **받아들여요**(첫 접근 또는 `adopt`).
 1.2.3 **계보 가르기:** `lineage`가 자기 `vaultId.`로 시작하지 않으면(가져온 메타에 처음 쓸 때) `ancestry = [{옛 lineage, 옛 gen}, …].slice(0, 16)`, `lineage = vaultId.새uuid`, `generation = 옛 + 1`, `root` 유지.
 1.2.4 **쓰기 순서**(줄 단위 쓰기라 순서로 원자성을 대신): 키 잠금 안에서 ① M·S 읽기, 1.2.2·1.2.5 ② 새 키면 `cg~index`에 더함 ③ M에 `next = { meta: 완성된 다음 KeyMeta, via }`(메타가 없으면 `ProvisionalMeta`) ④ Level `set`/`remove` ⑤ `next.meta`를 그대로 본값으로 ⑥ 반환. `importRecord`도 같은 ②–⑤. 색인에만 있고 메타가 없는 키는 `list()`가 걸러요.
-1.2.5 **풀기**(문자열 비교, `'opaque'` 포함): `next`가 있으면 `H(S) = next.meta.stateHash` → ⑤를 마저(본값과도 같으면, 즉 같은 값 쓰기여도 ⑤), `H(S) = 본값 stateHash`(임시 메타면 `'absent'`) → `next` 버림(임시 메타면 줄 삭제), 둘 다 아니면 `next`를 버리고 밖 쓰기로. `next`가 없고 `H(S) ≠ M.stateHash`면 **vault 밖 쓰기**: 지우지 않고 같은 계보에서 `generation + 1`, `outsideWrites + 1`, `stateHash = H(S)`, `warning`. 밖 쓰기의 직렬화와 `'opaque'`→`'opaque'` 밖 쓰기 감지는 보장 안 함(README). 메타만 고치므로 `foreign-network`에서도 해요.
+1.2.5 **풀기**(문자열 비교, `'opaque'` 포함): `next`가 있으면 `H(S) = next.meta.stateHash` → ⑤를 마저(본값과도 같으면, 즉 같은 값 쓰기여도 ⑤), `H(S) = 본값 stateHash`(임시 메타면 `'absent'`) → `next` 버림(임시 메타면 줄 삭제), 둘 다 아니면 `next`를 버리고 밖 쓰기로. `next`가 없고 `H(S) ≠ M.stateHash`면 **vault 밖 쓰기**: 지우지 않고 같은 계보에서 `generation + 1`, `outsideWrites + 1`, `stateHash = H(S)`, `warning`. 밖 쓰기의 직렬화와 `'opaque'`→`'opaque'` 밖 쓰기 감지는 보장 안 함(vault/README 한계 3). 메타만 고치므로 `foreign-network`에서도 해요.
 1.2.6 **잠금(Web Locks):** 키 연산 = `call-guard-vault:<name>:all`(shared) → `…:<키>` → `…:index`. 여러 키 연산(`clear`·`clearAll`·`importPrivateStates`·`changePassword`·`archive`·`rebaseNetwork`·초기화) = `…:all`(exclusive) 하나. 순서는 V-I17.
-1.2.6.1 **한 저장소 = 한 잠금 표(REPORT 2026-12-22 §2 바).** 같은 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요. 브라우저 `navigator.locks`는 출처마다 하나라 탭끼리 같아요. Node의 `memoryLocks()`는 **프로세스마다 표 하나**를 돌려줘요(부를 때마다 같은 객체, 꾸러미 사본이 둘이어도 `Symbol.for` 자리 하나). 그래서 vault마다 `memoryLocks()`를 따로 불러도 `create()`는 하나만 들어가고 `update()`는 잃지 않아요. 다른 저장소는 이름이 달라 서로 기다리지 않아요. 이름이 같은 다른 저장소끼리는 기다리기만 해요(잃는 쓰기 없음). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 주면 vault는 그것을 알아보지 못해요(한계, README 12).
+1.2.6.1 **한 저장소 = 한 잠금 표(REPORT 2026-12-22 §2 바).** 같은 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요. 브라우저 `navigator.locks`는 출처마다 하나라 탭끼리 같아요. Node의 `memoryLocks()`는 **프로세스마다 표 하나**를 돌려줘요(부를 때마다 같은 객체, 꾸러미 사본이 둘이어도 `Symbol.for` 자리 하나). 그래서 vault마다 `memoryLocks()`를 따로 불러도 `create()`는 하나만 들어가고 `update()`는 잃지 않아요. 다른 저장소는 이름이 달라 서로 기다리지 않아요. 이름이 같은 다른 저장소끼리는 기다리기만 해요(잃는 쓰기 없음). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 주면 vault는 그것을 알아보지 못해요(vault/README 한계 12).
 1.2.7 망이 다르면 1.6.
 
 ### 1.3 `PrivateStateProvider` 멤버 전부 (6.0.0 `index.d.ts` 1818·1940행)
@@ -111,7 +111,7 @@ interface Vault {                                   // 공식 밖 추가 면
   - `open(addr, id, { check? })`: 키 잠금 안에서 1.2.2·1.2.5 뒤 상태를 읽어요. 없음(메타 없음·지움 표시) → `VaultStateMissingError`(`code: 'CALL_GUARD_VAULT_STATE_MISSING'`, `key`, `tombstone`, `generation`), 쓴 것 0(1.2.5의 메타 정리 말고). **새 상태를 만들지 않아요.** `check`(선택)가 있으면 잠금을 놓은 뒤 저장된 상태로 부르고 `true`가 아니면 `VaultStateMismatchError`(`CALL_GUARD_VAULT_STATE_MISMATCH`, 쓴 것·지운 것 0), 던지면 그 오류 그대로. 체인 공개 값과의 비교는 **앱이 비교 함수를 줄 때만**이고 vault가 그 때문에 체인을 읽지는 않아요. 읽기라 `foreign-network`에서도 돼요. `check`가 함수가 아니면 `InvalidArgumentError`.
   - `create(addr, id, initial)`: 키 잠금 안에서 1.2.2·1.2.5 뒤 상태가 있으면(vault 밖에서 메타 없이 쓰인 것 포함) `VaultStateExistsError`(`CALL_GUARD_VAULT_STATE_EXISTS`, `key`, `generation`), 쓴 것 0. 없으면 1.2.4(`via: 'write'`): 메타가 없으면 1.2.2의 새 계보·세대 1, 지움 표시면 같은 계보 +1. `initial`이 `null`·`undefined`면 `InvalidArgumentError`, 쓴 것 0. 쓰기라 1.6.2를 따라요. 같은 키 잠금이라 두 탭이 동시에 만들면 하나만 들어가요.
   - `update(addr, id, fn, { mustExist: true })`: 없는 키(지움 표시 포함)를 `fn` 전에 `VaultStateMissingError`로 거부. 옵션이 없으면 0.1 그대로 `fn(null)`(열기-또는-만들기, 호환을 위해 둠, join에는 쓰지 않음).
-  - 공식 멤버는 그대로(`get` 없음 = `null`, `set`은 언제나 씀: 배포·호출 저장의 길). join = `open`(실패면 사람에게: 원래 기기·백업, 5.4 `absent`) 또는 사람이 "새 참가자"를 고른 뒤 `create`, 그다음 `findDeployedContract`를 `initialPrivateState` **없이**(6.0.0이 저장된 값을 읽음). `initialPrivateState`를 넘긴 find의 덮어쓰기는 vault가 보통 쓰기와 가리지 못해요(README 한계 10, 정적으로는 audit `A-join-overwrite`·`A-silent-fresh`).
+  - 공식 멤버는 그대로(`get` 없음 = `null`, `set`은 언제나 씀: 배포·호출 저장의 길). join = `open`(실패면 사람에게: 원래 기기·백업, 5.4 `absent`) 또는 사람이 "새 참가자"를 고른 뒤 `create`, 그다음 `findDeployedContract`를 `initialPrivateState` **없이**(6.0.0이 저장된 값을 읽음). `initialPrivateState`를 넘긴 find의 덮어쓰기는 vault가 보통 쓰기와 가리지 못해요(vault/README 한계 10, 정적으로는 audit `A-join-overwrite`·`A-silent-fresh`).
   - 세 오류의 글·칸에 상태 0(V-I16). ui 5.4에서 `VaultStateMissingError`는 `absent` 줄이에요. `VaultStateMismatchError`에 맞는 5.4 줄은 아직 없어요(U1 줄 수 그대로, ui 갈래 몫).
   - 끝 기준: `test/vault.open.ts` 14/14 + 변이 넷 모두 빨강, `test/vault.prop.ts`의 `open`·`create` 단계, lab 장면 28(`test/logs/n1-fix.txt`).
 
@@ -150,6 +150,7 @@ interface BackupPayload {
   contracts: Array<{ contractAddress; export: PrivateStateExport | null /* 지움 표시만 */; points: KeyPoint[] }>;
   signingKeys?: { export: SigningKeyExport; points: Array<KeyPoint & { contractAddress }> };
   journal: JournalEntry[];
+  untold?: string[];   // 2.3.5: 결과를 아무도 못 들은 착지(I50 표시)가 있던 키. 표시 자체는 안 실음
 }
 ```
 
@@ -160,6 +161,7 @@ interface BackupPayload {
 2.3.1 대상은 vault 키 전부 또는 고른 `keys`. `H = 'opaque'`인 키는 `skipped: 'outside-range'`(2.2.2 대조 불가). 계약마다 고른 키를 임시 저장소(1.3.4)에 옮겨 공식 `exportPrivateStates({ password })`.
 2.3.2 **읽는 순서는 키마다 일지 먼저**(guard `pending()`·같은 `JournalStore`의 `get`), 그다음 `vault.meta`·상태. 일지가 `unreadable`이거나 제출 전(`reserved`·`built`) 항목이면 `skipped: 'busy'`(먼저 `reconcile()`). 반대면 그 사이 끝난 호출이 빠져요(PROBE-Q1 X8).
 2.3.3 **대기 일지 싣기:** 내보내는 키의 `submitting`·`submitted` 항목만 `nextPrivateState`·`era`까지 전체로. 가져온 기기가 체인에 물어 마저 정해요.
+2.3.5 **`untold`(R10, 선택):** 실은 키 가운데 I50 표시(`landed`, `refused` 아님)가 있던 키의 이름. 문자열 배열이 아니면 `unreadable`. 가져온 쪽 보고서 줄의 `untold: true`가 돼요. 판정과 쓰기는 이것을 보지 않아요. 없는 옛 파일은 그대로 읽어요.
 2.3.4 vault가 `foreign-network`면 `kind: 'archive'`만 되고 `network`는 적힌 옛 망.
 
 ## 3. 가져오기 판정표
@@ -207,7 +209,7 @@ interface BackupPayload {
 | 두 `ancestry`에 같은 lineage | diverged |
 | 그 밖(같은 root, 16개 안에서 관계 없음) | **unknown** |
 
-3.6 **못 정하는 칸.** 가져온 기기는 첫 쓰기에서 갈라져(1.2.3) 백업 뒤 두 기기가 다 썼으면 `diverged`. 되돌리기는 조상을 남겨(1.3.2) 그 뒤 같은 root의 백업과 관계가 잡혀요. 전제: 끊긴 쓰기는 상태가 바뀌었으면 세대를 정확히 1, 아니면 0 올리고(1.2.4–1.2.5), 판정 전에 1.2.5를 돌려요(3.2.2). 그러면 `unknown`은 **복제 흔적**에만: 같은 `vaultId`가 두 곳(프로필 복사·동기화)이라 같은 계보·세대·다른 해시, 또는 갈라진 기록이 16개를 넘음. 복제 vault에선 `newer`·`older`도 틀릴 수 있어(밖 쓰기도 같음) README에 적고 "어느 백업이 최신인지 판정"이라 쓰지 않아요. 빈 기기에 가져오면 `fresh` + 늘 `sourceMayContinue: true`.
+3.6 **못 정하는 칸.** 가져온 기기는 첫 쓰기에서 갈라져(1.2.3) 백업 뒤 두 기기가 다 썼으면 `diverged`. 되돌리기는 조상을 남겨(1.3.2) 그 뒤 같은 root의 백업과 관계가 잡혀요. 전제: 끊긴 쓰기는 상태가 바뀌었으면 세대를 정확히 1, 아니면 0 올리고(1.2.4–1.2.5), 판정 전에 1.2.5를 돌려요(3.2.2). 그러면 `unknown`은 **복제 흔적**에만: 같은 `vaultId`가 두 곳(프로필 복사·동기화)이라 같은 계보·세대·다른 해시, 또는 갈라진 기록이 16개를 넘음. 복제 vault에선 `newer`·`older`도 틀릴 수 있어(밖 쓰기도 같음) vault/README 한계 8에 적고 "어느 백업이 최신인지 판정"이라 쓰지 않아요. 빈 기기에 가져오면 `fresh` + 늘 `sourceMayContinue: true`.
 
 3.7 **실린 일지 이어 하기(10).** vault 잠금 밖에서 ① `guard.open({ contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState, prevHash, id: entry.id, phase: 'submitted' })`(같은 `id`면 `opened: false`, 아무것도 안 씀. `era`는 guard 것으로 적히므로 3번의 시대 조건이 앞섬) ② R이 fresh·newer면 `importRecord`, same이면 안 씀 ③ 끝에 `guard.reconcile()` 한 번, 그 키의 결과를 `outcome`에. ①–② 사이에 끊기면 다시 가져와 풀려요(3번 예외). `outcome`이 `pending`·`offline`이면 일지에 남고 guard가 이어 정해요(`owner` 그대로).
 
@@ -226,12 +228,12 @@ interface BackupPayload {
 | `working` | `journal`(phase `built`) | 없음 |
 | `submitting` | `beforeSubmit` 사건 | 없음 |
 | `waiting` | `submitted` | 없음 |
-| `done` | `settled stored`, `callTx` 값(`journal` 무엇이든) | 확인 |
-| `not-sent` | `wasNotSent(err)`(이유별 문구, 5.5) | 다시 하기 |
+| `done` | `settled stored`, `callTx` 값(`journal` 무엇이든). 이유 `refused-landed`(거절됐다던 요청이 들어감), `landed-untold`(끊긴 요청이 들어갔는데 아무도 못 들음) | 확인(이 둘은 확인할 때 `acknowledge()`) |
+| `not-sent` | `wasNotSent(err)`(이유별 문구, 5.5), `wasRefused(err)`(`wallet-refused`), `refused-until-ttl` | 다시 하기(거절은 같은 일지의 guard로만) |
 | `dropped` | `settled dropped`(`dropped.failed` 포함) | 다시 하기 |
-| `pending` | `settled pending`, `CallNotStoredError('pending')`, `pending.failed-until-ttl` | 기다림(남은 시간 = `settlesAfter` − `chainTime`, 자동 재확인) |
+| `pending` | `settled pending`, `CallNotStoredError('pending')`, `pending.failed-until-ttl`. 이유 `resent`, `no-wallet-answer`, `hand-over-refused`(I47: ui는 이어 보내는 단추를 주지 않음) | 기다림(남은 시간 = `settlesAfter` − `chainTime`, 자동 재확인) |
 | `offline` | `offline` | 다시 확인 |
-| `needs-decision` | `conflict`, `undecidable`, 5.5 해당 줄 | 운영자만 `resolve(…, seen)` 2단 확인 |
+| `needs-decision` | `conflict`(`double-landing` 포함), `undecidable`, 5.5 해당 줄 | 사용자는 진단 파일 만들기(`doctor-bundle`) 하나. 운영자만 `resolve(…, seen)` 2단 확인 |
 | `busy` | `busy` | 기다림 |
 | `locked` | `unreadable` | 비밀번호 다시. 운영자 `discard` |
 | `foreign` | `foreign` | 계정 바꾸기. 운영자 `discard` |
@@ -240,7 +242,7 @@ interface BackupPayload {
 5.1.1 닫기 경고는 `submitting`·`waiting`에서만. "다시 하기"는 체인 효과 없음이 확인된 `not-sent`·`dropped`에서만(I35), 나머지는 `reconcile()`만. `FailEntirely`는 TTL + 여유 전에는 같은 바이트가 아직 착지할 수 있어 `pending`이에요.
 5.1.2 `journal: 'kept'|'unknown'`이어도 `done`, 뒤에서 `reconcile()`이 비워요. `warning`은 상태를 안 바꾸고 운영자 기록에만.
 5.1.3 문구는 ui 문구 표(한·영, 키 = `상태` 또는 `상태.이유`, 1판 문구가 출발점). `detail`은 화면에 안 나가요.
-5.1.4 전이는 표의 입력으로만, 뒤집혀 온 사건은 `entry.id`·단계 순서로 버려요. guard 결과가 5.5보다 우선. `beforeSubmit`은 `submitting`이 지속 저장된 뒤·`submitTx` 전에 한 번 오는 **기다리지 않는** 사건(`open()`도 같음, README 한 줄).
+5.1.4 전이는 표의 입력으로만, 뒤집혀 온 사건은 `entry.id`·단계 순서로 버려요. guard 결과가 5.5보다 우선. `beforeSubmit`은 `submitting`이 지속 저장된 뒤·`submitTx` 전에 한 번 오는 **기다리지 않는** 사건(`open()`도 같음, docs/REFERENCE.md).
 
 ### 5.2 가져오기 상태
 
@@ -250,9 +252,9 @@ interface BackupPayload {
 |---|---|
 | `fresh`·`newer`·`same` | 확인("원래 기기에서 계속 쓰면 어긋나요"). 지움 표시 `newer`는 운영자 `allowDelete` |
 | `carried` | `outcome`의 5.1 상태 그대로 |
-| `older` | 기기 유지. 운영자 `allowRollback` |
-| `diverged`·`unknown` | 운영자 `take`(`verify` 답 표시) |
-| `busy` | 확인 → `checking` |
+| `older` | 묻지 않고 기기 값을 둠. 운영자 `allowRollback` |
+| `diverged`·`unknown` | 묻지 않고 기기 값을 둠. 운영자 `take`(`verify` 답 표시) |
+| `busy` | 없음. ui가 스스로 `reconcile` → `checking` |
 | `foreign` | 없음("다른 계정 또는 다른(재시작 전) 망의 백업") |
 | `unreadable` | 비밀번호 다시 |
 
@@ -268,7 +270,7 @@ interface BackupPayload {
 |---|---|---|
 | `vault-locked` | 비밀번호 입력 전 | 입력 |
 | `present` | 메타·상태 있음. `'opaque'`면 "백업에 안 실림" 표시 | — |
-| `absent` | 메타 없음 또는 지움 표시 | **원래 기기에서 열거나 백업 가져오기. 다시 투표·새 값 만들기는 권하지 않음** |
+| `absent` | 메타 없음 또는 지움 표시 | **백업 가져오기 하나. 문구가 원래 기기도 말하지만 단추는 없음. 다시 투표·새 값 만들기는 권하지 않음** |
 | `unreadable` | Level 복호화·읽기 실패 | 비밀번호 다시 |
 | `recovering` | 그 키의 일지 항목 있음 | 5.1 그대로 |
 | `foreign-network` | 1.6.2 | "지우지 않았어요" 안내. 운영자 `archive()` → `rebaseNetwork` |

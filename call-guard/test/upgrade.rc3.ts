@@ -2,7 +2,8 @@
 // each version's own FileJournalStore: an upgrade, an old tab beside a new one, a step back.
 //   node test/upgrade.rc3.ts      (UPGRADE_RC3_REF=<git ref>, UPGRADE_GIT_DIR=<dir>: as test/upgrade.unit.ts)
 //   1. entries rc3 left have no `req`: the arguments are not known, so the same circuit is held once, another never (I50)
-//   2. `noResend` as rc3 wrote it ("never again"): rc3 refuses every press until TTL + margin; here the next press goes on (I47)
+//   2. `noResend` as rc3 wrote it: nothing sends those bytes again. rc3 refuses every press until TTL + margin; here a press of another
+//      circuit goes past it, and one of the same circuit is held as in rc3 (no `req`: it may be the same wish), then goes (I47)
 //   3. a marker of this version read by rc3: settled and kept, never a conflict, also after the state moved on. Its next press is
 //      not held (in the slot: sent, and named in `earlier`), or held whatever the request (aside): rc3 knows no requests
 //   4. an open entry of this version settled by rc3: stored and removed, nobody told (the limit of an old tab)
@@ -63,8 +64,10 @@ const HOLD = { holdUntold: true }; let n = 0; const ok = (what: string) => { n++
   const d = device(); d.wallet = 'gone'; const g3 = d.guard(old); await g3.press(); d.wallet = 'locked'; await g3.reconcile(); await new Promise((r) => setTimeout(r, 80)); // sent again, refused
   const e = await d.entry(); assert.deepEqual([e.resent, typeof e.noResend, e.refused], [1, 'string', undefined]); d.wallet = 'ok'; const before = d.sent.length;
   for (let i = 0; i < 3; i++) assert.equal((await g3.press()).e?.name, 'PendingCallError'); assert.equal(d.sent.length, before, 'rc3: unlocked, and still nothing goes (until TTL + margin)');
-  const r = await d.guard(now, HOLD).press(); assert.equal(r.e.settled.reason, 'landed-untold', String(r.e)); assert.deepEqual([d.sent.length, d.sent.at(-1), d.count()], [before + 1, e.txIds[0], [1, 1]], 'the very same bytes, once');
-  ok('2. noResend as rc3 wrote it: rc3 refuses 3/3 presses after the wallet is unlocked; here the first press hands the same bytes over, it lands once, and that press is where it is told');
+  const g = d.guard(now, HOLD); for (let i = 0; i < 3; i++) { const r = await g.press(i ? ['no'] : ['yes']); assert.deepEqual([r.e?.name, r.e?.settled?.outcome, r.e?.settled?.reason], ['PendingCallError', 'pending', 'not-on-chain'], String(r.e)); } await g.reconcile(); assert.equal(d.sent.length, before, 'here too: not known whether it is that same request');
+  const y = await g.press([1n], 'reveal'); assert.ok(y.v, String(y.e)); assert.deepEqual([d.sent.length, d.sent.includes(e.txIds[0]) && d.sent.lastIndexOf(e.txIds[0]) < before, y.v.earlier.reason, d.count()], [before + 1, true, 'refused-until-ttl', [1, 1]], 'another circuit goes past it; its bytes do not go');
+  const side = (await g.pending()).entries; assert.equal(side.length, 1); assert.deepEqual((await d.guard(old).reconcile()).map((x) => [x.outcome, x.reason]), [['pending', 'refused-until-ttl']], 'rc3 reads the entry passed over as a refused call');
+  ok('2. noResend as rc3 wrote it: rc3 refuses 3/3 presses after the wallet is unlocked; here the same circuit is held as well (3/3, nothing sent), another circuit goes past it at once, and rc3 reads what was passed over as a refused call');
 }
 for (const aside of [false, true]) { // 3
   const d = device(); d.wallet = 'gone'; const g = d.guard(now, HOLD); await g.press(); d.wallet = 'ok'; d.chain.add((await d.entry()).txIds[0]); assert.equal((await g.reconcile())[0].reason, 'landed-untold');

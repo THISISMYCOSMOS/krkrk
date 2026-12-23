@@ -5,6 +5,7 @@
 //   the file's value came before this one  -> 'backup-older',  the device's value came before the file's -> 'restored'
 //   the same value                         -> 'backup-same',   neither                                     -> 'backup-parted'
 //   a call of this device still open       -> 'previous-call-open' (unless it is the file's own call)
+//   (older, and the file carries a call this device never heard of -> not ok: it may have landed)
 // and change nothing whenever it does not say 'restored'. Beside it: the notice, the device's one code, the signing key, the
 // number of transactions sent; and at the end every file ever made opens on an empty device with the code shown with it.
 //   node test/start.backup.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/start.backup.prop.ts
@@ -23,8 +24,8 @@ const SPEC = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {}
 
 type Node = { value: string; up: Node | null };                             // one stored value and where it was written on
 type Open = { tx: string; next: string };
-interface Dev { name: string; now: Node | null; key: string | null; open: Open | null; code: string | null; holds: { values: string[]; key: string | null } | null }
-interface Made { file: File; code: string; now: Node; key: string | null; open: Open | null }
+interface Dev { name: string; now: Node | null; key: string | null; open: Open | null; code: string | null; holds: { values: string[]; key: string | null } | null; had: Set<string> }
+interface Made { by: string; file: File; code: string; now: Node; key: string | null; open: Open | null }
 const isAbove = (a: Node, b: Node) => { for (let n: Node | null = b.up; n; n = n.up) if (n === a) return true; return false; };
 
 type Op = { t: 'new' | 'make' | 'reload'; d: number } | { t: 'call'; d: number; when: 'now' | 'later' } | { t: 'restore'; d: number; f: number } | { t: 'block' } | { t: 'expire' };
@@ -46,7 +47,7 @@ async function device(io: WorldIo, name: string, onBackup: (c: string | null) =>
 
 async function run(ops: Op[]) {
   const io = memoryWorld(), notice: (string | null)[] = [null, null, null], opens = [], S: StartSession[] = []; const C: (Joined | null)[] = [null, null, null];
-  const M: Dev[] = ['A', 'B', 'C'].map((name) => ({ name, now: null, key: null, open: null, code: null, holds: null })), files: Made[] = []; let n = 0;
+  const M: Dev[] = ['A', 'B', 'C'].map((name) => ({ name, now: null, key: null, open: null, code: null, holds: null, had: new Set() })), files: Made[] = []; let n = 0;
   const next = { value: '' };
   for (const i of [0, 1, 2]) { opens.push(await device(io, M[i].name, (c) => { notice[i] = c; }, next)); S.push(await opens[i]()); }
   const txs = () => { const w = io.read(); return [...Object.keys(w.landed), ...Object.keys(w.mempool)]; };
@@ -71,21 +72,23 @@ async function run(ops: Op[]) {
         const mine = txs().filter((x) => !before.includes(x)); assert.equal(mine.length, m.open ? 0 : 1, `${at}: one transaction, or none while a call is open`); 
         if (m.open) { assert.ok(!r.ok && r.advice.code === 'previous-call-open', at); count('not sent: a call is open'); }
         else if (o.when === 'now') { assert.ok(r.ok, `${at} ${r.ok ? '' : r.advice.code}`); m.now = { value: next.value, up: m.now }; }
-        else { assert.ok(!r.ok && r.advice.code === 'checking', at); m.open = { tx: mine[0], next: next.value }; }
+        else { assert.ok(!r.ok && r.advice.code === 'checking', at); m.open = { tx: mine[0], next: next.value }; m.had.add(mine[0]); }
       } else if (o.t === 'make') {
         const b = await s.makeBackup(); if (!m.now) { assert.ok(!b.ok && b.advice.code === 'state-missing', at); continue; }
         assert.ok(b.ok, `${at} ${b.advice.code}`); if (!b.ok) continue;
         if (m.code) assert.equal(b.code, m.code, `${at}: one code per device`); else assert.ok(files.every((f) => f.code !== b.code)); m.code = b.code;
-        files.push({ file: b.file, code: b.code, now: m.now, key: m.key, open: m.open }); m.holds = { values: [m.now.value, ...(m.open ? [m.open.next] : [])], key: m.key }; count(m.open ? 'made mid-call' : 'made');
+        files.push({ by: m.name, file: b.file, code: b.code, now: m.now, key: m.key, open: m.open }); m.holds = { values: [m.now.value, ...(m.open ? [m.open.next] : [])], key: m.key }; count(m.open ? 'made mid-call' : 'made');
       } else if (o.t === 'restore') {
         if (!files.length) continue; const f = files[o.f % files.length];
         const r = await s.restoreBackup(f.file, f.code.toLowerCase());
         const own = !!m.open && f.open?.tx === m.open.tx;
         const want = m.open && !own ? 'previous-call-open' : !m.now ? 'restored'
           : m.now.value === f.now.value && !f.open ? 'backup-same' : m.now === f.now ? 'restored' : isAbove(f.now, m.now) ? 'backup-older' : isAbove(m.now, f.now) ? 'restored' : 'backup-parted';
-        assert.equal(r.advice.code, want, `${at}: ${JSON.stringify(r.report?.rows.map((x) => [x.verdict, x.outcome, x.detail]))} ${String(r.error)}`); assert.equal(r.ok, ['restored', 'backup-same', 'backup-older'].includes(want), at); count(want + (f.open && want === 'restored' ? ' with an open call' : ''));
+        assert.equal(r.advice.code, want, `${at}: ${JSON.stringify(r.report?.rows.map((x) => [x.verdict, x.outcome, x.detail]))} ${String(r.error)}`); // a call the file carries that this device never had in its journal, and whose result is not just what it holds: not "all is fine"
+        const unsure = want === 'backup-older' && !!f.open && f.by !== m.name && !m.had.has(f.open.tx) && m.now!.value !== f.open.next; if (unsure) count("backup-older, but the file's open call is not known here");
+        assert.equal(r.ok, ['restored', 'backup-same', 'backup-older'].includes(want) && !unsure, `${at} ${r.advice.text}`); count(want + (f.open && want === 'restored' ? ' with an open call' : ''));
         const freshKey = m.key === null && f.key !== null;
-        if (want === 'restored') { m.now = f.now; if (f.open) m.open = f.open; }
+        if (want === 'restored') { m.now = f.now; if (f.open) { m.open = f.open; m.had.add(f.open.tx); } }
         if (freshKey) m.key = f.key;                                          // (every device with a state has a key: only an empty one takes it)
         settle(m);
         if (r.ok) { const values = [f.now.value, ...(f.open ? [f.open.next] : [])]; if (!m.holds || (values.includes(m.now!.value) && f.key === m.key)) m.holds = { values, key: f.key }; if (m.code && m.code !== f.code && want === 'restored') { assert.match(r.advice.text, /own recovery code/, at); count('two codes, said so'); } m.code ??= f.code; }
@@ -105,6 +108,8 @@ async function run(ops: Op[]) {
 }
 console.log(`start backup model: ${RUNS} runs, seed ${SEED}`);
 let steps = 0; const t0 = performance.now();
-await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 24, size: 'max' }), async (ops) => { steps += ops.length; await run([{ t: 'new', d: 0 }, ...ops]); }), { numRuns: RUNS, seed: SEED });
-for (const k of ['made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
+await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 24, size: 'max' }), async (ops) => { steps += ops.length; await run([{ t: 'new', d: 0 }, ...ops]); }), { numRuns: RUNS, seed: SEED,
+  // rare by chance: B took an earlier file, A made one mid-call, B went on, then that file onto B
+  examples: [[[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'later' }, { t: 'make', d: 0 }, { t: 'block' }, { t: 'call', d: 1, when: 'now' }, { t: 'restore', d: 1, f: 1 }] as Op[]]] });
+for (const k of ['made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', "backup-older, but the file's open call is not known here", 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
 console.log(`ok I51-I53 model: ${RUNS} histories of 3 devices, ${steps} steps, seed ${SEED}: value, open calls, signing key, notice, code and the verdict as in the model after every step; ${JSON.stringify(Object.fromEntries([...seen].sort()))} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
