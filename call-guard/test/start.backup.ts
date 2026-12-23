@@ -58,9 +58,10 @@ const newcomer = async (s: StartSession, spec = SPEC, secret = 'mine') => { cons
   const codes: string[] = []; for (let i = 0; i < 12; i++) codes.push(await drawCode());
   assert.equal(new Set(codes).size, codes.length); for (const c of codes) assert.match(c, CODE);
   assert.equal(new Set(codes.join('').replaceAll('-', '')).size, 32, 'the whole alphabet turns up');
-  const c = codes[0], bare = c.replaceAll('-', '');
+  assert.ok(codes.some((c) => c.includes('0')) && codes.some((c) => c.includes('1')));
+  for (const c of codes) { const bare = c.replaceAll('-', '');
   for (const typed of [c, c.toLowerCase(), bare, ` ${c.replaceAll('-', ' ')}\n`, c.replaceAll('-', ' – '), bare.replaceAll('0', 'o').replaceAll('1', 'l'), bare.replaceAll('0', 'O').replaceAll('1', 'I'), bare.replace(/(.{7})/g, '$1\n'),
-    [...c].map((x) => (/[0-9A-Z]/.test(x) ? String.fromCharCode(x.charCodeAt(0) + 0xfee0) : x)).join(''), c.replaceAll('-', '−')]) assert.equal(await readCode(typed), c, JSON.stringify(typed));
+    [...c].map((x) => (/[0-9A-Z]/.test(x) ? String.fromCharCode(x.charCodeAt(0) + 0xfee0) : x)).join(''), c.replaceAll('-', '−')]) assert.equal(await readCode(typed), c, JSON.stringify(typed)); }
   let typos = 0, passedBy = 0;
   for (const code of codes.slice(0, 4)) {
     const s = code.replaceAll('-', '');
@@ -130,6 +131,7 @@ let fileMid: File; const B = device(io, 'B');
   const fcall = await joined(f); const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status, held.sendAgain], [false, 'waiting', false], 'pressed again there: not sent while the carried one is open');
   assert.equal(Object.keys(w.read().mempool).length, 1, 'one transaction');
   edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
+  { const d2 = await D.open(); assert.equal((await state(d2)).votes, 1); assert.deepEqual(await settled(d2), [], 'the device itself: the state this call stored is in reach of that file, no reminder'); d2.stop(); }
   const e = await E.open(); const re = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(re), [true, 'restored']); assert.equal(re.advice.text, textOf('restored', 'en')); // after the block
   assert.equal((await state(e)).votes, 1, 'the interrupted call is finished on the new device'); assert.deepEqual(await settled(e), [], 'the file led there: no notice');
   const ecall = await joined(e); const again = await ecall.vote('yes'); assert.deepEqual([again.ok, again.status], [false, 'already-done'], 'nobody was told there: the next press of this circuit stops once'); assert.ok((await ecall.vote('yes')).ok);
@@ -144,14 +146,15 @@ let fileMid: File; const B = device(io, 'B');
 // ---- 5. what a person can get wrong; nothing changes, one recommendation each
 {
   const D = device(io), d = await D.open(); await newcomer(d, SPEC, 'other'); const before = JSON.stringify([await state(d), await D.db.keys().all()]);
-  const text = await fileA!.text(), foreign = await drawCode(), rows: [string, unknown, unknown, AdviceCode][] = [
+  const text = await fileA!.text(), foreign = await drawCode(), film = { size: 3e9, read: 0, slice() { this.read++; return { text: async () => '' }; }, async text() { this.read++; return ''; } }, rows: [string, unknown, unknown, AdviceCode][] = [
     ['a typing mistake', fileA!, codeA.replace(/^./, (c) => (c === '7' ? '8' : '7')), 'backup-code-typo'], ['no code', fileA!, '', 'backup-code-typo'], ['no code at all', fileA!, undefined, 'backup-code-typo'],
     ["another file's code", fileA!, foreign, 'backup-code-other'], ['a damaged file', new File([text.replace(/("data\\":\\")(.{40})/, (_m, p, q) => p + [...q].reverse().join(''))], 'x.cgbackup'), codeA, 'backup-code-other'],
     ['a cut-off file', new File([text.slice(0, -200)], 'x.cgbackup'), codeA, 'backup-unreadable'], ['a picture', new File([new Uint8Array(4000)], 'x.png'), codeA, 'backup-unreadable'], ['an empty file', new File([], 'x'), codeA, 'backup-unreadable'],
     ['no file', undefined, codeA, 'backup-unreadable'], ['no file (null)', null, codeA, 'backup-unreadable'], ['a file that cannot be read', { size: 1, slice: () => ({ text: async () => { throw new Error('gone'); } }), text: async () => '' }, codeA, 'backup-unreadable'],
-    ['a film', { size: 3e9, slice: () => assert.fail('read'), text: () => assert.fail('read') }, codeA, 'backup-unreadable'],
+    ['a film', film, codeA, 'backup-unreadable'],
   ];
   for (const [what, f, c, code] of rows) { const r = await d.restoreBackup(f as File, c as string); assert.deepEqual(said(r), [false, code], what); assert.equal(JSON.stringify([await state(d), (await D.db.keys().all()).filter((k) => !k.includes('cg~r~'))]), JSON.stringify([JSON.parse(before)[0], JSON.parse(before)[1]]), what); }
+  assert.equal(film.read, 0, 'not read'); { let whole = 0; const pic = new File([new Uint8Array(4000)], 'x.png'); pic.text = async () => { whole++; return ''; }; await d.restoreBackup(pic, codeA); assert.equal(whole, 0, 'told from its first bytes'); }
   assert.equal((await d.restoreBackup('﻿' + text, codeA)).advice.code, 'backup-parted', 'a text with a byte order mark opens; this device joined as new by mistake: not overwritten'); assert.equal((await state(d)).secret, 'other');
   assert.equal(made(await d.makeBackup()).code === codeA, false, 'a file that was not taken does not change the code');
   d.stop();
@@ -220,7 +223,26 @@ let fileMid: File; const B = device(io, 'B');
   assert.deepEqual(said(await e2.restoreBackup(f.file, f.code)), [true, 'restored']); assert.ok((await e2.join(SPEC)).ok); assert.equal((await settled(e2)).at(-1), null); e2.stop();
   // the person goes on as new instead: the reminder ends; the code they typed is this device's
   const G = device(w), g0 = await G.open(); await g0.vault.record<any>('backup', () => ({ v: 1, restoring: { code: f.code } })); g0.stop(); const g = await G.open(); await newcomer(g); assert.deepEqual(await settled(g), ['restore-unfinished', 'backup-missing']); assert.equal(made(await g.makeBackup()).code, f.code); g.stop();
-  ok('I53: a write that fails half-way -> restore-unfinished, both contracts put back; a restore cut off by a closed page -> the notice and join() say restore-unfinished until the same file went through (or the person joined as new)');
+  // a part is written and cannot be put back: it stays marked, the device goes on with that file's code, the same file ends it
+  { const h = await device(w).open(); const vh = h.vault as any, keepReal = vh.importRecord; let k = 0; vh.importRecord = async (...x: unknown[]) => { if (++k > 1) throw new Error('disk full'); return keepReal(...x); };
+    const p = await h.restoreBackup(f.file, f.code); assert.deepEqual([...said(p), p.report!.applied], [false, 'restore-unfinished', 'partial']); vh.importRecord = keepReal;
+    assert.equal((await settled(h)).at(-1), 'restore-unfinished'); const part = made(await h.makeBackup()); assert.equal(part.code, f.code, 'no second code');
+    assert.equal((await settled(h)).at(-1), 'restore-unfinished', 'a file of the part does not end the reminder'); assert.deepEqual(said(await h.restoreBackup(f.file, f.code)), [true, 'restored']); assert.equal((await settled(h)).at(-1), null); assert.deepEqual([(await state(h)).votes, (await state(h, SPEC2.contractAddress)).votes], [0, 0]); h.stop(); }
+  // the same in the middle of a call: the carried call is journaled, its state is not there: not "a value changed elsewhere"
+  { const m = memoryWorld(), src = await device(m).open(), sc = await newcomer(src); edit(m, (x) => { x.landOnSubmit = false; }); await sc.vote('yes'); const mid = made(await src.makeBackup()); src.stop();
+    const H = device(m), h = await H.open(); const vh = h.vault as any, keepReal = vh.importRecord; vh.importRecord = async () => { throw new Error('disk full'); };
+    const p = await h.restoreBackup(mid.file, mid.code); assert.deepEqual([...said(p), p.report!.applied], [false, 'restore-unfinished', 'partial']); h.stop();
+    edit(m, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
+    const h2 = await H.open(); assert.deepEqual(h2.recovered.map((x) => [x.outcome, x.advice.code, x.sendAgain]), [['conflict', 'restore-unfinished', false]]); assert.deepEqual(await settled(h2), ['restore-unfinished']);
+    assert.deepEqual(said(await h2.restoreBackup(mid.file, mid.code)), [true, 'restored']); assert.equal((await state(h2)).votes, 1); assert.ok((await h2.join(SPEC)).ok); h2.stop(); }
+  // a call pressed while a restore runs waits for it, and starts from what it brought
+  { const m = memoryWorld(), src = await device(m).open(), sc = await newcomer(src), H = device(m); let gate: Promise<void> | undefined, atGate = () => {}; const chain = fakeChain(m), anchor = chain.anchor;
+    const h = await H.open({}, { chain: { ...chain, anchor: async () => { if (gate) { atGate(); await gate; } return anchor(); } } }); const first = made(await src.makeBackup()); assert.deepEqual(said(await h.restoreBackup(first.file, first.code)), [true, 'restored']); const hc = await joined(h);
+    await sc.vote('yes'); const later = made(await src.makeBackup()); src.stop(); const n = Object.keys(m.read().landed).length;
+    let open = () => {}; gate = new Promise((r) => { open = r; }); const reached = new Promise<void>((r) => { atGate = r; }); const restoring = h.restoreBackup(later.file, later.code); await reached;
+    const pressed = hc.vote('no'); await new Promise((r) => setTimeout(r, 40)); assert.equal(Object.keys(m.read().landed).length, n, 'nothing is sent while a restore runs'); gate = undefined; open();
+    assert.deepEqual(said(await restoring), [true, 'restored']); assert.ok((await pressed).ok); assert.deepEqual((await state(h)).votes, 2); h.stop(); }
+  ok('I53: a write that fails half-way -> restore-unfinished, both contracts put back; what cannot be put back stays marked and the same file ends it, also with a carried call; a call pressed during a restore waits for it; a restore cut off by a closed page -> the notice and join() say restore-unfinished until the same file went through (or the person joined as new)');
 }
 
 // ---- 9. the table of rows -> one recommendation, worst first; every code and note in both languages

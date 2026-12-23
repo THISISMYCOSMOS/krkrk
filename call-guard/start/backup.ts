@@ -175,7 +175,7 @@ export function createBackups(d: BackupDeps) {
             if (!r.held.length) return { ok: false, advice: say({ code: 'state-missing', what: 'nothingToBackUp' }) };
           }
           const holds = Object.fromEntries(r.held.map((h) => [h.key, h.hashes]));
-          k = await keep((c) => (c.code && c.code !== code ? undefined : { ...without(c), code, holds })); // kept before the file is handed out
+          k = await keep((c) => (c.code && c.code !== code ? undefined : { ...c, code, holds })); // kept before the file is handed out; a cut-off restore stays cut off
         } while (k!.code !== code); // another tab made the first file meanwhile: once more, with its code
         const file = new File([r.file], fileName(d.name, new Date()), { type: 'application/octet-stream' });
         const untold = (await d.guard.pending()).entries.some((e) => e.landed !== undefined && r.held.some((h) => h.key === lockKeyOf(e.key)));

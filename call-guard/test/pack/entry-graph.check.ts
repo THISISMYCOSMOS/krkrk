@@ -1,6 +1,6 @@
 // Each package entry pulls only its own part of the tree: importing "." (or ./seal, ./browser) must not load
 // lab/, audit/, ui/, flow/, support/ or bin/ code; ./ui must not load lab/audit/flow; ./flow may use ui/core;
-// ./start loads only the browser guard and the vault.
+// ./start loads only the browser guard, the vault and portable (its backup).
 // Source-level (esbuild metafile); test/pack/smoke.mjs checks the same on the installed dist/.
 //   node test/pack/entry-graph.check.ts
 import { build } from 'esbuild';
@@ -16,7 +16,7 @@ const ENTRIES: Record<string, { file: string; banned: string[] }> = {
   './flow': { file: 'flow/index.ts', banned: ['lab/', 'audit/', 'support/', 'bin/'] },
   './ui': { file: 'ui/core/index.ts', banned: ['lab/', 'audit/', 'flow/', 'support/', 'bin/'] },
   './support/schema': { file: 'support/schema.ts', banned: ['lab/', 'audit/', 'ui/', 'flow/', 'bin/'] },
-  // the start path (apps built by following the official guide): guard (./browser) + vault (./vault, which reads portable/format.ts) only
+  // the start path (apps built by following the official guide): guard (./browser), vault (./vault) and portable (./portable) only
   './start': { file: 'start/index.ts', banned: ['lab/', 'audit/', 'ui/', 'flow/', 'support/', 'bin/', 'src/index.ts', 'src/journal/file.ts', 'src/lock/owner.ts'] },
 };
 let bad = 0;
