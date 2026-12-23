@@ -27,7 +27,15 @@ export interface ExportOptions {
   kind?: 'backup' | 'archive';
   app?: string;
 }
-export interface ExportResult { file: string; backupId: string; skipped: Array<{ key: string; reason: 'busy' | 'outside-range' }>; carried: number }
+export interface ExportResult {
+  file: string; backupId: string; skipped: Array<{ key: string; reason: 'busy' | 'outside-range' }>; carried: number;
+  /**
+   * What is in the file: every key (journal key, or `signing-key:<address>`) with the hash of its state, and beside it the
+   * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
+   * device holds.
+   */
+  held: Array<{ key: string; hashes: string[] }>;
+}
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
 const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map((a) => ({ lineage: a.lineage, generation: a.generation })), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
@@ -165,5 +173,10 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
-  return { file: await sealPayload(payload, o.password), backupId, skipped, carried: journal.length };
+  const nextOf = new Map(journal.map((e) => [e.key, e.nextHash]));
+  const held = [
+    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])] })),
+    ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash] })),
+  ];
+  return { file: await sealPayload(payload, o.password), backupId, skipped, carried: journal.length, held };
 }

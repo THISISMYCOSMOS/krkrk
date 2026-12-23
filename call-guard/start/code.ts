@@ -1,0 +1,39 @@
+// The recovery code: the password of the start path's backup files, drawn by the tool, not chosen by a person.
+//   XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX   24 random characters (120 bits) + 4 check characters
+// Alphabet: Crockford base32 (no I, L, O, U). The text as shown IS the backup password: with the file and this code,
+// `importBackup` of @proof-kit/call-guard/portable opens the file without the start path. No cryptography here: the file is
+// sealed by portable (PBKDF2-SHA256 600,000 + AES-GCM); the check characters are a truncated SHA-256, only to tell a typing
+// mistake from a damaged file or the code of another file (a wrong code passes them once in 2^20).
+// Never put a code into an error, an event, an advice text or a log.
+import { passwordOk } from '../portable/index.ts';
+
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const RANDOM = 24, CHECK = 4;
+
+async function checkOf(data: string): Promise<string> {
+  const h = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`call-guard recovery code 1:${data}`)));
+  const n = (h[0] << 12) | (h[1] << 4) | (h[2] >> 4);                // 20 bits
+  return Array.from({ length: CHECK }, (_, i) => ALPHABET[(n >> (5 * (CHECK - 1 - i))) & 31]).join('');
+}
+const grouped = (s: string) => s.match(/.{4}/g)!.join('-');
+
+/** A new code. Redrawn when Level's password policy would refuse it (four in a row such as 3456 or AAAA). */
+export async function drawCode(): Promise<string> {
+  for (let i = 0; i < 16; i++) {
+    const data = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(RANDOM)), (b) => ALPHABET[b & 31]).join('');
+    const code = grouped(data + await checkOf(data));
+    if (await passwordOk(code)) return code;
+  }
+  throw new Error('call-guard/start: no recovery code passed the password policy in 16 draws');
+}
+
+/**
+ * What a person typed or pasted, as the code it stands for; null: not a code (a typing mistake). Upper or lower case, spaces,
+ * line breaks, any dash or none, and full-width letters are all the same; O is 0, I and L are 1 (none of them is in a code).
+ */
+export async function readCode(typed: unknown): Promise<string | null> {
+  if (typeof typed !== 'string' || typed.length > 400) return null;
+  const s = typed.normalize('NFKC').toUpperCase().replace(/[\s\p{Pd}\u2212\u200B-\u200D\u2060\uFEFF]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (s.length !== RANDOM + CHECK || [...s].some((c) => !ALPHABET.includes(c))) return null;
+  return (await checkOf(s.slice(0, RANDOM))) === s.slice(RANDOM) ? grouped(s) : null;
+}

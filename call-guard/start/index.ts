@@ -3,7 +3,7 @@
 //   const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });
 //   if (voting.ok) { const r = await voting.contract.callTx.vote(choice); if (!r.ok) show(r.advice.text); }
 //   else show(voting.advice.text);
-// It wires the pieces this package already has, through their public entry points only (./browser and ./vault):
+// It wires the pieces this package already has, through their public entry points only (./browser, ./vault and ./portable):
 //   - vault (createVault) as providers.privateStateProvider: the official Level store, Web Locks between tabs,
 //     signing keys kept with the state (signingKeys 'include': findDeployedContract / deployContract write one);
 //   - a device secret (vault deviceSecret) as the store and journal password: no password prompt, but no protection
@@ -13,13 +13,18 @@
 //   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once;
 //   - holdUntold (I50): a request that was cut off and landed is not sent a second time because nobody heard of it: the next
 //     press of the same request, also after a reload or in another tab, is held once and says so.
+//   - a backup (start/backup.ts, I51-I53): makeBackup() gives one encrypted file with everything this device holds and the
+//     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { createCallGuard, IndexedDbJournalStore, InvariantError, PendingCallError, type CallResult, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
-import { createVault, deviceSecret, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
+import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
+import { type AnchorReader } from '../portable/index.ts';
+import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, codeOfCause, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
+export type { BackupResult, RestoreResult } from './backup.ts';
 
 export interface StartOptions {
   /** The midnight-js providers the DApp already builds. Its privateStateProvider is replaced by the vault. */
@@ -30,6 +35,13 @@ export interface StartOptions {
   indexerUri: string;
   /** Called whenever the open calls' state changes (from the built-in watch). */
   onChange?: (recoveries: Recovery[]) => void;
+  /**
+   * What to say beside the backup button: one sentence while something stored on this device is in no backup file made (or
+   * restored) here ('backup-missing', 'backup-stale'), or while a restore was cut off ('restore-unfinished'); null once that is
+   * over. Called after the start, after a call, and whenever what is stored changed; it never holds up a call. A file that
+   * was made counts, whether the person saved it or not: this cannot be known here.
+   */
+  onBackup?: (advice: Advice | null) => void;
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -44,6 +56,7 @@ export interface StartEnvironment {
   locks?: LockManagerLike;
   levelFactory?: (name: string) => any;
   password?: () => string | Promise<string>;
+  /** makeBackup() and restoreBackup() read the network through anchor(), or, without it, through indexerUri. */
   chain?: ChainReader & { anchor?: () => Promise<{ height: number; blockHash: string; chainTime: string }> };
   sdk?: Sdk;
   /** findDeployedContract (default: @midnightntwrk/midnight-js-contracts). */
@@ -94,6 +107,17 @@ export interface StartSession {
   joinAsNew(spec: JoinSpec, initialPrivateState: unknown): Promise<JoinResult>;
   /** Look at the chain for every open call now (also run at start and by the built-in watch). */
   recover(): Promise<Recovery[]>;
+  /**
+   * One encrypted file with everything this device holds: private states, contract signing keys and open calls, also in the
+   * middle of a call. Save `file` (its name ends in .cgbackup) and show `code`: the recovery code of this device, the same
+   * every time. For a button, not for a timer: a file nobody saved ends the reminder. Never throws; nothing is uploaded.
+   */
+  makeBackup(): Promise<BackupResult>;
+  /**
+   * Brings a backup file (what the person picked) onto this device with the recovery code they typed, and goes on with the
+   * calls that were open. Never overwrites a newer state or one that went another way. Then join() again. Never throws.
+   */
+  restoreBackup(file: Blob | string, code: string): Promise<RestoreResult>;
   /** What recover() found when the session started. */
   recovered: Recovery[];
   /** The providers with the vault in place (use them for deployContract and anything else). */
@@ -117,6 +141,15 @@ export class StartError extends Error {
     this.name = 'StartError'; this.advice = advice;
   }
 }
+
+/** portable's anchor over a chain reader given in StartEnvironment. */
+const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEnvironment['chain']>['anchor']>): AnchorReader => ({
+  async read() {
+    const id = typeof chain.identity === 'function' ? await chain.identity() : { network: await chain.genesis() };
+    const o = 'origin' in id ? id.origin : undefined;
+    return { ...(await head.call(chain)), genesis: id.network, ...(o ? { origin: { hash: o.hash.toLowerCase().replace(/^0x/, ''), time: new Date(o.time).toISOString() } } : {}) };
+  },
+});
 
 const langNow = (): Lang => String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en';
 
@@ -160,12 +193,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
   const t = env.timing ?? {};
+  const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   const guard = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
     holdUntold: true,
-    journal: env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword),
+    journal,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     ...(env.sdk ? { sdk: env.sdk } : {}),
@@ -177,30 +211,40 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
 
   const ctx = { lang, scope: vault.scope, recover: () => recover() };
+  const settleAll = async (): Promise<SettleResult[]> => {
+    try { return await guard.reconcile({ deadlineMs: 20_000 }); }
+    catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
+  };
+  const backups = createBackups({
+    name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
+    guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: settleAll },
+    anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
+    tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
+    ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
+  });
+  await backups.cut();
   const view = (r: SettleResult): Recovery => {
-    const { advice, sendAgain } = adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r));
+    const { advice, sendAgain } = r.outcome === 'conflict' && backups.unfinished ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) };
   };
   async function recover(): Promise<Recovery[]> {
-    let rs: SettleResult[];
-    try { rs = await guard.reconcile({ deadlineMs: 20_000 }); }
-    catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; rs = error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
+    const rs = await settleAll(); backups.look();
     return rs.map(view);
   }
   const recovered = await stage('start-failed', recover);
   const watch = guard.watch({
-    ...(opts.onChange ? { onChange: (rs: SettleResult[]) => { try { opts.onChange!(rs.map(view)); } catch { /* an app handler must not stop the watch */ } } } : {}),
+    onChange: (rs: SettleResult[]) => { backups.look(); if (backups.restoringHere) return; try { opts.onChange?.(rs.map(view)); } catch { /* an app handler must not stop the watch */ } },
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
   const beside = (x: SettleResult | undefined) => { if (!x) return {}; const r = view(x); return { earlier: { ...r, ...adviceForEarlier(r, ctx) } }; };
   const guarded = async (fn: () => Promise<CallResult>): Promise<CallOutcome> => {
     try {
-      const result = await fn(); return { ok: true, result, ...beside(result.earlier) };
+      const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier) };
     } catch (error) {
       return { ok: false, ...adviceForError(error, ctx), error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
-    }
+    } finally { backups.look(); }
   };
 
   async function attach(spec: JoinSpec): Promise<JoinResult> {
@@ -216,6 +260,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     for (const [circuit, f] of Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>)) {
       callTx[circuit] = (...args: unknown[]) => guarded(() => f(...args));
     }
+    backups.look(); // findDeployedContract may have stored a signing key
     return { ok: true, contract: { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, callTx: Object.freeze(callTx), deployed } };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
@@ -253,6 +298,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         if (error instanceof VaultStateMissingError) {
           try { await contractThere(spec.contractAddress); }
           catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: show('wrong-contract'), error: other }; }
+          if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
         return { ok: false, advice: joinAdvice(error), error };
       }
@@ -267,12 +313,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         // a state is already stored: keep it (nothing was written) and join with it
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
       }
+      try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return attach(spec);
     },
     recover,
+    makeBackup: backups.makeBackup,
+    restoreBackup: backups.restoreBackup,
     recovered,
     providers,
     guard, vault,
-    stop: () => watch.stop(),
+    stop: () => { watch.stop(); backups.stop(); },
   };
 }

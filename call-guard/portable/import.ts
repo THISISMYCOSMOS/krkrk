@@ -18,6 +18,14 @@ import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConf
 import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown' | 'carried';
+/**
+ * unreadable: 'file' (not a backup file, or its outer part is damaged), 'password' (the box did not open: another password, or
+ * a damaged file; the two cannot be told apart), 'contents' (it opened, but what is inside breaks the format).
+ * foreign: 'account'; 'network' (another networkId, or another genesis under another name); 'restarted' (the same networkId, but the
+ * chain was started again since); 'contract' (N3).
+ * busy: 'other-network' (this vault holds another network's states), 'entry-unreadable', 'tell-first' (I35), 'open-call', 'era', 'no-point'.
+ */
+export type ImportWhy = 'file' | 'password' | 'contents' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point';
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
@@ -85,6 +93,10 @@ export interface ImportRow {
   outcome?: string;
   needs?: 'allowDelete' | 'allowRollback' | 'take';
   carriedEntry?: 'written' | 'resumed' | 'not-written';
+  /** The state hash a carried call leads to (its entry's nextHash). */
+  carriedHash?: string;
+  /** Why the verdict is unreadable, foreign or busy, for code that tells a person what to do (`detail` is for a log). */
+  why?: ImportWhy;
   sourceMayContinue?: true;
   verify?: { device?: unknown; backup?: unknown };
   detail: string;
@@ -128,8 +140,8 @@ const SAY: Record<Relation, string> = {
   unknown: 'no relation can be told (a cloned vault, or more than 16 forks): not judged, a person takes one side',
 };
 
-function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, head: Omit<ImportReport, 'rows'> = {}): { report: ImportReport; plans: Plan[] } {
-  return { report: { ...head, rows: [{ verdict, changed: false, detail }] }, plans: [] };
+function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, why: ImportWhy, head: Omit<ImportReport, 'rows'> = {}): { report: ImportReport; plans: Plan[] } {
+  return { report: { ...head, rows: [{ verdict, changed: false, detail, why }] }, plans: [] };
 }
 
 async function judge(text: unknown, ctx: ImportContext): Promise<{ report: ImportReport; plans: Plan[] }> {
@@ -143,21 +155,21 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   }
   let p: BackupPayload, c: Contents;
   try { const o = await openBox(text, ctx.password); p = o.payload; c = await verifyContents(p, o.password); }
-  catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message); throw err; }
+  catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
   let genesis: string, origin: AnchorRead['origin'];
   try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
   if (!genesis) throw new ImportOfflineError('no genesis hash');
-  if (genesis !== p.network.genesis) return wholeFile('foreign', 'a backup of another (pre-restart) network: its genesis hash differs from this network\'s', head);
-  if (p.network.networkId !== ctx.networkId) return wholeFile('foreign', `a backup of another network (${p.network.networkId.slice(0, 24)})`, head);
+  if (genesis !== p.network.genesis) return wholeFile('foreign', 'a backup of another (pre-restart) network: its genesis hash differs from this network\'s', p.network.networkId === ctx.networkId ? 'restarted' : 'network', head);
+  if (p.network.networkId !== ctx.networkId) return wholeFile('foreign', `a backup of another network (${p.network.networkId.slice(0, 24)})`, 'network', head);
   // ACCEPTANCE-RC3 #9: a re-created devnet keeps its networkId and its genesis; block 1 tells the two apart. A file without
   // it (0.1.1-rc3 or earlier) was read at anchor.chainTime (a block >= 1 of its chain): before this chain's block 1 = another chain
   if (origin && (p.network.origin ? p.network.origin !== origin.hash : p.kind === 'backup' && p.anchor.height >= 1 && Date.parse(p.anchor.chainTime) < Date.parse(origin.time))) {
-    return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', head);
+    return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', 'restarted', head);
   }
   const vault = ctx.vault, scope = vault.scope;
-  if (p.source.scope !== scope) return wholeFile('foreign', 'a backup of another account', head);
+  if (p.source.scope !== scope) return wholeFile('foreign', 'a backup of another account', 'account', head);
 
   // device facts for verdict 3
   const pend = await ctx.guard.pending();
@@ -172,20 +184,20 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   const vnet = await vault.network();
   const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId || (!!vnet.recorded.origin && !!origin && vnet.recorded.origin !== origin.hash)));
   const era = typeof ctx.era === 'string' && ctx.era ? ctx.era : LEDGER_ERA;
-  const busyWhy = (key: string, pair: string | null, entry?: JournalEntry): string | null => {
-    if (away) return 'this vault holds another network\'s states (foreign-network): archive() first';
+  const busyWhy = (key: string, pair: string | null, entry?: JournalEntry): [ImportWhy, string] | null => {
+    if (away) return ['other-network', 'this vault holds another network\'s states (foreign-network): archive() first'];
     if (open.has(key)) {
       const dev = open.get(key)!;
-      if (dev === null) return 'this device has an unreadable journal entry on this key: fix or discard it first';
-      if (dev.landed !== undefined && !untold(dev)) return TELL_FIRST;
+      if (dev === null) return ['entry-unreadable', 'this device has an unreadable journal entry on this key: fix or discard it first'];
+      if (dev.landed !== undefined && !untold(dev)) return ['tell-first', TELL_FIRST];
       if (untold(dev)) { /* settled here; a carried call goes past it (guard.open()) */ }
-      else if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';
-      else if (!sameCall(dev, entry)) return 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first';
+      else if (!entry || dev.id !== entry.id) return ['open-call', 'this device has an unsettled call on this key: reconcile() first'];
+      else if (!sameCall(dev, entry)) return ['open-call', 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first'];
     }
-    if (toldAside.has(key)) return TELL_FIRST; // reconcile() alone never clears a marker
-    if (aside.has(key)) return 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first';
-    if (pair !== null && unscoped.has(pair)) return 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first';
-    if (entry && eraOf(entry) !== era) return `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`;
+    if (toldAside.has(key)) return ['tell-first', TELL_FIRST]; // reconcile() alone never clears a marker
+    if (aside.has(key)) return ['open-call', 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first'];
+    if (pair !== null && unscoped.has(pair)) return ['open-call', 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first'];
+    if (entry && eraOf(entry) !== era) return ['era', `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`];
     return null;
   };
 
@@ -199,7 +211,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     const other = allowed && !allowed.has(slot.contractAddress) ? 'a backup of another contract than the ones this app imports into (ctx.contracts): not imported'
       : slot.kind === 'state' && d && typeof d.key === 'string' && d.key !== slot.key ? 'the vault answered for another slot than the backup\'s contract and id (a port bound to one contract?): not imported'
       : null;
-    if (other) { plans.push({ row: { key: slot.key, target, verdict: 'foreign', device: null, backup: view(b), seen: null, changed: false, detail: other }, slot, b, d: null, state }); return; }
+    if (other) { plans.push({ row: { key: slot.key, target, verdict: 'foreign', device: null, backup: view(b), seen: null, changed: false, detail: other, why: 'contract' }, slot, b, d: null, state }); return; }
     const r0 = relation(d, b);
     // 3.3 row 10 needs the backup's point not behind the device: equal hashes after A -> B -> A would replay a settled
     // call and roll the device back without allowRollback (E2E f1). Such a carried point is older (row 7).
@@ -210,7 +222,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
     const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
     const busy = busyWhy(slot.key, pair, entry);
     const verdict: Verdict = busy ? 'busy' : entry && ACCEPTED.has(r) ? 'carried' : r;
-    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy ?? SAY[r] };
+    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}) };
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }
     if (entry && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
     if (verdict === 'older') row.needs = 'allowRollback';
@@ -239,7 +251,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   }
   const rows = plans.map((x) => x.row);
   // 2.2.2 / 3.3 row 3: a carried entry whose key has no point is busy (nothing to put under it)
-  for (const [key, e] of c.carried) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported' });
+  for (const [key, e] of c.carried) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
   return { report: { ...head, rows }, plans };
 }
 

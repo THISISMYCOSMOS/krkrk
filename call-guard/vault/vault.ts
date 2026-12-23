@@ -25,7 +25,7 @@ import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, N
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
 export const META = '0'.repeat(64);
-const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}` };
+const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}`, r: (n: string) => `cg~r~${n}` };
 const ANCESTRY_MAX = 16;
 
 interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
@@ -98,6 +98,13 @@ export interface Vault extends SigningKeyMembers {
   changePassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
   changeSigningKeysPassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
   environment(): Promise<VaultEnvironment>;
+  /**
+   * A small value of the layer above (./start keeps its backup code and what its last file holds here). Stored beside the
+   * vault's own meta rows, so encrypted and re-encrypted (changePassword) as they are; it is not a private state: never in
+   * list(), an archive() or a backup, and clearAll() leaves it. fn runs under the record's own lock (all tabs): it gets the
+   * stored value and returns the one to store; undefined, or no fn, writes nothing. Resolves to what is stored then.
+   */
+  record<T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null>;
 }
 
 interface Slot {
@@ -617,6 +624,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         return out;
       });
       return { persisted, webLocks: usingWebLocks, indexedDB: typeof (globalThis as any).indexedDB !== 'undefined', signingKeys: signingMode, network: netState(), passwordSource, opaqueKeys };
+    },
+    record: async <T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null> => {
+      if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
+      return allShared(() => keyLock(`r~${name}`, async () => {
+        const cur = await readRow<T>(ROW.r(name));
+        const next = fn?.(cur);
+        if (next === undefined) return cur;
+        await writeRow(ROW.r(name), next);
+        return next;
+      }));
     },
   };
   return vault;

@@ -63,7 +63,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X3', name: '망을 못 읽어도 백업의 망으로 진행 (ImportOfflineError 없음)', rule: '3.2.1, 0.10.1', patches: [
     { file: I, from: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }', to: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch { genesis = p.network.genesis; }' }] },
   { id: 'X4', name: 'vault foreign-network를 busy로 안 봄', rule: '3.3 row 3', patches: [
-    { file: I, from: "    if (away) return 'this vault holds another network\\'s states (foreign-network): archive() first';\n", to: '' }] },
+    { file: I, from: "    if (away) return ['other-network', 'this vault holds another network\\'s states (foreign-network): archive() first'];\n", to: '' }] },
   { id: 'X5', name: '다른 망 vault에서 backup(아카이브 아님)을 만듦', rule: '2.3.4', patches: [
     { file: E, from: "  if (away && kind !== 'archive') throw new BackupExportError(", to: "  if (false) throw new BackupExportError(" }] },
   { id: 'X6', name: '실린 항목의 망 검사 빼기', rule: '2.2.2', patches: [
@@ -83,7 +83,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X12', name: '두 ancestry의 같은 계보를 diverged로 안 봄 (unknown으로 떨어짐)', rule: '3.5 R', patches: [
     { file: R, from: "  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';\n", to: '' }] },
   { id: 'X13', name: '기기의 미정 호출을 busy로 안 봄', rule: '3.3 row 3', patches: [
-    { file: I, from: "      else if (!entry || dev.id !== entry.id) return 'this device has an unsettled call on this key: reconcile() first';\n", to: '' }] },
+    { file: I, from: "      else if (!entry || dev.id !== entry.id) return ['open-call', 'this device has an unsettled call on this key: reconcile() first'];\n", to: '' }] },
   { id: 'X14', name: '같은 id면 다른 호출이어도 이어 하기 (I42 ①)', rule: '3.3 row 3, 3.7', patches: [
     { file: I, from: '      else if (!sameCall(dev, entry)) return', to: '      else if (false) return' }] },
   { id: 'X15', name: '시대 검사 빼기 (다른 ledger 시대의 실린 호출을 받음)', rule: '3.3 row 3, I37', patches: [
@@ -133,7 +133,7 @@ const MUTATIONS: Mutation[] = [
 
   // ---------------------------------------------------------------- extra probes: file checks (2.1.2, 2.2.2)
   { id: 'X21', name: '겉에 다른 칸이 있어도 받음', rule: '2.1.1', patches: [
-    { file: F, from: '  if (extra.length) bad(', to: '  if (false) bad(' }] },
+    { file: F, from: '  if (extra.length) notFile(', to: '  if (false) notFile(' }] },
   { id: 'X22', name: '안쪽 v와 겉 v 비교 빼기', rule: '2.1.2', patches: [
     { file: F, from: "  if (p.v !== outerV) bad('inner v differs from outer v');\n", to: '' }] },
   { id: 'X23', name: '공식 가져오기 개수 = points 수 검사 빼기', rule: '2.2.2, must-fix 1-3', patches: [
@@ -166,7 +166,7 @@ const MUTATIONS: Mutation[] = [
     { file: E, from: '    if (entry?.landed !== undefined) entry = null;', to: '    if (false) entry = null;' },
     { file: E, from: 'if (e.landed === undefined && (isSideKey(e.key)', to: 'if ((isSideKey(e.key)' }] },
   { id: 'X48', name: '표식이 있는 기기로 가져올 때 "알린 뒤 acknowledge()" 대신 "먼저 reconcile()"이라고 함', rule: 'I35, ACCEPT-R3A', patches: [
-    { file: I, from: '      if (dev.landed !== undefined && !untold(dev)) return TELL_FIRST;\n', to: '' }, { file: I, from: '    if (toldAside.has(key)) return TELL_FIRST;', to: '    if (false) return TELL_FIRST;' }] },
+    { file: I, from: "      if (dev.landed !== undefined && !untold(dev)) return ['tell-first', TELL_FIRST];\n", to: '' }, { file: I, from: '    if (toldAside.has(key)) return [', to: '    if (false) return [' }] },
   { id: 'X49', name: '요청 지문(req)을 백업에 실음', rule: 'I50', patches: [
     { file: E, from: 'const { req: _req, ...rest } = entry; journal.push(rest);', to: 'journal.push(entry);' }] },
   { id: 'X50', name: '아무도 거절하지 않은 "안 알림" 표식이 자리에 있으면 가져오기를 막음', rule: 'I50', patches: [
