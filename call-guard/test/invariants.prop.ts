@@ -1656,6 +1656,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       } else if (!unread) { // nothing to acknowledge: null when there is no such entry, refused when it is not a marker; nothing changed
         if (mark ? !r.e : r.v !== null) bad(`RC3#1 acknowledge() of ${mark ? `a ${mark.phase} entry that did not land` : 'nothing'}: ${r.v ? 'accepted' : String(r.e?.message)}`);
       }
+      if (r.v && r.v.entry.id === mark?.id) for (const i of mark!.txIds ?? []) { const t = W.byId.get(i); if (t) W.told.add(t.tag); } // cleared a readable marker beside a slot that cannot be read (seed 101): told too
       const after = await snapshot(); if (after.s !== before.s || (!mark?.landed && after.j !== before.j)) bad('RC3#1 acknowledge() changed private state or another entry');
     } else if (s.t === 'restart') kill();
     else if (s.t === 'upgrade') { if (!scoped) { scoped = true; kill(); count('upgrade'); } } // the app starts passing scope (rc3 -> rc4 journal)
@@ -1945,6 +1946,8 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // FABLE-REVIEW-G. must-fix 1: another tx under the same id while the first is still pending (never "opened: false");
   // must-fix 2: a carried 'submitted' open without its base (refused); must-fix 3: force on an entry only its era keeps,
   // BEFORE TTL + margin (refused; it lands later and is stored); carried entries of a given era (I37: never dropped);
+  // B1 (R10, seed 101): stopped while an earlier result is settled once more (I32: X's marker beside it was only just told of)
+  [false, [{ t: 'refusedThen', x: { ...landedCall, landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'x', node: 'ok' }, late: true, sec: 200, restart: false, rec: false, y: { ...landedCall, landSec: -1, ttlSec: 30, arg: 'yes', circ: 'y' } }, { t: 'damage', ps: 'a', how: 'noIds' }, { t: 'reconcileA', point: 'psget', nth: 2 }], false, true],
   // must-fix 4 is the reconcileA examples above (the entry not reached: journal 'unknown').
   [false, [{ ...openStep, landSec: 200, re: 'other' }, { t: 'advance', sec: 250 }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...openStep, re: 'same' }, { ...openStep, landSec: 200, re: 'bare' }, { t: 'reconcile', cut: null }], false, false],

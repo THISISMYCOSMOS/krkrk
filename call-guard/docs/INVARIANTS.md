@@ -341,7 +341,7 @@
 - **지키는 곳:** `reconcile`의 항목별 `try`(`src/guard.ts`).
 - **무엇이 던졌는지(ACCEPTANCE-RC3 #9):** 정리가 던져서 `offline`이면 결과(`SettleResult`·`CallNotStoredError`·`settled` 사건)에 `fault`(던진 오류의 클래스 이름, 이름만)를 실어요. 체인이 답하지 않은 `offline`에는 없어요. 찾은 것(F9): 다른 망의 저장소에 붙은 뒤의 호출은 착지해도 저장이 거부되는데, 시작 길은 "연결이 돌아오면 저절로"라고 했어요. 저절로 풀리지 않는 까닭(다른 망, 바뀐 비밀, 설정 오류)은 이제 제 권고를 받아요. 시작 길에서는 항목 하나의 `InvariantError`가 앱의 시작을 막지 않아요: 그 줄이 `reason: 'invariant'`, 권고 `stopped`예요. 검사: unit `start.unit.ts` "ACCEPTANCE-RC3 …" 3줄, 변이 X131–X135.
 - **검사:** unit `test/settle.unit.ts` "I23 one failing entry". 0.1.1-rc1: unit `settle.unit.ts` "I33 a failed read again under the lock: that entry offline …"(목록 뒤 재조회 `EIO`), 변이 X29.
-- **B 묶음(B1):** 마감(`deadlineMs`)이나 `signal`도 한 항목의 실패처럼 다뤄요. 멈춘 뒤 아직 보지 않은 항목은 `offline`(`detail: 'not looked at: …'`, 읽기·쓰기 없음; G 고침부터 `journal: 'unknown'`, `reason: 'not-looked-at'`, I40), 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`: 백그라운드에서 지워질 수 있어서)예요. 어느 항목도 결과에서 빠지지 않고, 멈춘 뒤에는 새 항목을 판정하지 않아요. 일지 목록을 제때 못 읽으면 던져요(아무것도 정리 안 함). unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) returned in … ms: in-flight entry busy (journal unknown), the next offline (kept, nothing read); …", "B1 reconcile({ signal }) aborted mid-way: …", "B1 reconcile deadline while the journal lists: throws (nothing settled); …"; 변이 X39·X40.
+- **B 묶음(B1):** 마감(`deadlineMs`)이나 `signal`도 한 항목의 실패처럼 다뤄요. 멈춘 뒤 아직 보지 않은 항목은 `offline`(`detail: 'not looked at: …'`, 읽기·쓰기 없음; G 고침부터 `journal: 'unknown'`, `reason: 'not-looked-at'`, I40), 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`: 백그라운드에서 지워질 수 있어서)예요. 어느 항목도 결과에서 빠지지 않고, 멈춘 뒤에는 새 항목을 판정하지 않아요. 일지 목록을 제때 못 읽으면 던져요(아무것도 정리 안 함). unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) returned in … ms: in-flight entry busy (journal unknown), the next offline (kept, nothing read); …", "B1 reconcile({ signal }) aborted mid-way: …", "B1 reconcile deadline while the journal lists: throws (nothing settled); …"; 변이 X39·X40. R10(모델이 찾음): S8의 "사람 몫의 결과를 한 번 더 정리"(I32)도 마감과 `signal`에 멈춰요. 전에는 그동안 저장소나 체인이 답하지 않으면 `reconcile()`이 끝나지 않았어요. 멈추면 앞서 낸 결과가 그대로 남고(결정은 I32가 다시 확인), 뒤에서 끝난 정리는 제 `settled` 사건을 내요(변이 X218).
 
 ### I24. 체인이 답하고 TTL+여유가 지나면 사람 몫만 남아요 (새로)
 
@@ -1010,7 +1010,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 | X169 | I31/I49 | 기다리는 사이 지워진 항목을 다시 쓰지 않음 |
 | X170 | I7/I47 | 다시 보낸 뒤 기다리는 동안 나중의 실패한 조회가 마지막 분명한 답을 덮음(X100은 이제 `callTx`의 기다림, 이것은 다시 보내기의 기다림) |
 
-R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36·X37·X43·X46·X83·X88–X90·X108·X114·X116·X122·X152·X157·X160·X167–X169의 자리를 다시 맞췄어요(X157은 "새로고침 뒤 누르지도 않았는데 또 보냄", X168은 "`onChange`로 넘긴 것만으로 알린 것으로 침"으로 뜻이 좁아졌어요). 덤은 **207개**예요. R10(2026-12-23)에서 X200–X217 18개를 더했고, X131·X168·X197의 패치를 고친 코드에 맞췄어요.
+R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36·X37·X43·X46·X83·X88–X90·X108·X114·X116·X122·X152·X157·X160·X167–X169의 자리를 다시 맞췄어요(X157은 "새로고침 뒤 누르지도 않았는데 또 보냄", X168은 "`onChange`로 넘긴 것만으로 알린 것으로 침"으로 뜻이 좁아졌어요). 덤은 **207개**예요. R10(2026-12-23)에서 X200–X218 19개를 더했고(X218은 R10의 모델 단계가 찾은 앞선 틈: S8의 "한 번 더 정리"가 멈춤 신호를 안 봤어요), X131·X168·X197의 패치를 고친 코드에 맞췄어요.
 
 | 번호 | 조건 | 망가뜨리기 |
 |---|---|---|
@@ -1061,5 +1061,6 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X215 | I47 | 시작 길: 다른 요청 때문에 그만둔 거절된 요청을 "확인 중"이라 말함 |
 | X216 | I35 | 시작 길: 거절됐다던 앞 요청이 들어가서 안 보낸 다른 요청을 "이미 반영됐다"고 말함 |
 | X217 | I50 | 시작 길: cg.recovered로 보인 것을 onChange가 한 번 더 말함 |
+| X218 | I18 | reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음) |
 
 I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`.

@@ -1943,9 +1943,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const group = lockKeyOf(e.key);
         if (!placed.slice(i + 1).some((p) => lockKeyOf(p.e.key) === group && out[p.at].outcome === 'stored')) continue;
         const t = performance.now();
-        let got: Settled | null | typeof BUSY; let read = false;
-        try { got = (await ownSettle(e, () => stop.reason() !== null, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try { return await reopened(cur, await settle(cur, held)); } finally { Object.assign(e, cur); } })).v; }
-        catch (err) { if (err instanceof InvariantError) broken ??= err; got = failed(err, read); }
+        let read = false;
+        const run = ownSettle(e, () => stop.reason() !== null, async (held) => { const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true; try { return await reopened(cur, await settle(cur, held)); } finally { Object.assign(e, cur); } });
+        const took: Promise<{ v: Settled | null | typeof BUSY; x?: unknown }> = run.then((x) => ({ v: x.v }), (x: unknown) => ({ v: failed(x, read), x }));
+        const raced = await Promise.race([took, stop.at.then(() => null)]);
+        if (raced === null) { // B1: stopped meanwhile: the result above stands (a decision on it is checked again, I32); this one goes on under its lock and sends its event
+          void took.then((r) => {
+            if (r.v !== null && r.v !== BUSY) emit(settledEvent(resultOf(e, r.v, performance.now() - t)));
+            if (r.x instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: r.x.message }); fail(r.x); }
+          });
+          break;
+        }
+        if (raced.x instanceof InvariantError) broken ??= raced.x;
+        const got = raced.v;
         if (got === null || got === BUSY) continue; // gone meanwhile, or held elsewhere: the result stays as it was
         const y = resultOf(e, got, performance.now() - t);
         emit(settledEvent(y)); out[at] = y;

@@ -137,11 +137,15 @@ for (const how of ['an entry without req (0.1.1-rc3)', 'open() without args', 'a
   ok('watch(): onChange says the late refusal at once, and once more after every press that was told to wait');
 }
 { // ---- another tab only sees the entry: its own watch says so too (the outcome is the same 'pending', the reason is not)
+  // (the entry was sent again as often as it may be, so the other tab hands nothing over: it hears of the refusal from the journal alone)
   const w = world(); const g = w.guard(), other = w.guard({ reload: true }); w.wallet = 'silent'; assert.ok((await g.press()).e instanceof CallNotStoredError);
-  const seen: string[] = []; const h = other.watch({ minMs: 1, offlineMs: 5, maxMs: 5, onChange: (rs) => { seen.push(rs.map((r) => r.reason ?? r.outcome).join()); } }); await until(() => seen.length > 0);
-  assert.equal(seen.length, 1); assert.notEqual(seen[0], 'hand-over-refused'); w.sent.at(-1)!.no(locked()); await until(() => seen.length > 1); await sleep(30); await h.stop();
-  assert.deepEqual(seen.slice(1), ['hand-over-refused'], 'the other tab is told once that it now waits for the person');
-  ok("watch() in another tab says 'press the same request again' when the wallet refused there, once");
+  for (let i = 0; i < 3; i++) { w.skew += 100; await g.reconcile(); } w.skew += 100; const sends = w.sent.length; assert.equal(sends, 4);
+  const seen: string[] = []; const h = other.watch({ minMs: 1, offlineMs: 5, maxMs: 5, onChange: (rs) => { seen.push(rs.map((r) => r.reason ?? r.outcome).join()); } }); await until(() => seen.length > 0); await sleep(20);
+  assert.deepEqual(seen, ['not-on-chain']); w.sent.at(-1)!.no(locked()); await until(() => seen.length > 1); await sleep(30); await h.stop();
+  assert.deepEqual([seen.slice(1), w.sent.length], [['hand-over-refused'], sends], 'the other tab is told once that it now waits for the person');
+  // written before R7 (no req): no press can go on with it, so nobody is told to press again
+  const { req: _, ...old } = (await w.j.get(K))!; await w.j.put(old as JournalEntry); assert.deepEqual((await w.guard().reconcile()).map((r) => [r.outcome, r.reason]), [['pending', 'not-on-chain']]);
+  ok("watch() in another tab says 'press the same request again' when the wallet refused there, once; of an entry that does not say which request it was, never");
 }
 { // ---- the write that passes X over: it fails, or the page dies right after it, or the lock is lost
   const w = world(); const g = w.guard(); await HOWS['the call itself, late'](w, ['yes'], g); const sends = w.sent.length; const put = w.j.put.bind(w.j);

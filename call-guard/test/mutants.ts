@@ -733,6 +733,8 @@ const MUTATIONS: Mutation[] = [
     { file: SA, from: "if (s?.outcome === 'stored' && s.sameRequest === false) return", to: "if (false) return" }] },
   { id: 'X217', name: '시작 길: cg.recovered로 보인 것을 onChange가 한 번 더 말함', inv: 'I50', tests: START_TESTS, patches: [
     { file: SI, from: "recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); ", to: "" }] },
+  { id: 'X218', name: 'reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음)', inv: 'I18', patches: [
+    { file: G, from: 'await Promise.race([took, stop.at.then(() => null)]);', to: 'await took as Awaited<typeof took> | null;' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

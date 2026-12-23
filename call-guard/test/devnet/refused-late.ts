@@ -43,10 +43,15 @@ await real.start(true); log('wallet: ready, seed', E.SEED_NO ?? '2');
 
 /** The wallet as the page sees it. how: what the next hand-over meets. */
 const refusal = () => Object.assign(new Error('Wallet is locked'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'Wallet is locked' });
+// The wallet books its coins for every transaction it balances. One that never leaves is given back after its scene
+// (release), as a wallet does for a refused one; without it the seed runs out of coins after five such scenes.
+const native = new Map<string, unknown>(), left = new Set<string>(), sha = (tx: any) => createHash('sha256').update(tx.serialize()).digest('hex'); let made: unknown;
+const finalize = real.wallet.finalizeRecipe.bind(real.wallet); real.wallet.finalizeRecipe = async (x: unknown) => (made = await finalize(x));
+const release = async () => { for (const [h, tx] of native) if (!left.has(h)) await real.wallet.revertTransaction(tx); native.clear(); };
 const hands: string[] = []; let how: 'ok' | 'silent' | 'relay-silent' | 'gone' | 'locked' = 'ok'; let answer: (e: unknown) => void = () => {};
-const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl),
+const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: async (tx: any, ttl?: Date) => { try { const b = await real.balanceTx(tx, ttl); native.set(sha(b), made); return b; } catch (e) { log(`  the wallet could not balance: ${String((e as any)?.cause?.message ?? e).slice(0, 200)}`); throw e; } },
   submitTx: async (tx: any) => {
-    hands.push(createHash('sha256').update(tx.serialize()).digest('hex')); // the bytes themselves
+    const h = sha(tx); hands.push(h); if (how === 'ok' || how === 'relay-silent') left.add(h); // h: the bytes themselves
     if (how === 'ok') return real.submitTx(tx);
     if (how === 'gone') throw new Error('Remote API shut down');
     if (how === 'locked') throw refusal();
@@ -83,7 +88,7 @@ for (let i = 1; i <= rounds; i++) for (const scene of ['other', 'resend', 'same'
   const ok = alone === 0 && stored === calls && (scene === 'same' ? xAgain === 1 && calls === 1 && total === Number(x) : xAgain === 0 && (scene === 'relayed' ? calls === 2 && total === Number(x + y) : calls === 1 && total === Number(y)));
   if (!ok) bad++; (table[scene] ??= []).push(`${calls}/${stored}`);
   log(`${ok ? 'PASS' : 'FAIL'} ${scene} ${i}: chain +${calls} (sum +${total}; X ${x}, Y ${y}), device ${stored}; X's bytes again: by itself ${alone}, on the press ${xAgain}${again ? '; Y held once' : ''} | ${steps.join(' | ')} | onChange: ${told.join(', ')}`);
-  cg.stop();
+  cg.stop(); await release();
 }
 for (const [s, v] of Object.entries(table)) log(`${s}: chain/device ${v.join(' ')}`);
 log(`refused late on a devnet: ${rounds} round(s) of 4 scenes, ${bad} failed`);
