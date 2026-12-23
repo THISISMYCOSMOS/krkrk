@@ -669,6 +669,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "mark && isUntoldMark(e) ? 'landed-untold' as const", to: "mark ? 'landed-untold' as const" }] },
   { id: 'X186', name: 'I50: open({ id })이 표식의 id를 다시 쓰게 둠 (둘째 호출을 지켜볼 항목이 없음)', inv: 'I50/I1', patches: [
     { file: G, from: '        if (other && (twin || isUntoldMark(other))) throw new NotSentError(', to: '        if (other && (false as boolean)) throw new NotSentError(' }, { file: G, from: '          if (other.id === entry.id) throw new NotSentError(', to: '          if (false as boolean) throw new NotSentError(' }] },
+  { id: 'X199', name: 'I50: 비교할 수 없는 누름이 하나만 알리고 표식을 모두 지움 (안 알린 요청이 두 번 들어감)', inv: 'I50', patches: [
+    { file: G, from: 'for (const s of sure.length ? sure : newest.slice(0, 1)) {', to: 'for (const s of newest) {' }] },
   { id: 'X187', name: 'I50: 범위 없이 적힌 같은 요청의 표식을 지나감', inv: 'I50/I29', patches: [
     { file: G, from: '        if (!holdUntold || next === null || sameRequest(legacy, next) === false) return;\n', to: '        if (legacy) return;\n' }] },
   { id: 'X188', name: 'I50: 다른 요청의 표식이 다음 호출의 다시 보내기를 막음', inv: 'I50/I47', patches: [

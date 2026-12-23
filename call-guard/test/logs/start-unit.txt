@@ -1,4 +1,4 @@
-# node test/start.unit.ts — 2026-12-23T07:36:06Z, on b1c22ea + the R7 changes (uncommitted at run time), node v22.23.5
+# node test/start.unit.ts — 2026-12-23T10:42:31Z, on 708024c + the last R7 fix (uncommitted at run time), node v22.23.5
 ok options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId
 ok wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device
 ok N1: join on an empty device -> state-missing (show), find not called, nothing written; joinAsNew stores the first state once and never overwrites; join then attaches

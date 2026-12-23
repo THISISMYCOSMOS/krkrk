@@ -159,6 +159,39 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   }
   console.log('ok I35 its entry moved aside by another tab while it waits: settled there with its marks (double-landing is a person\'s), no second copy in the slot');
 }
+{ // ---- two different requests landed unheard, and a press whose arguments cannot be compared: each is told by its own press (found by the model, seed 201)
+  class Choice { v = 1; }
+  const w = world(); const a = await w.cut(['yes']); w.chain.add(id(a)); await w.guard().reconcile(); const b = await w.cut(['no']); w.chain.add(id(b)); const g = w.guard(); await g.reconcile();
+  const r = await g.press([new Choice()]); held(r, 'not known'); assert.equal(r.e.entry.id, b.id, 'the newest'); assert.deepEqual((await w.entries()).map((x) => x.id), [a.id], 'the one that was not named stays');
+  const n = w.sent.length; const r2 = await g.press(['yes']); held(r2); assert.equal(r2.e.entry.id, a.id); assert.equal(w.sent.length, n, 'and its own request is still held'); assert.ok((await g.press(['yes'])).v);
+  ok('two different requests landed unheard, then a press that cannot be compared: only the one it names is cleared, the other is still held for its own request');
+}
+{ // ---- the lock taken over right after the marker went: this press still says so (nobody else will)
+  const w = world(); const e = await w.cut(['yes']); w.chain.add(id(e)); await w.guard().reconcile(); let lost = false;
+  const j = w.j, remove = j.remove.bind(j); (j as any).hold = async () => Object.assign(async () => {}, { lost: () => lost }); (j as any).remove = async (k: string, i?: string) => { const r = await (remove as any)(k, i); lost = true; return r; };
+  held(await w.guard().press(['yes'])); assert.deepEqual([(await w.entries()).length, w.books()], [0, [1, 1]]);
+  ok('the lock lost right after the marker was removed: the press that removed it still tells it');
+}
+{ // ---- a marker journaled without a scope stops its own request of a scoped guard, and no other
+  const w = world(); const e = await w.cut(['yes']); w.chain.add(id(e)); await w.guard().reconcile(); const g = w.guard({ scope: 'acct' });
+  const r = await g.press(['yes']); assert.ok(r.e instanceof PendingCallError && wasNotSent(r.e) && /WITHOUT scope/.test(r.e.message), String(r.e)); assert.equal(w.sent.length, 1);
+  assert.ok((await g.press(['no'])).v); await w.guard().acknowledge(K, { id: e.id }); assert.ok((await g.press(['yes'])).v);
+  ok('a marker journaled without a scope: its own request is stopped until it is acknowledged there, another goes');
+}
+{ // ---- a late refusal of the first hand-over says nothing about the second (I47)
+  const w = world({ answer: false }); const g = w.guard(); await g.press(['yes']); const first = await w.handed(1); const rs = g.reconcile(); await w.handed(2);
+  first.no(Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' })); await rs; await sleep(20);
+  const e = (await w.j.get(K))!; assert.deepEqual([e.resent, e.noResend], [1, undefined]); assert.notEqual((await g.reconcile())[0].reason, 'hand-over-refused');
+  console.log('ok I47 a late refusal of an earlier hand-over is not read as the answer to the last one');
+}
+{ // ---- another tab settles this call and leaves its marker while the call still waits for the wallet: the answer does not write over the marker
+  const w = world({ answer: false }); const g = w.guard({ waitMs: 400 }); const p = g.press(['yes']); const s = await w.handed(1); await sleep(10);
+  const e = (await w.j.get(K))!; await w.j.put({ ...e, refused: '', landed: new Date().toISOString(), tx: undefined, nextPrivateState: undefined } as any); w.state = { total: 1n };
+  const over: string[] = []; const put = w.j.put.bind(w.j); (w.j as any).put = async (x: JournalEntry) => { if (!x.landed) over.push(x.phase); return put(x); };
+  s.ok(); await sleep(30); assert.ok((await w.j.get(K))?.landed, 'the marker is as the other tab left it'); w.chain.add(id(e)); const r = await p;
+  assert.deepEqual([over, !!r.v, w.books(), (await w.entries()).length, w.events.filter((x) => x.kind === 'warning').length], [[], true, [1, 1], 0, 0], String(r.e));
+  ok('a marker another tab left while this call waits is not written over by the wallet\'s answer; the call returns its result and the marker goes');
+}
 { // ---- one id names one call: a second call opened under the id of a marker would have no entry of its own (found by the model)
   const spec = (tx: string, more: Record<string, unknown>) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'other', txIds: [tx], ttl: Date.now() + 600_000, nextPrivateState: { total: 9n }, prevPrivateState: { total: 1n }, ...more });
   for (const where of ['in the slot', 'aside', 'marked by this very open()'] as const) for (const phase of ['submitting', 'submitted'] as const) {

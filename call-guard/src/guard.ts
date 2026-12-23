@@ -1201,7 +1201,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * stored its private state when it could). Anything else (no chain answer, a person's decision, unreadable):
    * PendingCallError (not sent). Returns the keys of the ones left.
    * I50 (holdUntold): so are the markers of requests that landed and nobody was told, in the slot or aside. Those of this same
-   * request (next) go now, all of them, and this call is not sent (heldBack): it is told here, once. Others stay where they are.
+   * request (next) go now, and this call is not sent (heldBack): it is told here, once. Others stay where they are.
    */
   async function checkAside(key: string, held: () => boolean, call: JournalEntry, next: Request): Promise<string[]> {
     let listed: Awaited<ReturnType<JournalStore['list']>>;
@@ -1227,8 +1227,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       throw new PendingCallError(s, `an earlier call on this private state that the wallet refused is not settled (${r.outcome}: ${r.detail.slice(0, 160)}); ${wayOut(x)}`, x);
     }
     // I50: from the first marker that is gone on, whatever happens (the lock lost, a remove that fails), this call says so
+    // and only what it says goes: where the arguments of one side are not known, two markers may be two different requests, so
+    // one goes per press, the newest first; the others stay for the next one (else one would be forgotten and could be sent twice)
     let said: { e: JournalEntry; x: SettleResult } | undefined;
-    for (const s of repeats.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))) {
+    const newest = repeats.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), sure = newest.filter((s) => sameRequest(s, next) === true);
+    for (const s of sure.length ? sure : newest.slice(0, 1)) {
       if (!held()) break;
       const t = performance.now();
       const x = beside(resultOf(s, await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, true))), performance.now() - t), s, next);

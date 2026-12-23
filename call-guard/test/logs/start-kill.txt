@@ -1,3 +1,3 @@
-# node test/start.kill.ts --rounds 10 — 2026-12-23T07:36:25Z, on b1c22ea + the R7 changes (uncommitted at run time), node v22.23.5
-ok start path across SIGKILL after submit (stored), SIGKILL while building (dropped, sendAgain), and a reload while in the pool (waiting -> stored): 10/10 rounds, no landed call lost, no call counted twice; the same button after a landing nobody heard of: held once, 30/30, then sent; another button: sent at once, 10/10 (a held press takes 21 ms here, a sent one 92 ms)
+# node test/start.kill.ts --rounds 10 — 2026-12-23T10:42:51Z, on 708024c + the last R7 fix (uncommitted at run time), node v22.23.5
+ok start path across SIGKILL after submit (stored), SIGKILL while building (dropped, sendAgain), and a reload while in the pool (waiting -> stored): 10/10 rounds, no landed call lost, no call counted twice; the same button after a landing nobody heard of: held once, 30/30, then sent; another button: sent at once, 10/10 (a held press takes 22 ms here, a sent one 95 ms)
 # exit 0
