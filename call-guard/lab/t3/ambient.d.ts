@@ -3,6 +3,7 @@
 // lab/subjects/t3/node_modules/@proof-kit/call-guard, tsc resolves those files and these patterns are not used; when it is
 // not, the T3 files are checked against this tree's own source, which has the same entries.
 declare module '*/@proof-kit/call-guard/dist/src/index.js' { export * from '#cg/src/index.ts'; }
+declare module '*/@proof-kit/call-guard/dist/start/index.js' { export * from '#cg/start/index.ts'; }
 declare module '*/@proof-kit/call-guard/dist/vault/index.js' { export * from '#cg/vault/index.ts'; }
 declare module '*/@proof-kit/call-guard/dist/portable/index.js' { export * from '#cg/portable/index.ts'; }
 declare module '*/@proof-kit/call-guard/dist/src/chain/indexer.js' { export * from '#cg/src/chain/indexer.ts'; }

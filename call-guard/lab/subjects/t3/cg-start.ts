@@ -1,0 +1,138 @@
+// T3 arm CG "cg-start": the START path of the PINNED package (docs/START.md, the 20-line block), default settings, and a
+// simulated person who does only what the ONE default recommendation says. The package is loaded from the unpacked tgz in
+// lab/subjects/t3/node_modules (by path: inside call-guard/ the bare name resolves to the working tree itself).
+//
+// START.md line                                                        here
+//   1  import { startCallGuard } from '@proof-kit/call-guard/start'     the import below, from the tgz's dist/start/index.js
+//   2  startCallGuard({ providers, name, indexerUri })                  start(): the same three options, nothing else
+//   3  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
+//   4  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
+//   5  const spec = { contractAddress, privateStateId, compiledContract }   spec
+//   6  let voting = await cg.join(spec)                                 start(): j = await s.join(spec)
+//   7  if (!voting.ok) show(voting.advice.text)                         told: the person hears j.advice (one sentence) and does what it says
+//   8  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
+//                                                                       pressed only when this account takes part in this contract for the FIRST time in the run
+//                                                                       (a true new participant). On a second, empty device the advice is "bring it from the other device
+//                                                                       or a backup", not "you are new": the person does not press it
+//   9  if (!voting.ok) return                                           call(): not joined -> ok: false, nothing sent
+//  10  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
+//  11  if (r.ok) return r.result                                        call(): ok: true
+//  12  show(r.advice.text)                                              last = r (one sentence)
+//  13  sendButton.disabled = !r.sendAgain                               call(): while last.sendAgain is false the person cannot press; a reopened app starts with it enabled
+// advice.kind 'auto' (START.md: advice.run() looks at the chain, the watch does the same): the person waits, the app looks;
+// when their own call turns out saved it is done (no second press), once it cannot land any more they press again.
+// Any other 'show' with sendAgain false: they stop. No resolve(), no discard(), no portable backup: the start path has none
+// (START.md "지키지 않는 것" 2), so caps.backup is false and the bench's backup-import cells start device B empty.
+//
+// StartEnvironment (START.md: "tests, the lab or a Node script put in place of the browser's own pieces") gets only what a
+// browser gives and Node does not: the journal file (IndexedDB), locks (Web Locks: one set per device storage, as B4's
+// lock), process liveness, the Level backend, the device secret, and the chain reader through the lab's proxy (the same
+// reader over a gated fetch). Timing: DEVNET none (every default of the package); LAB the lab's own numbers (ctx.timing,
+// as every arm) and watchMinMs 60 s (the built-in watch runs by the wall clock and would race the fake chain's clock).
+// LAB only: sdk = the lab's fake SDK plus txBytes / fromBytes (the default SDK has both; B4's pipeline hook has the same
+// encode / decode), find = its private-state step.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as pkg from './node_modules/@proof-kit/call-guard/dist/src/index.js';
+import * as pkgVault from './node_modules/@proof-kit/call-guard/dist/vault/index.js';
+import { startCallGuard } from './node_modules/@proof-kit/call-guard/dist/start/index.js';
+import type { LabContext, LabSubject } from '../../engine/contract.ts';
+import { kvLevelFactory, LAB_STORE_PASSWORD } from '../level-kv.ts';
+
+/** The lab's journal password (lab/engine/reference/node.ts LAB_JOURNAL_PASSWORD; repeated so this file loads no src). */
+const LAB_JOURNAL_PASSWORD = 'lab-journal-password-not-secret';
+/** Where the package was loaded from (the result records it: must be lab/subjects/t3/node_modules). */
+export const CG_PACKAGE_DIR = fileURLToPath(new URL('./node_modules/@proof-kit/call-guard/', import.meta.url));
+
+const LOCKS = new Map<string, any>();
+const locksOf = (id: string) => { let l = LOCKS.get(id); if (!l) LOCKS.set(id, (l = pkgVault.memoryLocks())); return l; };
+const joinedOnce = new Set<string>(); // run|contract|account that ever took part: the first join is a true new participant
+const te = new TextEncoder(), td = new TextDecoder();
+
+export interface CgStartEnv {
+  stateHash(s: unknown): string;
+  name?: string;
+  /** devnet: the real compiled contract, first state and indexer URL; the package's own SDK, find and timing are used. */
+  devnet?: { compiledContract: unknown; initial: unknown; indexerUri: string };
+}
+
+export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } {
+  return {
+    name: env.name ?? 'cg-start', ownJoin: true,
+    caps: { journal: true, durableStore: true, backup: false, tabs: true },
+    async open(ctx: LabContext) {
+      const { address, privateStateId } = ctx.contract;
+      const spec = { contractAddress: address, privateStateId, compiledContract: env.devnet ? env.devnet.compiledContract : {} };
+      const freshPrivateState = () => (env.devnet ? structuredClone(env.devnet.initial) : { count: 0n, secret: ctx.marker, sk: te.encode(`sk:${ctx.marker}`) });
+      const who = `${path.dirname(ctx.storage.dir)}|${address}|${ctx.scope}`; // one run = one folder (devnet) / one contract (lab)
+      let s: any; let j: any; let shownFirst = false;
+      let last: any; let ownDone = false;
+      const lab = () => ({
+        chain: { ...ctx.providers.indexer, anchor: async () => ({ height: 0, blockHash: 'lab-fake-chain', chainTime: (await ctx.providers.indexer.observe([])).time.toISOString() }) },
+        sdk: { ...ctx.sdk, txBytes: (tx: any) => te.encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(td.decode(b)) },
+        // the lab's find does the private-state step only; the handle it lacks (era, callTx) is added for wrap()
+        find: async (p: any, o: any) => ({ ...(await ctx.sdk.findDeployedContract!({ ...p, privateStateProvider: p.privateStateProvider }, o)), era: ctx.sdk.era ?? 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: { [ctx.contract.circuitId]: async () => { throw new Error('unguarded'); } }, deployTxData: { era: ctx.sdk.era ?? 'v9', private: {}, public: { contractAddress: o.contractAddress } } }),
+        timing: { waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs, watchMinMs: 60_000 },
+      });
+      const start = async () => {
+        if (!s) {
+          const providers = env.devnet ? ctx.providers : { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } };
+          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en' }, {
+            journal: new pkg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: pkg.nodeLiveness(), locks: locksOf(ctx.storage.id),
+            levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
+            ...(env.devnet ? { chain: ctx.providers.indexer as any } : lab() as any),
+          });
+          // injection points 6 and 7 (E5): the guard reads session.providers.privateStateProvider at each use
+          const vault = s.vault;
+          s.providers.privateStateProvider = new Proxy(vault, { get: (t: any, k) => (k === 'forContract' ? (a: string) => { const raw = vault.forContract(a); return Object.assign(Object.create(raw), ctx.instrumentStore(raw)); } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+        }
+        if (!j?.ok) {
+          const first = !joinedOnce.has(who);
+          j = await s.join(spec);
+          if (!j.ok && j.advice.code === 'state-missing' && first) j = await s.joinAsNew(spec, freshPrivateState());
+          if (j.ok) joinedOnce.add(who);
+        }
+        return s;
+      };
+      try { await start(); } catch { /* shown; the app is loaded again later: call() / recover() start again */ }
+      const see = (rs: any[]) => {
+        if (!last) return;
+        if (last.advice.code === 'previous-call-open') { if (!rs.some((r) => r.advice.kind === 'auto')) last = undefined; return; }
+        if (last.advice.kind !== 'auto') return;
+        if (rs.some((r) => r.advice.code === 'saved' || r.advice.code === 'refused-landed')) { ownDone = true; last = undefined; }
+        else if (rs.some((r) => r.sendAgain) || !rs.length) last = undefined;
+      };
+      const look = async () => { const x = await start(); const rs = await x.recover(); see(rs); return rs; };
+      return {
+        async call(circuit, args) {
+          try {
+            await start();
+            if (last && last.advice.kind === 'auto') await look();
+            if (ownDone) { ownDone = false; return { ok: true }; }
+            if (last && !last.sendAgain) return { ok: false, error: `person: told ${last.advice.code}, does not press` };
+            if (!j.ok) return { ok: false, error: `person: told ${j.advice.code}, does not press` };
+            const r = await j.contract.callTx[circuit](...args);
+            if (r.ok) { last = undefined; return { ok: true }; }
+            last = r;
+            return { ok: false, error: `start: ${r.status}/${r.advice.code} sendAgain=${r.sendAgain}` };
+          } catch (e: any) { return { ok: false, error: `${e?.name ?? 'Error'}: ${String(e?.message ?? e).slice(0, 120)}` }; }
+        },
+        async recover() {
+          const x = await start();
+          if (!shownFirst) { shownFirst = true; if (x.recovered.length) return { outcomes: x.recovered.map((r: any) => String(r.outcome)) }; }
+          return { outcomes: (await look()).map((r: any) => String(r.outcome)) };
+        },
+        // E9: the default recommendation never decides for the person; all they get is the sentence (counted as a person step)
+        async resolve() { const rs = s ? await s.recover().catch(() => []) : []; return { actions: [...rs.map((r: any) => `told-${r.advice.code}`), ...(j && !j.ok ? [`told-${j.advice.code}`] : [])] }; },
+        async stateHash(_a, id) {
+          if (!s) try { await start(); } catch { return null; }
+          const v: any = s ? await s.vault.forContract(address).get(id) : null;
+          return v === null || v === undefined || (!env.devnet && v.count === 0n) ? null : env.stateHash(v);
+        },
+        async labSetState(v) { await (await start()).vault.forContract(address).set(privateStateId, v); }, // E12
+        async join() { try { await start(); } catch (e: any) { return { ok: false, word: 'join-refused', error: String(e?.message ?? e).slice(0, 120) }; } return j.ok ? { ok: true } : { ok: false, word: j.advice.code, error: String(j.advice.text).slice(0, 120) }; }, // E13
+        async close() { s?.stop(); },
+      };
+    },
+  };
+}
