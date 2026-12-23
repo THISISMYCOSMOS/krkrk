@@ -1,0 +1,112 @@
+{
+ "runsPerScene": 5,
+ "arms": [
+  {
+   "subject": "diy1",
+   "scenes": {
+    "E-normal": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    },
+    "E-reload": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    }
+   },
+   "eligible": true
+  },
+  {
+   "subject": "diy2",
+   "scenes": {
+    "E-normal": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    },
+    "E-reload": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    }
+   },
+   "eligible": true
+  },
+  {
+   "subject": "diy3",
+   "scenes": {
+    "E-normal": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    },
+    "E-reload": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    }
+   },
+   "eligible": true
+  },
+  {
+   "subject": "diy4",
+   "scenes": {
+    "E-normal": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    },
+    "E-reload": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    }
+   },
+   "eligible": true
+  },
+  {
+   "subject": "diy5",
+   "scenes": {
+    "E-normal": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    },
+    "E-reload": {
+     "counted": 5,
+     "lost": 0,
+     "stuck": 0,
+     "interventionRuns": 0,
+     "void": 0
+    }
+   },
+   "eligible": true
+  }
+ ],
+ "eligible": [
+  "diy1",
+  "diy2",
+  "diy3",
+  "diy4",
+  "diy5"
+ ]
+}

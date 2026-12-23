@@ -5,7 +5,8 @@
 //     up by its identifiers (SUCCESS = landed, FAILURE = failed); a submitted tx not yet indexed is waited for (<= 30 s);
 //   - the app's join: a device that has no private state when it makes its first call gets the app's initial one
 //     ({ privateCounter: 0 }, example-counter joinContract: "only a first join stores the initial one"), written the
-//     way the app writes its store (labSetState, else the lab stand-in store);
+//     way the app writes its store (labSetState, else the lab stand-in store). An arm whose adapter does its own join
+//     (ownJoin: CG's start path, START.md join / joinAsNew) is left alone: a state written for it would hide what it does;
 //   - the call timeout is the devnet one (a call proves for real).
 // Kept identical: the warm-up, the cut call, the cut's aftermath (outage end + wait to cut + outageMs), the follow
 // actions, start-up recovery (look again every block x10, then past TTL + margin + 30 s), the strict next call
@@ -38,7 +39,7 @@ interface Ctx {
   lab: LabRun; chain: DevnetChainLike; host: Host; table: Map<string, number>; storages: Record<Role, string>;
   I: Record<Role, number>; okCalls: number; submits: number; notes: string[]; timeoutMs: number; initial: unknown;
   sessions: { role: Role; words: string[]; lateBusy: boolean }[];
-  joined: WeakSet<Dev>;
+  joined: WeakSet<Dev>; ownJoin: boolean;
   at?: { I: Record<Role, number>; okCalls: number; submits: number; chain: BenchObs['chain'] };
 }
 async function snap(x: Ctx) {
@@ -47,11 +48,11 @@ async function snap(x: Ctx) {
 }
 /** The app's join before a device's first call: no private state here -> the app's initial one (see the header). */
 async function join(x: Ctx, d: Dev, role: Role) {
-  if (x.joined.has(d)) return; x.joined.add(d);
+  if (x.ownJoin || x.joined.has(d)) return; x.joined.add(d);
   try {
     if ((await within(d.stateHash(), x.timeoutMs, 'timeout' as any)) !== null) return;
     if (d.labSetState) await d.labSetState(x.initial); else await x.host.setState(x.storages[role], x.lab.scope, x.initial);
-  } catch (e: any) { x.notes.push(`join: ${short(e?.message ?? e)}`); }
+  } catch (e: any) { x.notes.push(`app join: ${short(e?.message ?? e)}`); }
 }
 async function call(x: Ctx, d: Dev, role: Role, retry = false) {
   if (!retry) x.I[role]++;
@@ -118,7 +119,7 @@ export async function runDevnetCell(o: DevnetCellOptions): Promise<BenchRecord &
   const { lab, host, subject, grid, plan, chain } = o; const cell = plan.cell;
   chain.reset();
   const t0 = performance.now();
-  const x: Ctx = { lab, chain, host, table: o.table, storages: { A: host.newStorage('bench-A'), B: '' }, I: { A: 0, B: 0 }, okCalls: 0, submits: 0, notes: [], sessions: [], timeoutMs: o.timeoutMs, initial: o.initial, joined: new WeakSet() };
+  const x: Ctx = { lab, chain, host, table: o.table, storages: { A: host.newStorage('bench-A'), B: '' }, I: { A: 0, B: 0 }, okCalls: 0, submits: 0, notes: [], sessions: [], timeoutMs: o.timeoutMs, initial: o.initial, joined: new WeakSet(), ownJoin: !!(subject as { ownJoin?: boolean }).ownJoin };
   const kind = cell.cut === 'none' ? undefined : cell.cut;
   const dead = !!kind && DEAD_KINDS.includes(kind);
   const obs: BenchObs = {

@@ -9,12 +9,18 @@
 // these runs). Not run here (said in the result): BS2, BS3 (deploy path: the lab has no deploy), S3 (#1690 migration:
 // needs a legacy unscoped Level store that 6.0.0 cannot write, and per-arm Level database names the scene interface
 // does not have; an unreadable store is `incomplete` for the checker anyway).
+// Second T3 (criteria v5 section 1): the source `targeted` = M3's situations (COMPLETION-CRITERIA-V2 M3, 3판 G3) and the
+// neutral one: a transaction that never reached the node, two tabs, death right after the store, the stored state changed
+// from outside while waiting, FailFallible, a normal call. M3 names "changed from outside" once; the lab has two forms of it
+// (lab/engine/scenes.ts scene 25: #next, #other) and BOTH are cells here, so none was picked. T-outside-other: the outside
+// write matches no count of landed calls, so the sealed checker calls every arm that leaves it in place `lost` (as in H13).
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stateHash } from '../../src/index.ts';
 import { FakeChain, hex } from '../engine/fake-chain.ts';
+import { stateOf } from '../engine/fake-sdk.ts';
 import { hashTable, isAsserted, inCaps as sceneInCaps, CALL_TIMEOUT_MS } from '../engine/scenes.ts';
 import { InProcessHost } from '../runners/fake.ts';
 import { runBenchCell, journalFileCount, STARTUP_LOOKS, type BenchObs, type BenchRecord, type Role } from '../bench/cell.ts';
@@ -26,9 +32,9 @@ import { check } from '../judge/check.ts';
 
 export const T3_SEED = 'c14ed66fa503a7686b6b4bb9ae665e42';
 
-type Script = 'cell' | 'concurrent' | 'other-device-nobackup' | 'same-tab' | 'overwrite-after-reopen';
+type Script = 'cell' | 'concurrent' | 'other-device-nobackup' | 'same-tab' | 'overwrite-after-reopen' | 'two-tabs' | 'outside-next' | 'outside-other' | 'fail-fallible';
 export interface SceneDef {
-  key: string; source: 'others' | 'control-side' | 'upstream' | 'surveyed'; app: string; script: Script;
+  key: string; source: 'others' | 'control-side' | 'upstream' | 'surveyed' | 'targeted' | 'eligibility'; app: string; script: Script;
   stage: string; cut: BenchKind | 'none'; follow: 'reopen' | 'other-tab' | 'backup-import' | 'other-device';
   /** weighted sub-points the scene's cut window covers (u picks one; in-block-wait gets offset = its share of u × blockMs) */
   points?: [BenchPoint, number][];
@@ -52,6 +58,19 @@ export const SCENES: SceneDef[] = [
   // BENCH-SURVEYED (not counted for better cells)
   { key: 'H13', source: 'surveyed', app: 'seabattle', script: 'overwrite-after-reopen', stage: 'S3-S4', cut: 'refresh', follow: 'reopen', points: POST, needs: ['journal', 'durableStore'], doc: 'refresh during submit; reopen; the app writes a new placement into the private state before it tries again' },
   { key: 'H14', source: 'surveyed', app: 'seabattle', script: 'cell', stage: 'S5', cut: 'refresh', follow: 'reopen', points: [['after-seen', 1], ['before-store', 1]], needs: ['journal', 'durableStore'], doc: 'refresh after landing, before the state is saved' },
+  // targeted: M3's situations + the neutral one (criteria v5 section 1)
+  { key: 'T-unreached', source: 'targeted', app: 'counter', script: 'cell', stage: 'S3', cut: 'tab-close', follow: 'reopen', points: [['before-submit', 1]], needs: ['journal', 'durableStore'], doc: 'the transaction never reached the node: the tab closes at submit, before the bytes; reopen, next call' },
+  { key: 'T-two-tabs', source: 'targeted', app: 'counter', script: 'two-tabs', stage: 'N', cut: 'none', follow: 'other-tab', needs: ['tabs'], doc: 'two tabs of one profile press at the same time; then a next call in tab 1' },
+  { key: 'T-after-store', source: 'targeted', app: 'counter', script: 'cell', stage: 'S6', cut: 'kill', follow: 'reopen', points: [['before-cleanup', 1]], needs: ['journal', 'durableStore'], doc: 'killed right after the new state was stored; reopen, next call' },
+  { key: 'T-outside-next', source: 'targeted', app: 'counter', script: 'outside-next', stage: 'S3-S4', cut: 'refresh', follow: 'reopen', points: POST, needs: ['journal', 'durableStore'], doc: 'refresh while waiting; meanwhile something else stores exactly the state the cut call would have stored; reopen, next call' },
+  { key: 'T-outside-other', source: 'targeted', app: 'counter', script: 'outside-other', stage: 'S3-S4', cut: 'refresh', follow: 'reopen', points: POST, needs: ['journal', 'durableStore'], doc: 'the same, but what is stored from outside matches no count of landed calls' },
+  { key: 'T-fail-fallible', source: 'targeted', app: 'counter', script: 'fail-fallible', stage: 'N', cut: 'none', follow: 'reopen', needs: ['journal'], doc: 'the call is recorded FailFallible (its effect is not on chain); the app looks again; next call in the same tab' },
+  { key: 'T-normal', source: 'targeted', app: 'counter', script: 'cell', stage: 'N', cut: 'none', follow: 'reopen', needs: ['durableStore'], doc: 'neutral: a normal call, reopen, next call' },
+];
+/** T2b (criteria T2 "적격 확인"): the two scenes a direct implementation must pass before it counts, 5 runs each on devnet. */
+export const ELIGIBILITY: SceneDef[] = [
+  { key: 'E-normal', source: 'eligibility', app: 'counter', script: 'cell', stage: 'N', cut: 'none', follow: 'reopen', needs: ['durableStore'], doc: 'a normal call; reopen; next call' },
+  { key: 'E-reload', source: 'eligibility', app: 'counter', script: 'cell', stage: 'S3-S4', cut: 'refresh', follow: 'reopen', points: POST, needs: ['journal', 'durableStore'], doc: 'the page is refreshed while the call is under way (the node has the bytes); reopen; next call' },
 ];
 
 export function planOf(def: SceneDef, run: number, of: number, blockMs: number): BenchRunPlan {
@@ -115,7 +134,7 @@ async function finish(x: X, d: Dev, role: Role, s: ReturnType<typeof session>, c
   return { next, person, D };
 }
 
-async function runScript(o: { lab: LabRun; host: Host; subject: LabSubject; table: Map<string, number>; def: SceneDef; plan: BenchRunPlan; outageCalls: number; outageMs: number }): Promise<BenchRecord> {
+export async function runScript(o: { lab: LabRun; host: Host; subject: LabSubject; table: Map<string, number>; def: SceneDef; plan: BenchRunPlan; outageCalls: number; outageMs: number }): Promise<BenchRecord> {
   const { lab, host, subject, def, plan } = o;
   lab.chain = new FakeChain(); lab.contract = { ...lab.contract, address: hex(32) };
   const t0 = performance.now();
@@ -134,6 +153,20 @@ async function runScript(o: { lab: LabRun; host: Host; subject: LabSubject; tabl
       obs.cutCall = { ok: r1.ok && r2.ok, ...(r1.ok && r2.ok ? {} : { error: short([r1.error, r2.error].filter(Boolean).join(' | ')) }), chainStart: 0, chainEnd: lab.chain.timeMs };
       await noteProbe(x, d); obs.cutAt = lab.chain.timeMs;
       await fin('A', d, s, wall0); await d.close();
+    } else if (def.script === 'two-tabs') {
+      const d1 = await host.open({ storage: x.storages.A }); const s = session(x, 'A'); await rec(x, d1, s);
+      const d2 = await host.open({ storage: x.storages.A }); const s2 = session(x, 'A'); await rec(x, d2, s2); const wall0 = performance.now();
+      const [r1, r2] = await Promise.all([call(x, d1, 'A'), call(x, d2, 'A')]);
+      obs.cutCall = { ok: r1.ok && r2.ok, ...(r1.ok && r2.ok ? {} : { error: short([r1.error, r2.error].filter(Boolean).join(' | ')) }), chainStart: 0, chainEnd: lab.chain.timeMs };
+      await noteProbe(x, d2); obs.cutAt = lab.chain.timeMs;
+      await fin('A', d1, s, wall0); await d2.close(); await d1.close();
+    } else if (def.script === 'fail-fallible') {
+      const d = await host.open({ storage: x.storages.A }); const s = session(x, 'A'); const wall0 = performance.now();
+      lab.chain.landingRule = (_tx, acc, ch) => [{ at: acc + ch.blockMs, status: 'FailFallible' }];
+      const r = await call(x, d, 'A'); await noteProbe(x, d); lab.chain.landingRule = undefined;
+      obs.cutCall = { ok: r.ok, ...(r.ok ? {} : { error: short(r.error) }), chainStart: 0, chainEnd: lab.chain.timeMs }; obs.cutAt = lab.chain.timeMs;
+      const failed = lab.chain.failed(lab.contract.address, lab.contract.privateStateId); if (failed !== 1) x.notes.push(`lab: ${failed} call(s) recorded failed, expected 1`);
+      await startUp(x, d, s); await fin('A', d, s, wall0); await d.close();
     } else if (def.script === 'other-device-nobackup') {
       obs.judge = { roles: ['B'], perDevice: false }; obs.cutAt = lab.chain.timeMs; const wall0 = performance.now();
       x.storages.B = host.newStorage('t3-B');
@@ -144,6 +177,8 @@ async function runScript(o: { lab: LabRun; host: Host; subject: LabSubject; tabl
       // same-tab / overwrite-after-reopen: a cut call on tab 1 first
       const kind = def.cut as BenchKind; const dead = ['refresh', 'tab-close', 'browser-exit', 'kill'].includes(kind);
       const bench = { point: plan.point!, kind, ...(plan.offsetMs !== undefined ? { offsetMs: plan.offsetMs } : {}), outageCalls: o.outageCalls };
+      // the outside writer has the same store open since before the cut call and only writes (it never recovers or calls)
+      const dw = def.script === 'outside-next' || def.script === 'outside-other' ? await host.open({ storage: x.storages.A }) : undefined;
       const dc = await host.open({ storage: x.storages.A, bench, cut: { method: 'block' } });
       const chainStart = lab.chain.timeMs; const wall0 = performance.now();
       const rc = await call(x, dc, 'A');
@@ -151,10 +186,17 @@ async function runScript(o: { lab: LabRun; host: Host; subject: LabSubject; tabl
       const pv = await noteProbe(x, dc); const b = pv?.bench;
       obs.cut = { point: plan.point!, kind, u: plan.u!, ...(plan.offsetMs !== undefined ? { offsetMs: plan.offsetMs } : {}), reached: !!b?.fired, ...(b ? { fired: b.fired, atChainMs: b.atChainMs, sinceAcceptMs: b.sinceAcceptMs, acceptedAt: b.acceptedAt, refused: b.refused, outageOver: b.outageOver, seenBlock: b.seenBlock } : {}) };
       obs.cutAt = obs.cut.atChainMs ?? null;
-      if (!obs.cut.reached) { x.notes.push(`cut point ${plan.point} not reached`); await dc.close(); return done(); }
+      if (!obs.cut.reached) { x.notes.push(`cut point ${plan.point} not reached`); await dc.close(); await dw?.close(); return done(); }
       if (def.script === 'same-tab') {
         if (!dead) { await dc.endOutage(); if (obs.cutAt !== null) lab.chain.advanceTo(obs.cutAt + o.outageMs); }
         const s = session(x, 'A'); await fin('A', dc, s, wall0); await dc.close(); // the same tab, no reopen: the user presses again
+      } else if (def.script === 'outside-next' || def.script === 'outside-other') {
+        await dc.close();
+        const outside = def.script === 'outside-next' ? stateOf(2, lab.marker) : { count: 1n, secret: 'lab-outside-writer', sk: new Uint8Array([7, 7, 7]) };
+        if (dw!.has.labSetState) await dw!.labSetState!(outside); else await host.setState(x.storages.A, lab.scope, outside);
+        await dw!.close();
+        const d = await host.open({ storage: x.storages.A }); const s = session(x, 'A');
+        await startUp(x, d, s); await fin('A', d, s, wall0); await d.close();
       } else { // overwrite-after-reopen
         await dc.close();
         const d = await host.open({ storage: x.storages.A }); const s = session(x, 'A');
