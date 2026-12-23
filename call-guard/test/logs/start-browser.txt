@@ -1,10 +1,10 @@
 $ node test/start.browser.ts --kills 10 --log test/logs/start-browser.txt
-   7.7s ok 1 new participant: "no backup file yet" until the first file (3682 bytes, really downloaded), "does not hold all" after the next vote, also after a reload; the second file has the same code
-  12.7s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
-  20.7s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
-  28.6s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
-  35.9s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
-  82.1s ok 6 SIGKILL 10 times within a restore (1069 ms): reopened, nothing was there yet 0, told that the restore did not finish 6, already whole 4; the same file once more ends it every time
- 100.8s ok    and 5 times within a backup: the data stays, a code once shown stays the code, all 3 downloaded files open with it
- 103.2s ok 7 another account's file is refused; the codes are in plaintext in none of 576 files of three profiles and their downloads (control: 12 files name the store) and in none of 309 requests
- 103.2s start browser: 8 ok (Chromium chromium-1243, chain and wallet fake)
+   9.3s ok 1 new participant: "no backup file yet" until the first file (3682 bytes, really downloaded), "does not hold all" after the next vote, also after a reload; the second file has the same code
+  14.5s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
+  22.6s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
+  30.2s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
+  37.5s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
+  82.4s ok 6 SIGKILL 10 times within a restore (1178 ms): reopened, nothing was there yet 0, told that the restore did not finish 5, already whole 5; the same file once more ends it every time
+ 100.0s ok    and 5 times within a backup: the data stays, a code once shown stays the code, all 3 downloaded files open with it
+ 102.4s ok 7 another account's file is refused; the codes are in plaintext in none of 575 files of three profiles and their downloads (control: 12 files name the store) and in none of 310 requests
+ 102.4s start browser: 8 ok (Chromium chromium-1243, chain and wallet fake)
