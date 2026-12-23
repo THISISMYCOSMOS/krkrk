@@ -1,0 +1,6 @@
+startup reconcile: [ 'stored (landed in block 1; already saved)' ]
+flow.resume -> human needs-decision.no-entry sends: 0
+screen: "이 요청은 자동으로 마무리할 수 없어요. 앱 운영자의 확인이 필요해요." buttons: 
+user intended 1 call; node received 1 tx(s) (cut exit=1)
+PASS: no second send
+exit=0

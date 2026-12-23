@@ -1,0 +1,45 @@
+open ok                                {"sk":"ORIGINAL"}
+create over existing                   THROW VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for this contract and private state id; nothing was written. Use open() to read it.
+create existing, upper-case addr       THROW VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for this contract and private state id; nothing was written. Use open() to read it.
+create existing, 0x addr               THROW InvalidArgumentError/MIDNIGHT_JS_G_INVALID_ARGUMENT: Unexpected '0x' prefix in contract address '0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'
+open id with space                     THROW VaultStateMissingError/CALL_GUARD_VAULT_STATE_MISSING: call-guard vault: nothing is stored for this contract and private state id on this device; nothing was written. Bring the state from the original devi
+create id with space                   {"sk":"FRESH"}
+update() missing key fn(null)          {"sk":"FRESH"}
+original untouched                     {"sk":"ORIGINAL"}
+forContract.set overwrites silently    {"sk":"FRESH"}
+other-case accountId open              THROW VaultStateMissingError/CALL_GUARD_VAULT_STATE_MISSING: call-guard vault: nothing is stored for this contract and private state id on this device; nothing was written. Bring the state from the original devi
+other-case accountId create            {"sk":"FRESH"}
+old account still there                {"sk":"ORIGINAL"}
+wrong password createVault             THROW PrivateStateDecryptionError/MIDNIGHT_JS_PR_PRIVATE_STATE_DECRYPTION_FAILED: The password does not match this store
+right password after                   {"sk":"ORIGINAL"}
+legacy level: create                   THROW VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for this contract and private state id; nothing was written. Use open() to read it.
+legacy level: open                     {"sk":"ORIGINAL"}
+raw keys: [
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!0000000000000000000000000000000000000000000000000000000000000 => 104',
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!0000000000000000000000000000000000000000000000000000000000000 => 376',
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!0000000000000000000000000000000000000000000000000000000000000 => 524',
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!0000000000000000000000000000000000000000000000000000000000000 => 412',
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!__midnight_encryption_metadata__ => 225',
+  '!private-states:ba36a4edd92d37c66d4e05462aea603a!a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a => 116'
+]
+garbage 0000000000000000:cg~canary         open=createVault SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON || create=-
+truncate 0000000000000000:cg~canary        open=createVault SyntaxError/-: Unexpected token 'A', "AjJU87Qi9o"... is not valid JSON || create=-
+delete 0000000000000000:cg~canary          open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+garbage 00000000000000000:cg~index*        open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+truncate 00000000000000000:cg~index*       open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+delete 00000000000000000:cg~index*         open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+garbage ffa3ead6c94f0019ee136b0d08*        open=SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON || create=SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON
+truncate ffa3ead6c94f0019ee136b0d08*       open=PrivateStateDecryptionError/MIDNIGHT_JS_PR_PRIVATE_STATE_DECRYPTION_FAILED: Decryption failed: the data was encrypted with a diffe || create=PrivateStateDecryptionError/MIDNIGHT_JS_PR_PRIVATE_STATE_DECRYPTION_FAILED: Decryption failed: the data was en
+delete ffa3ead6c94f0019ee136b0d08*         open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+garbage 00000000000000000:cg~vault         open=createVault SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON || create=-
+truncate 00000000000000000:cg~vault        open=createVault PrivateStateDecryptionError/MIDNIGHT_JS_PR_PRIVATE_STATE_DECRYPTION_FAILED: Decryption failed: the data was encrypted  || create=-
+delete 00000000000000000:cg~vault          open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+garbage ight_encryption_metadata__         open=createVault SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON || create=-
+truncate ight_encryption_metadata__        open=createVault SyntaxError/-: Unterminated string in JSON at position 112 (line 1 column 113) || create=-
+delete ight_encryption_metadata__          open={"sk":"ORIGINAL"} || create=VaultStateExistsError/CALL_GUARD_VAULT_STATE_EXISTS: call-guard vault: a private state is already stored for t
+garbage a1a1a1a1a1a1a1a1a1a1a1a1:s*        open=SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON || create=SyntaxError/-: Unexpected token 'z', "zzzz" is not valid JSON
+truncate a1a1a1a1a1a1a1a1a1a1a1a1:s*       open=SyntaxError/-: Unexpected token 'A', "AjJU87Qi9o"... is not valid JSON || create=SyntaxError/-: Unexpected token 'A', "AjJU87Qi9o"... is not valid JSON
+delete a1a1a1a1a1a1a1a1a1a1a1a1:s*         open=VaultStateMissingError/CALL_GUARD_VAULT_STATE_MISSING: call-guard vault: nothing is stored for this contract and private state id  || create={"sk":"FRESH"}
+foreign net open                       THROW VaultNetworkError/CALL_GUARD_VAULT_FOREIGN_NETWORK: call-guard vault: this store belongs to another network (stored: undeployed, genesis abababababab; now: undeployed, genesis cdcdcdcdcdcd); nothing was
+foreign net create other key           THROW VaultNetworkError/CALL_GUARD_VAULT_FOREIGN_NETWORK: call-guard vault: this store belongs to another network (stored: undeployed, genesis abababababab; now: undeployed, genesis cdcdcdcdcdcd); nothing was
+exit=0

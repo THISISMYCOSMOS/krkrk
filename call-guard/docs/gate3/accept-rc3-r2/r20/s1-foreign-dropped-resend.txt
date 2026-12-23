@@ -1,0 +1,160 @@
+## run 1
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 2
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 3
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 4
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 5
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 6
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 7
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 8
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 9
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 10
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 11
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 12
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 13
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 14
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 15
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 16
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 17
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 18
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 19
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0
+## run 20
+[cut-after-node] exit=1 on chain: tip
+[cut-building] exit=1 on chain: tip
+  step decision no-entry needs-decision.no-entry
+flow.resume -> human needs-decision.no-entry sends: 0
+[resume] exit=0 on chain: tip
+HELD
+exit=0

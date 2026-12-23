@@ -1,0 +1,9 @@
+second guard instance reconciles first           call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+state unchanged, second guard reconciles         call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+changed, then app writes the old value back      call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+watch() settles first                            call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+old-format intent (no sent field)                call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+intent store lost                                call=wait resume=none/- retry=none/- node=1 HELD
+intent corrupt (sent: garbage, bad createdAt)    call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+conflict resolved with drop+allowLanded          call=wait resume=human/needs-decision.no-entry retry=human/needs-decision.no-entry node=1 HELD
+exit=0

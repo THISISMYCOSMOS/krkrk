@@ -1,0 +1,40 @@
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok
+press again after 0s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+  advice text: The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.
+press again after 3s onChange=false: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [] | chain 1 stored 1 ok
+press again after 3s onChange=true: 1st refused/wallet-refused sendAgain=true | 2nd already-done/refused-landed | onChange saw [stored/refused-landed] | chain 1 stored 1 ok

@@ -1,0 +1,7 @@
+in-flight call -> {"ok":true,"journal":"unknown"}
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+press "다시 하기" -> checking.pending-call notSent=true: call-guard: the journal could not list its entries (Failed to execute 'transaction' on 'ID
+after reload -> {"ok":true,"journal":"removed"}
+PASS
+exit=0

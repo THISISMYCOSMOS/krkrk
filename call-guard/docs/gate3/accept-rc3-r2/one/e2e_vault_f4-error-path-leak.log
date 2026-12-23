@@ -1,0 +1,5 @@
+callTx error: JournalValueError: call-guard: private state value at stored private state{#2}{#1}{#1} is a Date, which the journal cannot store exactly (I26; {#n} is the n-th key of that object, its name is left out because it may be secret). Allowed: null, boolean, string, 
+export skipped: [{"key":"dc7183318c917f38d97eb7efbb3c3f33e9a3e7de7783445d9625f1017e247b27","reason":"outside-range"}]
+
+PASS f4 JournalValueError message / .path contains a secret object key of the private state
+exit=0

@@ -1,0 +1,1560 @@
+## run 1
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"31c0de45-8c16-4fcd-9824-0bdb86615e42","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:39.936Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.050Z","landed":"2026-12-22T22:06:40.057Z","createdAt":"2026-12-22T22:06:39.944Z","updatedAt":"2026-12-22T22:06:40.057Z","txIds":["21f934f01f1f8771298514f8b5004f23ccb07b97df0c3e90456e170ce44123c9"],"owner":{"pid":2964,"host":"vm","run":"a3b347c5-6bea-4a56-850d-13413a75a717"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.657018999999991,"journal":"kept","chainTime":"2026-12-22T22:06:39.936Z","settlesAfter":"2026-12-22T22:18:39.936Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.050Z), but it landed (seen 2026-12-22T22:06:40.057Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 31c0de45, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '31c0de45-8c16-4fcd-9824-0bdb86615e42',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:39.936Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.050Z',
+    landed: '2026-12-22T22:06:40.057Z',
+    createdAt: '2026-12-22T22:06:39.944Z',
+    updatedAt: '2026-12-22T22:06:40.057Z',
+    txIds: [
+      '21f934f01f1f8771298514f8b5004f23ccb07b97df0c3e90456e170ce44123c9'
+    ],
+    owner: {
+      pid: 2964,
+      host: 'vm',
+      run: 'a3b347c5-6bea-4a56-850d-13413a75a717'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '31c0de45-8c16-4fcd-9824-0bdb86615e42',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:39.936Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.050Z',
+      landed: '2026-12-22T22:06:40.057Z',
+      createdAt: '2026-12-22T22:06:39.944Z',
+      updatedAt: '2026-12-22T22:06:40.057Z',
+      txIds: [
+        '21f934f01f1f8771298514f8b5004f23ccb07b97df0c3e90456e170ce44123c9'
+      ],
+      owner: {
+        pid: 2964,
+        host: 'vm',
+        run: 'a3b347c5-6bea-4a56-850d-13413a75a717'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.050Z), but it landed (seen 2026-12-22T22:06:40.057Z) and its private state is saved',
+    ms: 2.054232999999982,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:39.936Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 2
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"508320f6-af75-49f5-9993-7dc6553685da","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:40.122Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.232Z","landed":"2026-12-22T22:06:40.239Z","createdAt":"2026-12-22T22:06:40.130Z","updatedAt":"2026-12-22T22:06:40.239Z","txIds":["7e5f5a47d41c236325b65b07ee1970acf6fce3ccf7b66ef87c6e171ab826d9b8"],"owner":{"pid":2994,"host":"vm","run":"6f679a0a-7559-46e5-86a3-32a204ba6b2b"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.579485000000005,"journal":"kept","chainTime":"2026-12-22T22:06:40.122Z","settlesAfter":"2026-12-22T22:18:40.122Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.232Z), but it landed (seen 2026-12-22T22:06:40.239Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 508320f6, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '508320f6-af75-49f5-9993-7dc6553685da',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:40.122Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.232Z',
+    landed: '2026-12-22T22:06:40.239Z',
+    createdAt: '2026-12-22T22:06:40.130Z',
+    updatedAt: '2026-12-22T22:06:40.239Z',
+    txIds: [
+      '7e5f5a47d41c236325b65b07ee1970acf6fce3ccf7b66ef87c6e171ab826d9b8'
+    ],
+    owner: {
+      pid: 2994,
+      host: 'vm',
+      run: '6f679a0a-7559-46e5-86a3-32a204ba6b2b'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '508320f6-af75-49f5-9993-7dc6553685da',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:40.122Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.232Z',
+      landed: '2026-12-22T22:06:40.239Z',
+      createdAt: '2026-12-22T22:06:40.130Z',
+      updatedAt: '2026-12-22T22:06:40.239Z',
+      txIds: [
+        '7e5f5a47d41c236325b65b07ee1970acf6fce3ccf7b66ef87c6e171ab826d9b8'
+      ],
+      owner: {
+        pid: 2994,
+        host: 'vm',
+        run: '6f679a0a-7559-46e5-86a3-32a204ba6b2b'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.232Z), but it landed (seen 2026-12-22T22:06:40.239Z) and its private state is saved',
+    ms: 1.7099529999999845,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:40.122Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 3
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"205187e8-c10d-4b59-bc57-4018f42b5b67","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:40.311Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.423Z","landed":"2026-12-22T22:06:40.430Z","createdAt":"2026-12-22T22:06:40.317Z","updatedAt":"2026-12-22T22:06:40.430Z","txIds":["ec3802be908175f3c9278f0f0a3b67a5b3f5dbf7999333f26a0cd00053724acd"],"owner":{"pid":3009,"host":"vm","run":"3c97175b-cd45-49f2-a413-e659b235d4d5"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.52897999999999,"journal":"kept","chainTime":"2026-12-22T22:06:40.311Z","settlesAfter":"2026-12-22T22:18:40.311Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.423Z), but it landed (seen 2026-12-22T22:06:40.430Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 205187e8, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '205187e8-c10d-4b59-bc57-4018f42b5b67',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:40.311Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.423Z',
+    landed: '2026-12-22T22:06:40.430Z',
+    createdAt: '2026-12-22T22:06:40.317Z',
+    updatedAt: '2026-12-22T22:06:40.430Z',
+    txIds: [
+      'ec3802be908175f3c9278f0f0a3b67a5b3f5dbf7999333f26a0cd00053724acd'
+    ],
+    owner: {
+      pid: 3009,
+      host: 'vm',
+      run: '3c97175b-cd45-49f2-a413-e659b235d4d5'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '205187e8-c10d-4b59-bc57-4018f42b5b67',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:40.311Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.423Z',
+      landed: '2026-12-22T22:06:40.430Z',
+      createdAt: '2026-12-22T22:06:40.317Z',
+      updatedAt: '2026-12-22T22:06:40.430Z',
+      txIds: [
+        'ec3802be908175f3c9278f0f0a3b67a5b3f5dbf7999333f26a0cd00053724acd'
+      ],
+      owner: {
+        pid: 3009,
+        host: 'vm',
+        run: '3c97175b-cd45-49f2-a413-e659b235d4d5'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.423Z), but it landed (seen 2026-12-22T22:06:40.430Z) and its private state is saved',
+    ms: 2.0625209999999754,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:40.311Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 4
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"02c08efb-c588-413b-8b99-dd964b72f13f","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:40.494Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.606Z","landed":"2026-12-22T22:06:40.612Z","createdAt":"2026-12-22T22:06:40.500Z","updatedAt":"2026-12-22T22:06:40.612Z","txIds":["85af23587c34c65c83d2e9ed5050bdae48aa2f5ddcaab8ad918edc6c13078065"],"owner":{"pid":3024,"host":"vm","run":"ed63fc84-4172-454d-8441-7de859bc8757"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.127800000000008,"journal":"kept","chainTime":"2026-12-22T22:06:40.494Z","settlesAfter":"2026-12-22T22:18:40.494Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.606Z), but it landed (seen 2026-12-22T22:06:40.612Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 02c08efb, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '02c08efb-c588-413b-8b99-dd964b72f13f',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:40.494Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.606Z',
+    landed: '2026-12-22T22:06:40.612Z',
+    createdAt: '2026-12-22T22:06:40.500Z',
+    updatedAt: '2026-12-22T22:06:40.612Z',
+    txIds: [
+      '85af23587c34c65c83d2e9ed5050bdae48aa2f5ddcaab8ad918edc6c13078065'
+    ],
+    owner: {
+      pid: 3024,
+      host: 'vm',
+      run: 'ed63fc84-4172-454d-8441-7de859bc8757'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '02c08efb-c588-413b-8b99-dd964b72f13f',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:40.494Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.606Z',
+      landed: '2026-12-22T22:06:40.612Z',
+      createdAt: '2026-12-22T22:06:40.500Z',
+      updatedAt: '2026-12-22T22:06:40.612Z',
+      txIds: [
+        '85af23587c34c65c83d2e9ed5050bdae48aa2f5ddcaab8ad918edc6c13078065'
+      ],
+      owner: {
+        pid: 3024,
+        host: 'vm',
+        run: 'ed63fc84-4172-454d-8441-7de859bc8757'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.606Z), but it landed (seen 2026-12-22T22:06:40.612Z) and its private state is saved',
+    ms: 2.056310999999994,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:40.494Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 5
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"21b41fdd-db98-4869-913b-05c17a26e631","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:40.679Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.796Z","landed":"2026-12-22T22:06:40.803Z","createdAt":"2026-12-22T22:06:40.686Z","updatedAt":"2026-12-22T22:06:40.803Z","txIds":["cb89cc0fece16022edfdc9164bb5cd3a009e4fefc6d0686fda88868708fb08e7"],"owner":{"pid":3039,"host":"vm","run":"4b2c2aac-3a83-4fae-a812-f6fdc5c43515"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":5.1765589999999975,"journal":"kept","chainTime":"2026-12-22T22:06:40.679Z","settlesAfter":"2026-12-22T22:18:40.679Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.796Z), but it landed (seen 2026-12-22T22:06:40.803Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 21b41fdd, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '21b41fdd-db98-4869-913b-05c17a26e631',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:40.679Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.796Z',
+    landed: '2026-12-22T22:06:40.803Z',
+    createdAt: '2026-12-22T22:06:40.686Z',
+    updatedAt: '2026-12-22T22:06:40.803Z',
+    txIds: [
+      'cb89cc0fece16022edfdc9164bb5cd3a009e4fefc6d0686fda88868708fb08e7'
+    ],
+    owner: {
+      pid: 3039,
+      host: 'vm',
+      run: '4b2c2aac-3a83-4fae-a812-f6fdc5c43515'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '21b41fdd-db98-4869-913b-05c17a26e631',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:40.679Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.796Z',
+      landed: '2026-12-22T22:06:40.803Z',
+      createdAt: '2026-12-22T22:06:40.686Z',
+      updatedAt: '2026-12-22T22:06:40.803Z',
+      txIds: [
+        'cb89cc0fece16022edfdc9164bb5cd3a009e4fefc6d0686fda88868708fb08e7'
+      ],
+      owner: {
+        pid: 3039,
+        host: 'vm',
+        run: '4b2c2aac-3a83-4fae-a812-f6fdc5c43515'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.796Z), but it landed (seen 2026-12-22T22:06:40.803Z) and its private state is saved',
+    ms: 1.767201,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:40.679Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 6
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"b9b04a5a-5d7b-4c74-b06b-d2e98f91368c","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:40.868Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:40.978Z","landed":"2026-12-22T22:06:40.985Z","createdAt":"2026-12-22T22:06:40.874Z","updatedAt":"2026-12-22T22:06:40.985Z","txIds":["f3aca40a009cd4e551851922f71f0a4f70f6eeb83d26429f28d40ca8221b42a4"],"owner":{"pid":3054,"host":"vm","run":"34b7b294-1f72-4624-b1ed-ffc5ec1eaca3"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.45055499999998,"journal":"kept","chainTime":"2026-12-22T22:06:40.868Z","settlesAfter":"2026-12-22T22:18:40.868Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:40.978Z), but it landed (seen 2026-12-22T22:06:40.985Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal b9b04a5a, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'b9b04a5a-5d7b-4c74-b06b-d2e98f91368c',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:40.868Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:40.978Z',
+    landed: '2026-12-22T22:06:40.985Z',
+    createdAt: '2026-12-22T22:06:40.874Z',
+    updatedAt: '2026-12-22T22:06:40.985Z',
+    txIds: [
+      'f3aca40a009cd4e551851922f71f0a4f70f6eeb83d26429f28d40ca8221b42a4'
+    ],
+    owner: {
+      pid: 3054,
+      host: 'vm',
+      run: '34b7b294-1f72-4624-b1ed-ffc5ec1eaca3'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'b9b04a5a-5d7b-4c74-b06b-d2e98f91368c',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:40.868Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:40.978Z',
+      landed: '2026-12-22T22:06:40.985Z',
+      createdAt: '2026-12-22T22:06:40.874Z',
+      updatedAt: '2026-12-22T22:06:40.985Z',
+      txIds: [
+        'f3aca40a009cd4e551851922f71f0a4f70f6eeb83d26429f28d40ca8221b42a4'
+      ],
+      owner: {
+        pid: 3054,
+        host: 'vm',
+        run: '34b7b294-1f72-4624-b1ed-ffc5ec1eaca3'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:40.978Z), but it landed (seen 2026-12-22T22:06:40.985Z) and its private state is saved',
+    ms: 1.443052999999992,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:40.868Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 7
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ae22a00a-7321-4a7b-adb6-86f415760a44","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:41.050Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:41.168Z","landed":"2026-12-22T22:06:41.173Z","createdAt":"2026-12-22T22:06:41.057Z","updatedAt":"2026-12-22T22:06:41.173Z","txIds":["ad19939adafaae70f5de138419cc3863e587678684c27fc009b7d7e19c522a11"],"owner":{"pid":3069,"host":"vm","run":"2956c85e-62c3-4b36-8172-759882a214e1"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.919001999999978,"journal":"kept","chainTime":"2026-12-22T22:06:41.050Z","settlesAfter":"2026-12-22T22:18:41.050Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:41.168Z), but it landed (seen 2026-12-22T22:06:41.173Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal ae22a00a, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'ae22a00a-7321-4a7b-adb6-86f415760a44',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:41.050Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:41.168Z',
+    landed: '2026-12-22T22:06:41.173Z',
+    createdAt: '2026-12-22T22:06:41.057Z',
+    updatedAt: '2026-12-22T22:06:41.173Z',
+    txIds: [
+      'ad19939adafaae70f5de138419cc3863e587678684c27fc009b7d7e19c522a11'
+    ],
+    owner: {
+      pid: 3069,
+      host: 'vm',
+      run: '2956c85e-62c3-4b36-8172-759882a214e1'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'ae22a00a-7321-4a7b-adb6-86f415760a44',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:41.050Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:41.168Z',
+      landed: '2026-12-22T22:06:41.173Z',
+      createdAt: '2026-12-22T22:06:41.057Z',
+      updatedAt: '2026-12-22T22:06:41.173Z',
+      txIds: [
+        'ad19939adafaae70f5de138419cc3863e587678684c27fc009b7d7e19c522a11'
+      ],
+      owner: {
+        pid: 3069,
+        host: 'vm',
+        run: '2956c85e-62c3-4b36-8172-759882a214e1'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:41.168Z), but it landed (seen 2026-12-22T22:06:41.173Z) and its private state is saved',
+    ms: 1.7764080000000035,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:41.050Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 8
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"70a79eb3-31b4-4d28-a23f-23b91ef01be3","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:41.242Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:41.354Z","landed":"2026-12-22T22:06:41.361Z","createdAt":"2026-12-22T22:06:41.249Z","updatedAt":"2026-12-22T22:06:41.361Z","txIds":["78514824a5739f15300b276ea86b05bea7d311821f89432c194d55b96f267063"],"owner":{"pid":3105,"host":"vm","run":"00cbb802-250c-4a86-b625-d20aa3591dda"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.1185820000000035,"journal":"kept","chainTime":"2026-12-22T22:06:41.242Z","settlesAfter":"2026-12-22T22:18:41.242Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:41.354Z), but it landed (seen 2026-12-22T22:06:41.361Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 70a79eb3, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '70a79eb3-31b4-4d28-a23f-23b91ef01be3',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:41.242Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:41.354Z',
+    landed: '2026-12-22T22:06:41.361Z',
+    createdAt: '2026-12-22T22:06:41.249Z',
+    updatedAt: '2026-12-22T22:06:41.361Z',
+    txIds: [
+      '78514824a5739f15300b276ea86b05bea7d311821f89432c194d55b96f267063'
+    ],
+    owner: {
+      pid: 3105,
+      host: 'vm',
+      run: '00cbb802-250c-4a86-b625-d20aa3591dda'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '70a79eb3-31b4-4d28-a23f-23b91ef01be3',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:41.242Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:41.354Z',
+      landed: '2026-12-22T22:06:41.361Z',
+      createdAt: '2026-12-22T22:06:41.249Z',
+      updatedAt: '2026-12-22T22:06:41.361Z',
+      txIds: [
+        '78514824a5739f15300b276ea86b05bea7d311821f89432c194d55b96f267063'
+      ],
+      owner: {
+        pid: 3105,
+        host: 'vm',
+        run: '00cbb802-250c-4a86-b625-d20aa3591dda'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:41.354Z), but it landed (seen 2026-12-22T22:06:41.361Z) and its private state is saved',
+    ms: 2.14083500000001,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:41.242Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 9
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"d7fb2a6d-d6b0-4c70-bef7-20c28cc29a8b","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:41.430Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:41.542Z","landed":"2026-12-22T22:06:41.549Z","createdAt":"2026-12-22T22:06:41.437Z","updatedAt":"2026-12-22T22:06:41.549Z","txIds":["e56902e3a3dd6dd0520157a6510394f9b423ddc06657ad5d90e73d753aa4d1fe"],"owner":{"pid":3120,"host":"vm","run":"8bbfb33d-45a3-4d32-b036-ea280c655ddf"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":6.169421999999997,"journal":"kept","chainTime":"2026-12-22T22:06:41.430Z","settlesAfter":"2026-12-22T22:18:41.430Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:41.542Z), but it landed (seen 2026-12-22T22:06:41.549Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal d7fb2a6d, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'd7fb2a6d-d6b0-4c70-bef7-20c28cc29a8b',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:41.430Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:41.542Z',
+    landed: '2026-12-22T22:06:41.549Z',
+    createdAt: '2026-12-22T22:06:41.437Z',
+    updatedAt: '2026-12-22T22:06:41.549Z',
+    txIds: [
+      'e56902e3a3dd6dd0520157a6510394f9b423ddc06657ad5d90e73d753aa4d1fe'
+    ],
+    owner: {
+      pid: 3120,
+      host: 'vm',
+      run: '8bbfb33d-45a3-4d32-b036-ea280c655ddf'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'd7fb2a6d-d6b0-4c70-bef7-20c28cc29a8b',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:41.430Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:41.542Z',
+      landed: '2026-12-22T22:06:41.549Z',
+      createdAt: '2026-12-22T22:06:41.437Z',
+      updatedAt: '2026-12-22T22:06:41.549Z',
+      txIds: [
+        'e56902e3a3dd6dd0520157a6510394f9b423ddc06657ad5d90e73d753aa4d1fe'
+      ],
+      owner: {
+        pid: 3120,
+        host: 'vm',
+        run: '8bbfb33d-45a3-4d32-b036-ea280c655ddf'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:41.542Z), but it landed (seen 2026-12-22T22:06:41.549Z) and its private state is saved',
+    ms: 2.0405140000000017,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:41.430Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 10
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"4278fd8d-54eb-42a0-83ed-350f9e021db0","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:41.616Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:41.733Z","landed":"2026-12-22T22:06:41.740Z","createdAt":"2026-12-22T22:06:41.624Z","updatedAt":"2026-12-22T22:06:41.740Z","txIds":["a567bb39a33839c864fbc87df696ccf56f2111ee37e558cdfec70d493d417a57"],"owner":{"pid":3135,"host":"vm","run":"978b68dc-87e2-40b9-b70f-6c09efe6b36e"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.948410999999993,"journal":"kept","chainTime":"2026-12-22T22:06:41.616Z","settlesAfter":"2026-12-22T22:18:41.616Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:41.733Z), but it landed (seen 2026-12-22T22:06:41.740Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 4278fd8d, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '4278fd8d-54eb-42a0-83ed-350f9e021db0',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:41.616Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:41.733Z',
+    landed: '2026-12-22T22:06:41.740Z',
+    createdAt: '2026-12-22T22:06:41.624Z',
+    updatedAt: '2026-12-22T22:06:41.740Z',
+    txIds: [
+      'a567bb39a33839c864fbc87df696ccf56f2111ee37e558cdfec70d493d417a57'
+    ],
+    owner: {
+      pid: 3135,
+      host: 'vm',
+      run: '978b68dc-87e2-40b9-b70f-6c09efe6b36e'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '4278fd8d-54eb-42a0-83ed-350f9e021db0',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:41.616Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:41.733Z',
+      landed: '2026-12-22T22:06:41.740Z',
+      createdAt: '2026-12-22T22:06:41.624Z',
+      updatedAt: '2026-12-22T22:06:41.740Z',
+      txIds: [
+        'a567bb39a33839c864fbc87df696ccf56f2111ee37e558cdfec70d493d417a57'
+      ],
+      owner: {
+        pid: 3135,
+        host: 'vm',
+        run: '978b68dc-87e2-40b9-b70f-6c09efe6b36e'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:41.733Z), but it landed (seen 2026-12-22T22:06:41.740Z) and its private state is saved',
+    ms: 1.3161890000000085,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:41.616Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 11
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"54171340-8b13-4474-998c-e06d9aff8e00","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:41.807Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:41.924Z","landed":"2026-12-22T22:06:41.930Z","createdAt":"2026-12-22T22:06:41.814Z","updatedAt":"2026-12-22T22:06:41.930Z","txIds":["144d0ba685814f02004ecabb2e5dd94fd5b179deb57ff6cb05aaf6dd9189853c"],"owner":{"pid":3150,"host":"vm","run":"3983f34d-d04b-4f86-b164-2825ae178d44"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.320998000000003,"journal":"kept","chainTime":"2026-12-22T22:06:41.807Z","settlesAfter":"2026-12-22T22:18:41.807Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:41.924Z), but it landed (seen 2026-12-22T22:06:41.930Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 54171340, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '54171340-8b13-4474-998c-e06d9aff8e00',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:41.807Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:41.924Z',
+    landed: '2026-12-22T22:06:41.930Z',
+    createdAt: '2026-12-22T22:06:41.814Z',
+    updatedAt: '2026-12-22T22:06:41.930Z',
+    txIds: [
+      '144d0ba685814f02004ecabb2e5dd94fd5b179deb57ff6cb05aaf6dd9189853c'
+    ],
+    owner: {
+      pid: 3150,
+      host: 'vm',
+      run: '3983f34d-d04b-4f86-b164-2825ae178d44'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '54171340-8b13-4474-998c-e06d9aff8e00',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:41.807Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:41.924Z',
+      landed: '2026-12-22T22:06:41.930Z',
+      createdAt: '2026-12-22T22:06:41.814Z',
+      updatedAt: '2026-12-22T22:06:41.930Z',
+      txIds: [
+        '144d0ba685814f02004ecabb2e5dd94fd5b179deb57ff6cb05aaf6dd9189853c'
+      ],
+      owner: {
+        pid: 3150,
+        host: 'vm',
+        run: '3983f34d-d04b-4f86-b164-2825ae178d44'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:41.924Z), but it landed (seen 2026-12-22T22:06:41.930Z) and its private state is saved',
+    ms: 2.8238199999999836,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:41.807Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 12
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"87b1f5ef-7a83-4bc9-8e41-2ec2fc55b12e","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.005Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:42.117Z","landed":"2026-12-22T22:06:42.124Z","createdAt":"2026-12-22T22:06:42.013Z","updatedAt":"2026-12-22T22:06:42.124Z","txIds":["f4edf7685e56a34f6d0674e4d27d84b8d7fcf138155a51f8eca1ad6cf17515e9"],"owner":{"pid":3165,"host":"vm","run":"00ecd4f9-dc4c-47c1-9bb6-6c39b6e2a590"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.0112570000000005,"journal":"kept","chainTime":"2026-12-22T22:06:42.005Z","settlesAfter":"2026-12-22T22:18:42.005Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:42.117Z), but it landed (seen 2026-12-22T22:06:42.124Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 87b1f5ef, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '87b1f5ef-7a83-4bc9-8e41-2ec2fc55b12e',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.005Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:42.117Z',
+    landed: '2026-12-22T22:06:42.124Z',
+    createdAt: '2026-12-22T22:06:42.013Z',
+    updatedAt: '2026-12-22T22:06:42.124Z',
+    txIds: [
+      'f4edf7685e56a34f6d0674e4d27d84b8d7fcf138155a51f8eca1ad6cf17515e9'
+    ],
+    owner: {
+      pid: 3165,
+      host: 'vm',
+      run: '00ecd4f9-dc4c-47c1-9bb6-6c39b6e2a590'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '87b1f5ef-7a83-4bc9-8e41-2ec2fc55b12e',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.005Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:42.117Z',
+      landed: '2026-12-22T22:06:42.124Z',
+      createdAt: '2026-12-22T22:06:42.013Z',
+      updatedAt: '2026-12-22T22:06:42.124Z',
+      txIds: [
+        'f4edf7685e56a34f6d0674e4d27d84b8d7fcf138155a51f8eca1ad6cf17515e9'
+      ],
+      owner: {
+        pid: 3165,
+        host: 'vm',
+        run: '00ecd4f9-dc4c-47c1-9bb6-6c39b6e2a590'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:42.117Z), but it landed (seen 2026-12-22T22:06:42.124Z) and its private state is saved',
+    ms: 1.55781300000001,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.005Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 13
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"f92c64d4-2870-4409-bdc9-7100f45d1e7f","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.186Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:42.300Z","landed":"2026-12-22T22:06:42.307Z","createdAt":"2026-12-22T22:06:42.192Z","updatedAt":"2026-12-22T22:06:42.307Z","txIds":["8dee648fb2ee08ff8f9b1ce49b7989e997183e5c2d8e37e2ebe1feb494bcd6fe"],"owner":{"pid":3180,"host":"vm","run":"0be2e18d-0d7e-4a98-951e-db47ff76e586"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":3.891482999999994,"journal":"kept","chainTime":"2026-12-22T22:06:42.186Z","settlesAfter":"2026-12-22T22:18:42.186Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:42.300Z), but it landed (seen 2026-12-22T22:06:42.307Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal f92c64d4, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'f92c64d4-2870-4409-bdc9-7100f45d1e7f',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.186Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:42.300Z',
+    landed: '2026-12-22T22:06:42.307Z',
+    createdAt: '2026-12-22T22:06:42.192Z',
+    updatedAt: '2026-12-22T22:06:42.307Z',
+    txIds: [
+      '8dee648fb2ee08ff8f9b1ce49b7989e997183e5c2d8e37e2ebe1feb494bcd6fe'
+    ],
+    owner: {
+      pid: 3180,
+      host: 'vm',
+      run: '0be2e18d-0d7e-4a98-951e-db47ff76e586'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'f92c64d4-2870-4409-bdc9-7100f45d1e7f',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.186Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:42.300Z',
+      landed: '2026-12-22T22:06:42.307Z',
+      createdAt: '2026-12-22T22:06:42.192Z',
+      updatedAt: '2026-12-22T22:06:42.307Z',
+      txIds: [
+        '8dee648fb2ee08ff8f9b1ce49b7989e997183e5c2d8e37e2ebe1feb494bcd6fe'
+      ],
+      owner: {
+        pid: 3180,
+        host: 'vm',
+        run: '0be2e18d-0d7e-4a98-951e-db47ff76e586'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:42.300Z), but it landed (seen 2026-12-22T22:06:42.307Z) and its private state is saved',
+    ms: 1.4104889999999841,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.186Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 14
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"ac1e72b8-4088-4499-8bce-70f89b048c44","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.372Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:42.486Z","landed":"2026-12-22T22:06:42.493Z","createdAt":"2026-12-22T22:06:42.381Z","updatedAt":"2026-12-22T22:06:42.493Z","txIds":["1b0eaaae5df7c2445c39e637dc0e0e1470058e2552fcf5de3464c5dfb472b2f1"],"owner":{"pid":3195,"host":"vm","run":"f7ae78f1-be09-449e-8e3c-9fd82e020e70"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":3.8559099999999944,"journal":"kept","chainTime":"2026-12-22T22:06:42.372Z","settlesAfter":"2026-12-22T22:18:42.372Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:42.486Z), but it landed (seen 2026-12-22T22:06:42.493Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal ac1e72b8, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'ac1e72b8-4088-4499-8bce-70f89b048c44',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.372Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:42.486Z',
+    landed: '2026-12-22T22:06:42.493Z',
+    createdAt: '2026-12-22T22:06:42.381Z',
+    updatedAt: '2026-12-22T22:06:42.493Z',
+    txIds: [
+      '1b0eaaae5df7c2445c39e637dc0e0e1470058e2552fcf5de3464c5dfb472b2f1'
+    ],
+    owner: {
+      pid: 3195,
+      host: 'vm',
+      run: 'f7ae78f1-be09-449e-8e3c-9fd82e020e70'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'ac1e72b8-4088-4499-8bce-70f89b048c44',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.372Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:42.486Z',
+      landed: '2026-12-22T22:06:42.493Z',
+      createdAt: '2026-12-22T22:06:42.381Z',
+      updatedAt: '2026-12-22T22:06:42.493Z',
+      txIds: [
+        '1b0eaaae5df7c2445c39e637dc0e0e1470058e2552fcf5de3464c5dfb472b2f1'
+      ],
+      owner: {
+        pid: 3195,
+        host: 'vm',
+        run: 'f7ae78f1-be09-449e-8e3c-9fd82e020e70'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:42.486Z), but it landed (seen 2026-12-22T22:06:42.493Z) and its private state is saved',
+    ms: 1.7594369999999913,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.372Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 15
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"93e3d026-a89c-488c-bdd2-0580b4d57f42","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.558Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:42.648Z","landed":"2026-12-22T22:06:42.655Z","createdAt":"2026-12-22T22:06:42.565Z","updatedAt":"2026-12-22T22:06:42.655Z","txIds":["dfdc9747dd53f21847cacee233f7db964cf233563fa55a830ac072d91af907c6"],"owner":{"pid":3210,"host":"vm","run":"b187a5c9-565e-447b-84f6-cbb0e5e28dee"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":5.268790999999993,"journal":"kept","chainTime":"2026-12-22T22:06:42.558Z","settlesAfter":"2026-12-22T22:18:42.558Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:42.648Z), but it landed (seen 2026-12-22T22:06:42.655Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 93e3d026, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '93e3d026-a89c-488c-bdd2-0580b4d57f42',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.558Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:42.648Z',
+    landed: '2026-12-22T22:06:42.655Z',
+    createdAt: '2026-12-22T22:06:42.565Z',
+    updatedAt: '2026-12-22T22:06:42.655Z',
+    txIds: [
+      'dfdc9747dd53f21847cacee233f7db964cf233563fa55a830ac072d91af907c6'
+    ],
+    owner: {
+      pid: 3210,
+      host: 'vm',
+      run: 'b187a5c9-565e-447b-84f6-cbb0e5e28dee'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '93e3d026-a89c-488c-bdd2-0580b4d57f42',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.558Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:42.648Z',
+      landed: '2026-12-22T22:06:42.655Z',
+      createdAt: '2026-12-22T22:06:42.565Z',
+      updatedAt: '2026-12-22T22:06:42.655Z',
+      txIds: [
+        'dfdc9747dd53f21847cacee233f7db964cf233563fa55a830ac072d91af907c6'
+      ],
+      owner: {
+        pid: 3210,
+        host: 'vm',
+        run: 'b187a5c9-565e-447b-84f6-cbb0e5e28dee'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:42.648Z), but it landed (seen 2026-12-22T22:06:42.655Z) and its private state is saved',
+    ms: 1.9095889999999827,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.558Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 16
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"b824b74f-52c6-4a92-ab29-01126063f617","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.722Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:42.833Z","landed":"2026-12-22T22:06:42.840Z","createdAt":"2026-12-22T22:06:42.730Z","updatedAt":"2026-12-22T22:06:42.840Z","txIds":["b5bbdda8a2e16bd221ce6bd6709eecf877f44a7825edbf806bec37758233c494"],"owner":{"pid":3225,"host":"vm","run":"f591f28e-d62a-4a96-9ee6-678670ebf34e"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.840514999999982,"journal":"kept","chainTime":"2026-12-22T22:06:42.722Z","settlesAfter":"2026-12-22T22:18:42.722Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:42.833Z), but it landed (seen 2026-12-22T22:06:42.840Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal b824b74f, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'b824b74f-52c6-4a92-ab29-01126063f617',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.722Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:42.833Z',
+    landed: '2026-12-22T22:06:42.840Z',
+    createdAt: '2026-12-22T22:06:42.730Z',
+    updatedAt: '2026-12-22T22:06:42.840Z',
+    txIds: [
+      'b5bbdda8a2e16bd221ce6bd6709eecf877f44a7825edbf806bec37758233c494'
+    ],
+    owner: {
+      pid: 3225,
+      host: 'vm',
+      run: 'f591f28e-d62a-4a96-9ee6-678670ebf34e'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'b824b74f-52c6-4a92-ab29-01126063f617',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.722Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:42.833Z',
+      landed: '2026-12-22T22:06:42.840Z',
+      createdAt: '2026-12-22T22:06:42.730Z',
+      updatedAt: '2026-12-22T22:06:42.840Z',
+      txIds: [
+        'b5bbdda8a2e16bd221ce6bd6709eecf877f44a7825edbf806bec37758233c494'
+      ],
+      owner: {
+        pid: 3225,
+        host: 'vm',
+        run: 'f591f28e-d62a-4a96-9ee6-678670ebf34e'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:42.833Z), but it landed (seen 2026-12-22T22:06:42.840Z) and its private state is saved',
+    ms: 1.4600229999999783,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.722Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 17
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"57b19e2f-fb10-4012-8520-bf88f066f83c","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:42.903Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:43.017Z","landed":"2026-12-22T22:06:43.023Z","createdAt":"2026-12-22T22:06:42.914Z","updatedAt":"2026-12-22T22:06:43.023Z","txIds":["828ee56e14fe2d87e04edeafecbf21f567c5f831a60cd7cc08b02701618b4d7f"],"owner":{"pid":3240,"host":"vm","run":"ff9a7e9a-c668-49bb-904a-afb2636ba82f"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":3.7531769999999938,"journal":"kept","chainTime":"2026-12-22T22:06:42.903Z","settlesAfter":"2026-12-22T22:18:42.903Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:43.017Z), but it landed (seen 2026-12-22T22:06:43.023Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 57b19e2f, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '57b19e2f-fb10-4012-8520-bf88f066f83c',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:42.903Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:43.017Z',
+    landed: '2026-12-22T22:06:43.023Z',
+    createdAt: '2026-12-22T22:06:42.914Z',
+    updatedAt: '2026-12-22T22:06:43.023Z',
+    txIds: [
+      '828ee56e14fe2d87e04edeafecbf21f567c5f831a60cd7cc08b02701618b4d7f'
+    ],
+    owner: {
+      pid: 3240,
+      host: 'vm',
+      run: 'ff9a7e9a-c668-49bb-904a-afb2636ba82f'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '57b19e2f-fb10-4012-8520-bf88f066f83c',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:42.903Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:43.017Z',
+      landed: '2026-12-22T22:06:43.023Z',
+      createdAt: '2026-12-22T22:06:42.914Z',
+      updatedAt: '2026-12-22T22:06:43.023Z',
+      txIds: [
+        '828ee56e14fe2d87e04edeafecbf21f567c5f831a60cd7cc08b02701618b4d7f'
+      ],
+      owner: {
+        pid: 3240,
+        host: 'vm',
+        run: 'ff9a7e9a-c668-49bb-904a-afb2636ba82f'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:43.017Z), but it landed (seen 2026-12-22T22:06:43.023Z) and its private state is saved',
+    ms: 1.1713809999999967,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:42.903Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 18
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"4bfbfef9-1849-41e0-acc9-4ad8831024ba","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:43.087Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:43.197Z","landed":"2026-12-22T22:06:43.203Z","createdAt":"2026-12-22T22:06:43.095Z","updatedAt":"2026-12-22T22:06:43.203Z","txIds":["f55827c63ca25ebc8708739961a7d5a398b0d7f90bd1547bf3f57e5b152a0ef5"],"owner":{"pid":3255,"host":"vm","run":"0d3f1581-fd08-4da6-986b-effda855ef5f"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":3.9725050000000124,"journal":"kept","chainTime":"2026-12-22T22:06:43.087Z","settlesAfter":"2026-12-22T22:18:43.087Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:43.197Z), but it landed (seen 2026-12-22T22:06:43.203Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 4bfbfef9, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '4bfbfef9-1849-41e0-acc9-4ad8831024ba',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:43.087Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:43.197Z',
+    landed: '2026-12-22T22:06:43.203Z',
+    createdAt: '2026-12-22T22:06:43.095Z',
+    updatedAt: '2026-12-22T22:06:43.203Z',
+    txIds: [
+      'f55827c63ca25ebc8708739961a7d5a398b0d7f90bd1547bf3f57e5b152a0ef5'
+    ],
+    owner: {
+      pid: 3255,
+      host: 'vm',
+      run: '0d3f1581-fd08-4da6-986b-effda855ef5f'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '4bfbfef9-1849-41e0-acc9-4ad8831024ba',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:43.087Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:43.197Z',
+      landed: '2026-12-22T22:06:43.203Z',
+      createdAt: '2026-12-22T22:06:43.095Z',
+      updatedAt: '2026-12-22T22:06:43.203Z',
+      txIds: [
+        'f55827c63ca25ebc8708739961a7d5a398b0d7f90bd1547bf3f57e5b152a0ef5'
+      ],
+      owner: {
+        pid: 3255,
+        host: 'vm',
+        run: '0d3f1581-fd08-4da6-986b-effda855ef5f'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:43.197Z), but it landed (seen 2026-12-22T22:06:43.203Z) and its private state is saved',
+    ms: 1.290083999999979,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:43.087Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 19
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"f32d3ac2-2789-464c-8099-b66e1d0f5195","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:43.269Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:43.381Z","landed":"2026-12-22T22:06:43.391Z","createdAt":"2026-12-22T22:06:43.278Z","updatedAt":"2026-12-22T22:06:43.391Z","txIds":["55957727364728577127643a74c8af0b99ca89d75b23aa64215c7745ea8cdef8"],"owner":{"pid":3289,"host":"vm","run":"1e858181-3229-4d13-83de-49c066432355"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":4.516324999999995,"journal":"kept","chainTime":"2026-12-22T22:06:43.269Z","settlesAfter":"2026-12-22T22:18:43.269Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:43.381Z), but it landed (seen 2026-12-22T22:06:43.391Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal f32d3ac2, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: 'f32d3ac2-2789-464c-8099-b66e1d0f5195',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:43.269Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:43.381Z',
+    landed: '2026-12-22T22:06:43.391Z',
+    createdAt: '2026-12-22T22:06:43.278Z',
+    updatedAt: '2026-12-22T22:06:43.391Z',
+    txIds: [
+      '55957727364728577127643a74c8af0b99ca89d75b23aa64215c7745ea8cdef8'
+    ],
+    owner: {
+      pid: 3289,
+      host: 'vm',
+      run: '1e858181-3229-4d13-83de-49c066432355'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: 'f32d3ac2-2789-464c-8099-b66e1d0f5195',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:43.269Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:43.381Z',
+      landed: '2026-12-22T22:06:43.391Z',
+      createdAt: '2026-12-22T22:06:43.278Z',
+      updatedAt: '2026-12-22T22:06:43.391Z',
+      txIds: [
+        '55957727364728577127643a74c8af0b99ca89d75b23aa64215c7745ea8cdef8'
+      ],
+      owner: {
+        pid: 3289,
+        host: 'vm',
+        run: '1e858181-3229-4d13-83de-49c066432355'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:43.381Z), but it landed (seen 2026-12-22T22:06:43.391Z) and its private state is saved',
+    ms: 1.3328009999999892,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:43.269Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1
+## run 20
+[a_retry_wrapper] WalletRefusedError wasNotSent=false | chain for that tx: SucceedEntirely | journal entries: 1 | reconcile: [{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","entry":{"key":"6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0","id":"43604423-e04e-4224-b77e-2c4bf6135838","contractAddress":"c1","privateStateId":"ps1","circuitId":"vote","phase":"submitting","prevHash":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b","nextHash":"7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549","ttl":"2026-12-22T22:16:43.453Z","network":"fake-genesis","era":"v9","refused":"2026-12-22T22:06:43.546Z","landed":"2026-12-22T22:06:43.551Z","createdAt":"2026-12-22T22:06:43.460Z","updatedAt":"2026-12-22T22:06:43.551Z","txIds":["f64317fc3034f7ba2ff11830443ddb4edc574de3b02a8c27e87ef7445f113fa7"],"owner":{"pid":3304,"host":"vm","run":"805df996-b707-4c5b-84cf-8ef817cf2ee7"}},"outcome":"stored","detail":"landed in block 1; saved; the wallet had said it refused this call: tell the user it is done: acknowledge(key, { id }) once they know, or the next call on this private state is stopped by it once (RefusedCallLandedError, not sent)","ms":6.185507999999999,"journal":"kept","chainTime":"2026-12-22T22:06:43.453Z","settlesAfter":"2026-12-22T22:18:43.453Z","reason":"refused-landed"}] | device: {"votes":1}
+   ui: state=not-sent "The wallet did not approve the request. If the wallet passed it on anyway it may still go through, so doing it again first checks the earlier request. On this device it is fine to do it again." actions=retry
+file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155
+                    throw new RefusedCallLandedError(other, healed);
+                          ^
+
+RefusedCallLandedError: call-guard: the earlier call on this private state that the wallet said it refused to send landed after all (stored: the wallet said it refused this call (2026-12-22T22:06:43.546Z), but it landed (seen 2026-12-22T22:06:43.551Z) and its private state is saved); this call was not sent, so it is not done twice. Call again only if you want it a second time ("vote", journal 43604423, phase submitting).
+    at takeSlot (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1155:27)
+    at async callTxLocked (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1249:9)
+    at async file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:283:34
+    at async Object.withLock (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/lock/owner.js:34:24)
+    at async Object.callTx (file:///home/user/acc2/after/node_modules/@proof-kit/call-guard/dist/src/guard.js:1207:17)
+    at async file:///home/user/acc2/after/newsurf/d1-rejected-after-relay.mjs:26:3 {
+  entry: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    id: '43604423-e04e-4224-b77e-2c4bf6135838',
+    contractAddress: 'c1',
+    privateStateId: 'ps1',
+    circuitId: 'vote',
+    phase: 'submitting',
+    prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+    nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+    ttl: '2026-12-22T22:16:43.453Z',
+    network: 'fake-genesis',
+    era: 'v9',
+    refused: '2026-12-22T22:06:43.546Z',
+    landed: '2026-12-22T22:06:43.551Z',
+    createdAt: '2026-12-22T22:06:43.460Z',
+    updatedAt: '2026-12-22T22:06:43.551Z',
+    txIds: [
+      'f64317fc3034f7ba2ff11830443ddb4edc574de3b02a8c27e87ef7445f113fa7'
+    ],
+    owner: {
+      pid: 3304,
+      host: 'vm',
+      run: '805df996-b707-4c5b-84cf-8ef817cf2ee7'
+    }
+  },
+  settled: {
+    key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+    entry: {
+      key: '6327eb93a7152d2938909b01afa1246e8bb382bbc78e815e977feae07cda97e0',
+      id: '43604423-e04e-4224-b77e-2c4bf6135838',
+      contractAddress: 'c1',
+      privateStateId: 'ps1',
+      circuitId: 'vote',
+      phase: 'submitting',
+      prevHash: '74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b',
+      nextHash: '7b5fc206ac990847d08b2607118fd549bbb4b83f9b37974cddffd3031e26f549',
+      ttl: '2026-12-22T22:16:43.453Z',
+      network: 'fake-genesis',
+      era: 'v9',
+      refused: '2026-12-22T22:06:43.546Z',
+      landed: '2026-12-22T22:06:43.551Z',
+      createdAt: '2026-12-22T22:06:43.460Z',
+      updatedAt: '2026-12-22T22:06:43.551Z',
+      txIds: [
+        'f64317fc3034f7ba2ff11830443ddb4edc574de3b02a8c27e87ef7445f113fa7'
+      ],
+      owner: {
+        pid: 3304,
+        host: 'vm',
+        run: '805df996-b707-4c5b-84cf-8ef817cf2ee7'
+      }
+    },
+    outcome: 'stored',
+    detail: 'the wallet said it refused this call (2026-12-22T22:06:43.546Z), but it landed (seen 2026-12-22T22:06:43.551Z) and its private state is saved',
+    ms: 1.4972059999999772,
+    retryAfterMs: undefined,
+    journal: 'removed',
+    settlesAfter: '2026-12-22T22:18:43.453Z',
+    reason: 'refused-landed'
+  }
+}
+
+Node.js v22.23.5
+exit=1

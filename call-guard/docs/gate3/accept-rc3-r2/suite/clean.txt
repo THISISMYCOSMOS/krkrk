@@ -1,0 +1,5 @@
+npm ci exit 0
+npm test exit 0 385s ok 517 notok 0
+test:lab exit 0 313s
+ M test/logs/vault-q4.txt
+DONE

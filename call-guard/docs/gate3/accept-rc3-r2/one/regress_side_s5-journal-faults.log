@@ -1,0 +1,14 @@
+chmod 555 folder                                           pending/not-on-chain journal=kept | after restart ["stored"] saved=true 
+     detail: not on chain yet; it can still land until 2026-12-22T22:32:26.670Z (chain time 2026-12-22T22:22:26.549Z); this call's journal write after the hand-over failed (EACCES: permission denied, open '/tmp/cgs5-6GFyCZ/journal/6327eb93a7152d2938909b01afa1246e8bb382bbc7
+chmod 000 folder (healed before restart)                   pending/not-on-chain journal=unknown | after restart ["stored"] saved=true 
+entry replaced by a directory                              pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+entry truncated to half                                    pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+entry emptied                                              pending/not-on-chain journal=unknown | after restart [] saved=false 
+entry deleted only                                         pending/not-on-chain journal=kept | after restart ["stored"] saved=true 
+folder renamed away and back                               pending/not-on-chain journal=unknown | after restart ["busy"] saved=false 
+salt deleted (age-based cleaner: salt is the oldest file)  pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+folder deleted, another process reopens the journal        pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+salt replaced                                              pending/not-on-chain journal=unknown | after restart ["unreadable"] saved=false 
+older copy ('built') restored, later writes blocked        pending/not-on-chain journal=unknown | after restart ["dropped"] saved=false 
+HELD
+exit=0

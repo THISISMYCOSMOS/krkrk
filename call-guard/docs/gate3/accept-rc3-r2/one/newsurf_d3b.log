@@ -1,0 +1,5 @@
+fastDrop=removed "request timed out after 1010 ms" -> stored notSent=false saved={"votes":1}
+fastDrop=removed "gateway 504 (request id 1010)" -> stored notSent=false saved={"votes":1}
+fastDrop=removed "disconnected at block 1010" -> stored notSent=false saved={"votes":1}
+fastDrop=removed "1010: Invalid Transaction" -> stored notSent=false saved={"votes":1}
+fastDrop=removed "ECONNRESET 1010" -> stored notSent=false saved={"votes":1}

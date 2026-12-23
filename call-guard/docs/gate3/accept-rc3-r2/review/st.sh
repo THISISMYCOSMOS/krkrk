@@ -1,0 +1,1 @@
+cat /home/user/acc2/lab/status 2>/dev/null; tail -1 /home/user/acc2/lab/grid-block.log | cut -c1-100; cat /home/user/acc2/logs/a5/summary.txt; for r in guard start; do grep -oE "^#[0-9]+ .{0,900}" /home/user/acc2/dev/runs-$r.txt | sed -E 's/distinct txs/txs/; s/ \(new bytes.*visible\)//' | tail -n ${1:-3} | cut -c1-${2:-330}; done; uptime

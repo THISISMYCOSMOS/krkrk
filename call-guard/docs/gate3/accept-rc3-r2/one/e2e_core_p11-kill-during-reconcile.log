@@ -1,0 +1,8 @@
+killed
+killed
+killed
+{"reconcile":["stored"],"pending":0}
+{"reconcile":[],"call":"stored","journal":"removed","pending":0}
+landed=2 votes=2
+PASS: kills inside reconcile leave nothing lost or doubled
+exit=0

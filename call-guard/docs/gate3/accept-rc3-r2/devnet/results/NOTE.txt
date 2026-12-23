@@ -1,0 +1,3 @@
+shared-*: 공용 devnet. guard "refuse #2"부터, start "refuse #1", "normal #2"부터는 노드가 꺼진 뒤라 무효.
+pilot*: 다시 시작하기 전의 실행. NotSentError(not-sent) 줄은 더스트 부족으로 무효.
+runs2-*, runs-extra: 따로 띄운 devnet. runs-extra의 new-page-5~8은 더스트 부족으로 무효.
