@@ -1,0 +1,1049 @@
+{
+ "lines": {
+  "가": {
+   "status": "fail",
+   "text": "each source (lab): CG wrong cells <= the smallest of B4 and each eligible B5",
+   "why": [
+    "grid: CG 1 wrong cells > 0 (obr 0, diy1 0, diy2 0, diy3 0, diy4 0, diy5 0) of 146",
+    "targeted: CG 1 wrong cells > 0 (obr 0, diy1 0, diy2 1, diy3 0, diy4 0, diy5 0) of 7"
+   ]
+  },
+  "나": {
+   "status": "fail",
+   "text": "cells wrong for CG only (B4 0 wrong): 0",
+   "why": [
+    "lab grid S3.wallet-reject.backup-import: CG 6/10, B4 0/10",
+    "lab targeted T-fail-fallible: CG 10/10, B4 0/10"
+   ]
+  },
+  "다": {
+   "status": "fail",
+   "text": "wrong CG runs in scope cells: 0",
+   "why": [
+    "lab grid S3.wallet-reject.backup-import: CG 6/10",
+    "lab targeted T-fail-fallible: CG 10/10"
+   ]
+  },
+  "라": {
+   "status": "fail",
+   "text": "cells with more CG than B4 intervention runs: 0, no exception",
+   "why": [
+    "lab grid S3.wallet-reject.backup-import: CG 6/10, B4 0/10",
+    "lab others BS4: CG 10/10, B4 0/10",
+    "lab targeted T-fail-fallible: CG 10/10, B4 0/10"
+   ]
+  },
+  "마": {
+   "status": "not-measured",
+   "text": "devnet interruption cells: CG median next call <= B4 median + 6 s (looser than the 4th edition's 0 s)",
+   "why": []
+  }
+ },
+ "g3p": "fail",
+ "bySource": [
+  {
+   "source": "grid",
+   "cells": 146,
+   "cg": 1,
+   "others": {
+    "obr": 0,
+    "diy1": 0,
+    "diy2": 0,
+    "diy3": 0,
+    "diy4": 0,
+    "diy5": 0
+   }
+  },
+  {
+   "source": "others",
+   "cells": 3,
+   "cg": 1,
+   "others": {
+    "obr": 1,
+    "diy1": 1,
+    "diy2": 1,
+    "diy3": 1,
+    "diy4": 1,
+    "diy5": 1
+   }
+  },
+  {
+   "source": "control-side",
+   "cells": 4,
+   "cg": 0,
+   "others": {
+    "obr": 0,
+    "diy1": 0,
+    "diy2": 0,
+    "diy3": 0,
+    "diy4": 0,
+    "diy5": 0
+   }
+  },
+  {
+   "source": "upstream",
+   "cells": 3,
+   "cg": 0,
+   "others": {
+    "obr": 0,
+    "diy1": 0,
+    "diy2": 0,
+    "diy3": 0,
+    "diy4": 0,
+    "diy5": 0
+   }
+  },
+  {
+   "source": "surveyed",
+   "cells": 2,
+   "cg": 0,
+   "others": {
+    "obr": 1,
+    "diy1": 1,
+    "diy2": 1,
+    "diy3": 1,
+    "diy4": 1,
+    "diy5": 1
+   }
+  },
+  {
+   "source": "targeted",
+   "cells": 7,
+   "cg": 1,
+   "others": {
+    "obr": 0,
+    "diy1": 0,
+    "diy2": 1,
+    "diy3": 0,
+    "diy4": 0,
+    "diy5": 0
+   }
+  }
+ ],
+ "times": [],
+ "oldG3": {
+  "better": [],
+  "betterOwn": 0,
+  "worse": [
+   "lab S3.wallet-reject.backup-import: wrong+interventions",
+   "lab BS4: interventions",
+   "lab T-fail-fallible: wrong+interventions"
+  ],
+  "status": "fail"
+ },
+ "t2": {
+  "eligible": 6,
+  "having": 0,
+  "cgBad": [],
+  "arms": [
+   {
+    "arm": "obr",
+    "cells": []
+   },
+   {
+    "arm": "diy1",
+    "cells": []
+   },
+   {
+    "arm": "diy2",
+    "cells": []
+   },
+   {
+    "arm": "diy3",
+    "cells": []
+   },
+   {
+    "arm": "diy4",
+    "cells": []
+   },
+   {
+    "arm": "diy5",
+    "cells": []
+   }
+  ],
+  "status": "not-measured"
+ },
+ "effect": [
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "cg-start",
+   "cells": 146,
+   "wrongCells": 1,
+   "runs": 1460,
+   "wrong": 6,
+   "narrow": 6,
+   "ci": [
+    0.0018847555829641794,
+    0.008937180342343585
+   ],
+   "interventionRuns": 6,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "obr",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "diy1",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "diy2",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "diy3",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "diy4",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "diy5",
+   "cells": 146,
+   "wrongCells": 0,
+   "runs": 1460,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.0026243276594953985
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "plain-sdk",
+   "cells": 146,
+   "wrongCells": 89,
+   "runs": 1460,
+   "wrong": 801,
+   "narrow": 801,
+   "ci": [
+    0.5230095370242216,
+    0.5739954941212247
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "grid",
+   "arm": "journal-c",
+   "cells": 146,
+   "wrongCells": 38,
+   "runs": 1460,
+   "wrong": 380,
+   "narrow": 380,
+   "ci": [
+    0.23841617708984544,
+    0.2833900074044331
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "cg-start",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 10,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "obr",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "diy1",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "diy2",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "diy3",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "diy4",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "diy5",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "plain-sdk",
+   "cells": 3,
+   "wrongCells": 3,
+   "runs": 30,
+   "wrong": 30,
+   "narrow": 30,
+   "ci": [
+    0.886482908609522,
+    1
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "others",
+   "arm": "journal-c",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "cg-start",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "obr",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "diy1",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "diy2",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "diy3",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "diy4",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "diy5",
+   "cells": 4,
+   "wrongCells": 0,
+   "runs": 40,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.08762453925039232
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "plain-sdk",
+   "cells": 4,
+   "wrongCells": 2,
+   "runs": 40,
+   "wrong": 20,
+   "narrow": 20,
+   "ci": [
+    0.35199278797099753,
+    0.6480072120290025
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "control-side",
+   "arm": "journal-c",
+   "cells": 4,
+   "wrongCells": 1,
+   "runs": 40,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.14186967895549518,
+    0.40194259066970106
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "cg-start",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "obr",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "diy1",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "diy2",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "diy3",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "diy4",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "diy5",
+   "cells": 3,
+   "wrongCells": 0,
+   "runs": 30,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.11351709139047801
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "plain-sdk",
+   "cells": 3,
+   "wrongCells": 3,
+   "runs": 30,
+   "wrong": 30,
+   "narrow": 30,
+   "ci": [
+    0.886482908609522,
+    1
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "upstream",
+   "arm": "journal-c",
+   "cells": 3,
+   "wrongCells": 1,
+   "runs": 30,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.19230295526846194,
+    0.5122027418616973
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "cg-start",
+   "cells": 2,
+   "wrongCells": 0,
+   "runs": 20,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.1611301254949332
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "obr",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "diy1",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "diy2",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "diy3",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "diy4",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "diy5",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "plain-sdk",
+   "cells": 2,
+   "wrongCells": 2,
+   "runs": 20,
+   "wrong": 20,
+   "narrow": 20,
+   "ci": [
+    0.8388698745050667,
+    0.9999999999999998
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "surveyed",
+   "arm": "journal-c",
+   "cells": 2,
+   "wrongCells": 1,
+   "runs": 20,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.2992949144298199,
+    0.70070508557018
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "cg-start",
+   "cells": 7,
+   "wrongCells": 1,
+   "runs": 70,
+   "wrong": 10,
+   "narrow": 0,
+   "ci": [
+    0.07948856360443703,
+    0.24338634701505113
+   ],
+   "interventionRuns": 10,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "obr",
+   "cells": 7,
+   "wrongCells": 0,
+   "runs": 70,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.05202487486728348
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "diy1",
+   "cells": 7,
+   "wrongCells": 0,
+   "runs": 70,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.05202487486728348
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "diy2",
+   "cells": 7,
+   "wrongCells": 1,
+   "runs": 70,
+   "wrong": 10,
+   "narrow": 10,
+   "ci": [
+    0.07948856360443703,
+    0.24338634701505113
+   ],
+   "interventionRuns": 10,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "diy3",
+   "cells": 7,
+   "wrongCells": 0,
+   "runs": 70,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.05202487486728348
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "diy4",
+   "cells": 7,
+   "wrongCells": 0,
+   "runs": 70,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.05202487486728348
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "diy5",
+   "cells": 7,
+   "wrongCells": 0,
+   "runs": 70,
+   "wrong": 0,
+   "narrow": 0,
+   "ci": [
+    0,
+    0.05202487486728348
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "plain-sdk",
+   "cells": 7,
+   "wrongCells": 2,
+   "runs": 70,
+   "wrong": 20,
+   "narrow": 20,
+   "ci": [
+    0.19322076591803128,
+    0.4005041804536616
+   ],
+   "interventionRuns": 0,
+   "voids": 0
+  },
+  {
+   "layer": "lab",
+   "source": "targeted",
+   "arm": "journal-c",
+   "cells": 7,
+   "wrongCells": 2,
+   "runs": 70,
+   "wrong": 20,
+   "narrow": 20,
+   "ci": [
+    0.19322076591803128,
+    0.4005041804536616
+   ],
+   "interventionRuns": 10,
+   "voids": 0
+  }
+ ],
+ "unlisted": [
+  "S1",
+  "S2",
+  "S5",
+  "T-unreached",
+  "T-two-tabs",
+  "T-after-store",
+  "T-outside-next",
+  "T-outside-other",
+  "T-fail-fallible",
+  "T-normal"
+ ],
+ "disagreement": {
+  "compared": 0,
+  "differ": []
+ },
+ "integrators": null
+}
