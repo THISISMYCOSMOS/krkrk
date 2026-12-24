@@ -1,0 +1,15 @@
+   2.3s wallet: starting and syncing, seed 1
+  32.3s wallet: ready
+  92.1s PASS written 1: SIGKILL; on chain f06aaf14aa8f32a99acbc18aaf3dd9443a746c98c562cfbb284297ffa5e9a1e8 (block 27067, handed over 1x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; replaceAuthority with that key: done
+ 128.2s PASS written 2: SIGKILL; on chain 952bca279a3f3d0b5924292fdbc57ac7cdea5e27eab716f8aa33dd3daddd3ac8 (block 27076, handed over 1x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; deploy() again: ["already-done","deployed"], not sent
+ 182.9s PASS given 1: SIGKILL; on chain 10a88d605945a3c1123faea93aedd057254f9451735e3360087a2f0dc8272967 (block 27082, handed over 2x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; replaceAuthority with that key: done
+ 219.0s PASS given 2: SIGKILL; on chain 2508f4c26978765b9800d704a8298d4172faeaf8441d9875d976fc83a3168cd2 (block 27091, handed over 2x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; deploy() again: ["already-done","deployed"], not sent
+ 272.3s PASS stored 1: SIGKILL; on chain ff59ab8a3924a6fed9f4cb72e4a5729a358408ef7efc9a943b197404449937d0 (block 27097, handed over 1x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; replaceAuthority with that key: done
+ 320.4s PASS stored 2: SIGKILL; on chain 39ef8388a73c3952d0c671be3154d9310581504a3162d23c3fb84cc68062608e (block 27107, handed over 1x); opened again: [["stored","deployed"],["stored","deployed"]], told that address: true; key: the contract's, state null; a call: [true,null]; deploy() again: ["already-done","deployed"], not sent
+ 368.4s PASS backup 1: made on the way [true,"backup-made"], the first device deleted; on another: [true,"restored"], then [["stored","deployed"]]; on chain 1; key: the contract's, state null; a call: [true,null]
+ 410.2s PASS backup 2: made on the way [true,"backup-made"], the first device deleted; on another: [true,"restored"], then [["stored","deployed"]]; on chain 1; key: the contract's, state null; a call: [true,null]
+ 410.3s written: 2/2 rounds; contracts on chain 2; of them with their own key and state on the device 2
+ 410.3s given: 2/2 rounds; contracts on chain 2; of them with their own key and state on the device 2
+ 410.3s stored: 2/2 rounds; contracts on chain 2; of them with their own key and state on the device 2
+ 410.3s backup: 2/2 rounds; contracts on chain 2; of them with their own key and state on the device 2
+ 410.3s deploy() on a devnet: 0 check(s) failed

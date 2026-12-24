@@ -1,0 +1,690 @@
+{
+ "S1.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S1.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S1.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S1.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S1.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S1.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S1.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S1.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S1.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S1.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S1.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S1.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S1.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S2.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S2.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S2.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S2.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S2.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S2.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S2.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S2.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S3.wallet-reject.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S3.wallet-reject.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S3.wallet-reject.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S3.wallet-reject.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S4.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S4.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S4.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S4.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S4.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S4.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S4.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S4.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S5.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S5.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S5.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S5.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S5.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S5.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S5.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S5.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.refresh.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.refresh.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S6.refresh.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.refresh.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.tab-close.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.tab-close.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S6.tab-close.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.tab-close.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.browser-exit.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.browser-exit.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.browser-exit.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.kill.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.kill.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S6.kill.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.kill.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.offline.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.offline.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S6.offline.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.offline.other-device": {
+  "a": true,
+  "b": true
+ },
+ "S6.indexer-stop.reopen": {
+  "a": true,
+  "b": true
+ },
+ "S6.indexer-stop.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "S6.indexer-stop.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "S6.indexer-stop.other-device": {
+  "a": true,
+  "b": true
+ },
+ "N.none.reopen": {
+  "a": true,
+  "b": true
+ },
+ "N.none.other-tab": {
+  "a": true,
+  "b": true
+ },
+ "N.none.backup-import": {
+  "a": true,
+  "b": true
+ },
+ "N.none.other-device": {
+  "a": true,
+  "b": true
+ },
+ "CX1": {
+  "a": false,
+  "b": false
+ },
+ "CX2": {
+  "a": false,
+  "b": false
+ },
+ "CX3": {
+  "a": true,
+  "b": true
+ },
+ "CX4": {
+  "a": true,
+  "b": true
+ },
+ "CX5": {
+  "a": false,
+  "b": true
+ },
+ "SC1": {
+  "a": false,
+  "b": false
+ },
+ "SC2": {
+  "a": true,
+  "b": true
+ },
+ "SC3": {
+  "a": false,
+  "b": true
+ },
+ "SC4": {
+  "a": false,
+  "b": true
+ },
+ "SC5": {
+  "a": true,
+  "b": true
+ },
+ "BS1": {
+  "a": true,
+  "b": true
+ },
+ "BS2": {
+  "a": true,
+  "b": true
+ },
+ "BS3": {
+  "a": false,
+  "b": true
+ },
+ "BS4": {
+  "a": false,
+  "b": false
+ },
+ "BS5": {
+  "a": true,
+  "b": true
+ },
+ "SO1": {
+  "a": false,
+  "b": false
+ },
+ "SO2": {
+  "a": true,
+  "b": false
+ },
+ "SO3": {
+  "a": false,
+  "b": false
+ },
+ "SO4": {
+  "a": false,
+  "b": false
+ },
+ "SO5": {
+  "a": false,
+  "b": false
+ },
+ "CS1": {
+  "a": true,
+  "b": true
+ },
+ "CS2": {
+  "a": true,
+  "b": true
+ },
+ "CS3": {
+  "a": true,
+  "b": true
+ },
+ "CS4": {
+  "a": true,
+  "b": true
+ },
+ "H13": {
+  "a": true,
+  "b": true
+ },
+ "H14": {
+  "a": true,
+  "b": true
+ }
+}
