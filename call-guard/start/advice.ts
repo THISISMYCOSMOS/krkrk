@@ -359,6 +359,11 @@ export const SAY = {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
     en: 'The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.',
   },
+  /** I144: the same circuit, but not known whether the same arguments (a backup of 0.1.1-rc3 or earlier, arguments that cannot be compared). */
+  earlierLandedUnknown: {
+    ko: '앞서 누른 비슷한 요청이 이미 반영됐어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 다른 요청이거나 하나 더 하려면 다시 눌러 주세요.',
+    en: 'A similar request you made before is already done. It is not known whether it was this same one, so this one was not sent; press again if it is a different request or you want one more.',
+  },
   handOverRefused: {
     ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
@@ -494,6 +499,11 @@ export const NOTE = {
   mayBeCleared: {
     ko: '이 브라우저는 공간이 모자라거나 오래 안 쓰면 저장된 데이터를 스스로 지울 수 있어요.',
     en: 'This browser may clear the saved data by itself when space runs low or the site is not used for a while.',
+  },
+  /** restoreBackup(): the file was made without some values of its device (I144). */
+  notAllThere: {
+    ko: '이 파일을 만들 때 담지 못한 데이터가 있어요. 만든 기기가 아직 있으면 거기서 백업을 다시 만들어 주세요.',
+    en: 'Some data could not be put into this file when it was made; if you still have the device that made it, make a new backup there.',
   },
   /** makeBackup(): requests without private state that are open, or landed and nobody was told, are not in the file (I56). */
   requestsStay: {
@@ -678,7 +688,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     const s: SettleResult | undefined = e.settled;
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
     // I50: the same request landed before and nobody was told: held, once
-    if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), 'earlierLandedHeld', c), sendAgain: false };
+    if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other
     if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
     // the earlier call settled into something a person must see: that call's advice; else wait for it
@@ -708,7 +718,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
  */
 export function aboutWhen(a: Advice, createdAt: string | undefined, lang: Lang, now = new Date()): Advice {
   const d = new Date(createdAt ?? NaN); if (a.kind !== 'show' || Number.isNaN(d.getTime())) return a;
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`; // to the second: two requests of one minute are two
   const day = d.toDateString() === now.toDateString() ? '' : lang === 'ko' ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : `${d.toLocaleString('en', { month: 'short' })} ${d.getDate()}, `;
   return { ...a, text: `${a.text} ${lang === 'ko' ? `(${day}${time}에 누른 요청)` : `(the request of ${day}${time})`}` };
 }

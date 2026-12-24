@@ -30,7 +30,7 @@ export class BackupExportError extends Error {
 }
 /**
  * exportBackup made no file because it would not hold everything (nothing was found at all, or `skipped` names what is left
- * out, e.g. a private state whose request is still being checked). exportBackup({ partial: true }) makes it all the same.
+ * out, e.g. a private state whose request is still being checked; reason 'no-scope': a request made by a guard without `scope`, 'unreadable': it cannot be decrypted). exportBackup({ partial: true }) makes it all the same.
  */
 export class BackupIncompleteError extends BackupExportError {
   readonly name = 'BackupIncompleteError';

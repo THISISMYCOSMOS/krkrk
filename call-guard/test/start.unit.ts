@@ -201,7 +201,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   delete hooks.afterSubmit;
   await s.vault.forContract(ADDR).set(PSID, { votes: 40, secret: 'mine' });
   edit(io, (w) => { w.offline = false; });
-  const cr = await s.recover();
+  const cr = (await s.recover()).filter((r) => r.outcome !== 'dropped'); // (I145: one of before that did not land is told until acknowledged)
   assert.deepEqual(cr.map((r) => [r.outcome, r.advice.kind, r.advice.code, r.sendAgain]), [['conflict', 'show', 'landed-but-changed', false]]);
   assert.deepEqual(await s.vault.forContract(ADDR).get(PSID), { votes: 40, secret: 'mine' }, 'nothing overwritten');
   const blocked = notOk(await j.contract.callTx.vote('yes'));

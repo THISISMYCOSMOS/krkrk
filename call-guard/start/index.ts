@@ -416,6 +416,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
   const view = (r: SettleResult, here = false): Recovery => {
+    const row = viewOf(r, here), id = r.entry?.id;
+    return r.outcome === 'dropped' && id !== undefined && !here ? Object.assign(row, { acknowledge: () => dropNews((x) => x.entry!.id === id) }) : row;
+  };
+  const viewOf = (r: SettleResult, here: boolean): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
@@ -423,19 +427,36 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };
+  /**
+   * I145: "it did not land" is told until acknowledge(), or until a later request there came through. The journal has no entry of such a
+   * request any more, while an older one that landed is told until acknowledged: that one would be the last word at the next opening.
+   */
+  type News = { v: 1; gone: { r: SettleResult; deploy?: true }[] };
+  const isNews = (r: SettleResult) => r.outcome === 'dropped' && r.entry !== undefined && view(r).advice.code === 'did-not-land'; // (a refused one was told at its press)
+  const keepNews = async (rs: SettleResult[]): Promise<News['gone']> => {
+    const what = ({ id, key, contractAddress, privateStateId, circuitId, createdAt, scope }: NonNullable<SettleResult['entry']>) => ({ id, key, contractAddress, privateStateId, circuitId, createdAt, ...(scope !== undefined ? { scope } : {}) });
+    const add = rs.filter(isNews).map((r) => ({ r: { key: r.key, entry: what(r.entry!), outcome: r.outcome, detail: r.detail, ms: 0, journal: 'removed', ...(r.reason !== undefined ? { reason: r.reason } : {}) } as SettleResult, ...(deploys.mine(r) ? { deploy: true as const } : {}) }));
+    const kept = await vault.record<News>('news', (n) => { const more = add.filter((x) => !n?.gone.some((y) => y.r.entry!.id === x.r.entry!.id)); return more.length ? { v: 1, gone: [...(n?.gone ?? []), ...more].slice(-20) } : undefined; }).catch(() => null);
+    return kept?.gone ?? add;
+  };
+  const dropNews = (which: (r: SettleResult) => boolean) => vault.record<News>('news', (n) => (n?.gone.some((x) => which(x.r)) ? { v: 1, gone: n.gone.filter((x) => !which(x.r)) } : undefined)).then(() => {}, () => { /* told once more */ });
+  const withNews = async (rs: SettleResult[]): Promise<SettleResult[]> => {
+    const ids = new Set(rs.map((r) => r.entry?.id));
+    return inOrder([...rs, ...(await keepNews(rs)).filter((x) => !ids.has(x.r.entry!.id)).map((x) => (x.deploy ? deploys.tag([x.r])[0] : x.r))]);
+  };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
     const rs = await settleEvery(), keys = await authority.settleAll(); backups.look();
-    return [...keys, ...inOrder(rs).map((r) => view(r))];
+    return [...keys, ...(await withNews(rs)).map((r) => view(r))];
   }
-  const first = inOrder(await stage('start-failed', settleEvery)), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
+  const first = await withNews(await stage('start-failed', settleEvery)), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r))];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
-    during = null; last = rs;
+    during = null; last = rs; if (rs.some(isNews)) void keepNews(rs);
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...extra]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
@@ -487,7 +508,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     mine.set(slot, others + 1); waitingFor.delete(slot);
     try {
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
-      const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier, true) };
+      const result = await backups.during(fn);
+      await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
+      return { ok: true, result, ...beside(result.earlier, true) };
     } catch (error) {
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
       const said = adviceForError(error, ctx);
@@ -605,10 +628,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       return attach(spec);
     },
     async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
-    async deploy(spec) { try { return await deploys.deploy(spec); } finally { backups.look(); } },
+    async deploy(spec) { try { const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
-    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
+      // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
+      if (r.report?.rows.some((x) => x.carriedEntry === 'written' && x.outcome !== 'stored' && x.outcome !== 'dropped')) await watch.check().then((rs) => changed('calls', rs), () => {});
+      const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
     get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;

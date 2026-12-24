@@ -1,7 +1,8 @@
 // I50: which request a journal entry was, without the request itself. Pure; no node: or browser APIs.
 // After a reload the guard must tell "the same request pressed again" from "another one" to not do one wish twice, and the
 // arguments of a circuit can be private. So the entry carries a random key of its own and the SHA-256 keyed with it:
-//   - never the arguments: not in the journal, an event, an error, a backup or the support bundle;
+//   - never the arguments: not in the journal, an event, an error, a backup or the support bundle (an open call in a backup keeps
+//     this fingerprint, sealed with it, so that the restored device knows the request again: I144);
 //   - a new key per entry: two entries (or two devices) never show that their requests were equal;
 //   - what it does not hide: whoever can open the entry can try guesses against it (a yes / no is guessed at once). The same
 //     person reads the call's private state and its transaction there, and all of it is encrypted by the journal store.
@@ -52,9 +53,11 @@ export function fingerprint(r: Request): string | undefined {
   const key = toHex(globalThis.crypto.getRandomValues(new Uint8Array(32)));
   return `${key}.${mac(key, r.text)}`;
 }
+const FORM = /^([0-9a-f]{64})\.([0-9a-f]{64})$/;
+export const isFingerprint = (x: unknown): x is string => typeof x === 'string' && FORM.test(x);
 /** Was the entry this very request? undefined: the same circuit, but its arguments (or these) are not known. */
 export function sameRequest(e: { circuitId?: string; req?: string }, r: Request): boolean | undefined {
   if (e.circuitId !== r.circuitId) return false;
-  const m = /^([0-9a-f]{64})\.([0-9a-f]{64})$/.exec(e.req ?? '');
+  const m = FORM.exec(e.req ?? '');
   return !m || r.text === null ? undefined : mac(m[1], r.text) === m[2];
 }

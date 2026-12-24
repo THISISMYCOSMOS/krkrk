@@ -75,8 +75,8 @@ for (const lang of ['ko', 'en'] as const) {
   const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; s.stop(); expire(io); const d2 = await d.died(), s2 = await d2.open();
   assert.deepEqual(rows(s2.recovered), [['dropped', 'show', 'did-not-land', true, m.address, false]]); assert.equal(s2.recovered[0].advice.text, SAY.deployGone.en);
   await none(s2, m, 'never on chain'); assert.equal(d2.deploys.m.size, 0); assert.ok(!JSON.stringify([...d2.deploys.m, ...d2.journal.m]).includes(m.key.value));
-  assert.deepEqual(await s2.recover(), []); edit(io, (w) => { w.landOnSubmit = true; }); yes(await press(s2)); s2.stop();
-  ok('a deployment that never lands: told once, its key and state are gone from the device, and deploying again goes at once');
+  assert.deepEqual(rows(await s2.recover()), rows(s2.recovered), 'until acknowledged, or the next one is there (I145)'); edit(io, (w) => { w.landOnSubmit = true; }); yes(await press(s2)); assert.deepEqual(await s2.recover(), []); s2.stop();
+  ok('a deployment that never lands: told until the next one is there, its key and state are gone from the device, and deploying again goes at once');
 }
 
 // ---- 4. the wallet says no

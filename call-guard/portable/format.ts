@@ -29,6 +29,8 @@ export interface BackupPayload {
   journal: JournalEntry[];
   /** Journal keys whose state holds a call that landed and that nobody had been told of when the file was made (I50, I35): another device cannot know it otherwise. Absent in files up to 0.1.1-rc3 and when there is none. */
   untold?: string[];
+  /** I144: how many values the maker's vault held that are not in here (exportBackup({ partial: true })). To tell, never to judge by. */
+  missing?: number;
   /**
    * I64 (2026-12-24): contract deployments of ./start that were under way when the file was made (deploymentFault): the
    * address, the signing key and the first private state of each, which nothing else in the file holds; and, as markers, the
@@ -58,6 +60,8 @@ export function H(s: unknown): string {
 export const sameHash = (a: string, b: string) => a === b && a !== 'opaque';
 /** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */
 export const normGenesis = (g: unknown) => typeof g === 'string' ? g.toLowerCase().replace(/^0x/, '') : '';
+/** JournalEntry.req (src/core/request.ts): anything else in a file is left out, as if the request were not known. */
+export const FINGERPRINT = /^[0-9a-f]{64}\.[0-9a-f]{64}$/;
 export const ADDRESS = /^[0-9a-f]{64}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0;

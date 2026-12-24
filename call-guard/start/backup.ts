@@ -110,6 +110,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   const about: (keyof typeof NOTE)[] = [
     ...(states.some((r) => r.verdict === 'carried' && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
     ...(rows.some((r) => r.changed && r.untold) ? ['untoldThere' as const] : []),
+    ...(report.missing && rows.some((r) => r.changed) ? ['notAllThere' as const] : []),
     ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
   ];
   if (brought) notes = ['restRestored', ...about.filter((n) => n !== 'otherKey')];
@@ -261,7 +262,7 @@ export function createBackups(d: BackupDeps) {
     const deployments = new Set(skipped.map((s) => s.deployment)); // I64
     if (deployments.has('unreadable')) return { code: 'unreadable', forGood: true };
     if (deployments.has('other-network')) return { code: 'other-network', forGood: true };
-    const p = await d.guard.pending(), left = new Set(skipped.filter((s) => s.reason === 'busy').map((s) => s.key));
+    const p = await d.guard.pending(), left = new Set(skipped.filter((s) => s.reason !== 'outside-range').map((s) => s.key));
     if (p.unreadable.some((u) => left.has(lockKeyOf(u.key)))) return { code: 'unreadable', forGood: true };
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
     const here = (await vault.network()).current?.genesis;

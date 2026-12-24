@@ -42,7 +42,7 @@ test('2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, 
   const pw = await pendingCall(a, A2, 'w', v(6));
   const r = await backupOf(a);
   const why = Object.fromEntries(r.skipped.map((s) => [s.key, s.reason]));
-  assert.deepEqual(why, { [k1]: 'busy', [k2]: 'busy', [kx]: 'busy', [sk(a, A2, 'y')]: 'outside-range', [sk(a, A2, 'z')]: 'busy' });
+  assert.deepEqual(why, { [k1]: 'busy', [k2]: 'busy', [kx]: 'busy', [sk(a, A2, 'y')]: 'outside-range', [sk(a, A2, 'z')]: 'no-scope' });
   assert.equal(r.carried, 1);
   const p = await openPayload(r.file);
   assert.deepEqual(p.journal.map((e: any) => e.key), [pw.key]);
@@ -113,7 +113,7 @@ test('I35: a landed marker (in the slot, moved aside, unscoped) does not keep a 
   for (const bad of ['x', [1], {}]) assert.equal(rowOf(await doImport(b, await forge(r.file, (q) => { q.untold = bad; }))).verdict, 'unreadable', JSON.stringify(bad));
   // the same three without `landed`: refused, maybe still landing -> skipped as before
   mark(k1, 's1', A1, v(1), { landed: undefined }); mark(sideKey(k2, 'm-s2'), 's2', A1, v(2), { slot: k2, landed: undefined }); mark(keyOf(A2, 'x'), 'x', A2, v(3), { scope: undefined, landed: undefined });
-  assert.deepEqual((await backupOf(a)).skipped.map((x) => [x.key, x.reason]).sort(), [[k1, 'busy'], [k2, 'busy'], [kx, 'busy']].sort());
+  assert.deepEqual((await backupOf(a)).skipped.map((x) => [x.key, x.reason]).sort(), [[k1, 'busy'], [k2, 'busy'], [kx, 'no-scope']].sort());
 });
 test('I35: importing onto a key with a landed marker (in the slot or moved aside) is busy, says to tell the user and acknowledge(), never "reconcile() it"; after acknowledge() it imports', async () => {
   const net = new FakeNet(); const src = await makeDevice('S', net); await src.vault.forContract(A1).set('s1', v(5)); const { file } = await backupOf(src);
@@ -130,11 +130,11 @@ test('I35: importing onto a key with a landed marker (in the slot or moved aside
   }
 });
 
-test('I50: a marker of a call nobody refused (in the slot or aside) holds up no import, also of a carried call; the request fingerprint is not carried', async () => {
+test('I50: a marker of a call nobody refused (in the slot or aside) holds up no import, also of a carried call; the request fingerprint is carried with it (I144), inside the seal', async () => {
   const net = new FakeNet(); const src = await makeDevice('S', net); await src.vault.forContract(A1).set('s1', v(5));
   const p = await pendingCall(src, A1, 's1', v(6)); const k = sk(src, A1, 's1'); src.journal.m.set(k, JSON.stringify({ ...JSON.parse(src.journal.m.get(k)!), req: `${'5a'.repeat(32)}.${'c3'.repeat(32)}` }));
   const { file, carried } = await backupOf(src); assert.equal(carried, 1);
-  const pay = await openPayload(file); assert.ok(!('req' in pay.journal[0])); assert.ok(!Object.values(pay.journal[0]).some((x) => typeof x === 'string' && x.includes('c3'.repeat(32))));
+  const pay = await openPayload(file); assert.equal(pay.journal[0].req, `${'5a'.repeat(32)}.${'c3'.repeat(32)}`); assert.ok(!file.includes('c3'.repeat(32)));
   for (const where of ['slot', 'aside']) {
     const b = await makeDevice(`M-${where}`, net); const key = sk(b, A1, 's1'); const at = new Date(net.time).toISOString(); const at2 = where === 'slot' ? key : sideKey(key, 'mk1');
     b.journal.m.set(at2, JSON.stringify({ key: at2, ...(where === 'aside' ? { slot: key } : {}), circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', refused: '', landed: at }));

@@ -10,7 +10,7 @@ import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } 
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
-import { requestOf, fingerprint, sameRequest, slotText, type Request } from './core/request.ts';
+import { requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
@@ -343,6 +343,10 @@ export interface OpenSpec {
   prevHash?: string;
   /** I50: the circuit's arguments, only to know this request again after a restart (JournalEntry.req); they are not journaled. */
   args?: readonly unknown[];
+  /** Only with phase 'submitted' (I144): the carried entry's own fingerprint of the request (JournalEntry.req), instead of args. */
+  req?: string;
+  /** Only with phase 'submitted' (I144): when the carried request was made (JournalEntry.createdAt; default now). */
+  createdAt?: string;
   /**
    * 'submitting' (default: the bytes go next) or 'submitted' (a carried entry whose tx was already sent). I42 ③:
    * 'submitted' needs prevHash or prevPrivateState (the state the carried call was built on); without either it is
@@ -2623,11 +2627,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       assertJournalable(spec.nextPrivateState, 'open({ nextPrivateState })'); // I26
       if ('prevPrivateState' in spec) assertJournalable(spec.prevPrivateState, 'open({ prevPrivateState })');
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard: open({ args }) must be the list of the circuit\'s arguments; nothing journaled, do not submit');
+      // I144: a carried entry stays the request it was, made when it was made
+      if ((spec.req !== undefined || spec.createdAt !== undefined) && phase !== 'submitted') throw new Error("call-guard: open({ req, createdAt }) are for a carried entry (phase: 'submitted'); nothing journaled, do not submit");
+      if (spec.req !== undefined && (spec.args !== undefined || !isFingerprint(spec.req))) throw new Error('call-guard: open({ req }) must be the fingerprint of a journal entry, and not together with args; nothing journaled');
+      if (spec.createdAt !== undefined && (typeof spec.createdAt !== 'string' || !Number.isFinite(Date.parse(spec.createdAt)))) throw new Error('call-guard: open({ createdAt }) must be an ISO time; nothing journaled');
       const past: Past = {};
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const known: Request = spec.args === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args);
       const key = await slotOf(contractAddress, privateStateId, known, scope);
-      const next = phase === 'submitting' ? known : null, req = fingerprint(known);
+      const next = phase === 'submitting' ? known : null, req = spec.req ?? fingerprint(known);
       const opening = async (held: () => boolean): Promise<OpenRecord | 'wait'> => {
         const began = clock.mono();
         const here = await identify(true); // I14: no indexer (or one without block 1 below its head), no entry
@@ -2642,7 +2650,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const entry: JournalEntry = {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
-          ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: iso(), updatedAt: iso(),
+          ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
         };
         await legacyBlocks(contractAddress, privateStateId, next, known);
         // I42 ① (FABLE-REVIEW-G must-fix 1): the slot already holds THIS call only if its content is this call's too: an

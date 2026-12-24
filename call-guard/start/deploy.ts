@@ -183,8 +183,9 @@ export function createDeploys(d: DeployDeps) {
     try { return tag(await g.reconcile({ deadlineMs: 20_000 })); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return tag(error.results as SettleResult[]); }
   }
+  let running = 0;
   /** What this page is making right now says itself how it ends. */
-  const quiet = (r: SettleResult) => (r.entry !== undefined && making.has(r.entry.key)) || (r.outcome === 'pending' && r.entry !== undefined && passed.has(r.entry.id));
+  const quiet = (r: SettleResult) => (r.entry !== undefined && making.has(r.entry.key)) || (running > 0 && givenUp(r)) /* the press that runs now speaks: an older refusal is not the last word */ || (r.outcome === 'pending' && r.entry !== undefined && passed.has(r.entry.id));
   function look(): void {
     if (watch || stopped || !made) return;
     watch = made.watch({
@@ -342,15 +343,15 @@ export function createDeploys(d: DeployDeps) {
       if ((spec.privateStateId === undefined) !== (typeof spec.kind === 'string' && spec.kind !== '')) throw new Error("call-guard/start: deploy() needs kind: a short name of this kind of contract, exactly when it has no privateStateId");
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard/start: deploy({ args }) must be an array');
       checkOnce(spec.once);
-      const begun = { slot: '' };
+      const begun = { slot: '' }; running++;
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
         return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
           : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
-      } catch (error) { return notSent(error); } finally { making.delete(begun.slot); seen?.over(begun.slot); }
+      } catch (error) { return notSent(error); } finally { running--; making.delete(begun.slot); seen?.over(begun.slot); }
     },
-    settle, view, quiet, look,
+    settle, view, quiet, look, tag,
     /** For a backup and a restore (I64). */
     recorded: async () => (made || await d.exists() ? d.journal() : null), journal: d.journal,
     /** A row of this module (settle(), the watch)? */

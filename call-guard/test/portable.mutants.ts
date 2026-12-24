@@ -48,7 +48,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'P2', name: '계보 검사 빼기 (계보가 달라도 같은 계보처럼 세대만 비교)', rule: '3.5 R, 3.6', patches: [
     { file: R, from: '  if (d.lineage === b.lineage) return', to: '  if (true) return' }] },
   { id: 'P3', name: '일지 싣기 빼기 (대기 중인 submitting·submitted 항목을 백업에 안 실음)', rule: '2.3.3, V-I13', patches: [
-    { file: E, from: "    if (entry) { const { req: _req, ...rest } = entry; journal.push(rest); } // I50: the request fingerprint stays on this device (JournalEntry.req)\n", to: '' }] },
+    { file: E, from: "    if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through\n", to: '' }] },
   { id: 'P4', name: '순서 바꾸기 (실린 호출: 상태를 먼저 쓰고 guard.open은 그 뒤)', rule: '3.7, V-I13', patches: [
     { file: I, from: "    const e = x.entry!;\n    let rec: { opened: boolean };\n", to: "    const e = x.entry!;\n    if (writeState) await write(x, expect, 'copy');\n    let rec: { opened: boolean };\n" },
     { file: I, from: "    if (writeState) await write(x, expect, 'copy');\n  };", to: '  };' }] },
@@ -150,7 +150,7 @@ const MUTATIONS: Mutation[] = [
   // ---------------------------------------------------------------- extra probes: export
   { id: 'X27', name: '내보낼 때 상태를 먼저 읽고 일지는 그 뒤 (PROBE-Q1 X8)', rule: '2.3.2, V-I13', patches: [
     { file: E, from: '    let entry: JournalEntry | null, legacy: JournalEntry | null;\n', to: "    const got0 = await pointAndState(vault, { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId });\n    let entry: JournalEntry | null, legacy: JournalEntry | null;\n" },
-    { file: E, from: '    const got = await pointAndState(vault, slot);', to: '    const got = got0;' }] },
+    { file: E, from: '    const got = await pointAndState(vault, slot).catch(unreadable);', to: '    const got = got0;' }] },
   { id: 'X28', name: "'opaque' 키를 outside-range로 빼지 않음", rule: '2.3.1', patches: [
     { file: E, from: "    if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }\n", to: '' }] },
   { id: 'X29', name: '백업 비밀번호 정책 검사 빼기', rule: '1.5.2', patches: [
@@ -167,8 +167,8 @@ const MUTATIONS: Mutation[] = [
     { file: E, from: 'if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (', to: 'if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); if (' }] },
   { id: 'X48', name: '표식이 있는 기기로 가져올 때 "알린 뒤 acknowledge()" 대신 "먼저 reconcile()"이라고 함', rule: 'I35, ACCEPT-R3A', patches: [
     { file: I, from: "      if (dev.landed !== undefined && !untold(dev)) return ['tell-first', TELL_FIRST];\n", to: '' }, { file: I, from: '    if (toldAside.has(key)) return [', to: '    if (false) return [' }] },
-  { id: 'X49', name: '요청 지문(req)을 백업에 실음', rule: 'I50', patches: [
-    { file: E, from: 'const { req: _req, ...rest } = entry; journal.push(rest);', to: 'journal.push(entry);' }] },
+  { id: 'X49', name: '요청 지문(req)을 백업에서 뺌', rule: 'I144', patches: [
+    { file: E, from: 'if (entry) journal.push(entry);', to: 'if (entry) { const { req: _req, ...rest } = entry; journal.push(rest); }' }] },
   { id: 'X50', name: '아무도 거절하지 않은 "안 알림" 표식이 자리에 있으면 가져오기를 막음', rule: 'I50', patches: [
     { file: I, from: '      if (untold(dev)) { /* settled here', to: '      if (false) { /* settled here' }] },
   { id: 'X51', name: '옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음', rule: 'I50', patches: [
