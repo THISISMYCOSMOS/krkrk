@@ -756,7 +756,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const hAt = (t: number) => Math.max(0, Math.floor((t - W.base) / 1000));
   const bhash = (h: number) => (h === 0 ? W.genesis : `${W.genesis}:${W.inst}:${h}`);
   const b1At = (h: number) => (h >= 1 ? { hash: bhash(1), timestamp: W.base + 1000 } : null);
-  const wiped = new Set<string>(); // F2: entry ids that went with the journal folder
+  const wiped = new Map<string, string>(); // F2: entry ids that went with the journal folder -> their ledger era
   const entInst = new Map<string, number>(); // entry id -> the chain instance it was created on (the model's own record)
   /** I14: the entry was written on another network or another instance of this one (restated from the model's world). */
   let racedAway = new Set<string>(); // 'race': entries the concurrent reconcile() removed AFTER the call said 'kept' (W.keptSaid before W.goneAt)
@@ -792,7 +792,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     async create(e) {
       if (W.lost.has(e.key)) bad(`I34 journal create (${e.phase}) after the cross-process lock was lost`);
       if ((e.phase === 'submitting' || e.phase === 'submitted') && !e.landed && (!e.txIds?.length || !e.ttl)) bad('I4 created submitting without tx ids / TTL'); // (a marker damaged since is moved as it is)
-      if (e.slot === undefined && eraOf(e) !== (W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
+      // (an earlier call's entry that went with the folder is written again as it was: its own era, also while open() of another era settles it)
+      if (e.slot === undefined && eraOf(e) !== (wiped.get(e.id) ?? W.openEra ?? W.era)) bad(`B8/I46 entry written with era ${e.era} by a guard reading era ${W.era}${W.openEra ? ` (open() was given era ${W.openEra})` : ''}`);
       // I35 (S8): an entry moved aside is the slot's refused entry under another key, unchanged (its own era, ids, TTL)
       if (e.slot !== undefined) { const was = await rawGet(e.slot); if (!was || was.id !== e.id || !(was.refused || (hold && was.landed)) || eraOf(was) !== eraOf(e) || JSON.stringify(was.txIds) !== JSON.stringify(e.txIds) || was.ttl !== e.ttl || was.nextHash !== e.nextHash) bad(`I35 moved aside an entry that is not the slot's refused one (or, I50, a marker) (${was?.id ?? 'none'})`); }
       const r = await inner.create(e); if (r && !entInst.has(e.id)) entInst.set(e.id, W.inst); await hook('create:after'); return r;
@@ -800,7 +801,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     async put(e, ...by: [run?: string]) {
       if (eioOn(e.key)) throw new Error('EIO: injected read failure (put could not read the current entry; nothing written)');
       if (e.phase === 'submitted' && await hook('put:submitted:wipe')) { // F2: the folder is gone (the call's entry with it)
-        inner.m.delete(e.key); wiped.add(e.id); count('wipe: journal folder gone at the submitted write');
+        inner.m.delete(e.key); wiped.set(e.id, eraOf(e)); count('wipe: journal folder gone at the submitted write');
         for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); } // its candidate is lost with the folder: outside I1
         throw Object.assign(new Error('ENOENT: no such file or directory (journal folder gone, injected)'), { code: 'ENOENT' });
       }

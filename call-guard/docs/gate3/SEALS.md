@@ -54,3 +54,28 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 - fc60c079d8b22ad1923944a964d4ea92368b5105fecbad52823e9c0c12076fc1  RESULT.md
 - 664bbbbc2c769110795b5f8345c25a44e8deda020f65ca0fa0169075a1601fb5  SHA256SUMS
 - 새 284회(장치를 다시 만듦): B0 잘못 70/150, B1 59/134. 위 196회와 합친 480회: B0 126/240, B1 124/240. 통과선 (가) 4/4 앱, (나) 25/40, (다) 54/80 모두 예. (라)는 앞 판정 그대로(다시 보지 않음).
+
+## 판 고정 0.1.1-rc3 (2026-12-24 19:09 UTC, T3 두 번째 측정용)
+- @proof-kit/call-guard 0.1.1-rc3 tgz edce81545c1eb09cba400767e295f320ab5c2062e7d6a8179f827156a219882f (커밋 `2d5b93f`에서 묶음, 두 번 묶어 같은 해시, 사본 /mnt/project-files/call-guard-gate3-seals/pin/)
+- 고정 직전: 독립 인수 판정 `ccf42d2` 조건부(고친 뒤 인수), 그 뒤 고침과 전체 시험은 [EVIDENCE](../EVIDENCE.md) "시험 결과"와 [CHANGES](../CHANGES.md) 맨 위. 제품 코드의 마지막 커밋은 `3b3a13b`. 이 판을 만든 뒤 T3의 어떤 비교도 아직 돌리지 않았어요(하네스 점검 `test/lab/t3.unit.ts` 26개만).
+- call-guard/lab git 트리 099460c22c1dd9f24b8120d552ab0783f8611bce
+- counter 앱 dist 3fb1c069b658c55e38ddef2f10adefd237d7dd70d1064f75475ae9d632331ce7 (파일별 해시의 해시. 사본 t3-counter-dist.tgz e5586d94b7c5da23d9a58860aba8c81e8f0eac40fc0bb4da29a937179ee3417d)
+- f4d70b56560a6f7472e313f5ff095974a68ffa7558e794289d3309a5f3a52ffa  docs/START.md
+- 5af92338c09cf2f283ec93093132abaed9dc7ea14471133d51baeb005fa02ed1  docs/gate3/T3-SCOPE.json
+- c0f8ed1efbc6a8657f8f6e088ad5fac22d15633cdbef30eedda8c283d48ecf04  docs/gate3/T2B-ELIGIBILITY.json
+- 68031c76e5d9597e50848a0b05ca48eb21943ed5fe8a091a16aa07e053d92928  docs/gate3/T3-PLAN-R2.md
+- 54607b99223e7ca1d291e96045348e856d4a88a32c2b8e0ab0d012119b3fe25e  docs/gate3/T3-INTEGRATOR-TASK.md
+- 37b77df5e6a2fdca8bbd1b19ecd5783e5f6f314a65b132ec63b16f54fe9706c4  lab/t3/analyze.ts
+- d7aa3c09e5a0798f9e6417d051b0e5843ef9b1d2068f0c799e52afdbe8c43dec  lab/t3/devnet-plan.ts
+- 43e9c41558c18ae1f6bd255088fdcca1d0e9f5a2365f7009dad49268920f9725  lab/t3/sources.ts
+- 4bff57744cd599f3c39cad929f79882ff0e9b668b37a8d7cba44f03d3d3efa6d  lab/t3/devnet.ts
+- 99f804fbb13c403a4cdd3960821996672a0e49f0fb7ae42341d6ba1a944e493a  lab/t3/devnet-cell.ts
+- d8a91c0d4ad97ff9f1aca109c063b8918ee0055ef171e8030fd60625cad268d8  lab/t3/device-clock.ts
+- 3fabb78189fb8e1c26607867198479fad2763be4fa1e9a5cdea67921a437a859  lab/t3/eligibility.ts
+- d07c049b76a883456698ec2e24678a19f3b4916142bec7ae4204146aebe79bf5  lab/subjects/t3/index.ts
+- e9906ee553427d14eb8772390e1f8961271b36bd6d5cf7dd0fb902e4271cca16  lab/subjects/t3/cg-start.ts
+- 91ed1c1838f8f3caef2c358ebf2bab4a33616e4562df6597f94f41ca117c1712  lab/subjects/t3/diy.ts
+- 9ef61be90d2eec542f2a53f5688229543827b0b5ff86684d7b0833ec7f232019  lab/subjects/t3/obr.ts
+- f0554d1e3b272ff3a4c31a6270b2e338369bf69696c737f7b8d0bf4327e22ab2  lab/judge/check.ts
+- `cg-start.ts`는 고정 전에 START.md 29줄에 다시 맞췄어요("확인" 누름 포함). 백업·H13·넓힌 칸은 미통과를 보고 고친 칸이에요.
+- 이 뒤 코어(src·start·vault·portable) 변경은 판을 새로 고정하기 전에는 측정에 쓰지 않아요.
