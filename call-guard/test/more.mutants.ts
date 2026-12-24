@@ -54,7 +54,7 @@ const MUTATIONS: Mutation[] = [
   one("N4", "I110", "늦게 온 노드의 거절을 지갑의 거절로 적음", G,
     "node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold ? { refused: heard } : {}) } : no ?", "no ?"),
   one("N5", "I110", "노드의 거절이 같은 요청은 지나가지 못하게 함", G,
-    "(other.refusedBy === 'node' || healed!.sameRequest === false)", "healed!.sameRequest === false"),
+    "(byNode(other) || healed!.sameRequest === false)", "healed!.sameRequest === false"),
   one("N6", "I110", "감싼 오류 안의 번호를 읽지 않음", G,
     "Symbol.for('effect/Runtime/FiberFailure/Cause')", "Symbol.for('nothing')"),
   one("R1", "I120", "안 보낸 거래를 지갑에 알리지 않음", G,

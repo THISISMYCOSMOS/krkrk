@@ -1629,7 +1629,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function passOver(other: JournalEntry, held: () => boolean): Promise<void> {
     if (!held()) throw new PendingCallError(other, `${LOST}; nothing written, not sent (I34)`);
     const at = other.noResend ?? new Date(clock.wall()).toISOString(); // (known only here when that write had failed)
-    await update(other, { refused: at, noResend: at });
+    await update(other, { refused: at, noResend: at, ...(byNode(other) ? { refusedBy: 'node' as const } : {}) });
   }
   /**
    * I35: a refused call still not on chain (I50: or the marker of another request that landed) steps out of the slot so a new call can take it: the same entry under
@@ -1743,11 +1743,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       const mine = healed !== undefined && healed.entry?.id === other.id;
       const waits = mine && !!aside && eraOf(other) === ERA && healed!.outcome === 'pending';
-      if (waits && !other.refused && refusedLast(other) && (other.refusedBy === 'node' || healed!.sameRequest === false) && ['hand-over-refused', 'node-refused', 'not-on-chain', 'fail-entirely-until-ttl'].includes(healed!.reason!)) {
+      if (waits && !other.refused && refusedLast(other) && (byNode(other) || healed!.sameRequest === false) && ['hand-over-refused', 'node-refused', 'not-on-chain', 'fail-entirely-until-ttl'].includes(healed!.reason!)) {
         await passOver(other, held);
         const { retryAfterMs: _again, ...was } = healed!;
         // (I110, the same request again: this press makes it, so there is nothing to say about the first one)
-        if (healed!.sameRequest !== true) past.earlier = { ...was, key: sideKey(other.key, other.id), entry: entryInfo({ ...other, key: sideKey(other.key, other.id), slot: other.key }), reason: 'refused-until-ttl', detail: `the ${other.refusedBy === 'node' ? 'node refused it' : 'wallet refused its last hand-over'} (${other.refused}), and a new request was pressed: its bytes are not sent again, and that request goes on without it; ${healed!.detail}` };
+        if (healed!.sameRequest !== true) past.earlier = { ...was, key: sideKey(other.key, other.id), entry: entryInfo({ ...other, key: sideKey(other.key, other.id), slot: other.key }), reason: 'refused-until-ttl', detail: `the ${byNode(other) ? 'node refused it' : 'wallet refused its last hand-over'} (${other.refused}), and a new request was pressed: its bytes are not sent again, and that request goes on without it; ${healed!.detail}` };
         healed = { ...healed!, reason: 'refused-until-ttl' };
       }
       if (waits && other.refused && (healed!.reason === 'refused-until-ttl' || healed!.reason === 'fail-entirely-until-ttl')) {

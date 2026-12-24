@@ -725,11 +725,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'X203', name: 'I47: 늦게 거절된 앞 호출이 다른 요청을 TTL + 여유까지 막음 (옆으로 비키지 않음)', inv: 'I47', patches: [
     { file: G, from: "const waits = mine && !!aside &&", to: "const waits = mine && (!!other.refused || !refusedLast(other)) && !!aside &&" }] },
   { id: 'X204', name: 'I35: 모르는 요청이 늦게 거절된 앞 호출을 지나감 (같은 일이면 두 번)', inv: 'I35/I47', patches: [
-    { file: G, from: "(other.refusedBy === 'node' || healed!.sameRequest === false) &&", to: "(other.refusedBy === 'node' || healed!.sameRequest !== true) &&" }] },
+    { file: G, from: "(byNode(other) || healed!.sameRequest === false) &&", to: "(byNode(other) || healed!.sameRequest !== true) &&" }] },
   { id: 'X205', name: 'I35: 지나간 호출의 거절 시각을 지금으로 적음 / 정착 창이 마지막 거절이 아니라 처음 안 거절부터', inv: 'I35', patches: [
     { file: G, from: "here !== undefined && here.nth === (s.resent ?? 0) && here.at <= at", to: "here !== undefined && here.at <= at" }, { file: G, from: "    noteRefused(id, clock.mono(), nth); HAND", to: "    if (!REFUSED_AT.has(id)) noteRefused(id, clock.mono(), nth); HAND" }] },
   { id: 'X206', name: "I35: 지나간 호출을 'refused'로 적지 않고 옆으로 옮김 (정착 창과 double-landing이 지켜보지 않음)", inv: 'I35/I47', patches: [
-    { file: G, from: "    await update(other, { refused: at, noResend: at });\n", to: "    void at;\n" }] },
+    { file: G, from: "    await update(other, { refused: at, noResend: at, ...(byNode(other) ? { refusedBy: 'node' as const } : {}) });\n", to: "    void at;\n" }] },
   { id: 'X207', name: 'CE1b: 지나간 호출을 새 호출의 결과(earlier)가 말하지 않음', inv: 'I22/I47', patches: [
     { file: G, from: "        if (healed!.sameRequest !== true) past.earlier = { ...was, key: sideKey(", to: "        past.earlier = (false as boolean) as never; void { ...was, key: sideKey(" }] },
   { id: 'X208', name: 'I47: 거절을 일지에 못 적은 호출(CallNotStoredError)을 같은 페이지의 reconcile()이 다시 보냄', inv: 'I47', patches: [
