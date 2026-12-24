@@ -18,6 +18,7 @@ import { exportBackup, importBackup, fromVault, type AnchorReader, type ExportRe
 import { lockKeyOf, type EntryInfo, type JournalStore } from '../src/browser.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { backupAdvice, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
+import type { AutoFile, AutoState } from './autofile.ts';
 import { drawCode, labelOf, readCode } from './code.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
@@ -34,12 +35,16 @@ interface Kept {
   code?: string;
   /** The last file handed out or restored here: per key the state hashes it holds or leads to. */
   holds?: Record<string, string[]>;
+  /** The same, of the file that is written by itself (I90). */
+  auto?: Record<string, string[]>;
   /** State hashes the calls lead to that a restore brought along and journaled here: this device settled them itself. */
   took?: string[];
   /** Set right before a restore writes; still there when no restore runs: it was cut off. The code goes with it, so that the device does not draw another one after such a cut; keys: what it was about to write. */
   restoring?: { code: string; keys: string[] };
 }
 type Held = Record<string, string[]>;
+/** ok: show `code` as after makeBackup(); from now on the file is written whenever what is stored changes. */
+export type KeepResult = { ok: true; code: string; advice: Advice } | { ok: false; advice: Advice; error?: unknown };
 type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[] };
 
 export interface BackupDeps {
@@ -56,6 +61,8 @@ export interface BackupDeps {
   /** Contracts (lower-case addresses) this page asked for and found no state of. */
   missing: ReadonlySet<string>;
   onBackup?: (advice: Advice | null) => void;
+  /** I90-I93: the file that is written by itself, once the person switched it on. */
+  auto?: AutoFile;
 }
 
 const HEAD = '"call-guard-backup"';
@@ -147,9 +154,10 @@ export function createBackups(d: BackupDeps) {
 
   // ---- the notice. Beside the calls, never in their way: started, not awaited; one look at a time; told again only when
   // what is stored or what to say changed.
-  let told = '', looking = false, again = false, stopped = false;
+  let told = '', looking = false, again = false, stopped = false, wrote = false;
   function look(): void {
-    if (!d.onBackup || stopped) return;
+    if ((!d.onBackup && !d.auto) || stopped) return;
+    wrote = false;
     if (looking) { again = true; return; }
     looking = true;
     void (async () => {
@@ -157,14 +165,73 @@ export function createBackups(d: BackupDeps) {
         again = false;
         try {
           const now = await stored();
-          const holds = (await read())?.holds;
-          const code: AdviceCode | null = await cut() ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) ? null : 'backup-stale';
+          const k = await read(), isCut = await cut(), auto = isCut || !d.auto ? 'off' : await d.auto.state();
+          // switched on: that file is the one that counts, also when another one was made by hand since
+          const holds = auto === 'off' ? k?.holds : auto === 'empty' ? undefined : k?.auto;
+          let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) ? null : 'backup-stale';
+          if ((auto === 'on' || auto === 'empty') && code !== null && !wrote) { wrote = true; if ((await writeAuto())?.ok) { again = true; continue; } } // looked at once more
+          if (auto === 'paused' || auto === 'other') code = auto === 'paused' ? 'auto-backup-paused' : 'auto-backup-other';
+          const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false;
           const sig = code === null ? '' : `${code} ${[...now].flat().join(' ')}`;
-          if (sig !== told && !stopped) { told = sig; try { d.onBackup!(code === null ? null : say({ code })); } catch { /* an app handler must not stop this */ } }
+          if (sig !== told && !stopped) { told = sig; try { d.onBackup?.(code === null ? null : say({ code, ...(mayGo ? { notes: ['mayBeCleared'] } : {}) })); } catch { /* an app handler must not stop this */ } }
         } catch { /* the store cannot be read now: looked at again after the next call */ }
       } while (again && !stopped);
       looking = false;
     })();
+  }
+
+  /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
+  const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };
+
+  // ---- I90-I93: the file that is written by itself. One write at a time in all tabs; whoever asks during one gets the next one.
+  let writing: Promise<unknown> = Promise.resolve(), next: Promise<Built | null> | null = null;
+  /** null: could not be written now; the notice stays, and it is tried again at the next change. */
+  function writeAuto(): Promise<Built | null> {
+    if (next) return next;
+    const run = async (): Promise<Built | null> => {
+      next = null;
+      try {
+        return await locks.request(`${LOCK}:auto`, { mode: 'exclusive' }, async () => {
+          const b = await build(); if (!b.ok) return b;
+          // never less than the file holds now: what a request in its first steps keeps out of it comes when that request goes
+          if (b.left && Object.keys((await read())?.auto ?? {}).some((k) => !Object.hasOwn(b.holds, k))) return null;
+          if (!await d.auto!.write(b.text)) return null;
+          await keep((c) => (c.code === b.code ? { ...c, holds: b.holds, auto: b.holds } : undefined));
+          return b;
+        });
+      } catch { return null; }
+    };
+    const mine = writing.then(run); next = mine; writing = mine;
+    return mine;
+  }
+  /**
+   * I91: a request is about to go to the wallet, and its journal entry is written: a file made now lets another device go on
+   * with it. Waited for `ms` at most; then the request goes, and the notice says so if the file stays behind.
+   */
+  async function beforeHandOver(ms: number): Promise<void> {
+    if (!d.auto || cutNow) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const write = async () => { const s = await d.auto!.state(); if (s === 'on' || s === 'empty') await writeAuto(); };
+    await Promise.race([write().catch(() => {}), new Promise((r) => { t = setTimeout(r, ms); })]);
+    clearTimeout(t);
+  }
+  /** From a press only: the browser opens the file window and asks for the permission in the seconds after one. */
+  async function keepBackup(): Promise<KeepResult> {
+    const no = (code: AdviceCode, what?: keyof typeof SAY): KeepResult => ({ ok: false, advice: say({ code, ...(what ? { what } : {}) }) });
+    try {
+      if (!d.auto?.able) return no('auto-backup-unavailable');
+      if (!(await stored()).size) return no('state-missing', 'nothingToBackUp');
+      const s = await d.auto.choose(fileName(d.name, 'auto', new Date()));
+      if (s === null || s === 'off') return no('auto-backup-off');
+      if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
+      const b = await writeAuto();
+      return !b ? no('backup-failed') : b.ok ? { ok: true, code: b.code, advice: say({ code: 'auto-backup-on' }) } : b;
+    } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
+    finally { told = '\0'; look(); }
+  }
+  async function stopKeeping(): Promise<Advice> {
+    try { await d.auto?.off(); await keep(({ auto: _a, ...k }) => k); } catch { return say({ code: 'backup-failed', what: 'stillOn' }); } finally { told = '\0'; look(); }
+    return say({ code: 'auto-backup-off' });
   }
 
   /** What to say about keys that are not in the file: a call that settles by itself, or something that waiting does not end. */
@@ -190,9 +257,10 @@ export function createBackups(d: BackupDeps) {
       .catch(() => { /* not written: the reminder stays */ }).then(look), 0);
   }
 
-  async function makeBackup(): Promise<BackupResult> {
-    try {
-      return await locks.request(LOCK, { mode: 'shared' }, async (): Promise<BackupResult> => {
+  /** The text of a backup file of what this device has now, sealed with its code. */
+  type Built = { ok: false; advice: Advice } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[] };
+  async function build(): Promise<Built> {
+      return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         let k = await read(), code = '', r: ExportResult, left: (Say & { forGood: boolean }) | null;
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || await drawCode());
@@ -207,16 +275,20 @@ export function createBackups(d: BackupDeps) {
           }
           k = await keep((c) => (c.code && c.code !== code ? undefined : { ...c, code })); // the code is kept before a file sealed with it is handed out
         } while (k!.code !== code); // another tab made the first file meanwhile: once more, with its code
-        const file = new File([r.file], fileName(d.name, await labelOf(code), new Date()), { type: 'application/octet-stream' });
-        handedOut(code, Object.fromEntries(r.held.map((h) => [h.key, h.hashes])), k!.holds);
-        const open = (await d.guard.pending()).entries;
-        const untold = open.some((e) => e.landed !== undefined && r.held.some((h) => h.key === lockKeyOf(e.key)));
-        return { ok: true, file, code, advice: say({ code: left ? 'backup-partial' : 'backup-made', ...(left?.forGood ? { what: 'partialForGood' as const } : {}), notes: [...(untold ? ['untold' as const] : []), ...(open.some((e) => e.privateStateId === '' && e.scope === vault.scope) ? ['requestsStay' as const] : [])] }) };
+        return { ok: true, text: r.file, code, holds: Object.fromEntries(r.held.map((h) => [h.key, h.hashes])), was: k!.holds, left, held: r.held.map((h) => h.key) };
       });
+  }
+  async function makeBackup(): Promise<BackupResult> {
+    try {
+      const b = await build(); if (!b.ok) return b;
+      const file = new File([b.text], fileName(d.name, await labelOf(b.code), new Date()), { type: 'application/octet-stream' });
+      handedOut(b.code, b.holds, b.was);
+      const open = (await d.guard.pending()).entries;
+      const untold = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key)));
+      return { ok: true, file, code: b.code, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes: [...(untold ? ['untold' as const] : []), ...(open.some((e) => e.privateStateId === '' && e.scope === vault.scope) ? ['requestsStay' as const] : [])] }) };
     } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
     finally { look(); }
   }
-
   async function restoreBackup(file: Blob | string, typed: string): Promise<RestoreResult> {
     try {
       const text = await contentOf(file);
@@ -255,7 +327,8 @@ export function createBackups(d: BackupDeps) {
   }
 
   return {
-    makeBackup, restoreBackup, look, cut,
+    makeBackup, restoreBackup, look, cut, beforeHandOver, keepBackup, stopKeeping,
+    autoState: async (): Promise<AutoState | 'unavailable'> => (d.auto?.able ? d.auto.state().catch(() => 'paused' as const) : 'unavailable'),
     /** A call of this path: while it runs no restore starts, and it waits for one that is running. */
     during: <T>(fn: () => Promise<T>): Promise<T> => locks.request(LOCK, { mode: 'shared' }, fn),
     /** The person goes on without the cut-off restore (joinAsNew). */

@@ -159,12 +159,12 @@ for (const lang of ['ko', 'en'] as const) {
 // ---- 8. the device cannot write: nothing is sent
 for (const [what, when] of [['the journal takes no new entry', 'deploys create reserved'], ['the journal cannot hold the key and the state', 'deploys put built'], ['the journal cannot hold ids and bytes', 'deploys put submitting'], ['the vault cannot write', 'store']] as const) {
   const { io, d } = world(); const s = await d.open(); d.life.on = (x) => { if (x === when) throw Object.assign(new Error('no space'), { name: 'QuotaExceededError' }); };
-  assert.deepEqual(said(await press(s)), ['not-sent', 'show', 'storage-unavailable', false], what); assert.equal(sent(io).length, 0, what); d.life.on = undefined; for (const m of d.made) await none(s, m, what);
+  assert.deepEqual(said(await press(s)), ['not-sent', 'show', 'storage-full', true], what); assert.equal(sent(io).length, 0, what); d.life.on = undefined; for (const m of d.made) await none(s, m, what);
   yes(await press(s)); assert.equal(sent(io).length, 1); assert.equal(d.deploys.m.size, 0); s.stop();
 }
 { // it lands and the vault refuses then: kept in the journal until it can
   const { io, d } = world(true); const s = await d.open(); await press(s); block(io); d.life.on = (x) => { if (x === 'store') throw Object.assign(new Error('no space'), { name: 'QuotaExceededError' }); };
-  const [m] = d.made; assert.deepEqual(rows(await s.recover()), [['offline', 'auto', 'offline', false, m.address, false]]); d.life.on = undefined; await none(s, m, 'not written');
+  const [m] = d.made; assert.deepEqual(rows(await s.recover()), [['offline', 'show', 'storage-full', false, m.address, false]]); d.life.on = undefined; await none(s, m, 'not written');
   assert.deepEqual(rows(await s.recover()), [['stored', 'show', 'deployed', false, m.address, true]]); await kept(s, m); s.stop();
   ok('storage refuses to write: nothing is sent, whichever write it is; a landed one stays journaled until its key and state are stored');
 }

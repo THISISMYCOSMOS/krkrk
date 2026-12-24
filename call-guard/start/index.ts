@@ -23,14 +23,16 @@ import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, Pendin
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
-import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
+import { createBackups, type BackupResult, type KeepResult, type RestoreResult } from './backup.ts';
+import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
-export type { BackupResult, RestoreResult } from './backup.ts';
+export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
+export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
@@ -86,7 +88,9 @@ export interface StartEnvironment {
   buildDeploy?: (providers: any, options: any) => Promise<any>;
   /** sameDeploy of start/again.ts; with buildDeploy and without it, a refused deployment is never gone on with (I73). */
   sameDeploy?: SameDeploy;
-  timing?: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
+  /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
+  autoFile?: AutoFile;
+  timing?: { backupMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -170,6 +174,18 @@ export interface StartSession {
    * every time. For a button, not for a timer: a file nobody saved ends the reminder. Never throws; nothing is uploaded.
    */
   makeBackup(): Promise<BackupResult>;
+  /**
+   * I90-I93: the same file, kept up to date by itself. For a button only, and never on without one: the browser lets the person
+   * pick where the file goes, and from then on it is written again when what is stored changes, and right before a request goes
+   * to the wallet. Pressed again after the browser took the permission back (onBackup: 'auto-backup-paused'), it asks for it.
+   * Show `code` as after makeBackup(). Browsers with a file window for pages only (Chrome, Edge): elsewhere 'auto-backup-unavailable'.
+   * A file another device wrote last is left alone ('auto-backup-other'): one file per device. Nothing is uploaded. Never throws.
+   */
+  keepBackup(): Promise<KeepResult>;
+  /** Ends it; the file stays as it is. */
+  stopKeepingBackup(): Promise<Advice>;
+  /** Which button to show: 'unavailable' (no keepBackup() in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press keepBackup() again). */
+  autoBackup(): Promise<AutoState | 'unavailable'>;
   /**
    * Brings a backup file (what the person picked) onto this device with the recovery code they typed, and goes on with the
    * calls that were open. Never overwrites a newer state or one that went another way. Then join() again. Never throws.
@@ -260,6 +276,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
+  if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
+    providers.midnightProvider = Object.create(given.midnightProvider);
+    providers.midnightProvider.submitTx = async (tx: unknown) => { await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
+  }
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
   const t = env.timing ?? {};
@@ -313,6 +333,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
   };
   const missing = new Set<string>(); // contracts this page could not join for want of a state
+  const auto = env.autoFile ?? (env.journal ? undefined : autoFile(idbAuto(`${name}-call-guard-autofile`, `${networkId} ${vault.scope}`)));
   const backups = createBackups({
     missing,
     name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
@@ -321,6 +342,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
+    ...(auto ? { auto } : {}),
   });
   await backups.cut();
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
@@ -493,7 +515,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async deploy(spec) { try { return await deploys.deploy(spec); } finally { backups.look(); } },
     recover,
-    makeBackup: backups.makeBackup,
+    makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); return r; },
     get recovered() { recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); return recovered; },
     async undoChange(spec) {
@@ -501,7 +523,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
       return open ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
     },
-    providers: { ...providers, privateStateProvider: appVault },
+    providers: { ...providers, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
     stop: () => { watch.stop(); deploys.stop(); backups.stop(); },
   };

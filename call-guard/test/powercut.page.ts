@@ -10,10 +10,15 @@ const sdk = {
   async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(o.unprovenTx); },
 };
 const events: string[] = [];
+// test/autofile.browser.ts: the window a person would see answers with a file of the origin's own file system: a real FileSystemFileHandle
+const mine = async () => (await navigator.storage.getDirectory()).getFileHandle('backup', { create: true });
+const inFile = async () => (await (await mine()).getFile()).text();
+if (new URLSearchParams(location.search).has('file')) (window as any).showSaveFilePicker = mine;
+const notices: (string | null)[] = [], seen: { ms: number; file: number }[] = []; let pressed = 0;
 const cg = await startCallGuard({
-  name: 'cut', indexerUri: `${location.origin}/graphql`, lang: 'en', providers: {
+  name: 'cut', onBackup: (a) => { notices.push(a?.code ?? null); }, indexerUri: `${location.origin}/graphql`, lang: 'en', providers: {
     config: { networkId: 'undeployed' }, walletProvider: { getCoinPublicKey: () => 'c0'.repeat(32) }, publicDataProvider: { queryContractState: async () => ({}) },
-    midnightProvider: { submitTx: async (t: any) => { await post('/submit', { id: t.id }); return t.id; } },
+    midnightProvider: { submitTx: async (t: any) => { seen.push({ ms: Math.round(performance.now() - pressed), file: (await inFile()).length }); await post('/submit', { id: t.id }); return t.id; } },
   },
 }, {
   sdk: sdk as any, timing: { pollMs: 50 }, ...(new URLSearchParams(location.search).get('copies') === 'no' ? { copies: none } : {}),
@@ -21,9 +26,12 @@ const cg = await startCallGuard({
 });
 let c: any;
 (window as any).t = {
-  ready: true, events: () => events,
+  ready: true, events: () => events, notices: () => notices, seen: () => seen, inFile,
+  keep: async () => { const r = await cg.keepBackup(); return { ok: r.ok, code: r.ok ? r.code : null, advice: r.advice.code }; }, auto: () => cg.autoBackup(),
+  restore: async (file: string, code: string) => (await cg.restoreBackup(file, code)).advice.code,
+  write: async (x: string) => { const w = await (await mine()).createWritable(); await w.write(x); await w.close(); },
   begin: async () => { const j = await cg.joinAsNew(spec, { votes: 0n, secret: hex() }); if (!j.ok) throw j.error; c = j.contract; return true; },
   /** true: the person was told that it is on chain and saved. */
-  vote: async (n: number) => { const r = await c.callTx.vote(n); return r.ok; },
+  vote: async (n: number) => { pressed = performance.now(); c ??= ((await cg.join(spec)) as any).contract; const r = await c.callTx.vote(n); return r.ok; },
   held: async () => { const j = await cg.join(spec); return { ok: j.ok, code: j.ok ? null : j.advice.code, votes: j.ok ? Number(((await cg.vault.open(spec.contractAddress, 'me')) as any).votes) : null }; },
 };

@@ -575,7 +575,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const other = await cannot('device secret changed', () => d.start({}, undefined, { password: () => 'Another-Device-Secret!7Kp' }), 'device-secret-changed');
   assert.equal((other.cause as Error).name, 'PrivateStateDecryptionError'); assert.match(other.advice.text, /do not clear/);
   await cannot('no IndexedDB (this is Node, no replacements given)', () => startCallGuard({ providers: fakeProviders(io), name: 'x', indexerUri: 'http://x', lang: 'en' }), 'storage-unavailable');
-  await cannot('the device secret cannot be stored', () => d.start({}, undefined, { password: async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } }), 'storage-unavailable');
+  await cannot('the device secret cannot be stored', () => d.start({}, undefined, { password: async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } }), 'storage-full');
   await cannot('the journal does not open', () => d.start({}, undefined, { journal: Object.assign(new MemoryJournalStore(), { list: async () => { throw new Error('closed'); } }) }), 'start-failed');
   const ko = await cannot('in Korean', () => startCallGuard({ providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey: () => undefined } }, name: 'x', indexerUri: 'http://x', lang: 'ko' }), 'wallet-locked'); assert.match(ko.advice.text, /지갑을 열고/);
   const again = await d.start(); const j = await again.join(SPEC); assert.ok(j.ok, 'with the wallet and the secret back, the stored state opens: nothing was removed'); again.stop();

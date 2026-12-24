@@ -27,6 +27,10 @@ export type AdviceCode =
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
+  // I90-I93: the backup file that is kept up to date by itself (keepBackup)
+  | 'auto-backup-on' | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
+  // what a wallet or this browser is short of; the request was not sent
+  | 'not-enough-funds' | 'storage-full'
   | 'backup-unreadable' | 'backup-code-typo' | 'backup-code-other' | 'backup-other-account' | 'backup-other-network';
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
@@ -201,6 +205,34 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
     en: 'No backup file could be made. Your saved data did not change; please reload this page and try again.',
   },
+  'auto-backup-on': {
+    ko: '이제 저장된 데이터가 바뀔 때마다 고른 파일에 저절로 다시 써요. 파일을 다른 곳과 동기화되는 폴더에 두면 이 기기를 잃어도 남아요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 둘 다 있어야 해요.',
+    en: 'From now on, the file you chose is written again whenever your saved data changes. If that file is in a folder that is synced elsewhere, it stays even if you lose this device. Write the recovery code down somewhere other than the file; you need both to get your data back.',
+  },
+  'auto-backup-off': {
+    ko: '자동 백업을 껐어요. 파일은 그대로 남아 있지만 더는 새로 저장하지 않으니, 필요할 때 백업 파일을 만들어 주세요.',
+    en: 'Automatic backup is off. The file stays where it is but is no longer updated, so please make a backup file when you need one.',
+  },
+  'auto-backup-paused': {
+    ko: '브라우저가 백업 파일에 쓰는 것을 다시 허락해 달라고 해서 자동 백업이 멈춰 있어요. 자동 백업 버튼을 누르고 허락해 주세요.',
+    en: 'Automatic backup is paused, because the browser needs your permission to write to the backup file again. Please press the automatic backup button and allow it.',
+  },
+  'auto-backup-other': {
+    ko: '그 백업 파일은 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았어요. 자동 백업 버튼을 누르고 이 기기가 쓸 새 파일을 골라 주세요.',
+    en: 'That backup file was not last written by this device, so it was not overwritten. Please press the automatic backup button and choose a new file for this device.',
+  },
+  'auto-backup-unavailable': {
+    ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
+    en: 'This browser cannot back up by itself. Please use the backup button to make a file when your data changes.',
+  },
+  'not-enough-funds': {
+    ko: '지갑에 수수료로 쓸 DUST나 보낼 토큰이 모자라서 이 요청은 보내지 않았어요. 지갑 잔액을 확인하고, 채워지면 다시 해 주세요.',
+    en: 'Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.',
+  },
+  'storage-full': {
+    ko: '이 기기에 저장할 공간이 모자라요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비운 뒤 이 페이지를 새로 고쳐 주세요.',
+    en: 'This device is out of space to save to. Please do not clear this site\'s data; free some space elsewhere and reload this page.',
+  },
   'restored': {
     ko: '백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라져요.',
     en: 'The backup is restored on this device. From now on use this device only; if the old one is used too, the data of the two goes separate ways.',
@@ -250,6 +282,15 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
  * answered (I47: pressing again hands over the same transaction, never a new one).
  */
 export const SAY = {
+  stillOn: {
+    ko: '자동 백업을 끄지 못했어요. 이 페이지를 새로 고치고 다시 해 주세요.',
+    en: 'Automatic backup could not be switched off. Please reload this page and try again.',
+  },
+  /** A request that could not be written down before it was handed over, for want of space. */
+  fullNotSent: {
+    ko: '이 기기에 저장할 공간이 모자라서 이 요청은 보내지 않았어요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비운 뒤 다시 해 주세요.',
+    en: 'This device is out of space, so this request was not sent. Please do not clear this site\'s data; free some space elsewhere and try again.',
+  },
   walletSilent: {
     ko: '지갑이 아직 답하지 않아서, 요청이 들어갔는지 체인에서 직접 확인하고 있어요. 같은 요청을 다시 하지 말고, 지갑을 열어 잠겨 있거나 기다리는 창이 있는지 봐 주세요.',
     en: 'The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.',
@@ -399,6 +440,11 @@ export const SAY = {
 } satisfies Record<string, Record<Lang, string>>;
 /** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
 export const NOTE = {
+  /** onBackup, while nothing or not everything is in a file: the browser did not promise to keep this site's data. */
+  mayBeCleared: {
+    ko: '이 브라우저는 공간이 모자라거나 오래 안 쓰면 저장된 데이터를 스스로 지울 수 있어요.',
+    en: 'This browser may clear the saved data by itself when space runs low or the site is not used for a while.',
+  },
   /** makeBackup(): requests without private state that are open, or landed and nobody was told, are not in the file (I56). */
   requestsStay: {
     ko: '아직 확인 중이거나 결과를 알리지 못한 요청의 기록은 이 파일에 없으니, 그 결과는 이 기기에서 봐 주세요.',
@@ -449,7 +495,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
   OnceConfigError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
-  QuotaExceededError: 'storage-unavailable', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
+  QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 const NO_CONNECTION = /fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
 /** The code for an error's own kind, or undefined when neither it nor its causes (at most 5 deep) say. */
@@ -458,12 +504,13 @@ export function codeOfCause(err: unknown): AdviceCode | undefined {
   for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];
     if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return 'wallet-locked';
+    if ([x.name, (x as any)._tag, x.code].some((n) => typeof n === 'string' && /\bInsufficientFunds(Error)?$/.test(n)) || (typeof x.message === 'string' && /\binsufficient (funds|dust|balance)\b/i.test(x.message))) return 'not-enough-funds'; // the wallet SDK's tag, a connector's words
     if (typeof x.message === 'string' && NO_CONNECTION.test(x.message)) return 'network-down';
   }
   return undefined;
 }
 /** A settle that threw (SettleResult.fault): waiting for the chain will not end these; the others stay 'offline'. */
-const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed', 'state-missing', 'state-mismatch', 'app-config', 'signing-keys-off']);
+const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed', 'state-missing', 'state-mismatch', 'app-config', 'signing-keys-off', 'storage-full']);
 
 export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
@@ -594,7 +641,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     // nothing was sent; why decides what to do: try again, or first something else (ACCEPTANCE-RC3: one recommendation each)
     const why = codeOfCause(e);
     if (why === undefined) return pick({ advice: show('not-sent', c), sendAgain: true });
-    return { status: 'not-sent', advice: show(why, c), sendAgain: why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
+    return { status: 'not-sent', advice: why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
