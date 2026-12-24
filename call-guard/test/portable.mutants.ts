@@ -180,7 +180,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X50', name: '아무도 거절하지 않은 "안 알림" 표식이 자리에 있으면 가져오기를 막음', rule: 'I50', patches: [
     { file: I, from: '      if (untold(dev)) { /* settled here', to: '      if (false) { /* settled here' }] },
   { id: 'X51', name: '옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음', rule: 'I50', patches: [
-    { file: I, from: '...list.entries.filter((e) => !untold(e) && (', to: '...list.entries.filter((e) => (' }] },
+    { file: I, from: '...list.entries.filter((e) => !untold(e) && (', to: '...list.entries.filter((e) => (' },
+    // I151 reads the calls beside a slot a second time: with one of the two left whole this is no fault
+    { file: I, from: '? null : list.entries.filter((e) => !untold(e) && isSideKey(e.key)', to: '? null : list.entries.filter((e) => isSideKey(e.key)' }] },
   { id: 'X52', name: '아무도 못 들은 요청이 든 키를 파일에 적지 않음 (새 기기가 말할 수 없음)', rule: '2.3.5, I50', patches: [
     { file: E, from: '...(taken.some((t) => landed.has(t.slot.key)) ?', to: '...(false ?' }] },
   { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.5, I50', patches: [
