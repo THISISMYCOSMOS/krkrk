@@ -13,8 +13,8 @@
 //                                                                       (exportBackup), so the person never presses the button by themselves here
 //   3  onChange: (rs) => { show each r.advice.text of kind 'show';      see(rs): the person hears what became of the request they were told to wait for
 //   4    cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick
-//                                                                       nothing here: the simulated person waits for the wallet and never presses "cancel" (a request that was not handed over yet;
-//                                                                       the package the lab pins has no such row)
+//                                                                       nothing here: the simulated person waits for the wallet and never presses "cancel" (it is shown only
+//                                                                       for a request that was not handed over for a minute)
 //   5    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto') }   see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
 //                                                                       with the same rows, because in the lab the watch is slowed (below)
 //   6  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
