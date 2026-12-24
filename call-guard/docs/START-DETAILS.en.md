@@ -22,7 +22,7 @@ For looking things up once the code of START.en.md is in place. There is no need
 
 ### `advice.code`
 
-You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and four for wallet refusals (S8): `wallet-refused` (the wallet did not approve; it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and four for wallet refusals (S8): `wallet-refused` (the wallet did not approve; it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
 
 Backup and restore: `backup-missing` (no file was made yet), `backup-stale` (the last file does not hold all of the present data) and `restore-unfinished` (a restore was cut off: the same file once more) come through `onBackup`. `backup-made`, `backup-partial` (some of it could not be put in) and `backup-failed` are results of `makeBackup()`; `restored`, `backup-same`, `backup-older`, `backup-parted`, `backup-unreadable`, `backup-code-typo`, `backup-code-other`, `backup-other-account` and `backup-other-network` of `restoreBackup()` (what they mean: [what a restore answers](#what-a-restore-answers)). Both also use `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down` and `app-config`, with a sentence that fits a backup or a restore.
 
@@ -79,15 +79,57 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | `deployed` | the contract is on chain | its first private data and signing key; `join()` that address and use it |
 | `did-not-land` | cut off before sending, or its time ran out without landing | nothing |
 | `checking`, `previous-call-open` | not known yet; no new deployment is sent | the encrypted deployment record |
-| `wallet-refused` | the wallet refused. Pressed again, it first asks whether the earlier one landed (30 s from the refusal) | the encrypted deployment record (until its time + 2 minutes) |
+| `wallet-refused` | the wallet refused. Pressed again, it first asks whether the earlier one landed (30 s from the refusal), and if not goes on with **the same contract** | the encrypted deployment record (until its time + 2 minutes) |
 | `refused-landed`, `refused-gone` | as for a call | the data and key when it landed, otherwise nothing |
 | `landed-but-changed` | it landed, but **another** key or other data is stored for that address | what was there, untouched; what the deployment was made with stays in its record |
 
 - **Order of writing.** The address is known once the transaction is built. Before proving, the address, signing key and first private data are written to the deployment record (IndexedDB `<name>-call-guard-deploys`, encrypted like the journal); before the hand-over, the transaction ids, the time limit and the bytes to send. If they cannot be written, nothing is sent. The store (vault) gets them only after the chain shows the contract, and only where nothing is stored: the first data, then the signing key.
 - **One at a time** per `privateStateId`, over all tabs. Another `privateStateId` is not blocked. For contracts without private state it is per `kind`. **If two kinds of contracts share a `privateStateId`**, an earlier deployment of the other kind stops this one, and the address in `already-done` is that other contract's. When a deployment nobody heard of has landed, the next press is stopped once (`already-done`, with the address); pressed again, it deploys one more. Call `acknowledge()` when the person has surely seen it (as for calls).
+- **A refused deployment pressed again is the same contract (I73).** When the first private data, arguments and code are the same, the address, signing key and first data of the earlier one go into a new transaction. The ledger creates an address once, so there is one contract however late the refused transaction lands; when both land, the losing one still costs its fee. If any of these differ (values made anew at every press included), or another `signingKey` is given, it is a new contract. So it is for a constructor that uses another value at every press or makes coins.
 - **`join()`** on the address of a deployment that is still being checked asks the chain about that deployment first. This keeps midnight-js from filling in a wrong signing key.
 - **Backup.** Deployments under way (address, signing key, first data) and the mark "landed, nobody was told" go into the file. One that is just being made cannot, and `backup-partial` says so. The restoring device asks the chain and ends them by the same rules.
 - `cg.guard.pending()` does not list deployments; `cg.deployGuard` does (`undefined` when none was ever made). Key and data are in no result, error, sentence or diagnosis.
+
+## `once()`: once, on any device
+
+**Know this first**
+
+- **A name can be used once, ever.** With one secret `"claim"` works one time and never again. For something that may be repeated, put the turn into the name (`"claim 2026-12"`).
+- **The ledger grows by 32 bytes with every request and never shrinks.** Taking an id out of `onceUsed` lets that request be done again.
+- **The secret is 32 random bytes, the same on all devices of that person.** In the private state it travels with the backup file. Do not use a field that a circuit changes: another value is another request.
+- Not in a circuit with `kernel.checkpoint()`: what is before it stays when the rest fails.
+
+It is optional. Put it on the first line of a circuit that must not happen twice.
+
+```compact
+import "node_modules/@proof-kit/call-guard/compact/once";   // the path from your .compact file, without .compact
+export { onceUsed };
+witness mySecret(): Bytes<32>;
+export circuit claim(): [] {
+  once(mySecret(), pad(32, "claim"));   // first line of the circuit
+  // ...
+}
+```
+
+```ts
+import { ledger } from './managed/my-contract/contract/index.js';
+import { newOnceSecret } from '@proof-kit/call-guard/start';
+await cg.joinAsNew(spec, { ...first, onceSecret: newOnceSecret() });   // the secret is made once, on joining for the first time
+await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) => ({ secret: privateState.onceSecret, name: 'claim' }) } } });
+```
+
+A name is text (up to 32 bytes of UTF-8, as `pad(32, …)` in Compact) or 32 bytes. The function in `circuits` gets `{ args, privateState }` and returns the **same** secret and name as the circuit uses; when they differ nothing is sent (`app-bug`). `cg.deploy` takes the same `once`. `onceId(address, { secret, name })` computes the id that is left on the ledger.
+
+| When | What happens |
+|---|---|
+| Before proving | the ledger is read; when it is done already, nothing is built or sent |
+| This device did it and nobody heard the result | `already-done` with `saved`, as before (I50) |
+| This device has no record of it | `status: 'already-done'`, `advice.code: 'done-elsewhere'`, `sendAgain: false`. Also when it was done here, told, and pressed again |
+| Two devices press at once | the contract takes one; the other device looks at the ledger again for up to 30 s and says `done-elsewhere` |
+| The ledger cannot be read | it is not called done and holds nothing back: the request goes, and the contract refuses a second one |
+| The secret is not 32 bytes | not sent, `app-bug`; the secret is not in the error |
+
+`done-elsewhere` changes nothing in this device's private data. Data that changed on the other device has to come over with a backup file made there.
 
 ## Backup and restore
 
@@ -145,7 +187,8 @@ All this path knows is that a file with everything stored now was made on this d
 8. **When the wallet never answers `submitTx`**, a transaction that shows up on the chain is still saved and the call ends ([INVARIANTS](INVARIANTS.md) I49, Korean). Other tabs can settle that request while it waits.
 9. **When the device is lost or its storage was cleared**, a backup file and its recovery code bring back the data as of the moment the file was made. A request that was under way then is finished by the restoring device, which asks the chain (I51 to I53). A restore that is cut off loses nothing that was there before; the same file once more finishes it.
 
-10. **A deployment through `cg.deploy` that is cut off** ends as "deployed (address)" or "not deployed" when opened again, and a deployed one has its signing key and first private data on this device (I60 to I65, [Deploying a contract](#deploying-a-contract)).
+10. **A deployment through `cg.deploy` that is cut off** ends as "deployed (address)" or "not deployed" when opened again, and a deployed one has its signing key and first private data on this device (I60 to I65, [Deploying a contract](#deploying-a-contract)). One the wallet refused, pressed again on this device, goes on as the same contract, so there are never two (I73).
+11. **A request whose circuit calls `once()`** lands once, pressed on another device or after storage was cleared too, and the person is told before anything is proved (I70 to I72, [once()](#once-once-on-any-device)).
 
 ## What it does not protect
 
@@ -154,7 +197,7 @@ All this path knows is that a file with everything stored now was made on this d
    - When `privateStateId` was left out and the constructor makes a private state all the same, nothing is sent (there is no name to store it under; `app-config`).
    - When proving or fee balancing does not answer for a minute, `not-sent-yet` with `cancel()` comes to `onChange`, as for calls (I54). Cancelled, it is not sent and a new deployment can go at once. A fee coin the wallet booked for it cannot be freed by call-guard (the test wallet on a devnet had no fee left after five of these, until that wallet was started anew).
    - One the wallet took once and refused later blocks new deployments until it lands or its time + 2 minutes passes.
-   - When a refused one lands more than 30 s later there can be two contracts. Both addresses are told.
+   - When a refused one is deployed again with other data, arguments, code or key and lands more than 30 s later, there are two contracts. Both addresses are told. Pressed again as it was, there is one (I73).
    - A deployment record that cannot be read blocks new deployments; the app's team has to look at it through `cg.deployGuard`.
 2. **The device secret gives no protection against code or people on this device.** Whoever can run code on this site or read this browser profile can read the private data and the recovery code. Clearing browser data removes the private state, the journal, the secret and the recovery code together; only the backup file is left. Private windows are cleared on close; Safari can clear storage of sites not used for a while.
 3. **Private state already in another store (e.g. the app's own `levelPrivateStateProvider`) is not moved.** The start path shows `state-missing` for it.
@@ -162,7 +205,7 @@ All this path knows is that a file with everything stored now was made on this d
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
 6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).
 7. **`sendAgain: true` after a wallet refusal holds on this device and this journal only.** 0.1.1-rc2 adversarial review (2026-12-22) item 1 (after the wallet answers "rejected" the request can still land) is fixed in S8 (`wallet-refused` instead of `not-sent`). Sent again from another device, another tool or a cleared journal, the earlier request cannot be asked about and both may land. A `{ code: 'Rejected' }` without `type` (not a real DApp connector error) is not read as a refusal: `checking` (wait, `sendAgain: false`). An app that knows nothing was sent throws `NotSentError`. With the same journal too, a refused request that lands more than 30 s after the refusal can land together with the next one (`double-landing`; measured numbers: limit 21 in [LIMITS.en](LIMITS.en.md)). **A refusal given in the wallet while no page was open is heard by nobody**: the next start hands that request to the wallet once more; when the wallet asks again, refuse again.
-8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract (a nullifier, for example).
+8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract: call [`once()`](#once-once-on-any-device) in the circuit, or make a nullifier of your own. What `once()` leaves: requests with other arguments but the same name are the same request; and the device that lost when two pressed at once keeps its record until its time + 2 minutes (about 12), so other requests on that private state and a restore have to wait until then.
    - Pressed on another device or in another browser, or after storage was cleared.
    - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. If it is meant as a retry, the app has to use the same value again.
    - An app not on the start path (`createCallGuard` alone sends by default and says so in `earlier.sameRequest`; `holdUntold: true` gives the same protection), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
@@ -196,6 +239,10 @@ All this path knows is that a file with everything stored now was made on this d
 | `node test/deploy.prop.ts` | a model test of deployments (fast-check): two devices, cuts, refusals, backups and restores mixed, I60 to I65 checked at every step | `npm test` runs 80 histories (`1a12bc3`) |
 | `node test/deploy.kill.ts` | child processes and a store on disk. SIGKILL at seven moments of a deployment, then opened again | 7/7 (`1a12bc3`) |
 | `node test/deploy.mutants.ts` | whether these tests catch 51 ways of breaking the deployment code on purpose | 51/51 (`1a12bc3`, `test/logs/deploy-mutants.txt`) |
+| `node test/once.unit.ts`, `again.unit.ts` | `once()` and a refused deployment pressed again, one process, fake chain. Another device, at once, an unreadable ledger, a wrong secret / the refused one lands first, later or never, a cut before every write of the second press | 8/8, 8/8 (`22f910b`) |
+| `node test/once.mutants.ts` | whether these tests catch 21 ways of breaking the code on purpose | 21/21 (`22f910b`, `test/logs/once-mutants.txt`) |
+| `node test/devnet/once.ts` | a real devnet, Node, one test wallet shared by the devices. Run by its maker | two devices at once: with `once()` 1 of 2 landed in 6/6 (3 with private state, 3 without), without it 2 of 2 in 3/3. An empty device pressing again: 0 proved, 0 sent, `done-elsewhere` in about 0.02 s, 3/3 (`22f910b`, `test/logs/devnet-once.txt`) |
+| `node test/devnet/deploy-same.ts` | a real devnet, Node, a stand-in wallet that says "refused" and hands the transaction in late. Run by its maker | the same deployment in two transactions: 1 contract, 6/6. Refused, pressed again, and the refused one handed in too: 1 contract 3/3, its key on the device, a call works. Deployed again with another key (the control): 2 contracts 3/3. Pressed right after the refusal it takes 46 to 47 s (`test/logs/devnet-deploy-same.txt`) |
 | `node test/devnet/deploy-guard.ts run` | a real devnet, Node, stand-in wallet. The DApp process is SIGKILLed and opened again; the chain and what is stored here are counted | `1a12bc3`: while proving 5 and while balancing the fee 3 times: 0 sent, 0 left behind, told it may be done again. Right after writing, right after the hand-over, and between storing the first data and the key, 5 times each: 15 contracts on chain, 15 with their own signing key and first data on this device, all could be called. A backup made in the middle and restored on another device 3/3, refused and pressed again 1/1 (one contract), one that never landed 1/1 (nothing left). Run by its maker. The two runs before it failed because of the test script (it cut during fee balancing, and the abandoned fee bookings emptied the test wallet) (`test/logs/deploy-guard-devnet.txt`) |
 
 **Honest status:** the chain is a fake in all of them (except `test/devnet/`), and all but `start.browser.ts` run in Node. Deployments ran in real Chromium with a fake chain and wallet (`test/deploy.browser.ts`), and not with a real wallet (Lace). On a real devnet only the 12 wallet-refusal runs were done, from Node ([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) section 1, Korean; file journal and `classic-level`). A wallet that never answers was run on a devnet with a stand-in wallet (R5, Node). The same request after a reload and a locked wallet were run 35 times on a devnet (R7, Node, stand-in wallet, run by the fixer: a held press answered within 0.1 s, the press after it took 15.9 to 22.3 s). Backup and restore have **not run on a devnet yet** (`test/devnet/start-backup.ts` is ready). Nothing here has run with the real Lace yet. In the last acceptance round ([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md), Korean) the start path lost every cell in which the device is lost, because it had no backup; the backup was added after that and has not been measured again. In place of the browser's IndexedDB and Web Locks the Node tests pass a file journal, `memoryLocks()` and process liveness (`StartEnvironment`; a browser DApp passes none).
