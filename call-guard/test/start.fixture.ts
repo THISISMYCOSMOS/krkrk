@@ -98,3 +98,6 @@ export function fakeFind(calls: { n: number } = { n: 0 }, key: unknown = { tag: 
 
 /** The vault under the app's view (Vault.forApp): what the guard, the backup and the deployments go through. For a test that cuts between its steps. */
 export const rawVault = (v: unknown): any => Object.getPrototypeOf(v as object);
+
+/** An advice sentence without the words that say which request it is about (start/advice.ts aboutWhen): those hold the time of the test run. */
+export const bare = <T extends string | undefined>(text: T): T => (text === undefined ? text : text.replace(/ \((?:[^()]* )?\d\d:\d\d에 누른 요청\)$| \(the request of [^()]*\d\d:\d\d\)$/, '')) as T;

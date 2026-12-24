@@ -125,7 +125,7 @@ ok('the node refused it before the other one is to be seen: the ledger is asked 
 { // only the ledger says "done"
   const w = world(), d = new Device(w.io), a = await w.page(d, { state: STATE }, { nextState: NEXT }); w.set.down = true;
   const r = await a.claim('claim'); assert.ok(r.ok, 'an unreadable ledger holds nothing back'); assert.equal(a.n.proved, 1);
-  const again = await a.claim('claim'); assert.deepEqual([again.status, again.advice.code], ['not-sent', 'not-sent'], 'the assert stopped it, the ledger cannot be read: never "done"'); w.set.down = false; elsewhere(await a.claim('claim'), false); a.cg.stop();
+  const again = await a.claim('claim'); assert.deepEqual([again.status, again.advice.code], ['not-sent', 'contract-refused'], 'the assert stopped it, the ledger cannot be read: never "done"'); w.set.down = false; elsewhere(await a.claim('claim'), false); a.cg.stop();
   const v = world(), b = await v.page(new Device(v.io), { state: STATE }, { nextState: NEXT, buildThrows: new Error('call-guard: already done') });
   assert.deepEqual((({ status, advice, sendAgain }) => [status, advice.code, sendAgain])(await b.claim('claim')), ['not-sent', 'not-sent', true], 'the words of the assert, and nothing on the ledger'); b.cg.stop();
   const u = world(), c = await u.page(new Device(u.io), { state: STATE }, { nextState: NEXT, late: () => { u.wrote.set('dd'.repeat(32), other!); edit(u.io, (q) => { q.landed['dd'.repeat(32)] = 1; }); } }), other: string | undefined = hex(await onceId(ADDR, { secret: SECRET, name: 'claim' }));

@@ -19,7 +19,7 @@
 //     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { batchName, checkBatch, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
@@ -29,7 +29,7 @@ import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
-import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
@@ -110,6 +110,8 @@ export interface Recovery {
   key: string; circuitId?: string; outcome: Outcome; detail: string;
   /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
   reason?: string;
+  /** When this request was pressed (ISO, this device's clock). `advice.text` ends with it too, so that a person can tell two requests apart. */
+  pressedAt?: string;
   /** Safe to start the same request again (after dropped; S8 / I47: one the wallet refused, through this start path only). */
   sendAgain: boolean;
   advice: Advice;
@@ -410,29 +412,33 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
-  const view = (r: SettleResult): Recovery => {
+  /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
+  const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
+  /** here: told with the press that found it, which says itself which request it speaks of. */
+  const view = (r: SettleResult, here = false): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
-    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
+    const pressedAt = r.entry?.createdAt;
+    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
     const rs = await settleEvery(), keys = await authority.settleAll(); backups.look();
-    return [...rs.map(view), ...keys];
+    return [...keys, ...inOrder(rs).map((r) => view(r))];
   }
-  const first = await stage('start-failed', settleEvery), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
-  const recovered = [...first.map(view), ...firstKeys];
+  const first = inOrder(await stage('start-failed', settleEvery)), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
+  const recovered = [...firstKeys, ...first.map((r) => view(r))];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
     during = null; last = rs;
-    const rows = rs.filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
-    try { opts.onChange?.([...stalled.values(), ...extra, ...rows.map((x) => x.r)]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...extra]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -452,10 +458,33 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
 
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
-    const r = view(x); if (ok) heard.add(nameOf(r, x)); // said with this result: onChange does not say it again
+    const r = view(x, true); if (ok) heard.add(nameOf(view(x), x)); // said with this result: onChange does not say it again
     return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) }, x) };
   };
+  // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
+  // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
+  const mine = new Map<string, number>(), waitingFor = new Map<string, object>(); let ended = false;
+  const waitForOther = async (slot: string, e: PendingCallError, circuitId: string): Promise<void> => {
+    const me = {}, over = () => ended || waitingFor.get(slot) !== me; waitingFor.set(slot, me); // the next press here ends it: that one says how it goes on
+    try {
+      const seen = new Set<string>(e.entry.id ? [e.entry.id] : []);
+      for (let free = 0; free < 2;) { // (twice: its entry may not be written yet)
+        await new Promise((r) => { const x = setTimeout(r, Math.min(1_000, (t.pollMs ?? 1_000) * 5)); (x as { unref?: () => void }).unref?.(); });
+        if (over()) return;
+        const open = (await guard.pending()).entries.filter((x) => lockKeyOf(x.key) === slot && !isSideKey(x.key));
+        for (const x of open) seen.add(x.id);
+        if (open.some((x) => x.landed !== undefined)) break; // the other tab is gone and it landed: the watch tells it, with its own sentence
+        free = open.length ? 0 : free + 1;
+      }
+      const rs = await watch.check();
+      if (over()) return;
+      await changed('calls', rs);
+      if (!rs.some((r) => r.entry && seen.has(r.entry.id))) tellRows([{ key: slot, circuitId, outcome: 'busy', detail: 'the request of another tab on this private state is over; what was pressed here was not sent', sendAgain: true, advice: show('previous-done') }]);
+    } catch { /* the watch goes on as it does without this */ } finally { if (waitingFor.get(slot) === me) waitingFor.delete(slot); }
+  };
   const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
+    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0;
+    mine.set(slot, others + 1); waitingFor.delete(slot);
     try {
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier, true) };
@@ -464,8 +493,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const said = adviceForError(error, ctx);
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
+      if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
       return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
-    } finally { backups.look(); }
+    } finally { mine.set(slot, (mine.get(slot) ?? 1) - 1); backups.look(); }
   };
 
   // I56: midnight-js findDeployedContract stores a random signing key for a contract that has none here. Without private state
@@ -566,7 +596,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       }
       try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-      try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState); }
+      try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState); await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
@@ -579,7 +609,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
-    get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[i], x))); return recovered; },
+    get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
@@ -587,6 +617,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
+    stop: () => { ended = true; watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
   };
 }

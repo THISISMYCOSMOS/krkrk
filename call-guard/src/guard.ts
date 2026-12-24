@@ -496,7 +496,7 @@ export interface GuardOptions {
    */
   stopAfterLanded?: (earlier: SettleResult, next: { circuitId: string; sameRequest?: boolean }) => boolean;
   /**
-   * I50: never do one request twice because nobody heard that it was done. Default false; the start path turns it on.
+   * I50: never do one request twice because nobody heard that it was done. Default true (since the acceptance round of 2026-12-24).
    * A call that was cut off (reload, crash, a wait that ended 'pending') and landed is "told" only by its own callTx returning
    * it, or by acknowledge(). Until then its entry stays as a marker (reason 'landed-untold'), whoever settled it: reconcile(),
    * watch() (also when onChange got it: that says nothing about a person), another tab, or another call. The next callTx /
@@ -506,7 +506,8 @@ export interface GuardOptions {
    * known, the same circuit counts as the same request.
    * Not covered: another device, a cleared journal, a request whose arguments the app makes anew each time (a nonce, a time),
    * so that it looks like another one; and one whose real input is in the private state (a witness), not in the arguments,
-   * looks like the same one. Off: the entry goes when the call is settled, and a repeated request is sent.
+   * looks like the same one. false: the entry goes when the call is settled, and a repeated request is sent. For an app that
+   * asks before every repeat itself, or whose same request is meant to run again and again with nobody looking.
    */
   holdUntold?: boolean;
   sdk?: Sdk;
@@ -638,7 +639,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   if ((opts as { fastDrop?: unknown }).fastDrop !== undefined) throw new Error("call-guard: the fastDrop option was removed: it deleted a call's journal entry when the node answered 1010, but the node also answers 1010 (Custom error: 244) for a transaction that already landed, so a landed call's private state was lost. Remove it from the options: a refused or failed call is settled from the chain (dropped once chain time passes its TTL + margin)");
   const scope = opts.scope;
   if (scope !== undefined && (typeof scope !== 'string' || !scope)) throw new Error('call-guard: scope must be a non-empty string (e.g. walletProvider.getCoinPublicKey())');
-  const holdUntold = opts.holdUntold ?? false;
+  const holdUntold = opts.holdUntold ?? true;
   if (typeof holdUntold !== 'boolean') throw new Error('call-guard: holdUntold must be true or false');
   const scopeNow = opts.scopeNow;
   if (opts.releaseUnsent !== undefined && typeof opts.releaseUnsent !== 'function') throw new Error('call-guard: releaseUnsent must be a function that takes the transaction walletProvider.balanceTx returned');

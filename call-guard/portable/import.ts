@@ -474,7 +474,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     const rs = await ctx.deploys!.reconcile();
     for (const x of written) x.row.outcome = rs.find((y) => y.entry?.id === x.entry.id)?.outcome ?? 'not-settled';
   }
-  report.applied = !failed && !lost ? 'all' : stays ? 'partial' : 'none';
+  report.applied = !report.rows.length ? 'none' /* an empty file: nothing came back */ : !failed && !lost ? 'all' : stays ? 'partial' : 'none';
   report.rows.forEach(emit);
   return report;
 }

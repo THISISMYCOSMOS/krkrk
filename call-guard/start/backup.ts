@@ -14,7 +14,7 @@
 // its own keeps it. Another wallet account in the same browser has its own code, and no file of one holds anything of the
 // other: the file name carries four characters that go with the code (labelOf), which say nothing about the account. It is never derived from the device secret (a file must open without this device), and never in an error,
 // an event, an advice text, the journal or a file.
-import { exportBackup, importBackup, fromVault, type AnchorReader, type ExportResult, type GuardLike, type ImportReport, type ImportRow } from '../portable/index.ts';
+import { exportBackup, importBackup, fromVault, type AnchorReader, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { lockKeyOf, type EntryInfo, type JournalStore } from '../src/browser.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { backupAdvice, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
@@ -64,6 +64,9 @@ export interface BackupDeps {
   /** I90-I93: the file that is written by itself, once the person switched it on. */
   auto?: AutoFile; fileMs?: number;
 }
+
+/** vault.record('fresh'): the first states joinAsNew() made here, by key, and (was) the one a restore put aside for the backup's. */
+type Fresh = { v: 1; made: Record<string, { address: string; hash: string; was?: unknown }> };
 
 const HEAD = '"call-guard-backup"';
 const MAX_BYTES = 256 * 1024 * 1024;
@@ -237,7 +240,9 @@ export function createBackups(d: BackupDeps) {
     try {
       if (!d.auto?.able) return no('auto-backup-unavailable');
       if (!(await stored()).size) return no('state-missing', 'nothingToBackUp');
-      const s = await d.auto.choose(fileName(d.name, 'auto', new Date()));
+      // its four characters go with the code, as in every file name; a code not kept yet is made now, and build() takes it over
+      const k = await read(), code = k?.code ?? k?.restoring?.code;
+      const s = await d.auto.choose(fileName(d.name, code ? `auto-${await labelOf(code)}` : 'auto', new Date()));
       if (s === null || s === 'off') return no('auto-backup-off');
       if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
       if (s === 'empty') await keep((k) => (k.auto ? (({ auto: _a, ...rest }) => rest)(k) : undefined)); // another file: nothing is known to be in it
@@ -282,7 +287,7 @@ export function createBackups(d: BackupDeps) {
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || await drawCode());
           const deploys = await d.deploys.recorded();
-          r = await exportBackup({ password: code, vault: port, journal: d.journal, ...(deploys ? { deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting, app: d.name });
+          r = await exportBackup({ password: code, vault: port, journal: d.journal, ...(deploys ? { deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting, partial: true, app: d.name });
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one
@@ -306,6 +311,24 @@ export function createBackups(d: BackupDeps) {
     } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
     finally { look(); }
   }
+  /** joinAsNew() made this first state just now. */
+  async function startedAnew(address: string, id: string): Promise<void> {
+    try { const m = await vault.meta(address, id); if (m) await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [m.key]: { address: address.toLowerCase(), hash: m.stateHash } } })); } catch { /* not noted: a restore then leaves it alone */ }
+  }
+  /**
+   * "First time here" pressed by mistake, and the backup file picked after it: the state here is still the one joinAsNew() made, and no
+   * request ever changed it (its first generation; one that is open makes the row 'busy'). Then the file's comes in its place, with the
+   * signing key midnight-js drew while joining; the one that was here is kept in the record. null: no such row.
+   */
+  async function neverUsed(report: ImportReport): Promise<Record<string, ImportChoice> | null> {
+    const apart = report.rows.filter((r) => r.key && r.seen && (r.verdict === 'diverged' || r.verdict === 'unknown') && r.device?.generation === 1);
+    if (!apart.length) return null;
+    const made = (await vault.record<Fresh>('fresh'))?.made ?? {};
+    const states = apart.filter((r) => !isKey(r) && made[r.key!]?.hash === r.device!.stateHash); if (!states.length) return null;
+    const at = new Set(states.map((r) => r.target!.contractAddress.toLowerCase()));
+    for (const r of states) { const was = await vault.forContract(r.target!.contractAddress).get(r.target!.privateStateId!); await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [r.key!]: { ...f!.made[r.key!], was } } })); }
+    return Object.fromEntries([...states, ...apart.filter((r) => isKey(r) && at.has(r.target!.contractAddress.toLowerCase()))].map((r) => [r.key!, { take: 'backup' as const, seen: r.seen! }]));
+  }
   async function restoreBackup(file: Blob | string, typed: string): Promise<RestoreResult> {
     try {
       const text = await contentOf(file);
@@ -318,11 +341,15 @@ export function createBackups(d: BackupDeps) {
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
         try {
-          const report = await importBackup(text, { password: code, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
+          const context: ImportContext = { password: code, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
-            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } });
+            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } };
+          let report = await importBackup(text, context);
+          const over = await neverUsed(report);
+          if (over) report = await importBackup(text, context, over);
           const had = new Set((await read())?.took);
-          const s = sayOfReport(report, (hash) => had.has(hash));
+          // what took the place of a first state nothing was ever done with came in as onto an empty device
+          const s = sayOfReport(over ? { ...report, rows: report.rows.map((r) => (r.key && Object.hasOwn(over, r.key) && r.changed ? { ...r, verdict: r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) } : report, (hash) => had.has(hash));
           mark = s.mark;
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.key!));
           const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
@@ -344,7 +371,7 @@ export function createBackups(d: BackupDeps) {
   }
 
   return {
-    makeBackup, restoreBackup, look, cut, beforeHandOver, keepBackup, stopKeeping,
+    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, keepBackup, stopKeeping,
     autoState: async (): Promise<AutoState | 'unavailable'> => (d.auto?.able ? d.auto.state().catch(() => 'paused' as const) : 'unavailable'),
     /** A call of this path: while it runs no restore starts, and it waits for one that is running. */
     during: <T>(fn: () => Promise<T>): Promise<T> => locks.request(LOCK, { mode: 'shared' }, fn),

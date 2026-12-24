@@ -39,7 +39,7 @@ export interface KeyRef { contractAddress: string; privateStateId: string }
 export interface IndexEntry extends KeyRef { key: string }
 
 /** In-app events. No plaintext state, password or key material (0.7, V-I16); state hashes are allowed in-app. */
-export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped' | 'rolled-back' | 'copy-failed';
+export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped' | 'rolled-back' | 'copy-failed' | 'not-adopted';
 export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: string; generation?: number; detail: string }
 
 /** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there (one table per process). */

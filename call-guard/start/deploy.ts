@@ -261,7 +261,7 @@ export function createDeploys(d: DeployDeps) {
 
   async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
     const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
-    let address = '';
+    let address = '', ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
       await accountHere();
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
@@ -316,12 +316,11 @@ export function createDeploys(d: DeployDeps) {
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }
       };
       address = at;
-      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last } } } });
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
     } catch (error) {
-      for (let x = error as { cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
-        if (x instanceof Stopped) return x.no;
-        if (x instanceof LandedAfterAll) { const way = await inTheWay(await settle(), id).catch(() => null); if (way) return way; }
-      }
+      if (error instanceof Stopped) return error.no;
+      if (ended instanceof Stopped) return ended.no;
+      if (ended instanceof LandedAfterAll) { const way = await settle().then((rs) => inTheWay(rs, id)).catch(() => null); if (way) return way; }
       if (!address) return notSent(error);
       if (error instanceof CallNotStoredError && error.reason === 'node-refused' && error.entry?.id) refusedAt.set(error.entry.id, performance.now()); // I110
       if (wasRefused(error)) { const e = (error as { refusedEntry?: { id?: string } }).refusedEntry; if (e?.id) refusedAt.set(e.id, performance.now()); }

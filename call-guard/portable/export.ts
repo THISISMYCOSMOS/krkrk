@@ -6,7 +6,7 @@ import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, i
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { withStaging } from './staging.ts';
-import { BackupExportError, ExportOfflineError } from './errors.ts';
+import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
 import type { PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export interface ExportOptions {
@@ -30,6 +30,11 @@ export interface ExportOptions {
    * that is written again before that call goes (./start keepBackup()): any other would be behind a moment later.
    */
   includeStarting?: boolean;
+  /**
+   * Default false: a file that would hold nothing, or not everything, is not made (BackupIncompleteError, with `skipped`), so
+   * nobody keeps one that brings nothing back. true: it is made, and the app says what `skipped` leaves out.
+   */
+  partial?: boolean;
   /** 'archive' (every key, 2.3.4) is the only kind a vault on another network can make. */
   kind?: 'backup' | 'archive';
   app?: string;
@@ -168,6 +173,11 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
       if (got === null || got === 'moving' || got.meta.tombstone || got.meta.stateHash === 'opaque') { if (got === 'moving') skipped.push({ key: `signing-key:${addr}`, reason: 'busy' }); continue; }
       signing.push({ addr, point: point(got.meta), key: got.state });
     }
+  }
+
+  if (!o.partial) {
+    if (skipped.length) throw new BackupIncompleteError(`it would leave out ${skipped.length} of the values here (${[...new Set(skipped.map((s) => s.reason))].join(', ')}): a request on them is still being checked, or was refused a moment ago (run reconcile() and try again), or they cannot be read. { partial: true } makes the file without them`, skipped);
+    if (!taken.length && !signing.length && !deployments.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
   }
 
   // group per contract, official exports from the staging store

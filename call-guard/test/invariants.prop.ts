@@ -447,7 +447,7 @@ if (!modelOnly) {
     const liveness: Liveness = { me: () => ({ pid: 1, host: 'h', run: 'me' }), withLock: async (_k, fn) => fn(),
       alive: (o, u) => { if (!o || !Number.isFinite(Date.parse(u))) throw new Error('cannot tell'); return false; } };
     const providers = { privateStateProvider: { get: async (k: string) => st.get(k) ?? null, set: async (k: string, x: unknown) => { st.set(k, x); } } };
-    const g = createGuardCore(providers, { journal: j, chain, liveness, sdk: {} as any, onEvent: (e) => evs.push(e) });
+    const g = createGuardCore(providers, { journal: j, chain, liveness, sdk: {} as any, holdUntold: false, onEvent: (e) => evs.push(e) });
     const prev = { v: 0 }, next = { v: 1, secret: 'CANDIDATE' };
     for (const [i, sh] of shapes.entries()) {
       const ps = `p${i}`; const tx = `ab${i}`; st.set(ps, sh.stored === 'prev' ? prev : { v: 9 });

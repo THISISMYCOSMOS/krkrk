@@ -12,11 +12,12 @@ import { fileURLToPath } from 'node:url';
 import './fast-kdf.ts';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { createGuardCore, CallCancelledError, InvariantError, NotSentError, PendingCallError, WalletRefusedError, wasNotSent, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore as createGuardCore0, CallCancelledError, InvariantError, NotSentError, PendingCallError, WalletRefusedError, wasNotSent, type GuardEvent } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
 import { entryInfo, sideKey, type JournalEntry, type JournalStore } from '../src/core/types.ts';
 import { checkSubmittable, checkTransition } from '../src/core/invariants.ts';
+const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const stray: string[] = [];
 process.on('unhandledRejection', (r) => { stray.push(String((r as Error)?.message ?? r)); });

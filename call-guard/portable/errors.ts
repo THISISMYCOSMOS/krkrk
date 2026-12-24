@@ -25,8 +25,18 @@ export class StaleImportChoiceError extends Error {
 }
 /** exportBackup refused (bad arguments, a key the vault does not hold, a weak password, a self-check that failed). */
 export class BackupExportError extends Error {
-  readonly name = 'BackupExportError';
+  readonly name: string = 'BackupExportError';
   constructor(why: string, options?: { cause?: unknown }) { super(`call-guard portable: no backup was made: ${why}`, options); }
+}
+/**
+ * exportBackup made no file because it would not hold everything (nothing was found at all, or `skipped` names what is left
+ * out, e.g. a private state whose request is still being checked). exportBackup({ partial: true }) makes it all the same.
+ */
+export class BackupIncompleteError extends BackupExportError {
+  readonly name = 'BackupIncompleteError';
+  readonly code = 'CALL_GUARD_BACKUP_INCOMPLETE';
+  readonly skipped: ReadonlyArray<{ key: string; reason: string }>;
+  constructor(why: string, skipped: ReadonlyArray<{ key: string; reason: string }>) { super(why); this.skipped = skipped; }
 }
 /** importBackup / inspectBackup (or fromVault) was called wrongly: a missing or malformed argument or choice. Nothing was changed. */
 export class PortableConfigError extends Error {

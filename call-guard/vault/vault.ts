@@ -143,9 +143,22 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const passwordSource: PasswordSource = (opts.password as any).passwordSource === 'device-secret' ? 'device-secret' : opts.passwordSource ?? 'app';
   const chain: ChainReader = opts.chain ?? indexerChain(opts.indexerUri!);
   const scope = opts.accountId;
+  // V-I19: the names of what this account's store holds, read once while the vault opens (the official provider lists none)
+  let names: Map<string, string[]> | null = opts.levelFactory ? new Map() : null;
+  const naming = (make: NonNullable<VaultOptions['levelFactory']>): NonNullable<VaultOptions['levelFactory']> => (db) => {
+    const level: any = make(db);
+    if (!names || typeof level?.sublevel !== 'function') return level;
+    const sublevel = level.sublevel.bind(level);
+    level.sublevel = (name: string, ...rest: unknown[]) => {
+      const sub = sublevel(name, ...rest), open = sub.open.bind(sub);
+      sub.open = async (...a: unknown[]) => { const r = await open(...a); try { if (names && !names.has(name)) names.set(name, await sub.keys().all()); } catch { /* a store that lists nothing: export says when it finds nothing */ } return r; };
+      return sub;
+    };
+    return level;
+  };
   const lvl = levelPrivateStateProvider<string, unknown>({
     midnightDbName: opts.name, accountId: opts.accountId, privateStoragePasswordProvider: opts.password,
-    ...(opts.levelFactory ? { levelFactory: opts.levelFactory } : {}),
+    ...(opts.levelFactory ? { levelFactory: naming(opts.levelFactory) } : {}),
   });
   const metaView = lvl.forContract(META);
   const readRow = <T>(r: string) => metaView.get(r) as Promise<T | null>;
@@ -757,5 +770,18 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       }));
     },
   };
+  // V-I19: a store the app used before the vault: every state and key in it is taken into the index now, as the first access
+  // would (1.2.2). Else list(), and a backup of "every key", would not know of one that nothing has read yet.
+  const held = [...(names ?? new Map<string, string[]>()).values()].flat(); names = null;
+  if (netState() !== 'foreign-network') {
+    const idx = await readIndex();
+    for (const name of held) {
+      const at = /^([0-9a-f]{64})(?::([^]+))?$/.exec(name);
+      if (!at || at[1] === META) continue;
+      const slot = at[2] === undefined ? (signingMode === 'include' && !idx.signing.includes(at[1]) ? signingSlot(at[1]) : null)
+        : idx.keys.some((x) => x.contractAddress === at[1] && x.privateStateId === at[2]) ? null : stateSlot(at[1], at[2]);
+      if (slot) await withKey(slot, async () => { await slot.index(); await settle(slot); }).catch((e) => emit({ kind: 'warning', code: 'not-adopted', key: slot.key, detail: `a value this store held before the vault could not be read (${String((e as Error)?.name ?? e).slice(0, 60)}); a backup leaves it out and says so` }));
+    }
+  }
   return vault;
 }

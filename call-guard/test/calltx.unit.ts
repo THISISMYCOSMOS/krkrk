@@ -1,12 +1,14 @@
 // callTx() flow with a fake SDK and fake chain: every exception path. node test/calltx.unit.ts
 import assert from 'node:assert/strict';
 import { hostname } from 'node:os';
-import { createCallGuard, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, wasRefused, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
+import { createCallGuard as createCallGuard0, MemoryJournalStore, PendingCallError, CallNotStoredError, keyOf, stateHash, wasNotSent, wasRefused, NotSentError, InvariantError, JournalValueError, JournalUnreadableError, CoinConflictError, WalletRefusedError, RefusedCallLandedError, isNodeRejection, sideKey, type GuardEvent, type SettleResult } from '../src/index.ts';
 import { JournalOwnershipError } from '../src/core/types.ts';
 import { decode } from '../src/core/codec.ts';
-import { createGuardCore, loadSdk } from '../src/guard.ts';
+import { createGuardCore as createGuardCore0, loadSdk } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { FakeNet, makeDevice, pendingCall, backupOf, doImport, rowOf, sk, A1 } from './portable.fixture.ts';
+const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
+const createCallGuard: typeof createCallGuard0 = (p, o) => createCallGuard0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const TTL = Date.parse('2026-12-19T13:00:00Z');
 let chainNow = new Date('2026-12-19T12:00:00Z');

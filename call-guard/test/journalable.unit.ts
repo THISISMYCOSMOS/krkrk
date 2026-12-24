@@ -6,9 +6,10 @@
 //  - settle: a stored state outside the range is never decided by hash -> 'conflict', nothing written, entry kept
 //  - resolve({ set }) refuses an out-of-range value before reading or writing anything
 import assert from 'node:assert/strict';
-import { createCallGuard, MemoryJournalStore, JournalValueError, assertJournalable, stateHash, type GuardEvent } from '../src/index.ts';
+import { createCallGuard as createCallGuard0, MemoryJournalStore, JournalValueError, assertJournalable, stateHash, type GuardEvent } from '../src/index.ts';
 import { encode, decode } from '../src/core/codec.ts';
 import { sha256hex } from '../src/core/hash.ts';
+const createCallGuard: typeof createCallGuard0 = (p, o) => createCallGuard0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 // ---- the range ----
 class Point { x = 1; }

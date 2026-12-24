@@ -13,6 +13,10 @@ export type Lang = 'ko' | 'en';
 export type AdviceCode =
   | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
+  // the contract's own rule (an assert of the circuit) stopped it before anything was sent: the same press again ends the same way
+  | 'contract-refused'
+  // another tab ran a request on this private state while this tab's press was turned away: that one is over
+  | 'previous-done'
   | 'app-bug' | 'recipient-key-missing' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
   | 'wallet-refused' | 'node-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
   // I54: a request that has handed nothing over yet after a while (onChange, with cancel()), and what became of cancel()
@@ -48,6 +52,14 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'not-sent': {
     ko: '이 요청은 체인에 보내지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
     en: 'This request was not sent to the chain. Nothing changed, so it is fine to try again.',
+  },
+  'contract-refused': {
+    ko: '계약의 규칙에 맞지 않아 이 요청은 보내지 않았어요. 이미 했거나 지금은 할 수 없는 일일 수 있고, 그대로 다시 눌러도 같아요. 이 앱을 다른 기기에서도 썼다면 이 기기의 데이터가 뒤처진 것이니, 그 기기에서 만든 최신 백업 파일로 복구해 주세요.',
+    en: 'This request does not fit the rules of the contract, so it was not sent. It may already be done, or not be possible now, and pressing again ends the same way. If you also used this app on another device, the data here is behind: please restore the latest backup file made on that device.',
+  },
+  'previous-done': {
+    ko: '다른 탭에서 하던 앞 요청이 끝났어요. 이 탭에서 누른 것은 보내지 않았으니, 그래도 필요하면 다시 눌러 주세요.',
+    en: 'The earlier request in another tab is over. What you pressed in this tab was not sent; if you still need it, please press again.',
   },
   'did-not-land': {
     ko: '이 요청은 체인에 들어가지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
@@ -541,6 +553,7 @@ export function codeOfCause(err: unknown): AdviceCode | undefined {
   let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined;
   for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];
+    if (typeof x.message === 'string' && /\bfailed assert\b/i.test(x.message)) return 'contract-refused'; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold
     // the recipient of a shielded coin has no encryption key here (additionalCoinEncPublicKeyMappings); the same class also says other things
     if (x.name === 'ZswapOutputResolutionError' && typeof x.message === 'string' && /encryption public key for recipient/.test(x.message)) return 'recipient-key-missing';
     if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return 'wallet-locked';
@@ -640,7 +653,7 @@ export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | '
 export const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' || code === 'node-refused' || code === 'authority-refused' ? 'refused'
   : code === 'refused-landed' || code === 'deployed' || code === 'authority-replaced' || code === 'done-elsewhere' ? 'already-done'
-  : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' || code === 'recipient-key-missing' ? 'not-sent'
+  : code === 'not-sent' || code === 'contract-refused' || code === 'previous-done' || code === 'cancelled' || code === 'app-bug' || code === 'recipient-key-missing' ? 'not-sent'
     : code === 'checking' || code === 'authority-checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' || code === 'authority-not-replaced' ? 'did-not-land'
         : code === 'stopped' ? 'stopped'
@@ -687,6 +700,17 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     return { status: 'not-sent', advice: why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
+}
+
+/**
+ * Which request a sentence is about: when it was pressed, by this device's clock, in the page's own time zone. For the rows a page gets
+ * about earlier requests (`recovered`, onChange): two of them read the same otherwise. Not for one that waits (kind 'auto').
+ */
+export function aboutWhen(a: Advice, createdAt: string | undefined, lang: Lang, now = new Date()): Advice {
+  const d = new Date(createdAt ?? NaN); if (a.kind !== 'show' || Number.isNaN(d.getTime())) return a;
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const day = d.toDateString() === now.toDateString() ? '' : lang === 'ko' ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : `${d.toLocaleString('en', { month: 'short' })} ${d.getDate()}, `;
+  return { ...a, text: `${a.text} ${lang === 'ko' ? `(${day}${time}에 누른 요청)` : `(the request of ${day}${time})`}` };
 }
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
