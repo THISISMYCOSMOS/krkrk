@@ -697,9 +697,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X189', name: '실행 중 검사 checkTold가 아무것도 막지 않음', inv: 'I50', patches: [
     { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I50',", to: "  invariant(!m || true, 'I50'," }] },
   { id: 'X190', name: 'I47: 지갑이 잠겨 거절된 뒤 잠금을 풀고 눌러도 다시 보내지 않음', inv: 'I47', patches: [
-    { file: G, from: "const no = refusedLast(e), asked = no && by === 'press' && e.refusedBy !== 'node';", to: 'const no = refusedLast(e), asked = false as boolean;' }] },
+    { file: G, from: "const no = refusedLast(e), asked = no && by === 'press' && !byNode(e);", to: 'const no = refusedLast(e), asked = false as boolean;' }] },
   { id: 'X191', name: 'I47: 사람이 거절한 호출을 reconcile()이 스스로 다시 보냄', inv: 'I47', patches: [
-    { file: G, from: "asked = no && by === 'press' && e.refusedBy !== 'node';", to: "asked = no && by !== 'call';" }, { file: 'src/core/invariants.ts', from: '  invariant(by.press || !(e.noResend || by.refusedLast),', to: '  invariant(true,' }], note: 'runtime checkResend의 그 줄도 같이 뺌' },
+    { file: G, from: "asked = no && by === 'press' && !byNode(e);", to: "asked = no && by !== 'call';" }, { file: 'src/core/invariants.ts', from: '  invariant(by.press || !(e.noResend || by.refusedLast),', to: '  invariant(true,' }], note: 'runtime checkResend의 그 줄도 같이 뺌' },
   { id: 'X192', name: 'I47: 다시 보낸 뒤에도 앞 거절 표시가 남음 (누를 때마다 또 보냄)', inv: 'I47/I13', patches: [
     { file: G, from: 'resent: (e.resent ?? 0) + 1, noResend: undefined }', to: 'resent: (e.resent ?? 0) + 1 }' }] },
   { id: 'X193', name: 'I47: 앞 전달에 온 늦은 거절을 마지막 전달의 답으로 봄', inv: 'I47', patches: [

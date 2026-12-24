@@ -1129,7 +1129,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const refusedLast = (e: JournalEntry) => !!e.noResend || refusedHere(e);
   /** 'hand-over-refused' only while a press of the same request can hand it over again: its bytes are journaled, and so is which request it was (req). */
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
-    d.outcome === 'pending' && d.reason === 'not-on-chain' && e.refusedBy === 'node' ? 'node-refused'
+    d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? 'node-refused'
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused' : d.reason;
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
@@ -1244,18 +1244,22 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * I110: a refusal by the node is final for these bytes (refusedBy): nothing sends them again, and the next press, of the same
    * request too, goes past this one (passOver) and makes a new transaction, after the chain was asked about it (recheckAside).
    */
+  const NODE_REFUSED = new Set<string>(); // of those: the node said it (I110), known here before the journal has it
   const HAND_OVER_REFUSED = new Map<string, number>(); // entry id -> which hand-over (0: the call's own, else `resent`): known here at once, also if the write below fails
   /** An answer to an earlier hand-over than the last one says nothing about the last one (another tab may have sent it on). */
   const refusedHere = (e: Pick<JournalEntry, 'id' | 'resent'>) => HAND_OVER_REFUSED.get(e.id) === (e.resent ?? 0);
-  const noteNo = (id: string, nth: number) => {
+  /** I110: the last answer was the node's, not the wallet's: a press must not hand the same bytes over again. */
+  const byNode = (e: Pick<JournalEntry, 'id' | 'resent' | 'refusedBy'>) => e.refusedBy === 'node' || (refusedHere(e) && NODE_REFUSED.has(e.id));
+  const noteNo = (id: string, nth: number, node = false) => {
+    if (node) NODE_REFUSED.add(id); else NODE_REFUSED.delete(id);
     noteRefused(id, clock.mono(), nth); HAND_OVER_REFUSED.set(id, Math.max(nth, HAND_OVER_REFUSED.get(id) ?? 0));
-    if (HAND_OVER_REFUSED.size > 256) HAND_OVER_REFUSED.delete(HAND_OVER_REFUSED.keys().next().value!);
+    if (HAND_OVER_REFUSED.size > 256) { const old = HAND_OVER_REFUSED.keys().next().value!; HAND_OVER_REFUSED.delete(old); NODE_REFUSED.delete(old); }
   };
   async function lateAnswer(e: Pick<JournalEntry, 'key' | 'id' | 'txIds' | 'resent'>, a: Answer): Promise<void> {
     const node = !a.ok && turnedAway(a.err), no = node || (!a.ok && walletRefused(a.err));
     const id = a.ok && typeof a.id === 'string' ? normTxId(a.id) : null;
     const nth = e.resent ?? 0; const heard = new Date(clock.wall()).toISOString(); // (the lock may take a while)
-    if (no) noteNo(e.id, nth);
+    if (no) noteNo(e.id, nth, node);
     if (!no && (id === null || e.txIds?.includes(id))) return;
     try {
       await retake(e.key, async (held) => {
@@ -1312,7 +1316,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function resend(e: JournalEntry, held: () => boolean, time: Date, by: By): Promise<{ sent: boolean; note: () => string; left: number; fault?: true } | null> {
     if (typeof e.tx !== 'string' || !e.tx || e.refused || eraOf(e) !== ERA || !validTtl(e.ttl)) return null;
     if (!(time instanceof Date && time.getTime() < Date.parse(e.ttl!)) || !held()) return null;
-    const no = refusedLast(e), asked = no && by === 'press' && e.refusedBy !== 'node'; // (I110: the node would only refuse them again)
+    const no = refusedLast(e), asked = no && by === 'press' && !byNode(e); // (I110: the node would only refuse them again)
     if (no && !asked) return null;
     const not = (note: string, x: { left?: number; fault?: true } = {}) => ({ sent: false, left: 0, note: () => note, ...x });
     if (e.resent && !asked) {

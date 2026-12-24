@@ -49,7 +49,7 @@ const MUTATIONS: Mutation[] = [
     "if (failed && !mark && here && turnedAway(failed.err)", "if (false && failed && !mark && here && turnedAway(failed.err)"),
   // (the first patch alone changes nothing a person sees: checkTransition stops the send again, and the press goes past it all the same)
   { id: 'N3', rule: 'I110', name: '노드가 거절한 바이트를 같은 요청의 누름이 다시 보냄 (실행 중 검사도 뺌)', patches: [
-    { file: G, from: " && by === 'press' && e.refusedBy !== 'node';", to: " && by === 'press';" },
+    { file: G, from: " && by === 'press' && !byNode(e);", to: " && by === 'press';" },
     { file: 'src/core/invariants.ts', from: "from.refusedBy !== 'node' || (to.resent", to: "true || (to.resent" }] },
   one("N4", "I110", "늦게 온 노드의 거절을 지갑의 거절로 적음", G,
     "node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold ? { refused: heard } : {}) } : no ?", "no ?"),

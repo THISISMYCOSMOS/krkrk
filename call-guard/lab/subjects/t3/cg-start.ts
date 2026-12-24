@@ -1,4 +1,4 @@
-// T3 arm CG "cg-start": the START path of the PINNED package (docs/START.md, the 20-line block), default settings, and a
+// T3 arm CG "cg-start": the START path of the PINNED package (docs/START.md, the first code block, 29 lines), default settings, and a
 // simulated person who does only what the ONE default recommendation says. The package is loaded from the unpacked tgz in
 // lab/subjects/t3/node_modules (by path: inside call-guard/ the bare name resolves to the working tree itself).
 //
