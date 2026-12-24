@@ -139,10 +139,13 @@ const providers = { /* your existing midnight-js providers */ config: { networkI
 const guard = createCallGuard(providers, {
   journal: new FileJournalStore('./call-guard-journal', password), // 12+ characters
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql',
+  scope: providers.walletProvider.getCoinPublicKey(), // one journal per wallet account (I27). An app already in use without scope: "Switching to scope" below first
 });
 
-const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
+const results = const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
 for (const r of results) if (r.reason === 'landed-untold') { showDone(r); await guard.acknowledge(r.key, { id: r.entry!.id }); } // one cut off last time has landed. Call it once the person has seen it; without it the next call of the same request is stopped once
+for (const r of results) if (r.reason === 'landed-untold') showDone(r); // one cut off last time has landed; the next call of the same request is stopped once
+// Do not call guard.acknowledge(r.key, { id: r.entry!.id }) here: the same request right below would go out again. Only when a person has pressed "OK"
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // instead of submitCallTx
@@ -150,6 +153,7 @@ try {
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
   if (e instanceof RefusedCallLandedError) showDone(e.settled);                   // not sent: an earlier call the wallet said it refused landed after all (done; do not repeat)
+  else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // not sent: another call on the same state is open (e.settled: what settling it once gave)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
@@ -256,7 +260,7 @@ The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [
 - **`holdUntold` (guard option, on by default; I50).** Turn it off (`false`) only for a program that repeats calls with the same arguments and has no person to tell (a bot, a scheduled job). When a cut-off call landed and the press that made it never got its result, its entry stays as a marker (`reason: 'landed-untold'`, `journal: 'kept'`). The next `callTx` / `open({ args })` of the **same request** (circuit and arguments) is stopped once: `PendingCallError` with `settled.reason` `'landed-untold'`, `wasNotSent` true. The one after it goes. Another request is never stopped for this, and one that never landed (`dropped`) can be sent again at once.
 - **Only two things count as "told":** the request's own `callTx` returned its result, or the app called `guard.acknowledge(key, { id })`. A `reconcile()` result, `watch`'s `onChange` and events do not count: the guard cannot know whether a person saw them.
 - **With it off, the guard still says so.** `earlier.sameRequest` tells whether the earlier call was the same request (`true`, `false`, absent when not known: older entries, arguments that cannot be compared). `earlier.outcome === 'stored' && earlier.sameRequest` means the same thing landed twice.
-- **The arguments are not written down.** The journal holds a fingerprint (`req`) made with a new random key per entry. Events, errors, backups and the support bundle do not carry even that. Whoever can open the journal can still check a guess against it.
+- **The arguments are not written down.** The journal holds a fingerprint (`req`) made with a new random key per entry. Events, errors and the support bundle do not carry even that. A backup file carries it, inside the seal, for a call that was under way only (I144): the restored device needs it to stop the same request and let another one go. Whoever can open the journal can still check a guess against it.
 - **A locked wallet no longer blocks (I47).** When a resend, or the late answer, is a refusal, the result is `pending` with `reason: 'hand-over-refused'`. Open the wallet and press the same request again: **the same transaction** is sent on (it used to be blocked for about 12 minutes). After a refusal `reconcile()` and `watch()` never send it again by themselves (R10).
 - **Another request after a refusal (R10).** The earlier request's bytes do not go again. It becomes an ordinary refused call (`refused`), is moved aside, and the new request goes once 30 s have passed since the refusal (`refusedSettleMs`). The result's `earlier` is the earlier request (`refused-until-ttl`, `sameRequest: false`). If the earlier one shows up on chain right before the new one is sent, the new one is not sent: `RefusedCallLandedError` with `settled.sameRequest: false`. When the two cannot be compared (an old entry without `req`, `open()` without `args`), neither is sent and `PendingCallError` waits until the earlier one is settled.
 - **The support bundle** carries `origin`, `slot`, `passedBy` and `passedRefused`, never `req`.

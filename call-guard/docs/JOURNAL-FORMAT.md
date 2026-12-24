@@ -200,7 +200,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `passedBy` | 있음 | 예 |
 | `passedRefused` | 있음 | 예(얼린 복사본) |
 | `landed` | 있음 | 예 |
-| `req` | 있음 | **아니요** (I50) |
+| `req` | 있음 | 예(열린 호출만, I144) |
 | `createdAt` | 있음 | 예 |
 | `updatedAt` | 있음 | 예 |
 

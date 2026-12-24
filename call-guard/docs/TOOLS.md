@@ -8,7 +8,7 @@
 
 call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요. 다섯째 물결(`dfe54ef`)부터 꾸러미 안에 들어 있어요: 진입점 `./flow`·`./ui`·`./support/schema`·`./vault`·`./portable`, 명령 하나 `npx call-guard audit|lab|doctor [--bundle]`. `.` 진입점은 이것들을 불러오지 않아요(꾸러미 smoke가 확인). 꾸러미는 아직 npm에 올리지 않았어요(`private: true`).
 
-**설치:** `./vault`·`./portable`은 선택 동료 의존성 `@midnightntwrk/midnight-js-level-private-state-provider@^6`이 있어야 해요. 쓰는 앱이 직접 설치해요(`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`). `memory-level` 3.x는 실행 의존성이라 꾸러미와 같이 깔려요(vault의 임시 저장소).
+**설치:** `./vault`·`./portable`은 선택 동료 의존성 `@midnightntwrk/midnight-js-level-private-state-provider@^6`이 있어야 해요. 쓰는 앱이 직접 설치해요(`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`. 아래 Node 예시는 `level`도 써요: `npm i level`). `memory-level` 3.x는 실행 의존성이라 꾸러미와 같이 깔려요(vault의 임시 저장소).
 
 ### flow: 오류 분류와 안전한 다시 하기
 
@@ -68,11 +68,15 @@ async function backup(file: string, password: string) { // password: 저장소 �
 async function restore(file: string, password: string) {
   const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
   say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome}`).join(', ')}`); // applied: 'none'이면 아무것도 안 쓴 것
-  await guard.reconcile(); // 요청 도중에 만든 파일이면 그 요청을 체인에 물어 마저 정해요
+  if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
+  for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }
 ```
 
 - **빈 파일과 일부만 든 파일은 만들지 않아요.** 담을 것이 하나도 없거나, 진행 중인 호출 때문에 빠지는 키가 있으면 `BackupIncompleteError`(`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`)예요. 빠진 것을 사람에게 말하고 그래도 만들려면 `partial: true`를 주세요. 시작 길의 `makeBackup()`은 문장으로 말해요.
+- `skipped`의 까닭: `busy`(확인 중인 요청. `reconcile()` 뒤 다시), `no-scope`(`scope` 없이 만든 guard의 요청이 열려 있음. 전과 같은 guard로 `reconcile()`을 한 번 한 뒤 다시), `unreadable`(풀 수 없는 값. 기다려도 안 풀려요), `outside-range`(실을 수 없는 값). 풀 수 없는 값 하나는 저만 빠지고 나머지는 `partial: true`로 담겨요.
+- **이미 `scope` 없이 쓰던 앱**이 위 예시로 바꿀 때는 먼저 [계정 이전 절차](REFERENCE.md#계정-이전-절차)를 따라요. 열린 요청이 남은 채 바꾸면 그 요청은 `foreign`이 되어 같은 상태의 호출과 백업이 막혀요.
+- 앱이 쓰는 계약이 정해져 있으면 `importBackup`에 `contracts: [주소, …]`도 주세요. 다른 계약의 줄은 쓰지 않아요.
 - 복구 결과의 `applied`가 `'none'`이면 아무것도 쓰지 않은 것이에요.
 - 먼저 참여한 기기에는 관리 서명 키가 저절로 바뀌지 않아요. 줄의 `seen`을 들고 `{ take: 'backup', seen }`을 골라야 해요.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.

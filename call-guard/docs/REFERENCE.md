@@ -32,7 +32,7 @@ else {
 }
 ```
 
-- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
+- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요(예외: 0.1.1-rc3 이하가 만든 백업으로 옮긴 요청은 어느 요청인지 몰라 같은 회로를 한 번 멈추고, 모른다고 말해요). 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(29줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
@@ -160,11 +160,13 @@ const providers = { /* 기존 midnight-js providers */ config: { networkId: 'pre
 const guard = createCallGuard(providers, {
   journal: new FileJournalStore('./call-guard-journal', password), // 비밀번호 12자 이상. 짧으면 여기서 Error
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql', // 로컬 devnet: 'http://localhost:8088/api/v4/graphql'
+  scope: providers.walletProvider.getCoinPublicKey(), // 지갑 계정마다 일지를 나눔 (I27). 이미 scope 없이 쓰던 앱은 아래 "계정 이전 절차"부터
 });
 
 const results = await guard.reconcile(); // 앱 시작 때 한 번: 지난번에 끊긴 호출 정리
 // results: [{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash? }, ...]. 정리할 게 없으면 [].
-for (const r of results) if (r.reason === 'landed-untold') { showDone(r); await guard.acknowledge(r.key, { id: r.entry!.id }); } // 지난번에 끊긴 요청이 이미 들어감. 사람이 본 뒤에 불러요. 안 부르면 같은 요청의 다음 호출이 한 번 멈춰요
+for (const r of results) if (r.reason === 'landed-untold') showDone(r); // 지난번에 끊긴 요청이 이미 들어감. 같은 요청의 다음 호출을 한 번 멈춰 줘요
+// 여기서 guard.acknowledge(r.key, { id: r.entry!.id })를 부르지 마세요: 부르면 바로 아래의 같은 요청이 또 나가요. 사람이 "확인"을 눌렀을 때만 불러요
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // submitCallTx 대신
@@ -378,7 +380,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **`holdUntold`(guard 옵션, 기본 켬, I50).** 사람 없이 같은 인자로 되풀이해 부르는 프로그램(봇, 주기 작업)만 `false`로 꺼요. 끊긴 호출이 들어갔는데 그 누름이 결과를 못 들었으면 항목이 표식으로 남아요(`reason: 'landed-untold'`, `journal: 'kept'`). **같은 요청**(회로와 인자)의 다음 `callTx`·`open({ args })`는 한 번 멈춰요: `PendingCallError`, `settled.reason`이 `'landed-untold'`, `wasNotSent` 참. 그다음은 보내요. 다른 요청은 멈추지 않아요. 요청이 안 들어갔으면(`dropped`) 바로 보내요.
 - **"알렸다"는 둘뿐이에요.** 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `guard.acknowledge(key, { id })`를 불렀을 때예요. `reconcile()`의 결과, `watch`의 `onChange`, 사건으로 나간 것은 치지 않아요: 사람이 봤는지 guard는 몰라요.
 - **끈 guard도 말은 해요.** `earlier.sameRequest`가 앞 호출과 이번 호출이 같은 요청이었는지 알려요(`true`·`false`, 모르면 없음: 옛 항목, 비교할 수 없는 인자). `earlier.outcome === 'stored' && earlier.sameRequest`면 같은 일이 두 번 들어간 것이에요.
-- **인자는 적지 않아요.** 일지에는 항목마다 새 난수로 만든 지문(`req`)만 있어요. 사건·오류·백업·진단 묶음에는 지문도 없어요. 다만 일지를 열 수 있는 사람은 짐작한 인자를 맞춰 볼 수 있어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md) 2절).
+- **인자는 적지 않아요.** 일지에는 항목마다 새 난수로 만든 지문(`req`)만 있어요. 사건·오류·진단 묶음에는 지문도 없어요. 백업 파일에는 진행 중이던 호출의 지문만 봉인 안에 실려요(I144): 복구한 기기가 같은 요청만 멈추고 다른 요청은 보내려면 있어야 해요. 다만 일지를 열 수 있는 사람은 짐작한 인자를 맞춰 볼 수 있어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md) 2절).
 - **잠긴 지갑이 거절해도 막히지 않아요(I47).** 다시 보낸 것이나 늦은 답이 거절이면 `pending`, `reason: 'hand-over-refused'`예요. 지갑을 열고 같은 요청을 다시 누르면 **같은 거래**를 이어 보내요(전에는 약 12분 막혔어요). 거절된 뒤에는 `reconcile()`·`watch()`가 스스로 다시 보내지 않아요(R10).
 - **거절된 뒤 다른 요청을 누르면(R10).** 앞 요청의 바이트는 다시 나가지 않아요. 앞 요청은 보통의 거절된 호출(`refused`)이 되어 옆으로 옮겨지고, 이번 요청은 거절부터 30초(`refusedSettleMs`)를 지킨 뒤 가요. 결과의 `earlier`가 앞 요청이에요(`refused-until-ttl`, `sameRequest: false`). 이번 요청을 보내기 직전에 앞 요청이 체인에 보이면 보내지 않고 `RefusedCallLandedError`(`settled.sameRequest: false`)예요. 같은 요청인지 비교할 수 없으면(`req` 없는 옛 항목, `args` 없는 `open()`) 둘 다 보내지 않고 `PendingCallError`로 앞 요청이 정해질 때까지 기다려요.
 - **진단 묶음(`support`)** 에 `origin`·`slot`·`passedBy`·`passedRefused`가 실려요. `req`는 안 실려요.

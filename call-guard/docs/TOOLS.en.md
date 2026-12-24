@@ -8,7 +8,7 @@ An app that only uses the start path does not need this page. "Limit n" is the n
 
 Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`) they ship inside the package: entry points `./flow`, `./ui`, `./support/schema`, `./vault`, `./portable`, and one command, `npx call-guard audit|lab|doctor [--bundle]`. The `.` entry point does not load any of them (checked by the pack smoke). The package is not published to npm yet (`private: true`).
 
-**Install:** `./vault` and `./portable` need the optional peer dependency `@midnightntwrk/midnight-js-level-private-state-provider@^6`; an app that uses them installs it (`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`). `memory-level` 3.x is a runtime dependency and comes with the package (vault's staging store).
+**Install:** `./vault` and `./portable` need the optional peer dependency `@midnightntwrk/midnight-js-level-private-state-provider@^6`; an app that uses them installs it (`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`; the Node example below also uses `level`: `npm i level`). `memory-level` 3.x is a runtime dependency and comes with the package (vault's staging store).
 
 ### flow: error classes and safe retry
 
@@ -68,11 +68,15 @@ async function backup(file: string, password: string) { // password: opens the f
 async function restore(file: string, password: string) {
   const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
   say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome}`).join(', ')}`); // applied 'none': nothing was written
-  await guard.reconcile(); // a file made in the middle of a request: ask the chain and finish it
+  if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
+  for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
 }
 ```
 
 - **An empty file, or one that holds only part, is not made.** With nothing to put in, or a key left out because its call is under way, it throws `BackupIncompleteError` (`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`). To make it all the same, tell the person what is missing and give `partial: true`. `makeBackup()` of the start path says it in its sentence.
+- The reasons in `skipped`: `busy` (a request is being checked; `reconcile()`, then again), `no-scope` (a request of a guard made without `scope` is open; `reconcile()` once with the guard as it was, then again), `unreadable` (it cannot be decrypted; waiting does not help), `outside-range` (a value that cannot be carried). A value that cannot be decrypted is left out alone; `partial: true` saves the rest.
+- **An app already in use without `scope`** follows [Switching to `scope`](REFERENCE.en.md#switching-to-scope-account-migration) before it changes to the example above. Changed with a request still open, that request is `foreign` and holds up calls and backups of the same state.
+- When the contracts of the app are fixed, give `importBackup` `contracts: [address, ...]` too: rows of another contract are not written.
 - `applied: 'none'` in a restore's report means that nothing was written.
 - On a device that joined before, the maintenance key is not replaced by itself: choose `{ take: 'backup', seen }` with the row's `seen`.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.

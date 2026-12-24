@@ -51,7 +51,7 @@ async function onNewParticipantButton() {                   // only when the per
 
 | Name | What |
 |---|---|
-| `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that calls it. It is news of a request that was cut off and landed, and it comes back at every start until OK is pressed |
+| `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that calls it and takes the sentence away. **Keep this sentence until OK is pressed and show newer ones below it.** It is news of a request that was cut off, whether it landed or not, and it comes back at every start until OK is pressed |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
 | `showCode(code)` | the recovery code. **On the screen only**: never in a log, never to a server. Have people write it down together with the file's name |
 | the restore form | a file input (`<input type="file">`) and a field for the code (`<input autocomplete="off">`: without it the browser keeps the typed code on disk). It must be reachable when `join` failed, too |
@@ -68,7 +68,7 @@ function saveFile(file: File) {
 
 - `ok: true`: done. `ok: false`: there is always exactly one `advice`. Show `advice.text` as it is; there is nothing to choose.
 - The same request may be sent again only when `sendAgain` is true. The app must not send it again by itself.
-- **News of a cut-off request says when it was pressed**, for example "… (the request of 15:12)". When there are several, the oldest comes first and the newest last.
+- **News of a cut-off request says when it was pressed**, for example "… (the request of 15:12:07)". When there are several, the oldest comes first and the newest last.
 - **A request the contract refused is not to be sent again** (`contract-refused`): an `assert` in the circuit stopped it, and pressing the same thing again ends the same way. The button stays on, so something else can be chosen.
 - **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
 - **When the proof or the wallet does not answer for a minute**, `onChange` says "Nothing has been sent yet" and `cancelButton` shows. Once it is pressed, that request **is never sent, even if the answer comes later**, and the person can press again at once. Nothing is cut off by itself: a proof can take minutes.
