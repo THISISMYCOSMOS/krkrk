@@ -106,7 +106,7 @@ ok('another device pressed it before: nothing is built, proved or sent, and it s
 { // not on chain yet, and somebody else's is
   const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT }); edit(w.io, (q) => { q.landOnSubmit = false; });
   a.hooks.afterSubmit = (tx) => { w.wrote.set('ee'.repeat(32), w.wrote.get(tx)!); edit(w.io, (q) => { q.landed['ee'.repeat(32)] = 1; }); };
-  elsewhere(await a.claim('claim'), false); assert.equal((await a.cg.guard.pending()).entries.length, 1, 'kept until its TTL'); elsewhere(await a.claim('claim'), false); assert.equal(sent(w.io).filter((x) => x !== 'ee'.repeat(32)).length, 1);
+  elsewhere(await a.claim('claim'), false); assert.equal((await a.cg.guard.pending()).entries.length, 1, 'kept until its TTL'); let more = 0; a.hooks.afterSubmit = () => { more++; }; elsewhere(await a.claim('claim'), false); delete a.hooks.afterSubmit; assert.equal(more, 0, 'pressed again: its own open transaction is not handed over once more'); assert.equal(sent(w.io).filter((x) => x !== 'ee'.repeat(32)).length, 1);
   expire(w.io); assert.equal((await a.cg.recover())[0].outcome, 'dropped'); assert.equal((await a.held()).votes, 0); a.cg.stop();
   ok('sent, not in a block, and done by another device meanwhile: done elsewhere at once, its record goes after its TTL');
 }

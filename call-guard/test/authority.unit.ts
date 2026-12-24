@@ -56,7 +56,7 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
 }
 { // never lands
   const w = await world({ sent: 'waits' }); edit(w.io, (x) => { x.landOnSubmit = false; }); await w.press(w.s); assert.equal((await live(w.s, w.a)).length, 1);
-  edit(w.io, (x) => { x.chainTime += 600_500; }); await w.s.recover(); assert.equal((await live(w.s, w.a)).length, 1, 'within the margin it can still show up'); expire(w.io); assert.deepEqual((await w.s.recover()).filter((r) => r.authority).map((r) => [r.advice.code, r.sendAgain]).slice(0, 1), [['authority-not-replaced', true]]);
+  edit(w.io, (x) => { x.chainTime += 600_500; }); await w.s.recover(); assert.equal((await live(w.s, w.a)).length, 1, 'within the margin it can still show up'); w.rows.length = 0; expire(w.io); const heard = await w.s.recover(); /* told here, or by the watch if it looked first */ assert.deepEqual([...heard, ...w.rows].filter((r) => r.authority && r.advice.code !== 'authority-checking').map((r) => [r.advice.code, r.sendAgain]).slice(0, 1), [['authority-not-replaced', true]]);
   assert.deepEqual(await live(w.s, w.a), []); assert.deepEqual(await key(w.s, w.a), w.first); edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(code(await w.press(w.s)), 'true authority-replaced'); w.s.stop();
   ok('I102: one that never lands is dropped only after its TTL and the margin; the old key is still there and works');
 }
