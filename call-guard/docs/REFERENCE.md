@@ -79,7 +79,9 @@ else {
 | `signing-keys-off` | 저장소의 서명 키가 꺼져 있음(`VaultSigningKeysOffError`) | `show` | 아니요 |
 | `wallet-locked` | 지갑이 잠겼거나 연결이 끊김(`startCallGuard`의 `StartError` 포함) | `show` | 예 |
 | `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |
-| `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창, 가득 참 등) | `show` | 아니요 |
+| `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창 등) | `show` | 아니요 |
+| `storage-full` | 기기에 저장할 공간이 없음. 보내기 전이면 보내지 않았다고 말함 | `show` | 예 |
+| `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음 | `show` | 예 |
 | `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음 | `show` | – |
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
@@ -91,6 +93,11 @@ else {
 | `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음 | `show` | – |
 | `backup-parted` | `restoreBackup`: 이 기기와 파일의 데이터가 갈라져 덮어쓰지 않음 | `show` | – |
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
+| `auto-backup-on` | `keepBackup`: 고른 파일에 저절로 다시 씀 | `show` | – |
+| `auto-backup-off` | `keepBackup`(고르지 않음)·`stopKeepingBackup`: 꺼짐 | `show` | – |
+| `auto-backup-paused` | `keepBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
+| `auto-backup-other` | `keepBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
+| `auto-backup-unavailable` | `keepBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
 | `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨 | `show` | – |
 | `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
 | `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |

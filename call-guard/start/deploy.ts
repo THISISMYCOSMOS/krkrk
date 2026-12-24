@@ -243,7 +243,7 @@ export function createDeploys(d: DeployDeps) {
       try {
         const was = await journal.get(r.key), its = was?.nextPrivateState;
         if (!was || was.id !== r.entry!.id || !was.refused || was.landed || !was.tx || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
-        if (('state' in its) !== ('state' in ours) || H(its.state) !== H(ours.state) || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
+        if (('state' in its) !== ('state' in ours) || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
         const bytes = Uint8Array.from(was.tx.match(/../g)!, (x) => parseInt(x, 16));
         const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
         if (tx) return { was, ours: its, tx };

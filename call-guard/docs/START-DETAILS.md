@@ -24,6 +24,8 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 `advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
+자동 백업: `auto-backup-on`·`auto-backup-off`·`auto-backup-unavailable`은 `keepBackup()`·`stopKeepingBackup()`의 결과이고, `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-other`(다른 기기가 쓴 파일)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
+
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
 `not-sent-yet`인 `Recovery`에는 `cancel()`이 있어요: 버튼에 달면 돼요. 던지지 않아요. 그만두면 그 요청의 누름이 `cancelled`(`sendAgain: true`)로 끝나고, 이미 넘긴 뒤면 `onChange`가 `cancel-too-late`를 말해요.
@@ -149,6 +151,21 @@ await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) =
 - 어느 코드가 어느 파일의 것인지는 **파일 이름의 네 글자**로 알 수 있어요. 코드에서 뽑은 글자라 코드가 같으면 어느 기기에서 만든 파일이든 같고, 계정이 다르면 거의 늘 달라요(우연히 같을 확률 약 백만분의 일). 지갑 주소에서 뽑지 않아서 이름만 보고는 누구 것인지 알 수 없고, 네 글자로 코드를 맞출 수도 없어요. 화면에 코드를 보일 때 파일 이름을 함께 보이세요.
 - **새 기기는 복구에 쓴 코드를 이어 써요.** 그래서 한 사람에게 코드가 하나로 남아요. 이미 제 코드로 파일을 만든 적 있는 기기에 복구하면 그 기기의 코드가 그대로이고, 문장이 "방금 넣은 코드는 방금 쓴 파일에 계속 필요해요"라고 말해요.
 - 이 기기에서 코드를 읽을 수 있는 사람: 이 사이트에서 코드를 돌릴 수 있거나 이 브라우저 프로필을 읽을 수 있는 사람이에요(데이터도 이미 읽을 수 있어요). 코드는 저장소에 암호화해 두지만, 여는 열쇠인 기기 비밀이 곁에 평문으로 있어요. 오류·로그·문장·일지·`cg.guard`의 진단과 지원 묶음에는 코드가 없어요.
+
+### 자동 백업
+
+- **사람이 켜야만 해요.** `cg.keepBackup()`은 버튼에서만 불러요(브라우저가 누른 직후에만 파일 창을 열어요). `{ ok, advice, code }`를 줘요. `cg.stopKeepingBackup()`이 끄고, `cg.autoBackup()`은 `'unavailable'`·`'off'`·`'on'`·`'empty'`(켰고 아직 못 씀)·`'paused'`·`'other'`를 줘요. `'paused'`와 `'other'`면 `keepBackup()` 버튼을 다시 보여 주세요.
+- **언제 쓰나:** 저장된 상태나 서명 키가 바뀔 때, 그리고 요청이나 배포를 지갑에 넘기기 직전이에요. 넘기기 전에는 1.5초까지만 기다리고, 늦으면 그대로 보내고 파일은 뒤따라 써요. 끝내 못 쓰면 `backup-stale`이 와요. 파일 때문에 요청이 실패하지는 않아요.
+- **어디에 두나:** 동기화되는 폴더를 권하세요. call-guard는 어디로도 올리지 않아요. 복구 코드는 파일과 다른 곳에 적어야 해요: 파일이 새어도 코드 없이는 못 열어요.
+- **파일 하나에 기기 하나예요.** 다른 기기가 마지막으로 쓴 파일은 덮어쓰지 않고 `auto-backup-other`라고 말해요. 지갑 계정마다 따로 켜요.
+- **허락:** "이번만 허용"이면 이 사이트의 탭을 다 닫을 때 풀려요. 그러면 `auto-backup-paused`가 오고, 버튼을 누르면 같은 파일로 이어 가요.
+- **되는 곳:** 페이지에서 파일 창을 여는 브라우저(Chrome·Edge 86부터)예요. Firefox와 Safari는 안 돼요. 실제 파일 창과 허락 창은 아직 시험하지 않았어요([LIMITS](LIMITS.md) 32).
+- 브라우저가 저장소를 지킨다고 약속하지 않았으면(`navigator.storage.persisted()`가 `false`) `backup-missing`·`backup-stale` 문장이 "스스로 지울 수 있어요"를 덧붙여요.
+
+### 앱이 저장된 데이터를 직접 바꿀 때
+
+- `cg.vault`와 `cg.providers`로 쓰는 `set()`은 앱이 읽지 않은 저장된 상태를 덮지 않아요: `VaultUnreadOverwriteError`(`app-bug`)이고 바뀐 것은 없어요. 먼저 `get()`이나 `open()`으로 읽거나 `update()`를 쓰세요. 첫 값은 `joinAsNew()`로만 만드세요.
+- `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요.
 
 ### "백업됐다"는 말의 뜻
 

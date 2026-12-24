@@ -282,6 +282,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
  * answered (I47: pressing again hands over the same transaction, never a new one).
  */
 export const SAY = {
+  pressAgain: {
+    ko: '브라우저가 파일 고르는 창을 열지 않았어요. 자동 백업 버튼을 한 번 더 눌러 주세요.',
+    en: 'The browser did not open the window to choose a file. Please press the automatic backup button once more.',
+  },
   stillOn: {
     ko: '자동 백업을 끄지 못했어요. 이 페이지를 새로 고치고 다시 해 주세요.',
     en: 'Automatic backup could not be switched off. Please reload this page and try again.',

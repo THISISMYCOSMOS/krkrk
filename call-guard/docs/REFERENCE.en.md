@@ -79,7 +79,9 @@ else {
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
 | `wallet-locked` | the wallet is locked or disconnected (also as `StartError` from `startCallGuard`) | `show` | yes |
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
-| `storage-unavailable` | nothing can be stored in this window (private window, quota) | `show` | no |
+| `storage-unavailable` | nothing can be stored in this window (a private window, for example) | `show` | no |
+| `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes |
+| `not-enough-funds` | too little DUST for the fee, or of the token; not sent | `show` | yes |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: something is stored and no backup file was made yet | `show` | – |
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
@@ -91,6 +93,11 @@ else {
 | `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed | `show` | – |
 | `backup-parted` | `restoreBackup`: the data of the device and of the file went separate ways, not overwritten | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
+| `auto-backup-on` | `keepBackup`: the chosen file is written again by itself | `show` | – |
+| `auto-backup-off` | `keepBackup` (nothing chosen), `stopKeepingBackup`: off | `show` | – |
+| `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
+| `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
+| `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |

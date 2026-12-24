@@ -25,6 +25,11 @@ export interface ExportOptions {
   keys?: Array<{ contractAddress: string; privateStateId: string }>;
   /** Carry the official SigningKeyExport too (default off, 1.4.2). */
   includeSigningKeys?: boolean;
+  /**
+   * Also a state whose call has handed nothing over yet (reserved, built), as it is stored, without that call. Only for a file
+   * that is written again before that call goes (./start keepBackup()): any other would be behind a moment later.
+   */
+  includeStarting?: boolean;
   /** 'archive' (every key, 2.3.4) is the only kind a vault on another network can make. */
   kind?: 'backup' | 'archive';
   app?: string;
@@ -140,6 +145,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
     if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
     if (legacy && legacy.scope === undefined) landed.add(t.key);
+    if (entry && o.includeStarting && (entry.phase === 'reserved' || entry.phase === 'built')) entry = null;
     if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
     const slot = { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId };

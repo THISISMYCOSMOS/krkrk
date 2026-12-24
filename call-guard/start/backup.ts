@@ -62,7 +62,7 @@ export interface BackupDeps {
   missing: ReadonlySet<string>;
   onBackup?: (advice: Advice | null) => void;
   /** I90-I93: the file that is written by itself, once the person switched it on. */
-  auto?: AutoFile;
+  auto?: AutoFile; fileMs?: number;
 }
 
 const HEAD = '"call-guard-backup"';
@@ -165,11 +165,15 @@ export function createBackups(d: BackupDeps) {
         again = false;
         try {
           const now = await stored();
-          const k = await read(), isCut = await cut(), auto = isCut || !d.auto ? 'off' : await d.auto.state();
+          const k = await read(), isCut = await cut(), auto: AutoState | 'stuck' = isCut || !d.auto ? 'off' : await within(d.auto.state(), () => 'stuck' as const).catch(() => 'stuck' as const).then((s) => (s === 'stuck' && !k?.auto ? 'off' : s));
           // switched on: that file is the one that counts, also when another one was made by hand since
           const holds = auto === 'off' ? k?.holds : auto === 'empty' ? undefined : k?.auto;
-          let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) ? null : 'backup-stale';
-          if ((auto === 'on' || auto === 'empty') && code !== null && !wrote) { wrote = true; if ((await writeAuto())?.ok) { again = true; continue; } } // looked at once more
+          let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) && (auto === 'off' || await holdsCalls(holds)) ? null : 'backup-stale';
+          if ((auto === 'on' || auto === 'empty') && code !== null && !wrote) {
+            wrote = true; const w = writeAuto();
+            const r = await within(w, () => 'stuck' as const); // a folder that went away may never answer: then it is said, and looked at again when it does
+            if (r === 'stuck') void w.then((b) => { if (b?.ok) look(); }); else if (r?.ok) { again = true; continue; } // looked at once more
+          }
           if (auto === 'paused' || auto === 'other') code = auto === 'paused' ? 'auto-backup-paused' : 'auto-backup-other';
           const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false;
           const sig = code === null ? '' : `${code} ${[...now].flat().join(' ')}`;
@@ -180,6 +184,12 @@ export function createBackups(d: BackupDeps) {
     })();
   }
 
+  /** A promise of the file system, for FILE_MS at most. */
+  const within = <T, E>(p: Promise<T>, late: () => E): Promise<T | E> => { let t: ReturnType<typeof setTimeout>; return Promise.race([p, new Promise<E>((r) => { t = setTimeout(() => r(late()), d.fileMs ?? 10_000); })]).finally(() => clearTimeout(t)); };
+  /** I91: every request that is with the wallet or the chain now is in the file too (its state after it is among the hashes). */
+  const holdsCalls = async (holds: Held): Promise<boolean> => (await d.journal.list()).entries.every((e) => e.scope !== vault.scope || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
+    || !e.nextHash || !!holds[lockKeyOf(e.key)]?.includes(e.nextHash))
+    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => e.scope !== vault.scope || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
   /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
   const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };
 
@@ -192,8 +202,8 @@ export function createBackups(d: BackupDeps) {
       next = null;
       try {
         return await locks.request(`${LOCK}:auto`, { mode: 'exclusive' }, async () => {
-          const b = await build(); if (!b.ok) return b;
-          // never less than the file holds now: what a request in its first steps keeps out of it comes when that request goes
+          const b = await build(true); if (!b.ok) return b;
+          // never less than the file holds now
           if (b.left && Object.keys((await read())?.auto ?? {}).some((k) => !Object.hasOwn(b.holds, k))) return null;
           if (!await d.auto!.write(b.text)) return null;
           await keep((c) => (c.code === b.code ? { ...c, holds: b.holds, auto: b.holds } : undefined));
@@ -224,9 +234,10 @@ export function createBackups(d: BackupDeps) {
       const s = await d.auto.choose(fileName(d.name, 'auto', new Date()));
       if (s === null || s === 'off') return no('auto-backup-off');
       if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
-      const b = await writeAuto();
+      if (s === 'empty') await keep((k) => (k.auto ? (({ auto: _a, ...rest }) => rest)(k) : undefined)); // another file: nothing is known to be in it
+      const b = await within(writeAuto(), () => null);
       return !b ? no('backup-failed') : b.ok ? { ok: true, code: b.code, advice: say({ code: 'auto-backup-on' }) } : b;
-    } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
+    } catch (error) { return { ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
     finally { told = '\0'; look(); }
   }
   async function stopKeeping(): Promise<Advice> {
@@ -259,13 +270,13 @@ export function createBackups(d: BackupDeps) {
 
   /** The text of a backup file of what this device has now, sealed with its code. */
   type Built = { ok: false; advice: Advice } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[] };
-  async function build(): Promise<Built> {
+  async function build(includeStarting = false): Promise<Built> {
       return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         let k = await read(), code = '', r: ExportResult, left: (Say & { forGood: boolean }) | null;
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || await drawCode());
           const deploys = await d.deploys.recorded();
-          r = await exportBackup({ password: code, vault: port, journal: d.journal, ...(deploys ? { deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, app: d.name });
+          r = await exportBackup({ password: code, vault: port, journal: d.journal, ...(deploys ? { deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting, app: d.name });
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one

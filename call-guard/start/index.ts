@@ -90,7 +90,7 @@ export interface StartEnvironment {
   sameDeploy?: SameDeploy;
   /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
   autoFile?: AutoFile;
-  timing?: { backupMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
+  timing?: { backupMs?: number; fileMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -196,8 +196,8 @@ export interface StartSession {
   /**
    * I84: takes back the last change the app itself made to a stored private state (set, remove or update through `vault` or
    * `providers`): the value before it is stored again, and the one it replaces is kept, so a second time undoes the first.
-   * false: nothing is kept, or a request of this private state is still being checked. A write of the guard is never undone by it
-   * alone: calls that landed after the change are in the value that is kept then.
+   * false: nothing is kept, a request of this private state is still being checked, or one landed after the change (its result
+   * builds on the change, so the older value would no longer fit the contract; `vault.keptState()` still gives it to look at).
    */
   undoChange(spec: JoinSpec): Promise<boolean>;
   /** The providers with the vault in place (for anything the start path does not do; a deployContract() with them is not protected: use deploy()). */
@@ -342,7 +342,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
-    ...(auto ? { auto } : {}),
+    ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
   await backups.cut();
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */

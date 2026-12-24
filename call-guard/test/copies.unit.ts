@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { MemoryLevel } from 'memory-level';
-import { createVault, memoryLocks, VaultNetworkError, type CopyStore, type Vault } from '../vault/index.ts';
+import { createVault, memoryLocks, VaultNetworkError, VaultUnreadOverwriteError, type CopyStore, type Vault } from '../vault/index.ts';
 import { memoryCopies } from '../start/copies.ts';
 import { check, summary } from './vault.helpers.ts';
 
@@ -53,6 +53,22 @@ await check('I80: a write the store refused leaves no copy; a copy that cannot b
   const r = await d.open({ store: full }); await r.v.forContract(A).set(ID, at(2)); assert.deepEqual(await r.v.open(A, ID), at(2)); assert.ok(r.warned.includes('copy-failed'));
   await r.save(); for (const k of d.copies.keys()) d.copies.set(k, '{broken'); const s = await d.open(); assert.deepEqual(await s.v.open(A, ID), at(2));
   await assert.rejects((await d.open({ networkId: 'other' })).v.forContract(A).set(ID, at(7)), VaultNetworkError); assert.deepEqual(await (await d.open()).v.open(A, ID), at(2), 'refused for its network: not in the copies either');
+});
+await check('I83: a value without a hash (a Map) is told by its point in the history: unread is refused, read or written by this view is not', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A), m = (x: string) => ({ m: new Map([[1, x]]) });
+  await app.create(A, ID, m('first')); await c.set(ID, m('mine')); await c.set(ID, m('mine too')); await p.v.forContract(A).set(ID, m('landed'));
+  await assert.rejects(c.set(ID, m('stale')), VaultUnreadOverwriteError); assert.deepEqual(await app.open(A, ID), m('landed')); await c.set(ID, m('knowing')); await c.get(ID); await c.set(ID, m('again'));
+});
+await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);
+  await app.create(A, ID, at(1)); assert.equal(await p.v.putBack(A, ID), false); await c.set(ID, at(2));
+  await assert.rejects(c.set(ID, { n: 3, toJSON() { throw new Error('cannot be carried'); } })); assert.deepEqual(await p.v.keptState(A, ID), at(1));
+  assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(1)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(2));
+  await p.v.forContract(A).set(ID, at(4)); assert.equal(await p.v.putBack(A, ID), false); assert.deepEqual(await c.get(ID), at(4)); assert.deepEqual(await p.v.keptState(A, ID), at(1));
+});
+await check('I82: a first state written while the lost one cannot be judged yet (offline) keeps the lost one', async () => {
+  const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); d.level = []; d.genesis = null;
+  const q = await d.open(); assert.equal(await q.v.forContract(A).get(ID), null); await q.v.create(A, ID, at(7)); assert.deepEqual(await q.v.keptState(A, ID), at(1)); assert.deepEqual(await q.v.open(A, ID), at(7));
 });
 await check('I80-I82: random histories of writes, pages without copies, refused writes and power cuts', async () => {
   const step = fc.oneof(
