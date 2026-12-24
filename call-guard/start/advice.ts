@@ -20,6 +20,8 @@ export type AdviceCode =
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
   | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
   | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract'
+  // I71: a request with once() that the ledger shows done, and this device has no record of having done it
+  | 'done-elsewhere'
   // I60-I65: a contract deployment (deploy()) that landed: where, and that its key and first state are on this device
   | 'deployed'
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
@@ -112,6 +114,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'double-landing': {
     ko: '지갑이 거절했다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'Both the request the wallet said it refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'done-elsewhere': {
+    ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
+    en: 'This request is already done, so it was not done a second time. This device has no record of it and its data may be behind: if you did it on another device, please restore a backup file made there.',
   },
   'not-sent-yet': {
     ko: '요청을 준비하는 데 오래 걸리고 있어요. 아직 아무것도 보내지 않았으니 조금 더 기다려 주세요. 그만두면 이 요청은 보내지 않아요.',
@@ -381,6 +387,11 @@ export const SAY = {
     ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
     en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team.',
   },
+  /** 'done-elsewhere' of a request without private state: there is nothing to bring over. */
+  donePlain: {
+    ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다시 하지 않아도 돼요.',
+    en: 'This request is already done, so it was not done a second time. There is no need to make it again.',
+  },
   networkRestarted: {
     ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
     en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
@@ -437,6 +448,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
+  OnceConfigError: 'app-bug',
   QuotaExceededError: 'storage-unavailable', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 const NO_CONNECTION = /fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
@@ -537,7 +549,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
 export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
 export const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' ? 'refused'
-  : code === 'refused-landed' || code === 'deployed' ? 'already-done'
+  : code === 'refused-landed' || code === 'deployed' || code === 'done-elsewhere' ? 'already-done'
   : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
     : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' ? 'did-not-land'
@@ -586,6 +598,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
+
+/** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
+export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);
 
 /** What is known of one deployment: its settle result, and whether a later deploy() already went past it (a refused one). */
 export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }

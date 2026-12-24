@@ -1,0 +1,21 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+import "../../compact/once";
+export { onceUsed };
+// for test/devnet/once.ts: the same action with once() and without it (the control)
+export ledger claims: Counter;
+export ledger controls: Counter;
+witness step(): Bytes<32>;
+export circuit claim(name: Bytes<32>): [] {
+  once(step(), name);
+  claims.increment(1);
+}
+export circuit control(): [] {
+  const seen = step();
+  controls.increment(1);
+}
+// no private state and no witness: the secret comes with the request
+export circuit claimWith(secret: Bytes<32>, name: Bytes<32>): [] {
+  once(secret, name);
+  claims.increment(1);
+}
