@@ -4,14 +4,17 @@
 //   fresh / newer and an entry is carried, else R itself. A carried entry on R = same whose point is behind the
 //   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10; one beside
 //   it (position() = diverged / unknown: a device with a history of its own, REPORT 2026-12-22 §2 라) is 8 / 9, not 10.
+//   I64: a deployment of ./start travels as its journal entry (BackupPayload.deployments) into ctx.deploys: an open one before any
+//   other write, the mark of one that landed after all of them; its row's key is `deployment:<address>`.
 //   A put-back tombstone (`undone`, §2 사) is no record: the next import of the same backup is 5 fresh and finishes.
 // N3 (FINDINGS H8): a row is foreign for its key when its contract is not one the app imports into (ctx.contracts) or
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
-import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry } from '../src/browser.ts';
-import { H, ADDRESS, Unreadable, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { H, ADDRESS, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, verifyContents, type Contents } from './inner.ts';
+import { leadsTo } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
@@ -23,9 +26,10 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
  * a damaged file; the two cannot be told apart), 'contents' (it opened, but what is inside breaks the format).
  * foreign: 'account'; 'network' (another networkId, or another genesis under another name); 'restarted' (the same networkId, but the
  * chain was started again since); 'contract' (N3).
- * busy: 'other-network' (this vault holds another network's states), 'entry-unreadable', 'tell-first' (I35), 'open-call', 'era', 'no-point'.
+ * busy: 'other-network' (this vault holds another network's states), 'entry-unreadable', 'tell-first' (I35), 'open-call', 'era', 'no-point', 'no-deploys' (I64: the file carries a deployment, and this
+ * import was given no journal of deployments).
  */
-export type ImportWhy = 'file' | 'password' | 'contents' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point';
+export type ImportWhy = 'file' | 'password' | 'contents' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
@@ -50,6 +54,15 @@ export interface ImportContext {
   password: string;
   vault: VaultPort;
   guard: GuardLike;
+  /**
+   * I64: where a deployment that was under way travels to: the journal of deployments (null: there is none), and the look at the
+   * chain after it was written there. Asked for only when the file carries one. ./start gives it.
+   */
+  deploys?: {
+    journal(): JournalStore | null; reconcile(): Promise<ReadonlyArray<{ entry?: { id: string }; outcome: string }>>;
+    /** A restore that was cut off had this row still to write: what it left is no sign that the device settled the deployment. */
+    unfinished?(rowKey: string): boolean;
+  };
   /** The network the app runs on: a file of another networkId is foreign. */
   networkId: string;
   /**
@@ -80,7 +93,9 @@ export type ImportChoice =
 export interface ImportRow {
   /** Journal key keyOf(address, id, scope), or `signing-key:<address>`. Absent on a whole-file row. */
   key?: string;
-  target?: { contractAddress: string; privateStateId?: string; signingKey?: true };
+  target?: { contractAddress: string; privateStateId?: string; signingKey?: true; deployment?: true };
+  /** I64, a deployment only: what this device holds once it has landed (keys and state hashes, as ExportResult.held). */
+  leadsTo?: Array<{ key: string; hashes: string[] }>;
   verdict: Verdict;
   /** carried: the relation underneath (same / fresh / newer). */
   base?: 'same' | 'fresh' | 'newer';
@@ -120,6 +135,7 @@ export interface ImportReport {
   applied?: 'all' | 'none' | 'partial';
 }
 
+interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore }
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
@@ -149,11 +165,13 @@ const SAY: Record<Relation, string> = {
   unknown: 'no relation can be told (a cloned vault, or more than 16 forks): not judged, a person takes one side',
 };
 
-function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, why: ImportWhy, head: Omit<ImportReport, 'rows'> = {}): { report: ImportReport; plans: Plan[] } {
-  return { report: { ...head, rows: [{ verdict, changed: false, detail, why }] }, plans: [] };
+/** deployed: the deployments to write into the journal of deployments. */
+interface Judged { report: ImportReport; plans: Plan[]; deployed: Deployed[] }
+function wholeFile(verdict: 'unreadable' | 'foreign', detail: string, why: ImportWhy, head: Omit<ImportReport, 'rows'> = {}): Judged {
+  return { report: { ...head, rows: [{ verdict, changed: false, detail, why }] }, plans: [], deployed: [] };
 }
 
-async function judge(text: unknown, ctx: ImportContext): Promise<{ report: ImportReport; plans: Plan[] }> {
+async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   if (!ctx || typeof ctx.password !== 'string' || !ctx.vault || !ctx.guard || typeof ctx.networkId !== 'string') throw new PortableConfigError('import needs { password, vault, guard, networkId, indexerUri | anchor }');
   // N3 (가): the target contracts, as contract addresses (lower case, no 0x); anything else is the app's mistake
   let allowed: Set<string> | null = null;
@@ -262,7 +280,28 @@ async function judge(text: unknown, ctx: ImportContext): Promise<{ report: Impor
   for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;
   // 2.2.2 / 3.3 row 3: a carried entry whose key has no point is busy (nothing to put under it)
   for (const [key, e] of c.carried) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
-  return { report: { ...head, rows }, plans };
+  // I64: a deployment whose key this device does not hold is journaled here; the chain decides it as on the device that made it
+  const deployed: Deployed[] = [];
+  for (const e of c.deployments) {
+    const row: ImportRow = { key: `deployment:${e.contractAddress}`, target: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, deployment: true }, verdict: 'carried', changed: false, detail: 'a contract deployment of the source device: it is journaled here and settled from the chain', leadsTo: leadsTo(e), sourceMayContinue: true };
+    rows.push(row);
+    const busy = (why: ImportWhy, detail: string) => { row.verdict = 'busy'; row.why = why; row.detail = detail; delete row.leadsTo; };
+    if (allowed && !allowed.has(e.contractAddress)) { row.verdict = 'foreign'; row.why = 'contract'; row.detail = 'a deployment of another contract than the ones this app imports into (ctx.contracts): not imported'; delete row.leadsTo; continue; }
+    if (away) { busy('other-network', 'this vault holds another network\'s states (foreign-network): archive() first'); continue; }
+    if (eraOf(e) !== era) { busy('era', `the deployment was built for ledger era ${eraOf(e)}, this guard reads ${era} (I37)`); continue; }
+    const journal = ctx.deploys?.journal() ?? null;
+    if (!journal) { busy('no-deploys', 'the backup carries a contract deployment and this import has no journal of deployments (./start has one): not imported'); continue; }
+    let dev: JournalEntry | null;
+    try { dev = await journal.get(e.key); } catch { busy('entry-unreadable', 'this device has an unreadable record of this deployment: discard it first'); continue; }
+    if (dev && dev.id !== e.id) { busy('open-call', 'this device holds another deployment at this address: reconcile() it first'); continue; }
+    const key = await vault.meta({ kind: 'signing', key: `signing-key:${e.contractAddress}`, contractAddress: e.contractAddress });
+    // the key goes last into the vault (I61): with it here, this device has settled the deployment, or imported its result
+    const settled = !!key && key.stateHash !== 'absent' && (e.landed !== undefined ? !ctx.deploys?.unfinished?.(row.key!) : (isDeploymentState(e.nextPrivateState) && key.stateHash === H(e.nextPrivateState.signingKey)));
+    if (dev || settled) { row.verdict = 'same'; row.detail = 'this device already has this deployment: nothing to write'; continue; }
+    if (e.landed !== undefined && !c.signing.has(e.contractAddress)) { rows.pop(); continue; } // a marker whose key is not in the file: nothing to tell
+    deployed.push({ row, entry: e, journal });
+  }
+  return { report: { ...head, rows }, plans, deployed };
 }
 
 /** Verdicts only: nothing is written (the vault may settle an interrupted write of its own, 1.2.5). */
@@ -277,9 +316,9 @@ const answers = (ch: ImportChoice, row: ImportRow) =>
   : row.needs === 'allowDelete';
 
 export async function importBackup(text: unknown, ctx: ImportContext, choices: Record<string, ImportChoice> = {}): Promise<ImportReport> {
-  const { report, plans } = await judge(text, ctx);
+  const { report, plans, deployed } = await judge(text, ctx);
   const emit = (r: ImportRow) => { try { ctx.onImport?.({ backupId: report.backupId, key: r.key, verdict: r.verdict, changed: r.changed, detail: r.detail }); } catch { /* the app's handler */ } };
-  if (!plans.length && report.rows.length && report.rows[0].key === undefined) { report.applied = 'none'; report.rows.forEach(emit); return report; }
+  if (!plans.length && !deployed.length && report.rows.length && report.rows[0].key === undefined) { report.applied = 'none'; report.rows.forEach(emit); return report; }
 
   // 0.10: every choice is checked against the device value and verdict judged just now, before anything is written
   const byKey = new Map(plans.map((x) => [x.row.key!, x]));
@@ -320,7 +359,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   const NOT_WRITTEN = '; not written: another key of this import could not be written (all or nothing)';
   const skip = (t: Todo) => { t.x.row.outcome = 'not-written'; t.x.row.detail += NOT_WRITTEN; if (t.act === 'carry') t.x.row.carriedEntry = 'not-written'; };
 
-  if (todo.length) await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!));
+  if (todo.length || deployed.length) await ctx.beforeWrite?.([...todo.map((t) => t.x.row.key!), ...deployed.map((x) => x.row.key!)]);
   // N3 (나) before the first write: every device value read again (meta, and the state itself for the put-back)
   const prev = new Map<Plan, unknown>();
   let failed: Plan | null = null;
@@ -339,6 +378,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   }
   if (failed) {
     for (const t of todo) if (t.x !== failed) skip(t);
+    for (const x of deployed) { x.row.outcome = 'not-written'; x.row.carriedEntry = 'not-written'; x.row.detail += NOT_WRITTEN; }
     report.applied = 'none';
     report.rows.forEach(emit);
     return report;
@@ -373,12 +413,25 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     carried.push(x);
     if (writeState) await write(x, expect, 'copy');
   };
+  // I64: a deployment that is open goes first: it goes back exactly (its entry is removed) while nothing has settled it, and it
+  // needs nothing else of the file. The mark of one that landed goes last: it says that key and state are stored here
+  const written: Deployed[] = []; let lost = false;
+  const place = async (list: Deployed[]) => {
+    for (const x of list) {
+      if (failed || lost) { x.row.outcome = 'not-written'; x.row.carriedEntry = 'not-written'; x.row.detail += NOT_WRITTEN; continue; }
+      try {
+        if (!await x.journal.create(x.entry)) throw new PortRaceError('another entry is there now');
+        x.row.changed = true; x.row.carriedEntry = 'written'; written.push(x);
+      } catch (err) { lost = true; x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; it could not be journaled here (${nameOf(err)}): nothing written`; }
+    }
+  };
+  await place(deployed.filter((x) => x.entry.landed === undefined));
   // N3 (나): keys the device holds first (they go back exactly), fresh keys next, carried calls last (a journaled call
   // cannot be taken back through the guard's public surface); the first failure stops the rest
   const neverHeld = (x: Plan) => x.d === null || (x.d.tombstone === true && x.d.undone === true);
   const rank = (t: Todo) => t.act === 'carry' ? 2 : neverHeld(t.x) ? 1 : 0;
   for (const t of [...todo].sort((p, q) => rank(p) - rank(q))) {
-    if (failed) { skip(t); continue; }
+    if (failed || lost) { skip(t); continue; }
     const x = t.x;
     if (t.act === 'carry') { await carry(x, t.expect, t.writeState); continue; }
     if (await write(x, t.expect, t.act)) {
@@ -386,9 +439,14 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       if (t.act === 'rollback') x.row.detail += '; rolled back on an operator\'s choice: the chain may be ahead of this state';
     }
   }
+  await place(deployed.filter((x) => x.entry.landed !== undefined));
   // N3 (나): put back what this import wrote, newest first, each only while it still holds the backup's value
   let stays = false;
-  if (failed) {
+  if (failed || lost) for (const x of written) {
+    try { await x.journal.remove(x.entry.key, x.entry.id); x.row.outcome = 'undone'; x.row.changed = false; x.row.carriedEntry = 'not-written'; x.row.detail += '; taken back (all or nothing: another key failed)'; }
+    catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be taken back (${nameOf(err)}): it stays journaled here`; stays = true; }
+  }
+  if (failed || lost) {
     for (const x of done.reverse()) {
       try {
         const now = await ctx.vault.meta(x.slot);
@@ -404,7 +462,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       } catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be put back (${nameOf(err)}): the backup value stays for this key`; stays = true; }
     }
   }
-  if (carried.length && failed) stays = true; // a journaled call stays and is settled from the chain (3.7)
+  if (carried.length && (failed || lost)) stays = true; // a journaled call stays and is settled from the chain (3.7)
   if (carried.length) {
     const rs = await ctx.guard.reconcile();
     for (const x of carried) {
@@ -412,7 +470,11 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       if (r) x.row.outcome = r.outcome; else x.row.outcome ??= 'not-settled';
     }
   }
-  report.applied = !failed ? 'all' : stays ? 'partial' : 'none';
+  if (written.length && !failed && !lost) {
+    const rs = await ctx.deploys!.reconcile();
+    for (const x of written) x.row.outcome = rs.find((y) => y.entry?.id === x.entry.id)?.outcome ?? 'not-settled';
+  }
+  report.applied = !failed && !lost ? 'all' : stays ? 'partial' : 'none';
   report.rows.forEach(emit);
   return report;
 }

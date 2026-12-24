@@ -73,6 +73,24 @@ function saveFile(file: File) {
 - **`backupNotice`는 "지금 데이터가 다 든 파일을 만들었는가"만 알려요.** 첫 참여 뒤와 데이터가 바뀔 때마다 문장이 오고, 파일을 만들면 사라져요. 사람이 그 파일을 저장했는지는 몰라요. 그래서 `makeBackup()`은 버튼에만 두고 저절로 부르지 마세요.
 - 새 데이터를 덮어쓰지 않아요. 저장해 둔 파일을 같은 기기에서 다시 골라 보면 파일과 코드가 맞는지 확인할 수 있어요.
 
+## 계약을 배포하는 앱이라면
+
+사용자가 새 계약을 만드는 앱(방 만들기, 모금함 열기 등)만 읽으면 돼요. `deployContract` 대신 `cg.deploy`를 써요. 일반 SDK로는 배포 도중에 탭이 닫히면 계약은 올라갔는데 **계약 관리용 서명 키, 첫 비공개 데이터, 주소**가 이 기기에 남지 않아요.
+
+```ts
+for (const r of cg.recovered) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); // 지난번에 끊긴 배포. 문장은 위 코드가 이미 보여요
+async function onCreateButton() {
+  const d = await cg.deploy({ compiledContract, privateStateId: 'owner', initialPrivateState, args: [] }); // 던지지 않아요
+  if (d.contractAddress) keepAddress(d.contractAddress);    // 앞서 누른 배포가 이미 끝나 있었을 때도 그 주소가 와요
+  if (!d.ok) return show(d.advice.text);
+  room = d.contract;                                        // join()이 주는 것과 같아요: room.callTx.…
+}
+```
+
+- 주소, 서명 키, 첫 비공개 데이터를 **보내기 전에** 이 기기에 암호화해 적어요. 도중에 끊겨도 다시 열면 "배포됐어요(주소)"와 "배포되지 않았어요" 중 하나로 끝나요. 배포됐으면 바로 쓸 수 있고, 안 됐으면 남겨 둔 키도 지워요.
+- 결과를 못 들은 채 또 누르면 모르고 계약을 두 개 만들지 않아요. 확인하는 동안은 보내지 않고, 이미 배포됐으면 한 번 멈춰 그 주소를 알려요.
+- 가던 배포도 백업 파일에 들어가요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
+
 ## 꼭 알아 둘 한계
 
 1. **마지막 백업 파일 뒤에 바뀐 것과, 백업한 적 없는 데이터는 기기를 잃으면 되찾지 못해요.** 복구한 기기는 자기가 받은 파일이 가장 새것인지 늘 알지는 못해요(파일 이름에 날짜와 시각이 있어요).
@@ -80,6 +98,6 @@ function saveFile(file: File) {
 3. **이 기기를 쓸 수 있는 사람과 이 사이트의 코드는 데이터와 복구 코드를 읽을 수 있어요.** 브라우저 데이터를 지우면 백업 파일 말고는 남지 않아요.
 4. **다른 기기에서 보낸 요청은 몰라요.** 두 번 하면 안 되는 일은 계약이 막아야 해요(예: nullifier).
 5. `joinAsNew()`는 사람이 "처음 참여"를 눌렀을 때만 불러요. 전에 참여한 사람이 누르면 새 비밀로 시작해 예전 것과 갈라져요.
-6. 배포(`deployContract`) 도중의 끊김, 다른 저장소에 있던 예전 데이터 옮기기는 하지 않아요.
+6. `cg.deploy`를 거치지 않은 배포(`deployContract`)의 끊김은 지키지 않아요. 다른 저장소에 있던 예전 데이터도 옮기지 않아요.
 
 나머지 한계, 정해 둔 값, 시험 결과는 [START-DETAILS.md](START-DETAILS.md)에 있어요.

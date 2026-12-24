@@ -2,7 +2,7 @@
 // shared by the export's self-check and the import.
 import { seal, unseal, deriveKey, newSalt, encode, decode } from '../src/seal.ts';
 import { keyOf, type JournalEntry } from '../src/browser.ts';
-import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, entryFault, type BackupPayload, type BackupFile } from './format.ts';
+import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, type BackupPayload, type BackupFile } from './format.ts';
 import { withStaging } from './staging.ts';
 
 /** encode(payload) sealed with deriveKey(password, fresh salt): the four outer fields and nothing else (2.1.1). */
@@ -40,6 +40,8 @@ export interface Contents {
   signing: Map<string, unknown>;
   /** Carried entries by key, each passed entryFault. */
   carried: Map<string, JournalEntry>;
+  /** I64: deployments, each passed deploymentFault. */
+  deployments: JournalEntry[];
 }
 
 /**
@@ -92,5 +94,12 @@ export async function verifyContents(p: BackupPayload, password: string): Promis
     if (carried.has(e.key)) throw new Unreadable('two carried entries for one key');
     carried.set(e.key, e);
   }
-  return { states, signing, carried };
+  const deployments = p.deployments ?? [], keys = new Set<string>();
+  for (const e of deployments) {
+    const fault = deploymentFault(e, p.source.scope, p.network.genesis);
+    if (fault) throw new Unreadable(fault);
+    if (keys.has(e.key) || carried.has(e.key)) throw new Unreadable('two carried entries for one key');
+    keys.add(e.key);
+  }
+  return { states, signing, carried, deployments };
 }

@@ -2,7 +2,7 @@
 // entries (submitting / submitted) carried whole (2.3.3); states moved into the in-memory staging store and exported
 // with the official exportPrivateStates per contract; the payload checked as an import would (2.2.2) and sealed.
 import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, entryFault, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type PrivateStateExport, type SigningKeyExport } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { withStaging } from './staging.ts';
@@ -15,6 +15,8 @@ export interface ExportOptions {
   vault: VaultPort;
   /** The guard's own journal store: entries are read from it, first, key by key (2.3.2). */
   journal: JournalStore;
+  /** I64: the journal of deployments (./start), if this device has one: read before the vault, like `journal`. */
+  deploys?: JournalStore;
   /** The network the app runs on (with the genesis read now it is the file's NetworkIdentity, 0.5). */
   networkId: string;
   indexerUri?: string;
@@ -28,7 +30,9 @@ export interface ExportOptions {
   app?: string;
 }
 export interface ExportResult {
-  file: string; backupId: string; skipped: Array<{ key: string; reason: 'busy' | 'outside-range' }>; carried: number;
+  file: string; backupId: string; carried: number;
+  /** deployment (I64): the key is one of the journal of deployments: being made right now (nothing sent yet), of another network, or not readable. */
+  skipped: Array<{ key: string; reason: 'busy' | 'outside-range'; deployment?: 'open' | 'other-network' | 'unreadable' }>;
   /**
    * What is in the file: every key (journal key, or `signing-key:<address>`) with the hash of its state, and beside it the
    * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
@@ -36,6 +40,10 @@ export interface ExportResult {
    */
   held: Array<{ key: string; hashes: string[] }>;
 }
+
+/** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
+export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] }> => (isDeploymentState(e.nextPrivateState)
+  ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }, { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
 const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map((a) => ({ lineage: a.lineage, generation: a.generation })), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
@@ -106,6 +114,21 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     for (const u of jl.unreadable) if (isSideKey(u.key)) asideSlots.add(lockKeyOf(u.key));
   } catch { listed = false; }
 
+  // I64: the deployments too are read before the vault: one that lands in between is then in both, never in neither
+  const deployments: JournalEntry[] = [];
+  if (o.deploys && !o.keys) {
+    let jl: Awaited<ReturnType<JournalStore['list']>>;
+    try { jl = await o.deploys.list(); } catch { jl = { entries: [], unreadable: [{ key: 'deployments', error: '' }] }; }
+    for (const u of jl.unreadable) skipped.push({ key: u.key, reason: 'busy', deployment: 'unreadable' });
+    for (const { req: _req, ...e } of jl.entries) {
+      if (e.scope !== scope) continue; // another account's: in that account's backups
+      const x: JournalEntry = { ...e, contractAddress: e.contractAddress.toLowerCase() };
+      if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; }
+      if (!deploymentFault(x, scope, network.genesis)) deployments.push(x);
+      else skipped.push({ key: e.key, reason: 'busy', deployment: normGenesis(e.network) !== network.genesis ? 'other-network' : 'open' });
+    }
+  }
+
   // per key: journal first (2.3.2), then point and state
   const taken: Taken[] = [];
   const journal: JournalEntry[] = [];
@@ -170,6 +193,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     anchor: { height: anchor.height, blockHash: anchor.blockHash, chainTime: anchor.chainTime },
     source: { vaultId: vault.vaultId, scope, callGuard: PORTABLE_SOURCE, ...(o.app ? { app: o.app } : {}) },
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
+    ...(deployments.length ? { deployments } : {}),
     ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
@@ -180,5 +204,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])] })),
     ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash] })),
   ];
+  // what a deployment leads to once it lands
+  for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
   return { file: await sealPayload(payload, o.password), backupId, skipped, carried: journal.length, held };
 }

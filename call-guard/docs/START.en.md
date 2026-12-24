@@ -73,6 +73,24 @@ function saveFile(file: File) {
 - **`backupNotice` says only whether a file with all of the present data was made.** A sentence comes after the first participation and whenever the data changed, and goes away when a file is made. Whether the person saved that file is not known. So put `makeBackup()` on a button and never call it by itself.
 - It never overwrites newer data. Choosing the saved file again on the same device is a way to check that file and code work together.
 
+## If your app deploys contracts
+
+Only for apps whose users create a new contract (open a room, start a fundraiser). Use `cg.deploy` instead of `deployContract`. With the plain SDK, when the tab closes in the middle of a deployment, the contract is on chain but **its maintenance signing key, the first private data and the address** are not on this device.
+
+```ts
+for (const r of cg.recovered) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); // one that was cut off last time; the code above already shows its sentence
+async function onCreateButton() {
+  const d = await cg.deploy({ compiledContract, privateStateId: 'owner', initialPrivateState, args: [] }); // never throws
+  if (d.contractAddress) keepAddress(d.contractAddress);    // also when the deployment pressed before was already done: its address
+  if (!d.ok) return show(d.advice.text);
+  room = d.contract;                                        // what join() gives: room.callTx.…
+}
+```
+
+- The address, the signing key and the first private data are written on this device, encrypted, **before anything is sent**. A deployment that is cut off ends as "deployed (address)" or "not deployed" when the page is opened again. If it is deployed you can use it at once; if not, the key kept for it is removed.
+- Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
+- A deployment on its way is in the backup file too. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
+
 ## Limits you must know
 
 1. **What changed after the last backup file, and data that was never backed up, cannot be brought back when the device is lost.** A restored device cannot always tell whether the file it got is the newest one (the file name has the date and time).
@@ -80,6 +98,6 @@ function saveFile(file: File) {
 3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup file.
 4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract (a nullifier, for example).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before would start with a new secret, apart from the old one.
-6. A cut during a deploy (`deployContract`) is not guarded, and older data in another store is not moved.
+6. A cut during a deployment that does not go through `cg.deploy` (`deployContract`) is not guarded. Older data in another store is not moved.
 
 All other limits, the values decided for you and the test results are in [START-DETAILS.en.md](START-DETAILS.en.md).

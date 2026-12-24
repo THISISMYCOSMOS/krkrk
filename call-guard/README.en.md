@@ -84,7 +84,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 **What the app does**
 - If the app overwrites a state that was already saved, it is not stopped (limit 24). Write a first value with `joinAsNew()`: it refuses when a state is there.
 - It does not redo screen updates or notices that follow a save.
-- A cut in the middle of deploying a contract is not covered.
+- A cut in the middle of deploying a contract is covered only when you deploy with `cg.deploy` of the start path.
 
 **The password**
 - The start path keeps the store's password on this device in plain text. It does not protect against other people using this device or other code on the same site (limit 20).

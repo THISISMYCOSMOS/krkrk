@@ -63,6 +63,7 @@ else {
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
 | `wallet-refused` | the wallet said it refused (`WalletRefusedError`), or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
+| `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
 | `refused-gone` | an earlier refused request never landed; the one after it stands | `show` | no |
 | `double-landing` | the refused request and the one after it may both have landed | `show` | no |

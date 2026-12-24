@@ -13,18 +13,22 @@
 //   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once;
 //   - holdUntold (I50): a request that was cut off and landed is not sent a second time because nobody heard of it: the next
 //     press of the same request, also after a reload or in another tab, is held once and says so.
+//   - deploy() (start/deploy.ts, I60-I65): a contract deployment whose address, signing key and first private state are written
+//     before it is sent, so one that is cut off ends as "deployed at this address" or "not deployed";
 //   - a backup (start/backup.ts, I51-I53): makeBackup() gives one encrypted file with everything this device holds and the
 //     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { createCallGuard, IndexedDbJournalStore, InvariantError, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { type AnchorReader } from '../portable/index.ts';
 import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
+import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupResult, RestoreResult } from './backup.ts';
+export type { DeployOutcome, DeploySpec } from './deploy.ts';
 
 export interface StartOptions {
   /** The midnight-js providers the DApp already builds. Its privateStateProvider is replaced by the vault. */
@@ -59,6 +63,8 @@ export interface StartOptions {
  */
 export interface StartEnvironment {
   journal?: JournalStore;
+  /** The journal of deployments: another store than `journal`. With `journal` and without it, deploy() sends nothing. */
+  deployJournal?: JournalStore;
   liveness?: Liveness;
   locks?: LockManagerLike;
   levelFactory?: (name: string) => any;
@@ -68,6 +74,8 @@ export interface StartEnvironment {
   sdk?: Sdk;
   /** findDeployedContract (default: @midnightntwrk/midnight-js-contracts). */
   find?: (providers: any, options: any) => Promise<any>;
+  /** createUnprovenDeployTx (default: the same package). */
+  buildDeploy?: (providers: any, options: any) => Promise<any>;
   timing?: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
@@ -88,6 +96,11 @@ export interface Recovery {
    */
   result?: unknown;
   resultMissing?: 'not-recorded' | 'not-encodable';
+  /**
+   * Only on a contract deployment (deploy()). onChain: the chain shows the contract at contractAddress; with outcome 'stored' its
+   * signing key and first private state are on this device: join() it. Before that the address is not a contract yet.
+   */
+  deployment?: { contractAddress: string; privateStateId: string; onChain: boolean };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -129,6 +142,14 @@ export interface StartSession {
   join(spec: JoinSpec): Promise<JoinResult>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
   joinAsNew(spec: JoinSpec, initialPrivateState: unknown): Promise<JoinResult>;
+  /**
+   * Deploys a contract and joins it. Its address, maintenance signing key and first private state are written on this device
+   * before anything is sent, and are usable at once after a deployment that was cut off: `recovered` / onChange then give a
+   * Recovery with `deployment`. While an earlier deployment with this privateStateId is not known to have ended nothing new is
+   * sent; one that landed and nobody was told holds the next deploy() once ('already-done', contractAddress). Never throws,
+   * except for a spec that is wrong before any person sees the page.
+   */
+  deploy(spec: DeploySpec): Promise<DeployOutcome>;
   /** Look at the chain for every open call now (also run at start and by the built-in watch). */
   recover(): Promise<Recovery[]>;
   /**
@@ -144,10 +165,12 @@ export interface StartSession {
   restoreBackup(file: Blob | string, code: string): Promise<RestoreResult>;
   /** What recover() found when the session started. Once read here, an outcome is not given to onChange a second time. */
   readonly recovered: Recovery[];
-  /** The providers with the vault in place (use them for deployContract and anything else). */
+  /** The providers with the vault in place (for anything the start path does not do; a deployContract() with them is not protected: use deploy()). */
   providers: any;
   /** The pieces, for anything the start path does not do. */
   guard: ReturnType<typeof createCallGuard>; vault: Vault;
+  /** The guard of the deployments (its circuitId is '(deploy)'); undefined on a device that has not deployed. */
+  readonly deployGuard: ReturnType<typeof createCallGuard> | undefined;
   /** Stops the built-in watch. */
   stop(): void;
 }
@@ -263,6 +286,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     missing,
     name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: settleAll },
+    deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
@@ -274,16 +298,30 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
+  const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
+  const deploys = createDeploys({
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
+    exists: async () => {
+      if (deployJournal !== undefined) return deployJournal !== null;
+      try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === deploysName); } catch { return true; } // not to be told: opened, which makes an empty one
+    },
+    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
+    build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
+    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs),
+  });
   const view = (r: SettleResult): Recovery => {
+    if (deploys.mine(r)) return deploys.view(r);
     const { advice, sendAgain } = r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };
+  const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
-    const rs = await settleAll(); backups.look();
+    const rs = await settleEvery(); backups.look();
     return rs.map(view);
   }
-  const first = await stage('start-failed', settleAll); backups.look();
+  const first = await stage('start-failed', settleEvery); backups.look();
   const recovered = first.map(view);
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
@@ -291,13 +329,23 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
     during = null; last = rs;
-    const rows = rs.filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+    const rows = rs.filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     try { opts.onChange?.([...stalled.values(), ...extra, ...rows.map((x) => x.r)]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
+  // two journals, one onChange: the rows of one go out with what is still open in the other
+  const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
+  async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
+    const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
+    now[which] = rs; backups.look();
+    if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
+    const open = new Set((await (other === 'calls' ? guard : deploys.guard!).pending().catch(() => ({ entries: [] as { id: string }[] }))).entries.map((e) => e.id));
+    now[other] = now[other].filter((x) => x.entry === undefined || open.has(x.entry.id));
+    change([...now.calls, ...now.deploys]);
+  }
   const watch = guard.watch({
-    onChange: (rs: SettleResult[]) => { backups.look(); change(rs); },
+    onChange: (rs: SettleResult[]) => void changed('calls', rs),
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
@@ -312,7 +360,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     } catch (error) {
       const said = adviceForError(error, ctx);
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
-      if (said.advice.code === 'unknown') void watch.check().then(change, () => {});
+      if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
     } finally { backups.look(); }
   };
@@ -364,9 +412,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
   };
 
+  deploys.look();
+  /** A deployment of this very contract that is not settled here comes first (I65). */
+  const deploying = async (spec: JoinSpec): Promise<JoinResult | null> => {
+    try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
+  };
+
   return {
     async join(spec) {
       checkSpec(spec);
+      const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
       catch (error) {
@@ -383,6 +438,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async joinAsNew(spec, initialPrivateState) {
       checkSpec(spec);
+      const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
         return attach(spec);
@@ -397,12 +453,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return attach(spec);
     },
+    async deploy(spec) { try { return await deploys.deploy(spec); } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); return r; },
     get recovered() { recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); return recovered; },
     providers,
-    guard, vault,
-    stop: () => { watch.stop(); backups.stop(); },
+    guard, vault, get deployGuard() { return deploys.guard; },
+    stop: () => { watch.stop(); deploys.stop(); backups.stop(); },
   };
 }

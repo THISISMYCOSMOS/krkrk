@@ -20,6 +20,8 @@ export type AdviceCode =
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
   | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
   | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract'
+  // I60-I65: a contract deployment (deploy()) that landed: where, and that its key and first state are on this device
+  | 'deployed'
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
@@ -167,6 +169,11 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '앱이 가리키는 계약이 이 네트워크에 없거나 이 앱과 맞지 않아요. 아무것도 바뀌지 않았고 다시 해도 같으니, 앱 운영자에게 알려 주세요.',
     en: 'The contract this app points to is not on this network or does not fit this app. Nothing changed and trying again will not help; please tell the app\'s team.',
   },
+  // {address}: the contract address, the only part of a deployment that a person needs to see (deploymentAdvice)
+  'deployed': {
+    ko: '끊겼던 계약 배포가 끝났고, 계약의 서명 열쇠와 첫 비공개 데이터를 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'A contract deployment that was interrupted is done, and the contract\'s signing key and first private data are saved on this device. Contract address: {address}',
+  },
   // The words say "a file was made", never "you are backed up": only the person knows whether the file and the code are safe.
   'backup-missing': {
     ko: '이 지갑 계정으로 이 기기에 저장한 비공개 데이터는 아직 백업 파일이 없어요. 이 기기를 잃으면 되찾을 수 없으니 백업 파일을 만들어 주세요.',
@@ -277,6 +284,44 @@ export const SAY = {
   refusedLandedOther: {
     ko: '지갑이 거절했다던 앞 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 방금 누른 요청은 보내지 않았으니 다시 눌러 주세요.',
     en: 'An earlier request the wallet said it refused got onto the chain after all and is now saved on this device. The request you just made was not sent, so please make it again.',
+  },
+  // deploy() (I60-I65). 'deployed' three times, 'checking', 'previous-call-open', 'did-not-land', 'wallet-refused', 'landed-but-changed', 'other-account'
+  /** The press that is held, once: the one before it landed and nobody had been told. */
+  deployHeld: {
+    ko: '앞서 누른 배포가 이미 끝나 있었어요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
+    en: 'The deployment you started before is already done. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
+  },
+  deployNotJoined: {
+    ko: '계약은 배포됐고 서명 열쇠와 첫 비공개 데이터도 이 기기에 저장했는데, 지금 계약에 연결하지 못했어요. 다시 배포하지 말고 이 페이지를 새로 고쳐 주세요. 계약 주소: {address}',
+    en: 'The contract is deployed and its signing key and first private data are saved on this device, but this page could not connect to it just now. Please do not deploy again; reload this page. Contract address: {address}',
+  },
+  deployRefusedLanded: {
+    ko: '지갑이 거절했다던 배포가 결국 체인에 들어갔고, 계약의 서명 열쇠와 첫 비공개 데이터를 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'The deployment the wallet said it refused got onto the chain after all, and the contract\'s signing key and first private data are saved on this device. Contract address: {address}',
+  },
+  deployChecking: {
+    ko: '배포가 체인에 들어갔는지 확인하고 있어요. 다시 배포하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인하고 계약 주소를 알려 드려요.',
+    en: 'Checking whether the deployment got onto the chain. Please wait and do not deploy again; if you close this page, the check goes on next time you open it and you are told the contract address.',
+  },
+  deployOpen: {
+    ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
+    en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done.',
+  },
+  deployGone: {
+    ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
+    en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
+  },
+  deployRefused: {
+    ko: '지갑에서 배포를 승인하지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
+  },
+  deployChanged: {
+    ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 계약 주소: {address}',
+    en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. Contract address: {address}',
+  },
+  accountChanged: {
+    ko: '이 페이지를 연 뒤에 지갑 계정이 바뀌어서 배포하지 않았어요. 배포할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
+    en: 'The wallet account changed after this page was opened, so nothing was deployed. Please choose the account to deploy with in your wallet, reload this page and try again.',
   },
   // makeBackup() and restoreBackup(): 'previous-call-open' three times, 'refused-landed', 'state-missing', 'backup-older', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
@@ -490,9 +535,9 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
 
 /** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': an earlier request (refused, or not to be sent again) landed; this one was not sent. */
 export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
-const statusOf = (code: AdviceCode): CallStatus =>
+export const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' ? 'refused'
-  : code === 'refused-landed' ? 'already-done'
+  : code === 'refused-landed' || code === 'deployed' ? 'already-done'
   : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
     : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' ? 'did-not-land'
@@ -540,4 +585,33 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     return { status: 'not-sent', advice: show(why, c), sendAgain: why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
+}
+
+/** What is known of one deployment: its settle result, and whether a later deploy() already went past it (a refused one). */
+export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }
+/** A sentence about a deployment, with its address where it names one. */
+export const deploymentAdvice = (code: AdviceCode, c: AdviceContext, address = '', what?: keyof typeof SAY): Advice => {
+  const a = code === 'checking' || code === 'previous-call-open' ? auto(code, c) : show(code, c);
+  return { ...a, text: (what ? SAY[what][c.lang] : a.text).replaceAll('{address}', address) };
+};
+/** adviceForOutcome for a deployment (reconcile() row, or what deploy() itself ended with): the same outcomes, in words about a contract. */
+export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { advice: Advice; sendAgain: boolean } {
+  const say = (code: AdviceCode, what: keyof typeof SAY | undefined, sendAgain = false) => ({ advice: deploymentAdvice(code, c, d.address, what), sendAgain });
+  if (d.outcome === 'stored') return say('deployed', d.refused || d.reason === 'refused-landed' ? 'deployRefusedLanded' : undefined);
+  if (d.outcome === 'dropped') return d.passed ? { advice: show('refused-gone', c), sendAgain: false } : say('did-not-land', 'deployGone', true);
+  if (d.outcome === 'conflict') return say('landed-but-changed', 'deployChanged');
+  if (d.outcome === 'pending' || d.outcome === 'busy') {
+    if (d.passed) return say('checking', 'refusedAside');
+    if (d.refused) return say('wallet-refused', 'deployRefused', true); // (not 'hand-over-refused': it was taken before, and can land)
+    return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');
+  }
+  return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });
+}
+/** adviceForError for what a deployment threw. */
+export function adviceForDeployError(e: unknown, c: AdviceContext, address: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+  const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
+  if (e instanceof CallNotStoredError) return pick(adviceForDeployment({ outcome: e.outcome, address, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}) }, c));
+  if (e instanceof PendingCallError) return pick({ advice: deploymentAdvice('previous-call-open', c, address, 'deployOpen'), sendAgain: false });
+  if (wasRefused(e)) return pick(adviceForDeployment({ outcome: 'pending', address, refused: true }, c));
+  return adviceForError(e, c);
 }

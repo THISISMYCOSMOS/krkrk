@@ -689,17 +689,17 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok(`table: ${OUT.length} outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; ${ADVICE_CODES.length} codes have text`);
 }
 
-// ---- 7. docs/START.md and START.en.md: the first code block is at most 20 lines, the same in both, and both blocks type-check
-// together (the second one is the app's saveFile); every advice code and every limit number is in both START-DETAILS
+// ---- 7. docs/START.md and START.en.md: the first code block is at most 20 lines, the same in both, and all blocks type-check
+// together (the second one is the app's saveFile, the third is for an app that deploys contracts); every advice code and every limit number is in both START-DETAILS
 {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const doc = (f: string) => readFileSync(path.join(root, 'docs', f), 'utf8');
-  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 2, `${f}: the code and saveFile`); return m; };
-  const [ko, save] = blocks('START.md'), [en, saveEn] = blocks('START.en.md');
+  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, saveFile and deploying`); return m; };
+  const [ko, save, deploy] = blocks('START.md'), [en, saveEn, deployEn] = blocks('START.en.md');
   const lines = ko.trimEnd().split('\n').length;
   assert.ok(lines <= 20, `START.md code is ${lines} lines`);
   const code = (s: string) => s.split('\n').map((l) => l.replace(/\/\/.*$/, '').trimEnd()).join('\n');
-  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments aside)'); assert.equal(save, saveEn);
+  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments aside)'); assert.equal(save, saveEn); assert.equal(code(deploy), code(deployEn));
   assert.ok(Math.max(...ko.split('\n').map((l) => l.replace(/\s*\/\/.*$/, '').length)) <= 150, 'no line is a paragraph');
   for (const [f, s] of [['START.md', ko], ['START.en.md', en]] as const) assert.match(doc(f), new RegExp(`\\(${lines}(줄| lines)\\)`), `${f} heading says ${lines}`);
   for (const f of ['START-DETAILS.md', 'START-DETAILS.en.md']) { const d = doc(f); for (const c of ADVICE_CODES) assert.ok(d.includes(`\`${c}\``), `${f} names ${c}`); }
@@ -711,8 +711,9 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
       'declare function show(s: string): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
-      save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))),
-      'export { vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
+      'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
+      save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
+      'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: [] }, files: ['start-doc.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });

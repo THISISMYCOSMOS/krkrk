@@ -497,6 +497,8 @@ export interface GuardOptions {
    */
   holdUntold?: boolean;
   sdk?: Sdk;
+  /** @internal ./start (deployments): what loads the SDK when `sdk` is not given. Default: midnight-js (loadSdk). */
+  loadSdk?: () => Promise<Sdk>;
   /**
    * I27: the account this guard works for. Recommended: walletProvider.getCoinPublicKey() (the value midnight-js uses
    * as the private-state store's accountId), or your own account id. Not secret (it is in events and pending()).
@@ -1190,7 +1192,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** The SDK: the one given, or midnight-js loaded once (I46: it must read the era this guard has used since it was created). */
   async function sdkNow(): Promise<Sdk> {
     if (!sdk) {
-      const loaded = await loadSdk();
+      const loaded = await (opts.loadSdk ?? loadSdk)();
       invariant((typeof loaded.era === 'string' && loaded.era ? loaded.era : LEDGER_ERA) === ERA, 'I46', `the SDK loaded for ledger era ${String(loaded.era)}, but this guard has read era ${ERA} since it was created; nothing reserved or sent`);
       sdk ??= loaded;
     }
@@ -1961,7 +1963,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           }
           // Handed over but the submit call failed (transport error or node refusal; 1010 is also the answer for a copy of a tx
           // that already landed, ACCEPTANCE-RC3 #4): it may still land. The chain is asked once. Else: with the answer the wait ended on.
-          const r = await confirmKept(mine, await settleOrKeep(mine, () => settle(mine, held, seen, false, true)), journalFault);
+          const r = await confirmKept(mine, await settleOrKeep(mine, () => settle(mine, held, seen, false, options.untold !== true)), journalFault); // untold (./start, I61): the caller has more to do before anyone is told, so the marker stays until it acknowledges
           if (silent && r.outcome === 'pending' && r.reason === 'not-on-chain') r.reason = 'no-wallet-answer';
           if (mark && r.outcome === 'stored') { // a plain result: what the chain shows about it, and nothing left to tell
             if (!(seen?.ok && seen.answer.found)) seen = await look(entry);

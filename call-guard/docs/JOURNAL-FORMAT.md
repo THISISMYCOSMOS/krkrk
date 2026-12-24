@@ -157,6 +157,15 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `get()`·`list()`는 봉투를 푼 항목의 `id`를 `<key>#id`와 맞대요(0.1.1). `#id`가 없거나 다른 호출의 것이면 그 항목은 읽을 수 없음(`JournalUnreadableError`, `list()`는 `unreadable`)이에요. guard의 `reconcile()`은 `unreadable`로 알리고 `discard(key)`로 지워요.
 - 봉투는 있는데 `#id`가 없으면 `put()`·`remove(key, id)`는 아무것도 바꾸지 않고 던져요(I33 나). `#id`가 다른 호출의 것이면 주인 확인은 `#id`를 따라가요: `put()`은 `JournalOwnershipError`, `remove(key, id)`는 그대로 둬요. 시험: `test/idb.unit.ts` "#id: written with every entry …", `test/journal-contract.unit.ts` "[indexeddb] …" 7줄.
 
+### 배포 기록: `<name>-call-guard-deploys` (I60, 시작 길, 2026-12-24)
+
+`cg.deploy`는 같은 형식·같은 암호화의 **다른 데이터베이스**를 써요. 처음 배포할 때(또는 배포가 든 백업을 복구할 때) 만들어져요. 필드는 그대로 27개이고 새 필드는 없어요. 다른 것은 값뿐이에요.
+
+- `circuitId`는 `'(deploy)'`, `contractAddress`는 새 계약의 주소예요(거래를 만들면 정해져요).
+- `nextPrivateState`는 `{ v: 1, signingKey, state }`예요: 계약 관리용 서명 키와 첫 비공개 상태. 봉투 안에만 있어요.
+- 들어갔는데 아무도 못 들은 배포는 `landed` 표시로 남아요. 이때 `nextPrivateState`와 `tx`는 지워져 있어요.
+- 옛 판은 이 데이터베이스를 열지 않아요. 호출 일지에는 배포가 섞이지 않아요.
+
 ### 시험용: `MemoryJournalStore`
 
 같은 규칙(배타적 만들기, `id` 조건부 덮어쓰기·지우기)을 지키는 메모리 저장소예요. 암호화하지 않고 `encode()` 문자열을 그대로 둬요. 시험에만 써요.
