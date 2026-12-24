@@ -90,7 +90,7 @@ async function run(ops: Op[]) {
       } else if (o.t === 'recover' || o.t === 'told') {
         arm(o.d, o.cut, null); const l = await tabs[o.d][0].recover().catch((e) => { if (!devs[o.d].life.dead) throw e; return []; }); given.push(l);
         for (const r of l) if (r.outcome === 'stored' && r.deployment && !devs[o.d].life.dead) { const h = await held(tabs[o.d][0], r.deployment.contractAddress, r.deployment.privateStateId); assert.ok(h.key && h.state, 'I61: told as stored, and it is not'); }
-        for (const r of l) { if (r.deployment?.onChain && !devs[o.d].life.dead) assert.ok(facts.some((m) => m.address === r.deployment!.contractAddress && onChain(m)), 'I65: told as on chain'); if (o.t === 'told' && r.acknowledge) { await r.acknowledge(); if (!devs[o.d].life.dead) { if (r.deployment && !entries(o.d).some((e) => e.contractAddress === r.deployment!.contractAddress)) heard(o.d, r.deployment.contractAddress); count('acknowledged'); } } }
+        for (const r of l) { if (r.deployment?.onChain && !devs[o.d].life.dead) assert.ok(facts.some((m) => m.address === r.deployment!.contractAddress && onChain(m)), 'I65: told as on chain'); if (o.t === 'told' && r.acknowledge) { await r.acknowledge(); if (!devs[o.d].life.dead) { if (r.deployment?.onChain && !entries(o.d).some((e) => e.contractAddress === r.deployment!.contractAddress)) heard(o.d, r.deployment.contractAddress); count('acknowledged'); } } }
         await after(o.d);
       } else if (o.t === 'reload') { for (const s of tabs[o.d]) s.stop(); devs[o.d] = await devs[o.d].died(); arm(o.d, null, null); await open(o.d); }
       else if (o.t === 'make') {

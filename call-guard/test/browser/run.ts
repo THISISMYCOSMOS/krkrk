@@ -362,13 +362,13 @@ const midProof = async (setup: (p: any) => Promise<void>) => {
   await stop(b, profile);
 }
 // 16 (ACCEPTANCE-RC3 caution 2) a reopened page asks and presses while its own pass is settling the call: with real Web Locks
-//   the second pass has the first one's result and the press waits for it (was: 'busy' and a refused press).
+//   the second pass has the first one's result; the press waits for it and is told that the same request landed, and the next one goes.
 {
   const { profile, b } = await fresh(); const seen: string[] = [];
   for (let i = 0; i < 3; i++) {
     const p1 = await openPage(b.ctx); const sub = submitted(p1); cg(p1, 'call').catch(() => {}); await sub; await p1.close(); await landing();
     const p2 = await openPage(b.ctx); slowMs = 200; const got = await cg(p2, 'overlap').finally(() => { slowMs = 0; });
-    assert.deepEqual(got, ['stored', 'stored', 'stored:SucceedEntirely']); assert.equal(await cg(p2, 'votes'), String(2 * (i + 1))); assert.equal(await cg(p2, 'pendingCount'), 0); seen.push(got.join(' / ')); await p2.close();
+    assert.deepEqual(got, ['stored', 'stored', 'landed before', 'stored:SucceedEntirely']); assert.equal(await cg(p2, 'votes'), String(2 * (i + 1))); assert.equal(await cg(p2, 'pendingCount'), 0); seen.push(got.join(' / ')); await p2.close();
   }
   report(`16 asked and pressed while its own pass settles, 3 rounds: ${[...new Set(seen)].join('; ')}`);
   await stop(b, profile);
