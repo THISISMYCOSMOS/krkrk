@@ -14,9 +14,14 @@
 //   tabs      X hangs in one tab, another tab cancels it and presses Y
 //   race      cancel at the moment the wallet's balancing answers (0-25 ms around it): cancelled and nothing sent, or too late and once
 //   late      cancel after the hand-over: refused, X lands once
+//   result    X is handed over and its page is gone; a file is backed up meanwhile. Opened again after the block: what the circuit
+//             returned (a struct with a number, bytes and a flag, and a number) is in `recovered`, in the press that is told, and on
+//             another device that restores the file; nothing is sent twice
+import { deepStrictEqual } from 'node:assert';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import WebSocket from 'ws';
@@ -79,7 +84,7 @@ const says = (r: any) => `${r.ok ? 'ok' : `${r.status}/${r.advice.code}`}${r.ear
 const settle = async (cg: any) => { for (let k = 0; k < 40 && (await cg.guard.pending()).entries.some((e: any) => !e.landed && !e.refused); k++) { await sleep(2_500); await cg.recover(); } };
 
 const rounds = Number(opt('--rounds') ?? 5); let bad = 0, n = 1; const table: Record<string, string[]> = {};
-const scenes = (opt('--scenes') ?? 'proof,wallet,tabs,race,late').split(',');
+const scenes = (opt('--scenes') ?? 'proof,wallet,tabs,race,late,result').split(',');
 const report = (scene: string, i: number, ok: boolean, cell: string, line: string) => { if (!ok) bad++; (table[scene] ??= []).push(cell); log(`${ok ? 'PASS' : 'FAIL'} ${scene} ${i}: ${line}`); };
 
 const first = await device(receipt.zk).tab(); const address: string = (await (deployContract as any)(first.cg.providers, { compiledContract: receiptContract, privateStateId: PSID, initialPrivateState: { steps: 0 } })).deployTxData.public.contractAddress; first.cg.stop(); log('receipt deployed', address);
@@ -118,6 +123,21 @@ for (let i = 1; i <= rounds; i++) for (const scene of scenes) {
   ok &&= calls === want && stored === want && total === sum && hands.length === want && (await a.cg.guard.pending()).entries.length === 0;
   report(scene, i, ok, `${calls}/${stored}`, `chain +${calls} (sum +${total}; X ${x}, Y ${y}), device ${stored}, handed over ${hands.length} | ${steps.join(' | ')} | onChange: ${a.told.join(', ')}`);
   a.cg.stop(); b?.cg.stop(); await release();
+}
+
+for (let i = 1; scenes.includes('result') && i <= rounds; i++) {
+  const d = device(receipt.zk), a = await d.tab({ waitMs: 1_000 }); const j = await a.cg.joinAsNew(spec, { steps: 0 }); if (!j.ok) throw new Error(j.advice.text);
+  const x = BigInt(n++), c0 = await chain(address); hands.length = 0; const want = [{ number: 1n, tag: new Uint8Array([114, 99, 112, 116]), first: true }, x * 1_000_000n];
+  const r1: any = await j.contract.callTx.buy(x); const file = await a.cg.makeBackup(); a.cg.stop(); if (!file.ok) throw new Error(file.advice.text); // the page is gone
+  for (let k = 0; k < 40 && (await chain(address)).calls === c0.calls; k++) await sleep(2_000); await sleep(4_000);
+  const again = await d.tab(), got = again.cg.recovered.map((q) => q.result); const j2 = await again.cg.join(spec); if (!j2.ok) throw new Error(j2.advice.text);
+  const told: any = await j2.contract.callTx.buy(x); // the same press again: told, not sent
+  const e = await device(receipt.zk).tab(), restored = await e.cg.restoreBackup(file.file, file.code); await settle(e.cg); const there = (await e.cg.recover()).map((q) => q.result);
+  const c1 = await chain(address), stored = [again, e].map(async (t) => (await t.cg.vault.forContract(address).get(PSID) as any)?.steps), steps = await Promise.all(stored), calls = c1.calls - c0.calls;
+  const same = (v: unknown) => { try { deepStrictEqual(v, want); return true; } catch { return false; } };
+  const ok = r1.advice?.code === 'checking' && got.length === 1 && same(got[0]) && told.status === 'already-done' && same(told.earlier?.result) && restored.ok && there.length === 1 && same(there[0]) && calls === 1 && steps.every((q) => q === 1) && hands.length === 1;
+  report('result', i, ok, `${calls}/${steps.join('+')}`, `chain +${calls}, device ${steps[0]}, restored device ${steps[1]}, handed over ${hands.length} | X ${says(r1)}, page gone | opened again: ${inspect(got[0], { breakLength: Infinity })} | X again ${says(told)}, the same value ${same(told.earlier?.result)} | other device ${restored.advice.code}, the same value ${same(there[0])}`);
+  again.cg.stop(); e.cg.stop(); await release();
 }
 
 for (const [s, v] of Object.entries(table)) log(`${s}: chain/device ${v.join(' ')}`);

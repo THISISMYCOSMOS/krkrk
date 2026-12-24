@@ -56,6 +56,7 @@ const NO_CHECK_CANCELLED: Patch[] = [
   { file: 'src/core/invariants.ts', from: "  invariant(!to.cancelled || (!!to.mayCancel && RANK[to.phase] < RANK.submitting), 'I54',", to: "  invariant(true, 'I54'," },
   { file: 'src/core/invariants.ts', from: "  invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54',", to: "  invariant(true, 'I54'," },
   { file: 'src/core/invariants.ts', from: "  invariant(!durable.cancelled, 'I54',", to: "  invariant(true, 'I54'," }];
+const RS = 'src/core/result.ts', RESULT_TESTS = ['test/result.unit.ts'];
 const CANCEL_TESTS = ['test/cancel.unit.ts', 'test/invariants.prop.ts'];
 const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
@@ -776,6 +777,25 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); }", to: "else if (e.kind === 'stall-over') { /* left */ }" }] },
   { id: 'X313', name: '시작 길: 너무 늦은 그만두기를 말하지 않음', inv: 'I54', tests: START_TESTS, patches: [
     { file: SI, from: "tellRows([late]); }", to: "void late; }" }] },
+  // I55: what the circuit returned
+  { id: 'X314', name: 'I55: 회로가 돌려준 값을 적지 않음', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: G, from: ", result: recordResult(unproven.private.result) }, cleanup);", to: " }, cleanup);" }] },
+  { id: 'X315', name: 'I55: 일지가 못 담는 값이면 호출을 멈춤', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: RS, from: "  try { assertJournalable(value, 'result'); return { value: decode(encode(value)) }; }\n  catch (err) {", to: "  assertJournalable(value, 'result'); try { return { value: decode(encode(value)) }; }\n  catch (err) {" }] },
+  { id: 'X316', name: 'I55: 못 담는 값을 확인하지 않고 적음 (Map이 {}로 돌아옴)', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: RS, from: "  try { assertJournalable(value, 'result'); return", to: "  try { return" }] },
+  { id: 'X317', name: 'I55: 없는 값을 "아무것도 안 돌려줌"으로 말함 (옛 항목)', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: RS, from: "  if (!r || typeof r !== 'object') return { known: false,", to: "  if (!r || typeof r !== 'object') return { known: true, value: undefined } as CircuitResult; if (false) return { known: false," }] },
+  { id: 'X318', name: 'I55: 값이 결과 객체에 붙어 오류·로그로 나감', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: G, from: "    if (r.outcome === 'stored') returned.set(x, e.result); // I55\n", to: "    if (r.outcome === 'stored') { returned.set(x, e.result); Object.assign(x, { result: e.result }); }\n" }] },
+  { id: 'X319', name: 'I55: 저장 안 된 호출의 값도 줌', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: G, from: "    if (r.outcome === 'stored') returned.set(x, e.result); // I55\n", to: "    returned.set(x, e.result);\n" }, { file: G, from: "if (typeof x !== 'object' || x === null || x.outcome !== 'stored') return", to: "if (typeof x !== 'object' || x === null) return" }] },
+  { id: 'X320', name: 'I55: 알린 누름의 결과에 값이 안 따라옴', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: G, from: "const alike = (copy: SettleResult, of: SettleResult): SettleResult => { if (returned.has(of)) returned.set(copy, returned.get(of)); return copy; };", to: "const alike = (copy: SettleResult, of: SettleResult): SettleResult => { void of; return copy; };" }] },
+  { id: 'X321', name: '시작 길: 값이 열거되는 칸이라 줄을 로그에 남기면 나감', inv: 'I55', tests: START_TESTS, patches: [
+    { file: SI, from: "{ value: x.value, enumerable: false, writable: true, configurable: true }", to: "{ value: x.value, enumerable: true, writable: true, configurable: true }" }] },
+  { id: 'X322', name: 'I55: 돌려준 값이 일지의 것 자체 (앱이 고치면 다음에 달라짐)', inv: 'I55', tests: RESULT_TESTS, patches: [
+    { file: RS, from: "r.value === undefined ? undefined : decode(encode(r.value))", to: "r.value" }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

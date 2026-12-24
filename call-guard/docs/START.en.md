@@ -61,6 +61,7 @@ function saveFile(file: File) {
 - The same request may be sent again only when `sendAgain` is true. The app must not send it again by itself.
 - **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
 - **When the proof or the wallet does not answer for a minute**, `onChange` says "Nothing has been sent yet" and `cancelButton` shows. Once it is pressed, that request **is never sent, even if the answer comes later**, and the person can press again at once. Nothing is cut off by itself: a proof can take minutes.
+- **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
 

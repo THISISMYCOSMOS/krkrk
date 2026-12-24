@@ -365,12 +365,15 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 ### 0.1.1-rc3 뒤에 더한 것(X2): 보내기 전에 그만두기, 회로가 돌려준 값, 비공개 상태 없는 호출
 
-문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I54–I59예요.
+문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I54–I57이에요.
 
 - **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'wallet'`·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
 - **`guard.cancel(key, { id })`(I54).** 아직 넘기지 않은 호출을 그만둬요. `{ cancelled: true, freed }`면 그 호출은 **보내지 않아요**, 증명이나 지갑의 답이 나중에 와도요. `callTx`는 `CallCancelledError`(`wasNotSent` 참)로 끝나요. `freed`가 참이면 바로 다시 눌러도 돼요. 거짓이면 그 호출을 돌리던 탭이 얼어 있는 것이라, 깨어나거나 닫힐 때까지 다음 호출은 `PendingCallError`예요.
 - **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(옛 판이나 `open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
 - 다른 탭의 호출도 같은 일지면 그만둘 수 있어요. 다른 계정의 것은 거부해요.
+- **`guard.circuitResult(r)`(I55).** 끊긴 호출의 회로가 돌려준 값이에요. `r`은 이 guard가 준 결과(`reconcile()`·`watch`의 줄, `earlier`, 오류의 `settled`)이고 `outcome`이 `stored`일 때만 값이 있어요. `{ known: true, value }` 또는 `{ known: false, why, detail }`(`'not-stored'`·`'not-recorded'`·`'not-encodable'`). 부를 때마다 사본이에요. 결과 객체에는 붙어 있지 않아서, 그것을 로그·오류 보고에 통째로 넣어도 값은 안 나가요(베낀 객체로는 읽을 수 없어요). `holdUntold`를 켠 guard는 알릴 때까지 다시 열어도 주고, 끈 guard는 그 호출을 정리한 결과에서 한 번만 줘요.
+- 값이 일지가 못 담는 것이어도 **호출은 그대로 가요.** 없다는 것과 까닭(자리와 종류, 열쇠 이름은 없음)만 적어요. 비공개 상태와 달리(I26) 결과값은 저장을 정하는 데 쓰이지 않기 때문이에요.
+- `open({ result: { value } })`로 앱이 직접 보내는 호출의 값도 맡길 수 있어요.
 
 ### doctor
 

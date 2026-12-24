@@ -21,3 +21,18 @@
  765.4s PASS race 4: chain +1 (sum +37; X 37, Y 38), device 1, handed over 1 | cancel 17 ms from the answer: X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
  804.0s PASS late 4: chain +1 (sum +39; X 39, Y 40), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
  845.4s PASS proof 5: chain +1 (sum +42; X 41, Y 42), device 1, handed over 1 | X not-sent/cancelled after 10 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 888.1s PASS wallet 5: chain +1 (sum +43; X 43, Y 44), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet
+ 929.4s PASS tabs 5: chain +1 (sum +46; X 45, Y 46), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 270 ms | Y ok | onChange: not-sent-yet
+ 952.2s PASS race 5: chain +1 (sum +47; X 47, Y 48), device 1, handed over 1 | cancel 23 ms from the answer: X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 989.5s PASS late 5: chain +1 (sum +49; X 49, Y 50), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+1032.3s PASS proof 6: chain +1 (sum +52; X 51, Y 52), device 1, handed over 1 | X not-sent/cancelled after 11 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+1073.6s PASS wallet 6: chain +1 (sum +53; X 53, Y 54), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+1116.4s PASS tabs 6: chain +1 (sum +56; X 55, Y 56), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 502 ms | Y ok | onChange: not-sent-yet
+1138.2s PASS race 6: chain +0 (sum +0; X 57, Y 58), device 0, handed over 0 | cancel -4 ms from the answer: X not-sent/cancelled | onChange: not-sent-yet
+1176.4s PASS late 6: chain +1 (sum +59; X 59, Y 60), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+1176.4s proof: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s wallet: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s tabs: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s race: chain/device 0/0 0/0 0/0 1/1 1/1 0/0
+1176.4s late: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s 5 scene(s), 6 round(s) each, 0 failed

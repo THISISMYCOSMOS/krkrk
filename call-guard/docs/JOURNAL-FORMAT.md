@@ -1,8 +1,8 @@
-# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 옆 항목 키, R5에서 `noResend`, R7에서 `req`, X2에서 `mayCancel`·`cancelled`)
+# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 옆 항목 키, R5에서 `noResend`, R7에서 `req`, X2에서 `mayCancel`·`cancelled`·`result`)
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 29필드예요(X2에서 `mayCancel`·`cancelled`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 30필드예요(X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -12,7 +12,7 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 29개예요(X2에서 선택 필드 `mayCancel`·`cancelled`를 더함; 그 앞은 rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 30개예요(X2에서 선택 필드 `mayCancel`·`cancelled`·`result`를 더함; 그 앞은 rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
@@ -43,6 +43,7 @@
 | `req` | `string?` | reserved | 이 호출이 **어떤 요청이었는지**(I50, R7): `<난수 32바이트>.<그 난수를 열쇠로 한 SHA-256>`, 둘 다 16진수(`src/core/request.ts`). 해시하는 글은 회로 이름과 인자예요. **인자 자체는 어디에도 적지 않아요.** 열쇠가 항목마다 새 난수라 두 항목(두 기기)을 나란히 놓아도 같은 요청이었는지 보이지 않아요. 가리지 못하는 것: 이 항목을 **열 수 있는** 사람은 짐작한 인자(예/아니요)를 맞춰 볼 수 있어요. 그 사람은 같은 상자에서 새 비공개 상태와 거래도 읽어요. 항목 밖으로는 안 나가요: `EntryInfo`·사건·오류·결과·백업·지원 묶음에 없어요(4절). 없는 경우: 0.1.1-rc3 이하가 쓴 항목, `args` 없이 부른 `open()`, 비교할 수 없는 인자(함수, 클래스 인스턴스, 순환). 그때는 "모름"이라 같은 회로의 누름을 한 번 멈춰요. 한 번 적으면 바뀌지 않아요(I13). |
 | `mayCancel` | `true?` | reserved | 이 호출을 돌리는 쪽이 지갑에 넘기기 전 단계마다 `<자리>.go` 잠금 아래에서 일지를 다시 읽는다는 표시(I54, X2). 이것이 있는 호출만 `cancel()`로 그만둘 수 있어요. 옛 판과 `open()`의 항목에는 없어요. 바뀌지 않아요(I13). |
 | `cancelled` | `string?` | 넘기기 전에 사람이 그만뒀을 때 | 그만둔 시각(ISO, I54, X2). `reserved`·`built`에만 있고, 지워지지 않고, 있으면 `submitting`으로 갈 수 없어요. 정리는 주인이 살아 있어도 `dropped`(보낸 적 없음)예요. |
+| `result` | `{ value? } \| { lost }`? | built | 회로가 돌려준 값(I55, X2). `{}`는 아무것도 안 돌려줌, `{ value }`는 그 값(`encode()`), `{ lost }`는 일지가 그대로 담지 못하는 값이었다는 것과 그 자리·종류(값과 열쇠 이름은 없음). 새 상태와 함께 한 번 적고 바뀌지 않아요. **비공개**: 봉투 안에만 있어요. `landed` 표시에도 남아요. 없으면 0.1.1-rc3 이하나 `result` 없는 `open()`이 적은 것이에요. 옛 판은 이 칸을 모른 채 지키고, 항목을 지울 때 함께 지워요(`test/upgrade.rc3.ts` 5). |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -88,7 +89,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
-- 빠지는 필드: `nextPrivateState`, `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
+- 빠지는 필드: `nextPrivateState`, `result`(I55, X2: 회로가 돌려준 값), `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
 - 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 

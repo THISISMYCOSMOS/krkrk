@@ -106,6 +106,7 @@
 | I52 | 복구 코드는 기기와 지갑 계정마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 **(새로, R8, 시작 길)** |
 | I53 | 복구는 새 데이터나 갈라진 데이터를 덮지 않고, 결과마다 권고는 하나이며, 끊긴 복구는 끝날 때까지 말해요 **(새로, R8, 시작 길)** |
 | I54 | 넘기기 전에 그만둔 요청은 절대 보내지 않고, 이미 넘긴 요청은 그만뒀다고 말하지 않아요 **(새로, X2)** |
+| I55 | 끊긴 호출의 회로가 돌려준 값은 저장된 뒤 그대로 돌려주고, 못 주면 까닭을 말하며, 다른 곳으로 새지 않아요 **(새로, X2)** |
 
 ---
 
@@ -731,8 +732,20 @@
   5. 잠금을 빼앗지 않아요. 얼어 있는 탭의 호출은 그만둬졌고 깨어나도 보내지 않지만, 그 탭이 잠금을 쥐고 있어서 `freed: false`예요.
   6. 일지가 답하지 않으면 `cancel()`은 던져요: 아무것도 정해지지 않았고 "그만뒀다"고 말하지 않아요.
 - **런타임 검사:** `checkTransition`: `mayCancel`은 바뀌지 않음, `cancelled`는 `mayCancel`이 있고 `submitting` 전일 때만 적고 지워지지 않음. `checkSubmittable`: `cancelled`면 `InvariantError('I54')`. `checkDecision`: 제출 전에 그만둔 항목은 주인이 살아 있어도 지울 수 있음.
-- **검사:** unit `cancel.unit.ts`(16줄: 증명·균형 맞추기에서 멈춤, 늦은 답, 다른 탭, 같은 순간 300번, 두 프로세스 60번, 옛 판, 옆의 거절된 호출), `start.unit.ts` "I54 …"; model `cancel`(짓기부터 `submitTx` 안까지 모든 자리, 같은 탭·다른 탭; 모델 자신의 체인·넘김 기록으로: 그만뒀다고 답한 호출의 바이트가 나가면 위반, 나간 호출에 그만뒀다고 답하면 위반); devnet `test/devnet/cancel.ts`; 변이 X300–X313.
+- **검사:** unit `cancel.unit.ts`(16줄: 증명·균형 맞추기에서 멈춤, 늦은 답, 다른 탭, 같은 순간 300번, 두 프로세스 60번, 옛 판, 옆의 거절된 호출), `start.unit.ts` "I54 …"; model `cancel`(짓기부터 `submitTx` 안까지 모든 자리, 같은 탭·다른 탭; 모델 자신의 체인·넘김 기록으로: 그만뒀다고 답한 호출의 바이트가 나가면 위반, 나간 호출에 그만뒀다고 답하면 위반); devnet `test/devnet/wider.ts` `proof`·`wallet`·`tabs`·`race`·`late`(`test/logs/devnet-x2-cancel.txt`); 변이 X300–X313.
 - **남은 틈:** ① 지갑이 그 거래에 잡아 둔 코인과 열린 지갑 창, 증명 서버의 남은 일은 이 조건 밖이에요(midnight-wallet#705). ② 지갑의 `balanceTx`가 스스로 거래를 내보내는 지갑이라면 막지 못해요(connector의 `balanceUnsealedTransaction`은 내보내지 않아요). ③ `open()`으로 앱이 직접 보내는 호출. ④ 일지가 답하지 않을 때.
+
+### I55. 끊긴 호출의 회로가 돌려준 값은 저장된 뒤 그대로 돌려주고, 못 주면 까닭을 말하며, 다른 곳으로 새지 않아요 (새로, X2)
+
+- **형식:** 결과 `r`에 대해 `circuitResult(r)`은 ① `r.outcome = stored`이고 그 호출이 이 판에서 값 `v`(I26 범위)를 돌려줬으면 `{known: true, value: v}`, ② 아니면 `{known: false, why}`이고 `why`는 `not-stored`(저장되지 않음)·`not-recorded`(적힌 적 없음)·`not-encodable`(일지가 못 담음). 어떤 값도 호출을 멈추지 않아요. `v`는 일지의 봉투 안, `circuitResult()`의 답, 시작 길 `Recovery.result`, 암호화된 백업 파일에만 있어요.
+- **왜:** 비공개 상태는 되찾았지만 영수증 번호 같은 값은 페이지와 함께 사라졌어요. 값은 짓는 때 한 번만 나오고, 회로를 다시 돌리면 그사이 달라진 체인에서 다른 값이 나올 수 있어서 다시 만들 수 없어요.
+- **왜 값이 맞나:** `SucceedEntirely`는 체인이 그 거래가 적은 읽기를 다시 확인했다는 뜻이라, 지을 때의 값이 그 거래의 값이에요(원장 규칙에 기대요. 따로 시험하지 않았어요). 일부만 된 거래(`FailFallible`)와 정해지지 않은 거래에는 주지 않아요.
+- **어떻게:** `built`를 적는 같은 쓰기에 `JournalEntry.result`를 적어요(`src/core/result.ts`). 못 담는 값이면 `{ lost: 자리와 종류 }`. `landed` 표시에도 남겨서 `acknowledge()`나 알린 누름까지 다시 열어도 줘요.
+- **왜 결과 객체에 안 붙이나:** `SettleResult`는 오류(`PendingCallError.settled`)·사건·앱의 로그로 나가요. 그래서 guard 안의 약한 표(`WeakMap`)에 두고 물을 때만 사본을 줘요. 시작 길의 `Recovery.result`는 열거되지 않는 칸이에요: `JSON.stringify`한 줄에 안 들어가고, `bigint` 때문에 던지지도 않아요.
+- **백업에는 실어요(열린 호출의 항목과 함께).** 파일은 같은 봉투로 암호화돼 있고 이미 비공개 상태를 담아요. 안 실으면 새 기기에서 끝난 요청의 값은 영영 없어요. 표시(이미 저장됐고 못 들은 호출)는 예전처럼 안 실으니 그 값도 안 실려요(한계).
+- **런타임 검사:** `checkTransition`: `result`는 `reserved → built` 쓰기에서만 생기고 그 뒤 바뀌지도 없어지지도 않음.
+- **검사:** unit `result.unit.ts` 8줄(값 종류, 다시 열기, 못 담는 값 8가지, 옛 항목, `open()`, 새는 곳), `start.unit.ts`·`start.backup.ts` "I55 …"; model: 결과마다 모델이 아는 그 호출의 값과 비교, 사건·오류·결과에 값의 표식이 있으면 위반; 올림 `upgrade.rc3.ts` 5; devnet `test/devnet/wider.ts` `result`; 변이 X314–X322.
+- **남은 틈:** ① 결과를 돌려주는 바로 그 몇 ms에 죽으면 값도 못 들어요(I50과 같음). ② 옛 판의 탭이 정리하면 값은 버려져요. ③ `resolve(…, 'store')`로 사람이 정한 호출의 값은 주지 않아요. ④ `holdUntold`를 끈 guard는 정리한 그 결과에서 한 번만 줘요.
 
 ---
 
@@ -795,7 +808,8 @@
 | I51 | unit, model, 브라우저, 변이 | unit `start.backup.ts` "I51 …"; model `start.backup.prop.ts`; 브라우저 `start.browser.ts` 1·4; 변이 B15–B28(`start.backup.mutants.ts`) | 파일을 저장했는지, 아직 갖고 있는지 |
 | I52 | unit, model, 자식 프로세스, 브라우저, 변이 | unit `start.backup.ts` "I52 …"; model; `start.backup.kill.ts`(백업 중 SIGKILL); 브라우저 `start.browser.ts` 1·2·6·7; 변이 B1–B14 | 이 사이트의 코드, 프로필을 읽는 사람; 앱이 코드를 로그로 보내는 것 |
 | I53 | unit, model, 자식 프로세스, 브라우저, 변이 | unit `start.backup.ts` "I53 …"; model; `start.backup.kill.ts`(복구 중 SIGKILL); 브라우저 `start.browser.ts` 2·3·5·6; 변이 B29–B49 | 마지막 파일 뒤의 변경; 두 기기를 함께 쓰는 것 |
-| I54 | unit, runtime, model, 두 프로세스, 변이 | unit `cancel.unit.ts` 16줄, `start.unit.ts` "I54 …"; runtime `checkTransition`·`checkSubmittable`; model `cancel`; devnet `test/devnet/cancel.ts`(답 없는 대역 증명 서버·지갑); 변이 X300–X313 | 지갑이 잡아 둔 코인, 실제 Lace의 창 |
+| I54 | unit, runtime, model, 두 프로세스, 변이 | unit `cancel.unit.ts` 16줄, `start.unit.ts` "I54 …"; runtime `checkTransition`·`checkSubmittable`; model `cancel`; devnet `test/devnet/wider.ts`(답 없는 대역 증명 서버·지갑); 변이 X300–X313 | 지갑이 잡아 둔 코인, 실제 Lace의 창 |
+| I55 | unit, runtime, model, 올림, 변이 | unit `result.unit.ts` 8줄, `start.unit.ts`·`start.backup.ts` "I55 …"; runtime `checkTransition`; model `checkResults`; `upgrade.rc3.ts` 5; devnet `wider.ts` `result`; 변이 X314–X322 | 결과를 돌려주는 몇 밀리초, 옛 판의 탭 |
 
 ## 실행 중 검사 (`src/core/invariants.ts`, 줄 번호는 0.1.1-rc1; 위 세 줄은 B 묶음 `0fdcda5`로 고침)
 

@@ -243,12 +243,15 @@ The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [
 
 ## Added after 0.1.1-rc3 (X2): cancel before sending, the circuit's result, calls without private state
 
-The sentences and tests are I54–I59 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
+The sentences and tests are I54–I57 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
 
 - **No answer before the hand-over is said (I54).** When building, proving or balancing takes longer than `stallMs` (guard option, 60 s by default, 0 turns it off), `onEvent` gets `{ kind: 'stalled', entry, stage, ms }`. `stage` is `'building'`, `'proving'`, `'wallet'` or `'checking'`; it comes again at every change of stage after that, and `{ kind: 'stall-over', entry, ms }` when it is over. **Nothing is cut off by itself:** a proof can take minutes, and the person may be looking at the wallet's window.
 - **`guard.cancel(key, { id })` (I54)** gives up a call that was not handed over yet. With `{ cancelled: true, freed }` that call **is never sent**, even if the proof or the wallet answers later; its `callTx` ends with `CallCancelledError` (`wasNotSent` true). `freed` true: press again at once. False: the tab that ran the call is frozen, and until it wakes up or is closed the next call is `PendingCallError`.
 - **When it cannot be cancelled it says why.** `reason` with `cancelled: false`: `'handed-over'` (the wallet has it: the chain decides, as before), `'gone'` (that call is over), `'not-cancellable'` (an older version, or `open()`, runs it and does not look at the mark), `'busy'` (being decided right now: call it again). When the journal does not answer it throws, and nothing was decided.
 - A call of another tab can be cancelled too, with the same journal. A call of another account is refused.
+- **`guard.circuitResult(r)` (I55)**: what the circuit of a cut-off call returned. `r` is a result this guard gave (a row of `reconcile()` or `watch`, `earlier`, an error's `settled`), and there is a value only when its `outcome` is `stored`. `{ known: true, value }`, or `{ known: false, why, detail }` (`'not-stored'`, `'not-recorded'`, `'not-encodable'`). A copy each time. It does not sit on the result object, so logging or reporting that object never takes it along (and a copy of the object cannot be asked). With `holdUntold` it is there again after every reload until the call is told; without it only on the result that settles the call.
+- When the journal cannot carry the value, **the call goes all the same**, and only its absence is recorded, with the place and the kind (no key names). Unlike the private state (I26), the value decides nothing about what is saved.
+- `open({ result: { value } })` keeps the value of a call the app sends itself.
 
 ## The 9 outcomes
 
