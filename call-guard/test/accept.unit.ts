@@ -2,6 +2,11 @@
 // press), each scene as it was seen there.   node test/accept.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import ts from 'typescript';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { aboutWhen } from '../start/advice.ts';
@@ -157,5 +162,32 @@ for (const how of ['over', 'landed'] as const) { // ---- I146: the request in th
   hooks.refuse = undefined; edit(io, (w) => { w.landOnSubmit = true; }); let answer!: () => void; hooks.prove = new Promise<void>((r) => { answer = r; });
   const p = s.deploy(DEPLOY as any); for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 20)); await s.recover(); } assert.deepEqual(got.filter((x) => x.advice.code === 'wallet-refused'), []); answer(); assert.ok((await p).ok); s.stop();
   ok('I145: the refusal of an earlier deployment is not told while the next press of it runs');
+}
+for (const f of ['TOOLS.md', 'TOOLS.en.md']) { // ---- the Node backup code of the docs, run as it stands. findDeployedContract does what the official one does to the key
+  const text = /```ts\n(import \{ readFile[\s\S]*?)```/.exec(readFileSync(new URL(`../docs/${f}`, import.meta.url), 'utf8'))![1], dir = mkdtempSync(path.join(tmpdir(), 'cg-node-doc-'));
+  const body = ts.transpileModule(text.replace(/^import .*$/gm, ''), { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText, io = memoryWorld(), chain = fakeChain(io), at = (p: string) => path.join(dir, path.basename(p));
+  const real = { tag: 'schnorr', value: 'fe'.repeat(32) }; let made = 0, die = false;
+  const machine = async (level: MemoryLevel<string, string>, mark: string) => {
+    const said: string[] = [], file = (p: string) => (p.startsWith('./') ? `${at(p)}-${mark}` : p);
+    const deps = { readFile: (p: string, e: any) => readFile(file(p), e), writeFile: async (p: string, x: string) => { await writeFile(file(p), x); if (die && p.startsWith('./')) throw new Error('cut'); }, rm: (p: string, o: any) => rm(file(p), o),
+      Level: class { constructor() { return level; } }, createVault: (o: any) => createVault({ ...o, indexerUri: undefined, chain }), memoryLocks, FileJournalStore: class { constructor() { return new MemoryJournalStore(); } },
+      createCallGuard: (p: any, o: any) => createCallGuard(p, { ...o, indexerUri: undefined, chain, liveness: nodeLiveness(), sdk: fakeSdk(io) as any, waitMs: 30, pollMs: 2 }), BackupIncompleteError, fromVault,
+      exportBackup: (o: any) => exportBackup({ ...o, indexerUri: undefined, anchor }), importBackup: (t: string, o: any, c: any) => importBackup(t, { ...o, indexerUri: undefined, anchor }, c),
+      findDeployedContract: async (p: any, o: any) => { if (!await p.privateStateProvider.getSigningKey(o.contractAddress)) { made++; await p.privateStateProvider.setSigningKey(o.contractAddress, { tag: 'schnorr', value: 'aa'.repeat(32) }); } return { ok: true }; },
+      providers: fakeProviders(io), networkId: 'undeployed', indexerUri: 'x', storeFolder: dir, storePassword: PW, compiledContract: {}, say: (s: string) => { said.push(s); } };
+    const run = new (Object.getPrototypeOf(async () => {}).constructor)(...Object.keys(deps), `${body}\nreturn { join, backup, restore, vault };`); return { ...await run(...Object.values(deps)), said };
+  };
+  const anchor = { read: async () => ({ ...await chain.anchor(), genesis: await chain.genesis() }) }, file = path.join(dir, 'a.cgbackup'), CODE = 'File-Pass-word!7Q';
+  try {
+    const a = await machine(new MemoryLevel<string, string>(), 'a'); await a.vault.create(ADDR, PSID, { ...FIRST, votes: 3 }); await a.vault.setSigningKey(ADDR, real); await a.backup(file, CODE); assert.deepEqual(a.said, []);
+    // the device was lost and the person presses first: nothing is made, and the restore brings the real key back
+    const disk = new MemoryLevel<string, string>(), b = await machine(disk, 'b'); assert.equal(await b.join(ADDR, PSID), null); assert.equal(b.said.length, 1); assert.equal(made, 0); assert.deepEqual(await b.vault.listSigningKeys(), []);
+    die = true; await assert.rejects(b.restore(file, CODE)); die = false; const c = await machine(disk, 'b'); assert.ok(c.said[0]?.includes(file), 'a restore that was cut off is told at the next start');
+    c.said.length = 0; await c.restore(file, CODE); assert.match(c.said[0], /^2/); assert.equal(c.said.length, 1); assert.deepEqual(await c.vault.getSigningKey(ADDR), real); assert.ok(await c.join(ADDR, PSID)); assert.equal(made, 0);
+    c.said.length = 0; await c.restore(file, CODE); assert.match(c.said[0], /^0/, 'nothing written, and it says so'); assert.deepEqual((await machine(disk, 'b')).said, []);
+    // a key that is another one here is named, not passed over
+    const d = await machine(new MemoryLevel<string, string>(), 'd'); await d.vault.setSigningKey(ADDR, { tag: 'schnorr', value: 'aa'.repeat(32) }); await d.restore(file, CODE); assert.equal(d.said.length, 2); assert.match(d.said[1], /signing-key:.*diverged/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  ok(`${f}: the Node backup code, run: no new key on a device without the state, the real one comes back, and what was not written or not finished is said`);
 }
 console.log(`accept unit: ${passed} ok`);

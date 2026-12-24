@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXE
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // nothing is being checked any more: the button is back
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // cannot start, e.g. the wallet is locked
-for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time, the newest last
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // with the private data stored here. None: "… restore your backup file first …"
 async function vote(choice: number) {
@@ -51,7 +51,7 @@ async function onNewParticipantButton() {                   // only when the per
 
 | Name | What |
 |---|---|
-| `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that calls it and takes the sentence away. **Keep this sentence until OK is pressed and show newer ones below it.** It is news of a request that was cut off, whether it landed or not, and it comes back at every start until OK is pressed |
+| `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that calls it and takes the sentence away. **Keep this sentence until OK is pressed and show newer ones below it.** It is news of a request that was cut off, whether it landed or not, and it comes back at every start until OK is pressed. When a new request succeeds (`ok: true`), clear these sentences from the screen: what is still to be seen comes again at the next start |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
 | `showCode(code)` | the recovery code. **On the screen only**: never in a log, never to a server. Have people write it down together with the file's name |
 | the restore form | a file input (`<input type="file">`) and a field for the code (`<input autocomplete="off">`: without it the browser keeps the typed code on disk). It must be reachable when `join` failed, too |

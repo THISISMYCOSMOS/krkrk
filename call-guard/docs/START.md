@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXE
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
-for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 새것이 마지막이에요
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
 async function vote(choice: number) {
@@ -51,7 +51,7 @@ async function onNewParticipantButton() {                   // 사람이 "처음
 
 | 이름 | 무엇 |
 |---|---|
-| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 그것을 부르고 문장을 지워요. **이 문장은 확인을 누를 때까지 남기고 새 문장은 그 아래에 보여요.** 끊긴 요청이 들어갔거나 안 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요 |
+| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 그것을 부르고 문장을 지워요. **이 문장은 확인을 누를 때까지 남기고 새 문장은 그 아래에 보여요.** 끊긴 요청이 들어갔거나 안 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요. 새 요청이 성공하면(`ok: true`) 남은 문장을 화면에서 치우세요: 아직 볼 것이 있으면 다음에 열 때 다시 와요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
 | `showCode(코드)` | 복구 코드. **화면에만** 보이고, 로그나 서버로 보내지 마세요. 파일 이름과 함께 적어 두게 하세요 |
 | 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요 |

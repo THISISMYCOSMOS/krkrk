@@ -742,8 +742,8 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const nodeCode = (f: string) => { const m = /```ts\n(import \{ readFile[\s\S]*?)```/.exec(doc(f)); assert.ok(m, `${f}: the Node backup code`); return m[1]; };
   assert.equal(code(nodeCode('TOOLS.md')), code(nodeCode('TOOLS.en.md')));
   const from = (p: string) => JSON.stringify(path.join(root, p));
-  const nodeBackup = `declare const providers: any; declare const networkId: string; declare const indexerUri: string; declare const storeFolder: string; declare const storePassword: string; declare function say(s: string): void;\n${nodeCode('TOOLS.md')
-    .replace("'@proof-kit/call-guard/vault'", from('vault/index.ts')).replace("'@proof-kit/call-guard/portable'", from('portable/index.ts')).replace("'@proof-kit/call-guard'", from('src/index.ts')).replace("'level'", from('node_modules/level/index.js'))}\nexport { backup, restore };`;
+  const nodeBackup = `declare const providers: any; declare const networkId: string; declare const indexerUri: string; declare const storeFolder: string; declare const storePassword: string; declare const compiledContract: any; declare function say(s: string): void;\n${nodeCode('TOOLS.md')
+    .replace("'@proof-kit/call-guard/vault'", from('vault/index.ts')).replace("'@proof-kit/call-guard/portable'", from('portable/index.ts')).replace("'@proof-kit/call-guard'", from('src/index.ts')).replace("'@midnightntwrk/midnight-js-contracts'", from('node_modules/@midnightntwrk/midnight-js-contracts')).replace("'level'", from('node_modules/level/index.js'))}\nexport { join, backup, restore };`;
   const dir = mkdtempSync(path.join(tmpdir(), 'cg-start-doc-'));
   try {
     const file = path.join(dir, 'start-doc.ts');

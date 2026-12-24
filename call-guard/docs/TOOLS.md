@@ -44,11 +44,12 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 ### portable: 백업 내보내기·가져오기
 
 - `@proof-kit/call-guard/portable`의 `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })`가 `.cgbackup` 파일(글자)을 만들고, `inspectBackup(file, ctx)`이 키마다 판정만, `importBackup(file, ctx, choices?)`가 쓰기까지 해요. 안은 공식 `PrivateStateExport`, 겉은 `call-guard/seal` 봉투라 새 암호가 없어요. 대기 중인 호출의 일지 항목도 실려서 가져온 기기가 체인에 물어 마저 정해요.
-- **Node 앱에 백업 붙이기.** 시작 길은 브라우저용이에요. Node에서는 저장소를 vault로 감싸고 이 둘을 불러요. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `say`는 앱 것이에요.
+- **Node 앱에 백업 붙이기.** 시작 길은 브라우저용이에요. Node에서는 저장소를 vault로 감싸고 이 둘을 불러요. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract`, `say`는 앱 것이에요.
 
 ```ts
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { Level } from 'level';
+import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
 import { createVault, memoryLocks } from '@proof-kit/call-guard/vault';
 import { BackupIncompleteError, exportBackup, fromVault, importBackup } from '@proof-kit/call-guard/portable';
@@ -60,14 +61,24 @@ const vault = await createVault({ // 쓰던 Level 폴더를 그대로 줘요. �
 const journal = new FileJournalStore('./call-guard-journal', storePassword);
 const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
 await guard.reconcile();
+const UNFINISHED = './restore-unfinished'; // 복구가 쓰는 도중에 끊기면 이 파일이 남아요
+const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
+if (cutOff !== null) say(`지난번 복구가 끝나지 않았어요. 같은 파일로 한 번 더 복구해 주세요: ${cutOff}`);
 
+async function join(contractAddress: string, privateStateId: string) { // findDeployedContract를 바로 부르지 말고 이것으로 붙어요. 상태가 없는 기기에서 바로 부르면 새 관리 서명 키가 생겨서, 뒤에 복구해도 진짜 키가 안 돌아와요
+  try { await vault.open(contractAddress, privateStateId); }
+  catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세요.'); return null; }
+  return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
+}
 async function backup(file: string, password: string) { // password: 저장소 비밀번호와 다른, 파일을 여는 비밀번호
   try { await writeFile(file, (await exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri, includeSigningKeys: true })).file); }
   catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // 담을 것이 없거나 일부만 담기면 파일을 만들지 않아요. e.skipped에 빠진 것
 }
 async function restore(file: string, password: string) {
-  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
-  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome ?? r.detail}`).join(', ')}`); // applied: 'none'이면 아무것도 안 쓴 것
+  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
+  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  say(`${report.rows.filter((r) => r.changed).length}개를 썼어요 (${report.applied}).`); // 0개면 바뀐 것이 없어요. 'partial'이면 같은 파일로 한 번 더
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
   if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }
@@ -77,8 +88,9 @@ async function restore(file: string, password: string) {
 - `skipped`의 까닭: `busy`(확인 중인 요청. `reconcile()` 뒤 다시), `no-scope`(`scope` 없이 만든 guard의 요청이 열려 있음. 전과 같은 guard로 `reconcile()`을 한 번 한 뒤 다시), `unreadable`(풀 수 없는 값. 기다려도 안 풀려요), `outside-range`(실을 수 없는 값). 풀 수 없는 값 하나는 저만 빠지고 나머지는 `partial: true`로 담겨요.
 - **이미 `scope` 없이 쓰던 앱**이 위 예시로 바꿀 때는 먼저 [계정 이전 절차](REFERENCE.md#계정-이전-절차)를 따라요. 열린 요청이 남은 채 바꾸면 그 요청은 `foreign`이 되어 같은 상태의 호출과 백업이 막혀요.
 - 앱이 쓰는 계약이 정해져 있으면 `importBackup`에 `contracts: [주소, …]`도 주세요. 다른 계약의 줄은 쓰지 않아요.
-- 복구 결과의 `applied`가 `'none'`이면 아무것도 쓰지 않은 것이에요.
-- 먼저 참여한 기기에는 관리 서명 키가 저절로 바뀌지 않아요. 줄의 `seen`을 들고 `{ take: 'backup', seen }`을 골라야 해요.
+- 복구 결과에서 쓴 것은 `changed`가 참인 줄뿐이에요. `applied: 'all'`은 "쓰기로 정한 것을 다 썼다"는 뜻이라, 쓸 것이 없을 때도 `'all'`이에요.
+- **상태가 없는 기기에서는 먼저 복구하고 그다음에 붙어요.** 공식 `findDeployedContract`는 관리 서명 키가 없으면 새로 만들어 저장해요. 요청이 실패해도 그 키는 남고, 그 뒤 복구는 키가 갈라졌다고 보고(`diverged`) 바꾸지 않아요. 위 `join()`이 상태부터 확인해서 이것을 막아요. 사람이 "처음 참여"를 골랐을 때만 `await vault.create(주소, 이름, 첫 상태)`를 부른 뒤 붙어요.
+- 이미 그렇게 됐다면 그 줄의 `seen`을 들고 다시 복구해요: `importBackup(글자, 앞과 같은 것, { [r.key]: { take: 'backup', seen: r.seen } })`.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.
 - 형식 문서: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md). 규칙 원본: `docs/product/CONTRACTS.md` 2·3절.
 - **지갑 거절(S8)과 옮기기:** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출(`passedBy`·`passedRefused`)은 싣지 않아요. 두 번 착지를 지키는 것이 원래 기기 일지의 옆 항목이라서, 반만 옮기지 않고 분명히 거부해요: 내보내기는 그 키를 `busy`로 빼고, 그런 표시가 든 파일은 `unreadable`, 옆 항목이 있는 기기로 가져오면 그 키는 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절). 거절됐다던 호출이 착지해 저장까지 끝난 표식은 내보내기를 막지 않고 싣지도 않아요. 표식이 있는 기기로 가져오면 `busy`이고, 사용자에게 알리고 `acknowledge()`하라고 말해요.
