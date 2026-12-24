@@ -125,6 +125,8 @@ async function run(ops: Op[]) {
 }
 
 const t = performance.now();
+// I66: a restore that dies between its writes, at every one of them, then join() and the same file again (found by a random history, 2026-12-24)
+for (let cut = 0; cut < 13; cut++) await run([{ t: 'deploy', d: 1, id: 0, wallet: 'answers', when: 'now', tabs: 1, cut: null, fail: null }, { t: 'make', d: 1, cut: null }, { t: 'restore', d: 0, f: 0, cut, fail: null }, { t: 'join', d: 0, n: 0 }, { t: 'restore', d: 0, f: 0, cut: null, fail: null }, { t: 'join', d: 0, n: 0 }]);
 await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 20, size: 'max' }), run), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_FAST });
 console.log(`deploy model: ${RUNS} histories ok, seed ${SEED} (${((performance.now() - t) / 1000).toFixed(1)} s)`);
 console.log([...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));

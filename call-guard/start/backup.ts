@@ -352,6 +352,11 @@ export function createBackups(d: BackupDeps) {
     goOn: async () => { if (cutNow) { await keep((k) => (k.restoring ? { ...without(k), code: k.code ?? k.restoring.code } : undefined)); cutNow = null; } },
     /** For a key a cut-off restore was about to write: the conflict of the call it brought there is only that. Any other conflict is not. */
     unfinished: (key: string) => cutNow !== null && cutNow.keys.includes(key),
+    /** I66: a cut-off restore was to bring the signing key of this contract, and none is here. */
+    keyToCome: async (address: string): Promise<boolean> => {
+      const a = address.toLowerCase(); if (!await cut() || !cutNow!.keys.includes(`signing-key:${a}`)) return false;
+      const m = await vault.signingKeyMeta(a); return !m || m.stateHash === ABSENT;
+    },
     get restoringHere() { return restoringHere; },
     stop: () => { stopped = true; clearTimeout(later); },
   };

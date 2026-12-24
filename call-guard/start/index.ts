@@ -494,6 +494,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         }
         return { ok: false, advice: joinAdvice(error), error };
       }
+      // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
+      if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
       return attach(spec);
     },
     async joinAsNew(spec, initialPrivateState) {

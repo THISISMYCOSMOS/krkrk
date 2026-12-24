@@ -156,6 +156,8 @@ const MUTATIONS: Mutation[] = [
     "goesPast.set(finalized, past);", "await vault.record<Kept>('deploys', () => ({ v: 1, passed: [...past] }));"),
   one('D57', 'I23', "정리된 요청을 onChange가 다시 확인 중이라 함", X,
     "last = last.filter(open); now.calls", "now.calls"),
+  one('D58', 'I66', "서명 키가 안 온 채 끊긴 복구 뒤에 그냥 참여함", X,
+    "if (await backups.keyToCome(spec.contractAddress)) return", "if (false) return"),
 ];
 
 
