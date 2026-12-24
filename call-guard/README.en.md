@@ -65,6 +65,7 @@ The full code, with a failed start and a "first time here" button, is in [docs/S
 
 Other ways:
 
+- **Several calls in one transaction, a shielded coin to somebody else, deploying, replacing the key.** All on the start path: [docs/START-DETAILS.en.md](docs/START-DETAILS.en.md)
 - **See it first, without a wallet.** One file shows a cut and the recovery: [docs/TRY.en.md](docs/TRY.en.md)
 - **On Node, or to choose the stores yourself.** Use `createCallGuard`: [docs/REFERENCE.en.md](docs/REFERENCE.en.md#adopting-it-with-the-real-sdk-node)
 

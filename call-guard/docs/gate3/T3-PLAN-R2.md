@@ -195,3 +195,7 @@ node lab/t3/eligibility.ts judge --dir DIR --json docs/gate3/T2B-ELIGIBILITY.jso
 - T2 칸에서 직접 구현은 10회, CG는 5회예요.
 - 프로세스 안 죽음이라, 죽은 기기가 **자기 일지 파일**에 쓰는 것은 프록시가 막지 못해요(모든 팔 같음).
 - devnet은 example-counter 하나이고, 격자 모양이 아닌 장면(BS4, BS5, S2, H13, 겨냥 넷)은 lab에서만 돌아요.
+
+## 기록: 개발 갈래가 본 대조군 줄 (2026-12-24)
+
+묶음 기능(I130)을 만들던 중 `lab/`를 재귀 검색하면서 제외를 빠뜨려, `lab/subjects/t3/obr.ts` 1줄과 `lab/subjects/t3/diy.ts` 8줄이 화면에 나왔어요. 모두 `createUnprovenCallTx`를 연결하는 줄이고 판정이나 복구 방법은 없었어요. 파일은 열지 않았고, 이 줄을 보고 바꾼 코드는 없어요.

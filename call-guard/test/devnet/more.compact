@@ -1,0 +1,23 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/devnet/batch.ts: two circuits that each read what the call before wrote, and one that pays a shielded coin to somebody else
+export ledger turn: Uint<64>;
+export ledger taken: Counter;
+witness step(): Uint<64>;
+export circuit take(by: Uint<16>): Uint<64> {
+  const seen = step();
+  turn = (turn + disclose(by)) as Uint<64>;
+  taken.increment(1);
+  return turn;
+}
+export circuit double(): Uint<64> {
+  const seen = step();
+  turn = (turn + turn) as Uint<64>;
+  taken.increment(1);
+  return turn;
+}
+export circuit gift(to: ZswapCoinPublicKey, amount: Uint<64>, nonce: Bytes<32>): [] {
+  const seen = step();
+  mintShieldedToken(pad(32, "call-guard:gift"), disclose(amount), disclose(nonce), left<ZswapCoinPublicKey, ContractAddress>(disclose(to)));
+  taken.increment(1);
+}

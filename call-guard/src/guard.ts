@@ -9,6 +9,7 @@ import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
+import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { requestOf, fingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
@@ -389,6 +390,7 @@ export class CoinConflictError extends NotSentError { // I35: refused before sub
 
 /** What call-guard needs from midnight-js. Injected in tests; loaded lazily otherwise. */
 export interface Sdk {
+  /** options.calls (guard.batch()): several calls in one transaction, options.circuitId then names them all (src/batch.ts). */
   createUnprovenCallTx(providers: any, options: any): Promise<any>;
   submitTxAsync(providers: any, options: any): Promise<string>;
   inspect(finalized: any): { txIds: string[]; ttl?: number; zswap: string[]; dust: string[] };
@@ -468,7 +470,8 @@ export interface GuardOptions {
   /**
    * I120: gives back what the wallet booked (coins, DUST) for a transaction that will never be sent: a call cancelled, or
    * refused by this guard, after the wallet had balanced it. tx: exactly what this app's walletProvider.balanceTx returned.
-   * With the wallet SDK: (tx) => wallet.revertTransaction(tx). Called at most once per transaction, and only when no byte of it
+   * With the wallet SDK: wallet.revertTransaction, given what this app's submitTx gives wallet.submitTransaction (the wallet's own
+   * form of the transaction: any other is ignored in silence). Called at most once per transaction, and only when no byte of it
    * was handed over and no journal entry of the call is left, so nothing can send it any more; never after a hand-over,
    * whatever the wallet or the node answered. For an app that holds the wallet itself: DApp connector wallets (Lace) have no such call.
    */
@@ -602,7 +605,7 @@ export async function loadSdk(): Promise<Sdk> {
   try { LT = ((await import('@midnightntwrk/midnight-js-types')) as any).LedgerTransaction ?? null; } catch { LT = null; }
   return {
     era: LEDGER_ERA, // I46: the same constant eraNow() uses before the SDK is loaded; deserialized with { v9: Transaction } below
-    createUnprovenCallTx: c.createUnprovenCallTx,
+    createUnprovenCallTx: (p, o) => (o.calls === undefined ? c.createUnprovenCallTx(p, o) : createUnprovenBatchTx({ withContractScopedTransaction: c.withContractScopedTransaction, submitCallTx: c.submitCallTx, Transaction, LedgerTransaction: LT }, p, o)),
     submitTxAsync: c.submitTxAsync,
     inspect(finalized: any) {
       const tx = finalized.deserialize({ v9: Transaction });
@@ -2741,7 +2744,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (checked && !checked.has(circuitId)) throw new NotSentError(`call-guard: circuit '${circuitId}' was not checked when this contract was found (wrap circuitIds); nothing was sent. Find it again with '${circuitId}' in circuitIds`);
         const a0 = args[0] as { getAdditionalMappings?: unknown; getLastUnsubmittedCallTxDataToTransact?: unknown } | undefined;
         if (a0 && typeof a0 === 'object' && (typeof a0.getAdditionalMappings === 'function' || typeof a0.getLastUnsubmittedCallTxDataToTransact === 'function')) {
-          throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Call the circuits one at a time`);
+          throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Use batch() for that, or call the circuits one at a time`);
         }
         return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...given, ...(args.length ? { args } : {}) });
       };
@@ -2749,8 +2752,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return { ...deployed, callTx: Object.freeze(callTxs) } as any;
   }
 
+  /**
+   * I130: several calls on one contract and one private state in one transaction (midnight-js withContractScopedTransaction),
+   * guarded as one call: one journal entry, one candidate state, and "the same request" is the same circuits with the same
+   * arguments in the same order. result: what each circuit returned, in order. The arguments are fixed before anything runs.
+   */
+  async function batch(options: { calls: readonly BatchCall[]; [k: string]: any }): Promise<CallResult> {
+    checkBatch(options?.calls);
+    const calls = options.calls.map((c) => ({ circuitId: c.circuitId, args: [...(c.args ?? [])] }));
+    return callTx({ ...options, calls, circuitId: batchName(calls), args: batchArgs(calls) } as unknown as CallOptions);
+  }
+
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
   const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
 
-  return { callTx, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
 }

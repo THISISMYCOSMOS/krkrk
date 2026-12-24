@@ -65,6 +65,7 @@ else {
 
 다르게 붙이고 싶다면:
 
+- **한 거래에 여러 호출, 다른 사람에게 비공개 코인, 배포, 키 교체.** 모두 시작 길에 있어요: [docs/START-DETAILS.md](docs/START-DETAILS.md)
 - **지갑 없이 먼저 보기.** 파일 하나로 끊김과 복구를 볼 수 있어요: [docs/TRY.md](docs/TRY.md)
 - **Node이거나 저장소를 직접 고르고 싶을 때.** `createCallGuard`를 써요: [docs/REFERENCE.md](docs/REFERENCE.md#node)
 

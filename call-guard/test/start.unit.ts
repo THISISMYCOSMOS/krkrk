@@ -86,6 +86,21 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('callTxWith: the recipient key is passed on, guarded as callTx; without it recipient-key-missing, nothing kept');
 }
 
+// ---- 2c. batch: several calls as one request; a batch that is wrong throws before anything runs
+{
+  const io = memoryWorld(), d = device(io), hooks: Hooks = {}, made: any[] = [], real = fakeSdk(io, hooks);
+  const s = await d.start(hooks, undefined, { sdk: { ...real, createUnprovenCallTx: async (p: any, o: any) => { made.push(o); return real.createUnprovenCallTx(p, o); } } });
+  const once = { ledger: () => ({ onceUsed: { member: () => false } }), circuits: { reveal: () => ({ secret: new Uint8Array(32), name: 'x' }) } };
+  const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const keys = new Map([['bob', 'key']]);
+  const r = await j.contract.batch([{ circuit: 'vote', args: ['yes'] }, { circuit: 'reveal' }], { additionalCoinEncPublicKeyMappings: keys }); assert.ok(r.ok);
+  assert.deepEqual([made[0].circuitId, made[0].calls, made[0].additionalCoinEncPublicKeyMappings, made.length], ['vote+reveal', [{ circuitId: 'vote', args: ['yes'] }, { circuitId: 'reveal', args: [] }], keys, 1]);
+  const bad = (c: any, why: RegExp, o?: any) => assert.throws(() => { void j.contract.batch(c, o); }, why);
+  bad([{ circuit: 'vote' }], /at least two/); bad(undefined, /at least two/); bad([{ circuit: 'vote' }, { circuit: 'no' }], /no circuit "no"/); bad([{ circuit: 'vote' }, { circuit: 'reveal' }], /must be a Map/, { additionalCoinEncPublicKeyMappings: {} });
+  const o = await s.join({ ...SPEC, once }); assert.ok(o.ok); assert.throws(() => { void o.contract.batch([{ circuit: 'vote' }, { circuit: 'reveal' }]); }, /uses once\(\)/); assert.equal(made.length, 1);
+  s.stop();
+  ok('batch: one request with every circuit and its arguments; fewer than two calls, an unknown circuit or once(): thrown at once');
+}
+
 // ---- 3. N1: join on a device that holds nothing -> refused, nothing written; joinAsNew creates; joinAsNew never overwrites
 {
   const io = memoryWorld(); const d = device(io);

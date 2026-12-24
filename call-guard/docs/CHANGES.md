@@ -2,6 +2,7 @@
 
 > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
 
+- **여러 호출을 한 거래로 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I130. `contract.batch([...])`(시작 길), `guard.batch({ calls })`. midnight-js가 무작위로 섞는 호출 순서(midnight-js#1772)를 증명 전에 바로잡아요. `Sdk`를 직접 주는 앱은 `createUnprovenCallTx`가 `options.calls`를 다뤄야 묶음을 쓸 수 있어요.
 - **안 보낸 거래의 코인 풀기 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I120, 새 옵션 `releaseUnsent`(`createCallGuard`, `startCallGuard`), 새 경고 `release-unsent-failed`. 안 주면 전과 같아요.
 - **다른 사람에게 비공개 코인 보내기 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 시작 길에 `contract.callTxWith({ additionalCoinEncPublicKeyMappings })`, `guard.wrap()`에 같은 옵션. 키가 없으면 `recipient-key-missing`(전에는 `not-sent`, `sendAgain: true`라서 눌러도 끝없이 같았어요).
 - **노드가 거절한 요청이 다음 요청을 막지 않음 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I110. **바뀐 동작:** 노드가 거절하면 결과가 `checking`이 아니라 `node-refused`(`sendAgain: true`)이고, 다시 누르면 30초 확인 뒤 새 거래로 가요(전에는 약 12분 막힘). 이미 들어간 거래의 사본(`244`)은 예전처럼 기다려요. 새로 생긴 것: `reason: 'node-refused'`, 일지 칸 `refusedBy`. `isNodeRejection()`이 지갑 SDK의 오류 안쪽까지 읽어요. "지갑이 거절했다던" 문장들은 "거절됐다던"으로 바뀌었어요.

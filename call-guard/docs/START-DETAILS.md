@@ -67,13 +67,34 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 복구 | 새것이거나 갈라진 데이터는 덮어쓰지 않아요. 결과마다 권고 하나. 고를 것은 없어요 |
 | 백업 알림 | `onBackup`. 호출을 기다리게 하지 않고 옆에서 봐요. 새 파일이 필요한 까닭이 바뀔 때만 다시 불러요 |
 
+## 여러 호출을 한 거래로
+
+같은 계약의 호출 여럿을 거래 하나로 보내면 수수료와 승인이 한 번이에요. call-guard에는 요청 하나예요: 전부 되거나 전부 안 돼요.
+
+```ts
+const r = await contract.batch([
+  { circuit: 'approve', args: [to] },
+  { circuit: 'pay', args: [to, amount] },
+]);
+if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
+```
+
+- **순서대로 반영돼요.** midnight-js 6.0.0의 `withContractScopedTransaction`은 호출 순서를 무작위로 섞어서, 뒤 호출이 앞 호출의 값을 읽으면 노드가 거절하기도 해요(midnight-js#1772). `batch()`는 증명하기 전에 순서를 바로잡아요.
+- 인자는 미리 다 줘야 해요. 앞 호출이 돌려준 값을 뒤 호출의 인자로 쓸 수 없어요.
+- 같은 요청은 회로와 인자가 순서까지 같은 묶음이에요. `batch()`로 보낸 것과 `callTx`로 하나씩 보낸 것은 서로 다른 요청이에요.
+- 따로 실패할 수 있는 호출(`kernel.checkpoint()`가 있거나 일이 많은 회로)이 들어 있으면 보내지 않아요(`app-bug`). 하나씩 보내세요.
+- `once()`를 쓰는 회로는 넣을 수 없어요.
+- `withContractScopedTransaction`을 직접 부르면 보호가 없어요.
+
 ## 앱이 지갑을 직접 가질 때: 안 보낸 거래의 코인 풀기
 
 지갑은 잔액을 맞출 때 코인과 DUST를 잡아 둬요. 그 뒤에 사람이 그만두거나 call-guard가 보내기를 멈추면, 그 거래는 다시 나가지 않는데도 코인은 묶여 있어요. 서버나 앱 안의 지갑처럼 **지갑 SDK를 직접 쓰는 앱**은 한 줄로 풀 수 있어요.
 
 ```ts
-await startCallGuard({ …, releaseUnsent: (tx) => wallet.revertTransaction(tx) });
+await startCallGuard({ …, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
 ```
+
+`toWallet`은 앱의 `submitTx`가 `wallet.submitTransaction`에 넘기기 전에 하는 변환과 같은 것이에요. **midnight-js의 거래를 그대로 넘기면 지갑 SDK는 오류 없이 아무것도 하지 않아요**(devnet에서 확인). 한 번 취소해 보고 코인이 풀리는지 꼭 확인하세요.
 
 확실히 안 보낸 거래에만 불러요(I120). 넘긴 거래에는 답이 무엇이든 부르지 않아요. 이 함수가 던져도 요청의 결과는 그대로예요. Lace 같은 연결형 지갑에는 이런 호출이 없으니 빼세요. 잔액을 맞춘 뒤 보내기 전에 앱이 꺼진 때도 풀지 못해요.
 

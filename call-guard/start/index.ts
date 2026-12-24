@@ -19,7 +19,7 @@
 //     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { batchName, checkBatch, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
@@ -64,7 +64,8 @@ export interface StartOptions {
   /**
    * Only for an app that holds the wallet itself (a server, a wallet inside the app): gives back what the wallet booked for a
    * request that was stopped after the wallet had balanced it, and never sent. tx: what your walletProvider.balanceTx returned.
-   *   releaseUnsent: (tx) => wallet.revertTransaction(tx)
+   *   releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx))
+   * toWallet: the same step your submitTx takes before wallet.submitTransaction. Given anything else, the wallet SDK does nothing and says nothing.
    * Wallets behind the DApp connector (Lace) have no such call: leave it out. What it throws changes nothing for the request.
    */
   releaseUnsent?: (tx: unknown) => unknown;
@@ -170,6 +171,14 @@ export interface Joined {
    * Guarded as callTx is. The keys are no part of "the same request" (circuit and arguments). Throws only for options that are not a Map.
    */
   callTxWith(options: CallTxOptions): Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  /**
+   * Several calls of this contract in ONE transaction, guarded as one request:
+   *   contract.batch([{ circuit: 'approve', args: [to] }, { circuit: 'pay', args: [to, amount] }])
+   * result.result holds what each circuit returned, in order. The arguments are given up front: a call cannot use what an
+   * earlier one of the same batch returned. Throws only for a batch that is wrong before anything runs: fewer than two
+   * calls, a circuit this contract does not have, or one with `once`.
+   */
+  batch(calls: readonly { circuit: string; args?: readonly unknown[] }[], options?: CallTxOptions): Promise<CallOutcome>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
   deployed: any;
 }
@@ -478,10 +487,22 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       callTx = of();
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
+    const batch: Joined['batch'] = (calls, options = {}) => {
+      const given = Array.isArray(calls) ? calls.map((c) => ({ circuitId: c?.circuit, ...(c?.args === undefined ? {} : { args: c.args }) })) : calls as any;
+      checkBatch(given);
+      for (const c of given) {
+        if (!Object.hasOwn(callTx, c.circuitId) || (spec.circuitIds && !spec.circuitIds.includes(c.circuitId))) throw new Error(`call-guard/start: batch: this contract has no circuit "${c.circuitId}"`);
+        if (Object.hasOwn(spec.once?.circuits ?? {}, c.circuitId)) throw new Error(`call-guard/start: batch: "${c.circuitId}" uses once(), call it by itself`);
+      }
+      const keys = options.additionalCoinEncPublicKeyMappings;
+      if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard/start: batch: additionalCoinEncPublicKeyMappings must be a Map');
+      const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
+      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: [] });
+    };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, deployed } };
+    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, deployed } };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');

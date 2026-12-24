@@ -67,13 +67,34 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | Restore | newer data and data that went another way are not overwritten. One recommendation per result, nothing to choose |
 | Backup notice | `onBackup`. It looks beside the calls and never makes them wait; called again only when the reason for a new file changed |
 
+## Several calls in one transaction
+
+Several calls of one contract can go as one transaction, with one fee and one approval. For call-guard it is one request: all of it lands, or none.
+
+```ts
+const r = await contract.batch([
+  { circuit: 'approve', args: [to] },
+  { circuit: 'pay', args: [to, amount] },
+]);
+if (r.ok) show(r.result.result);   // what each circuit returned, in order
+```
+
+- **It lands in this order.** `withContractScopedTransaction` of midnight-js 6.0.0 puts the calls in a random order, so the node can refuse a call that reads what the one before it wrote (midnight-js#1772). `batch()` puts them in order before anything is proved.
+- All arguments are given up front: a call cannot take what an earlier one of the batch returned.
+- The same request is the same circuits with the same arguments in the same order. A batch and the same calls sent one by one with `callTx` are different requests.
+- A batch with a call that can fail by itself (`kernel.checkpoint()`, or a circuit with a lot of work) is not sent (`app-bug`). Send those one at a time.
+- A circuit that uses `once()` cannot be in a batch.
+- Calling `withContractScopedTransaction` directly is not guarded.
+
 ## When the app holds the wallet itself: releasing the coins of a transaction that was not sent
 
 The wallet books coins and DUST when it balances a transaction. When the person then cancels, or call-guard stops the request, that transaction never goes, yet its coins stay booked. An app that uses **the wallet SDK itself** (a server, a wallet inside the app) can give them back with one line.
 
 ```ts
-await startCallGuard({ …, releaseUnsent: (tx) => wallet.revertTransaction(tx) });
+await startCallGuard({ …, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
 ```
+
+`toWallet` is the step your `submitTx` takes before `wallet.submitTransaction`. **Given the midnight-js transaction as it is, the wallet SDK does nothing and reports no error** (seen on a devnet). Cancel once and check that the coins are free again.
 
 It is called only for a transaction that was certainly not sent (I120), never after a hand-over, whatever the answer was. If it throws, the request's result stays the same. Wallets behind the DApp connector, such as Lace, have no such call: leave it out. When the app dies between balancing and sending, nothing can be released either.
 
