@@ -2,7 +2,7 @@
 // Pretendard web font). The apps never call the ledger's WASM: its modules come in only because the official Level
 // store imports them, so the 24 MB of .wasm are left out and any call into them throws. The two values
 // compact-runtime reads from them at load (MAX_FIELD, DUMMY_ADDRESS) are given here.
-//   node playground/compare/build.ts && node playground/serve.ts 8080   -> http://localhost:8080/compare/
+//   node playground/compare/build.ts [pinned commit] && node playground/serve.ts 8080   -> http://localhost:8080/compare/
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,9 @@ const git = (...a: string[]) => execFileSync('git', a, { cwd: here, encoding: 'u
 const version = JSON.parse(fs.readFileSync(path.join(here, '../../package.json'), 'utf8')).version;
 // the commit of the library itself (not of this page), marked when its files are changed
 const LIB = ['../../src', '../../ui'];
-const lib = git('log', '-1', '--format=%h', '--', ...LIB) + (git('status', '--porcelain', '--', ...LIB) ? '+' : '');
+const pin = process.argv[2]; // a pinned commit to name instead: refused when the library here is not that commit's
+if (pin && (git('diff', '--stat', pin, '--', ...LIB) || git('status', '--porcelain', '--', ...LIB))) throw new Error(`src/ or ui/ differs from ${pin}`);
+const lib = pin ?? git('log', '-1', '--format=%h', '--', ...LIB) + (git('status', '--porcelain', '--', ...LIB) ? '+' : '');
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
