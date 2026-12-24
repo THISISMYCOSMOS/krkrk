@@ -22,14 +22,14 @@ edit(io, (w) => { w.landOnSubmit = false; }); const s = await d.open({}, own), r
 const text = await raw(NAME); assert.ok(text.length > 500); for (const secret of [m.key.value, m.state.secret, Buffer.from(m.key.value, 'hex').toString('latin1'), PW]) for (const t of [text, await raw('unit-dapp-call-guard-journal')]) assert.ok(!t.includes(secret), 'a secret lies in the database as it is');
 assert.ok(s.deployGuard && (await s.deployGuard.pending()).entries.length === 1); assert.equal((await s.guard.pending()).entries.length, 0, 'not in the journal of calls, which older versions read too'); s.stop();
 console.log('ok a deployment is journaled in a database of its own, sealed: no signing key and no private state readable in it');
+{ // a browser that cannot list its databases, or lists them only with an error
+  const real = indexedDB.databases; for (const broken of [undefined, async () => { throw new Error('no'); }]) { (indexedDB as any).databases = broken; const t = await d.open({}, own); assert.deepEqual(t.recovered.map((x) => [x.outcome, x.advice.code]), [['pending', 'checking']]); t.stop(); } (indexedDB as any).databases = real;
+  console.log('ok a browser that cannot list its databases: it is opened and read, nothing is missed');
+}
 { // the page is opened again: the database is there, so it is looked at
   block(io); const t = await d.open({}, own); assert.deepEqual(t.recovered.map((x) => [x.outcome, x.advice.code, x.deployment?.contractAddress]), [['stored', 'deployed', m.address]]); assert.deepEqual(await held(t, m.address), { key: m.key, state: m.state });
   await t.recovered[0].acknowledge!(); assert.deepEqual(await t.recover(), []); t.stop();
   console.log('ok opened again: found there, told, acknowledged');
-}
-{ // a browser that cannot list its databases, or lists them only with an error
-  const real = indexedDB.databases; for (const broken of [undefined, async () => { throw new Error('no'); }]) { (indexedDB as any).databases = broken; const t = await d.open({}, own); assert.deepEqual(t.recovered, []); t.stop(); } (indexedDB as any).databases = real;
-  console.log('ok a browser that cannot list its databases: it is opened and read, nothing is missed');
 }
 { // an app that brings its own journal for calls and none for deployments
   const t = await d.open({}, { deployJournal: undefined }), x = await t.deploy(SPEC); assert.ok(!x.ok); assert.deepEqual([x.status, x.sendAgain, d.made.length], ['not-sent', x.sendAgain, 1]); assert.match(String((x.error as Error).message), /deployJournal/); t.stop();

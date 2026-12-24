@@ -8,7 +8,7 @@ import { keyOf, type JournalEntry } from '../src/browser.ts';
 import { isDeploymentState } from '../portable/index.ts';
 import { memoryLocks, isolatedLocks } from '../vault/locks.ts';
 import { fakeFind, type Hooks } from './start.fixture.ts';
-import { Device, SPEC, PSID, COIN, block, buildDeploy, clean, edit, expire, held, landed, memoryWorld, pageLiveness, sent, statuses, type Made, type More } from './deploy.fixture.ts';
+import { Device, SPEC, PSID, COIN, block, buildDeploy, clean, edit, expire, held, landed, memoryWorld, pageLiveness, sdkOf, sent, statuses, type Made, type More } from './deploy.fixture.ts';
 
 let passed = 0; const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
 const at = (t: string, address: string) => t.replaceAll('{address}', address);
@@ -106,7 +106,10 @@ for (const lang of ['ko', 'en'] as const) {
   const { io, d } = world(), hooks: Hooks = { refuse: 'before' }; const s = await d.open(hooks); await press(s); hooks.refuse = undefined;
   const build = buildDeploy(io, d.made); const s2 = await d.open(hooks, { buildDeploy: async (p, o) => { const x = await build(p, o); edit(io, (w) => { w.offline = true; }); return x; } });
   // (the call itself reads the chain first too: whichever it is, it is not sent and says so)
-  assert.deepEqual(said(await press(s2)), ['not-sent', 'show', 'network-down', true]); assert.equal(sent(io).length, 0); s.stop(); s2.stop();
+  assert.deepEqual(said(await press(s2)), ['not-sent', 'show', 'network-down', true]); assert.equal(sent(io).length, 0); s2.stop(); edit(io, (w) => { w.offline = false; });
+  // and gone only while the new one is being proved: found out right before its bytes would go
+  const sdk = sdkOf(io, hooks); const s3 = await d.open(hooks, { sdk: { ...sdk, submitTxAsync: async (p: any, o: any) => { edit(io, (w) => { w.offline = true; }); return sdk.submitTxAsync(p, o); } } as any });
+  assert.deepEqual(said(await press(s3)), ['not-sent', 'show', 'network-down', true]); assert.equal(sent(io).length, 0); edit(io, (w) => { w.offline = false; }); for (const m of d.made) await none(s3, m, 'none was sent'); s.stop(); s3.stop();
   ok('the network is gone while the refused one has to be asked about: not sent');
 }
 
@@ -185,6 +188,13 @@ for (const [what, when] of [['the journal takes no new entry', 'deploys create r
   assert.deepEqual(rows(await s.recover()), [['conflict', 'show', 'landed-but-changed', false, m.address, true]]); assert.deepEqual(await held(s, m.address), { key: null, state: { other: 1 } }); s.stop();
   // another state id's data at the same address is not in the way
   const w = world(true); const x = await w.d.open(); await press(x); await x.vault.forContract(w.d.made[0].address).set('else', { z: 1 }); block(w.io); assert.equal((await x.recover())[0].outcome, 'stored'); await kept(x, w.d.made[0]); assert.deepEqual((await held(x, w.d.made[0].address, 'else')).state, { z: 1 }); x.stop();
+  // and one that is stored in the very moment between the look and the write (another tab, another program)
+  for (const what of ['state', 'key'] as const) {
+    const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made, theirs = { tag: 'schnorr', value: '55'.repeat(32) }, v = s.vault as any; block(io); let there = false;
+    const name = what === 'state' ? 'meta' : 'signingKeyMeta', real = v[name]; v[name] = async (...a: any[]) => { if (!there && a[0] === m.address) { there = true; if (what === 'state') await s.vault.forContract(m.address).set(PSID, { theirs: 1 }); else await s.vault.setSigningKey(m.address as any, theirs as any); } return real(...a); };
+    const r = await s.recover(); assert.ok(there, what); assert.notEqual(r[0].outcome, 'stored', what); const h = await held(s, m.address); if (what === 'state') assert.deepEqual(h, { key: null, state: { theirs: 1 } }); else assert.deepEqual(h.key, theirs);
+    v[name] = real; assert.deepEqual(rows(await s.recover()).map((x) => x[0]), ['conflict'], what); assert.equal(d.deploys.m.size, 1); s.stop();
+  }
   ok('another key or another state stored for the contract meanwhile: neither is replaced, the deployment\'s own are kept, a person is asked; once the wrong key is removed it settles by itself');
 }
 
@@ -212,8 +222,13 @@ ok('failed on chain: FailEntirely is waited out and then gone, FailFallible is a
   await y.contract.callTx.vote('yes'); await press(s); const call = (r: Recovery) => r.circuitId === 'vote', dep = (r: Recovery) => !!r.deployment;
   await until((l) => l.some((r) => call(r) && r.advice.code === 'checking') && l.some((r) => dep(r) && r.advice.code === 'checking'), 'both open'); block(io); got.length = 0;
   await until((l) => l.some((r) => dep(r) && r.advice.code === 'deployed'), 'deployed'); await until((l) => l.some((r) => call(r) && r.advice.code === 'saved'), 'saved'); await new Promise((r) => setTimeout(r, 60));
-  assert.equal(got.flat().filter((r) => r.advice.code === 'deployed').length, 1); assert.equal(got.flat().filter((r) => r.advice.code === 'saved').length, 1); assert.deepEqual(got.at(-1)!.filter((r) => r.advice.kind === 'auto'), []); everything.push(got); s.stop(); delete (globalThis as any).addEventListener;
-  ok('onChange: an open call and an open deployment are in one list, and each outcome is given once');
+  assert.equal(got.flat().filter((r) => r.advice.code === 'deployed').length, 1); assert.equal(got.flat().filter((r) => r.advice.code === 'saved').length, 1); assert.deepEqual(got.at(-1)!.filter((r) => r.advice.kind === 'auto'), []); everything.push(got); s.stop();
+  // the watch looks while deploy() is connecting to the contract that has just landed: deploy() says it, onChange does not
+  { const w = world(), find = fakeFind(); let looks = 0; wake.length = 0; got.length = 0;
+    const t = await w.d.open({}, { opts: { onChange: (r) => { got.push(r); } }, timing: { waitMs: 200, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 5, refusedSettleMs: 5 }, find: async (p: any, o: any) => { for (; looks < 12; looks++) { wake.forEach((f) => f()); await new Promise((r) => setTimeout(r, 10)); } return find(p, o); } });
+    const r = yes(await press(t)); assert.equal(looks, 12); assert.equal(r.contractAddress, w.d.made[0].address); assert.deepEqual(got.flat(), []); t.stop(); }
+  delete (globalThis as any).addEventListener;
+  ok('onChange: an open call and an open deployment are in one list, and each outcome is given once; nothing of a deployment that deploy() itself is about to return');
 }
 
 // ---- 13. nothing to send: mistakes and refusals before the guard
@@ -221,7 +236,7 @@ ok('failed on chain: FailEntirely is waited out and then gone, FailFallible is a
   const { io, d } = world(); const s = await d.open();
   for (const bad of [undefined, {}, { ...SPEC, privateStateId: '' }, { ...SPEC, compiledContract: undefined }, { ...SPEC, initialPrivateState: undefined }, { ...SPEC, initialPrivateState: null }, { ...SPEC, args: 'x' }]) await assert.rejects(s.deploy(bad as any), /call-guard\/start: deploy/);
   assert.deepEqual(said(await press(s, { args: ['throws'] })), ['not-sent', 'show', 'not-sent', true]); assert.deepEqual(said(await press(s, { args: ['no state'] })), ['not-sent', 'show', 'app-config', false]); assert.deepEqual(said(await press(s, { args: ['a Map'] })), ['not-sent', 'show', 'app-bug', false]);
-  for (const [what, change] of [['no key', (x: any) => { delete x.private.signingKey; }], ['no address', (x: any) => { x.public = {}; }], ['another era', (x: any) => { x.era = 'v8'; }]] as const) {
+  for (const [what, change] of [['no key', (x: any) => { delete x.private.signingKey; }], ['no address', (x: any) => { x.public = {}; }], ['not an address', (x: any) => { x.public.contractAddress = 'my-contract'; }], ['an address in capitals', (x: any) => { x.public.contractAddress = 'AB'.repeat(32); }], ['another era', (x: any) => { x.era = 'v8'; }]] as const) {
     const build = buildDeploy(io, d.made); const t = await d.open({}, { buildDeploy: async (p, o) => { const x = await build(p, o); change(x); return x; } }); assert.deepEqual(said(await press(t)), ['not-sent', 'show', 'app-config', false], what); t.stop();
   }
   const locked = await d.open({}, { coin: (() => { let n = 0; return () => { if (n++) throw Object.assign(new Error('locked'), { type: 'DAppConnectorAPIError', code: 'Disconnected' }); return COIN; }; })() }); assert.deepEqual(said(await press(locked)), ['not-sent', 'show', 'wallet-locked', true]); locked.stop();

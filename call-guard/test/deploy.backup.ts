@@ -86,6 +86,15 @@ for (const lang of ['ko', 'en'] as const) {
   ok('settled on both devices, then used on one: its later backup is brought in on the other; the first one changes nothing any more');
 }
 
+{ // the first device still has it open when the other one's later file comes: its key, and a state that calls changed since
+  const { io, a, s, m } = await onItsWay(); const f = made(await s.makeBackup()); s.stop(); const b = new Device(io), t = await b.open(); await t.restoreBackup(f.file, f.code); block(io); await t.recover(); edit(io, (w) => { w.landOnSubmit = true; });
+  assert.ok((await (await joined(t, m.address)).vote('yes')).ok); const g = made(await t.makeBackup()); t.stop();
+  const chain = { ...io.read().landed }; edit(io, (w) => { w.landed = {}; w.landOnSubmit = false; }); // (its indexer is behind, and its watch is off)
+  const s2 = await (await a.died()).open(); assert.deepEqual(rows(s2.recovered).map((x) => x[0]), ['pending']); s2.stop(); await new Promise((r) => setTimeout(r, 25)); edit(io, (w) => { w.landed = chain; w.mempool = {}; });
+  assert.deepEqual(said(await s2.restoreBackup(g.file, g.code)), [true, 'restored']); assert.equal([...a.deploys.m.values()].length, 1); assert.deepEqual(rows(await s2.recover()), [['stored', 'deployed', m.address]]); assert.deepEqual(await held(s2, m.address), { key: m.key, state: { secret: m.state.secret, votes: 1 } }); s2.stop();
+  ok('a later file of the other device is restored while the first still has the deployment open: it is settled, and the newer state stays');
+}
+
 // ---- 7. refused by the wallet: it can still land, so it travels
 {
   const { io, s, m } = await onItsWay({ refuse: 'after-relay' }); const f = made(await s.makeBackup()); s.stop(); const b = new Device(io), t = await b.open(); await t.restoreBackup(f.file, f.code); assert.deepEqual(rows(await t.recover()), [['pending', 'wallet-refused', m.address]]); block(io);
@@ -136,7 +145,7 @@ for (const kind of ['open', 'landed'] as const) {
   const marker: JournalEntry = { ...e, landed: '2026-12-24T00:00:00.000Z', refused: '' }; delete marker.nextPrivateState; delete marker.tx; assert.equal(deploymentFault(marker, COIN, GENESIS), null); assert.equal(deploymentFault({ ...e, refused: '2026-12-24T00:00:00.000Z' }, COIN, GENESIS), null);
   const st = e.nextPrivateState as any, whole = (n: unknown) => ({ ...e, nextPrivateState: n, nextHash: stateHash(n) });
   const bad: [string, unknown][] = [['null', null], ['a call', { ...e, circuitId: 'vote' }], ['no address', { ...e, contractAddress: 'x' }], ['upper case', { ...e, contractAddress: m.address.toUpperCase() }], ['another scope', { ...e, scope: 'x' }], ['another network', { ...e, network: 'cd' }], ['nothing sent', { ...e, phase: 'built' }], ['no ids', { ...e, txIds: [] }], ['no TTL', { ...e, ttl: undefined }], ['req', { ...e, req: 'x' }],
-    ['another key', { ...e, key: 'x' }], ['hash', { ...e, nextHash: 'x' }], ['no signing key', whole({ v: 1, state: st.state })], ['no state', whole({ v: 1, signingKey: st.signingKey, state: null })], ['more than that', whole({ ...st, x: 1 })], ['a marker with a key', { ...e, landed: 'x' }], ['moved aside', { ...e, slot: 'x' }], ['refused is no text', { ...e, refused: 1 }]];
+    ['another key', { ...e, key: 'x' }], ['hash', { ...e, nextHash: 'x' }], ['no signing key', whole({ v: 1, state: st.state })], ['no state', whole({ v: 1, signingKey: st.signingKey, state: null })], ['more than that', whole({ ...st, x: 1 })], ['a marker with a key', { ...e, landed: 'x' }], ['a marker with a transaction', { ...marker, tx: e.tx }], ['moved aside', { ...e, slot: 'x' }], ['refused is no text', { ...e, refused: 1 }]];
   for (const [what, x] of bad) { assert.notEqual(deploymentFault(x, COIN, GENESIS), null, what); const t = await new Device(io).open(); const r = await t.restoreBackup(await sealPayload({ ...p, deployments: [x] } as BackupPayload, f.code), f.code); assert.deepEqual([r.ok, r.advice.code], [false, 'backup-unreadable'], what); assert.deepEqual(await t.recover(), []); t.stop(); }
   for (const list of [{}, 'x', [e, e]]) { const t = await new Device(io).open(); assert.equal((await t.restoreBackup(await sealPayload({ ...p, deployments: list } as any, f.code), f.code)).advice.code, 'backup-unreadable'); t.stop(); }
   const t = await new Device(io).open(); const anchor = { read: async () => ({ height: 3, blockHash: 'b1', chainTime: new Date().toISOString(), genesis: GENESIS }) }; const ctx = { password: f.code, vault: fromVault(t.vault), guard: { pending: () => t.guard.pending(), open: (o: any) => t.guard.open(o), reconcile: () => t.guard.reconcile() }, networkId: 'undeployed', anchor };

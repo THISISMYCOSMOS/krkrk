@@ -41,8 +41,9 @@ const MUTATIONS: Mutation[] = [
     "{ await last(); return p.midnightProvider.submitTx(finalized); }", "{ return p.midnightProvider.submitTx(finalized); }"),
   one('D3', 'I60', "서명 키가 없는 배포도 보냄", S,
     "      if (!isDeploymentState(ours)) throw", "      if (false) throw"),
-  one('D4', 'I60', "생성자가 비공개 상태를 안 준 배포도 보냄", S,
-    "      if (ours.state === undefined || ours.state === null) throw", "      if (false) throw"),
+  { id: 'D4', rule: 'I60', name: "생성자가 비공개 상태를 안 준 배포도 보냄", patches: [
+    { file: S, from: "      if (ours.state === undefined || ours.state === null) throw", to: "      if (false) throw" },
+    { file: S, from: "      if (!isDeploymentState(ours)) throw", to: "      if (!ours.signingKey) throw" }] },
   one('D5', 'I60', "주소 모양을 보지 않음", S,
     "      if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw", "      if (false) throw"),
   one('D6', 'I60', "배포 기록을 둘 곳이 없는데 부른 쪽에 말하지 않음", S,

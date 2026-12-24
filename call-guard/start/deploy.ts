@@ -238,7 +238,7 @@ export function createDeploys(d: DeployDeps) {
           if (stop) throw new Stopped(stop);
           if (left <= 0) {
             if (rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
-            throw new Stopped(no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')));
+            throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
           }
           await new Promise((r) => setTimeout(r, Math.min(left, pollMs)));
         }
