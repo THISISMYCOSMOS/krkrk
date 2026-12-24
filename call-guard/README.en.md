@@ -102,7 +102,7 @@ The start path makes a backup file from one button and restores it on another de
 
 ## What was checked, and what was not
 
-Every test cuts calls on purpose. How often this happens to real users is unknown (limit 1).
+Every test cuts calls on purpose. No real user is recorded as having lost state, and how often it happens is unknown. A wallet that never answers is recorded on mainnet (one operator, 77 times, none landed; limit 1).
 
 **Results against us**
 

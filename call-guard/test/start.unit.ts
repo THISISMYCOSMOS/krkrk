@@ -364,6 +364,28 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok('I50 told = the press itself or acknowledge(): recovered / onChange are not; two tabs pressed at once: neither is sent; never landed -> the same press goes; died between saving and telling -> held, saved once');
 }
 
+// ---- 4e'. I55: what the circuit returned is not lost with the page: recovered, onChange, earlier, the press that is told; until acknowledge()
+{
+  const PAID = { receipt: new Uint8Array([7, 7]), nth: 2n ** 70n, lines: [{ secret: 'receipt-4711' }] }; const wake: (() => void)[] = [], seen: any[] = [];
+  const online = () => { (globalThis as any).addEventListener = (t: string, f: () => void) => { if (t === 'online') wake.push(f); }; };
+  online(); const x = await setup({ watchMinMs: 5, onChange: (rs) => seen.push(...rs) }); x.hooks.returns = { value: PAID };
+  const first = await x.c.vote('direct'); assert.ok(first.ok); assert.deepEqual(first.result.result, PAID);
+  await x.cut('yes'); x.block(); online(); const p = await x.open(); delete (globalThis as any).addEventListener;
+  const [r] = p.s.recovered; assert.deepEqual([r.advice.code, r.result, 'resultMissing' in r], ['saved', PAID, false]); assert.deepEqual((await p.s.recover())[0].result, PAID, 'again until it is told');
+  x.hooks.returns = { value: 'of no' }; const other = await p.c.vote('no'); assert.ok(other.ok); assert.deepEqual([other.result.result, other.earlier?.result], ['of no', PAID]);
+  const same = held(await p.c.vote('yes')); assert.deepEqual(same.earlier!.result, PAID, 'the press that is told'); assert.deepEqual(await p.s.recover(), []);
+  for (const y of [same, same.earlier, same.error, (same.error as any).settled, r, p.s.recovered, seen]) assert.ok(!JSON.stringify(y).includes('receipt-4711'), 'not in what an app logs, and no bigint for JSON to stumble over');
+  // onChange, in the page that was told "checking"
+  edit(x.io, (w) => { w.landOnSubmit = false; }); x.hooks.returns = { value: PAID }; notOk(await p.c.vote('late')); seen.length = 0; x.block();
+  for (let k = 0; k < 400 && !seen.some((y) => y.reason === 'landed-untold'); k++) { wake.forEach((f) => f()); await new Promise((q) => setTimeout(q, 5)); }
+  const row = seen.find((y) => y.reason === 'landed-untold'); assert.deepEqual(row.result, PAID); await row.acknowledge(); assert.deepEqual(await p.s.recover(), []); p.s.stop();
+  // one the journal cannot carry: the call goes, and only its absence is told; nothing returned is a value; a call still open has none
+  for (const [value, want] of [[new Map([['k', 1n]]), { resultMissing: 'not-encodable' }], [undefined, { result: undefined }], [[], { result: [] }]] as const) {
+    const y = await setup(); y.hooks.returns = { value }; await y.cut('yes'); const q = await y.open(); const [w] = q.s.recovered; assert.ok(!('result' in w) && !('resultMissing' in w), 'not on chain yet');
+    y.block(); const [z] = await q.s.recover(); assert.deepEqual({ ...('result' in z ? { result: z.result } : {}), ...('resultMissing' in z ? { resultMissing: z.resultMissing } : {}) }, want); assert.equal(z.advice.code, 'saved'); assert.deepEqual(await y.books(), [1, 1]); q.s.stop(); }
+  ok('I55 the return value of a request that was cut off: in recovered, onChange, earlier and the press that is told, until acknowledge(); not in errors or advice; one the journal cannot carry -> resultMissing, and the request still goes');
+}
+
 // ---- 4f. I47 (independent review 2026-12-23): a locked wallet refuses the send again. Opening it and pressing again is the way out
 {
   const x = await setup({ resend: true, waitMs: 400 }); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.s.stop();

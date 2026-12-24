@@ -59,6 +59,8 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(from.mayCancel === to.mayCancel, 'I54', 'whether this call can be cancelled changed');
   invariant(!to.cancelled || (!!to.mayCancel && RANK[to.phase] < RANK.submitting), 'I54', `a call marked as cancelled went on (${to.phase})`);
   invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54', 'the mark that this call was cancelled was changed or dropped');
+  // I55: written with the candidate state, before anything is handed over, and the same from then on
+  invariant(from.result === to.result || (!from.result && from.phase === 'reserved' && to.phase === 'built'), 'I55', 'the return value recorded with the call was changed, dropped, or added after it was built');
   invariant(!from.passedRefused || from.passedRefused.every((x) => to.passedRefused?.includes(x)), 'I13', 'a refused call this call went past was dropped from its entry');
 }
 

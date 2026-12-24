@@ -210,9 +210,10 @@ console.log('5. what cannot be cancelled, and what is left behind');
   const { e } = await p; assert.ok(wasNotSent(e) && /entry is gone/.test(e.message), String(e)); assert.deepEqual([w.books(), await w.entry()], [[0, 0], null]);
   ok('its entry gone before the hand-over: not sent');
 }
-{ // beside a refused call: cancelled before it went, so the refused one is not marked as passed
-  const w = world(); const g = w.guard(); w.refuse = true; assert.ok((await g.press()).e instanceof WalletRefusedError); w.refuse = false; const r = (await w.entry())!;
-  w.hang.add('balance'); const p = g.press([5n]); await w.at('balance'); const c = await g.cancel(K, { id: (await w.entry())!.id }); assert.ok(c.cancelled); await p; w.let('balance', 9); await sleep(20);
+{ // beside a refused call, cancelled from another tab while the runner does not look: it asks right before it goes, and the refused one is not marked as passed
+  const w = world(); const g = w.guard({ pollMs: 60_000, waitMs: 200 }); w.refuse = true; assert.ok((await g.press()).e instanceof WalletRefusedError); w.refuse = false; const r = (await w.entry())!;
+  const other = w.guard({ clock: { mono: () => performance.now() * 100, wall: () => Date.now(), sleep: (ms: number) => sleep(ms / 100) } });
+  w.hang.add('balance'); const p = g.press([5n]); await w.at('balance'); const c = await other.cancel(K, { id: (await w.entry())!.id }); assert.deepEqual([c.cancelled, c.freed], [true, false]); w.let('balance', 9); assert.ok((await p).e instanceof CallCancelledError);
   const aside = await w.j.get(sideKey(K, r.id)); assert.deepEqual([aside?.refused, aside?.passedBy, w.books()], [r.refused, undefined, [0, 0]]);
   ok('a refused call beside a cancelled one is not marked as passed by it');
 }

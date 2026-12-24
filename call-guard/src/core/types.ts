@@ -1,5 +1,6 @@
 // Journal types shared by every store and by the guard. No node: or browser APIs.
 import { NotSentError } from './errors.ts';
+import type { RecordedResult } from './result.ts';
 export type Phase =
   | 'reserved'    // slot taken, nothing built yet: safe to drop once the owner is gone
   | 'built'       // unproven tx built, nothing sent: safe to drop once the owner is gone
@@ -94,6 +95,7 @@ export interface JournalEntry {
   req?: string;            // I50: which request this was: <random 32-byte key>.<keyed SHA-256 of the circuit and its arguments>, hex (core/request.ts). Never the arguments. A new key per entry, so two entries never show that their requests were equal. Never in EntryInfo, events, errors, backups or the support bundle. Absent: journaled by 0.1.1-rc3 or earlier, by open() without args, or arguments that cannot be told apart
   mayCancel?: true;        // I54: whoever runs this call asks the journal under the decision lock (goLockOf) before every step on, so cancel() can stop it for sure until its bytes go. Absent: written by 0.1.1-rc3 or earlier (which would write over the mark and send), or by open(): cancel() refuses
   cancelled?: string;      // I54: ISO time a person stopped this call before anything was handed over (only ever on 'reserved' / 'built'). From then on it can never be handed over; whoever runs it lets go, and the entry goes
+  result?: RecordedResult; // I55: what the circuit returned, journaled with the candidate state ('built') and kept on the marker of a landed call until it is told. PRIVATE like nextPrivateState: never in EntryInfo, events, errors or the support bundle; only guard.circuitResult() gives it. Absent: 0.1.1-rc3 or earlier, or open() without it
   createdAt: string;
   updatedAt: string;
 }
@@ -101,9 +103,9 @@ export interface JournalEntry {
 /**
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
- * Nor `tx`, nor `req` (I50). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
+ * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {

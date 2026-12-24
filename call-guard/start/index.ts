@@ -80,6 +80,15 @@ export interface Recovery {
   sendAgain: boolean;
   advice: Advice;
   /**
+   * I55: what the circuit returned, on a request that is stored ('saved', 'refused-landed'): the press that made it never got it.
+   * It stays until acknowledge() or the press that is told. Absent when there is none to give; resultMissing then says why:
+   * 'not-recorded' (made by 0.1.1-rc3 or earlier) or 'not-encodable' (a Map, a class instance... which the journal cannot carry).
+   * Private data: `advice`, `detail` and the errors never carry it, and it is not enumerable: a row that is logged or sent as JSON
+   * does not take it along (nor does a copy made with { ...row }: read it off the row itself).
+   */
+  result?: unknown;
+  resultMissing?: 'not-recorded' | 'not-encodable';
+  /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
    * from onChange by itself. Until then it is shown again at every start, and the next press of the same request (after a
@@ -258,10 +267,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
   });
   await backups.cut();
+  /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
+  const withResult = <T extends object>(row: T, r: SettleResult): T => {
+    const x = guard.circuitResult(r);
+    if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
+    return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
+  };
   const view = (r: SettleResult): Recovery => {
     const { advice, sendAgain } = r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
-    return { key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
-      ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) };
+    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
+      ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };
   async function recover(): Promise<Recovery[]> {
     const rs = await settleAll(); backups.look();
@@ -288,7 +303,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
     const r = view(x); if (ok) heard.add(nameOf(r, x)); // said with this result: onChange does not say it again
-    return { earlier: { ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) } };
+    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) }, x) };
   };
   const guarded = async (fn: () => Promise<CallResult>): Promise<CallOutcome> => {
     try {

@@ -678,9 +678,13 @@ const big = (_k: string, x: unknown) => (typeof x === 'bigint' ? String(x) : x);
 const reqOf = (s: { arg?: string; circ?: string }) => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : [s.arg ?? 'yes', 1n] });
 const reqName = (o: { circuitId: string; args?: unknown[] }) => `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
 const sameReq = (a: string, b: string) => (a.split('(')[0] !== b.split('(')[0] ? false : a.includes('?') || b.includes('?') ? undefined : a === b);
+/** I55: what the circuit of call `tag` returned (every fourth one something the journal cannot carry), and what circuitResult() may say of it. */
+const RET = 'RET-private-';
+const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4; return k === 0 ? new Map([[RET + tag, 1n]]) : k === 1 ? undefined : k === 2 ? [{ [RET + tag]: BigInt(tag.slice(1)) }, new Uint8Array([Number(tag.slice(1)) % 256])] : `${RET}${tag}`; };
+const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : returnOf(tx.tag) instanceof Map ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; hands?: number; noRun?: string }
+interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; hands?: number; noRun?: string; noRes?: boolean }
 const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on the first chain instance (W.base after a 'recreate')
 
@@ -1013,7 +1017,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
-      return { private: { nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
+      return { private: { result: returnOf(tag), nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
     },
     async submitTxAsync(p: any, o: any) { await hook('inspect'); return p.midnightProvider.submitTx(o.unprovenTx); },
     inspect(f: any) { return { txIds: f.tx.ids, ttl: f.ttl, zswap: [], dust: [] }; },
@@ -1062,12 +1066,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     if (ent && 'id' in ent && ('nextPrivateState' in ent || !Object.isFrozen(ent) || (ent.txIds && !Object.isFrozen(ent.txIds)))) bad(`I25 ${where}: entry is not a frozen copy without nextPrivateState`);
     const dump = JSON.stringify({ message: x?.message, ...x }, (_k, v) => typeof v === 'bigint' ? String(v) : v);
     if (/"from":|nextPrivateState/.test(dump)) bad(`I25 ${where}: candidate private state left the guard`);
+    if (dump.includes(RET)) bad(`I55 ${where}: the circuit's return value left the guard with it`);
   };
   const liveRuns = new Set<string>(); let procN = 0;
   // A dead process does nothing more: whatever it still had running (I49: callTx no longer hangs with the wallet's promise)
   // gets no answer from anything it calls
   const dead = new Set<string>(); const never = new Promise<never>(() => {});
   const whileAlive = <T extends object>(run: string, o: T): T => { const w: any = { ...o }; for (const [k, f] of Object.entries(o)) if (typeof f === 'function') w[k] = async (...a: unknown[]) => { if (dead.has(run)) return never; try { const r = await f.apply(o, a); return dead.has(run) ? never : r; } catch (err) { if (dead.has(run)) return never; throw err; } }; return w; };
+  const guards: { circuitResult: (x: any) => any }[] = []; // I55: a result record is read by the guard that made it
   const calling = new Set<string>(); // I49: entries whose own callTx has handed them over and has not ended
   /**
    * A process with one guard. Default: the scenario's guard for the current account (scope sc(), a store that follows
@@ -1112,8 +1118,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     // (the module's memory of refusals is one here, so a second LIVE guard ('tabs') shares its page's clock: a page's own refusals)
     const origin = o.origin ?? pid * 1e13; const clock = { mono: () => W.now - origin, wall: () => W.now, sleep: async (ms: number) => { if (dead.has(run)) return never;  W.now += Math.max(ms, 1_700); count('RC3#2 held'); W.asleep++; await hook('hold'); await new Promise((r) => setImmediate(r)); W.asleep--; } };
     const pressed = async (o: any, f: () => Promise<any>) => { const q = { run, ps: o.privateStateId, scope, req: o.phase === 'submitted' ? undefined : reqName(o) }; W.presses.push(q); try { return await f(); } finally { if (!dead.has(run)) W.presses.splice(W.presses.indexOf(q), 1); } };
+    const listed55 = <G extends ReturnType<typeof createGuardCore>>(g: G): G => { guards.push(g); return g; };
     const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: (o: any) => pressed(o, () => g.callTx(o)), open: (o: any) => pressed(o, () => g.open(o)) });
-    return { run, origin, guard: press(createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock, holdUntold: hold })) };
+    return { run, origin, guard: press(listed55(createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock, holdUntold: hold }))) };
   }
   let P = proc();
   const kill = () => { liveRuns.delete(P.run); dead.add(P.run); calling.clear(); W.presses = W.presses.filter((q) => liveRuns.has(q.run)); W.asleep = 0; W.waiting = W.waiting.filter((x) => liveRuns.has(x.run)); P = proc(); }; // (what a wallet tells a dead page reaches nobody)
@@ -1170,6 +1177,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
 
   function checkResults(rs: any[]) {
     for (const r of rs) leak(r, 'result');
+    // I55: a stored call gives its own return value (or says why it cannot), whoever settled it; nothing else gives one
+    for (const r of rs) {
+      const all = guards.map((g) => g.circuitResult(r)); const got = all.find((x) => x.known || x.why !== 'not-recorded') ?? all[0]; const t = W.byId.get(r.entry?.txIds?.[0] ?? '');
+      const says = got.known ? encode({ value: got.value }) : got.why;
+      if (r.outcome !== 'stored' ? says !== 'not-stored' : !!t && says !== saysOf(t)) bad(`I55 ${r.outcome} result of ${t?.tag} gives ${says}, not ${r.outcome === 'stored' ? saysOf(t!) : 'not-stored'}`);
+      if (r.outcome === 'stored') count(`I55 return value: ${got.known ? 'given' : got.why}`);
+    }
     // every entry, damaged ones included (an unparseable TTL is undecidable since T10 round 2, no NaN)
     for (const r of rs) if ((r.retryAfterMs !== undefined) !== (r.outcome === 'pending') || (r.outcome === 'pending' && !(r.retryAfterMs >= 0))) bad(`I17 ${r.outcome} with retryAfterMs ${r.retryAfterMs}`);
     // B3: settlesAfter is the chain time TTL + margin of a sent entry (absent before submit and without a valid TTL)
@@ -1427,9 +1441,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // s.era: a carried entry instead (phase 'submitted', its own id, the state it was built on, that ledger era).
       const key = keyOf('c', s.ps, sc()); const legacy = scoped && inner.m.has(keyOf('c', s.ps)); const slot0 = await rawGet(key);
       const cur = W.state.get(s.ps); const tag = `o${++W.n}`; const ids = [`ab${W.n}`]; const carried = s.era !== undefined;
-      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: s.era ?? W.era, carried, req: s.arg === undefined ? 'x(?)' : reqName(reqOf(s)) };
+      const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: s.era ?? W.era, carried, req: s.arg === undefined ? 'x(?)' : reqName(reqOf(s)), noRes: s.arg !== 'yes' };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx); W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
-      const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur, ...(s.arg === undefined ? {} : { args: reqOf(s).args }),
+      const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur, ...(s.arg === undefined ? {} : { args: reqOf(s).args }), ...(s.arg === 'yes' ? { result: { value: returnOf(tag) } } : {}),
         ...(carried ? { phase: 'submitted', id: `carried-${tag}`, era: s.era } : {}) };
       W.openEra = s.era;
       const r = await op(() => P.guard.open(spec), s.cut);
@@ -1463,7 +1477,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
             const tag2 = `o${++W.n}`; const ids2 = [`ab${W.n}`];
             tx2 = { ...tx, ids: ids2, tag: tag2, arrived: false, lands: [], sends: 0, entryId: undefined };
             W.txs.push(tx2); W.byTag.set(tag2, tx2); for (const i of ids2) W.byId.set(i, tx2); W.delta.set(tag2, s.delta + 1); W.parent.set(tag2, cur.tag);
-            spec2 = { ...spec, id, txIds: ids2, nextPrivateState: v(cur.total + s.delta + 1, tag2, cur.tag) };
+            spec2 = { ...spec, id, txIds: ids2, nextPrivateState: v(cur.total + s.delta + 1, tag2, cur.tag), ...(s.arg === 'yes' ? { result: { value: returnOf(tag2) } } : {}) };
             if (s.re === 'bare') { delete spec2.prevPrivateState; spec2.phase = 'submitted'; spec2.id = `bare-${tag2}`; }
           }
           W.openEra = s.era; const r2 = await op(() => P.guard.open(spec2)); W.openEra = undefined; await told(r2, carried ? undefined : tx.req!);
@@ -1744,7 +1758,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (e && (e.phase === 'submitting' || e.phase === 'submitted')) {
         const d: any = { ...e };
         if (s.how === 'noIds') delete d.txIds; else if (s.how === 'nonHex') d.txIds = (e.txIds ?? ['00']).map((i) => `zz-${i}`);
-        else if (s.how === 'noTtl') delete d.ttl; else if (s.how === 'noOrigin') delete d.origin; else if (s.how === 'noReq') { delete d.req; for (const i of e.txIds ?? []) { const t = W.byId.get(i); if (t?.req) t.req = `${t.req.split('(')[0]}(?)`; } } else d.ttl = 'not-a-date';
+        else if (s.how === 'noTtl') delete d.ttl; else if (s.how === 'noOrigin') delete d.origin; else if (s.how === 'noReq') { delete d.req; delete d.result; for (const i of e.txIds ?? []) { const t = W.byId.get(i); if (t) t.noRes = true; if (t?.req) t.req = `${t.req.split('(')[0]}(?)`; } } else d.ttl = 'not-a-date';
         await inner.put(d); count(`damage:${s.how}`); if (foreignE(d) && cannotTell(d)) untold.set(d.id, W.inst);
         // without a hex id the chain can never be asked: the model no longer holds the guard to I1 for this tx
         if (s.how === 'noIds' || s.how === 'nonHex') for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }

@@ -51,6 +51,9 @@ else {
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
 | `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
+| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
+| `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
+| `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
 | `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
 | `partly-landed` | 일부만 성공했을 수 있음(`undecidable`) | `show` | 아니요 |
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
@@ -359,6 +362,15 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **잠긴 지갑이 거절해도 막히지 않아요(I47).** 다시 보낸 것이나 늦은 답이 거절이면 `pending`, `reason: 'hand-over-refused'`예요. 지갑을 열고 같은 요청을 다시 누르면 **같은 거래**를 이어 보내요(전에는 약 12분 막혔어요). 거절된 뒤에는 `reconcile()`·`watch()`가 스스로 다시 보내지 않아요(R10).
 - **거절된 뒤 다른 요청을 누르면(R10).** 앞 요청의 바이트는 다시 나가지 않아요. 앞 요청은 보통의 거절된 호출(`refused`)이 되어 옆으로 옮겨지고, 이번 요청은 거절부터 30초(`refusedSettleMs`)를 지킨 뒤 가요. 결과의 `earlier`가 앞 요청이에요(`refused-until-ttl`, `sameRequest: false`). 이번 요청을 보내기 직전에 앞 요청이 체인에 보이면 보내지 않고 `RefusedCallLandedError`(`settled.sameRequest: false`)예요. 같은 요청인지 비교할 수 없으면(`req` 없는 옛 항목, `args` 없는 `open()`) 둘 다 보내지 않고 `PendingCallError`로 앞 요청이 정해질 때까지 기다려요.
 - **진단 묶음(`support`)** 에 `origin`·`slot`·`passedBy`·`passedRefused`가 실려요. `req`는 안 실려요.
+
+### 0.1.1-rc3 뒤에 더한 것(X2): 보내기 전에 그만두기, 회로가 돌려준 값, 비공개 상태 없는 호출
+
+문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I54–I59예요.
+
+- **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'wallet'`·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
+- **`guard.cancel(key, { id })`(I54).** 아직 넘기지 않은 호출을 그만둬요. `{ cancelled: true, freed }`면 그 호출은 **보내지 않아요**, 증명이나 지갑의 답이 나중에 와도요. `callTx`는 `CallCancelledError`(`wasNotSent` 참)로 끝나요. `freed`가 참이면 바로 다시 눌러도 돼요. 거짓이면 그 호출을 돌리던 탭이 얼어 있는 것이라, 깨어나거나 닫힐 때까지 다음 호출은 `PendingCallError`예요.
+- **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(옛 판이나 `open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
+- 다른 탭의 호출도 같은 일지면 그만둘 수 있어요. 다른 계정의 것은 거부해요.
 
 ### doctor
 

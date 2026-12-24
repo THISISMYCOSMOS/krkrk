@@ -127,7 +127,7 @@ let fileMid: File; const B = device(io, 'B');
 // ---- 4. the middle of a call: a file made after the submit, the device gone, the block after, another device
 {
   const w = memoryWorld(); const D = device(w), E = device(w), F = device(w);
-  const d = await D.open(); const call = await newcomer(d); edit(w, (x) => { x.landOnSubmit = false; });
+  const PAID = [{ no: 2n ** 70n, tag: new Uint8Array([7]) }], d = await D.open({ returns: { value: PAID } }); const call = await newcomer(d); edit(w, (x) => { x.landOnSubmit = false; });
   const r = await call.vote('yes'); assert.equal(r.status, 'waiting');
   const mid = made(await d.makeBackup()); fileMid = mid.file;
   assert.equal((await settled(d)).at(-1), null, 'the file leads to the state this call will store'); d.stop(); // gone
@@ -137,9 +137,9 @@ let fileMid: File; const B = device(io, 'B');
   edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
   { const d2 = await D.open(); assert.equal((await state(d2)).votes, 1); assert.deepEqual(await settled(d2), [], 'the device itself: the state this call stored is in reach of that file, no reminder'); d2.stop(); }
   const e = await E.open(); const re = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(re), [true, 'restored']); assert.equal(re.advice.text, textOf('restored', 'en')); // after the block
-  assert.equal((await state(e)).votes, 1, 'the interrupted call is finished on the new device'); assert.deepEqual(await settled(e), [], 'the file led there: no notice');
+  assert.equal((await state(e)).votes, 1, 'the interrupted call is finished on the new device'); assert.deepEqual((await e.recover()).map((x) => x.result), [PAID], 'I55: with what the circuit returned'); assert.deepEqual(await settled(e), [], 'the file led there: no notice');
   const ecall = await joined(e); const again = await ecall.vote('yes'); assert.deepEqual([again.ok, again.status], [false, 'already-done'], 'nobody was told there: the next press of this circuit stops once'); assert.ok((await ecall.vote('yes')).ok);
-  assert.deepEqual((await f.recover()).map((x) => x.advice.code), ['saved']); assert.equal((await state(f)).votes, 1); assert.equal(Object.keys(w.read().landed).length, 2);
+  assert.deepEqual((await f.recover()).map((x) => [x.advice.code, x.result]), [['saved', PAID]]); assert.equal((await state(f)).votes, 1); assert.equal(Object.keys(w.read().landed).length, 2);
   // never landed: the file holds the state before the call; the time passes; dropped, nothing invented
   const g = device(w), gs = await g.open(); const w2 = w.read().landed; edit(w, (x) => { x.landed = {}; x.chainTime += 3_600_000; });
   assert.deepEqual(said(await gs.restoreBackup(mid.file, mid.code)), [true, 'restored']); assert.equal((await state(gs)).votes, 0); assert.equal((await gs.guard.pending()).entries.length, 0); edit(w, (x) => { x.landed = w2; });

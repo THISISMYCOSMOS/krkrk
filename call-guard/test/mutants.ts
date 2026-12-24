@@ -38,7 +38,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 3));
 const ALL = args.includes('--all');
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/result.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -51,6 +51,12 @@ const START_TESTS = ['test/start.unit.ts'];
 const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'];
 /** I50: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
 const NO_CHECK_TOLD: Patch = { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I50',", to: "  invariant(!m || true, 'I50'," };
+/** I54: the runtime checks of a cancelled call, off (else they stop the sabotage before a test does). */
+const NO_CHECK_CANCELLED: Patch[] = [
+  { file: 'src/core/invariants.ts', from: "  invariant(!to.cancelled || (!!to.mayCancel && RANK[to.phase] < RANK.submitting), 'I54',", to: "  invariant(true, 'I54'," },
+  { file: 'src/core/invariants.ts', from: "  invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54',", to: "  invariant(true, 'I54'," },
+  { file: 'src/core/invariants.ts', from: "  invariant(!durable.cancelled, 'I54',", to: "  invariant(true, 'I54'," }];
+const CANCEL_TESTS = ['test/cancel.unit.ts', 'test/invariants.prop.ts'];
 const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
 const MUTATIONS: Mutation[] = [
@@ -639,7 +645,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "    holdUntold: true,\n", to: "" }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }] },
+    { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }],
+    // I54: a request that is not sent yet is a row of its own
+    alt: [[{ file: SI, from: "try { opts.onChange?.([...stalled.values(), ...extra, ...rows.map((x) => x.r)]);", to: "try { const v = rows.map((x) => x.r); opts.onChange?.([...stalled.values(), ...extra, ...v]); for (const x of v) void x.acknowledge?.();" }]] },
   // R7 (2026-12-23): I50 the same request twice after a reload; I47 a refusal is not for good; the review's small ones
   { id: 'X171', name: 'I50: 인자를 비교하지 않음 (같은 회로면 다른 요청도 멈춤)', inv: 'I50', patches: [
     { file: RQ, from: 'undefined : mac(m[1], r.text) === m[2];', to: 'undefined : undefined;' }] },
@@ -739,6 +747,35 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); ", to: "" }] },
   { id: 'X218', name: 'reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음)', inv: 'I18', patches: [
     { file: G, from: 'await Promise.race([took, stop.at.then(() => null)]);', to: 'await took as Awaited<typeof took> | null;' }] },
+  // X2 (2026-12-24): I54 a call that has handed nothing over yet can be cancelled; X300-X339 are this lane's
+  { id: 'X300', name: 'I54: 단계를 넘어가기 직전에 그만둠 표시를 안 봄 (그만뒀다고 한 요청이 나감)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
+    { file: G, from: "      if (s?.id === e.id && s.cancelled) throw new CallCancelledError(s);\n      if (s?.id !== e.id)", to: "      if (s?.id !== e.id)" }, ...NO_CHECK_CANCELLED] },
+  { id: 'X301', name: 'I54: 결정 잠금 없이 정함 (그만두기와 넘기기가 둘 다 이김)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
+    { file: G, from: "      const r = await withLock(goLockOf(key), fn, cleanup);", to: "      const r = (void goLockOf, void cleanup, await fn()) as T | typeof BUSY;" }, ...NO_CHECK_CANCELLED] },
+  { id: 'X302', name: 'I54: 그만둔 뒤 늦게 온 답을 submitTx가 첫 줄에서 거부하지 않음 (끝난 호출이 코인을 다시 잡음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "        if (before.over) throw new NotSentError(", to: "        if (before.over && false) throw new NotSentError(" }] },
+  { id: 'X303', name: 'I54: 이미 넘긴 호출도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
+    { file: G, from: "      if (!isPreSubmit(s)) return no('handed-over',", to: "      if (false) return no('handed-over'," }, ...NO_CHECK_CANCELLED] },
+  { id: 'X304', name: 'I54: 그만둠 표시를 안 보는 호출(옛 판, open())도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
+    { file: G, from: "      if (!s.mayCancel) return no(", to: "      if (false) return no(" }, ...NO_CHECK_CANCELLED] },
+  { id: 'X305', name: 'I54: 그만둬도 증명·지갑의 답을 계속 기다림 (자리가 안 비어 다음 요청이 막힘)', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "await before.or(Promise.race([handed, rest]));", to: "await Promise.race([handed, rest]);" }] },
+  { id: 'X306', name: 'I54: 기다리는 동안 일지를 안 봄 (다른 탭이 그만둬도 자리가 안 빔)', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "      if (asking) return; asking = true;", to: "      if (asking || !asking) return; asking = true;" }] },
+  { id: 'X307', name: 'I54: 넘기기 전에 사라진 항목을 다시 만들어 보냄', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "      if (s?.id !== e.id) throw new NotSentError(\"call-guard: this call's journal entry is gone", to: "      if (s && s.id !== e.id) throw new NotSentError(\"call-guard: this call's journal entry is gone" }] },
+  { id: 'X308', name: 'I54/I35: 그만둔 호출도 옆의 거절된 호출을 지나갔다고 적음', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) }, cleanup, async () => {\n          const past = open.length ? await markPassed(open, entry, held) : [];", to: "        const past = open.length ? await markPassed(open, entry, held) : [];\n        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) }, cleanup, async () => {" }] },
+  { id: 'X309', name: 'I54: 그만둔 항목을 정리하지 않음 (주인이 살아 있으면 남김)', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: D, from: "if (e.cancelled) return", to: "if (e.cancelled && false) return" }] },
+  { id: 'X310', name: 'I54: 일지가 답하지 않아도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "      await update(s, { cancelled: iso() });\n      return null;", to: "      await update(s, { cancelled: iso() }).catch(() => {});\n      return null;" }] },
+  { id: 'X311', name: 'I54: 답이 없다는 말을 안 함 (stalled 사건 없음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
+    { file: G, from: "setTimeout(() => { told = true; tell(); }, stallMs)", to: "setTimeout(() => { told = true; }, stallMs)" }] },
+  { id: 'X312', name: '시작 길: 넘긴 뒤에도 그만두기 버튼이 남음', inv: 'I54', tests: START_TESTS, patches: [
+    { file: SI, from: "else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); }", to: "else if (e.kind === 'stall-over') { /* left */ }" }] },
+  { id: 'X313', name: '시작 길: 너무 늦은 그만두기를 말하지 않음', inv: 'I54', tests: START_TESTS, patches: [
+    { file: SI, from: "tellRows([late]); }", to: "void late; }" }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

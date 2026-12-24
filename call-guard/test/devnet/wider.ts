@@ -1,0 +1,125 @@
+// I54-I59 on a real devnet: a proof or a wallet that never answers before the hand-over (cancel), the circuit's return value,
+// calls without private state. The chain, the proofs, the wallet's bytes and the indexer are real; a stand-in in front of the
+// proof server, the wallet's balancing and its submitTx decides only WHEN they answer.
+//
+//   node test/devnet/wider.ts [--rounds 5] [--scenes proof,wallet,...] [--log test/logs/devnet-x2.txt]
+//   env: APPS (required: a folder with receipt/ and board/, each `compact compile test/devnet/<name>.compact APPS/<name>`, where
+//        node finds this package's own node_modules, or the contracts load a second runtime), SEED_NO (funded genesis
+//        seed 1-3, default 2), INDEXER, NODE_URL, PROOF as in start-backup.ts
+//
+// Every round runs on a device of its own (new private state, journal, locks) through docs/START.md's calls. Counted on the
+// chain (the contract's own counters) and on the device (one private-state step per landed call).
+//   proof     X's proof does not answer; "not sent yet" -> cancel -> Y at once; X's proof answers late: only Y is on chain
+//   wallet    the same with the wallet's balancing; the same request X again instead of Y: once
+//   tabs      X hangs in one tab, another tab cancels it and presses Y
+//   race      cancel at the moment the wallet's balancing answers (0-25 ms around it): cancelled and nothing sent, or too late and once
+//   late      cancel after the hand-over: refused, X lands once
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { MemoryLevel } from 'memory-level';
+import WebSocket from 'ws';
+import { startCallGuard } from '../../start/index.ts';
+import { MemoryJournalStore } from '../../src/browser.ts';
+import { nodeLiveness } from '../../src/index.ts';
+import { memoryLocks } from '../../vault/index.ts';
+
+(globalThis as any).WebSocket ??= WebSocket;
+const E = process.env, APPS = E.APPS ?? '', PSID = 'me';
+const INDEXER = E.INDEXER ?? 'http://127.0.0.1:8088/api/v4/graphql', INDEXER_WS = `${INDEXER.replace(/^http/, 'ws')}/ws`, NODE_URL = E.NODE_URL ?? 'http://127.0.0.1:9944', PROOF = E.PROOF ?? 'http://127.0.0.1:6300';
+const opt = (n: string) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : undefined; };
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const t0 = performance.now(), out: string[] = []; const file = opt('--log');
+const log = (...a: unknown[]) => { const l = `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}s ${a.join(' ')}`; out.push(l); console.log(l); if (file) fs.writeFileSync(file, `${out.join('\n')}\n`); };
+
+for (const a of ['receipt', 'board']) if (!fs.existsSync(path.join(APPS, a, 'contract', 'index.js'))) { console.error(`APPS: compile test/devnet/${a}.compact to APPS/${a}`); process.exit(2); }
+try { await fetch(INDEXER, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ block { height } }' }), signal: AbortSignal.timeout(5000) }); }
+catch { console.error(`no devnet: ${INDEXER} does not answer. This script starts none.`); process.exit(2); }
+const [{ indexerPublicDataProvider }, { NodeZkConfigProvider }, { httpClientProofProvider }, { CompiledContract }, { ContractState }, { deployContract }, { MidnightWalletProvider }, { default: pino }] = await Promise.all([import('@midnightntwrk/midnight-js-indexer-public-data-provider'), import('@midnightntwrk/midnight-js-node-zk-config-provider'),
+  import('@midnightntwrk/midnight-js-http-client-proof-provider'), import('@midnightntwrk/midnight-js-protocol/v9/compact-js'), import('@midnightntwrk/midnight-js-protocol/v9/compact-runtime'), import('@midnightntwrk/midnight-js-contracts'), import('@midnightntwrk/testkit-js'), import('pino')]) as any[];
+const load = async (n: string) => { const dir = path.join(APPS, n); return { dir, app: await import(pathToFileURL(path.join(dir, 'contract', 'index.js')).href) as any, zk: new NodeZkConfigProvider(dir) }; };
+const receipt = await load('receipt'), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
+const witnesses = { bump: ({ privateState }: any) => [{ steps: privateState.steps + 1 }, BigInt(privateState.steps + 1)] };
+const receiptContract = CompiledContract.make('receipt', receipt.app.Contract).pipe(CompiledContract.withWitnesses(witnesses), CompiledContract.withCompiledFileAssets(receipt.dir));
+const real: any = await MidnightWalletProvider.build(pino({ level: 'warn' }), { walletNetworkId: 'undeployed', networkId: 'undeployed', indexer: INDEXER, indexerWS: INDEXER_WS, node: NODE_URL, nodeWS: NODE_URL.replace(/^http/, 'ws'), proofServer: PROOF, faucet: undefined }, '0'.repeat(63) + (E.SEED_NO ?? '2'));
+await real.start(true); log('wallet: ready, seed', E.SEED_NO ?? '2');
+
+// The wallet books its coins for every transaction it balances. One that never leaves is given back after its scene
+// (release), as a wallet does for a refused one; without it the seed runs out of coins after five such scenes.
+const native = new Map<string, unknown>(), left = new Set<string>(), sha = (tx: any) => createHash('sha256').update(tx.serialize()).digest('hex'); let made: unknown;
+const finalize = real.wallet.finalizeRecipe.bind(real.wallet); real.wallet.finalizeRecipe = async (x: unknown) => (made = await finalize(x));
+const release = async () => { for (const [h, tx] of native) if (!left.has(h)) await real.wallet.revertTransaction(tx); native.clear(); };
+/** hold.proof / hold.wallet: the next answer of that step waits until let() is called (the work itself is done meanwhile). */
+const hold: { proof?: boolean; wallet?: boolean } = {}; let let_: (() => void)[] = []; const letAll = () => { for (const f of let_) f(); let_ = []; };
+let held: () => void = () => {}, handed: () => void = () => {}; const nextHeld = () => new Promise<void>((r) => { held = r; });
+const late = async <T>(which: 'proof' | 'wallet', v: Promise<T>) => { if (!hold[which]) return v; hold[which] = false; const gate = new Promise<void>((r) => { let_.push(r); }); const x = await v; held(); await gate; return x; };
+const hands: string[] = [];
+const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(),
+  balanceTx: (tx: any, ttl?: Date) => late('wallet', (async () => { const x = await real.balanceTx(tx, ttl); native.set(sha(x), made); return x; })()),
+  submitTx: async (tx: any) => { const h = sha(tx); hands.push(h); left.add(h); handed(); return real.submitTx(tx); } };
+const proofOf = (zk: any) => { const p: any = httpClientProofProvider(PROOF, zk); return Object.assign(Object.create(p), { proveTx: (...a: any[]) => late('proof', p.proveTx(...a)) }); };
+const providersOf = (zk: any) => ({ zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: proofOf(zk), walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } });
+const ledgerOf = async (app: any, address: string) => { const r: any = await pdp.queryContractState(address); return app.ledger(r.contractState.deserialize({ v9: ContractState }).data); };
+const chain = async (address: string) => { const l = await ledgerOf(receipt.app, address); return { calls: Number(l.calls), total: Number(l.total) }; };
+
+/** A device (one browser profile): its own store, journal and locks; tab() opens the app in it once more. */
+function device(zk: any) {
+  const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = memoryLocks();
+  return { journal, async tab(timing: Record<string, number> = {}) {
+    const told: string[] = [], rows: any[] = [];
+    const cg = await startCallGuard({ providers: providersOf(zk), name: 'x2-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { rows.splice(0, rows.length, ...rs); for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
+      { journal, liveness: nodeLiveness(), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db, timing: { waitMs: 60_000, stallMs: 1_500, ...timing } });
+    /** the page's cancel button, once it shows */
+    const button = async (ms = 90_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const r = rows.find((x) => x.cancel); if (r) return r.cancel as () => Promise<void>; } throw new Error(`no cancel button: ${told.join(', ')}`); };
+    return { cg, told, rows, button };
+  } };
+}
+const says = (r: any) => `${r.ok ? 'ok' : `${r.status}/${r.advice.code}`}${r.earlier ? `+earlier:${r.earlier.advice.code}/${r.earlier.outcome}` : ''}`;
+const settle = async (cg: any) => { for (let k = 0; k < 40 && (await cg.guard.pending()).entries.some((e: any) => !e.landed && !e.refused); k++) { await sleep(2_500); await cg.recover(); } };
+
+const rounds = Number(opt('--rounds') ?? 5); let bad = 0, n = 1; const table: Record<string, string[]> = {};
+const scenes = (opt('--scenes') ?? 'proof,wallet,tabs,race,late').split(',');
+const report = (scene: string, i: number, ok: boolean, cell: string, line: string) => { if (!ok) bad++; (table[scene] ??= []).push(cell); log(`${ok ? 'PASS' : 'FAIL'} ${scene} ${i}: ${line}`); };
+
+const first = await device(receipt.zk).tab(); const address: string = (await (deployContract as any)(first.cg.providers, { compiledContract: receiptContract, privateStateId: PSID, initialPrivateState: { steps: 0 } })).deployTxData.public.contractAddress; first.cg.stop(); log('receipt deployed', address);
+for (let i = 0; i < 40; i++) { if (await pdp.queryContractState(address)) break; await sleep(1_500); }
+const spec = { contractAddress: address, privateStateId: PSID, compiledContract: receiptContract };
+
+for (let i = 1; i <= rounds; i++) for (const scene of scenes) {
+  if (!['proof', 'wallet', 'tabs', 'race', 'late'].includes(scene)) continue;
+  const d = device(receipt.zk), a = await d.tab(); const j = await a.cg.joinAsNew(spec, { steps: 0 }); if (!j.ok) throw new Error(j.advice.text);
+  const x = BigInt(n++), y = BigInt(n++), c0 = await chain(address); hands.length = 0; const steps: string[] = []; let want = 1, sum = Number(y), ok = true; let b: any;
+  if (scene === 'proof' || scene === 'wallet' || scene === 'tabs') {
+    hold[scene === 'proof' ? 'proof' : 'wallet'] = true;
+    const stuck = nextHeld(), press = j.contract.callTx.buy(x); await stuck;
+    const cancel = await a.button(); const t = performance.now(); let next = j;
+    if (scene === 'tabs') {
+      b = await d.tab(); const jb = await b.cg.join(spec); if (!jb.ok) throw new Error(jb.advice.text); next = jb;
+      const [e] = (await b.cg.guard.pending()).entries; const c = await b.cg.guard.cancel(e.key, { id: e.id }); steps.push(`other tab: cancelled ${c.cancelled}, freed ${c.freed}`); ok &&= c.cancelled && c.freed;
+    } else await cancel();
+    const r1: any = await press; steps.push(`X ${says(r1)} after ${Math.round(performance.now() - t)} ms`); ok &&= r1.status === 'not-sent' && r1.advice.code === 'cancelled' && r1.sendAgain;
+    const again = scene === 'wallet'; if (again) sum = Number(x);
+    const p2 = next.contract.callTx.buy(again ? x : y); await sleep(500); letAll(); // X's answer comes while the next one is being made
+    steps.push(`${again ? 'X again' : 'Y'} ${says(await p2)}`);
+  } else if (scene === 'race') {
+    // the moment itself: the cancel starts 0-25 ms before or after the balancing answers
+    hold.wallet = true; const stuck = nextHeld(), press = j.contract.callTx.buy(x); await stuck; const cancel = await a.button();
+    const off = Math.round(Math.random() * 50 - 25); const go = async () => { await cancel(); };
+    let p: Promise<void>; if (off < 0) { p = go(); await sleep(-off); letAll(); } else { letAll(); await sleep(off); p = go(); }
+    await p; const r1: any = await press; const cancelled = !r1.ok && r1.advice.code === 'cancelled'; want = cancelled ? 0 : 1; sum = cancelled ? 0 : Number(x);
+    steps.push(`cancel ${off} ms from the answer: X ${says(r1)}`); ok &&= cancelled ? hands.length === 0 : a.told.includes('cancel-too-late');
+  } else {
+    hold.wallet = true; const stuck = nextHeld(), press = j.contract.callTx.buy(x); await stuck; const cancel = await a.button(); const gone = new Promise<void>((r) => { handed = r; }); letAll(); await gone; await cancel(); handed = () => {};
+    const r1: any = await press; steps.push(`X ${says(r1)}`); ok &&= r1.ok && a.told.includes('cancel-too-late'); sum = Number(x);
+  }
+  await settle(a.cg); await sleep(scene === 'race' && want === 1 ? 0 : 20_000); // a second transaction would be on chain by now
+  const c1 = await chain(address), stored = (await a.cg.vault.forContract(address).get(PSID) as any).steps, calls = c1.calls - c0.calls, total = c1.total - c0.total;
+  ok &&= calls === want && stored === want && total === sum && hands.length === want && (await a.cg.guard.pending()).entries.length === 0;
+  report(scene, i, ok, `${calls}/${stored}`, `chain +${calls} (sum +${total}; X ${x}, Y ${y}), device ${stored}, handed over ${hands.length} | ${steps.join(' | ')} | onChange: ${a.told.join(', ')}`);
+  a.cg.stop(); b?.cg.stop(); await release();
+}
+
+for (const [s, v] of Object.entries(table)) log(`${s}: chain/device ${v.join(' ')}`);
+log(`${scenes.length} scene(s), ${rounds} round(s) each, ${bad} failed`);
+process.exit(bad ? 1 : 0);

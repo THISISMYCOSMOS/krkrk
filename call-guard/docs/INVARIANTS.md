@@ -105,6 +105,7 @@
 | I51 | 백업 파일이 담지 못한 것은 반드시 말하고, 저장된 것이 마지막 파일에 다 없으면 앱에 알려요 **(새로, R8, 시작 길)** |
 | I52 | 복구 코드는 기기와 지갑 계정마다 하나이고, 파일과 함께만 생기며, 기기의 암호화된 저장소와 화면 밖에는 없어요 **(새로, R8, 시작 길)** |
 | I53 | 복구는 새 데이터나 갈라진 데이터를 덮지 않고, 결과마다 권고는 하나이며, 끊긴 복구는 끝날 때까지 말해요 **(새로, R8, 시작 길)** |
+| I54 | 넘기기 전에 그만둔 요청은 절대 보내지 않고, 이미 넘긴 요청은 그만뒀다고 말하지 않아요 **(새로, X2)** |
 
 ---
 
@@ -718,6 +719,21 @@
   - 같은 백업을 두 기기에서 다 쓰면 갈라지고, 합치지 못해요(`backup-parted`). 실린 호출을 두 기기가 따로 정리한 것만으로도 그 뒤 파일끼리는 갈라져요(세대 표가 달라서).
   - I50의 "아무도 못 들음" 표시와 요청 지문은 파일에 없어요. 실려 온 호출의 같은 회로는 새 기기에서 한 번 멈춰요. 표시만 남은 착지는 상태만 실리고, 그 키의 이름은 파일의 `untold`에 실려요(R10): 만든 기기와 복구한 기기의 문장이 둘 다 말해요. 그래도 새 기기의 guard는 같은 요청을 멈추지 못해요.
 
+### I54. 넘기기 전에 그만둔 요청은 절대 보내지 않고, 이미 넘긴 요청은 그만뒀다고 말하지 않아요 (새로, X2)
+
+- **형식:** `cancel(k, id) = {cancelled: true}` ⇒ 그 뒤로도 영원히 `id`의 바이트는 `submitTx`에 가지 않음. `id`의 바이트가 갔음 ⇒ 어떤 `cancel(k, id)`도 `cancelled: true`가 아님. 둘은 같은 탭, 다른 탭, 다른 프로세스 사이에서도 성립해요.
+- **왜:** 증명 서버나 지갑의 균형 맞추기가 답하지 않으면 그 누름은 끝나지 않고, 다음 누름은 새로 고칠 때까지 `PendingCallError`였어요. 시간으로 끊으면 안 돼요: 증명은 몇 분 걸리고, 사람이 지갑 창을 보는 중일 수 있어요. 그래서 끊지 않고 "아직 아무것도 안 보냈다"고 말하고(`stalled`), 끝낼지는 사람이 정해요.
+- **어떻게:**
+  1. **결정은 일지에 한 줄로 적히고, 적는 자리는 하나예요.** `goLockOf(k)`(`<k>.go`) 잠금 아래에서 `cancel()`은 `cancelled`를 적고, 호출은 `built`·`submitting`을 적기 직전 일지를 다시 읽어요(`stepOn`). `submitting`이 적힌 순간이 넘긴 것이에요: 그 앞이면 그만두기가, 그 뒤면 넘기기가 이겨요. 잠금은 읽고 쓰는 동안만 쥐어요.
+  2. `cancelled`가 있으면 `callTx`는 `CallCancelledError`로 끝나고 잠금을 놓아요. 늦게 온 증명·지갑의 답은 이미 끝난 호출의 것이라 `submitTx`가 첫 줄에서 거부해요.
+  3. 기다리는 동안에도 `pollMs`마다 일지를 봐요. 다른 탭이 그만두면 답을 기다리지 않고 자리를 비워요.
+  4. **옛 판의 호출은 그만둘 수 없어요.** 옛 판은 `cancelled`를 모르고 덮어써서 보내요. 그래서 새 판의 호출만 `mayCancel`을 적고, 없으면 `not-cancellable`이에요(`open()`의 호출도 앱이 스스로 보내니 같아요).
+  5. 잠금을 빼앗지 않아요. 얼어 있는 탭의 호출은 그만둬졌고 깨어나도 보내지 않지만, 그 탭이 잠금을 쥐고 있어서 `freed: false`예요.
+  6. 일지가 답하지 않으면 `cancel()`은 던져요: 아무것도 정해지지 않았고 "그만뒀다"고 말하지 않아요.
+- **런타임 검사:** `checkTransition`: `mayCancel`은 바뀌지 않음, `cancelled`는 `mayCancel`이 있고 `submitting` 전일 때만 적고 지워지지 않음. `checkSubmittable`: `cancelled`면 `InvariantError('I54')`. `checkDecision`: 제출 전에 그만둔 항목은 주인이 살아 있어도 지울 수 있음.
+- **검사:** unit `cancel.unit.ts`(16줄: 증명·균형 맞추기에서 멈춤, 늦은 답, 다른 탭, 같은 순간 300번, 두 프로세스 60번, 옛 판, 옆의 거절된 호출), `start.unit.ts` "I54 …"; model `cancel`(짓기부터 `submitTx` 안까지 모든 자리, 같은 탭·다른 탭; 모델 자신의 체인·넘김 기록으로: 그만뒀다고 답한 호출의 바이트가 나가면 위반, 나간 호출에 그만뒀다고 답하면 위반); devnet `test/devnet/cancel.ts`; 변이 X300–X313.
+- **남은 틈:** ① 지갑이 그 거래에 잡아 둔 코인과 열린 지갑 창, 증명 서버의 남은 일은 이 조건 밖이에요(midnight-wallet#705). ② 지갑의 `balanceTx`가 스스로 거래를 내보내는 지갑이라면 막지 못해요(connector의 `balanceUnsealedTransaction`은 내보내지 않아요). ③ `open()`으로 앱이 직접 보내는 호출. ④ 일지가 답하지 않을 때.
+
 ---
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
@@ -779,6 +795,7 @@
 | I51 | unit, model, 브라우저, 변이 | unit `start.backup.ts` "I51 …"; model `start.backup.prop.ts`; 브라우저 `start.browser.ts` 1·4; 변이 B15–B28(`start.backup.mutants.ts`) | 파일을 저장했는지, 아직 갖고 있는지 |
 | I52 | unit, model, 자식 프로세스, 브라우저, 변이 | unit `start.backup.ts` "I52 …"; model; `start.backup.kill.ts`(백업 중 SIGKILL); 브라우저 `start.browser.ts` 1·2·6·7; 변이 B1–B14 | 이 사이트의 코드, 프로필을 읽는 사람; 앱이 코드를 로그로 보내는 것 |
 | I53 | unit, model, 자식 프로세스, 브라우저, 변이 | unit `start.backup.ts` "I53 …"; model; `start.backup.kill.ts`(복구 중 SIGKILL); 브라우저 `start.browser.ts` 2·3·5·6; 변이 B29–B49 | 마지막 파일 뒤의 변경; 두 기기를 함께 쓰는 것 |
+| I54 | unit, runtime, model, 두 프로세스, 변이 | unit `cancel.unit.ts` 16줄, `start.unit.ts` "I54 …"; runtime `checkTransition`·`checkSubmittable`; model `cancel`; devnet `test/devnet/cancel.ts`(답 없는 대역 증명 서버·지갑); 변이 X300–X313 | 지갑이 잡아 둔 코인, 실제 Lace의 창 |
 
 ## 실행 중 검사 (`src/core/invariants.ts`, 줄 번호는 0.1.1-rc1; 위 세 줄은 B 묶음 `0fdcda5`로 고침)
 

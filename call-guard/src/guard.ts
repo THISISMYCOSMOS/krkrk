@@ -10,6 +10,7 @@ import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } 
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
 import { requestOf, fingerprint, sameRequest, type Request } from './core/request.ts';
+import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkTold, normTxId, stuckReason } from './core/invariants.ts';
@@ -18,6 +19,7 @@ export { JournalValueError, assertJournalable } from './core/codec.ts';
 export { NotSentError, wasNotSent, wasRefused } from './core/errors.ts';
 export type { Outcome } from './core/decide.ts';
 export type { SettleReason } from './core/types.ts';
+export type { CircuitResult, RecordedResult } from './core/result.ts';
 
 /**
  * I31: what happened to the journal entry, told apart from the outcome ('stored' says only: landed and saved).
@@ -346,6 +348,11 @@ export interface OpenSpec {
    * another era is never dropped by this guard (I37); force discard opens only once chain time passes TTL + margin (I38).
    */
   era?: string;
+  /**
+   * I55: the circuit's return value, as { value }, to be given back by circuitResult() once the call is stored. A carried
+   * entry's `result` as it is. One the journal cannot carry does not stop the call: its absence is recorded. Private data.
+   */
+  result?: RecordedResult;
 }
 export interface OpenRecord { key: string; entry: EntryInfo; opened: boolean; /** As CallResult.earlier: the earlier call this open() settled out of the slot. */ earlier?: SettleResult }
 /**
@@ -1289,8 +1296,21 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** A placeholder for PendingCallError when the slot's entry could not be read (I33: only used to name it). */
   const UNKNOWN_CALL = { id: '--------', circuitId: '?', phase: 'reserved' } as JournalEntry;
   /** B1: the result record of one settled entry, as reconcile() returns it and the 'settled' event carries it. */
-  const resultOf = (e: JournalEntry, r: Settled, ms: number): SettleResult =>
-    ({ key: e.key, entry: entryInfo(e), outcome: r.outcome, detail: r.detail, ms, retryAfterMs: r.retryAfterMs, journal: r.journal, ...shownHash(r), ...times(e, r), ...reasonOf(r) });
+  const resultOf = (e: JournalEntry, r: Settled, ms: number): SettleResult => {
+    const x: SettleResult = { key: e.key, entry: entryInfo(e), outcome: r.outcome, detail: r.detail, ms, retryAfterMs: r.retryAfterMs, journal: r.journal, ...shownHash(r), ...times(e, r), ...reasonOf(r) };
+    if (r.outcome === 'stored') returned.set(x, e.result); // I55
+    return x;
+  };
+  /**
+   * I55: what the circuit of a stored call returned, by its result record and not on it: whatever prints, copies or posts a
+   * record (an error's `settled`, a log, a report) cannot carry it. alike(): a copy of a record says the same.
+   */
+  const returned = new WeakMap<object, RecordedResult | undefined>();
+  const alike = (copy: SettleResult, of: SettleResult): SettleResult => { if (returned.has(of)) returned.set(copy, returned.get(of)); return copy; };
+  function circuitResult(x: SettleResult): CircuitResult {
+    if (typeof x !== 'object' || x === null || x.outcome !== 'stored') return { known: false, why: 'not-stored', detail: 'only a call whose private state is stored (outcome \'stored\') has a return value to give' };
+    return givenResult(returned.get(x));
+  }
   const settledEvent = (x: SettleResult): GuardEvent =>
     ({ kind: 'settled', entry: x.entry ?? { key: x.key }, outcome: x.outcome, detail: x.detail, ms: x.ms, journal: x.journal, ...(x.storedHash !== undefined ? { storedHash: x.storedHash } : {}), ...reasonOf(x) });
 
@@ -1367,10 +1387,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** An earlier call's result as a callTx / open() hands it out: with whether it was this same request (I50). */
   const beside = (x: SettleResult, e: JournalEntry, next: Request | null): SettleResult => {
     const same = next === null ? undefined : sameRequest(e, next);
-    return same === undefined ? x : { ...x, sameRequest: same };
+    return same === undefined ? x : alike({ ...x, sameRequest: same }, x);
   };
   /** I50: the press that is held, once: the request landed before, and this error is where the person hears it. */
-  const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, { ...x, reason: 'landed-untold' });
+  const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, alike({ ...x, reason: 'landed-untold' }, x));
   /**
    * I35 (ACCEPTANCE-RC3 #2): how long ago, at least, the wallet refused `s`, as of `at` (monotonic) and `wall`. Refused in
    * this page or process: the monotonic clock says it, no clock jump matters. Refused elsewhere (another tab, before a
@@ -1733,7 +1753,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const next = unproven.private.nextPrivateState;
       assertJournalable(next, 'nextPrivateState');
       built = { result: unproven.private.result, pub: unproven.public && typeof unproven.public === 'object' ? { ...unproven.public } : {}, next };
-      await stepOn(entry, { phase: 'built', prevHash: stateHash(prev), nextHash: stateHash(next), nextPrivateState: next }, cleanup);
+      await stepOn(entry, { phase: 'built', prevHash: stateHash(prev), nextHash: stateHash(next), nextPrivateState: next, result: recordResult(unproven.private.result) }, cleanup);
       emit({ kind: 'journal', entry: entryInfo(entry) });
 
       // 3. Wrap only this call's submit: learn tx ids and TTL before the bytes leave.
@@ -2481,7 +2501,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const entry: JournalEntry = {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
-          nextPrivateState: decode(encode(spec.nextPrivateState)), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), createdAt: iso(), updatedAt: iso(),
+          nextPrivateState: decode(encode(spec.nextPrivateState)), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: iso(), updatedAt: iso(),
         };
         await legacyBlocks(contractAddress, privateStateId, next);
         // I42 ① (FABLE-REVIEW-G must-fix 1): the slot already holds THIS call only if its content is this call's too: an
@@ -2590,5 +2610,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
   const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
 
-  return { callTx, cancel, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
+  return { callTx, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
 }
