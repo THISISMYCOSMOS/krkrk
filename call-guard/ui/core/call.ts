@@ -76,7 +76,9 @@ function onEvent(m: CallModel, e: GuardEvent, at?: number): Step<CallModel, Call
 }
 
 function onReconciled(m: CallModel, results: CallInput & { type: 'reconciled' }): Step<CallModel, CallEffect> {
-  const mine = results.results.filter((r) => r.key === m.key);
+  // a call that landed and that the person has confirmed is nothing open any more, though the guard may still list it: confirm and the
+  // next press can come before its acknowledge() is through
+  const mine = results.results.filter((r) => r.key === m.key && !(r.outcome === 'stored' && r.entry && m.closed.includes(r.entry.id)));
   const r = mine[mine.length - 1];
   if (!r) {
     if (results.complete === false || !ENTRY_STATES.includes(m.state)) return same(m);

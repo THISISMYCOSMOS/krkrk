@@ -63,6 +63,8 @@ export function createCallDriver(o: DriverOptions): CallDriver {
   const subs = new Set<() => void>();
   let stopped = false;
   const unsubs: (() => void)[] = [];
+  /** Confirmed calls being cleared, by key: the next call of that key waits for it, else the two meet in the guard and it is refused. */
+  const clearing = new Map<string, Promise<unknown>>();
   let watching: { check?(): Promise<readonly SettleResult[]> } | undefined;
 
   const publish = () => {
@@ -102,7 +104,7 @@ export function createCallDriver(o: DriverOptions): CallDriver {
   function run(e: CallEffect) {
     switch (e.kind) {
       case 'callTx':
-        o.call().then((value) => feed(e.key, { type: 'callSettled', value, at: now() }), (error) => feed(e.key, { type: 'callFailed', error, at: now() }));
+        (clearing.get(e.key) ?? Promise.resolve()).then(() => o.call()).then((value) => feed(e.key, { type: 'callSettled', value, at: now() }), (error) => feed(e.key, { type: 'callFailed', error, at: now() }));
         return;
       case 'reconcile': runReconcile(); return;
       case 'resolve':
@@ -113,7 +115,10 @@ export function createCallDriver(o: DriverOptions): CallDriver {
         return;
       case 'acknowledge':
         // a failure (another tab holds it) leaves the marker: the next press is stopped by it once, never sent twice
-        void o.guard.acknowledge?.(e.key, { id: e.id }).catch(() => {});
+        if (o.guard.acknowledge) {
+          const p: Promise<unknown> = o.guard.acknowledge(e.key, { id: e.id }).catch(() => {}).finally(() => { if (clearing.get(e.key) === p) clearing.delete(e.key); });
+          clearing.set(e.key, p);
+        }
         return;
       case 'askPassword': o.onAskPassword?.(e.key); return;
       case 'switchAccount': o.onSwitchAccount?.(e.key); return;

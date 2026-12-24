@@ -48,7 +48,7 @@ interface Mutation { id: string; name: string; inv: string; patches: Patch[]; al
 const G = 'src/guard.ts', D = 'src/core/decide.ts', RQ = 'src/core/request.ts', SI = 'start/index.ts', SA = 'start/advice.ts';
 const START_TESTS = ['test/start.unit.ts'];
 /** What start/ needs beside src/ and test/ (its docs are type-checked by its test). */
-const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'];
+const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md'];
 /** I50: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
 const NO_CHECK_TOLD: Patch = { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I50',", to: "  invariant(!m || true, 'I50'," };
 /** I54: the runtime checks of a cancelled call, off (else they stop the sabotage before a test does). */

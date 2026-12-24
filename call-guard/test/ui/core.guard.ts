@@ -98,7 +98,11 @@ const w = g.watch({ minMs: 1, maxMs: 20, onChange: (results) => dispatch({ type:
 for (let i = 0; i < 200 && m.state !== 'done'; i++) await new Promise((r) => setTimeout(r, 5));
 w.stop(); await settle();
 assert.equal(m.state, 'done'); assert.equal(store.get('ps').total, 4n);
-dispatch({ type: 'user', action: 'confirm' }); landOnSubmit = true;
+// confirm and the next press in one go: the press meets acknowledge() in the guard and is not sent; the screen comes back to idle, not stuck in checking
+const sentSoFar = events.filter((e) => e.kind === 'beforeSubmit').length;
+dispatch({ type: 'user', action: 'confirm' }); dispatch({ type: 'user', action: 'call' }); await settle();
+assert.equal(m.state, 'idle', 'the button is back'); assert.equal(events.filter((e) => e.kind === 'beforeSubmit').length, sentSoFar);
+landOnSubmit = true;
 console.log('ok real CallNotStoredError(pending): pending with chainTime/settlesAfter; real PendingCallError.settled -> pending; watch() -> done');
 
 // 5. landed, but the stored state changed meanwhile: conflict -> needs-decision holding { id, storedHash }
