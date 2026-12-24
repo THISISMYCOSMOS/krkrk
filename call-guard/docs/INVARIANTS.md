@@ -772,6 +772,8 @@
 
 ### I60. 배포는 주소·서명 키·첫 비공개 상태·거래 번호·TTL·바이트가 지속 저장된 뒤에만 지갑에 넘겨요 (새로, 배포)
 
+비공개 상태가 없는 계약은 I60–I65의 "첫 상태"가 없고(항목의 `privateStateId`는 `(no private state)`, `nextPrivateState`는 `{ v, signingKey }`), 나머지는 같아요. I54(그만두기)는 배포에도 그대로예요.
+
 - **형식:** `submit(D) ⇒ 배포 기록에 (address, signingKey, state, txIds, ttl, tx) of D가 이미 있음 ∧ vault 쓰기가 방금 성공함`
 - **까닭:** midnight-js 6.0.0은 배포를 체인에서 **본 뒤에야** 서명 키와 첫 상태를 저장해요. 그 사이에 죽으면 계약만 남아요(`test/devnet/deploy-cut.ts`, 3/3 재현).
 - **지키는 곳:** `start/deploy.ts`(I3의 순서를 따로 둔 guard로), 넘기기 직전의 `last()`가 저장소에 한 번 써 봐요. 쓰지 못하면 `not-sent`예요.
@@ -1194,4 +1196,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X337 | I56 | 시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 51개(D1–D51)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 54개(D1–D54)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`).

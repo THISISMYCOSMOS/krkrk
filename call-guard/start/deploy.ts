@@ -12,16 +12,18 @@
 //   - "saving" it (stateOf) is: the first private state, then the signing key, each only where nothing is stored (I61). The vault
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63).
-import { createCallGuard, InvariantError, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
-import { DEPLOYMENT, isDeploymentState, type DeploymentState } from '../portable/index.ts';
+import { createCallGuard, InvariantError, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { DEPLOYMENT, NO_STATE_ID, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
 export interface DeploySpec {
-  compiledContract: unknown; privateStateId: string;
+  compiledContract: unknown;
+  /** Left out, together with initialPrivateState, for a contract without private state: its address and signing key are kept all the same. */
+  privateStateId?: string;
   /** What deployContract takes: the private state given to the contract's constructor. */
-  initialPrivateState: unknown;
+  initialPrivateState?: unknown;
   /** The constructor's arguments. */
   args?: readonly unknown[];
   /** The maintenance signing key to use. Left out: a new one is drawn, as deployContract does. */
@@ -50,12 +52,14 @@ export interface DeployDeps {
   sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
   /** createUnprovenDeployTx of midnight-js-contracts. */
   build: (providers: any, options: any) => Promise<any>;
-  timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
+  timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   attach: (spec: JoinSpec) => Promise<JoinResult>;
   /** The watch's rows changed. */
   onRows: (rows: SettleResult[]) => void;
+  /** What the guard of deployments says while it works (I54: 'stalled', 'stall-over'). */
+  onEvent: (e: GuardEvent) => void;
 }
 
 /** What createDeploys keeps in the vault's record 'deploys': the refused deployments a later one went past. */
@@ -94,6 +98,7 @@ export function createDeploys(d: DeployDeps) {
       if (!ours) return key === null && state === null ? null : OTHER;
       const mine = key !== null && H(key) === H(ours.signingKey);
       if (mine && state !== null) return ours; // done: the state went first, so it was stored, and calls may have changed it since
+      if (!('state' in ours)) return mine ? ours : key === null ? null : OTHER; // no private state: the key is all there is
       return (key === null || mine) && (state === null || H(state) === H(ours.state)) ? null : OTHER;
     },
     /** I61: the state, then the key; nothing that is stored is ever replaced (a race throws, the entry stays). */
@@ -106,7 +111,7 @@ export function createDeploys(d: DeployDeps) {
         if (m && m.stateHash !== ABSENT) { if (m.stateHash === h) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }
         await write(h, m && { generation: m.generation, stateHash: m.stateHash });
       };
-      await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, point(h), expect, 'copy'));
+      if ('state' in next) await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, point(h), expect, 'copy'));
       await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));
     },
   });
@@ -128,7 +133,7 @@ export function createDeploys(d: DeployDeps) {
   function guardOf(journal: JournalStore) {
     const t = d.timing;
     return made ??= createCallGuard({ ...d.providers, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, scope: vault.scope, scopeNow: () => vault.scope,
+      journal, ...d.chain, holdUntold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -163,7 +168,7 @@ export function createDeploys(d: DeployDeps) {
   function view(r: SettleResult): Recovery {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
-      ...(e ? { deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: landedAt(r) } } : {}),
+      ...(e ? { deployment: { contractAddress: e.contractAddress, ...(e.privateStateId === NO_STATE_ID ? {} : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
       ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => tell(r.key, e.id) } : {}) };
   }
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
@@ -206,7 +211,7 @@ export function createDeploys(d: DeployDeps) {
   };
 
   async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
-    const began = performance.now(), id = spec.privateStateId, g = guardOf(journal);
+    const began = performance.now(), plain = spec.privateStateId === undefined, id = spec.privateStateId ?? NO_STATE_ID, g = guardOf(journal);
     let address = '';
     try {
       await accountHere();
@@ -217,14 +222,15 @@ export function createDeploys(d: DeployDeps) {
       const past = new Set(before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).map((r) => r.entry!.id));
 
       const tx = await d.build(d.providers, {
-        compiledContract: spec.compiledContract, privateStateId: id, initialPrivateState: spec.initialPrivateState, ...(spec.args !== undefined ? { args: spec.args } : {}),
+        compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
         ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
         ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
       });
-      const at = tx?.public?.contractAddress, ours = { v: 1, signingKey: tx?.private?.signingKey, state: tx?.private?.initialPrivateState } as DeploymentState;
+      const at = tx?.public?.contractAddress, first = tx?.private?.initialPrivateState, ours = { v: 1, signingKey: tx?.private?.signingKey, ...(plain ? {} : { state: first }) } as DeploymentState;
       if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
       if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
-      if (ours.state === undefined || ours.state === null) throw named('InvalidArgumentError', 'the constructor returned no private state; deploy() is for contracts that keep one; not sent');
+      if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'
+        : 'the constructor returned no private state: leave out privateStateId and initialPrivateState for a contract without one; not sent');
       if (!isDeploymentState(ours)) throw named('InvalidArgumentError', 'midnight-js gave no signing key for the new contract; not sent');
       making.set(begun.slot = scoped(at, id), ours);
 
@@ -256,7 +262,7 @@ export function createDeploys(d: DeployDeps) {
     }
 
     // I61, I65: on chain, and its key and state are stored. The marker stays until this page has the contract in its hands
-    const j = await d.attach({ contractAddress: address, privateStateId: id, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+    const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
     if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
     const mark = await journal.get(begun.slot).catch(() => null);
     if (mark) await tell(mark.key, mark.id);
@@ -265,14 +271,14 @@ export function createDeploys(d: DeployDeps) {
 
   return {
     async deploy(spec: DeploySpec): Promise<DeployOutcome> {
-      if (!spec || typeof spec !== 'object' || typeof spec.privateStateId !== 'string' || !spec.privateStateId || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
-      if (spec.initialPrivateState === undefined || spec.initialPrivateState === null) throw new Error('call-guard/start: deploy() needs initialPrivateState (deploy a contract without a private state with midnight-js deployContract)');
+      if (!spec || typeof spec !== 'object' || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId || spec.privateStateId === NO_STATE_ID)) || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
+      if ((spec.privateStateId === undefined) !== (spec.initialPrivateState === undefined || spec.initialPrivateState === null)) throw new Error('call-guard/start: deploy() needs privateStateId and initialPrivateState together, or neither (a contract without private state)');
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard/start: deploy({ args }) must be an array');
       const begun = { slot: '' };
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
-        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, spec.privateStateId)}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
+        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, spec.privateStateId ?? NO_STATE_ID)}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
           : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
       } catch (error) { return notSent(error); } finally { making.delete(begun.slot); }
     },

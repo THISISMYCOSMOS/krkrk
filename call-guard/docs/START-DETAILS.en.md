@@ -64,7 +64,7 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 
 ## Deploying a contract
 
-`cg.deploy({ compiledContract, privateStateId, initialPrivateState, args?, signingKey?, circuitIds?, additionalCoinEncPublicKeyMappings? })`. The options are those of `deployContract`; without a `signingKey` a new one is drawn. It never throws.
+`cg.deploy({ compiledContract, privateStateId?, initialPrivateState?, args?, signingKey?, circuitIds?, additionalCoinEncPublicKeyMappings? })`. The options are those of `deployContract`; without a `signingKey` a new one is drawn. For a contract without private state leave out **both** `privateStateId` and `initialPrivateState` (its address and signing key are kept all the same). It never throws.
 
 | Field of the result | Meaning |
 |---|---|
@@ -72,7 +72,7 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | `status`, `advice`, `sendAgain`, `error` of `ok: false` | as for a call. `sendAgain: true` holds only for `cg.deploy` on this device |
 | `contractAddress` of `ok: false` | there **only when the chain showed that contract**. With `already-done` it is the address of the deployment pressed before, and this one was not sent; or this one is done and only connecting failed. Do not deploy again: `join()` it |
 
-**After a cut.** When opened again, the `Recovery` in `cg.recovered` (or later in `onChange`) has `deployment: { contractAddress, privateStateId, onChain }`. Use the address only when `onChain` is true; otherwise there is no such contract yet.
+**After a cut.** When opened again, the `Recovery` in `cg.recovered` (or later in `onChange`) has `deployment: { contractAddress, privateStateId?, onChain }`. Use the address only when `onChain` is true; otherwise there is no such contract yet.
 
 | `advice.code` | When | What stays on this device |
 |---|---|---|
@@ -84,7 +84,7 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | `landed-but-changed` | it landed, but **another** key or other data is stored for that address | what was there, untouched; what the deployment was made with stays in its record |
 
 - **Order of writing.** The address is known once the transaction is built. Before proving, the address, signing key and first private data are written to the deployment record (IndexedDB `<name>-call-guard-deploys`, encrypted like the journal); before the hand-over, the transaction ids, the time limit and the bytes to send. If they cannot be written, nothing is sent. The store (vault) gets them only after the chain shows the contract, and only where nothing is stored: the first data, then the signing key.
-- **One at a time** per `privateStateId`, over all tabs. Another `privateStateId` is not blocked. When a deployment nobody heard of has landed, the next press is stopped once (`already-done`, with the address); pressed again, it deploys one more. Call `acknowledge()` when the person has surely seen it (as for calls).
+- **One at a time** per `privateStateId`, over all tabs. Another `privateStateId` is not blocked. Contracts without private state are deployed one at a time among themselves. When a deployment nobody heard of has landed, the next press is stopped once (`already-done`, with the address); pressed again, it deploys one more. Call `acknowledge()` when the person has surely seen it (as for calls).
 - **`join()`** on the address of a deployment that is still being checked asks the chain about that deployment first. This keeps midnight-js from filling in a wrong signing key.
 - **Backup.** Deployments under way (address, signing key, first data) and the mark "landed, nobody was told" go into the file. One that is just being made cannot, and `backup-partial` says so. The restoring device asks the chain and ends them by the same rules.
 - `cg.guard.pending()` does not list deployments; `cg.deployGuard` does (`undefined` when none was ever made). Key and data are in no result, error, sentence or diagnosis.
@@ -151,8 +151,8 @@ All this path knows is that a file with everything stored now was made on this d
 
 1. **A deployment not made through `cg.deploy` is not guarded.** `deployContract(cg.providers, …)` leaves the signing key and first state in the vault when it runs to the end, but a cut in the middle is as with the plain SDK. What remains with `cg.deploy`:
    - A deployment made on another device, or before storage was cleared, is not known.
-   - A contract without private state cannot be deployed with it (`not-sent`).
-   - When proving or the wallet's fee balancing never answers, that deployment does not end and blocks new ones. Nothing was sent; a reload ends it as `did-not-land`. A fee coin the wallet booked for it cannot be freed by call-guard (the test wallet on a devnet had no fee left after five of these, until that wallet was started anew).
+   - When `privateStateId` was left out and the constructor makes a private state all the same, nothing is sent (there is no name to store it under; `app-config`).
+   - When proving or fee balancing does not answer for a minute, `not-sent-yet` with `cancel()` comes to `onChange`, as for calls (I54). Cancelled, it is not sent and a new deployment can go at once. A fee coin the wallet booked for it cannot be freed by call-guard (the test wallet on a devnet had no fee left after five of these, until that wallet was started anew).
    - One the wallet took once and refused later blocks new deployments until it lands or its time + 2 minutes passes.
    - When a refused one lands more than 30 s later there can be two contracts. Both addresses are told.
    - A deployment record that cannot be read blocks new deployments; the app's team has to look at it through `cg.deployGuard`.

@@ -42,7 +42,7 @@ const MUTATIONS: Mutation[] = [
   one('D3', 'I60', "서명 키가 없는 배포도 보냄", S,
     "      if (!isDeploymentState(ours)) throw", "      if (false) throw"),
   { id: 'D4', rule: 'I60', name: "생성자가 비공개 상태를 안 준 배포도 보냄", patches: [
-    { file: S, from: "      if (ours.state === undefined || ours.state === null) throw", to: "      if (false) throw" },
+    { file: S, from: "      if (plain !== (first === undefined || first === null)) throw", to: "      if (false) throw" },
     { file: S, from: "      if (!isDeploymentState(ours)) throw", to: "      if (!ours.signingKey) throw" }] },
   one('D5', 'I60', "주소 모양을 보지 않음", S,
     "      if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw", "      if (false) throw"),
@@ -62,10 +62,10 @@ const MUTATIONS: Mutation[] = [
   one('D12', 'I61', "서명 키를 저장하지 않음", S,
     "      await first(await vault.signingKeyMeta(address), next.signingKey,", "      if (false) await first(await vault.signingKeyMeta(address), next.signingKey,"),
   one('D13', 'I61', "첫 상태를 저장하지 않음", S,
-    "      await first(await vault.meta(address, id), next.state,", "      if (false) await first(await vault.meta(address, id), next.state,"),
+    "      if ('state' in next) await first(await vault.meta(address, id), next.state,", "      if (false) await first(await vault.meta(address, id), next.state,"),
   { id: 'D14', rule: 'I61', name: "키를 상태보다 먼저 저장함 (키만 있으면 끝난 것으로 읽힘)", patches: [
     { file: S, from: "      const mine = key !== null && H(key) === H(ours.signingKey);\n      if (mine && state !== null) return ours;", to: "      const mine = key !== null && H(key) === H(ours.signingKey);\n      if (mine) return ours;" },
-    { file: S, from: "      await first(await vault.meta(address, id), next.state,", to: "      await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));\n      await first(await vault.meta(address, id), next.state," }] },
+    { file: S, from: "      if ('state' in next) await first(await vault.meta(address, id), next.state,", to: "      await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));\n      if ('state' in next) await first(await vault.meta(address, id), next.state," }] },
   one('D15', 'I61', "호출로 상태가 바뀐 뒤에는 배포 기록을 충돌로 읽음", S,
     "      if (mine && state !== null) return ours; //", "      if (mine && state !== null && H(state) === H(ours.state)) return ours; //"),
   one('D16', 'I61', "두 기기가 끝맺은 같은 배포가 서로 남남이 됨 (다음 백업이 안 들어감)", S,
@@ -144,6 +144,12 @@ const MUTATIONS: Mutation[] = [
     "(r.entry !== undefined && making.has(r.entry.key)) || ", ""),
   one('D51', 'I65', "거절이라고 했는데 올라간 배포를 그냥 배포라고만 말함", A,
     "d.refused || d.reason === 'refused-landed' ? 'deployRefusedLanded' : undefined", "undefined"),
+  one('D52', 'I54', "멈춘 배포를 말하지 않음 (그만둘 수 없음)", X,
+    "onEvent: (e) => { stall(deploys.guard!, e); },", "onEvent: () => {},"),
+  one('D53', 'I61', "비공개 상태 없는 계약: 다른 서명 키가 있어도 제 것이라 봄", S,
+    "return mine ? ours : key === null ? null : OTHER;", "return key === null ? null : ours;"),
+  one('D54', 'I60', "비공개 상태를 저장할 이름이 없는데도 보냄", S,
+    "if (plain !== (first === undefined || first === null)) throw", "if (!plain && (first === undefined || first === null)) throw"),
 ];
 
 

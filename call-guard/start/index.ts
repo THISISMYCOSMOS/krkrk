@@ -21,7 +21,7 @@
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
-import { type AnchorReader } from '../portable/index.ts';
+import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
@@ -100,7 +100,7 @@ export interface Recovery {
    * Only on a contract deployment (deploy()). onChain: the chain shows the contract at contractAddress; with outcome 'stored' its
    * signing key and first private state are on this device: join() it. Before that the address is not a contract yet.
    */
-  deployment?: { contractAddress: string; privateStateId: string; onChain: boolean };
+  deployment?: { contractAddress: string; privateStateId?: string; onChain: boolean };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -243,18 +243,25 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string, Recovery>(); let last: SettleResult[] = [];
-  const noteStall = (e: Extract<GuardEvent, { kind: 'stalled' }>) => {
+  const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
-    const row = (advice: Advice): Recovery => ({ key, circuitId, outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
+    const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
     const cancel = async () => {
-      const c = await guard.cancel(key, { id }).catch(() => null);
+      const c = await g.cancel(key, { id }).catch(() => null);
       if (c === null || c.reason === 'busy') { if (stalled.has(id)) { stalled.set(id, row(adviceForStall(e.stage, ctx, true))); tellRows(); } }
       else if (c.reason === 'handed-over') { stalled.delete(id); const { cancel: _, ...late } = row(show('cancel-too-late')); tellRows([late]); }
       // cancelled: its own press says so; gone: its own press has said how it ended
     };
     stalled.set(id, row(adviceForStall(e.stage, ctx))); tellRows();
   };
-  const guard = createCallGuard(providers, {
+  /** I54, for calls and deployments alike. */
+  const stall = (g: Pick<typeof guard, 'cancel'>, e: GuardEvent): boolean => {
+    if (e.kind === 'stalled') noteStall(g, e);
+    else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); } // it goes, or its press ends: nothing to cancel any more
+    else return false;
+    return true;
+  };
+  const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
@@ -263,9 +270,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     onEvent: (e) => {
-      if (e.kind === 'stalled') noteStall(e);
-      else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); } // it goes, or its press ends: nothing to cancel any more
-      else if (e.kind === 'settled' && e.journal === 'removed') last = last.filter((x) => x.entry?.id !== (e.entry as { id?: string }).id);
+      if (!stall(guard, e) && e.kind === 'settled' && e.journal === 'removed') last = last.filter((x) => x.entry?.id !== (e.entry as { id?: string }).id);
     },
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
     ...(env.sdk ? { sdk: env.sdk } : {}),
@@ -308,7 +313,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
-    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs),
+    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => { stall(deploys.guard!, e); },
   });
   const view = (r: SettleResult): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);

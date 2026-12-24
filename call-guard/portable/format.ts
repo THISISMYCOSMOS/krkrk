@@ -40,8 +40,10 @@ export interface BackupPayload {
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
-export interface DeploymentState { v: 1; signingKey: unknown; state: unknown }
-export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && x.state !== undefined && x.state !== null && Object.keys(x).length === 3;
+/** The privateStateId in the entry of a deployment of a contract without private state; its DeploymentState has no `state`. */
+export const NO_STATE_ID = '(no private state)';
+export interface DeploymentState { v: 1; signingKey: unknown; state?: unknown }
+export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && ('state' in x ? x.state !== undefined && x.state !== null && Object.keys(x).length === 3 : Object.keys(x).length === 2);
 /** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
 export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
 
@@ -201,5 +203,5 @@ export function deploymentFault(e: unknown, scope: string, genesis: string): str
   if (landed !== undefined && (x.nextPrivateState !== undefined || x.tx !== undefined)) return 'a deployment that landed carries its key or its transaction';
   const why = entryFault(landed === undefined ? x : { ...x, nextHash: stateHash(undefined) }, scope, genesis);
   if (why !== null) return why;
-  return landed !== undefined || isDeploymentState(x.nextPrivateState) ? null : 'a deployment has no signing key or no first private state';
+  return landed !== undefined || (isDeploymentState(x.nextPrivateState) && ('state' in x.nextPrivateState) === (x.privateStateId !== NO_STATE_ID)) ? null : 'a deployment has no signing key or no first private state';
 }

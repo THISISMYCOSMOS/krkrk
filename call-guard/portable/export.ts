@@ -43,7 +43,7 @@ export interface ExportResult {
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
 export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] }> => (isDeploymentState(e.nextPrivateState)
-  ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }, { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
+  ? [...('state' in e.nextPrivateState ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }] : []), { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
 const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map((a) => ({ lineage: a.lineage, generation: a.generation })), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });

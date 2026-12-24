@@ -89,7 +89,7 @@ async function onCreateButton() {
 
 - The address, the signing key and the first private data are written on this device, encrypted, **before anything is sent**. A deployment that is cut off ends as "deployed (address)" or "not deployed" when the page is opened again. If it is deployed you can use it at once; if not, the key kept for it is removed.
 - Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
-- A deployment on its way is in the backup file too. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
+- A deployment on its way is in the backup file too. For a contract without private data leave out both `privateStateId` and `initialPrivateState`. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
 
 ## Limits you must know
 

@@ -171,8 +171,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   },
   // {address}: the contract address, the only part of a deployment that a person needs to see (deploymentAdvice)
   'deployed': {
-    ko: '끊겼던 계약 배포가 끝났고, 계약의 서명 열쇠와 첫 비공개 데이터를 이 기기에 저장했어요. 계약 주소: {address}',
-    en: 'A contract deployment that was interrupted is done, and the contract\'s signing key and first private data are saved on this device. Contract address: {address}',
+    ko: '끊겼던 계약 배포가 끝났고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'A contract deployment that was interrupted is done, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
   },
   // The words say "a file was made", never "you are backed up": only the person knows whether the file and the code are safe.
   'backup-missing': {
@@ -292,12 +292,12 @@ export const SAY = {
     en: 'The deployment you started before is already done. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
   },
   deployNotJoined: {
-    ko: '계약은 배포됐고 서명 열쇠와 첫 비공개 데이터도 이 기기에 저장했는데, 지금 계약에 연결하지 못했어요. 다시 배포하지 말고 이 페이지를 새로 고쳐 주세요. 계약 주소: {address}',
-    en: 'The contract is deployed and its signing key and first private data are saved on this device, but this page could not connect to it just now. Please do not deploy again; reload this page. Contract address: {address}',
+    ko: '계약은 배포됐고 필요한 것(서명 열쇠 등)도 이 기기에 저장했는데, 지금 계약에 연결하지 못했어요. 다시 배포하지 말고 이 페이지를 새로 고쳐 주세요. 계약 주소: {address}',
+    en: 'The contract is deployed and what you need for it (its signing key and so on) is saved on this device, but this page could not connect to it just now. Please do not deploy again; reload this page. Contract address: {address}',
   },
   deployRefusedLanded: {
-    ko: '지갑이 거절했다던 배포가 결국 체인에 들어갔고, 계약의 서명 열쇠와 첫 비공개 데이터를 이 기기에 저장했어요. 계약 주소: {address}',
-    en: 'The deployment the wallet said it refused got onto the chain after all, and the contract\'s signing key and first private data are saved on this device. Contract address: {address}',
+    ko: '지갑이 거절했다던 배포가 결국 체인에 들어갔고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'The deployment the wallet said it refused got onto the chain after all, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
   },
   deployChecking: {
     ko: '배포가 체인에 들어갔는지 확인하고 있어요. 다시 배포하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인하고 계약 주소를 알려 드려요.',
