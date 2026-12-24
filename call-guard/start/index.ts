@@ -61,6 +61,13 @@ export interface StartOptions {
    * was made counts, whether the person saved it or not: this cannot be known here.
    */
   onBackup?: (advice: Advice | null) => void;
+  /**
+   * Only for an app that holds the wallet itself (a server, a wallet inside the app): gives back what the wallet booked for a
+   * request that was stopped after the wallet had balanced it, and never sent. tx: what your walletProvider.balanceTx returned.
+   *   releaseUnsent: (tx) => wallet.revertTransaction(tx)
+   * Wallets behind the DApp connector (Lace) have no such call: leave it out. What it throws changes nothing for the request.
+   */
+  releaseUnsent?: (tx: unknown) => unknown;
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -331,6 +338,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
+  const release = opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {};
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -340,6 +348,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     onEvent: (e) => seen(guard, e),
+    ...release,
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
     ...(env.sdk ? { sdk: once.sdk(env.sdk) } : { loadSdk: async () => once.sdk(await loadSdk()) }),
     ...(env.liveness ? { liveness: env.liveness } : {}),
@@ -375,6 +384,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
+    ...release,
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
     exists: async () => {
@@ -387,6 +397,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const authority = createAuthority({
+    ...release,
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });

@@ -60,6 +60,7 @@ export interface DeployDeps {
   /** Whether that journal is there already (nothing is made for an app that never deploys). */
   exists: () => Promise<boolean>;
   sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
+  releaseUnsent?: (tx: unknown) => unknown;
   /** createUnprovenDeployTx of midnight-js-contracts. */
   build: (providers: any, options: any) => Promise<any>;
   /** sameDeploy of start/again.ts (I73). */
@@ -164,7 +165,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}),
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

@@ -60,6 +60,8 @@ const isNext = (x: any): x is Next => x?.v === 1 && x.signingKey !== undefined &
 export interface AuthorityDeps {
   vault: Vault; locks: LockManagerLike; name: string; ctx: AdviceContext; providers: any; chain: ChainReader; tools: AuthorityTools;
   sdk: () => Promise<Sdk>;
+  /** StartOptions.releaseUnsent (I120). */
+  releaseUnsent?: (tx: unknown) => unknown;
   timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number };
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Rows for onChange: how a replacement that was cut off, or whose press stopped waiting, ended. */
@@ -154,8 +156,10 @@ export function createAuthority(d: AuthorityDeps) {
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
         const midnightProvider = Object.create(d.providers.midnightProvider);
         midnightProvider.submitTx = async (tx: unknown) => {
-          const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
-          await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
+          try {
+            const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
+            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
+          } catch (error) { await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; } // I120: never handed over
           given = true; handOver();
           return d.providers.midnightProvider.submitTx(tx);
         };

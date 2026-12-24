@@ -273,3 +273,8 @@ export function checkTold(marks: ReadonlyArray<{ id: string; untold: boolean; sa
   const m = marks.find((x) => x.untold && x.same !== false);
   invariant(!m, 'I50', `the same request landed before (journal ${String(m?.id).slice(0, 8)}) and nobody was told: sending it again would do it twice`);
 }
+
+/** I120: the wallet is told to release a transaction's coins only when nobody can send it any more: not handed over, and its call's entry is gone. */
+export function checkRelease(handed: boolean, inJournal: { id: string } | null, id: string) {
+  invariant(!handed && inJournal?.id !== id, 'I120', 'the coins of a transaction that was handed over, or can still be sent, are released');
+}

@@ -67,6 +67,16 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | Restore | newer data and data that went another way are not overwritten. One recommendation per result, nothing to choose |
 | Backup notice | `onBackup`. It looks beside the calls and never makes them wait; called again only when the reason for a new file changed |
 
+## When the app holds the wallet itself: releasing the coins of a transaction that was not sent
+
+The wallet books coins and DUST when it balances a transaction. When the person then cancels, or call-guard stops the request, that transaction never goes, yet its coins stay booked. An app that uses **the wallet SDK itself** (a server, a wallet inside the app) can give them back with one line.
+
+```ts
+await startCallGuard({ …, releaseUnsent: (tx) => wallet.revertTransaction(tx) });
+```
+
+It is called only for a transaction that was certainly not sent (I120), never after a hand-over, whatever the answer was. If it throws, the request's result stays the same. Wallets behind the DApp connector, such as Lace, have no such call: leave it out. When the app dies between balancing and sending, nothing can be released either.
+
 ## Paying a shielded coin to somebody else
 
 When a circuit pays a shielded coin to somebody else, midnight-js needs that person's **encryption public key** beside the coin public key in the arguments. Without it nothing is sent: `recipient-key-missing`. Give it with `callTxWith(options)` in place of `callTx`; everything else is guarded in the same way.
