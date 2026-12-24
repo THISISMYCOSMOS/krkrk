@@ -1,0 +1,18 @@
+  26.6s wallet: ready, seed 2
+  87.6s PASS after 1: address f118f5a3eaac, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28636 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28639
+ 129.0s PASS at once 1: address acf6cf93d276, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28646 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28646
+ 189.0s PASS after 2: address d1416bfb5ebd, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28653 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28656
+ 230.4s PASS at once 2: address 80a8aaeb5019, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28663 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28663
+ 290.4s PASS after 3: address 93e1187afe34, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28670 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28673
+ 333.1s PASS at once 3: address 539285da0add, the second carries the same; ids in common 0 | 1st accepted; on chain: SUCCESS in block 28680 | 2nd accepted; on chain: PARTIAL_SUCCESS in block 28680
+ 441.2s PASS refused 1: wallet-refused; pressed again: ok in 46 s; the kept bytes: accepted | transactions 3, contracts on chain 1; the key on the device is the contract's: true; a call: ok; left to say: nothing
+ 549.3s PASS control 1: wallet-refused; pressed again: ok in 47 s; the kept bytes: accepted | transactions 3, contracts on chain 2; the key on the device is the contract's: true; a call: ok; left to say: deployed
+ 657.5s PASS refused 2: wallet-refused; pressed again: ok in 47 s; the kept bytes: accepted | transactions 3, contracts on chain 1; the key on the device is the contract's: true; a call: ok; left to say: nothing
+ 765.5s PASS control 2: wallet-refused; pressed again: ok in 47 s; the kept bytes: accepted | transactions 3, contracts on chain 2; the key on the device is the contract's: true; a call: ok; left to say: deployed
+ 873.6s PASS refused 3: wallet-refused; pressed again: ok in 47 s; the kept bytes: accepted | transactions 3, contracts on chain 1; the key on the device is the contract's: true; a call: ok; left to say: nothing
+ 980.4s PASS control 3: wallet-refused; pressed again: ok in 47 s; the kept bytes: accepted | transactions 3, contracts on chain 2; the key on the device is the contract's: true; a call: ok; left to say: deployed
+ 980.4s after: contracts per round 1 1 1
+ 980.4s at once: contracts per round 1 1 1
+ 980.4s refused: contracts per round 1 1 1
+ 980.4s control: contracts per round 2 2 2
+ 980.4s the same deployment in two transactions: 0 round(s) not as expected

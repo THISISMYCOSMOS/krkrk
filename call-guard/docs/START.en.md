@@ -97,7 +97,7 @@ async function onCreateButton() {
 1. **What changed after the last backup file, and data that was never backed up, cannot be brought back when the device is lost.** A restored device cannot always tell whether the file it got is the newest one (the file name has the date and time).
 2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again.
 3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup file.
-4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract (a nullifier, for example).
+4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract: one line, `once()`, in the circuit lets it land once, whatever device it is pressed on ([how](START-DETAILS.en.md#once-once-on-any-device)).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before would start with a new secret, apart from the old one.
 6. A cut during a deployment that does not go through `cg.deploy` (`deployContract`) is not guarded. Older data in another store is not moved.
 

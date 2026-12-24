@@ -1,0 +1,44 @@
+  30.5s wallet: ready, seed 2
+  48.9s   hand-over 1: accepted
+  50.1s deployed 96021b5734a4ee56053e5a522e187796075344f433704a573caf06ee8a1d9211
+  73.0s   hand-over 1: accepted
+  73.0s   hand-over 2: accepted
+  96.2s PASS control 1: handed over 2, chain +2 | ok, ok
+ 107.8s   hand-over 2: refused by the node: Transaction submission error
+ 121.0s   hand-over 1: accepted
+ 122.1s   hand-over 3: refused by the node: Transaction submission error
+ 162.3s PASS both 1: handed over 3, chain +1, ids +1 | already-done/done-elsewhere, ok | states 0, 1, left open 1 and 0 | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:10:20.000Z (chain time 2026-12-24T08:00:12.001Z) (the submit reported: Tr <- Transaction submission error
+ 163.6s PASS wiped 1: already-done/done-elsewhere in 23 ms, proved 0, handed over 0, chain +0
+ 173.8s   hand-over 2: refused by the node: Transaction submission error
+ 186.4s   hand-over 1: accepted
+ 187.1s   hand-over 3: refused by the node: Transaction submission error
+ 227.0s PASS plain 1: handed over 3, chain +1 | ok, already-done/done-elsewhere | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:11:26.000Z (chain time 2026-12-24T08:01:18.001Z) (the submit reported: Tr <- Transaction submission error | pressed again: already-done/done-elsewhere, handed over 0
+ 253.1s   hand-over 1: accepted
+ 253.1s   hand-over 2: accepted
+ 276.4s PASS control 2: handed over 2, chain +2 | ok, ok
+ 287.8s   hand-over 1: refused by the node: Transaction submission error
+ 301.2s   hand-over 2: accepted
+ 302.2s   hand-over 3: refused by the node: Transaction submission error
+ 342.3s PASS both 2: handed over 3, chain +1, ids +1 | already-done/done-elsewhere, ok | states 0, 1, left open 1 and 0 | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:13:20.000Z (chain time 2026-12-24T08:03:12.001Z) (the submit reported: Tr <- Transaction submission error
+ 343.7s PASS wiped 2: already-done/done-elsewhere in 20 ms, proved 0, handed over 0, chain +0
+ 353.8s   hand-over 2: refused by the node: Transaction submission error
+ 366.6s   hand-over 1: accepted
+ 367.1s   hand-over 3: refused by the node: Transaction submission error
+ 407.0s PASS plain 2: handed over 3, chain +1 | already-done/done-elsewhere, ok | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:14:26.000Z (chain time 2026-12-24T08:04:18.000Z) (the submit reported: Tr <- Transaction submission error | pressed again: already-done/done-elsewhere, handed over 0
+ 433.3s   hand-over 2: accepted
+ 433.3s   hand-over 1: accepted
+ 456.5s PASS control 3: handed over 2, chain +2 | ok, ok
+ 467.8s   hand-over 2: refused by the node: Transaction submission error
+ 481.3s   hand-over 1: accepted
+ 482.1s   hand-over 3: refused by the node: Transaction submission error
+ 522.1s PASS both 3: handed over 3, chain +1, ids +1 | ok, already-done/done-elsewhere | states 0, 1, left open 0 and 1 | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:16:20.000Z (chain time 2026-12-24T08:06:12.000Z) (the submit reported: Tr <- Transaction submission error
+ 523.5s PASS wiped 3: already-done/done-elsewhere in 21 ms, proved 0, handed over 0, chain +0
+ 533.8s   hand-over 2: refused by the node: Transaction submission error
+ 546.7s   hand-over 1: accepted
+ 547.1s   hand-over 3: refused by the node: Transaction submission error
+ 587.0s PASS plain 3: handed over 3, chain +1 | ok, already-done/done-elsewhere | lost: pending not-on-chain call-guard: pending: not on chain yet; it can still land until 2026-12-24T08:17:26.000Z (chain time 2026-12-24T08:07:18.002Z) (the submit reported: Tr <- Transaction submission error | pressed again: already-done/done-elsewhere, handed over 0
+ 587.0s control: 2/2 2/2 2/2
+ 587.0s both: 1/2 1/2 1/2
+ 587.0s wiped: 0 0 0
+ 587.0s plain: 1/2 1/2 1/2
+ 587.0s once() on a devnet: 0 round(s) not as expected

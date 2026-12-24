@@ -1,0 +1,36 @@
+// call-guard `once` (docs/START-DETAILS.md "once", INVARIANTS I70-I72): for what must not happen twice, whatever device it is pressed on.
+//
+//   import "node_modules/@proof-kit/call-guard/compact/once";   // the path from your .compact file, without ".compact"
+//   export { onceUsed };                                         // the page looks at it before it proves
+//   witness mySecret(): Bytes<32>;
+//   export circuit claim(): [] {
+//     once(mySecret(), pad(32, "claim"));                        // first line of the circuit
+//     ...
+//   }
+//
+// Know before you use it:
+//   - A name can be used once EVER with one secret. For something that may be done again, the name has to change with it ("claim 2026-12").
+//   - onceUsed grows by 32 bytes with every request and is never cleaned: do not remove from it, or the request can be done again.
+//   - The secret is 32 random bytes the same person has on every device (in the private state, so in its backup), and it must not be
+//     a field that a circuit changes: another secret is another id. Whoever has it can use the names up.
+//   - Not in a circuit with kernel.checkpoint(): the part before the checkpoint would stay when the rest fails.
+//
+// On the ledger is only the hash: the secret and the name are never disclosed, and two names of one secret cannot be linked.
+module once {
+  import CompactStandardLibrary;
+
+  export ledger onceUsed: Set<Bytes<32>>;
+
+  // The id that start/once.ts (onceId) computes too. The address keeps one secret apart in two contracts, the first part apart from
+  // any other hash made with it.
+  circuit onceId(self: ContractAddress, secret: Bytes<32>, name: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<4, Bytes<32>>>([pad(32, "call-guard:once:v1"), self.bytes, secret, name]);
+  }
+
+  // Computed in here from the secret: an id somebody else saw on its way cannot be used up in a request of theirs.
+  export circuit once(secret: Bytes<32>, name: Bytes<32>): [] {
+    const id = disclose(onceId(kernel.self(), secret, name));
+    assert(!onceUsed.member(id), "call-guard: already done");
+    onceUsed.insert(id);
+  }
+}
