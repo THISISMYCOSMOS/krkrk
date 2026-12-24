@@ -33,8 +33,8 @@ const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 600_000);
 
-// fastest first (seconds on the reference machine: export 8, plaintext 10, stale 32, verdicts 80, kill 76, crash 236)
-const TESTS = ['test/portable.export.ts', 'test/portable.plaintext.ts', 'test/portable.stale.ts', 'test/portable.verdicts.ts', 'test/portable.kill.ts', 'test/portable.crash.ts'];
+// fastest first (seconds on the reference machine: export 8, plaintext 10, stale 32, verdicts 80, realvault 60, kill 76, crash 236)
+const TESTS = ['test/portable.export.ts', 'test/portable.plaintext.ts', 'test/portable.stale.ts', 'test/portable.verdicts.ts', 'test/portable.realvault.ts', 'test/portable.kill.ts', 'test/portable.crash.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -50,7 +50,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'P3', name: '일지 싣기 빼기 (대기 중인 submitting·submitted 항목을 백업에 안 실음)', rule: '2.3.3, V-I13', patches: [
     { file: E, from: "    if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through\n", to: '' }] },
   { id: 'P4', name: '순서 바꾸기 (실린 호출: 상태를 먼저 쓰고 guard.open은 그 뒤)', rule: '3.7, V-I13', patches: [
-    { file: I, from: "    const e = x.entry!;\n    let rec: { opened: boolean };\n", to: "    const e = x.entry!;\n    if (writeState) await write(x, expect, 'copy');\n    let rec: { opened: boolean };\n" },
+    { file: I, from: "    let wrote = false;\n    for (const e of [", to: "    if (writeState) await write(x, expect, 'copy');\n    let wrote = false;\n    for (const e of [" },
     { file: I, from: "    if (writeState) await write(x, expect, 'copy');\n  };", to: '  };' }] },
   { id: 'P5', name: '망 검사 빼기 (백업의 제네시스를 지금 망과 비교하지 않음)', rule: '0.5, 3.3 row 2, V-I14', patches: [
     { file: I, from: "  if (genesis !== p.network.genesis) return wholeFile('foreign',", to: "  if (false) return wholeFile('foreign'," }] },
@@ -87,13 +87,13 @@ const MUTATIONS: Mutation[] = [
   { id: 'X14', name: '같은 id면 다른 호출이어도 이어 하기 (I42 ①)', rule: '3.3 row 3, 3.7', patches: [
     { file: I, from: '      else if (!sameCall(dev, entry)) return', to: '      else if (false) return' }] },
   { id: 'X15', name: '시대 검사 빼기 (다른 ledger 시대의 실린 호출을 받음)', rule: '3.3 row 3, I37', patches: [
-    { file: I, from: '    if (entry && eraOf(entry) !== era) return', to: '    if (false) return' }] },
+    { file: I, from: '    if (alien) return', to: '    if (false) return' }] },
   { id: 'X16', name: 'older·diverged·unknown에서도 일지를 씀', rule: '3.3.2', patches: [
-    { file: I, from: "    const verdict: Verdict = busy ? 'busy' : entry && ACCEPTED.has(r) ? 'carried' : r;", to: "    const verdict: Verdict = busy ? 'busy' : entry ? 'carried' : r;" }] },
+    { file: I, from: "    const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;", to: "    const verdict: Verdict = busy ? 'busy' : calls ? 'carried' : r;" }] },
   { id: 'X17', name: '지움 표시 newer를 allowDelete 없이 씀', rule: '3.3 row 6, must-fix 4-3', patches: [
     { file: I, from: "        if (x.row.needs === 'allowDelete' && !ch) { x.row.outcome = 'refused'; break; }\n", to: '' }] },
   { id: 'X32', name: '실린 백업의 위치 검사 빼기 (A→B→A로 해시만 같은 옛 점을 carried로, allowRollback 없이 되돌림)', rule: '3.3 row 7/10, E2E f1', patches: [
-    { file: I, from: "    const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;", to: '    const r: Relation = r0;' }] },
+    { file: I, from: "    const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;", to: '    const r: Relation = r0;' }] },
   { id: 'X40', name: '같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림)', rule: '3.3 row 8/10, REPORT 2026-12-22 §2 라', patches: [
     { file: I, from: "  return at === 'newer' ? 'same' : at;", to: "  return at === 'newer' || at === 'diverged' || at === 'unknown' ? 'same' : at;" }] },
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
@@ -144,8 +144,14 @@ const MUTATIONS: Mutation[] = [
     { file: N, from: '    const fault = entryFault(e, p.source.scope, p.network.genesis);', to: '    const fault = null;' }] },
   { id: 'X26', name: '실린 항목의 nextHash 검사 빼기', rule: '2.2.2', patches: [
     { file: F, from: "  if (x.nextHash !== stateHash(x.nextPrivateState)) return 'an entry nextHash does not match its next state';\n", to: '' }] },
-  { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8 (FIX12)', patches: [
-    { file: F, from: '  if (x.refused !== undefined || x.slot !== undefined || x.passedBy !== undefined ||', to: '  if (false && x.refused !== undefined || x.slot !== undefined && false || x.passedBy !== undefined && false ||' }] },
+  { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8, I151', patches: [
+    { file: F, from: '  if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof', to: '  if (false) return \'\'; if (x.refused === undefined ? false : false && typeof' },
+    { file: F, from: "  if ((x.refusedBy !== undefined && x.refusedBy !== 'node') ||", to: "  if (false && (x.refusedBy !== undefined && x.refusedBy !== 'node') || false &&" }] },
+  { id: 'X57', name: '거절된 호출을 옮길 때 거절 표시를 안 실음', rule: 'I151', patches: [
+    { file: I, from: '...(e.refused !== undefined ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
+  { id: 'X58', name: '자리 옆으로 비킨 거절 호출을 백업에 안 넣고 말도 안 함', rule: 'I151', patches: [{ file: E, from: '    journal.push(...beside);\n', to: '' }] },
+  { id: 'X59', name: '이 기기에만 있는 거절 호출을 못 본 척하고 들여옴', rule: 'I151, I35 S8', patches: [{ file: I, from: 'if (aside.has(key) && !allCarried(besideOn(pend, key), asides))', to: 'if (false)' }, { file: I, from: '    if (!clear) {', to: '    if (false) {' }] },
+  { id: 'X60', name: '거절된 호출을 지나간 호출의 표시(passedRefused)를 안 실음', rule: 'I151', patches: [{ file: I, from: '...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),', to: '' }] },
 
   // ---------------------------------------------------------------- extra probes: export
   { id: 'X27', name: '내보낼 때 상태를 먼저 읽고 일지는 그 뒤 (PROBE-Q1 X8)', rule: '2.3.2, V-I13', patches: [
@@ -191,12 +197,12 @@ const out: string[] = [];
 const say = (s = '') => { out.push(s); console.log(s); };
 function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
 
-const COPIED = ['src', 'portable'];
+const COPIED = ['src', 'portable', 'vault'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-portable-mutants-'));
   if (REF) {
     const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test'], { cwd: PKG, maxBuffer: 1 << 30 });
-    execFileSync('tar', ['-x', '--wildcards', '-C', dir, 'src', 'portable', 'test/portable.*'], { input: tar });
+    execFileSync('tar', ['-x', '--wildcards', '-C', dir, 'src', 'portable', 'vault', 'test/portable.*'], { input: tar });
   } else {
     for (const d of COPIED) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));

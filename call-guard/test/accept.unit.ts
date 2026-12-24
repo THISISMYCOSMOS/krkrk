@@ -85,15 +85,18 @@ function device(io: WorldIo) {
     const vault = await createVault({ name: 'node-app', accountId: COIN, password: () => PW, networkId: 'undeployed', chain, locks: memoryLocks(), levelFactory: () => level as any, signingKeys: 'include', onEvent: (e: any) => { warned.push(e); } });
     const journal = new MemoryJournalStore(), guard = createCallGuard({ ...fakeProviders(io, hooks), privateStateProvider: vault } as any, { journal, liveness: nodeLiveness(), chain, sdk: fakeSdk(io) as any, scope: vault.scope, waitMs: 30, pollMs: 2 } as any);
     const at = { networkId: 'undeployed', anchor: { read: async () => { const a = await chain.anchor(); return { ...a, genesis: await chain.genesis() }; } } };
-    return { vault, guard, backup: (more: object = {}) => exportBackup({ password: SECRET, vault: fromVault(vault), journal, includeSigningKeys: true, ...at, ...more } as any), restore: (file: string) => importBackup(file, { password: SECRET, vault: fromVault(vault), guard, ...at } as any) };
+    return { vault, guard, journal, backup: (more: object = {}) => exportBackup({ password: SECRET, vault: fromVault(vault), journal, includeSigningKeys: true, ...at, ...more } as any), restore: (file: string) => importBackup(file, { password: SECRET, vault: fromVault(vault), guard, ...at } as any) };
   };
   const a = await machine(db); assert.deepEqual((await a.vault.list()).entries.map((e) => [e.contractAddress, e.privateStateId]), [[ADDR, PSID]]); assert.deepEqual(warned, []);
   const f = await a.backup(); assert.deepEqual([f.held.length, f.skipped], [2, []]); assert.deepEqual(await raw.get(PSID), { ...FIRST, votes: 3 }, 'the value itself is not touched');
   const b = await machine(new MemoryLevel<string, string>()); await assert.rejects(b.backup(), (e: any) => e instanceof BackupIncompleteError && e.code === 'CALL_GUARD_BACKUP_INCOMPLETE' && e.skipped.length === 0);
   const empty = await b.backup({ partial: true }); assert.equal((await b.restore(empty.file)).applied, 'none', 'nothing in it: nothing was applied');
   assert.equal((await b.restore(f.file)).applied, 'all'); assert.deepEqual(await b.vault.forContract(ADDR).get(PSID), { ...FIRST, votes: 3 }); assert.deepEqual(await b.vault.getSigningKey(ADDR as any), key);
-  // a call the wallet refused is still open: that state cannot travel, and no file is made that keeps quiet about it
+  // I151: a call the wallet refused is still watched: it travels with its state
   hooks.refuse = 'before'; await assert.rejects(a.guard.callTx({ compiledContract: {}, contractAddress: ADDR, circuitId: 'vote', privateStateId: PSID, args: ['yes'] } as any));
+  const c = await machine(new MemoryLevel<string, string>()), [mine] = (await a.journal.list()).entries; assert.ok(mine.refused); assert.equal((await c.restore((await a.backup()).file)).applied, 'all'); assert.deepEqual((await c.journal.list()).entries.map((e) => [e.id, e.refused]), [[mine.id, mine.refused]]);
+  // one that is being made this moment cannot: no file is made that keeps quiet about it
+  const { refused: _r, txIds: _t, ttl: _l, ...making } = mine as any; await a.journal.remove(mine.key, mine.id); await a.journal.create({ ...making, phase: 'built' });
   await assert.rejects(a.backup(), (e: any) => e instanceof BackupIncompleteError && e.skipped.length === 1 && e.skipped[0].reason === 'busy'); assert.deepEqual((await a.backup({ partial: true })).held.length, 1, 'the signing key alone, and the app was told');
   ok('V-I19 / I140: a store used before the vault is in the first backup, with the signing key; an empty file or one without everything is refused, and an empty one made all the same restores as "none"');
 }

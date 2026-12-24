@@ -108,7 +108,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   // what was brought in stays, whatever is said about the rest
   const brought = rows.some((r) => r.changed);
   const about: (keyof typeof NOTE)[] = [
-    ...(states.some((r) => r.verdict === 'carried' && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
+    ...(states.some((r) => r.verdict === 'carried' && !r.refusedOnly && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
     ...(rows.some((r) => r.changed && r.untold) ? ['untoldThere' as const] : []),
     ...(report.missing && rows.some((r) => r.changed) ? ['notAllThere' as const] : []),
     ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
@@ -267,7 +267,7 @@ export function createBackups(d: BackupDeps) {
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
     const here = (await vault.network()).current?.genesis;
     if (here && p.entries.some((e) => left.has(e.key) && typeof e.network === 'string' && e.network.toLowerCase().replace(/^0x/, '') !== here)) return { code: 'other-network', forGood: true };
-    return { code: 'previous-call-open', what: p.entries.some((e) => left.has(lockKeyOf(e.key)) && e.refused && e.landed === undefined) ? 'backupHeldRefused' : 'backupHeld', forGood: false };
+    return { code: 'previous-call-open', what: 'backupHeld', forGood: false };
   }
 
   /**

@@ -370,6 +370,20 @@ export interface OpenSpec {
    * entry's `result` as it is. One the journal cannot carry does not stop the call: its absence is recorded. Private data.
    */
   result?: RecordedResult;
+  /** I150: JournalEntry.fallibleIn (the segments that hold all the call does), if the caller knows it. */
+  fallibleIn?: readonly number[];
+  /**
+   * I151, only with phase 'submitted' and an id: a carried call the wallet (or the node) said it refused, as its entry says
+   * (JournalEntry.refused, refusedBy). The next call here goes past it exactly as on the device it comes from.
+   */
+  refused?: string; refusedBy?: 'node';
+  /**
+   * I151: the carried refused call had already been gone past: it is journaled beside the slot, never in it, with the id of the call
+   * that went past it, if one did (JournalEntry.passedBy). Carry these before the entry of the slot.
+   */
+  aside?: { passedBy?: string };
+  /** I151: the carried call went past refused calls that were still open (JournalEntry.passedRefused). */
+  passedRefused?: readonly string[];
 }
 export interface OpenRecord { key: string; entry: EntryInfo; opened: boolean; /** As CallResult.earlier: the earlier call this open() settled out of the slot. */ earlier?: SettleResult }
 /**
@@ -2633,6 +2647,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if ((spec.req !== undefined || spec.createdAt !== undefined) && phase !== 'submitted') throw new Error("call-guard: open({ req, createdAt }) are for a carried entry (phase: 'submitted'); nothing journaled, do not submit");
       if (spec.req !== undefined && (spec.args !== undefined || !isFingerprint(spec.req))) throw new Error('call-guard: open({ req }) must be the fingerprint of a journal entry, and not together with args; nothing journaled');
       if (spec.createdAt !== undefined && (typeof spec.createdAt !== 'string' || !Number.isFinite(Date.parse(spec.createdAt)))) throw new Error('call-guard: open({ createdAt }) must be an ISO time; nothing journaled');
+      // I151: S8's marks travel with a carried entry, or its double landing would pass in silence on the other device
+      const { refused, refusedBy, aside: beside, passedRefused: wentPast } = spec;
+      if ((refused !== undefined || refusedBy !== undefined || beside !== undefined || wentPast !== undefined) && (phase !== 'submitted' || spec.id === undefined)) throw new Error("call-guard: open({ refused, refusedBy, aside, passedRefused }) are for a carried entry (phase: 'submitted', with its id); nothing journaled, do not submit");
+      if (refused !== undefined && !validTtl(refused)) throw new Error('call-guard: open({ refused }) must be the ISO time of the refusal; nothing journaled');
+      if ((refusedBy !== undefined && (refusedBy !== 'node' || refused === undefined)) || (beside !== undefined && (refused === undefined || typeof beside !== 'object' || beside === null || (beside.passedBy !== undefined && (typeof beside.passedBy !== 'string' || !beside.passedBy))))) throw new Error('call-guard: open({ refusedBy, aside }) are only for a refused call; nothing journaled');
+      if (wentPast !== undefined && (!Array.isArray(wentPast) || wentPast.some((x) => typeof x !== 'string' || !x))) throw new Error('call-guard: open({ passedRefused }) must be a list of entry ids; nothing journaled');
+      if (spec.fallibleIn !== undefined && (!Array.isArray(spec.fallibleIn) || spec.fallibleIn.some((x) => !Number.isSafeInteger(x) || x < 1))) throw new Error('call-guard: open({ fallibleIn }) must be a list of segment ids; nothing journaled');
       const past: Past = {};
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const known: Request = spec.args === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args);
@@ -2652,7 +2673,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const entry: JournalEntry = {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
-          ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
+          ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
+          ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}),
+          createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
         };
         await legacyBlocks(contractAddress, privateStateId, next, known);
         // I42 ① (FABLE-REVIEW-G must-fix 1): the slot already holds THIS call only if its content is this call's too: an
@@ -2669,6 +2692,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (twin && same(twin)) return { key: twin.key, entry: entryInfo(twin), opened: false };
         const other = twin ?? (spec.id === undefined ? null : await journal.get(key).then((c) => (c?.id === entry.id && !same(c) ? c : null)));
         if (other && (twin || isUntoldMark(other))) throw new NotSentError(`call-guard: open({ id }): another call with this id is still in the journal (${other.landed ? `landed, seen ${other.landed}, not acknowledged yet` : other.phase}); give this one its own id. Nothing journaled, do not submit`);
+        if (beside !== undefined) { // I151: beside the slot, as moveAside() left it on its own device
+          const side: JournalEntry = { ...entry, key: sideKey(key, entry.id), slot: key, ...(beside.passedBy ? { passedBy: beside.passedBy } : {}) };
+          if ((await journal.get(key))?.id === entry.id) throw new NotSentError('call-guard: open({ aside }): this very call is still in its slot here; reconcile() first. Nothing journaled');
+          if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled (I34)`);
+          if (!(await journal.create(side)) || (await journal.get(side.key))?.id !== entry.id) throw new NotSentError('call-guard: open({ aside }): the place beside the slot holds another entry. Nothing journaled');
+          emit({ kind: 'journal', entry: entryInfo(side) });
+          return { key: side.key, entry: entryInfo(side), opened: true };
+        }
         // I35 (REPORT §1): a new submit next ('submitting'): the calls the wallet refused earlier here are asked first
         const aside = next ? await checkAside(key, held, entry, next) : [];
         const took = await takeSlot(entry, held, past, next, same, aside);

@@ -43,11 +43,16 @@ const asideOf = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: Readon
 ]);
 /** I35 (ACCEPTANCE-RC3 #1): slots whose moved-aside refused call landed and is saved; only its user was not told yet. */
 const toldAsideOf = (entries: ReadonlyArray<DeviceEntry>) => new Set(entries.filter((e) => isSideKey(e.key) && e.landed !== undefined && !untold(e)).map((e) => lockKeyOf(e.key)));
+/** I151: a device's calls beside one slot, still open: null when one of them cannot be read. */
+const besideOn = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }, key: string): DeviceEntry[] | null =>
+  list.unreadable.some((u) => isSideKey(u.key) && lockKeyOf(u.key) === key) ? null : list.entries.filter((e) => !untold(e) && isSideKey(e.key) && lockKeyOf(e.key) === key);
+/** I151: every one of them is a call the backup carries too (an import of this file that was cut off left them, or it is the same device). */
+const allCarried = (dev: DeviceEntry[] | null, asides: readonly JournalEntry[]) => !!dev && dev.every((e) => { const x = asides.find((a) => a.id === e.id); return !!x && sameCall(e, x); });
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; aside?: { passedBy?: string }; passedRefused?: readonly string[] }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -117,6 +122,8 @@ export interface ImportRow {
   carriedHash?: string;
   /** The state holds a call that landed and nobody had been told of when the file was made (BackupPayload.untold). */
   untold?: true;
+  /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
+  refusedOnly?: true;
   /** Why the verdict is unreadable, foreign or busy, for code that tells a person what to do (`detail` is for a log). */
   why?: ImportWhy;
   sourceMayContinue?: true;
@@ -138,7 +145,7 @@ export interface ImportReport {
 }
 
 interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore }
-interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry }
+interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[] }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
 const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0, 40);
@@ -205,15 +212,14 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   const open = new Map<string, DeviceEntry | null>();
   for (const e of pend.entries) open.set(e.key, e);
   for (const u of pend.unreadable) open.set(u.key, null);
-  // I35 S8 (FIX12): a refused call moved aside on a slot (<slot>.r.<id>) is an open call on it too. guard.open({ phase:
-  // 'submitted' }) does not mark such a call as passed (passedRefused), so a carried call beside it could hide a double
-  // landing: the key is busy until it settled (ACCEPT-S8 "남은 틈")
+  // I35 S8 (FIX12): a refused call moved aside on a slot (<slot>.r.<id>) is an open call on it too, and the backup knows nothing of
+  // it unless it carries that very call (I151): the key is busy until it settled, or a double landing could be hidden
   const aside = asideOf(pend), toldAside = toldAsideOf(pend.entries);
   const unscoped = new Set(pend.entries.filter((e) => e.scope === undefined).map((e) => `${e.contractAddress.toLowerCase()}\u0000${e.privateStateId}`));
   const vnet = await vault.network();
   const away = vnet.state === 'foreign-network' || (vnet.recorded !== undefined && (normGenesis(vnet.recorded.genesis) !== genesis || vnet.recorded.networkId !== ctx.networkId || (!!vnet.recorded.origin && !!origin && vnet.recorded.origin !== origin.hash)));
   const era = typeof ctx.era === 'string' && ctx.era ? ctx.era : LEDGER_ERA;
-  const busyWhy = (key: string, pair: string | null, entry?: JournalEntry): [ImportWhy, string] | null => {
+  const busyWhy = (key: string, pair: string | null, entry: JournalEntry | undefined, asides: JournalEntry[]): [ImportWhy, string] | null => {
     if (away) return ['other-network', 'this vault holds another network\'s states (foreign-network): archive() first'];
     if (open.has(key)) {
       const dev = open.get(key)!;
@@ -224,9 +230,10 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
       else if (!sameCall(dev, entry)) return ['open-call', 'this device holds another call under the carried call\'s id (other tx ids, TTL, next state, start state or era): reconcile() first'];
     }
     if (toldAside.has(key)) return ['tell-first', TELL_FIRST]; // reconcile() alone never clears a marker
-    if (aside.has(key)) return ['open-call', 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first'];
+    if (aside.has(key) && !allCarried(besideOn(pend, key), asides)) return ['open-call', 'this device has a refused call moved aside on this key, still unsettled (I35 S8): reconcile() it first'];
     if (pair !== null && unscoped.has(pair)) return ['open-call', 'this device has an unsettled call journaled without a scope on this pair: reconcile() it first'];
-    if (entry && eraOf(entry) !== era) return ['era', `the carried call was built for ledger era ${eraOf(entry)}, this guard reads ${era} (I37)`];
+    const alien = [...(entry ? [entry] : []), ...asides].find((e) => eraOf(e) !== era);
+    if (alien) return ['era', `the carried call was built for ledger era ${eraOf(alien)}, this guard reads ${era} (I37)`];
     return null;
   };
 
@@ -234,13 +241,14 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   const shown = async (st: unknown, about: { contractAddress: string; privateStateId?: string; side: 'device' | 'backup' }) => {
     try { return await ctx.verify!(st, about); } catch (err) { return { error: nameOf(err) }; }
   };
-  const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target']) => {
+  const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target'], asides: JournalEntry[] = []) => {
+    const calls = !!entry || asides.length > 0;
     const d = await vault.meta(slot); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
     // N3 (가), 3.3 row 2 per key: the slot is the backup's own contract slot, and one the app imports into
     const other = allowed && !allowed.has(slot.contractAddress) ? 'a backup of another contract than the ones this app imports into (ctx.contracts): not imported'
       : slot.kind === 'state' && d && typeof d.key === 'string' && d.key !== slot.key ? 'the vault answered for another slot than the backup\'s contract and id (a port bound to one contract?): not imported'
       : null;
-    if (other) { plans.push({ row: { key: slot.key, target, verdict: 'foreign', device: null, backup: view(b), seen: null, changed: false, detail: other, why: 'contract' }, slot, b, d: null, state }); return; }
+    if (other) { plans.push({ row: { key: slot.key, target, verdict: 'foreign', device: null, backup: view(b), seen: null, changed: false, detail: other, why: 'contract' }, slot, b, d: null, state, asides: [] }); return; }
     const r0 = relation(d, b);
     // 3.3 row 10 needs the backup's point not behind the device: equal hashes after A -> B -> A would replay a settled
     // call and roll the device back without allowRollback (E2E f1). Such a carried point is older (row 7).
@@ -248,12 +256,12 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // again, or two devices parted from one backup) can hold the same hash on another branch: position() is diverged or
     // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
-    const r: Relation = entry && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
-    const busy = busyWhy(slot.key, pair, entry);
-    const verdict: Verdict = busy ? 'busy' : entry && ACCEPTED.has(r) ? 'carried' : r;
-    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}) };
+    const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
+    const busy = busyWhy(slot.key, pair, entry, asides);
+    const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
+    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}) };
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }
-    if (entry && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
+    if (calls && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
     if (verdict === 'older') row.needs = 'allowRollback';
     if (verdict === 'diverged' || verdict === 'unknown') row.needs = 'take';
     if ((verdict === 'newer' || (verdict === 'carried' && r === 'newer')) && b.tombstone && d && d.stateHash !== 'absent') { row.needs = 'allowDelete'; row.detail += '; the backup deletes a state this device holds: only with allowDelete'; }
@@ -262,7 +270,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
       const dev = d && !d.tombstone && d.stateHash !== 'absent' ? await vault.read(slot) : null;
       row.verify = { device: await shown(dev, { ...target!, side: 'device' }), backup: await shown(state, { ...target!, side: 'backup' }) };
     }
-    plans.push({ row, slot, b, d, state, ...(entry ? { entry } : {}) });
+    plans.push({ row, slot, b, d, state, asides, ...(entry ? { entry } : {}) });
   };
   const inPoints = new Set<string>(), untoldKeys = new Set(p.untold ?? []);
   for (const k of p.contracts) {
@@ -270,7 +278,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
       const key = keyOf(k.contractAddress, pt.privateStateId, scope);
       inPoints.add(key);
       const b: PortMeta = { root: pt.root, lineage: pt.lineage, generation: pt.generation, ancestry: pt.ancestry, stateHash: pt.stateHash, ...(pt.tombstone ? { tombstone: true as const } : {}) };
-      await judgeOne({ kind: 'state', key, contractAddress: k.contractAddress, privateStateId: pt.privateStateId }, b, c.states.get(key) ?? null, c.carried.get(key), `${k.contractAddress}\u0000${pt.privateStateId}`, { contractAddress: k.contractAddress, privateStateId: pt.privateStateId });
+      await judgeOne({ kind: 'state', key, contractAddress: k.contractAddress, privateStateId: pt.privateStateId }, b, c.states.get(key) ?? null, c.carried.get(key), `${k.contractAddress}\u0000${pt.privateStateId}`, { contractAddress: k.contractAddress, privateStateId: pt.privateStateId }, c.asides.get(key));
     }
   }
   // 3.3.3: signing keys use the same table without the journal / era conditions and without 10
@@ -281,7 +289,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   const rows = plans.map((x) => x.row);
   for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;
   // 2.2.2 / 3.3 row 3: a carried entry whose key has no point is busy (nothing to put under it)
-  for (const [key, e] of c.carried) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
+  for (const [key, e] of [...c.carried, ...[...c.asides].filter(([k]) => !c.carried.has(k)).map(([k, l]) => [k, l[0]] as const)]) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
   // I64: a deployment whose key this device does not hold is journaled here; the chain decides it as on the device that made it
   const deployed: Deployed[] = [];
   for (const e of c.deployments) {
@@ -354,7 +362,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       case 'diverged': case 'unknown':
         if (!ch) { x.row.outcome = 'refused'; break; }
         if ('take' in ch && ch.take === 'device') { x.row.outcome = 'kept-device'; break; }
-        todo.push({ x, act: x.entry ? 'carry' : 'copy', expect: ch.seen, writeState: true }); break;
+        todo.push({ x, act: x.entry || x.asides.length ? 'carry' : 'copy', expect: ch.seen, writeState: true }); break;
       default: break; // foreign, busy, same: nothing
     }
   }
@@ -401,18 +409,27 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   // carried prevHash (I42 ③: a 'submitted' entry states the state it was built on) and the carried era, which row 3
   // already found equal to this guard's (I37); with the same id and the same call it writes nothing (I42 ①).
   const carry = async (x: Plan, expect: Expect | null, writeState: boolean) => {
-    const e = x.entry!;
-    let rec: { opened: boolean };
     // I35 S8 (FIX12): asked again right before open(): a wallet refusal on this device since the inspection moved a call
     // aside on this key (narrows the window; guard.open() itself does not look aside for 'submitted')
-    let now: Set<string>;
-    try { now = asideOf(await ctx.guard.pending()); } catch { now = new Set([x.slot.key]); }
-    if (now.has(x.slot.key)) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
-    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
-      ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); } // I144
-    catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; failed ??= x; return; }
-    x.row.carriedEntry = rec.opened ? 'written' : 'resumed';
-    if (rec.opened) x.row.changed = true;
+    let clear = false;
+    try { clear = allCarried(besideOn(await ctx.guard.pending(), x.slot.key), x.asides); } catch { /* not known */ }
+    if (!clear) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
+    // I151: the refused calls beside the slot first: a carried call that went past them is never here without them
+    let wrote = false;
+    for (const e of [...x.asides, ...(x.entry ? [x.entry] : [])]) {
+      try {
+        const rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
+          ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
+          ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); // I144
+        wrote ||= rec.opened;
+      } catch (err) {
+        x.row.outcome = 'error'; x.row.carriedEntry = wrote ? 'written' : 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): ${wrote ? 'only the refused calls before it were' : 'nothing written'}`; failed ??= x;
+        if (wrote) { x.row.changed = true; carried.push(x); }
+        return;
+      }
+    }
+    x.row.carriedEntry = wrote ? 'written' : 'resumed';
+    if (wrote) x.row.changed = true;
     carried.push(x);
     if (writeState) await write(x, expect, 'copy');
   };
@@ -469,7 +486,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   if (carried.length) {
     const rs = await ctx.guard.reconcile();
     for (const x of carried) {
-      const r = rs.find((y) => y.key === x.row.key);
+      const r = rs.find((y) => y.key === x.row.key) ?? rs.find((y) => lockKeyOf(y.key) === x.row.key);
       if (r) x.row.outcome = r.outcome; else x.row.outcome ??= 'not-settled';
     }
   }

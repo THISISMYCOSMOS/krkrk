@@ -123,11 +123,13 @@ test('1 unreadable (must-fix 4-4): forged carried entries', async () => {
     ['another scope', (e) => { e.scope = 'acct-other'; }],
     ['another network', (e) => { e.network = 'cd'.repeat(32); }],
     ['two entries on one key', (_e, q) => { q.journal.push({ ...e0, id: 'second' }); }],
-    // I35 S8 (FIX12): S8's marks are never carried (the aside entries that guard a double landing stay on the source)
-    ['wallet-refused (refused)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; }],
-    ['moved aside (slot)', (e) => { e.slot = e.key; }],
+    // I151: S8's marks are carried, but only as the guard writes them
+    ['wallet-refused at no time (refused)', (e) => { e.refused = 'yesterday-ish'; }],
+    ['refused by someone unknown (refusedBy)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; e.refusedBy = 'me'; }],
+    ['moved aside under the slot\'s own key (slot)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; e.slot = e.key; }],
+    ['landed and untold (landed)', (e) => { e.landed = { txHash: 'ab'.repeat(32), blockHeight: 5 }; }],
     ['passed by a later call (passedBy)', (e) => { e.passedBy = 'later'; }],
-    ['went past refused calls (passedRefused)', (e) => { e.passedRefused = ['r1']; }],
+    ['went past something that is no id (passedRefused)', (e) => { e.passedRefused = [7]; }],
   ];
   for (const [name, f] of forgeries) {
     const forged = await forge(file, (q) => { f(q.journal[0], q); }, BPW, (t) => t.replace('"INF-MARK"', '1e999'));

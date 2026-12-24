@@ -1473,6 +1473,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const tx: Tx = { ids, tag, ps: s.ps, acct: W.acct, scope: sc(), ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: 1, lagSec: s.lagSec, node: s.node, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: s.era ?? W.era, carried, req: s.arg === undefined ? 'x(?)' : reqName(reqOf(s)), noRes: s.arg !== 'yes' };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx); W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       const spec: any = { contractAddress: 'c', privateStateId: s.ps, circuitId: 'x', txIds: ids, ttl: tx.ttl, nextPrivateState: v(cur.total + s.delta, tag, cur.tag), prevPrivateState: cur, ...(s.arg === undefined ? {} : { args: reqOf(s).args }), ...(s.arg === 'yes' ? { result: { value: returnOf(tag) } } : {}),
+        ...(whole(tx) && W.n % 2 ? { fallibleIn: [3] } : {}), // I150: an app that opens the entry itself may know it, or not
         ...(carried ? { phase: 'submitted', id: `carried-${tag}`, era: s.era } : {}) };
       W.openEra = s.era;
       const r = await op(() => P.guard.open(spec), s.cut);
@@ -1628,7 +1629,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const matches = !!e && e.id === sn.id && sn.storedHash === hNow;
       // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
       // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
-      const autoNow = !!e?.landed || !!e && !!tx && whole(tx) && seen(tx, 'FailFallible') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && eraOf(e) === W.era /* I150 */ || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
+      const autoNow = !!e?.landed || !!e && !!tx && whole(tx) && !!e.fallibleIn?.length && seen(tx, 'FailFallible') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && eraOf(e) === W.era /* I150 */ || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
       // I32 (다): the person's explicit word for keeping the stored state over a landed call ('drop' only)
       const allow = s.action === 'drop' && s.allow === true;
       W.inResolve = true;

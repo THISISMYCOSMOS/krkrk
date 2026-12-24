@@ -75,7 +75,7 @@ async function pointAndState(vault: VaultPort, slot: Slot): Promise<{ meta: Port
 }
 
 const LEFT_OUT: Record<ExportResult['skipped'][number]['reason'], string> = {
-  busy: 'a request on them is still being checked, or was refused a moment ago (run reconcile() and try again)',
+  busy: 'a request on them is being made right now, or its record cannot be read (run reconcile() and try again)',
   'no-scope': 'a request on them was made by a guard without `scope`, and this one has a scope: run reconcile() once with a guard made as before (no scope, the same journal and private state store), then try again',
   unreadable: 'they cannot be decrypted (damaged, or saved with another password): waiting does not help',
   'outside-range': 'they hold values that call-guard cannot carry (see assertJournalable)',
@@ -125,16 +125,17 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const seenKeys = new Set<string>();
   targets = targets.filter((t) => (seenKeys.has(t.key) ? false : (seenKeys.add(t.key), true)));
 
-  // I35 S8 (FIX12): slots with a refused call moved aside (<slot>.r.<id>, readable or not) are not exported: the aside
-  // entry is not carried (entryFault), so a backup would lose what guards the double landing. A journal that cannot be
-  // listed: no key is exported (as an unreadable entry: reconcile() / discard first).
-  const asideSlots = new Set<string>(), landed = new Set<string>();
-  let listed = true;
-  try {
+  // I151 (I35 S8): the refused calls moved aside from a slot (<slot>.r.<id>) go with its key, all of them or the key stays out:
+  // they guard the double landing. null: one of them cannot be read. A journal that cannot be listed: no key is exported.
+  const landed = new Set<string>();
+  const besideNow = async () => {
+    const out = new Map<string, JournalEntry[] | null>();
     const jl = await o.journal.list();
-    for (const e of jl.entries) if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) asideSlots.add(lockKeyOf(e.key));
-    for (const u of jl.unreadable) if (isSideKey(u.key)) asideSlots.add(lockKeyOf(u.key));
-  } catch { listed = false; }
+    for (const e of jl.entries) if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
+    for (const u of jl.unreadable) if (isSideKey(u.key)) out.set(lockKeyOf(u.key), null);
+    return out;
+  };
+  const besideFirst = await besideNow().catch(() => null);
 
   // I64: the deployments too are read before the vault: one that lands in between is then in both, never in neither
   const deployments: JournalEntry[] = [];
@@ -152,10 +153,11 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   }
 
   // per key: journal first (2.3.2), then point and state
-  const taken: Taken[] = [];
-  const journal: JournalEntry[] = [];
+  let taken: Taken[] = [];
+  let journal: JournalEntry[] = [];
   for (const t of targets) {
-    if (!listed || asideSlots.has(t.key)) { skipped.push({ key: t.key, reason: 'busy' }); continue; }
+    const beside = besideFirst === null ? null : besideFirst.get(t.key) ?? [];
+    if (beside === null || beside.some((e) => entryFault(e, scope, network.genesis))) { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     let entry: JournalEntry | null, legacy: JournalEntry | null;
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
@@ -172,7 +174,17 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (got === 'moving') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }
     taken.push({ slot, point: point(got.meta), state: got.state });
+    journal.push(...beside);
     if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through
+  }
+
+  // A call that stepped out of its slot while this was read would be in neither place: that key is read again another time
+  const besideLast = taken.length ? await besideNow().catch(() => null) : new Map();
+  const idsOf = (l: JournalEntry[] | null | undefined) => (l === null ? null : (l ?? []).map((e) => e.id).sort().join());
+  const moved = new Set(taken.map((t) => t.slot.key).filter((k) => besideLast === null || idsOf(besideLast.get(k)) !== idsOf(besideFirst?.get(k))));
+  if (moved.size) {
+    for (const key of moved) skipped.push({ key, reason: 'busy' });
+    taken = taken.filter((t) => !moved.has(t.slot.key)); journal = journal.filter((e) => !moved.has(lockKeyOf(e.key)));
   }
 
   // signing keys (1.4.2, off by default)
@@ -230,7 +242,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
-  const nextOf = new Map(journal.map((e) => [e.key, e.nextHash]));
+  const nextOf = new Map(journal.filter((e) => e.slot === undefined).map((e) => [e.key, e.nextHash]));
   const held: ExportResult['held'] = [
     ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])], generation: t.point.generation + (nextOf.get(t.slot.key) ? 1 : 0) })),
     ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash], generation: s.point.generation })),

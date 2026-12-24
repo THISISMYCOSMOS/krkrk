@@ -430,11 +430,6 @@ export const SAY = {
     ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤) 다시 해 주세요.',
     en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most).',
   },
-  /** The request in the way is one the wallet refused: it is watched until it can no longer land, whatever else happens. */
-  backupHeldRefused: {
-    ko: '거절된 앞 요청이 늦게라도 체인에 들어가는지 지켜보고 있어서 백업 파일을 만들지 않았어요. {min}분쯤 뒤에 다시 해 주세요.',
-    en: 'An earlier request that was refused is still being watched in case it gets onto the chain after all, so no backup file was made. Please try again in about {min} minutes.',
-  },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',

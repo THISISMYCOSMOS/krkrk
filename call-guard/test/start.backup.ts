@@ -183,10 +183,18 @@ let fileMid: File; const B = device(io, 'B');
 {
   const w = memoryWorld(); const D = device(w); const hooks: Hooks = {}; const d = await D.open(hooks); const call = await newcomer(d); edit(w, (x) => { x.landOnSubmit = false; });
   hooks.refuse = 'before'; assert.equal((await call.vote('yes')).status, 'refused'); delete hooks.refuse;
-  let r = await d.makeBackup(); assert.deepEqual(said(r), [false, 'previous-call-open']); assert.equal(r.advice.text, at(SAY.backupHeldRefused.en), 'the only state is held by a refused call: no file, and how long it takes'); assert.match(r.advice.text, /about 11 minutes/);
+  // I151: a refused call travels: the file is whole, the restored device presses on and hears of nothing that is under way
+  const whole = made(await d.makeBackup()); assert.equal(whole.advice.code, 'backup-made'); assert.equal((await settled(d)).at(-1), null);
+  { const T = device(w), t = await T.open(); const x = await t.restoreBackup(whole.file, whole.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(x.advice.text, textOf('restored', 'en'));
+    const [e] = (await T.journal.list()).entries; assert.ok(e.refused && e.key === SLOT && e.id === (await D.journal.list()).entries[0].id, 'watched here too'); assert.equal((await state(t)).votes, 0);
+    const again = await (await joined(t)).vote('no'); assert.notEqual(again.advice.code, 'previous-call-open', again.advice.text); assert.ok((await T.journal.list()).entries.some((y) => y.id === e.id && y.slot === SLOT), 'stepped aside, still watched'); t.stop(); }
+  // a call that is being made this moment has nothing to carry yet
+  const refused = (await D.journal.list()).entries[0], { refused: _r, txIds: _t, ttl: _l, ...making } = refused as any;
+  await D.journal.remove(refused.key, refused.id); await D.journal.create({ ...making, phase: 'built' });
+  let r = await d.makeBackup(); assert.deepEqual(said(r), [false, 'previous-call-open']); assert.equal(r.advice.text, at(SAY.backupHeld.en), 'the only state is held: no file, and how long it takes'); assert.match(r.advice.text, /about 11 minutes/);
   await newcomer(d, SPEC2); const part = made(await d.makeBackup()); assert.equal(part.advice.code, 'backup-partial'); assert.equal(part.advice.text, at(textOf('backup-partial', 'en'))); assert.equal((await settled(d)).at(-1), 'backup-stale', 'the notice stays: that file does not hold everything');
   { const t = await device(w).open(); const x = await t.restoreBackup(part.file, part.code); assert.deepEqual(said(x), [true, 'restored']); assert.deepEqual([await state(t), (await state(t, SPEC2.contractAddress)).votes], [null, 0]); t.stop(); }
-  edit(w, (x) => { x.chainTime += 3_600_000; }); await d.recover(); assert.equal(made(await d.makeBackup()).advice.code, 'backup-made', 'the refused call can no longer land: a whole file'); assert.equal((await settled(d)).at(-1), null);
+  edit(w, (x) => { x.chainTime += 3_600_000; }); await d.recover(); assert.equal(made(await d.makeBackup()).advice.code, 'backup-made', 'nothing is held any more: a whole file'); assert.equal((await settled(d)).at(-1), null);
   // a refused call that landed and was not told: the file holds it and says so; a restore onto that device tells first
   edit(w, (x) => { x.landOnSubmit = true; }); hooks.refuse = 'after-relay'; await call.vote('no'); delete hooks.refuse; await d.recover();
   const u = made(await d.makeBackup()); assert.equal(u.advice.text, `${textOf('backup-made', 'en')} ${NOTE.untold.en}`); assert.equal((await state(d)).votes, 1);

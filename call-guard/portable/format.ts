@@ -1,6 +1,6 @@
 // Backup file format v2 (CONTRACTS 2): a sealed envelope around the official PrivateStateExport, plus points, pending
 // journal entries and an anchor with the network identity. Pure: no I/O, no crypto of its own.
-import { keyOf, stateHash, assertJournalable, type JournalEntry } from '../src/browser.ts';
+import { keyOf, sideKey, stateHash, assertJournalable, type JournalEntry } from '../src/browser.ts';
 import { PBKDF2_ITERATIONS } from '../src/seal.ts';
 import type { PortMeta } from './vault-port.ts';
 
@@ -177,14 +177,17 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   if (!isObj(e)) return 'an entry is not an object';
   const x = e as Record<string, unknown>;
   if (!isStr(x.contractAddress) || !isStr(x.privateStateId) || !isStr(x.id) || !isStr(x.circuitId)) return 'an entry lacks contractAddress / privateStateId / id / circuitId';
-  if (x.key !== keyOf((x.contractAddress as string).toLowerCase(), x.privateStateId as string, scope)) return 'an entry key is not keyOf(address, id, source.scope)';
+  const slot = keyOf((x.contractAddress as string).toLowerCase(), x.privateStateId as string, scope), beside = x.slot !== undefined;
+  if (beside ? x.slot !== slot || x.key !== sideKey(slot, x.id as string) : x.key !== slot) return 'an entry key is not keyOf(address, id, source.scope), or its place beside that slot';
   if (x.scope !== scope) return 'an entry was written for another account';
   if (normGenesis(x.network) !== genesis || !genesis) return 'an entry was written on another network';
   if (x.phase !== 'submitting' && x.phase !== 'submitted') return 'an entry is not submitting / submitted';
-  // I35 S8 (FIX12): a call the wallet refused, one moved aside (<slot>.r.<id>), or one that went past refused calls
-  // (passedBy / passedRefused) is never carried: what guards its double landing is the aside entries beside it, which
-  // live in the source device's journal only. Settle it there first (reconcile()).
-  if (x.refused !== undefined || x.slot !== undefined || x.passedBy !== undefined || (x.passedRefused !== undefined && !(Array.isArray(x.passedRefused) && x.passedRefused.length === 0))) return 'an entry is a wallet-refused call, one moved aside, or one that went past refused calls (I35 S8): settle it on its own device first';
+  // I151 (I35 S8): a call the wallet refused, one moved aside (<slot>.r.<id>) and one that went past refused calls are carried with
+  // their marks: what guards a double landing is those marks and the entries beside the slot (all of them: exportBackup leaves the key out otherwise).
+  if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof x.refused !== 'string' || !Number.isFinite(Date.parse(x.refused))) return 'an entry has a mark of a refused call (I35 S8) that does not fit';
+  if ((x.refusedBy !== undefined && x.refusedBy !== 'node') || (x.passedBy !== undefined && (!beside || !isStr(x.passedBy))) || (x.passedRefused !== undefined && !(Array.isArray(x.passedRefused) && x.passedRefused.every(isStr)))) return 'an entry has a mark of a refused call (I35 S8) that does not fit';
+  if (x.landed !== undefined) return 'an entry is a marker of a call that landed';
+  if (x.fallibleIn !== undefined && !(Array.isArray(x.fallibleIn) && x.fallibleIn.every((n) => Number.isSafeInteger(n) && n > 0))) return 'an entry has bad segments (I150)';
   if (!Array.isArray(x.txIds) || !x.txIds.length || x.txIds.some((t) => typeof t !== 'string' || !/^[0-9a-fA-F]+$/.test(t))) return 'an entry has no tx ids';
   if (typeof x.ttl !== 'string' || !Number.isFinite(Date.parse(x.ttl))) return 'an entry has no TTL';
   if (!isStr(x.prevHash)) return 'an entry has no prevHash';
@@ -203,6 +206,7 @@ export function deploymentFault(e: unknown, scope: string, genesis: string): str
   if (!isObj(e) || e.circuitId !== DEPLOYMENT) return 'a deployment is not one';
   if (typeof e.contractAddress !== 'string' || !ADDRESS.test(e.contractAddress)) return 'a deployment has no lower-case contract address';
   if (e.req !== undefined) return 'a deployment carries req';
+  if (e.slot !== undefined || e.passedBy !== undefined || (Array.isArray(e.passedRefused) && e.passedRefused.length)) return 'a deployment is marked as one beside another';
   const { refused, landed, ...x } = e;
   if (refused !== undefined && typeof refused !== 'string' || landed !== undefined && !isStr(landed)) return 'a deployment has a bad refused / landed';
   if (landed !== undefined && (x.nextPrivateState !== undefined || x.tx !== undefined)) return 'a deployment that landed carries its key or its transaction';
