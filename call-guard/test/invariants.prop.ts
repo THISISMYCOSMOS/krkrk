@@ -1235,11 +1235,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   };
   // I32: a reconcile() result / CallNotStoredError carries storedHash exactly for conflict and undecidable, the hash of the
   // stored state it was decided on; it is what the person is shown.
+  // (raceFrom: beside a callTx the decision may be older than that call's own save; also on f4131e2, found with seed 3)
+  let raceFrom: string | undefined;
   const remember = (x: { key: string; entry?: any; outcome: string; storedHash?: string }) => {
     if (!x.entry) return;
     const person = x.outcome === 'conflict' || x.outcome === 'undecidable';
     if ((x.storedHash !== undefined) !== person) bad(`I32 ${x.outcome} result ${x.storedHash === undefined ? 'without' : 'with'} storedHash`);
-    if (person && !W.swAt && x.entry.scope === sc() && x.storedHash !== stateHash(W.state.get(x.entry.privateStateId))) bad(`I32 ${x.outcome} storedHash is not the hash of the stored state`);
+    if (person && !W.swAt && x.entry.scope === sc() && x.storedHash !== stateHash(W.state.get(x.entry.privateStateId)) && x.storedHash !== raceFrom) bad(`I32 ${x.outcome} storedHash is not the hash of the stored state`);
     W.shown.set(x.key, { id: x.entry.id, ...(x.storedHash !== undefined ? { storedHash: x.storedHash } : {}) });
   };
   // I32: a StaleDecisionError changes nothing: no write, no journal change, no event
@@ -1272,6 +1274,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     }
     if (r.crashed) { const here = await presentIds(); for (const t of W.txs) if ((t.markedRefused || hold) && t.entryId && landed(t) && !here.has(t.entryId) && !W.told.has(t.tag)) { W.told.add(t.tag); count(`${t.markedRefused ? 'RC3#1' : 'I50'} window: the process died after the entry was cleared, before its result was shown`); W.window++; } }
   }
+  let heldWallet = false; // I54: this cancel step held the wallet at the hand-over
   async function afterCall(r: { v?: any; e?: any; crashed?: true }, s: Step, acct = W.acct) {
     await told(r, reqName(reqOf(s)));
     if (r.crashed) return;
@@ -1288,6 +1291,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (refused !== (r.e instanceof WalletRefusedError) || (refused && (marked || !W.walletRefused))) bad(`I35/RC3#3 wasRefused ${refused}, wasNotSent ${marked} on ${r.e?.constructor?.name} (wallet refused: ${W.walletRefused})`);
       if (W.walletRefused && !refused && !(r.e instanceof InvariantError)) {
         if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) count('callTx:wallet refused, not journaled -> CallNotStoredError');
+        // I49/I54: the cancel step held the wallet at the hand-over for longer than the call waits: the refusal came after its callTx had ended
+        else if (heldWallet && r.e instanceof CallNotStoredError && /^the wallet has not answered submitTx/.test(r.e.detail)) count('I49 the held wallet refused after its callTx had ended');
         else bad(`I35/F1 the wallet refused it, but callTx threw ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
       }
       if (W.walletRefused && refused) {
@@ -1511,12 +1516,14 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       for (const x of rs) if (x.status === 'fulfilled') checkResults(x.value); else if (x.reason instanceof InvariantError) bad(`runtime ${x.reason.message}`);
     } else if (s.t === 'race') {
       W.submitCalled = false; W.nodeRejected = false; W.walletRefused = false; W.refusedEntry = undefined;
+      raceFrom = stateHash(W.state.get(s.call.ps));
       const [c, rc] = await Promise.allSettled([P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: s.call }), P.guard.reconcile()]);
       // the reconcile() beside it says it removed that entry, and it went after the call had said 'kept' about it (seed 703, also on 3c59421)
       racedAway = new Set(rc.status === 'fulfilled' ? rc.value.filter((x) => x.journal === 'removed').map((x) => x.entry?.id ?? '').filter((id) => (W.keptSaid.get(id) ?? Infinity) < (W.goneAt.get(id) ?? -1)) : []);
       calling.clear();
       await afterCall(c.status === 'fulfilled' ? { v: c.value } : { e: c.reason }, s.call); racedAway = new Set();
       if (rc.status === 'fulfilled') checkResults(rc.value);
+      raceFrom = undefined;
     } else if (s.t === 'answer') {
       // I49: a late answer never sends, never removes, never brings an entry back, never changes the private state; a refusal is
       // journaled as "do not send again" only, an id the entry does not have is added, anything else changes nothing
@@ -1589,7 +1596,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (!c.cancelled && r.e instanceof CallCancelledError) bad(`I54 callTx said cancelled, cancel() said ${c.reason}`);
       } else count(`I54 the call never got to ${s.point}`);
       if (r.e instanceof CallCancelledError && W.handedIds.size !== sent0) bad('I54 a cancelled call handed something over');
-      await afterCall(r, s.call); if (s.tab) { liveRuns.delete(C.run); }
+      heldWallet = pause.hit && s.point.startsWith('submit'); await afterCall(r, s.call); heldWallet = false; if (s.tab) { liveRuns.delete(C.run); }
       if (c?.cancelled && s.again) { // the same request again, at once: not held up by the cancelled one
         const r2 = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: { ...s.call, node: 'ok' } }));
         if (r2.e instanceof PendingCallError && r2.e.entry?.id === e!.id) bad('I54 the next press was held up by the cancelled call'); count(`I54 pressed again after a cancel: ${r2.v ? 'stored' : r2.e?.constructor?.name}`); await afterCall(r2, { ...s.call, node: 'ok' });
