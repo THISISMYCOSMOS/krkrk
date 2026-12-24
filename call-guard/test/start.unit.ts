@@ -544,7 +544,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const second = notOk(await x.c.vote('no')); assert.deepEqual([second.status, second.advice.code], ['waiting', 'previous-call-open']);
     await x.ui.cancel!(); const r = notOk(await press); assert.deepEqual([r.status, r.advice.code, r.sendAgain, r.advice.kind], ['not-sent', 'cancelled', true, 'show']); oneSentence(r.advice);
     assert.deepEqual([x.ui.cancel, x.ui.rows.at(-1), await x.books()], [null, [], [0, 0]], 'the cancel button goes, nothing was sent');
-    delete x.hooks[step]; assert.equal((await x.c.vote('yes')).ok, true, 'the same request at once'); answer(); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(await x.books(), [1, 1], 'the late answer sends nothing'); x.s.stop();
+    delete x.hooks[step]; assert.equal((await x.c.vote('yes')).ok, true, 'the same request at once'); let asked = 0; x.hooks.asked = () => { asked++; }; answer(); await new Promise((r) => setTimeout(r, 20)); assert.equal(asked, 0, 'no wallet window for a cancelled request'); assert.deepEqual(await x.books(), [1, 1], 'the late answer sends nothing'); x.s.stop();
   }
   { // it answers after all, before anybody cancelled: the button goes and the request goes; a cancel that comes then says "too late"
     const x = await page(); let answer!: (v?: unknown) => void; x.hooks.balance = new Promise((r) => { answer = r; }); edit(x.io, (w) => { w.landOnSubmit = false; });

@@ -761,7 +761,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X301', name: 'I54: 결정 잠금 없이 정함 (그만두기와 넘기기가 둘 다 이김)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
     { file: G, from: "      const r = await withLock(goLockOf(key), fn, cleanup);", to: "      const r = (void goLockOf, void cleanup, await fn()) as T | typeof BUSY;" }, ...NO_CHECK_CANCELLED] },
   { id: 'X302', name: 'I54: 그만둔 뒤 늦게 온 답을 submitTx가 첫 줄에서 거부하지 않음 (끝난 호출이 코인을 다시 잡음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
-    { file: G, from: "        if (before.over) throw new NotSentError(", to: "        if (before.over && false) throw new NotSentError(" }] },
+    { file: G, from: "        if (before.over) throw new NotSentError('call-guard: this call has ended", to: "        if (false) throw new NotSentError('call-guard: this call has ended" }] },
   { id: 'X303', name: 'I54: 이미 넘긴 호출도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
     { file: G, from: "      if (!isPreSubmit(s)) return no('handed-over',", to: "      if (false) return no('handed-over'," }, ...NO_CHECK_CANCELLED] },
   { id: 'X304', name: 'I54: 그만둠 표시를 안 보는 호출(옛 판, open())도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
@@ -784,6 +784,8 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); }", to: "else if (e.kind === 'stall-over') { /* left */ }" }] },
   { id: 'X313', name: '시작 길: 너무 늦은 그만두기를 말하지 않음', inv: 'I54', tests: START_TESTS, patches: [
     { file: SI, from: "tellRows([late]); }", to: "void late; }" }] },
+  { id: 'X339', name: 'I54: 그만둔 뒤 늦게 온 증명으로 지갑 창을 띄움', inv: 'I54', tests: START_TESTS, patches: [
+    { file: G, from: "if (before.over) throw new NotSentError('call-guard: this call was cancelled", to: "if (false) throw new NotSentError('call-guard: this call was cancelled" }] },
   // I55: what the circuit returned
   { id: 'X314', name: 'I55: 회로가 돌려준 값을 적지 않음', inv: 'I55', tests: RESULT_TESTS, patches: [
     { file: G, from: ", result: recordResult(unproven.private.result) }, cleanup);", to: " }, cleanup);" }] },

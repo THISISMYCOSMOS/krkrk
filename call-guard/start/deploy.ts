@@ -13,15 +13,20 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63).
 import { createCallGuard, InvariantError, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
-import { DEPLOYMENT, NO_STATE_ID, isDeploymentState, type DeploymentState } from '../portable/index.ts';
+import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
 export interface DeploySpec {
   compiledContract: unknown;
-  /** Left out, together with initialPrivateState, for a contract without private state: its address and signing key are kept all the same. */
+  /**
+   * Also tells one kind of contract from another (I63): a deployment waits for, and is held once by, the one before it with the same id.
+   * So give each kind of contract its own. Left out, together with initialPrivateState, for a contract without private state.
+   */
   privateStateId?: string;
+  /** Only (and always) for a contract without private state: a short name of this kind of contract, e.g. 'token', in the place of privateStateId. Not a secret. */
+  kind?: string;
   /** What deployContract takes: the private state given to the contract's constructor. */
   initialPrivateState?: unknown;
   /** The constructor's arguments. */
@@ -67,6 +72,8 @@ interface Kept { v: 1; passed: string[] }
 type No = Extract<DeployOutcome, { ok: false }>;
 class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
+/** What tells one kind of contract from another in the deployment record. */
+const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind;
 /** Stands for "something else is stored there": never equal to what a deployment stores, never written. */
 const OTHER = { v: 1, other: true };
 
@@ -80,6 +87,8 @@ export function createDeploys(d: DeployDeps) {
   const refusedAt = new Map<string, number>();
   const rows = new WeakSet<SettleResult>();
   let passed = new Set<string>(), stopped = false;
+  /** By finalized transaction: the refused deployments it goes past once it is handed over. */
+  const goesPast = new WeakMap<object, Set<string>>();
 
   // ---- the private state a deployment leaves, as the guard's store: the first state and the signing key as one value
   async function madeWith(address: string, id: string): Promise<DeploymentState | null> {
@@ -123,16 +132,23 @@ export function createDeploys(d: DeployDeps) {
     // last(): right before this deployment is journaled as 'submitting' and handed over
     submitTxAsync: (p, { unprovenTx: { tx, last } }) => {
       const midnightProvider = Object.create(p.midnightProvider);
-      midnightProvider.submitTx = async (finalized: unknown) => { await last(); return p.midnightProvider.submitTx(finalized); };
+      midnightProvider.submitTx = async (finalized: unknown) => { await last(finalized); return p.midnightProvider.submitTx(finalized); };
       return s.submitTxAsync({ ...p, midnightProvider }, { unprovenTx: tx });
     },
     inspect: (f) => s.inspect(f),
     ...(s.txBytes && s.fromBytes ? { txBytes: (f: unknown) => s.txBytes!(f), fromBytes: (b: Uint8Array, era: string) => s.fromBytes!(b, era) } : {}),
   });
   let made: ReturnType<typeof createCallGuard> | undefined, watch: ReturnType<ReturnType<typeof createCallGuard>['watch']> | undefined;
+  const wallet = Object.create(d.providers.midnightProvider ?? null);
+  /** The guard has written 'submitting': it was not cancelled, and goes. Only now were the refused ones passed (best effort: it only words their rows). */
+  wallet.submitTx = async (tx: unknown) => {
+    const past = typeof tx === 'object' && tx !== null ? goesPast.get(tx) : undefined;
+    if (past?.size) await vault.record<Kept>('deploys', (k) => ({ v: 1, passed: [...new Set([...past, ...(k?.passed ?? [])])].slice(0, 64) })).catch(() => {});
+    return d.providers.midnightProvider.submitTx(tx);
+  };
   function guardOf(journal: JournalStore) {
     const t = d.timing;
-    return made ??= createCallGuard({ ...d.providers, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
+    return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}),
@@ -168,7 +184,7 @@ export function createDeploys(d: DeployDeps) {
   function view(r: SettleResult): Recovery {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
-      ...(e ? { deployment: { contractAddress: e.contractAddress, ...(e.privateStateId === NO_STATE_ID ? {} : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
+      ...(e ? { deployment: { contractAddress: e.contractAddress, ...(hasNoState(e.privateStateId) ? { kind: e.privateStateId.slice(NO_STATE_ID.length) } : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
       ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => tell(r.key, e.id) } : {}) };
   }
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
@@ -211,7 +227,7 @@ export function createDeploys(d: DeployDeps) {
   };
 
   async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
-    const began = performance.now(), plain = spec.privateStateId === undefined, id = spec.privateStateId ?? NO_STATE_ID, g = guardOf(journal);
+    const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
     let address = '';
     try {
       await accountHere();
@@ -235,7 +251,7 @@ export function createDeploys(d: DeployDeps) {
       making.set(begun.slot = scoped(at, id), ours);
 
       /** Right before the bytes are journaled and handed over, whatever proving and the wallet took. */
-      const last = async () => {
+      const last = async (finalized: unknown) => {
         // I63: a refused one had the time to show up on the chain, and was asked for after that
         for (; past.size;) {
           const left = Math.max(...[...past].map((x) => (refusedAt.get(x) ?? began) + settleMs)) - performance.now();
@@ -250,7 +266,8 @@ export function createDeploys(d: DeployDeps) {
         }
         await accountHere();
         // also the proof that the vault can write now: it has to when this lands
-        await vault.record<Kept>('deploys', (k) => ({ v: 1, passed: [...new Set([...past, ...(k?.passed ?? [])])].slice(0, 64) }));
+        await vault.record<Kept>('deploys', (k) => k ?? { v: 1, passed: [] });
+        if (typeof finalized === 'object' && finalized !== null) goesPast.set(finalized, past);
       };
       address = at;
       await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: tx.private.unprovenTx, last } } } });
@@ -271,14 +288,15 @@ export function createDeploys(d: DeployDeps) {
 
   return {
     async deploy(spec: DeploySpec): Promise<DeployOutcome> {
-      if (!spec || typeof spec !== 'object' || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId || spec.privateStateId === NO_STATE_ID)) || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
+      if (!spec || typeof spec !== 'object' || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId || hasNoState(spec.privateStateId))) || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
       if ((spec.privateStateId === undefined) !== (spec.initialPrivateState === undefined || spec.initialPrivateState === null)) throw new Error('call-guard/start: deploy() needs privateStateId and initialPrivateState together, or neither (a contract without private state)');
+      if ((spec.privateStateId === undefined) !== (typeof spec.kind === 'string' && spec.kind !== '')) throw new Error("call-guard/start: deploy() needs kind: a short name of this kind of contract, exactly when it has no privateStateId");
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard/start: deploy({ args }) must be an array');
       const begun = { slot: '' };
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
-        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, spec.privateStateId ?? NO_STATE_ID)}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
+        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
           : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
       } catch (error) { return notSent(error); } finally { making.delete(begun.slot); }
     },

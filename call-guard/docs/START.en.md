@@ -78,7 +78,8 @@ function saveFile(file: File) {
 Only for apps whose users create a new contract (open a room, start a fundraiser). Use `cg.deploy` instead of `deployContract`. With the plain SDK, when the tab closes in the middle of a deployment, the contract is on chain but **its maintenance signing key, the first private data and the address** are not on this device.
 
 ```ts
-for (const r of cg.recovered) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); // one that was cut off last time; the code above already shows its sentence
+const keepDeployed = (rs: typeof cg.recovered) => { for (const r of rs) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); };
+keepDeployed(cg.recovered);                                // one that was cut off last time. Call keepDeployed(rs) in the onChange above too: one that ends later comes there
 async function onCreateButton() {
   const d = await cg.deploy({ compiledContract, privateStateId: 'owner', initialPrivateState, args: [] }); // never throws
   if (d.contractAddress) keepAddress(d.contractAddress);    // also when the deployment pressed before was already done: its address
@@ -89,7 +90,7 @@ async function onCreateButton() {
 
 - The address, the signing key and the first private data are written on this device, encrypted, **before anything is sent**. A deployment that is cut off ends as "deployed (address)" or "not deployed" when the page is opened again. If it is deployed you can use it at once; if not, the key kept for it is removed.
 - Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
-- A deployment on its way is in the backup file too. For a contract without private data leave out both `privateStateId` and `initialPrivateState`. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
+- A deployment on its way is in the backup file too. **Give each kind of contract its own `privateStateId`.** With the same one, an earlier deployment of the other kind stops this one and that contract's address is what you get. For a contract without private data leave out `privateStateId` and `initialPrivateState` and name the kind: `kind: 'token'`. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
 
 ## Limits you must know
 

@@ -158,7 +158,7 @@ for (const kind of ['open', 'landed'] as const) {
 // ---- 11. secrets
 { clean(leaves, secrets); assert.ok(secrets.length >= 10 && leaves.length > 60); ok(`no signing key and no private state in ${leaves.length} results, reports and file names`); }
 { // a contract without private state: the file carries its address and key, the other device ends it
-  const io = memoryWorld(); edit(io, (w) => { w.landOnSubmit = false; }); const a = new Device(io), s = await a.open(); const r = await s.deploy({ compiledContract: SPEC.compiledContract }); assert.ok(!r.ok); const [m] = a.made;
+  const io = memoryWorld(); edit(io, (w) => { w.landOnSubmit = false; }); const a = new Device(io), s = await a.open(); const r = await s.deploy({ kind: 'token', compiledContract: SPEC.compiledContract }); assert.ok(!r.ok); const [m] = a.made;
   const f = made(await s.makeBackup()); const b = new Device(io), t = await b.open(); const back = await t.restoreBackup(f.file, f.code); assert.ok(back.ok, back.advice.text); assert.equal(await t.vault.getSigningKey(m.address as any), null);
   block(io); const l = await t.recover(); assert.deepEqual([l.length, l[0].advice.code, l[0].deployment!.contractAddress], [1, 'deployed', m.address]); assert.deepEqual(await t.vault.getSigningKey(m.address as any), m.key); s.stop(); t.stop();
   ok('without private state: a file made midway carries address and key; the restored device ends the deployment and keeps the key');

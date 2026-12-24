@@ -38,7 +38,7 @@ const MUTATIONS: Mutation[] = [
   one('D1', 'I60', "저장소가 못 쓰는데도 보냄 (넘기기 바로 전의 쓰기 확인이 없음)", S,
     "        await vault.record<Kept>('deploys', (k) =>", "        void vault.record<Kept>('deploys', (k) =>"),
   one('D2', 'I60', "넘기기 바로 전의 확인(last)을 하지 않음", S,
-    "{ await last(); return p.midnightProvider.submitTx(finalized); }", "{ return p.midnightProvider.submitTx(finalized); }"),
+    "{ await last(finalized); return p.midnightProvider.submitTx(finalized); }", "{ return p.midnightProvider.submitTx(finalized); }"),
   one('D3', 'I60', "서명 키가 없는 배포도 보냄", S,
     "      if (!isDeploymentState(ours)) throw", "      if (false) throw"),
   { id: 'D4', rule: 'I60', name: "생성자가 비공개 상태를 안 준 배포도 보냄", patches: [
@@ -145,11 +145,17 @@ const MUTATIONS: Mutation[] = [
   one('D51', 'I65', "거절이라고 했는데 올라간 배포를 그냥 배포라고만 말함", A,
     "d.refused || d.reason === 'refused-landed' ? 'deployRefusedLanded' : undefined", "undefined"),
   one('D52', 'I54', "멈춘 배포를 말하지 않음 (그만둘 수 없음)", X,
-    "onEvent: (e) => { stall(deploys.guard!, e); },", "onEvent: () => {},"),
+    "onEvent: (e) => seen(deploys.guard!, e),", "onEvent: () => {},"),
   one('D53', 'I61', "비공개 상태 없는 계약: 다른 서명 키가 있어도 제 것이라 봄", S,
     "return mine ? ours : key === null ? null : OTHER;", "return key === null ? null : ours;"),
   one('D54', 'I60', "비공개 상태를 저장할 이름이 없는데도 보냄", S,
     "if (plain !== (first === undefined || first === null)) throw", "if (!plain && (first === undefined || first === null)) throw"),
+  one('D55', 'I63', "비공개 상태 없는 계약을 종류와 상관없이 하나로 봄 (다른 계약의 주소를 줌)", S,
+    "s.privateStateId ?? NO_STATE_ID + s.kind;", "s.privateStateId ?? NO_STATE_ID + 'x';"),
+  one('D56', 'I63', "그만둔 배포가 거절된 앞 배포를 지나갔다고 적음", S,
+    "if (typeof finalized === 'object' && finalized !== null) goesPast.set(finalized, past);", "await vault.record<Kept>('deploys', () => ({ v: 1, passed: [...past] }));"),
+  one('D57', 'I23', "정리된 요청을 onChange가 다시 확인 중이라 함", X,
+    "last = last.filter(open); now.calls", "now.calls"),
 ];
 
 

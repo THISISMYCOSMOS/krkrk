@@ -100,7 +100,7 @@ export interface Recovery {
    * Only on a contract deployment (deploy()). onChain: the chain shows the contract at contractAddress; with outcome 'stored' its
    * signing key and first private state are on this device: join() it. Before that the address is not a contract yet.
    */
-  deployment?: { contractAddress: string; privateStateId?: string; onChain: boolean };
+  deployment?: { contractAddress: string; privateStateId?: string; kind?: string; onChain: boolean };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -243,6 +243,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string, Recovery>(); let last: SettleResult[] = [];
+  const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
     const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
@@ -254,12 +255,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     };
     stalled.set(id, row(adviceForStall(e.stage, ctx))); tellRows();
   };
-  /** I54, for calls and deployments alike. */
-  const stall = (g: Pick<typeof guard, 'cancel'>, e: GuardEvent): boolean => {
+  /** I54 and what onChange still shows, for calls and deployments alike. */
+  const seen = (g: Pick<typeof guard, 'cancel'>, e: GuardEvent): void => {
     if (e.kind === 'stalled') noteStall(g, e);
     else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); } // it goes, or its press ends: nothing to cancel any more
-    else return false;
-    return true;
+    // settled here, however its entry is kept (a marker, moved aside): the row that said "checking" is over, and no stall brings it back
+    else if (e.kind === 'settled' && e.outcome !== 'pending' && e.outcome !== 'offline' && e.outcome !== 'busy' && 'id' in e.entry) {
+      const { id } = e.entry, open = (x: SettleResult) => x.entry?.id !== id || x.outcome === e.outcome;
+      last = last.filter(open); now.calls = now.calls.filter(open); now.deploys = now.deploys.filter(open);
+    }
   };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
@@ -269,9 +273,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     journal,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
-    onEvent: (e) => {
-      if (!stall(guard, e) && e.kind === 'settled' && e.journal === 'removed') last = last.filter((x) => x.entry?.id !== (e.entry as { id?: string }).id);
-    },
+    onEvent: (e) => seen(guard, e),
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
     ...(env.sdk ? { sdk: env.sdk } : {}),
     ...(env.liveness ? { liveness: env.liveness } : {}),
@@ -313,7 +315,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
-    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => { stall(deploys.guard!, e); },
+    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const view = (r: SettleResult): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
@@ -339,14 +341,14 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try { opts.onChange?.([...stalled.values(), ...extra, ...rows.map((x) => x.r)]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
-  // two journals, one onChange: the rows of one go out with what is still open in the other
-  const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
+  // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
   async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
     const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
     now[which] = rs; backups.look();
     if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
+    const before = now[other];
     const open = new Set((await (other === 'calls' ? guard : deploys.guard!).pending().catch(() => ({ entries: [] as { id: string }[] }))).entries.map((e) => e.id));
-    now[other] = now[other].filter((x) => x.entry === undefined || open.has(x.entry.id));
+    now[other] = now[other].filter((x) => x.entry === undefined || !before.includes(x) || open.has(x.entry.id)); // (a row that came meanwhile is newer than that list)
     change([...now.calls, ...now.deploys]);
   }
   const watch = guard.watch({

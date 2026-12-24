@@ -64,7 +64,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 ## 계약 배포
 
-`cg.deploy({ compiledContract, privateStateId?, initialPrivateState?, args?, signingKey?, circuitIds?, additionalCoinEncPublicKeyMappings? })`. 옵션은 `deployContract`의 것과 같고, `signingKey`를 안 주면 새로 뽑아요. 비공개 상태가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 **둘 다** 빼요(주소와 서명 키는 똑같이 지켜요). 던지지 않아요.
+`cg.deploy({ compiledContract, privateStateId?, initialPrivateState?, kind?, args?, signingKey?, circuitIds?, additionalCoinEncPublicKeyMappings? })`. 옵션은 `deployContract`의 것과 같고, `signingKey`를 안 주면 새로 뽑아요. 비공개 상태가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 **둘 다** 빼고 `kind`에 계약 종류의 짧은 이름을 줘요(비밀이 아닌 이름. 주소와 서명 키는 똑같이 지켜요). 던지지 않아요.
 
 | 결과의 칸 | 뜻 |
 |---|---|
@@ -72,7 +72,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | `ok: false`의 `status`, `advice`, `sendAgain`, `error` | 호출과 같아요. `sendAgain: true`는 이 기기의 `cg.deploy`로 다시 할 때만 맞아요 |
 | `ok: false`의 `contractAddress` | **체인이 그 계약을 보여 줬을 때만** 있어요. `already-done`이면 앞서 누른 배포의 주소이고 이번 것은 보내지 않았어요. 또는 이번 배포는 끝났는데 연결만 못 한 거예요. 다시 배포하지 말고 `join()`해요 |
 
-**끊긴 뒤.** 다시 열면 `cg.recovered`(또는 뒤에 `onChange`)의 `Recovery`에 `deployment: { contractAddress, privateStateId?, onChain }`이 있어요. `onChain`이 참일 때만 그 주소를 쓰세요. 거짓이면 아직 없는 계약이에요.
+**끊긴 뒤.** 다시 열면 `cg.recovered`(또는 뒤에 `onChange`)의 `Recovery`에 `deployment: { contractAddress, privateStateId?, kind?, onChain }`이 있어요. `onChain`이 참일 때만 그 주소를 쓰세요. 거짓이면 아직 없는 계약이에요.
 
 | `advice.code` | 언제 | 이 기기에 남는 것 |
 |---|---|---|
@@ -84,7 +84,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | `landed-but-changed` | 들어갔는데 그 주소에 **다른** 키나 데이터가 이미 있음 | 있던 것은 그대로, 배포할 때의 것은 배포 기록에 그대로 |
 
 - **적는 순서.** 거래를 만들면 주소를 알 수 있어요. 증명하기 전에 주소·서명 키·첫 비공개 데이터를, 넘기기 전에 거래 번호·유효 시간·보낼 바이트를 배포 기록(IndexedDB `<name>-call-guard-deploys`, 일지와 같은 암호화)에 적어요. 적지 못하면 보내지 않아요. 저장소(vault)에는 계약이 체인에 보인 뒤에만 넣고, 비어 있을 때만 넣어요. 순서는 첫 데이터, 그다음 서명 키예요.
-- **한 번에 하나.** `privateStateId`마다, 탭을 통틀어 하나씩만 배포해요. 다른 `privateStateId`의 배포는 막지 않아요. 비공개 상태가 없는 계약의 배포는 그것끼리 하나씩이에요. 결과를 못 들은 배포가 들어가 있으면 다음 누름을 한 번 멈추고(`already-done`과 주소), 또 누르면 하나 더 배포해요. 사람이 확실히 봤으면 `acknowledge()`를 불러요(호출과 같음).
+- **한 번에 하나.** `privateStateId`마다, 탭을 통틀어 하나씩만 배포해요. 다른 `privateStateId`의 배포는 막지 않아요. 비공개 상태가 없는 계약은 `kind`마다예요. **서로 다른 종류의 계약에 같은 `privateStateId`를 주면** 앞 배포가 다른 종류여도 멈추고, `already-done`의 주소가 그 다른 계약의 것이에요. 결과를 못 들은 배포가 들어가 있으면 다음 누름을 한 번 멈추고(`already-done`과 주소), 또 누르면 하나 더 배포해요. 사람이 확실히 봤으면 `acknowledge()`를 불러요(호출과 같음).
 - **`join()`.** 아직 확인 중인 배포의 주소로 부르면 그 배포부터 체인에 물어요. midnight-js가 없는 서명 키를 틀린 키로 채워 넣는 것을 막아요.
 - **백업.** 가던 배포(주소·서명 키·첫 데이터)와 "들어갔는데 못 들었다"는 표시가 파일에 들어가요. 만드는 중이라 못 담으면 `backup-partial`로 말해요. 복구한 기기는 체인에 물어 같은 규칙으로 끝내요.
 - `cg.guard.pending()`에는 배포가 없어요. 진단은 `cg.deployGuard`(배포한 적 없으면 `undefined`)에 따로 있어요. 키와 데이터는 결과·오류·문장·진단에 나오지 않아요.

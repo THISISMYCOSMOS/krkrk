@@ -29,7 +29,7 @@ export const fileWorld = (file: string): WorldIo => ({
 export const edit = (io: WorldIo, f: (w: World) => void) => { const w = io.read(); f(w); io.write(w); };
 
 /** refuse (S8): the wallet answers DAppConnectorAPIError Rejected, 'before' relaying anything or 'after-relay' (the node has the bytes); 'untyped': { code: 'Rejected' } with no type, before relaying. */
-export interface Hooks { /** I55: what the circuit returns (default: [its name]) */ returns?: { value: unknown }; /** I54: the proof / the wallet's balancing answers when this resolves (never, for new Promise(() => {})) */ prove?: Promise<unknown>; balance?: Promise<unknown>; afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
+export interface Hooks { /** I55: what the circuit returns (default: [its name]) */ returns?: { value: unknown }; /** I54: the proof / the wallet's balancing answers when this resolves (never, for new Promise(() => {})) */ prove?: Promise<unknown>; balance?: Promise<unknown>; /** The wallet is asked to balance. */ asked?: () => void; afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
 const rejected = () => Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' });
 
 export function fakeChain(io: WorldIo) {
@@ -49,7 +49,7 @@ export function fakeChain(io: WorldIo) {
 export function fakeProviders(io: WorldIo, hooks: Hooks = {}, config: Record<string, unknown> = { networkId: 'undeployed' }) {
   return {
     config,
-    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), async balanceTx(tx: { id: string }) { if (hooks.balance) await hooks.balance; return tx; } },
+    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), async balanceTx(tx: { id: string }) { hooks.asked?.(); if (hooks.balance) await hooks.balance; return tx; } },
     midnightProvider: {
       async submitTx(tx: { id: string }) {
         hooks.beforeSubmit?.();

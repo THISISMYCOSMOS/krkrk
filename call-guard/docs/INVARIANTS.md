@@ -735,7 +735,7 @@
 - **왜:** 증명 서버나 지갑의 균형 맞추기가 답하지 않으면 그 누름은 끝나지 않고, 다음 누름은 새로 고칠 때까지 `PendingCallError`였어요. 시간으로 끊으면 안 돼요: 증명은 몇 분 걸리고, 사람이 지갑 창을 보는 중일 수 있어요. 그래서 끊지 않고 "아직 아무것도 안 보냈다"고 말하고(`stalled`), 끝낼지는 사람이 정해요.
 - **어떻게:**
   1. **결정은 일지에 한 줄로 적히고, 적는 자리는 하나예요.** `goLockOf(k)`(`<k>.go`) 잠금 아래에서 `cancel()`은 `cancelled`를 적고, 호출은 `built`·`submitting`을 적기 직전 일지를 다시 읽어요(`stepOn`). `submitting`이 적힌 순간이 넘긴 것이에요: 그 앞이면 그만두기가, 그 뒤면 넘기기가 이겨요. 잠금은 읽고 쓰는 동안만 쥐어요.
-  2. `cancelled`가 있으면 `callTx`는 `CallCancelledError`로 끝나고 잠금을 놓아요. 늦게 온 증명·지갑의 답은 이미 끝난 호출의 것이라 `submitTx`가 첫 줄에서 거부해요.
+  2. `cancelled`가 있으면 `callTx`는 `CallCancelledError`로 끝나고 잠금을 놓아요. 늦게 온 증명·지갑의 답은 이미 끝난 호출의 것이라 `submitTx`가 첫 줄에서 거부해요. SDK의 나머지 일은 계속 돌지만, 늦은 증명 뒤에 지갑을 부르지는 않아요(`balanceTx`도 첫 줄에서 거부, 승인 창이 안 뜸). 멈춘 요청만 있는 동안 `onChange`에는 `auto` 줄이 없어서 START의 버튼은 켜져 있어요: 눌러도 `previous-call-open`이에요.
   3. 기다리는 동안에도 `pollMs`마다 일지를 봐요. 다른 탭이 그만두면 답을 기다리지 않고 자리를 비워요.
   4. **옛 판의 호출은 그만둘 수 없어요.** 옛 판은 `cancelled`를 모르고 덮어써서 보내요. 그래서 새 판의 호출만 `mayCancel`을 적고, 없으면 `not-cancellable`이에요(`open()`의 호출도 앱이 스스로 보내니 같아요).
   5. 잠금을 빼앗지 않아요. 얼어 있는 탭의 호출은 그만둬졌고 깨어나도 보내지 않지만, 그 탭이 잠금을 쥐고 있어서 `freed: false`예요.
@@ -772,7 +772,7 @@
 
 ### I60. 배포는 주소·서명 키·첫 비공개 상태·거래 번호·TTL·바이트가 지속 저장된 뒤에만 지갑에 넘겨요 (새로, 배포)
 
-비공개 상태가 없는 계약은 I60–I65의 "첫 상태"가 없고(항목의 `privateStateId`는 `(no private state)`, `nextPrivateState`는 `{ v, signingKey }`), 나머지는 같아요. I54(그만두기)는 배포에도 그대로예요.
+비공개 상태가 없는 계약은 I60–I65의 "첫 상태"가 없고(항목의 `privateStateId`는 `(no private state) <kind>`, `nextPrivateState`는 `{ v, signingKey }`), 나머지는 같아요. I54(그만두기)는 배포에도 그대로예요.
 
 - **형식:** `submit(D) ⇒ 배포 기록에 (address, signingKey, state, txIds, ttl, tx) of D가 이미 있음 ∧ vault 쓰기가 방금 성공함`
 - **까닭:** midnight-js 6.0.0은 배포를 체인에서 **본 뒤에야** 서명 키와 첫 상태를 저장해요. 그 사이에 죽으면 계약만 남아요(`test/devnet/deploy-cut.ts`, 3/3 재현).
@@ -792,7 +792,8 @@
 
 ### I63. 결과를 못 들은 배포가 있으면 모르게 새 배포를 보내지 않아요 (새로, 배포)
 
-- **형식:** 같은 계정·같은 `privateStateId`의 앞 배포가 열려 있으면 보내지 않음, 들어갔는데 못 들었으면 한 번 멈추고 주소를 말함, 거절됐으면 거절부터 `refusedSettleMs`까지 체인에 물은 뒤 보냄.
+- **형식:** 같은 계정·같은 `privateStateId`(없는 계약은 같은 `kind`)의 앞 배포가 열려 있으면 보내지 않음, 들어갔는데 못 들었으면 한 번 멈추고 주소를 말함, 거절됐으면 거절부터 `refusedSettleMs`까지 체인에 물은 뒤 보냄.
+- **계약의 종류는 이 이름으로만 알아요.** 두 종류가 같은 `privateStateId`를 쓰면 서로 멈추고 상대의 주소를 받아요(문서로 막음). 지나간 앞 배포(`passed`)는 새 배포의 `submitting`이 적힌 뒤에만 적어요: 그만둔 배포는 아무것도 지나가지 않아요.
 - **"거절됐다"는 처음 넘길 때의 거절만이에요.** 지갑이 받아 간 뒤 **다시 넘긴** 것을 거절했다면(`hand-over-refused`) 앞의 것이 아직 들어갈 수 있어서 지나가지 않아요. 모형 시험이 찾은 결함이에요: 처음 코드는 여기서 계약을 둘 만들 수 있었어요.
 - **남은 틈:** 다른 기기, 지운 저장소, 30초보다 늦게 들어간 거절된 배포, 표시를 지우고 화면에 보이기 전의 몇 ms([LIMITS](LIMITS.md) 31).
 - **검사:** `deploy.unit.ts`(두 탭, 다른 계정, 거절), 모형, devnet의 짝수 회차(또 누름); 변이 D19–D30.
@@ -1169,6 +1170,7 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X310 | I54 | 일지가 답하지 않아도 그만뒀다고 함 |
 | X311 | I54 | 답이 없다는 말을 안 함 (stalled 사건 없음) |
 | X312 | I54 | 시작 길: 넘긴 뒤에도 그만두기 버튼이 남음 |
+| X339 | I54 | 그만둔 뒤 늦게 온 증명으로 지갑 창을 띄움 |
 | X313 | I54 | 시작 길: 너무 늦은 그만두기를 말하지 않음 |
 | X314 | I55 | 회로가 돌려준 값을 적지 않음 |
 | X315 | I55 | 일지가 못 담는 값이면 호출을 멈춤 |
@@ -1196,4 +1198,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X337 | I56 | 시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 54개(D1–D54)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`).

@@ -234,7 +234,7 @@ ok('failed on chain: FailEntirely is waited out and then gone, FailFallible is a
 // ---- 13. nothing to send: mistakes and refusals before the guard
 {
   const { io, d } = world(); const s = await d.open();
-  for (const bad of [undefined, {}, { ...SPEC, privateStateId: '' }, { ...SPEC, compiledContract: undefined }, { ...SPEC, initialPrivateState: undefined }, { ...SPEC, initialPrivateState: null }, { ...SPEC, privateStateId: undefined }, { ...SPEC, privateStateId: '(no private state)' }, { ...SPEC, args: 'x' }]) await assert.rejects(s.deploy(bad as any), /call-guard\/start: deploy/);
+  for (const bad of [undefined, {}, { ...SPEC, privateStateId: '' }, { ...SPEC, compiledContract: undefined }, { ...SPEC, initialPrivateState: undefined }, { ...SPEC, initialPrivateState: null }, { ...SPEC, privateStateId: undefined }, { ...SPEC, privateStateId: '(no private state) x' }, { ...SPEC, args: 'x' }]) await assert.rejects(s.deploy(bad as any), /call-guard\/start: deploy/);
   assert.deepEqual(said(await press(s, { args: ['throws'] })), ['not-sent', 'show', 'not-sent', true]); assert.deepEqual(said(await press(s, { args: ['no state'] })), ['not-sent', 'show', 'app-config', false]); assert.deepEqual(said(await press(s, { args: ['a Map'] })), ['not-sent', 'show', 'app-bug', false]);
   for (const [what, change] of [['no key', (x: any) => { delete x.private.signingKey; }], ['no address', (x: any) => { x.public = {}; }], ['not an address', (x: any) => { x.public.contractAddress = 'my-contract'; }], ['an address in capitals', (x: any) => { x.public.contractAddress = 'AB'.repeat(32); }], ['another era', (x: any) => { x.era = 'v8'; }]] as const) {
     const build = buildDeploy(io, d.made); const t = await d.open({}, { buildDeploy: async (p, o) => { const x = await build(p, o); change(x); return x; } }); assert.deepEqual(said(await press(t)), ['not-sent', 'show', 'app-config', false], what); t.stop();
@@ -296,7 +296,7 @@ for (const step of ['prove', 'balance'] as const) {
 
 // ---- 15b. a contract without private state: its address and signing key are kept all the same
 {
-  const plain = { compiledContract: SPEC.compiledContract, privateStateId: undefined, initialPrivateState: undefined };
+  const plain = { kind: 'token', compiledContract: SPEC.compiledContract, privateStateId: undefined, initialPrivateState: undefined };
   const keyOnly = async (s: StartSession, m: Made) => { assert.deepEqual(await s.vault.getSigningKey(m.address as any), m.key); assert.equal((await s.vault.list()).entries.length, 0, 'no private state is stored'); };
   { const { d } = world(); const s = await d.open(); const y = yes(await press(s, plain)); await keyOnly(s, d.made[0]); assert.equal('privateStateId' in y.contract, false); assert.ok((await y.contract.callTx.vote('yes')).ok); assert.equal(d.deploys.m.size, 0);
     assert.deepEqual(said(await press(s, { ...plain, args: ['a state all the same'] })), ['not-sent', 'show', 'app-config', false]); s.stop(); }
@@ -308,6 +308,32 @@ for (const step of ['prove', 'balance'] as const) {
   { const { io, d } = world(true); const s = await d.open(); await press(s, plain); const [m] = d.made, other = { tag: 'schnorr', value: '55'.repeat(32) }; await s.vault.setSigningKey(m.address as any, other as any); block(io);
     const [r] = await s.recover(); assert.deepEqual([r.outcome, r.advice.code, r.deployment!.onChain], ['conflict', 'landed-but-changed', true]); assert.deepEqual(await s.vault.getSigningKey(m.address as any), other, 'not replaced'); assert.equal(d.deploys.m.size, 1); everything.push(r); s.stop(); }
   ok('without private state: the key is kept and the contract joined; cut off and landed: told with the address, the key is the contract\'s own, the next press is held once; never landed: no key is left; a constructor that makes a state is not sent');
+}
+
+// ---- 15c. FABLE review of f9f3df9
+{ // I63: another kind of contract is not held for this one, and never gets its address
+  const { io, d } = world(true); const s = await d.open(), of = (kind: string) => ({ kind, privateStateId: undefined, initialPrivateState: undefined }); await press(s, of('token')); s.stop(); block(io); edit(io, (w) => { w.landOnSubmit = true; });
+  const s2 = await (await d.died()).open(); assert.deepEqual([s2.recovered[0].deployment!.kind, s2.recovered[0].deployment!.contractAddress], ['token', d.made[0].address]);
+  const r = yes(await press(s2, of('registry'))); assert.equal(r.contractAddress, d.made[1].address); const t = no(await press(s2, of('token'))); assert.deepEqual([t.status, t.contractAddress], ['already-done', d.made[0].address]); assert.equal(sent(io).length, 2);
+  for (const bad of [of(''), { ...of('x'), kind: undefined }, { kind: 'x' }]) await assert.rejects(s2.deploy({ ...SPEC, ...bad } as any), /needs kind/); s2.stop();
+  ok('two kinds of contracts without private state: one that landed unheard holds only its own kind, and its address is given only for that');
+}
+{ // a request that settled as another one was pressed is not "checking" again when a stall is told
+  const { io, d } = world(); const s = await d.open(); const { contractAddress } = yes(await press(s)); const j = await s.join({ ...SPEC, contractAddress }); assert.ok(j.ok); edit(io, (w) => { w.landOnSubmit = false; });
+  const x = await j.contract.callTx.vote('yes'); assert.equal(!x.ok && x.advice.code, 'checking'); s.stop(); const got: Recovery[][] = [], codes = () => got.at(-1)?.map((r) => r.advice.code) ?? [];
+  const until = async (is: () => boolean, what: string) => { for (let i = 0; i < 500; i++) { if (is()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`${what}: ${JSON.stringify(got.map((l) => l.map((r) => r.advice.code)))}`); };
+  const hooks: Hooks = { prove: new Promise(() => {}) }, s2 = await (await d.died()).open(hooks, { opts: { onChange: (r) => { got.push(r); } }, timing: { waitMs: 200, stallMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
+  const j2 = await s2.join({ ...SPEC, contractAddress }); assert.ok(j2.ok); await until(() => codes().includes('checking'), 'the first look'); block(io); const n = got.length;
+  const y = j2.contract.callTx.vote('no'); await until(() => !!got.at(-1)?.some((r) => r.cancel), 'stalled'); assert.deepEqual(codes(), ['not-sent-yet']); await got.at(-1)!.find((r) => r.cancel)!.cancel!();
+  const r = await y; assert.ok(!r.ok); assert.deepEqual([r.advice.code, r.earlier?.advice.code], ['cancelled', 'saved']); assert.deepEqual(codes(), []); assert.ok(!got.slice(n).flat().some((v) => v.advice.kind === 'auto')); s2.stop();
+  ok('a settled request does not come back as "checking" in onChange when another one stalls or is cancelled');
+}
+{ // cancelled while it waits to go past a refused one: nothing went past it
+  const { io, d } = world(true), hooks: Hooks = { refuse: 'before' }, got: Recovery[][] = []; const s = await d.open(hooks, { opts: { onChange: (r) => { got.push(r); } }, timing: { waitMs: 200, stallMs: 20, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 400 } });
+  assert.equal(no(await press(s)).status, 'refused'); const [m] = d.made; hooks.refuse = undefined; const y = press(s); for (let i = 0; !got.at(-1)?.some((r) => r.cancel) && i < 60; i++) await new Promise((r) => setTimeout(r, 5));
+  await got.at(-1)!.find((r) => r.cancel)!.cancel!(); assert.equal(no(await y).advice.code, 'cancelled'); await new Promise((r) => setTimeout(r, 450)); assert.equal(sent(io).length, 0);
+  assert.deepEqual(rows((await s.recover()).filter((r) => r.deployment?.contractAddress === m.address)), [['pending', 'show', 'wallet-refused', true, m.address, false]]); s.stop();
+  ok('a deployment cancelled before it went past a refused one leaves that one as it was: refused, and it can be done again');
 }
 
 // ---- 15. secrets

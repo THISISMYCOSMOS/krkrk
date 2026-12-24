@@ -90,14 +90,14 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 - The start path keeps the store's password on this device in plain text. It does not protect against other people using this device or other code on the same site (limit 20).
 
 **Waiting**
-- If the proof server never answers, the call never ends. Nothing was sent yet, so nothing is lost (limit 8).
+- When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
 - While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes. Without a connection to the chain, it waits until there is one.
 - Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until the app's operator decides ([how](docs/REFERENCE.en.md#the-9-outcomes)).
 
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** This has not been run on a real chain yet ([details](docs/START-DETAILS.en.md)).
+The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** It has been run on a local devnet from Node only, not yet with a real wallet ([details](docs/START-DETAILS.en.md)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not
@@ -132,7 +132,7 @@ All tables, log files, and what we do not claim: [docs/EVIDENCE.en.md](docs/EVID
 ## When you do not need it
 
 - **The private state can be computed again.** If a master secret and public chain values give it back, do that. It is better.
-- **All state is on the chain.** There is nothing to lose.
+- **All state is on the chain, and the same request landing twice does no harm.** There is nothing to lose and nothing to double.
 - **If the official SDK adds this**, use the official feature. midnight-js [#807](https://github.com/midnightntwrk/midnight-js/issues/807) is about the same problem.
 
 Quick questions to decide: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Korean)

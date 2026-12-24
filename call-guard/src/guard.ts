@@ -751,12 +751,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   }
   /** The wallet as the SDK gets it for one call: the same object, only that its balancing is seen (I54: 'wallet'). Its methods run on itself. */
-  const seenBalancing = (wallet: any, at: (s: CallStage) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
+  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; readonly over: boolean }) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
     has: (_, k) => k in wallet,
     get: (_, k) => {
       const v = wallet[k];
       if (typeof v !== 'function') return v;
-      return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => { at('wallet'); const r = await v.apply(wallet, a); at('checking'); return r; };
+      return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => {
+        if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); // a late proof: no window to approve, no coins booked
+        before.at('wallet'); const r = await v.apply(wallet, a); before.at('checking'); return r;
+      };
     },
   }));
   /** Entries of this guard's own callTx between its hand-over and its result (I49): that call settles them, its passes leave them to it ('busy'). */
@@ -1869,7 +1872,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
       };
       before.at('proving');
-      const rest = Promise.resolve(sdk.submitTxAsync({ ...providers, walletProvider: seenBalancing(providers.walletProvider, before.at), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
+      const rest = Promise.resolve(sdk.submitTxAsync({ ...providers, walletProvider: seenBalancing(providers.walletProvider, before), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
       await before.or(Promise.race([handed, rest]));
       if (sent.handed) {
         // An SDK that fails after the hand-over (I45: its second submitTx is refused) says nothing about the first: told, not acted on

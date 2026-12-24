@@ -78,7 +78,8 @@ function saveFile(file: File) {
 사용자가 새 계약을 만드는 앱(방 만들기, 모금함 열기 등)만 읽으면 돼요. `deployContract` 대신 `cg.deploy`를 써요. 일반 SDK로는 배포 도중에 탭이 닫히면 계약은 올라갔는데 **계약 관리용 서명 키, 첫 비공개 데이터, 주소**가 이 기기에 남지 않아요.
 
 ```ts
-for (const r of cg.recovered) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); // 지난번에 끊긴 배포. 문장은 위 코드가 이미 보여요
+const keepDeployed = (rs: typeof cg.recovered) => { for (const r of rs) if (r.deployment?.onChain) keepAddress(r.deployment.contractAddress); };
+keepDeployed(cg.recovered);                                // 지난번에 끊긴 배포. 위 코드의 onChange에서도 keepDeployed(rs)를 불러요: 나중에 끝난 것도 와요
 async function onCreateButton() {
   const d = await cg.deploy({ compiledContract, privateStateId: 'owner', initialPrivateState, args: [] }); // 던지지 않아요
   if (d.contractAddress) keepAddress(d.contractAddress);    // 앞서 누른 배포가 이미 끝나 있었을 때도 그 주소가 와요
@@ -89,7 +90,7 @@ async function onCreateButton() {
 
 - 주소, 서명 키, 첫 비공개 데이터를 **보내기 전에** 이 기기에 암호화해 적어요. 도중에 끊겨도 다시 열면 "배포됐어요(주소)"와 "배포되지 않았어요" 중 하나로 끝나요. 배포됐으면 바로 쓸 수 있고, 안 됐으면 남겨 둔 키도 지워요.
 - 결과를 못 들은 채 또 누르면 모르고 계약을 두 개 만들지 않아요. 확인하는 동안은 보내지 않고, 이미 배포됐으면 한 번 멈춰 그 주소를 알려요.
-- 가던 배포도 백업 파일에 들어가요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 둘 다 빼요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
+- 가던 배포도 백업 파일에 들어가요. **계약 종류마다 `privateStateId`를 다르게** 주세요. 같으면 다른 종류의 앞 배포 때문에 멈추고 그 계약의 주소가 와요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 빼고 `kind: 'token'`처럼 종류 이름을 줘요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
 
 ## 꼭 알아 둘 한계
 
