@@ -181,10 +181,10 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | `node test/start.browser.ts` | 실제 Chromium, 프로필 둘, 진짜 IndexedDB·Web Locks·기기 비밀. START.md의 20줄 그대로 만든 페이지에서 파일을 진짜로 내려받아 다른 프로필에서 고르고 코드를 쳐 넣음. 요청 도중의 파일, 브라우저 SIGKILL, 두 탭. 체인과 지갑은 가짜 | 8/8, 브라우저 SIGKILL 복구 중 10번·백업 중 5번(`7426b8c`, `test/logs/start-browser.txt`). `npm test`에는 없음 |
 | `node test/start.backup.mutants.ts` | 일부러 망가뜨린 백업 코드를 위 시험이 잡는지 | 49/49 잡음(`7426b8c`, `test/logs/start-backup-mutants.txt`) |
 
-| `node test/deploy.unit.ts`, `deploy.backup.ts`, `deploy.idb.ts` | 배포, 한 프로세스, 가짜 체인. 걸음마다 끊김, 또 누름, 안 들어감, 지갑 거절·무응답, 두 탭, 다른 계정·망, 못 쓰는 저장소, 키와 데이터가 새지 않음 / 백업과 다른 기기 복구, 끊긴 복구 / 시험용 IndexedDB에서 새로 고침 | @@UNIT@@ |
-| `node test/deploy.prop.ts` | 배포의 모형 시험(fast-check): 기기 둘, 끊김, 거절, 백업, 복구를 마구 섞고 걸음마다 I60–I65를 봄 | `npm test`는 80개 이야기(@@SHA@@) |
-| `node test/deploy.kill.ts` | 자식 프로세스와 디스크의 저장소. 배포의 일곱 순간에 SIGKILL → 다시 열어 끝냄 | 7/7(@@SHA@@) |
-| `node test/deploy.mutants.ts` | 일부러 망가뜨린 배포 코드 51가지를 위 시험이 잡는지 | @@MUT@@(`test/logs/deploy-mutants.txt`) |
-| `node test/devnet/deploy-guard.ts run` | 실제 devnet, Node, 대역 지갑. DApp 프로세스를 SIGKILL하고 다시 열어 체인과 이 기기에 저장된 것을 셈 | @@DEVKO@@(`test/logs/deploy-guard-devnet.txt`) |
+| `node test/deploy.unit.ts`, `deploy.backup.ts`, `deploy.idb.ts` | 배포, 한 프로세스, 가짜 체인. 걸음마다 끊김, 또 누름, 안 들어감, 지갑 거절·무응답, 두 탭, 다른 계정·망, 못 쓰는 저장소, 키와 데이터가 새지 않음 / 백업과 다른 기기 복구, 끊긴 복구 / 시험용 IndexedDB에서 새로 고침 | 24/24, 15/15, 5/5 (`1a12bc3`) |
+| `node test/deploy.prop.ts` | 배포의 모형 시험(fast-check): 기기 둘, 끊김, 거절, 백업, 복구를 마구 섞고 걸음마다 I60–I65를 봄 | `npm test`는 80개 이야기(`1a12bc3`) |
+| `node test/deploy.kill.ts` | 자식 프로세스와 디스크의 저장소. 배포의 일곱 순간에 SIGKILL → 다시 열어 끝냄 | 7/7(`1a12bc3`) |
+| `node test/deploy.mutants.ts` | 일부러 망가뜨린 배포 코드 51가지를 위 시험이 잡는지 | 51/51(`1a12bc3`, `test/logs/deploy-mutants.txt`) |
+| `node test/devnet/deploy-guard.ts run` | 실제 devnet, Node, 대역 지갑. DApp 프로세스를 SIGKILL하고 다시 열어 체인과 이 기기에 저장된 것을 셈 | `1a12bc3`: 증명 중 5회·수수료 맞추는 중 3회: 보낸 것 0, 남은 것 0, 다시 해도 된다고 말함. 적은 직후·넘긴 직후·첫 데이터와 키 저장 사이 각 5회: 체인의 계약 15개, 제 서명 키와 첫 데이터가 이 기기에 있는 것 15개, 모두 이어서 호출됨. 도중의 백업을 다른 기기에 복구 3/3, 지갑 거절 뒤 다시 1/1(계약 1개), 안 들어간 배포 1/1(남은 것 0). 만든 쪽이 돌림. 그 앞의 두 번은 시험 스크립트의 문제로 실패했어요(끊는 순간이 수수료 맞추기였고, 버려진 수수료 예약이 시험 지갑을 비움)(`test/logs/deploy-guard-devnet.txt`) |
 
 **정직한 상태:** 체인은 모두 가짜이고(`test/devnet/` 말고), `start.browser.ts` 말고는 Node예요. 배포는 실제 브라우저와 실제 지갑(Lace)에서 돌린 적이 없어요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 답하지 않는 지갑은 devnet에서 대역 지갑으로 돌렸어요(R5, Node). 새로 고친 뒤의 같은 요청과 잠긴 지갑은 devnet에서 35회 돌렸어요(R7, Node, 대역 지갑, 고친 쪽이 돌림: 멈춘 누름 0.1초 안, 한 번 더 누르면 15.9–22.3초). 백업과 복구는 devnet에서 **아직 돌리지 않았어요**(`test/devnet/start-backup.ts`가 준비돼 있어요). 실제 Lace에서도 아직 돌리지 않았어요. 앞선 합격 시험([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 시작 길은 백업이 없어 기기를 잃는 칸을 모두 잃었고, 백업은 그 뒤에 붙었어요. 붙은 뒤로는 다시 재지 않았어요. Node 시험은 브라우저의 IndexedDB·Web Locks 대신 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
