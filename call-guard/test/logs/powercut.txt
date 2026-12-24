@@ -1,0 +1,22 @@
+with copies    round 1: told 2 saved, after the cut the device holds 2: kept
+with copies    round 2: told 3 saved, after the cut the device holds 3: kept
+with copies    round 3: told 1 saved, after the cut the device holds 1: kept
+with copies    round 4: told 2 saved, after the cut the device holds 2: kept
+with copies    round 5: told 3 saved, after the cut the device holds 3: kept
+with copies    round 6: told 1 saved, after the cut the device holds 1: kept
+with copies    round 7: told 2 saved, after the cut the device holds 2: kept
+with copies    round 8: told 3 saved, after the cut the device holds 3: kept
+with copies    round 9: told 1 saved, after the cut the device holds 1: kept
+with copies    round 10: told 2 saved, after the cut the device holds 2: kept
+WITH COPIES: 10 power cuts, kept 10, behind 0, gone 0
+without copies round 1: told 2 saved, after the cut the device holds 0: behind
+without copies round 2: told 3 saved, after the cut the device holds 0: behind
+without copies round 3: told 1 saved, after the cut the device holds 0: behind
+without copies round 4: told 2 saved, after the cut the device holds 0: behind
+without copies round 5: told 3 saved, after the cut the device holds 0: behind
+without copies round 6: told 1 saved, after the cut the device holds 0: behind
+without copies round 7: told 2 saved, after the cut the device holds 0: behind
+without copies round 8: told 3 saved, after the cut the device holds 0: behind
+without copies round 9: told 1 saved, after the cut the device holds 0: behind
+without copies round 10: told 2 saved, after the cut the device holds 0: behind
+WITHOUT (control): 10 power cuts, kept 0, behind 10, gone 0

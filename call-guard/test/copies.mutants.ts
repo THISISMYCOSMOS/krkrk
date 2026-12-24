@@ -90,6 +90,12 @@ const MUTATIONS: Mutation[] = [
     "return 'not-enough-funds'; // the wallet", "; // the wallet"),
   one('C29', 'S5', "공간 부족으로 못 보낸 것을 보내지 않았다고 말하지 않음", T,
     "why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : show(why, c)", "show(why, c)"),
+  one('C30', 'I90', "돌아온 값을 파일에 든 것으로 봄 (A → B → A)", B,
+    "g === undefined || n <= Number(g.slice(1))", "true"),
+  one('C31', 'I90', "못 쓴 파일을 스스로 다시 쓰지 않음", B,
+    "later = setTimeout(look, wait);", ""),
+  one('C32', 'I84', "같은 값을 또 쓰면 앞 값을 잃음", V,
+    "if (o?.keep && meta && meta.stateHash !== OPAQUE", "if (false && meta && meta.stateHash !== OPAQUE"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

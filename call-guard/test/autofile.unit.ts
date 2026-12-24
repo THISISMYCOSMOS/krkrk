@@ -136,4 +136,14 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   const w = f.write('three'); await new Promise((r) => setTimeout(r, 5)); await f.off(); go(); assert.equal(await w, false); assert.equal(await f.state(), 'off'); assert.equal(d.text, 'one');
   ok('I92: another device writes, or the person switches it off, between the look and the write: nothing is written, and it stays off');
 }
+{ // a value that comes back (off, on, off) has the hash the file already held
+  const w = memoryWorld(), D = device(w, 'T'), file = new Disk(), hooks: Hooks = { nextState: (c: any) => ({ ...c, on: !c.on }) }, s = await D.open(hooks, { timing: { ...T, fileMs: 100_000 } }), call = await begin(s); assert.ok((await call.vote('0')).ok); assert.ok((await call.vote('0')).ok);
+  D.picks.push(file); const k = await s.keepBackup(); assert.ok(k.ok); await settled(s); const byHand = await s.makeBackup(); assert.ok(byHand.ok);
+  assert.ok((await call.vote('1')).ok); assert.equal((await settled(s)).at(-1), null); file.full = true; assert.ok((await call.vote('2')).ok); assert.equal((await settled(s)).at(-1), 'backup-stale', 'the same hash as in the file, two calls later');
+  file.full = false; s.stop(); const again2 = await D.open(hooks, { timing: { ...T, fileMs: 40 } }); file.full = true; await until(() => again2.notices.at(-1) === 'backup-stale' || again2.notices.length === 0, 'x'); file.full = false; await until(async () => { const c = await device(w, 'T2').open(); const ok = (await c.restoreBackup(file.text, (k as any).code)).ok && (await state(c)).on === (await state(again2)).on; c.stop(); return ok; }, 'written again by itself'); again2.stop();
+  // the same for a file made by hand
+  const H = device(memoryWorld(), 'H'), h = await H.open({ nextState: (c: any) => ({ ...c, on: !c.on }) }), hc = await begin(h); assert.ok((await hc.vote('0')).ok); assert.ok((await hc.vote('0')).ok); assert.ok((await h.makeBackup()).ok); assert.equal((await settled(h)).at(-1), null);
+  assert.ok((await hc.vote('1')).ok); await settled(h); assert.ok((await hc.vote('2')).ok); assert.equal((await settled(h)).at(-1), 'backup-stale'); h.stop();
+  ok('I90: a value that comes back is not taken for the one in the file; a file that could not be written is tried again by itself');
+}
 process.exit(0);

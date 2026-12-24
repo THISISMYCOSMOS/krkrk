@@ -43,7 +43,7 @@ export interface ExportResult {
    * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
    * device holds.
    */
-  held: Array<{ key: string; hashes: string[] }>;
+  held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
 }
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
@@ -206,9 +206,9 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   try { await verifyContents(payload, o.password); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
   const nextOf = new Map(journal.map((e) => [e.key, e.nextHash]));
-  const held = [
-    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])] })),
-    ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash] })),
+  const held: ExportResult['held'] = [
+    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])], generation: t.point.generation + (nextOf.get(t.slot.key) ? 1 : 0) })),
+    ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash], generation: s.point.generation })),
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);

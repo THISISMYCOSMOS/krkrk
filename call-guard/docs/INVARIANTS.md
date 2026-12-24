@@ -879,6 +879,7 @@
 - **형식:** 저장소의 값이 사본의 역사에 있는 앞 점이 아니면 저장소가 이겨요. 진 사본은 `keptState`로 남아요. 망을 모르는 동안 첫 값을 새로 만들면 아직 판정하지 못한 사본도 그렇게 남아요.
 - **까닭:** 옛 판의 탭과 공식 가져오기는 사본을 모르고 써요.
 - **검사:** `copies.unit.ts`(속성의 "옛 판" 걸음, "offline").
+- **남은 틈:** 그렇게 남은 사본은 앱이 다음에 쓸 때까지만 있어요. 시작 길에서는 이 경우가 생기지 않아요: `joinAsNew()`는 인덱서가 답해야 첫 값을 만들어요.
 
 ### I83. 앱은 자기가 읽지 않은 저장된 상태를 덮어쓸 수 없어요 (새로, 앱 보기)
 
@@ -897,7 +898,7 @@
 
 ### I90. 켠 자동 백업 파일이 저장된 것보다 뒤지면 다시 쓰거나 말해요 (새로, 자동 백업)
 
-- **형식:** 자동 백업이 켜져 있으면, 저장된 상태·서명 키나 나가 있는 요청이 파일에 없을 때 `다시 쓰기 성공 ∨ onBackup ≠ null`. 파일은 지금 든 것보다 적게 담은 것으로 바뀌지 않아요. 손으로 만든 다른 파일은 이 판단에 들어가지 않아요. 10초 안에 답하지 않는 파일은 뒤진 것으로 말해요.
+- **형식:** 자동 백업이 켜져 있으면, 저장된 상태·서명 키나 나가 있는 요청이 파일에 없을 때 `다시 쓰기 성공 ∨ onBackup ≠ null`. 파일은 지금 든 것보다 적게 담은 것으로 바뀌지 않아요. 손으로 만든 다른 파일은 이 판단에 들어가지 않아요. 10초 안에 답하지 않는 파일은 뒤진 것으로 말해요. 뒤졌는지는 해시와 세대로 봐요: 값이 A → B → A로 돌아오면 해시는 같아도 다른 상태예요. 못 쓴 파일은 10초 뒤부터 간격을 늘려 가며(최대 5분) 다시 써 봐요.
 - **지키는 곳:** `start/backup.ts`의 `look`, `writeAuto`, `holdsCalls`.
 - **검사:** `autofile.unit.ts`, `autofile.browser.ts`.
 - **남은 틈:** 사람이 켜지 않으면 없어요. 읽을 수 없는 항목이 있으면 그것이 정해질 때까지 파일을 바꾸지 않고 말해요.
@@ -1309,4 +1310,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X337 | I56 | 시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 29개(C1–C29)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`).

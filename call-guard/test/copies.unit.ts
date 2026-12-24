@@ -61,7 +61,7 @@ await check('I83: a value without a hash (a Map) is told by its point in the his
 });
 await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);
-  await app.create(A, ID, at(1)); assert.equal(await p.v.putBack(A, ID), false); await c.set(ID, at(2));
+  await app.create(A, ID, at(1)); assert.equal(await p.v.putBack(A, ID), false); await c.set(ID, at(2)); await c.set(ID, at(2));
   await assert.rejects(c.set(ID, { n: 3, toJSON() { throw new Error('cannot be carried'); } })); assert.deepEqual(await p.v.keptState(A, ID), at(1));
   assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(1)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(2));
   await p.v.forContract(A).set(ID, at(4)); assert.equal(await p.v.putBack(A, ID), false); assert.deepEqual(await c.get(ID), at(4)); assert.deepEqual(await p.v.keptState(A, ID), at(1));

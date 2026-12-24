@@ -47,7 +47,7 @@ jobs:
       - run: npm test
 
   mutants:
-    name: mutants (12 named + 226 extra probes)
+    name: mutants (12 named + 266 extra probes)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -68,7 +68,7 @@ jobs:
         # Adding or removing an X probe means changing this number in the same commit.
         run: |
           grep -F 'RESULT named (INVARIANTS.md, 12): 12/12 caught' "$RUNNER_TEMP/mutants.txt"
-          grep -F 'RESULT extra probes: 226/226 caught' "$RUNNER_TEMP/mutants.txt"
+          grep -F 'RESULT extra probes: 266/266 caught' "$RUNNER_TEMP/mutants.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -89,6 +89,7 @@ jobs:
           cache-dependency-path: call-guard/package-lock.json
       - run: npm ci
       - run: npm run test:lab
+      - run: node test/copies.mutants.ts
       - name: lab grid (fake runner, 1 run per cell)
         run: node bin/call-guard.ts lab --runs 1 --out "$RUNNER_TEMP/lab-report" --quiet
       - if: always()

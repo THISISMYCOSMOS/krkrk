@@ -552,6 +552,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const { meta, state } = await settle(slot);
       if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
       const next = await fn(state ?? null, meta);          // fn throws -> nothing written
+      if (o?.keep && meta && meta.stateHash !== OPAQUE && meta.stateHash === H(next)) return { state: next, meta }; // the same value: no change to keep the one before for
       return { state: next, meta: await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
     });
   };
