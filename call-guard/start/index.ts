@@ -248,6 +248,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     missing,
     name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: settleAll },
+    deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),

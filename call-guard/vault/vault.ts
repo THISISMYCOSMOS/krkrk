@@ -20,7 +20,7 @@ import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { entryFault } from '../portable/format.ts';
-import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultSigningKeyExistsError } from './errors.ts';
+import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry } from './types.ts';
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
@@ -84,11 +84,6 @@ export interface Vault extends SigningKeyMembers {
   signingKeyMeta(contractAddress: string): Promise<(KeyMeta & { key: string }) | null>;
   /** Contract addresses with a signing-key meta (tombstones included), as list() does for states. */
   listSigningKeys(): Promise<string[]>;
-  /**
-   * I61: store the signing key of a contract that has none here (a deployment that landed). The same key stored already:
-   * nothing to do. Another one: VaultSigningKeyExistsError, nothing written (setSigningKey() replaces, this never does).
-   */
-  createSigningKey(contractAddress: string, key: unknown): Promise<void>;
   /** importRecord for the signing key of one contract (1.3.2). key = null writes a tombstone. */
   importSigningKeyRecord(contractAddress: string, key: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
   /**
@@ -436,11 +431,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     });
     };
 
-  const signingRecords: Pick<Vault, 'signingKeyMeta' | 'listSigningKeys' | 'importSigningKeyRecord' | 'createSigningKey'> = signingMode === 'off' ? {
+  const signingRecords: Pick<Vault, 'signingKeyMeta' | 'listSigningKeys' | 'importSigningKeyRecord'> = signingMode === 'off' ? {
     signingKeyMeta: async () => { throw new VaultSigningKeysOffError('signingKeyMeta'); },
     listSigningKeys: async () => { throw new VaultSigningKeysOffError('listSigningKeys'); },
     importSigningKeyRecord: async () => { throw new VaultSigningKeysOffError('importSigningKeyRecord'); },
-    createSigningKey: async () => { throw new VaultSigningKeysOffError('createSigningKey'); },
   } : {
     signingKeyMeta: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; }); },
     listSigningKeys: () => allShared(async () => {
@@ -449,17 +443,6 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return out;
     }),
     importSigningKeyRecord: (a, key, point, expect, mode) => importInto(signingSlot(addrOf(a)), key, point, expect, mode, 'importSigningKeyRecord'),
-    createSigningKey: async (a, key) => {
-      if (key === null || key === undefined) throw new InvalidArgumentError('call-guard vault: createSigningKey() needs a key (null / undefined would be a removal)');
-      const addr = addrOf(a), slot = signingSlot(addr);
-      await refreshNet();
-      await withKey(slot, async () => {
-        await assertNetwork();
-        const { meta, state } = await settle(slot);
-        if (state !== null && state !== undefined) { if (H(state) !== OPAQUE && H(state) === H(key)) return; throw new VaultSigningKeyExistsError(addr); }
-        await writeSettled(slot, meta, nextOf(meta, H(key)), 'write', key);
-      });
-    },
   };
 
   // ---- archive (1.6.3): a kind 'archive' backup in the section 2 format, every archivable key.

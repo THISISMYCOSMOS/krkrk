@@ -46,6 +46,8 @@ export interface BackupDeps {
   name: string; networkId: string; era?: string;
   vault: Vault; journal: JournalStore; locks: LockManagerLike;
   guard: Omit<GuardLike, 'pending'> & { pending(): Promise<{ entries: ReadonlyArray<EntryInfo>; unreadable: ReadonlyArray<{ key: string }> }> };
+  /** The journal of deployments (start/deploy.ts, I64): recorded(), null when this device has none; journal(), made if it has to be. */
+  deploys: { recorded(): Promise<JournalStore | null>; journal(): JournalStore | null; reconcile(): Promise<ReadonlyArray<{ entry?: { id: string }; outcome: string }>> };
   /** Where the network is read (portable's anchor). */
   anchor: { indexerUri: string } | { anchor: AnchorReader };
   ctx: AdviceContext;
@@ -69,7 +71,7 @@ async function contentOf(file: unknown): Promise<string | null> {
 }
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const isKey = (r: ImportRow) => r.target?.signingKey === true;
-const holdsOf = (rows: ImportRow[]): Held => Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash ? [r.carriedHash] : [])]]));
+const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash ? [r.carriedHash] : [])]])) });
 
 /**
  * One recommendation for a whole import, the worst row first. The states decide; a signing key that was not replaced is
@@ -104,7 +106,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   const busy = judged.filter((r) => r.verdict === 'busy').map((r) => r.why);
   if (busy.includes('other-network')) return no('store-other-network');
   if (busy.includes('entry-unreadable')) return no('unreadable');
-  if (busy.includes('era') || busy.includes('no-point')) return no('app-config');
+  if (busy.includes('era') || busy.includes('no-point') || busy.includes('no-deploys')) return no('app-config');
   if (busy.includes('tell-first')) return no('refused-landed', 'refusedLandedFirst');
   if (busy.length) return no('previous-call-open', 'restoreHeld');
   if (judged.some((r) => r.verdict === 'diverged' || r.verdict === 'unknown' || r.verdict === 'foreign' || r.needs === 'allowDelete')) return no('backup-parted', undefined, 'none');
@@ -167,6 +169,9 @@ export function createBackups(d: BackupDeps) {
 
   /** What to say about keys that are not in the file: a call that settles by itself, or something that waiting does not end. */
   async function whyLeftOut(skipped: ExportResult['skipped']): Promise<Say & { forGood: boolean }> {
+    const deployments = new Set(skipped.map((s) => s.deployment)); // I64
+    if (deployments.has('unreadable')) return { code: 'unreadable', forGood: true };
+    if (deployments.has('other-network')) return { code: 'other-network', forGood: true };
     const p = await d.guard.pending(), left = new Set(skipped.filter((s) => s.reason === 'busy').map((s) => s.key));
     if (p.unreadable.some((u) => left.has(lockKeyOf(u.key)))) return { code: 'unreadable', forGood: true };
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
@@ -191,7 +196,8 @@ export function createBackups(d: BackupDeps) {
         let k = await read(), code = '', r: ExportResult, left: (Say & { forGood: boolean }) | null;
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || await drawCode());
-          r = await exportBackup({ password: code, vault: port, journal: d.journal, networkId: d.networkId, ...d.anchor, includeSigningKeys: true, app: d.name });
+          const deploys = await d.deploys.recorded();
+          r = await exportBackup({ password: code, vault: port, journal: d.journal, ...(deploys ? { deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, app: d.name });
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one
@@ -222,7 +228,7 @@ export function createBackups(d: BackupDeps) {
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
         try {
-          const report = await importBackup(text, { password: code, vault: port, guard: d.guard, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
+          const report = await importBackup(text, { password: code, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile }, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
             beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } });
           const had = new Set((await read())?.took);

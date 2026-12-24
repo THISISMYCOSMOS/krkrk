@@ -14,7 +14,7 @@
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63).
 import { createCallGuard, InvariantError, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
 import { DEPLOYMENT, isDeploymentState, type DeploymentState } from '../portable/index.ts';
-import { H, VaultStateExistsError, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
@@ -99,9 +99,15 @@ export function createDeploys(d: DeployDeps) {
     /** I61: the state, then the key; nothing that is stored is ever replaced (a race throws, the entry stays). */
     async set(id: string, next: unknown): Promise<void> {
       if (!isDeploymentState(next)) throw named('InvalidArgumentError', 'not a deployment');
-      try { await vault.create(address, id, next.state); }
-      catch (error) { if (!(error instanceof VaultStateExistsError) || H((await read(address, id)).state) !== H(next.state)) throw error; }
-      await vault.createSigningKey(address, next.signingKey);
+      // one starting point whichever device settles it, so that a later backup of one is newer on the other, not a stranger (portable/relation.ts)
+      const point = (h: string) => ({ v: 2 as const, root: `deployment.${address}`, lineage: `deployment.${address}`, generation: 1, ancestry: [], stateHash: h });
+      const first = async (m: { generation: number; stateHash: string } | null, value: unknown, write: (h: string, expect: { generation: number; stateHash: string } | null) => Promise<void>) => {
+        const h = H(value);
+        if (m && m.stateHash !== ABSENT) { if (m.stateHash === h) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }
+        await write(h, m && { generation: m.generation, stateHash: m.stateHash });
+      };
+      await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, point(h), expect, 'copy'));
+      await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));
     },
   });
 
@@ -268,6 +274,8 @@ export function createDeploys(d: DeployDeps) {
       } catch (error) { return notSent(error); } finally { making.delete(begun.slot); }
     },
     settle, view, quiet, look,
+    /** For a backup and a restore (I64). */
+    recorded: async () => (made || await d.exists() ? d.journal() : null), journal: d.journal,
     /** A row of this module (settle(), the watch)? */
     mine: (r: SettleResult) => rows.has(r),
     /**
