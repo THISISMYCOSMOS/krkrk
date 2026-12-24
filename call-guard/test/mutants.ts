@@ -38,7 +38,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 3));
 const ALL = args.includes('--all');
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/result.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/result.unit.ts', 'test/plain.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -57,6 +57,7 @@ const NO_CHECK_CANCELLED: Patch[] = [
   { file: 'src/core/invariants.ts', from: "  invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54',", to: "  invariant(true, 'I54'," },
   { file: 'src/core/invariants.ts', from: "  invariant(!durable.cancelled, 'I54',", to: "  invariant(true, 'I54'," }];
 const RS = 'src/core/result.ts', RESULT_TESTS = ['test/result.unit.ts'];
+const PLAIN_TESTS = ['test/plain.unit.ts'];
 const CANCEL_TESTS = ['test/cancel.unit.ts', 'test/invariants.prop.ts'];
 const NO_CHECK_DECISION: Patch = { file: G, from: '    checkDecision(e, o, d, margin);\n', to: '' };
 
@@ -177,7 +178,8 @@ const MUTATIONS: Mutation[] = [
     note: 'decide의 두 범위 검사와 settle의 다른 계정 조회 생략을 같이 뺌(resolve·discard 거부는 그대로)' },
   // rc5 (Fable F4 must-fix 1, recommendations 2 and 3).
   { id: 'X19', name: '올림 검사가 옛 항목 읽기 실패를 "없음"으로 삼킴 (rc4의 .catch(() => null))', inv: 'I6/I27', patches: [
-    { file: G, from: '      const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded', to: '      const legacy = await journal.get(keyOf(contractAddress, privateStateId)).catch(() => null);' }] },
+    { file: G, from: '      const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded', to: '      const legacy = await journal.get(keyOf(contractAddress, privateStateId)).catch(() => null);' }],
+    alt: [[{ file: G, from: '      const legacy = await journal.get(await slotOf(contractAddress, privateStateId, request, undefined));', to: '      const legacy = await journal.get(await slotOf(contractAddress, privateStateId, request, undefined)).catch(() => null);' }]] },
   { id: 'X20', name: 'callInfo가 깨진 세부 정보에서 던짐 (rc4 꼴: 저장됐는데 offline으로 알림)', inv: 'I19', patches: [
     { file: G, from: '    } catch { return \'\'; }\n  }\n', to: '    } catch (err) { throw err; }\n  }\n' },
     { file: G, from: "      const segs = Array.isArray(f.segments) ? f.segments.filter((g: any) => g && typeof g === 'object' && (typeof g.id === 'number' || typeof g.id === 'string') && typeof g.success === 'boolean') : [];", to: "      const segs: any[] = (f.segments as any) ?? [];" },
@@ -355,7 +357,8 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '          checkOpened(cur, want); // I42 ①\n', to: '' }],
     note: "runtime checkOpened('same' 길) 호출도 같이 뺌" },
   { id: 'X50', name: "open({ phase: 'submitted' })을 바탕 없이 받음 (지금 저장값을 바탕으로, 필수 2)", inv: 'I42/I2', patches: [
-    { file: G, from: "      if (phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error(", to: "      if (false) throw new Error(" }] },
+    { file: G, from: "      if (phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error(", to: "      if (false) throw new Error(" }],
+    alt: [[{ file: G, from: "      if (!none && phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error(", to: "      if (false) throw new Error(" }]] },
   { id: 'X51', name: 'era만 다른 멀쩡한 항목을 TTL+여유 전에 force로 지움 (필수 3)', inv: 'I38/I21', patches: [
     { file: G, from: '      if (broken === null && !(a.time instanceof Date && a.time.getTime() > Date.parse(e.ttl!) + margin)) throw new Error(', to: '      if (false) throw new Error(' },
     { file: G, from: '    checkForce(e, eraNow(), a, margin); // I38\n', to: '' }],
@@ -577,11 +580,14 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "    if (typeof pdp?.queryContractState !== 'function') return;", to: '    if (true as boolean) return;' }] },
   // R4 (0.1.1-rc3): the seams between the two lanes that fixed ACCEPTANCE-RC3
   { id: 'X136', name: 'callTx가 저장소의 망을 안 물음 (연 뒤 망이 바뀐 화면이 저장 못 할 호출을 증명해 보냄)', inv: 'I48', patches: [
-    { file: G, from: '    await storeNetwork(); // before anything is reserved, built or proved', to: '    // not asked: before anything is reserved, built or proved' }] },
+    { file: G, from: '    await storeNetwork(); // before anything is reserved, built or proved', to: '    // not asked: before anything is reserved, built or proved' }],
+    alt: [[{ file: G, from: "    if (privateStateId !== '') await storeNetwork(); // before", to: "    if (privateStateId !== '') { /* not asked */ } // before" }]] },
   { id: 'X137', name: 'open()이 저장소의 망을 안 물음 (앱이 저장 못 할 호출을 보냄)', inv: 'I48', patches: [
-    { file: G, from: '        await storeNetwork(); // as callTx', to: '        // not asked: as callTx' }] },
+    { file: G, from: '        await storeNetwork(); // as callTx', to: '        // not asked: as callTx' }],
+    alt: [[{ file: G, from: '        if (none) await allReadable(); else await storeNetwork();', to: '        if (none) await allReadable();' }]] },
   { id: 'X138', name: '끊긴 호출을 다시 보내기 전에 저장소의 망을 안 물음', inv: 'I47/I48', patches: [
-    { file: G, from: '    try { await storeNetwork(); } // the store cannot save it', to: '    try { /* not asked */ } // the store cannot save it' }] },
+    { file: G, from: '    try { await storeNetwork(); } // the store cannot save it', to: '    try { /* not asked */ } // the store cannot save it' }],
+    alt: [[{ file: G, from: '    try { if (!stateless(e)) await storeNetwork(); }', to: '    try { /* not asked */ }' }]] },
   { id: 'X139', name: 'JournalValueError가 비공개 상태의 키 이름을 문구에 실음', inv: 'I25/I26', patches: [
     { file: 'src/core/codec.ts', from: 'const k = names[i], at = nth(path, i);', to: 'const k = names[i], at = `${path}.${k}`;' }] },
   { id: 'X140', name: '일지 비밀번호를 친 그대로만 씀 (NFC로 만든 일지가 NFD 입력으로 안 열림)', inv: '일지 비밀번호', patches: [
@@ -707,7 +713,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X197', name: 'I50: 시작할 때 돌려준 recovered만으로 알린 것으로 침', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: '  const recovered = first.map(view);\n', to: '  const recovered = first.map(view); for (const x of recovered) await x.acknowledge?.();\n' }] },
   { id: 'X198', name: 'I50: 앞 호출이 같은 요청이었는지 말하지 않음 (earlier.sameRequest)', inv: 'I50/I22', patches: [
-    { file: G, from: 'return same === undefined ? x : { ...x, sameRequest: same };', to: 'return same === undefined ? x : { ...x };' }] },
+    { file: G, from: 'return same === undefined ? x : { ...x, sameRequest: same };', to: 'return same === undefined ? x : { ...x };' }],
+    alt: [[{ file: G, from: 'return same === undefined ? x : alike({ ...x, sameRequest: same }, x);', to: 'return x;' }]] },
   // R10 (independent review 2026-12-23): who may cause bytes the wallet refused to go again, and what another request does with them
   { id: 'X200', name: 'I47: 다른 요청을 눌러도 지갑이 거절한 앞 호출의 바이트를 다시 보냄 (거절한 것이 들어감)', inv: 'I47', patches: [
     { file: G, from: "same === true ? 'press' : 'call', told);", to: "'press', told);" }] },
@@ -796,6 +803,38 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "{ value: x.value, enumerable: false, writable: true, configurable: true }", to: "{ value: x.value, enumerable: true, writable: true, configurable: true }" }] },
   { id: 'X322', name: 'I55: 돌려준 값이 일지의 것 자체 (앱이 고치면 다음에 달라짐)', inv: 'I55', tests: RESULT_TESTS, patches: [
     { file: RS, from: "r.value === undefined ? undefined : decode(encode(r.value))", to: "r.value" }] },
+  { id: 'X323', name: 'I56: 비공개 상태 없는 요청이 계약마다 한 자리 (다른 요청이 서로 막음)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: RQ, from: 'r.circuitId, perRequest ? r.text : null])}`;', to: "'', null])}`;" }] },
+  { id: 'X324', name: 'I56: 자리 이름을 일지 비밀번호 없이 만듦 (인자를 파일 이름에서 맞혀 볼 수 있음)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: 'const t = await journal.tag(slotText(of, contractAddress, r, true));', to: 'const t = sha256hex(slotText(of, contractAddress, r, true));' }] },
+  { id: 'X325', name: 'I56: 같은 요청이 매번 다른 자리 (끊긴 요청을 못 찾아 두 번 나감)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: 'const t = await journal.tag(slotText(of, contractAddress, r, true));', to: 'const t = await journal.tag(slotText(of, contractAddress, r, true) + Math.random());' }] },
+  { id: 'X326', name: 'I56: 읽을 수 없는 항목이 있어도 보냄 (비밀번호가 바뀐 일지에서 같은 요청이 두 번 나감)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: '    else await allReadable();', to: '' }] },
+  { id: 'X327', name: 'I56: 비공개 상태 없는 호출을 정리하며 저장소를 읽음', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: '    if (stateless(e)) return { ok: true, hash: NO_STATE };', to: '' }] },
+  { id: 'X328', name: 'I56: 비공개 상태 없는 호출도 저장소의 망을 물음', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: "    if (privateStateId !== '') await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing\n    else await allReadable();", to: '    await storeNetwork(); await allReadable();' }] },
+  { id: 'X329', name: 'I56: 거절된 호출이 늦게 들어가면 고를 것이 없는데 사람에게 넘김 (conflict)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: D, from: "    if (stateless(e)) return { outcome: 'stored',", to: "    if (false) return { outcome: 'stored'," }] },
+  { id: 'X330', name: 'I56: 저장할 곳이 없는 비공개 상태가 생겨도 보냄 (상태를 잃음)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: "      if (privateStateId === '' && next !== undefined && next !== null) throw new PrivateStateIdMissingError(circuitId); // I56\n", to: '' }] },
+  { id: 'X331', name: 'I56: scope 없이 만든 같은 요청을 안 찾음', inv: 'I56/I29', tests: PLAIN_TESTS, patches: [
+    { file: G, from: 'await slotOf(contractAddress, privateStateId, request, undefined)', to: 'await slotOf(contractAddress, privateStateId, request, scope)' }] },
+  { id: 'X332', name: 'I56: 자리 이름의 열쇠가 비밀번호를 친 꼴마다 다름 (NFC/NFD)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: 'src/core/seal.ts', from: "new TextEncoder().encode(password.normalize('NFC'))", to: 'new TextEncoder().encode(password)' }] },
+  { id: 'X333', name: "I56: resolve('store')가 비공개 상태 없는 호출의 값을 씀", inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: '      if (stateless(e)) throw new Error(`call-guard: this call has no private state,', to: '      if (false) throw new Error(`call-guard: this call has no private state,' }] },
+  { id: 'X334', name: 'I56: tag() 없는 일지에서 인자의 맨 해시를 이름으로 씀', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: 'return sha256hex(slotText(of, contractAddress, r, false));', to: 'return sha256hex(slotText(of, contractAddress, r, true));' }] },
+  { id: 'X335', name: '시작 길: 비공개 상태 없는 계약에 들어가며 서명 열쇠를 만들어 저장함 (백업하라는 말이 나옴)', inv: 'I56', tests: START_TESTS, patches: [
+    { file: SI, from: '{ ...providers, privateStateProvider: noNewKey }', to: 'providers' }] },
+  { id: 'X336', name: '시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함', inv: 'I56', tests: START_TESTS, patches: [
+    { file: SA, from: "  ...(r.entry?.privateStateId === '' ? { plain: true } : {}),\n", to: '' }] },
+  { id: 'X337', name: '시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음', inv: 'I56', tests: START_TESTS, patches: [
+    { file: 'start/backup.ts', from: "e.privateStateId === '' && e.scope === vault.scope", to: 'false' }] },
+  { id: 'X338', name: 'I56: open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+    { file: G, from: 'slotOf(contractAddress, privateStateId, known, scope);', to: 'slotOf(contractAddress, privateStateId, { circuitId, text: null }, scope);' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

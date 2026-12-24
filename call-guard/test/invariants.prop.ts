@@ -15,6 +15,7 @@
 //     journal, the private states and the events are checked against a reference model of what the chain did.
 // Set FC_SEED / FC_RUNS to replay or widen a run.
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import * as fc from 'fast-check';
 import { decide, eraOf, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
@@ -24,6 +25,7 @@ import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { BUSY, sideKey, lockKeyOf, type JournalEntry, type JournalStore, type Liveness } from '../src/core/types.ts';
 import { keyOf, stateHash } from '../src/core/hash.ts';
+import { requestOf, sameRequest } from '../src/core/request.ts';
 import { encode, decode, canonical, assertJournalable, JournalValueError } from '../src/core/codec.ts';
 
 const T0 = Date.parse('2026-12-19T12:00:00Z');
@@ -131,6 +133,13 @@ await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple
   }
   const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !notOurs(e, o) && !otherInstance(e, o, m) && !unconfirmed(e, o);
   assert.equal(d.outcome === 'conflict', !!landed && !(o.storedHash === e.nextHash ? !touchedR(e) : o.storedHash === e.prevHash && !passedR(e)), JSON.stringify({ e, o, d }));
+});
+// I56: without private state a landing is all there is to know: whatever is stored, and whatever went past it, the decision is the one of
+// a call whose state is already saved and that nothing went past. So never a save and never a conflict.
+await prop('I56 no private state: never saved, never a conflict; the decision of an already saved call that nothing went past', fc.tuple(submittedA, postObsA, marginA), (e, o, m) => {
+  const plain = { ...e, privateStateId: '' }, d = decide(plain, o, m), same = decide({ ...e, privateStateId: 'p', passedBy: undefined, passedRefused: undefined }, { ...o, storedHash: e.nextHash }, m);
+  assert.notEqual(d.action, 'save'); assert.notEqual(d.outcome, 'conflict'); assert.deepEqual([d.outcome, d.action, d.reason, d.retryAfterMs], [same.outcome, same.action, same.reason, same.retryAfterMs], JSON.stringify({ e, o, d }));
+  checkDecision(asEntry(plain), { ...o, storedHash: e.nextHash }, d, m); // (the guard's own observation: there is nothing stored)
 });
 // I7: no answer, no change.
 await prop('I7 no chain answer => no action', fc.tuple(submittedA, postObsA.filter((o) => !o.chain.ok), marginA), (e, o, m) => {
@@ -2125,3 +2134,78 @@ console.log(`ok P-press (I50): ${runs(1000)} users who press the same request un
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 const without = await scenario(false, [{ t: 'press', tries: [{ ...reloaded, gap: { sec: 60, rec: true } }] }] as Step[], false, false, true, false).then(() => 'held', (e) => String(e.message));
 assert.match(without, /P-press: 1 wishes, 2 landed on chain/); console.log('ok P-press is not vacuous: the same press after the same reload lands twice without holdUntold');
+
+// P-plain (I56): people who use a contract without private state: several requests side by side, from two tabs, over reloads, crashes at any
+// step, a silent, broken or refusing wallet, late landings and cancels. Checked: nobody waits for another request; each wish lands exactly
+// once if the person presses until told; the private-state store is never asked; no argument leaves the guard; the journal ends empty.
+type PlainAct = { t: 'press'; many: { arg: string; circ: string; wallet: 'ok' | 'silent' | 'down' | 'lost' | 'refuse' | 'relayRefused'; lag: number; die: string | null; cancel: boolean }[]; tab: number } | { t: 'advance'; sec: number } | { t: 'reconcile'; tab: number } | { t: 'ack'; tab: number } | { t: 'reload'; tab: number };
+const DIE_POINTS = ['build', 'prove', 'create', 'put:built', 'put:submitting', 'submit', 'after-submit', 'observe'];
+const plainPressA = fc.record({ arg: fc.constantFrom('a', 'b', 'c'), circ: fc.constantFrom('post', 'like'), wallet: fc.constantFrom('ok', 'ok', 'silent', 'down', 'lost', 'refuse', 'relayRefused'), lag: fc.constantFrom(0, 0, 30, 200), die: fc.option(fc.constantFrom(...DIE_POINTS), { nil: null, freq: 2 }), cancel: fc.boolean() });
+const plainActA = fc.oneof(
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('press' as const), many: fc.uniqueArray(plainPressA, { minLength: 1, maxLength: 4, selector: (x) => `${x.circ}(${x.arg})` }), tab: fc.nat(1) }) },
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('advance' as const), sec: fc.constantFrom(10, 60, 300, 900) }) }, { weight: 1, arbitrary: fc.record({ t: fc.constant('reconcile' as const), tab: fc.nat(1) }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('ack' as const), tab: fc.nat(1) }) }, { weight: 1, arbitrary: fc.record({ t: fc.constant('reload' as const), tab: fc.nat(1) }) });
+async function plainWorld(acts: PlainAct[], tagged: boolean, hold = true) {
+  const SECRET = 'ARG-private-', J = new MemoryJournalStore(); let now = T0, n = 0, runs0 = 0, asked = 0; const bad = (m: string): never => { throw new Error(`P-plain: ${m}`); };
+  const lands = new Map<string, { at: number; req: string }>(), wishes = new Map<string, number>(), dump: unknown[] = []; const never = () => new Promise<never>(() => {});
+  const locks = new Map<string, number>(); const alive = new Set<number>();
+  const page = () => { // one tab: its own run; dead: nothing it still does reaches anything
+    const run = ++runs0, cleared = new Set<string>(); alive.add(run); const plan = new Map<string, any>(); const owner = { pid: run, host: 'h', run: `r${run}` };
+    const step = async (at: string, x?: any) => { if (!alive.has(run)) await never(); if (x?.die === at) { die(); await never(); } };
+    const die = () => { alive.delete(run); for (const [k, r] of [...locks]) if (r === run) locks.delete(k); };
+    const planOf = (e: any) => [...plan.values()].find((x) => x.id === e.id) ?? [...plan.values()].find((x) => !x.id && x.circ === e.circuitId && (x.id = e.id));
+    const journal: any = { get: async (k: string) => { await step('get'); return J.get(k); }, list: async () => { await step('list'); return J.list(); }, remove: async (k: string, id?: string) => { await step('remove'); const e = await J.get(k); if (e?.id === id) for (const t of e?.txIds ?? []) if (lands.has(t)) cleared.add(lands.get(t)!.req); return J.remove(k, id); },
+      create: async (e: any) => { await step('create'); const r = await J.create(e); await step('create', planOf(e)); return r; }, put: async (e: any) => { await step('put'); await J.put(e); await step(`put:${e.phase}`, planOf(e)); }, ...(tagged ? { tag: async (t: string) => J.tag(t) } : {}) };
+    const liveness: Liveness = { me: () => owner, alive: (o) => alive.has(o.pid), async withLock(k, fn) { if (!alive.has(run)) return never(); if (locks.has(k)) return BUSY; locks.set(k, run); try { return await fn(); } finally { if (locks.get(k) === run) locks.delete(k); } } };
+    const store = () => { asked++; throw new Error('the private-state store was asked'); };
+    const g = createGuardCore({ privateStateProvider: { get: store, set: store, forContract: store, checkNetwork: store }, midnightProvider: { submitTx: async (f: any) => {
+      const x = f.x; await step('submit', x); if (x.wallet === 'refuse') throw Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' });
+      if (x.wallet !== 'lost') lands.set(f.id, { at: now + (x.wallet === 'relayRefused' ? 0 : x.lag * 1000), req: x.req }); await step('after-submit', x);
+      if (x.wallet === 'relayRefused') throw Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); if (x.wallet === 'silent') return never(); if (x.wallet !== 'ok') throw new Error('socket hang up'); return f.id;
+    } } } as any, { journal, liveness, waitMs: 0, pollMs: 1, refusedSettleMs: 0, stallMs: 0, holdUntold: hold, scope: 'acct', onEvent: (e) => { dump.push(e); },
+      chain: { genesis: async () => { await step('id'); return 'g'; }, observe: async (ids: string[]) => { await step('observe', [...plan.values()].find((x) => x.tx && ids.includes(x.tx))); const id = ids.find((i) => lands.has(i) && lands.get(i)!.at <= now); return { time: new Date(now), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
+      sdk: { createUnprovenCallTx: async (_p: any, o: any) => { if ('privateStateId' in o) bad('privateStateId reached the SDK'); const x = plan.get(`${o.circuitId}(${o.args[0]})`); await step('build', x); x.tx = `ab${(n++).toString(16).padStart(6, '0')}`; return { private: { result: n, nextPrivateState: undefined, unprovenTx: { id: x.tx, ttl: now + 300_000, x } } }; },
+        submitTxAsync: async (p: any, o: any) => { await step('prove', o.unprovenTx.x); if (o.unprovenTx.x.gate) await o.unprovenTx.x.gate; return p.midnightProvider.submitTx(o.unprovenTx); }, inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any });
+    /** What p comes to, or undefined once this page is dead. */
+    const orDead = <T>(p: Promise<T>): Promise<T | undefined> => { let over = false; const end = () => { over = true; }; p.then(end, end); return Promise.race([p, (async () => { while (alive.has(run) && !over) await new Promise((q) => setImmediate(q)); return over ? p : undefined; })()]); };
+    return { g, plan, die, orDead, cleared, get dead() { return !alive.has(run); } };
+  };
+  const tabs = [page(), page()]; const tab = (i: number) => { if (tabs[i].dead) tabs[i] = page(); return tabs[i]; };
+  const unheard = new Map<string, number>(); const wanted = new Set<string>(); // requests a person has pressed and was not told about yet
+  const tell = (req: string) => { if (wanted.delete(req)) wishes.set(req, (wishes.get(req) ?? 0) + 1); };
+  async function press(i: number, many: any[]) {
+    const p = tab(i); const before = (await J.list()).entries; for (const x of p.plan.values()) if (!x.busy) p.plan.delete(x.req);
+    const done = many.map(async (m) => {
+      const req = `${m.circ}(${SECRET}${m.arg})`; const x = { ...m, req, busy: true, gate: undefined as any }; p.plan.set(req, x); wanted.add(req);
+      let open!: () => void; if (m.cancel && !m.die) x.gate = new Promise<void>((r) => { open = r; });
+      const call = p.g.callTx({ contractAddress: 'c', circuitId: m.circ, args: [SECRET + m.arg] } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
+      if (x.gate) { let e: any; for (let k = 0; k < 40 && !e; k++) { await new Promise((q) => setImmediate(q)); e = (await J.list()).entries.find((y) => y.phase === 'built' && y.id === x.id); }
+        if (e) { const c = await p.orDead(p.g.cancel(e.key, { id: e.id })); if (c && !c.cancelled) bad(`cancel: ${c.reason}`); count('cancelled'); } open(); }
+      const r = await p.orDead(call); x.busy = false; if (!r) { count('the page died'); if (p.cleared.has(req)) unheard.set(req, (unheard.get(req) ?? 0) + 1); return; } // (I50: its entry was cleared, and the page died before it could say so)
+      dump.push(r.e, r.v); const how = r.v ? 'stored' : r.e.constructor.name; count(how);
+      // nobody waits for another request: refused only by an entry of this very request (or, without tag(), of its circuit)
+      if (r.e instanceof PendingCallError && tagged && !before.some((e) => e.circuitId === m.circ && sameRequest(e, requestOf(m.circ, [SECRET + m.arg])) === true)) bad(`${req} was held although nothing of it was open: ${r.e.message}`);
+      if (r.e instanceof InvariantError) throw r.e; if (r.v || (r.e instanceof PendingCallError && r.e.settled?.outcome === 'stored' && r.e.settled.sameRequest !== false)) tell(req); else if (r.e instanceof RefusedCallLandedError && r.e.settled?.outcome === 'stored') tell(lands.get(r.e.settled.entry!.txIds![0])!.req);
+      else if (!(r.e instanceof PendingCallError || r.e instanceof CallNotStoredError || r.e instanceof WalletRefusedError || r.e instanceof CallCancelledError)) throw r.e;
+    });
+    await Promise.all(done);
+  }
+  for (const a of acts) {
+    if (a.t === 'press') await press(a.tab, a.many); else if (a.t === 'advance') now += a.sec * 1000; else if (a.t === 'reload') { tab(a.tab).die(); } 
+    else { for (const x of tab(a.tab).plan.values()) x.die = null; const rs = await tab(a.tab).g.reconcile(); dump.push(rs); if (a.t === 'ack') for (const x of rs) if (x.reason === 'landed-untold' || x.reason === 'refused-landed') { const e = await J.get(x.key); await tab(a.tab).g.acknowledge(x.key, { id: x.entry!.id }); count('acknowledged'); for (const q of [...wanted]) { const [c, y] = [q.split('(')[0], q.slice(q.indexOf('(') + 1, -1)]; if (e && sameRequest(e, requestOf(c, [y])) === true) tell(q); } } }
+  }
+  // everyone who still waits presses until told; time goes on
+  for (let k = 0; wanted.size && k < 12; k++) { now += 400_000; for (const q of [...wanted]) { await tabs[0].die(); await press(0, [{ arg: q.slice(q.indexOf('(') + 1 + SECRET.length, -1), circ: q.split('(')[0], wallet: 'ok', lag: 0, die: null, cancel: false }]); } }
+  now += 1_000_000; for (const x of tab(1).plan.values()) x.die = null; if (wanted.size) bad(`never told: ${[...wanted]}`); await tab(1).g.reconcile(); const left = (await J.list()).entries; if (left.length) bad(`left in the journal: ${left.map((e) => `${e.phase} ${e.landed ?? ''}`)}`);
+  const landed = new Map<string, number>(); for (const l of lands.values()) landed.set(l.req, (landed.get(l.req) ?? 0) + 1);
+  for (const [q, w] of wishes) if ((landed.get(q) ?? 0) < w || (landed.get(q) ?? 0) > w + (unheard.get(q) ?? 0)) bad(`${w} wishes for ${q}, ${landed.get(q) ?? 0} landed`); for (const q of landed.keys()) if (!wishes.has(q)) bad(`${q} landed unwished`);
+  if (asked) bad(`the private-state store was asked ${asked} times`); if (inspect(dump, { depth: 12, maxStringLength: null, maxArrayLength: null }).includes(SECRET)) bad('an argument left the guard');
+}
+stats.clear(); const t3 = performance.now();
+const cutPlain = (arg: string, wallet = 'silent'): any => ({ arg, circ: 'post', wallet, lag: 30, die: null, cancel: false });
+await fc.assert(fc.asyncProperty(fc.array(plainActA, { minLength: 1, maxLength: 8 }), fc.boolean(), (acts, tagged) => plainWorld(acts as PlainAct[], tagged)), { numRuns: runs(1000), seed,
+  examples: [[[{ t: 'press', many: [cutPlain('a'), cutPlain('b', 'down'), cutPlain('c', 'ok')], tab: 0 }, { t: 'advance', sec: 60 }, { t: 'reconcile', tab: 1 }, { t: 'press', many: [cutPlain('a', 'ok')], tab: 1 }], true]] as any });
+console.log(`ok P-plain (I56): ${runs(1000)} worlds of requests without private state, side by side in two tabs: each wish landed once, no request waited for another, the private-state store never asked, the journal empty (${((performance.now() - t3) / 1000).toFixed(1)} s)`);
+console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+const plainWithout = await plainWorld([{ t: 'press', many: [cutPlain('a')], tab: 0 }, { t: 'advance', sec: 60 }, { t: 'reconcile', tab: 1 }], true, false).then(() => 'held', (e) => String(e.message));
+assert.match(plainWithout, /1 wishes for .*, 2 landed/); console.log('ok P-plain is not vacuous: without holdUntold the same presses land twice');

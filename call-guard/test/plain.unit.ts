@@ -121,7 +121,8 @@ const held = (r: any) => { assert.ok(r.e instanceof PendingCallError && !(r.e in
 { // ---- arguments that cannot be told apart, or a journal without tag(): one slot per circuit, just as safe
   class Odd { v = 1; } const w = world(); w.mode = 'down'; w.land = false; await w.guard().press([new Odd()]); held(await w.guard().press([new Odd()])); w.mode = 'ok'; w.land = true; assert.ok((await w.guard().press(['x'])).v);
   const m = new MemoryJournalStore(); const bare = new Proxy(m, { get: (t: any, k) => (k === 'tag' ? undefined : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) as JournalStore;
-  const v = world(bare); v.mode = 'down'; v.land = false; await v.guard().press(['x']); v.mode = 'ok'; v.land = true; v.chain.set(v.ids.get('["x"]')!, 'SucceedEntirely'); assert.ok((await v.guard().press(['y'])).v, 'another request goes past a landed one'); held(await v.guard().press(['x'])); assert.ok((await v.guard().press(['x'])).v);
+  const v = world(bare); v.mode = 'down'; v.land = false; await v.guard().press(['x']); v.mode = 'ok'; v.land = true; held(await v.guard().press(['y'])); // (while the first is open: a plain hash of the arguments as the name could be guessed)
+  v.chain.set(v.ids.get('["x"]')!, 'SucceedEntirely'); assert.ok((await v.guard().press(['y'])).v, 'another request goes past a landed one'); held(await v.guard().press(['x'])); assert.ok((await v.guard().press(['x'])).v);
   assert.deepEqual(v.sent, ['post(x)', 'post(y)', 'post(x)']); const odd = world(new Proxy(m, { get: (t: any, k) => (k === 'tag' ? async () => 'short' : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) as JournalStore); assert.ok(wasNotSent((await odd.guard().press(['x'])).e)); assert.equal(odd.sent.length, 0);
   ok('without a name per request there is one slot per circuit: the same request is still held once');
 }
