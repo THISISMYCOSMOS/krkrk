@@ -1,0 +1,40 @@
+## main-mutants
+source: git HEAD (c70c160); node v22.23.5; tests: hash.unit.ts, journalable.unit.ts, settle.unit.ts, journal.unit.ts, journal-xproc.unit.ts, twoproc/repro-empty-create.ts, twoproc/repro-stale-remove.ts, idb.unit.ts, journal-contract.unit.ts, calltx.unit.ts, refused.unit.ts, settling.unit.ts, busy.unit.ts, silent.unit.ts, cancel.unit.ts, result.unit.ts, plain.unit.ts, told.unit.ts, pressed.unit.ts, invariants.prop.ts
+RESULT named (INVARIANTS.md, 12): 12/12 caught
+RESULT extra probes: 256/266 caught (not caught: X86 ERROR, X126 ERROR, X167 SURVIVED, X168 ERROR, X190 ERROR, X191 ERROR, X197 ERROR, X204 ERROR, X207 ERROR, X217 ERROR)
+## main-mutants-redo
+source: git HEAD (1b606a5); node v22.23.5; tests: hash.unit.ts, journalable.unit.ts, settle.unit.ts, journal.unit.ts, journal-xproc.unit.ts, twoproc/repro-empty-create.ts, twoproc/repro-stale-remove.ts, idb.unit.ts, journal-contract.unit.ts, calltx.unit.ts, refused.unit.ts, settling.unit.ts, busy.unit.ts, silent.unit.ts, cancel.unit.ts, result.unit.ts, plain.unit.ts, told.unit.ts, pressed.unit.ts, invariants.prop.ts
+RESULT named (INVARIANTS.md, 12): 0/0 caught
+RESULT extra probes: 10/10 caught
+## main-mutants-last
+source: git HEAD (06d4566); node v22.23.5; tests: hash.unit.ts, journalable.unit.ts, settle.unit.ts, journal.unit.ts, journal-xproc.unit.ts, twoproc/repro-empty-create.ts, twoproc/repro-stale-remove.ts, idb.unit.ts, journal-contract.unit.ts, calltx.unit.ts, refused.unit.ts, settling.unit.ts, busy.unit.ts, silent.unit.ts, cancel.unit.ts, result.unit.ts, plain.unit.ts, told.unit.ts, pressed.unit.ts, invariants.prop.ts
+RESULT named (INVARIANTS.md, 12): 0/0 caught
+RESULT extra probes: 17/17 caught
+## copies-mutants
+source: git HEAD (420c14f); node v22.23.5; copies: 2; stop at the first failing file
+RESULT copies mutants: 32/32 caught
+## once-mutants
+source: git HEAD (420c14f); node v22.23.5; copies: 2; stop at the first failing file
+RESULT once mutants: 20/21 caught (not caught: O10 SURVIVED)
+## once-O10
+source: git HEAD (06d4566); node v22.23.5; copies: 2; stop at the first failing file
+RESULT once mutants: 1/1 caught
+## deploy-mutants
+source: git HEAD (9b93978); node v22.23.5; copies: 2; stop at the first failing file
+RESULT deployment mutants: 58/58 caught
+## more-mutants3
+source: git HEAD (06d4566); node v22.23.5; copies: 2; stop at the first failing file
+RESULT more mutants: 45/45 caught
+## portable-mutants
+source: git HEAD (a5346bb); node v22.23.5; copies: 2; stop at the first failing file
+RESULT P6 named (COMPLETION-CRITERIA-V2, 5): 5/5 caught
+RESULT extra probes: 56/56 caught
+## start-mutants
+source: git HEAD (c70c160); node v22.23.5; copies: 2; stop at the first failing file
+RESULT start backup mutants: 59/62 caught (not caught: B22 ERROR, B36 ERROR, B56 ERROR)
+## start-3
+source: git HEAD (06d4566); node v22.23.5; copies: 2; stop at the first failing file
+RESULT start backup mutants: 3/3 caught
+## flow-mutants
+source: working tree at 420c14f (clean); node v22.23.5; copies: 3; stop at the first failing test
+RESULT flow mutants: 33/33 caught
