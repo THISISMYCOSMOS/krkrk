@@ -98,6 +98,11 @@ else {
 | `auto-backup-paused` | `keepBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
 | `auto-backup-other` | `keepBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
+| `authority-replaced` | `replaceAuthority`: 관리 서명 키가 바뀌었고 새 키가 이 기기에 있음 | `show` | – |
+| `authority-checking` | `replaceAuthority`: 보냈고 아직 모름. 새 키는 이 기기에 있음 | `show` | – |
+| `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 |
+| `authority-not-replaced` | `replaceAuthority`: 바뀌지 않았고 이제 바뀔 수도 없음. 예전 키가 그대로 맞음 | `show` | 예 |
+| `authority-elsewhere` | `replaceAuthority`: 이 계약이 받는 키가 이 기기에 없음. 아무것도 보내지 않음 | `show` | – |
 | `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨 | `show` | – |
 | `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
 | `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |

@@ -26,6 +26,8 @@ You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed
 
 Automatic backup: `auto-backup-on`, `auto-backup-off` and `auto-backup-unavailable` are results of `keepBackup()` and `stopKeepingBackup()`; `auto-backup-paused` (permission is needed again) and `auto-backup-other` (another device wrote the file) also come through `onBackup`. Why something could not go: `not-enough-funds` (too little DUST or token), `storage-full` (no space on the device). When it stopped before sending, the sentence says so.
 
+Replacing the maintenance signing key ([`replaceAuthority()`](#replacing-the-maintenance-signing-key)): `authority-replaced` (done), `authority-checking` (sent, not known yet), `authority-refused` (refused), `authority-not-replaced` (not replaced), `authority-elsewhere` (the key the contract takes is not on this device).
+
 Backup and restore: `backup-missing` (no file was made yet), `backup-stale` (the last file does not hold all of the present data) and `restore-unfinished` (a restore was cut off: the same file once more) come through `onBackup`. `backup-made`, `backup-partial` (some of it could not be put in) and `backup-failed` are results of `makeBackup()`; `restored`, `backup-same`, `backup-older`, `backup-parted`, `backup-unreadable`, `backup-code-typo`, `backup-code-other`, `backup-other-account` and `backup-other-network` of `restoreBackup()` (what they mean: [what a restore answers](#what-a-restore-answers)). Both also use `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down` and `app-config`, with a sentence that fits a backup or a restore.
 
 The `Recovery` of `not-sent-yet` has `cancel()`: put it on a button. It never throws. The press of the cancelled request ends as `cancelled` (`sendAgain: true`); when the wallet already had it, `onChange` says `cancel-too-late`.
@@ -91,6 +93,18 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 - **`join()`** on the address of a deployment that is still being checked asks the chain about that deployment first. This keeps midnight-js from filling in a wrong signing key.
 - **Backup.** Deployments under way (address, signing key, first data) and the mark "landed, nobody was told" go into the file. One that is just being made cannot, and `backup-partial` says so. The restoring device asks the chain and ends them by the same rules.
 - `cg.guard.pending()` does not list deployments; `cg.deployGuard` does (`undefined` when none was ever made). Key and data are in no result, error, sentence or diagnosis.
+
+## Replacing the maintenance signing key
+
+`cg.replaceAuthority({ contractAddress, compiledContract, signingKey? })` replaces the maintenance signing key of a contract (the key that changes its circuits' verifier keys or hands the authority on) by a new one. Without a `signingKey` a new one is drawn. It never throws, except for wrong options.
+
+**Why it exists.** `contractMaintenanceTx.replaceAuthority` of midnight-js 6.0.0 stores the new key only **after it has seen** the replacement on chain. A tab closed in between leaves a contract that takes a key nobody has, and there is no way back.
+
+- **Order of writing.** The new key is stored (encrypted, as a private state of this contract) before the transaction is handed over; if it cannot be stored, nothing is sent. The old key stays as it is until the chain shows the new one.
+- **After a cut.** When opened again it is finished from the chain. The `Recovery` in `cg.recovered` (or later in `onChange`) has `authority: { contractAddress }`. While it is not known, `cg.recover()` lists it as `authority-checking`.
+- **Pressed again, it is still once.** The chain takes a replacement only for the count it was signed for, and while one is open the **same new key** is sent again. Whichever transaction lands, its key is on this device.
+- **Backup.** A new key on its way is in the file too, and the restoring device finishes it.
+- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key (not an authority several people sign for). `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped. If the wallet does not answer before the hand-over, that press waits until it does; it has no `cancel()`.
 
 ## `once()`: once, on any device
 

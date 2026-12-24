@@ -98,6 +98,11 @@ else {
 | `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
 | `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
+| `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
+| `authority-checking` | `replaceAuthority`: sent, not known yet; the new key is on this device | `show` | – |
+| `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes |
+| `authority-not-replaced` | `replaceAuthority`: not replaced, and it cannot happen any more; the old key still counts | `show` | yes |
+| `authority-elsewhere` | `replaceAuthority`: this device does not have the key this contract takes; nothing was sent | `show` | – |
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |
