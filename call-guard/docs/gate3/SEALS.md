@@ -85,3 +85,31 @@ G6-SCENES.md 20b8f5931b5e2582335c0c44fe6a8c62fc0673cb5045f216e82e600e87d70983 20
 - 고정한 꾸러미(tgz sha256 `edce8154…`)와 재는 대상은 그대로예요. T3 가짜 체인은 이 tgz로 돌고 있고 다시 시작하지 않아요.
 - 고정한 판을 인수 확인하다가 `docs/TOOLS.md`·`docs/TOOLS.en.md`의 Node 백업 **예시 코드**에서 결함 둘이 나와 예시만 고쳤어요. 둘 다 복구가 쓰는 도중에 끊긴 기기에서만 생겨요: 다른 시도가 "안 끝났다"는 알림을 지우던 것, 반만 복구된 기기에 붙어 새 관리 키가 생기던 것.
 - `src`·`vault`·`portable`·`start`는 한 글자도 안 바뀌었어요. 예시는 `test/accept.unit.ts`가 문서에서 꺼내 그대로 돌려요. 이 문서를 담아 다시 묶으면 tgz 해시는 달라지고 코드는 같아요.
+
+## 판 고정 0.1.1-rc4 (2026-12-24 23:44 UTC, T3 세 번째 측정용)
+
+- @proof-kit/call-guard 0.1.1-rc4 tgz ba05337d049d24a5a989fc847f5841ad138ca7f8d0e39f7203a1a5c8f4be392e (커밋 `12e3bd2`에서 묶음, 두 번 묶어 같은 해시, 사본 /mnt/project-files/call-guard-gate3-seals/pin/)
+- 고정 직전: Fable 검토 한 번(꼭 고칠 것 1, 권고 4 모두 고침)과 전체 시험 한 번([EVIDENCE](../EVIDENCE.md) "시험 결과"). 제품 코드의 마지막 커밋은 `849bdd2`. 이 판으로는 T3의 어떤 비교도 아직 돌리지 않았어요.
+- **rc3의 미통과를 본 뒤에 바뀐 것:** 제품은 I150·I151. 시험 장치는 `lab/engine`의 가짜 체인·가짜 SDK·장면("일부만 반영"일 때 실패한 구간을 실제 인덱서처럼 알려 줌)과 `lab/t3/devnet.ts`(같은 까닭으로 `fallibleIn`을 넘김). 모든 구현이 같은 답을 받아요. 합격선·범위·검사기·분석기·비교 대상은 그대로예요.
+- `S3.wallet-reject.backup-import`와 `T-fail-fallible`은 **미통과를 보고 고친 칸**이라 넘어도 새 증거로 말하지 않아요.
+- 재기 전에 적음: `BS4`는 못 고치는 칸이라 줄 (라)는 이번에도 못 넘을 거예요([까닭](T3-RESULT-R2-LAB.md)). 합격선은 바꾸지 않아요.
+- call-guard/lab git 트리 a17b3a2bd2b35931aa63d1d01e005e98777e7e89
+- counter 앱 dist는 rc3 때와 같음(3fb1c069…)
+- d58306e4e61c9fc9f1d798888aaeab22f9a25f6a411bd3913bac88d228d58453  docs/START.md (바뀜)
+- 5af92338c09cf2f283ec93093132abaed9dc7ea14471133d51baeb005fa02ed1  docs/gate3/T3-SCOPE.json (rc3 때와 같음)
+- c0f8ed1efbc6a8657f8f6e088ad5fac22d15633cdbef30eedda8c283d48ecf04  docs/gate3/T2B-ELIGIBILITY.json (rc3 때와 같음)
+- 68031c76e5d9597e50848a0b05ca48eb21943ed5fe8a091a16aa07e053d92928  docs/gate3/T3-PLAN-R2.md (rc3 때와 같음)
+- 54607b99223e7ca1d291e96045348e856d4a88a32c2b8e0ab0d012119b3fe25e  docs/gate3/T3-INTEGRATOR-TASK.md (rc3 때와 같음)
+- 37b77df5e6a2fdca8bbd1b19ecd5783e5f6f314a65b132ec63b16f54fe9706c4  lab/t3/analyze.ts (rc3 때와 같음)
+- d7aa3c09e5a0798f9e6417d051b0e5843ef9b1d2068f0c799e52afdbe8c43dec  lab/t3/devnet-plan.ts (rc3 때와 같음)
+- 43e9c41558c18ae1f6bd255088fdcca1d0e9f5a2365f7009dad49268920f9725  lab/t3/sources.ts (rc3 때와 같음)
+- 747da5f41c429ae503acb4c774de4fd1e3c4484c18e79ba918633c76932e3662  lab/t3/devnet.ts (바뀜)
+- 99f804fbb13c403a4cdd3960821996672a0e49f0fb7ae42341d6ba1a944e493a  lab/t3/devnet-cell.ts (rc3 때와 같음)
+- d8a91c0d4ad97ff9f1aca109c063b8918ee0055ef171e8030fd60625cad268d8  lab/t3/device-clock.ts (rc3 때와 같음)
+- 3fabb78189fb8e1c26607867198479fad2763be4fa1e9a5cdea67921a437a859  lab/t3/eligibility.ts (rc3 때와 같음)
+- d07c049b76a883456698ec2e24678a19f3b4916142bec7ae4204146aebe79bf5  lab/subjects/t3/index.ts (rc3 때와 같음)
+- e9906ee553427d14eb8772390e1f8961271b36bd6d5cf7dd0fb902e4271cca16  lab/subjects/t3/cg-start.ts (rc3 때와 같음)
+- 91ed1c1838f8f3caef2c358ebf2bab4a33616e4562df6597f94f41ca117c1712  lab/subjects/t3/diy.ts (rc3 때와 같음)
+- 9ef61be90d2eec542f2a53f5688229543827b0b5ff86684d7b0833ec7f232019  lab/subjects/t3/obr.ts (rc3 때와 같음)
+- f0554d1e3b272ff3a4c31a6270b2e338369bf69696c737f7b8d0bf4327e22ab2  lab/judge/check.ts (rc3 때와 같음)
+- 이 뒤 코어(src·start·vault·portable) 변경은 판을 새로 고정하기 전에는 측정에 쓰지 않아요.
