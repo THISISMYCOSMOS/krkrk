@@ -60,6 +60,7 @@ else {
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
 | `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`), 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
+| `deployed` | 끊겼던 계약 배포(`cg.deploy`)가 체인에 있고, 서명 키와 첫 비공개 데이터를 저장함. 앞서 누른 배포가 이미 끝나 있어 이번 것을 안 보낸 때도 이것(주소는 `contractAddress`) | `show` | 아니요 |
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |

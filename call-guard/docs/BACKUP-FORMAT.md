@@ -32,6 +32,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
 | `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era` 포함). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) |
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
+| `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 
@@ -41,6 +42,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 2. 복호화(비밀번호는 친 그대로, 안 되면 NFC, NFD 꼴로. 틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
 4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나, S8 표시(`refused`·`slot`·`passedBy`·비지 않은 `passedRefused`) 없음. 점이 없는 키의 항목은 그 키만 `busy`.
+5. `deployments`마다: `circuitId = '(deploy)'`, 소문자 주소, 4와 같은 항목 검사, `nextPrivateState = { v: 1, signingKey, state }`, `req` 없음, 다른 실린 항목과 키가 겹치지 않음. 거절된 배포는 실려도 돼요(주소가 저마다 달라서 같은 상태에 둘이 들어갈 일이 없음). `landed` 표시에는 `nextPrivateState`도 `tx`도 없어야 해요.
 
 `importBackup`의 보고서는 거부 까닭을 `why`에 이름으로도 줘요(파일 전체: `file`·`password`·`contents`·`account`·`network`·`restarted`, 키마다: `open-call`·`tell-first`·`entry-unreadable`·`other-network`·`era`·`no-point`·`contract`). 비밀번호가 틀린 것과 봉인된 칸이 손상된 것은 둘 다 `password`예요(봉인만 보고는 가를 수 없음). `exportBackup`은 `held`에 실은 키와 그 해시를 줘요.
 
@@ -77,7 +79,11 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 쓰는 순서는 기기에 있는 키 → 새 키 → 실린 호출이에요. 그래서 실패가 앞에서 나면 새 키와 일지는 손대지 않아요. 거부 판정(1–3, 선택 없는 6–9)은 다른 키의 쓰기를 막지 않아요. 남의 백업 형식(`Uint8Array`가 객체로 바뀐 것 등)을 고쳐 들이는 일은 하지 않아요.
 
+**실린 배포 (I64).** 보고서에서는 `deployment:<주소>` 줄로 나와요. 열린 배포를 **맨 먼저**(받는 기기의 배포 기록에), 그다음 나머지 데이터, 들어간 배포의 표시를 **맨 나중에** 써요. 그래서 도중에 끊겨도 "배포됐고 저장했다"고 먼저 말하는 일이 없고, 같은 파일로 다시 하면 끝나요. 이 기기가 이미 끝맺은 배포는 다시 살리지 않아요. 받는 쪽이 배포 기록을 주지 않으면(`./portable`을 직접 쓰는 앱) 그 줄만 `no-deploys`예요.
+
 ## 6. 호환
+
+- `deployments`가 없는 옛 파일은 그대로 열려요. 거꾸로 이 칸을 모르는 옛 판은 나머지만 읽고 배포에 대해서는 아무 말도 하지 않아요([LIMITS](LIMITS.md) 31).
 
 - 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험, `test/logs/portable-export.txt` 6/6).
 - `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`, `test/logs/portable-realvault.txt` 12/12).

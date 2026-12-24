@@ -107,9 +107,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X35', name: 'fromVault가 vault의 key를 버림 (칸 검사가 볼 것이 없음)', rule: 'N3 (가), 1.3', patches: [
     { file: 'portable/vault-port.ts', from: "  ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),\n", to: '' }] },
   { id: 'X36', name: '되돌리기 빼기 (실패 전에 쓴 키를 그대로 둠)', rule: 'N3 (나)', patches: [
-    { file: I, from: '  if (failed) {\n    for (const x of done.reverse()) {', to: '  if (false) {\n    for (const x of done.reverse()) {' }] },
+    { file: I, from: '  if (failed || lost) {\n    for (const x of done.reverse()) {', to: '  if (false) {\n    for (const x of done.reverse()) {' }] },
   { id: 'X37', name: '첫 실패 뒤에도 나머지 키를 씀', rule: 'N3 (나)', patches: [
-    { file: I, from: '    if (failed) { skip(t); continue; }\n', to: '' }] },
+    { file: I, from: '    if (failed || lost) { skip(t); continue; }\n', to: '' }] },
   { id: 'X38', name: '쓰기 전 기기 값 다시 읽기 빼기 (판정 뒤 바뀐 기기를 쓰다가 알게 됨)', rule: 'N3 (나), V-I10', patches: [
     { file: I, from: "      if (!same) { x.row.outcome = 'race';", to: "      if (false) { x.row.outcome = 'race';" }] },
   { id: 'X39', name: '쓰는 순서 빼기 (파일 순서대로: 새 키를 먼저 써서 실패 뒤 지움 표시가 남음)', rule: 'N3 (나)', patches: [
@@ -178,9 +178,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.5, I50', patches: [
     { file: I, from: '  for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;\n', to: '' }] },
   { id: 'X54', name: '쓸 것이 없어도, 파일이 열리기만 하면 beforeWrite를 부름', rule: '3.7, I53', patches: [
-    { file: I, from: '  if (todo.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },
+    { file: I, from: '  if (todo.length || deployed.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },
   { id: 'X55', name: 'beforeWrite의 실패를 삼키고 씀 (표시 없이 복구가 시작됨)', rule: '3.7, I53', patches: [
-    { file: I, from: 'await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!));', to: 'await ctx.beforeWrite?.(todo.map((t) => t.x.row.key!)).catch(() => {});' }] },
+    { file: I, from: '...deployed.map((x) => x.row.key!)]);', to: '...deployed.map((x) => x.row.key!)]).catch(() => {});' }] },
   { id: 'X56', name: '남의 기기가 만든 파일도 제 파일이라 함', rule: 'I53', patches: [
     { file: I, from: '...(p.source.vaultId === ctx.vault.vaultId ? { ownFile', to: '...(true ? { ownFile' }] },
 ];

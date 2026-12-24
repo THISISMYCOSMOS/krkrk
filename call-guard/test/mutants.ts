@@ -652,7 +652,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X177', name: 'I50: 누른 자리에서 정리된 같은 요청을 한 번 멈추지 않고 보냄', inv: 'I50', patches: [
     { file: G, from: '      if (holdUntold && x.sameRequest !== false) throw heldBack(other, x);\n', to: '' }, NO_CHECK_TOLD], note: 'runtime checkTold 호출도 같이 뺌' },
   { id: 'X178', name: 'I50: 자기 callTx가 돌려준 결과도 "안 알림"으로 남김 (다음 누름이 까닭 없이 멈춤)', inv: 'I50', patches: [
-    { file: G, from: 'settle(mine, held, seen, false, true)), journalFault)', to: 'settle(mine, held, seen, false, false)), journalFault)' }] },
+    { file: G, from: 'settle(mine, held, seen, false, options.untold !== true)), journalFault)', to: 'settle(mine, held, seen, false, false)), journalFault)' }] },
   { id: 'X179', name: 'I50: 인자를 모르는 옛 항목의 같은 회로를 안 멈춤 (같은 요청일 수 있는데 보냄)', inv: 'I50', patches: [
     { file: G, from: 'if (holdUntold && sameRequest(s, next) !== false) repeats.push(s);', to: 'if (holdUntold && sameRequest(s, next) === true) repeats.push(s);' }, NO_CHECK_TOLD], note: 'runtime checkTold 호출도 같이 뺌' },
   { id: 'X180', name: 'I50: 다른 요청이 지나갈 때 앞 요청의 표식을 지움 (그 요청을 다시 누르면 두 번)', inv: 'I50', patches: [
