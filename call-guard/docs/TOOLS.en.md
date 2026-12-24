@@ -47,7 +47,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 - **Backup in a Node app.** The start path is for browsers. In Node, wrap the store in the vault and call these two. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract` and `say` are your app's.
 
 ```ts
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { Level } from 'level';
 import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -61,11 +61,12 @@ const vault = await createVault({ // give it the Level folder you already use: t
 const journal = new FileJournalStore('./call-guard-journal', storePassword);
 const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
 await guard.reconcile();
-const UNFINISHED = './restore-unfinished'; // stays when a restore is cut off while it writes
-const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
-if (cutOff !== null) say(`The last restore did not finish. Please restore the same file once more: ${cutOff}`);
+const UNFINISHED = './restore-unfinished'; // a copy of the backup file (still sealed) of a restore that was cut off while it wrote. Removed once all is written
+const unfinished = () => readFile(UNFINISHED, 'utf8').catch(() => null), tellUnfinished = () => { say('The last restore did not finish. Please finish it with the password of that backup file.'); return null; };
+if (await unfinished() !== null) tellUnfinished(); // show a password field and a button that calls restore(UNFINISHED, password)
 
 async function join(contractAddress: string, privateStateId: string) { // join with this, not with findDeployedContract alone: on a device without the state that one makes a new maintenance key, and a later restore does not bring the real one back
+  if (await unfinished() !== null) return tellUnfinished(); // joining a half-restored device would make a new maintenance key
   try { await vault.open(contractAddress, privateStateId); }
   catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('This device has no private state. If you have a backup file, restore it first.'); return null; }
   return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
@@ -75,10 +76,13 @@ async function backup(file: string, password: string) { // password: opens the f
   catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // nothing to put in, or not everything: no file is made. e.skipped says what is missing
 }
 async function restore(file: string, password: string) {
-  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
-  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  const text = await readFile(file, 'utf8'), left = await unfinished();
+  if (left !== null && left !== text) return tellUnfinished(); // do not mix in another file
+  const keep = async () => { await writeFile(`${UNFINISHED}.tmp`, text, { flush: true }); await rename(`${UNFINISHED}.tmp`, UNFINISHED); };
+  const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
+  if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 'none': nothing changed, so only a mark of this very run goes
   say(`${report.rows.filter((r) => r.changed).length} written (${report.applied}).`); // 0: nothing changed. 'partial': the same file once more
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key ?? 'this file'} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
   if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
 }

@@ -47,7 +47,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - **Node 앱에 백업 붙이기.** 시작 길은 브라우저용이에요. Node에서는 저장소를 vault로 감싸고 이 둘을 불러요. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract`, `say`는 앱 것이에요.
 
 ```ts
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { Level } from 'level';
 import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -61,11 +61,12 @@ const vault = await createVault({ // 쓰던 Level 폴더를 그대로 줘요. �
 const journal = new FileJournalStore('./call-guard-journal', storePassword);
 const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
 await guard.reconcile();
-const UNFINISHED = './restore-unfinished'; // 복구가 쓰는 도중에 끊기면 이 파일이 남아요
-const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
-if (cutOff !== null) say(`지난번 복구가 끝나지 않았어요. 같은 파일로 한 번 더 복구해 주세요: ${cutOff}`);
+const UNFINISHED = './restore-unfinished'; // 쓰다가 끊긴 복구의 백업 파일 사본(암호로 잠긴 그대로)이에요. 다 쓰면 지워요
+const unfinished = () => readFile(UNFINISHED, 'utf8').catch(() => null), tellUnfinished = () => { say('지난번 복구가 끝나지 않았어요. 그 백업 파일의 비밀번호로 복구를 마저 끝내 주세요.'); return null; };
+if (await unfinished() !== null) tellUnfinished(); // 화면에는 비밀번호 칸과 restore(UNFINISHED, 비밀번호)를 부르는 단추를 둬요
 
 async function join(contractAddress: string, privateStateId: string) { // findDeployedContract를 바로 부르지 말고 이것으로 붙어요. 상태가 없는 기기에서 바로 부르면 새 관리 서명 키가 생겨서, 뒤에 복구해도 진짜 키가 안 돌아와요
+  if (await unfinished() !== null) return tellUnfinished(); // 반만 복구된 채로 붙으면 새 관리 키가 생겨요
   try { await vault.open(contractAddress, privateStateId); }
   catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세요.'); return null; }
   return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
@@ -75,10 +76,13 @@ async function backup(file: string, password: string) { // password: 저장소 �
   catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // 담을 것이 없거나 일부만 담기면 파일을 만들지 않아요. e.skipped에 빠진 것
 }
 async function restore(file: string, password: string) {
-  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
-  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  const text = await readFile(file, 'utf8'), left = await unfinished();
+  if (left !== null && left !== text) return tellUnfinished(); // 다른 파일을 섞지 않아요
+  const keep = async () => { await writeFile(`${UNFINISHED}.tmp`, text, { flush: true }); await rename(`${UNFINISHED}.tmp`, UNFINISHED); };
+  const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
+  if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 아무것도 안 바뀌었으면(none) 이번에 남긴 표시만 지워요
   say(`${report.rows.filter((r) => r.changed).length}개를 썼어요 (${report.applied}).`); // 0개면 바뀐 것이 없어요. 'partial'이면 같은 파일로 한 번 더
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key ?? '이 파일'} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
   if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }
