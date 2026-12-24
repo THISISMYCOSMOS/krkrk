@@ -410,6 +410,31 @@ test('real vault (I151): refused calls travel with their key: in the slot, moved
   assert.deepEqual(await b.vault.forContract(A1).get('s3'), await a.vault.forContract(A1).get('s3'));
 });
 
+test('real vault (I151, review 2026-12-25): a carried refused call never comes beside a call of this device that does not know it', async () => {
+  const net = new FakeNet();
+  const a = await device(net, 'A'), b = await device(net, 'B');
+  const press = (d: Dev, tx: string) => d.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  await a.vault.forContract(A1).set('s1', v(1)); await importBackup((await backup(a)).file, ctx(b));
+  await press(a, 'cafe0501'); await refuseAside(a, 's1'); const { file } = await backup(a);
+  const rep = await importBackup(file, ctx(b, { beforeWrite: async () => { await press(b, 'beef0501'); } } as any));
+  assert.equal(rowOf(rep, k('s1')).outcome, 'error'); assert.notEqual(rep.applied, 'all');
+  assert.deepEqual((await b.journal.list()).entries.map((e) => [e.key, e.txIds]), [[k('s1'), ['beef0501']]], 'only the call of this device');
+});
+
+test('real vault (I151, review 2026-12-25): a refused call that steps aside and lands while the backup is read: the key is left out, never a whole file that lacks it', async () => {
+  const net = new FakeNet(), a = await device(net, 'A');
+  await a.vault.forContract(A1).set('s1', v(1));
+  await a.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0601'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+  let lists = 0, gets = 0;
+  const journal = new Proxy(a.journal, { get: (t: any, p) => {
+    if (p === 'list') return async () => { if (++lists === 2) { net.landed.set('cafe0601', 'SucceedEntirely'); await a.guard.reconcile(); } return t.list(); };
+    if (p === 'get') return async (key: string) => { if (key === k('s1') && ++gets === 1) await refuseAside(a, 's1'); return t.get(key); };
+    return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+  } });
+  const r = await backup(a, { journal }); assert.deepEqual([r.skipped.map((x) => [x.key, x.reason]), r.carried], [[[k('s1'), 'busy']], 0]);
+  assert.deepEqual(await a.vault.forContract(A1).get('s1'), v(2)); assert.deepEqual((await backup(a)).skipped, [], 'the next one holds it');
+});
+
 test('real vault (I35, ACCEPT-R3A): a call the wallet refused that landed: after reconcile() the key with its marker is exported and nothing is carried; the import onto it is busy until acknowledge()', async () => {
   const net = new FakeNet();
   const a = await device(net, 'A'), c = await device(net, 'C');

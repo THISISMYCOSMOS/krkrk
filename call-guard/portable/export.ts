@@ -128,14 +128,16 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // I151 (I35 S8): the refused calls moved aside from a slot (<slot>.r.<id>) go with its key, all of them or the key stays out:
   // they guard the double landing. null: one of them cannot be read. A journal that cannot be listed: no key is exported.
   const landed = new Set<string>();
-  const besideNow = async () => {
-    const out = new Map<string, JournalEntry[] | null>();
+  const listNow = async () => {
+    const out = new Map<string, JournalEntry[] | null>(), told = new Map<string, string>(); // told: the markers of calls that landed, id -> key of the state
     const jl = await o.journal.list();
-    for (const e of jl.entries) if (e.landed !== undefined) landed.add(lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
+    for (const e of jl.entries) if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
     for (const u of jl.unreadable) if (isSideKey(u.key)) out.set(lockKeyOf(u.key), null);
-    return out;
+    return { beside: out, told };
   };
-  const besideFirst = await besideNow().catch(() => null);
+  const first = await listNow().catch(() => null);
+  const seenLanded = new Set(first?.told.keys()); // before any state was read: each of them is in the state read after it
+  for (const k of first?.told.values() ?? []) landed.add(k);
 
   // I64: the deployments too are read before the vault: one that lands in between is then in both, never in neither
   const deployments: JournalEntry[] = [];
@@ -156,12 +158,12 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   let taken: Taken[] = [];
   let journal: JournalEntry[] = [];
   for (const t of targets) {
-    const beside = besideFirst === null ? null : besideFirst.get(t.key) ?? [];
+    const beside = first === null ? null : first.beside.get(t.key) ?? [];
     if (beside === null || beside.some((e) => entryFault(e, scope, network.genesis))) { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     let entry: JournalEntry | null, legacy: JournalEntry | null;
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
-    if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
+    if (entry?.landed !== undefined) { landed.add(t.key); seenLanded.add(entry.id); entry = null; } // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
     if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'no-scope' }); continue; } // an unscoped call is still open (I29)
     if (legacy && legacy.scope === undefined) landed.add(t.key);
     if (entry && o.includeStarting && (entry.phase === 'reserved' || entry.phase === 'built')) entry = null;
@@ -178,10 +180,11 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through
   }
 
-  // A call that stepped out of its slot while this was read would be in neither place: that key is read again another time
-  const besideLast = taken.length ? await besideNow().catch(() => null) : new Map();
+  // A call that stepped out of its slot while this was read would be in neither place, also when it landed and was saved after the
+  // state was read: that key is read again another time. (One that is in the file, or landed before the state was read, is not lost.)
+  const last = taken.length ? await listNow().catch(() => null) : first;
   const idsOf = (l: JournalEntry[] | null | undefined) => (l === null ? null : (l ?? []).map((e) => e.id).sort().join());
-  const moved = new Set(taken.map((t) => t.slot.key).filter((k) => besideLast === null || idsOf(besideLast.get(k)) !== idsOf(besideFirst?.get(k))));
+  const moved = new Set(taken.map((t) => t.slot.key).filter((k) => last === null || idsOf(last.beside.get(k)) !== idsOf(first?.beside.get(k)) || [...last.told].some(([id, key]) => key === k && !seenLanded.has(id) && !journal.some((e) => e.id === id))));
   if (moved.size) {
     for (const key of moved) skipped.push({ key, reason: 'busy' });
     taken = taken.filter((t) => !moved.has(t.slot.key)); journal = journal.filter((e) => !moved.has(lockKeyOf(e.key)));

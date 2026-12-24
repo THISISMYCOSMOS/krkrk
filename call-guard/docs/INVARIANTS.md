@@ -1065,10 +1065,10 @@
 
 ### I151. 지갑이 거절한 호출은 표시와 함께 백업에 실려요 (새로, T3 rc3 미통과)
 
-- **형식:** 백업에 키 `k`의 상태가 있음 ⇒ 그때 `k`의 열린 항목과 옆 항목(`k.r.<id>`)이 **모두** `refused`·`refusedBy`·`slot`·`passedBy`·`passedRefused`까지 같이 있음. 하나라도 못 실으면 `k`는 `skipped`. 가져온 뒤 그 기기의 일지에 같은 항목·같은 표시. 옆 항목을 자리의 항목보다 먼저 써요. 파일이 모르는 옆 항목이 있는 기기의 `k`는 `busy`.
+- **형식:** 백업에 키 `k`의 상태가 있음 ⇒ 그때 `k`의 열린 항목과 옆 항목(`k.r.<id>`)이 **모두** `refused`·`refusedBy`·`slot`·`passedBy`·`passedRefused`까지 같이 있음. 하나라도 못 실으면 `k`는 `skipped`. 가져온 뒤 그 기기의 일지에 같은 항목·같은 표시. 옆 항목을 자리의 항목보다 먼저 써요. 파일이 모르는 옆 항목이 있는 기기의 `k`는 `busy`. `open({ aside })`는 자리가 비었거나 표시뿐이거나 이 호출을 지나간 호출일 때만 옆에 써요.
 - **왜:** 거절됐다던 호출도 나중에 들어갈 수 있어서(I35 S8) 표시 없이 옮기면 새 기기에서 두 번 착지가 조용히 지나가요. 그래서 rc3는 아예 안 실었는데, 거절된 직후 기기를 잃으면 가져올 파일이 없었어요.
 - **지키는 곳:** `portable/export.ts`(`besideNow`를 앞뒤로 두 번), `portable/format.ts` `entryFault`, `portable/inner.ts` `asides`, `portable/import.ts` `allCarried`·`carry`, `src/guard.ts` `open()`.
-- **검사:** `portable.realvault.ts` I151, `portable.verdicts.ts` 조작된 표시, `start.backup.ts` 6절, `accept.unit.ts` V-I19; 변이 X46, X57–X60.
+- **검사:** `portable.realvault.ts` I151, `portable.verdicts.ts` 조작된 표시, `start.backup.ts` 6절, `accept.unit.ts` V-I19; 변이 X46, X57–X62.
 - **남은 틈:** 거절된 거래의 바이트는 안 실려요. 새 기기에서 같은 요청을 다시 누르면 새 거래가 나가고, 앞의 것까지 들어가면 `double-landing`이나 `conflict`로 사람에게 말해요. 0.1.1-rc3까지의 판은 이 표시가 든 파일을 읽지 못해요(거부).
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)

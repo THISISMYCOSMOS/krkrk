@@ -152,6 +152,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X58', name: '자리 옆으로 비킨 거절 호출을 백업에 안 넣고 말도 안 함', rule: 'I151', patches: [{ file: E, from: '    journal.push(...beside);\n', to: '' }] },
   { id: 'X59', name: '이 기기에만 있는 거절 호출을 못 본 척하고 들여옴', rule: 'I151, I35 S8', patches: [{ file: I, from: 'if (aside.has(key) && !allCarried(besideOn(pend, key), asides))', to: 'if (false)' }, { file: I, from: '    if (!clear) {', to: '    if (false) {' }] },
   { id: 'X60', name: '거절된 호출을 지나간 호출의 표시(passedRefused)를 안 실음', rule: 'I151', patches: [{ file: I, from: '...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),', to: '' }] },
+  { id: 'X61', name: '이 기기의 다른 호출이 자리에 있어도 거절된 호출을 옆에 둠', rule: 'I151', patches: [{ file: 'src/guard.ts', from: 'if (inSlot && inSlot.landed === undefined && inSlot.id !== beside.passedBy', to: 'if (false && inSlot && inSlot.landed === undefined && inSlot.id !== beside.passedBy' }] },
+  { id: 'X62', name: '읽는 사이에 비켜서 착지한 거절 호출을 못 본 척하고 파일이 다 담았다고 함', rule: 'I151', patches: [{ file: E, from: 'key === k && !seenLanded.has(id)', to: 'false && key === k && !seenLanded.has(id)' }] },
 
   // ---------------------------------------------------------------- extra probes: export
   { id: 'X27', name: '내보낼 때 상태를 먼저 읽고 일지는 그 뒤 (PROBE-Q1 X8)', rule: '2.3.2, V-I13', patches: [

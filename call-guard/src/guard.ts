@@ -2694,7 +2694,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (other && (twin || isUntoldMark(other))) throw new NotSentError(`call-guard: open({ id }): another call with this id is still in the journal (${other.landed ? `landed, seen ${other.landed}, not acknowledged yet` : other.phase}); give this one its own id. Nothing journaled, do not submit`);
         if (beside !== undefined) { // I151: beside the slot, as moveAside() left it on its own device
           const side: JournalEntry = { ...entry, key: sideKey(key, entry.id), slot: key, ...(beside.passedBy ? { passedBy: beside.passedBy } : {}) };
-          if ((await journal.get(key))?.id === entry.id) throw new NotSentError('call-guard: open({ aside }): this very call is still in its slot here; reconcile() first. Nothing journaled');
+          // what is in the slot must be nothing, a marker, or the call that went past this one: any other would not know of it, nor
+          // this one of that, and both could land in silence
+          const inSlot = await journal.get(key);
+          if (inSlot?.id === entry.id) throw new NotSentError('call-guard: open({ aside }): this very call is still in its slot here; reconcile() first. Nothing journaled');
+          if (inSlot && inSlot.landed === undefined && inSlot.id !== beside.passedBy && !inSlot.passedRefused?.includes(entry.id)) throw new NotSentError('call-guard: open({ aside }): another call of this device is in the slot; reconcile() first. Nothing journaled');
           if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled (I34)`);
           if (!(await journal.create(side)) || (await journal.get(side.key))?.id !== entry.id) throw new NotSentError('call-guard: open({ aside }): the place beside the slot holds another entry. Nothing journaled');
           emit({ kind: 'journal', entry: entryInfo(side) });

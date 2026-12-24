@@ -120,6 +120,8 @@ export interface ImportRow {
   carriedEntry?: 'written' | 'resumed' | 'not-written';
   /** The state hash a carried call leads to (its entry's nextHash). */
   carriedHash?: string;
+  /** I151: the same of the refused calls the backup carries beside the slot. */
+  asideHashes?: readonly string[];
   /** The state holds a call that landed and nobody had been told of when the file was made (BackupPayload.untold). */
   untold?: true;
   /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
@@ -259,7 +261,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
     const busy = busyWhy(slot.key, pair, entry, asides);
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
-    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}) };
+    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}) };
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }
     if (calls && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
     if (verdict === 'older') row.needs = 'allowRollback';
