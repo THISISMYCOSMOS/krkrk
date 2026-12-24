@@ -2,7 +2,8 @@
 // SDK to lose everything at; results: test/logs/deploy-guard-devnet.txt.
 //
 //   node test/devnet/deploy-guard.ts run [--rounds 5] [--only gone,stored] [--log test/logs/deploy-guard-devnet.txt]
-//   env: as test/devnet/deploy-cut.ts (APP, SEED_NO, INDEXER, NODE_URL, PROOF)
+//   env: as test/devnet/deploy-cut.ts (APP, SEED_NO, INDEXER, NODE_URL, PROOF); PLAIN=<folder of test/devnet/board.compact, compiled>:
+//        the same with a contract without private state (kind instead of privateStateId)
 //
 // This process holds the wallet and counts the contracts on chain; the DApp is a process of its own with startCallGuard and its
 // storage in a folder (journal files and classic-level in place of IndexedDB, StartEnvironment). SIGKILL
@@ -25,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
 
 (globalThis as any).WebSocket ??= WebSocket;
-const E = process.env, APP = E.APP ?? '/home/user/t3-work/apps/counter/dist', ZK = path.join(APP, 'managed', 'counter'), PSID = 'counterPrivateState', COUNT = 41;
+const E = process.env, APP = E.APP ?? '/home/user/t3-work/apps/counter/dist', PLAIN = E.PLAIN, ZK = PLAIN ?? path.join(APP, 'managed', 'counter'), PSID = 'counterPrivateState', COUNT = PLAIN ? null : 41, STATES = PLAIN ? 0 : 1, ID = PLAIN ? {} : { privateStateId: PSID };
 const INDEXER = E.INDEXER ?? 'http://127.0.0.1:8088/api/v4/graphql', INDEXER_WS = `${INDEXER.replace(/^http/, 'ws')}/ws`, NODE_URL = E.NODE_URL ?? 'http://127.0.0.1:9944', PROOF = E.PROOF ?? 'http://127.0.0.1:6300';
 const args = process.argv.slice(2), opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -35,8 +36,8 @@ const log = (...a: unknown[]) => { const l = `${((performance.now() - t0) / 1000
 async function parts() {
   const [{ indexerPublicDataProvider }, { NodeZkConfigProvider }, { httpClientProofProvider }, { CompiledContract }, { ContractState }] = await Promise.all([import('@midnightntwrk/midnight-js-indexer-public-data-provider'), import('@midnightntwrk/midnight-js-node-zk-config-provider'),
     import('@midnightntwrk/midnight-js-http-client-proof-provider'), import('@midnightntwrk/midnight-js-protocol/v9/compact-js'), import('@midnightntwrk/midnight-js-protocol/v9/compact-runtime')]) as any[];
-  const app: any = await import(pathToFileURL(path.join(APP, 'index.js')).href), zk = new NodeZkConfigProvider(ZK), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
-  return { app, zk, pdp, proof: httpClientProofProvider(PROOF, zk), compiledContract: CompiledContract.make('counter', app.Counter.Contract).pipe(CompiledContract.withWitnesses(app.witnesses), CompiledContract.withCompiledFileAssets(ZK)),
+  const app: any = await import(pathToFileURL(PLAIN ? path.join(PLAIN, 'contract', 'index.js') : path.join(APP, 'index.js')).href), zk = new NodeZkConfigProvider(ZK), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
+  return { app, zk, pdp, proof: httpClientProofProvider(PROOF, zk), compiledContract: PLAIN ? CompiledContract.make('board', app.Contract).pipe(CompiledContract.withVacantWitnesses, CompiledContract.withCompiledFileAssets(ZK)) : CompiledContract.make('counter', app.Counter.Contract).pipe(CompiledContract.withWitnesses(app.witnesses), CompiledContract.withCompiledFileAssets(ZK)),
     committee: async (address: string): Promise<string[] | null> => { const r: any = await pdp.queryContractState(address); return r ? r.contractState.deserialize({ v9: ContractState }).maintenanceAuthority.committee.map((k: unknown) => JSON.stringify(k)) : null; } };
 }
 
@@ -57,7 +58,7 @@ async function dapp(dir: string, wallet: string, steps: string[]) {
   const cg = await startCallGuard({ onChange: (rs: any[]) => { for (const r of rs) if (r.advice.kind === 'show') told.push(row(r)); }, providers: { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: Number(E.TTL ?? 600) } }, name: 'deploy-dev', indexerUri: INDEXER, lang: 'en' },
     { journal: new FileJournalStore(path.join(dir, 'journal'), 'Device-Journal-Pass#2026!'), deployJournal: new FileJournalStore(path.join(dir, 'deploys'), 'Device-Journal-Pass#2026!'), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: (n: string) => { let l = levels.get(n); if (!l) levels.set(n, l = new Level(path.join(dir, `level-${n}`))); return l; } });
   if (E.DIE === 'stored') (cg.vault as any).importSigningKeyRecord = async () => { die('stored'); };
-  const say = (s: string, x: unknown) => console.log(`@ ${s} ${JSON.stringify(x)}`), spec = { compiledContract: P.compiledContract, privateStateId: PSID, initialPrivateState: { privateCounter: COUNT } };
+  const say = (s: string, x: unknown) => console.log(`@ ${s} ${JSON.stringify(x)}`), spec = { compiledContract: P.compiledContract, ...(PLAIN ? { kind: 'board' } : { ...ID, initialPrivateState: { privateCounter: COUNT } }) };
   /** Is the stored key one the contract's maintenance authority names? (the key itself is never printed) */
   const keyOf = async (address: string) => { const s = await cg.vault.getSigningKey(address); return s === null || s === undefined ? 'none' : (await P.committee(address))?.includes(JSON.stringify(signatureVerifyingKey(s))) ? 'the contract\'s' : 'NOT the contract\'s'; };
   const open = async () => (await cg.deployGuard?.pending())?.entries.filter((e: any) => !e.landed).length ?? 0;
@@ -68,8 +69,8 @@ async function dapp(dir: string, wallet: string, steps: string[]) {
     // looks until nothing is under way any more (60 s apart at most the watch would; here every 3 s)
     else if (what === 'settle') { let last: unknown[] = []; for (let i = 0; i < Number(arg ?? 40); i++) { const l = await cg.recover(); if (l.length) last = l.map(row); if (!await open()) break; await sleep(3000); } await sleep(50); say('settled', [...told, ...last]); say('open', await open()); }
     else if (what === 'held') say('held', { ...(arg ? { key: await keyOf(arg), state: (await cg.vault.forContract(arg).get(PSID) as any)?.privateCounter ?? null } : {}), keys: (await cg.vault.listSigningKeys()).length, states: (await cg.vault.list()).entries.length });
-    else if (what === 'use') { const j = await cg.join({ contractAddress: arg, privateStateId: PSID, compiledContract: P.compiledContract }); if (!j.ok) say('use', j.advice.code); else { const r = await j.contract.callTx.increment(); say('use', [r.ok || (r as any).advice.code, (await cg.vault.forContract(arg).get(PSID) as any)?.privateCounter]); } }
-    else if (what === 'manage') { const j = await cg.join({ contractAddress: arg, privateStateId: PSID, compiledContract: P.compiledContract }); say('manage', await Promise.race([(j as any).contract.deployed.contractMaintenanceTx.replaceAuthority(await cg.vault.getSigningKey(arg)).then((r: any) => r.status ?? 'done', (x: any) => `${x.name}: ${String(x.message).replace(/\s+/g, ' ').slice(0, 160)}`), sleep(90_000).then(() => 'no answer in 90 s')])); }
+    else if (what === 'use') { const j = await cg.join({ contractAddress: arg, ...ID, compiledContract: P.compiledContract }); if (!j.ok) say('use', j.advice.code); else { const r = await (PLAIN ? j.contract.callTx.post(7n) : j.contract.callTx.increment()); say('use', [r.ok || (r as any).advice.code, (await cg.vault.forContract(arg).get(PSID) as any)?.privateCounter]); } }
+    else if (what === 'manage') { const j = await cg.join({ contractAddress: arg, ...ID, compiledContract: P.compiledContract }); say('manage', await Promise.race([(j as any).contract.deployed.contractMaintenanceTx.replaceAuthority(await cg.vault.getSigningKey(arg)).then((r: any) => r.status ?? 'done', (x: any) => `${x.name}: ${String(x.message).replace(/\s+/g, ' ').slice(0, 160)}`), sleep(90_000).then(() => 'no answer in 90 s')])); }
     else if (what === 'midbackup') { const g = new Promise<void>((r) => { given = r; }); void cg.deploy(spec); await g; const b = await cg.makeBackup(); say('backup', [b.ok, b.advice.code]); if (b.ok) fs.writeFileSync(arg, JSON.stringify({ file: await b.file.text(), code: b.code })); process.kill(process.pid, 'SIGKILL'); }
     else if (what === 'restore') { const { file, code } = JSON.parse(fs.readFileSync(arg, 'utf8')), r = await cg.restoreBackup(file, code); say('restore', [r.ok, r.advice.code]); }
   }
@@ -129,7 +130,7 @@ async function run(rounds: number) {
       const again = i % 2 === 0, b = await child(dir, {}, 'settle', ...(again ? ['deploy'] : [])), on = await onChain(before), address = on[0]?.address ?? '';
       const c = await child(dir, {}, `held=${address}`, `use=${address}`, ...(i === 1 ? [`manage=${address}`] : []));
       const told = [...(b.recovered ?? []), ...(b.settled ?? [])].some((r: any) => r[0] === 'stored' && r[1] === 'deployed' && r[3] === address);
-      const ok = a.exit === 'SIGKILL' && a.deploy === undefined && on.length === 1 && told && b.open === 0 && c.held?.key === "the contract's" && c.held.state === COUNT && c.held.keys === 1 && c.held.states === 1 && c.use?.[0] === true
+      const ok = a.exit === 'SIGKILL' && a.deploy === undefined && on.length === 1 && told && b.open === 0 && c.held?.key === "the contract's" && c.held.state === COUNT && c.held.keys === 1 && c.held.states === STATES && c.use?.[0] === true
         && (!again || (b.deploy?.[0] === 'already-done' && b.deploy[2] === address)) && (i !== 1 || !/Error|no answer/.test(String(c.manage)));
       count(at, ok, on.length, c.held?.key === "the contract's" && c.held.state === COUNT ? 1 : 0);
       check(ok, `${at} ${i}: ${a.exit}${a.deploy ? ` ${JSON.stringify(a.deploy)}` : ''}; on chain ${on.map((x) => `${x.address} (block ${x.height}, handed over ${x.times}x)`).join(', ') || 'nothing'}; opened again: ${JSON.stringify([...(b.recovered ?? []), ...(b.settled ?? [])].map((r: any) => r.slice(0, 2)))}, told that address: ${told}; key: ${c.held?.key}, state ${c.held?.state}; a call: ${JSON.stringify(c.use)}${again ? `; deploy() again: ${JSON.stringify(b.deploy?.slice(0, 2))}, not sent` : ''}${i === 1 ? `; replaceAuthority with that key: ${c.manage}` : ''}${b.error || c.error ? ` ${b.error ?? ''} ${c.error ?? ''}` : ''}`);
@@ -143,7 +144,7 @@ async function run(rounds: number) {
     }
     if (wants('refused')) { // the wallet refuses; pressed again and accepted
       const before = new Set(given.keys()), s0 = performance.now(), a = await child('refused', { REFUSE: '1' }, 'deploy', 'again', 'settle=1'), s = Math.round((performance.now() - s0) / 1000), on = await onChain(before), c = await child('refused', {}, `held=${on[0]?.address ?? ''}`);
-      const ok = a.deploy?.[1] === 'wallet-refused' && a.again?.[0] === 'ok' && on.length === 1 && c.held?.key === "the contract's" && c.held.keys === 1 && c.held.states === 1; count('refused', ok, on.length, c.held?.keys ?? 0);
+      const ok = a.deploy?.[1] === 'wallet-refused' && a.again?.[0] === 'ok' && on.length === 1 && c.held?.key === "the contract's" && c.held.keys === 1 && c.held.states === STATES; count('refused', ok, on.length, c.held?.keys ?? 0);
       check(ok, `refused: ${JSON.stringify(a.deploy?.slice(0, 2))}, pressed again: ${JSON.stringify(a.again?.slice(0, 1))} (both ${s} s); on chain ${on.length}; keys on the device ${c.held?.keys}`);
     }
     if (wants('gone')) { // written, and the wallet never takes it (TTL 60 s): gone after its TTL

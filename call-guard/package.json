@@ -30,6 +30,7 @@
     "test:start-browser": "node test/start.browser.ts",
     "test:deploy": "node test/deploy.unit.ts && node test/deploy.backup.ts && node test/deploy.idb.ts && node test/deploy.kill.ts && node test/deploy.prop.ts",
     "test:deploy-mutants": "node test/deploy.mutants.ts --ref HEAD --log test/logs/deploy-mutants.txt",
+    "test:deploy-browser": "node test/deploy.browser.ts",
     "test:start-mutants": "node test/start.backup.mutants.ts --ref HEAD --log test/logs/start-backup-mutants.txt",
     "test:ui-react": "node test/ui/scenarios/screens.ts && node test/ui/scenarios/vote.ts && node test/ui/scenarios/demo.ts && tsc -p ui/react/tsconfig.json && tsc -p playground/tsconfig.json",
     "test:resume": "node test/twoproc/repro-resume.ts",
