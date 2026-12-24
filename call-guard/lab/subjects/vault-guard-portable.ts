@@ -59,6 +59,7 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
       const p = { ...ctx.providers, privateStateProvider: ctx.instrumentStore(view) };
       const journal = env.journalFor(ctx.storage);
       const guard = env.createCallGuard(p, {
+        holdUntold: false, // as measured: this subject's person never says "seen"
         journal, chain: ctx.providers.indexer, sdk, scope: vault.scope, scopeNow: () => vault.scope,
         waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs,
       });
@@ -100,7 +101,7 @@ export function vaultGuardPortableSubject(env: VaultGuardEnv): LabSubject {
           }
         },
         async stateHash(_addr, id) { const s = await view.get(id); return s === null || s === undefined ? null : env.stateHash(s); },
-        async exportBackup() { return (await P.exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor })).file; },
+        async exportBackup() { return (await P.exportBackup({ password: LAB_BACKUP_PASSWORD, vault: port, journal, networkId: ctx.network.networkId, anchor, partial: true })).file; },
         async importBackup(file) {
           const rep = await P.importBackup(file, { password: LAB_BACKUP_PASSWORD, vault: port, guard, networkId: ctx.network.networkId, anchor, era: sdk.era });
           return { verdicts: rep.rows.map((r) => r.verdict), outcomes: rep.rows.filter((r) => r.verdict === 'carried' && r.outcome).map((r) => String(r.outcome)) };

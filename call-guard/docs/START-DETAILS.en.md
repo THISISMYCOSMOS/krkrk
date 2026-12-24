@@ -22,13 +22,19 @@ For looking things up once the code of START.en.md is in place. There is no need
 
 ### `advice.code`
 
-You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and four for wallet refusals (S8): `wallet-refused` (the wallet did not approve; it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `contract-refused` (an `assert` in the circuit stopped it: nothing was sent, and the same press ends the same way, so `sendAgain` is false), `previous-done` (the request pressed first in another tab is finished: press now), `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing` ([the recipient's key](#paying-a-shielded-coin-to-somebody-else) is missing, nothing was sent), `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and five for refusals: `wallet-refused` (the wallet did not approve; it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `node-refused` (the network did not accept it, usually because somebody else changed the same contract first; pressed again, it asks about the earlier one first and sends a new transaction), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+
+Automatic backup: `auto-backup-on`, `auto-backup-off` and `auto-backup-unavailable` are results of `keepBackup()` and `stopKeepingBackup()`; `auto-backup-paused` (permission is needed again) and `auto-backup-other` (another device wrote the file) also come through `onBackup`. Why something could not go: `not-enough-funds` (too little DUST or token), `storage-full` (no space on the device). When it stopped before sending, the sentence says so.
+
+Replacing the maintenance signing key ([`replaceAuthority()`](#replacing-the-maintenance-signing-key)): `authority-replaced` (done), `authority-checking` (sent, not known yet), `authority-refused` (refused), `authority-not-replaced` (not replaced), `authority-elsewhere` (the key the contract takes is not on this device).
 
 Backup and restore: `backup-missing` (no file was made yet), `backup-stale` (the last file does not hold all of the present data) and `restore-unfinished` (a restore was cut off: the same file once more) come through `onBackup`. `backup-made`, `backup-partial` (some of it could not be put in) and `backup-failed` are results of `makeBackup()`; `restored`, `backup-same`, `backup-older`, `backup-parted`, `backup-unreadable`, `backup-code-typo`, `backup-code-other`, `backup-other-account` and `backup-other-network` of `restoreBackup()` (what they mean: [what a restore answers](#what-a-restore-answers)). Both also use `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down` and `app-config`, with a sentence that fits a backup or a restore.
 
 The `Recovery` of `not-sent-yet` has `cancel()`: put it on a button. It never throws. The press of the cancelled request ends as `cancelled` (`sendAgain: true`); when the wallet already had it, `onChange` says `cancel-too-late`.
 
-`Recovery` carries the guard's `reason` too. The `Recovery` of a request that landed and nobody was told (`reason` `landed-untold`: it was cut off, or `refused-landed`) has `acknowledge()`: call it when you **know the person has seen it** (they closed the notice, for example), not straight from `onChange`. Leaving it out is safe: the next press of the same request is just stopped once with `already-done`.
+News comes in the order of the presses: the oldest first, the newest last. The sentence ends with the time of the press (and the date, when it was another day), and `pressedAt` has it as ISO. News of a deployment has its address instead.
+
+`Recovery` carries the guard's `reason` too. The `Recovery` of a request that landed and nobody was told (`reason` `landed-untold`: it was cut off, or `refused-landed`) has `acknowledge()`: call it when you **know the person has seen it** (they closed the notice, for example), not straight from `onChange`. Leaving it out is safe: the next press of the same request is just stopped once with `already-done`, and the news comes again in `cg.recovered` at every start. The code in START.en.md puts it on an "OK" button.
 
 #### What the circuit returned
 
@@ -56,11 +62,55 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | A wallet that never answers | the chain is watched at the same time. Once the transaction is visible it is saved and the call ends, without the wallet's answer. If it is not visible, the call ends after 2 minutes (`waitMs`) with `checking` (`sendAgain: false`) and a sentence asking to look at the wallet; the watch goes on from there. No reload is needed |
 | Pressing a request again whose result nobody heard (also after a reload) | when the **same request** (same circuit, same arguments) has already landed and the press that made it never got its result, the next press is stopped once and told (`already-done`, "The request you made before is already done …"). Pressed once more, it goes. If it has not landed yet, nothing new is sent and the earlier transaction is waited for (`checking`, `previous-call-open`). Another request (other circuit or arguments) is never stopped for this (its result has `earlier`). Only two things count as "told": the request's own `callTx` returned its result, or the app called `acknowledge()`. What went out through `cg.recovered` or `onChange` does not count (nobody can know whether a person saw it) |
 | After the wallet refused (late refusals and a locked wallet too) | pressing **the same request** again goes on with the earlier transaction. Pressing **another request** does not send the earlier one again; the new one goes once 30 s have passed since the refusal (`earlier` tells about the first). Without a press the start path never sends it again by itself. When the two cannot be compared (a request written by 0.1.1-rc3 or before), neither is sent for up to about 12 minutes |
+| After the network (the node) refused | the earlier transaction is never sent again, whichever request is pressed. For 30 s from the refusal the chain is asked whether it landed; if not, a new transaction goes. When the wallet does not pass on the node's number, a refusal cannot be told, and the next request waits until the earlier transaction expires (up to about 12 minutes) |
 | A person's results | `conflict`, `undecidable`, `foreign`, `unreadable` get one sentence, no choices. Nothing is overwritten or removed |
 | Backup file | one `.cgbackup` file ([format](BACKUP-FORMAT.md), Korean). Inside is the official export format as it is, sealed with the recovery code (PBKDF2-SHA256 600,000 rounds, AES-256-GCM). It is uploaded nowhere. Its name is `<name>-four characters-year-month-day-hourminute.cgbackup` (the four characters: [The recovery code](#the-recovery-code)) |
 | Recovery code | one per device and wallet account, drawn with the first file. Kept encrypted in this device's store and used for every file. Not made from the device secret |
 | Restore | newer data and data that went another way are not overwritten. One recommendation per result, nothing to choose |
 | Backup notice | `onBackup`. It looks beside the calls and never makes them wait; called again only when the reason for a new file changed |
+
+## Several calls in one transaction
+
+Several calls of one contract can go as one transaction, with one fee and one approval. For call-guard it is one request: all of it lands, or none.
+
+```ts
+const r = await contract.batch([
+  { circuit: 'approve', args: [to] },
+  { circuit: 'pay', args: [to, amount] },
+]);
+if (r.ok) show(r.result.result);   // what each circuit returned, in order
+```
+
+- **It lands in this order.** `withContractScopedTransaction` of midnight-js 6.0.0 puts the calls in a random order, so the node can refuse a call that reads what the one before it wrote (midnight-js#1772). `batch()` puts them in order before anything is proved.
+- All arguments are given up front: a call cannot take what an earlier one of the batch returned.
+- The same request is the same circuits with the same arguments in the same order. A batch and the same calls sent one by one with `callTx` are different requests.
+- A batch with a call that can fail by itself (`kernel.checkpoint()`, or a circuit with a lot of work) is not sent (`app-bug`). Send those one at a time.
+- A circuit that uses `once()` cannot be in a batch.
+- Calling `withContractScopedTransaction` directly is not guarded.
+
+## When the app holds the wallet itself: releasing the coins of a transaction that was not sent
+
+The wallet books coins and DUST when it balances a transaction. When the person then cancels, or call-guard stops the request, that transaction never goes, yet its coins stay booked. An app that uses **the wallet SDK itself** (a server, a wallet inside the app) can give them back with one line.
+
+```ts
+await startCallGuard({ ...options, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
+```
+
+`toWallet` is the step your `submitTx` takes before `wallet.submitTransaction`. **Given the midnight-js transaction as it is, the wallet SDK does nothing and reports no error** (seen on a devnet). Cancel once and check that the coins are free again.
+
+It is called only for a transaction that was certainly not sent (I120), never after a hand-over, whatever the answer was. If it throws, the request's result stays the same. Wallets behind the DApp connector, such as Lace, have no such call: leave it out. When the app dies between balancing and sending, nothing can be released either.
+
+## Paying a shielded coin to somebody else
+
+When a circuit pays a shielded coin to somebody else, midnight-js needs that person's **encryption public key** beside the coin public key in the arguments. Without it nothing is sent: `recipient-key-missing`. Give it with `callTxWith(options)` in place of `callTx`; everything else is guarded in the same way.
+
+```ts
+const keys = new Map([[coinPublicKey, encryptionPublicKey]]);   // the two keys the recipient gave (hex, or as the wallet shows them)
+const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }).pay(to, amount);
+```
+
+- The keys are no part of "the same request". The same circuit with the same arguments is the same payment: pressed again with another key, it is not paid twice.
+- Nobody can check that the key is that person's. **With a wrong key the recipient never finds the coin.** Take both keys out of one address.
 
 ## Deploying a contract
 
@@ -89,6 +139,18 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 - **`join()`** on the address of a deployment that is still being checked asks the chain about that deployment first. This keeps midnight-js from filling in a wrong signing key.
 - **Backup.** Deployments under way (address, signing key, first data) and the mark "landed, nobody was told" go into the file. One that is just being made cannot, and `backup-partial` says so. The restoring device asks the chain and ends them by the same rules.
 - `cg.guard.pending()` does not list deployments; `cg.deployGuard` does (`undefined` when none was ever made). Key and data are in no result, error, sentence or diagnosis.
+
+## Replacing the maintenance signing key
+
+`cg.replaceAuthority({ contractAddress, compiledContract, signingKey? })` replaces the maintenance signing key of a contract (the key that changes its circuits' verifier keys or hands the authority on) by a new one. Without a `signingKey` a new one is drawn. It never throws, except for wrong options.
+
+**Why it exists.** `contractMaintenanceTx.replaceAuthority` of midnight-js 6.0.0 stores the new key only **after it has seen** the replacement on chain. A tab closed in between leaves a contract that takes a key nobody has, and there is no way back.
+
+- **Order of writing.** The new key is stored (encrypted, as a private state of this contract) before the transaction is handed over; if it cannot be stored, nothing is sent. The old key stays as it is until the chain shows the new one.
+- **After a cut.** When opened again it is finished from the chain. The `Recovery` in `cg.recovered` (or later in `onChange`) has `authority: { contractAddress }`. While it is not known, `cg.recover()` lists it as `authority-checking`.
+- **Pressed again, it is still once.** The chain takes a replacement only for the count it was signed for, and while one is open the **same new key** is sent again. Whichever transaction lands, its key is on this device.
+- **Backup.** A new key on its way is in the file too, and the restoring device finishes it.
+- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key (not an authority several people sign for). `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped. If the wallet does not answer before the hand-over, that press waits until it does; it has no `cancel()`.
 
 ## `once()`: once, on any device
 
@@ -150,6 +212,21 @@ A name is text (up to 32 bytes of UTF-8, as `pad(32, …)` in Compact) or 32 byt
 - **A new device goes on with the code it was restored with**, so one person is left with one code. A device that already made files with a code of its own keeps that code, and the sentence says that the code just entered is still needed for the file just used.
 - Who can read the code on this device: whoever can run code on this site or read this browser profile (they can already read the data). The code is kept encrypted in the store, but the device secret that opens it lies beside it in plaintext. The code is in no error, log, sentence, journal, or diagnosis or support bundle of `cg.guard`.
 
+### Automatic backup
+
+- **Only the person switches it on.** Call `cg.keepBackup()` from a button only (the browser opens the file window right after a press and at no other time). It gives `{ ok, advice, code }`. `cg.stopKeepingBackup()` ends it; `cg.autoBackup()` is `'unavailable'`, `'off'`, `'on'`, `'empty'` (on, not written yet), `'paused'` or `'other'`. With `'paused'` and `'other'` show the `keepBackup()` button again.
+- **When it writes:** when a stored state or signing key changed, and right before a request or a deployment goes to the wallet. That one is waited for 1.5 s at most; later than that the request goes and the file follows. If it cannot be written, `backup-stale` comes. A file never makes a request fail.
+- **Where to keep it:** recommend a synced folder. call-guard uploads nothing. The recovery code belongs somewhere other than the file: without the code nobody opens a file that got out.
+- **One file, one device.** A file another device wrote last is not written over (`auto-backup-other`). Each wallet account is switched on separately.
+- **Permission:** an "allow this time" ends when all tabs of the site are closed. Then `auto-backup-paused` comes, and a press goes on with the same file.
+- **Where it works:** browsers that open a file window for a page (Chrome and Edge, since 86). Not Firefox or Safari. The real file window and permission prompt are not tested yet ([LIMITS](LIMITS.en.md) 29).
+- When the browser did not promise to keep the storage (`navigator.storage.persisted()` is `false`), the sentences of `backup-missing` and `backup-stale` add that it may clear the data by itself.
+
+### When the app changes stored data itself
+
+- `set()` through `cg.vault` or `cg.providers` does not go over a stored state the app has not read: `VaultUnreadOverwriteError` (`app-bug`), nothing changed. Read it first with `get()` or `open()`, or use `update()`. Make a first value with `joinAsNew()` only.
+- `await cg.undoChange(spec)` takes back the last change the app made; a second time goes forward again. It is `false` while a request is open or when one landed after the change.
+
 ### What "backed up" means here
 
 All this path knows is that a file with everything stored now was made on this device, or that the device was restored from such a file. Whether the file was saved, the code written down, or either still exists is not known. So no sentence says "you are backed up". `onBackup` gives `backup-missing` or `backup-stale` after the first participation and whenever a stored state or signing key changed, and `null` once a file holds everything. A state that changed because a request carried in the file was finished can be brought back from that file, so it is not reported again. When the page dies in the very moment the file is handed over, the notice can come once more (better than a notice that went quiet without a file). To check, a person can pick the saved file on this device again and enter the code: `backup-same` means the two work together.
@@ -162,7 +239,7 @@ All this path knows is that a file with everything stored now was made on this d
 | `backup-same` | yes | everything in the file is already here | as it was |
 | `backup-older` | yes, but for one case | this device is newer than the file. When the file carries a request and this device does not know what became of it: `ok: false`, and the sentence asks to check in the app before making that request again | as it was |
 | `backup-parted` | no | the two went separate ways, or it cannot be told which is newer. When the rest was restored, that is said too | what parted is as it was, the rest changed |
-| `restore-unfinished` | no | cut off or not written; the same file once more | what was there is as it was |
+| `restore-unfinished` | no | cut off or not written; the same file once more | each value is the old one or the one in the file (never half of one) |
 | `backup-unreadable` | no | not a backup file, or damaged | as it was |
 | `backup-code-typo`, `backup-code-other` | no | see "The recovery code" | as it was |
 | `backup-other-account`, `backup-other-network` | no | a file of another wallet account or network; a file from before the network was started over is told so | as it was |
@@ -172,7 +249,8 @@ All this path knows is that a file with everything stored now was made on this d
 
 - A restore starts only while no call of this device runs, and a call pressed during a restore waits for it (across tabs too).
 - A file of another app or another contract of the same wallet account is taken in too when its code is right (this app's data stays as it is). When it holds nothing for the contract in use, the `restored` sentence says so and recommends another file.
-- When a restore is cut off (the tab is killed), `onBackup` and `join()` say `restore-unfinished` at the next start. "Join as new" is not recommended then. It is said only about the data that restore was going to write. A restore with a wrong code, or of a file that does not open, leaves no such mark.
+- When a restore is cut off (the tab is killed), `onBackup` says `restore-unfinished` at the next start. `join()` says it only while that data is not here yet; otherwise it joins. "Join as new" is not recommended then. It is said only about the data that restore was going to write. A restore with a wrong code, or of a file that does not open, leaves no such mark.
+- **"I am new" pressed by mistake:** as long as no request landed since and the app did not change the data, a restore puts the data of the file in its place (`restored`). The data made by mistake is kept in this device's record. After anything was done with it, the answer is `backup-parted`.
 - On a device without private data, `join()` (`state-missing`) recommends **restoring a backup first, and joining as new only if this is really the first time**.
 
 ## What it protects
@@ -208,7 +286,7 @@ All this path knows is that a file with everything stored now was made on this d
 8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract: call [`once()`](#once-once-on-any-device) in the circuit, or make a nullifier of your own. What `once()` leaves: requests with other arguments but the same name are the same request; and the device that lost when two pressed at once keeps its record until its time + 2 minutes (about 12), so other requests on that private state and a restore have to wait until then.
    - Pressed on another device or in another browser, or after storage was cleared.
    - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. If it is meant as a retry, the app has to use the same value again.
-   - An app not on the start path (`createCallGuard` alone sends by default and says so in `earlier.sameRequest`; `holdUntold: true` gives the same protection), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
+   - An app that gives `createCallGuard` `holdUntold: false` (it sends, and says so in `earlier.sameRequest`), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
    - The page dies in the very moment the result is handed back (after the journal entry went, before the app shows it: a few ms).
    - The other way round, **someone who wants exactly the same request once more** has to press once more when nobody had heard the earlier result. A request that differs only in the private state or a witness, not in its arguments, looks the same and is stopped once too.
 9. **Cleaning up after a cancelled request is the wallet's part.** It is never sent, but the proof server finishes the proof it began, and the wallet's window does not close by itself. If the wallet does not let go of the coins it had set aside for that transaction, the next request can stop for lack of funds (midnight-wallet#705). A request of a frozen tab can be cancelled, but the next one cannot be pressed until that tab wakes up or is closed.
@@ -217,8 +295,8 @@ All this path knows is that a file with everything stored now was made on this d
    - A new device cannot always tell whether the file it got is the newest. When an old file is restored, `restored` cannot tell what happened after it. It may show when joining or calling, when the data does not fit the chain, but not always.
    - When the same backup is restored on two devices and both are used, their data goes separate ways. There is no way to join them, and each other's later files are `backup-parted`. With a file made in the middle of a request, it is enough that both devices finish that request by themselves.
    - **After using a new device restored from a file made in the middle of a request, going back to the old device makes the new device's files `backup-parted` there.** Neither device is broken. Pick one and go on there only, normally the new one: do not go back to the old device, and make a new backup file on the new one. If you must move back and forth, make files only when no request is under way (no `checking`).
-   - When a person who took part before presses `joinAsNew()` first and restores afterwards, that is `backup-parted`. The app's team has to help.
-   - (Calls only: for deployments both the mark and refused ones go into the file.) The mark "nobody heard the result of this request" (I50) and requests the wallet refused (I35) are not put in the file. With only such a mark, the data is in the file (not what that request returned) together with a note of which data had such a request (`untold`), and the sentences on the device that made it and on the one that restores it both say so. **The restored device still does not know that request: pressed there, the same request is not stopped and goes once more.** While a refused request is open, its data cannot be put in until the request is settled (TTL 600 s + 2 minutes), and that is said (`previous-call-open`, `backup-partial`).
+   - When a person who took part before presses `joinAsNew()`, **sends a request**, and restores afterwards, that is `backup-parted`. The app's team has to help. Before any request, the restore puts the data of the file in its place.
+   - (Calls only: for deployments both the mark and refused ones go into the file.) A request that was still being checked goes in with which request it was and when it was pressed: the restored device stops only that one and lets another go (with a file made by 0.1.1-rc3 or earlier it does not know which one it was, stops that circuit once and says so). The mark "nobody heard the result of this request" (I50) and requests the wallet refused (I35) are not put in the file. With only such a mark, the data is in the file (not what that request returned) together with a note of which data had such a request (`untold`), and the sentences on the device that made it and on the one that restores it both say so. **The restored device still does not know that request: pressed there, the same request is not stopped and goes once more.** While a refused request is open, its data cannot be put in until the request is settled (TTL 600 s + 2 minutes), and that is said (`previous-call-open`, `backup-partial`).
    - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
 11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device that made the file, by pressing the backup button. A file without its code cannot be opened by anyone.
 12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`, and neither is a file over 256 MB.

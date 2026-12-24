@@ -35,7 +35,7 @@ else {
 - **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is limit 8 in [docs/START.en.md](START.en.md).
 - Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
 - Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0 (the vault uses it).
-- The full example (20 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
+- The full example (29 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
 
 - Its evidence, and what is not measured yet: [EVIDENCE.en.md](EVIDENCE.en.md#evidence-of-the-start-path).
 
@@ -47,6 +47,8 @@ else {
 |---|---|---|---|
 | `saved` | an interrupted request was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
 | `not-sent` | an error before the hand-over to the node (`wasNotSent`) | `show` | yes |
+| `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
+| `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141) | `show` | yes |
 | `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
@@ -63,6 +65,7 @@ else {
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
 | `wallet-refused` | the wallet said it refused (`WalletRefusedError`), or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
+| `node-refused` | the node did not accept it (somebody else changed it first, for example; I110). Pressed again, it asks the chain about the earlier one first (30 s from the refusal) and sends a new transaction | `show` | yes |
 | `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `done-elsewhere` | a request with `once()` is on the ledger already (I71), and this device has no record of having done it: it was done on another device, or here and its result was told | `show` | no |
 | `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
@@ -76,10 +79,13 @@ else {
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
+| `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
 | `wallet-locked` | the wallet is locked or disconnected (also as `StartError` from `startCallGuard`) | `show` | yes |
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
-| `storage-unavailable` | nothing can be stored in this window (private window, quota) | `show` | no |
+| `storage-unavailable` | nothing can be stored in this window (a private window, for example) | `show` | no |
+| `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes |
+| `not-enough-funds` | too little DUST for the fee, or of the token; not sent | `show` | yes |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: something is stored and no backup file was made yet | `show` | – |
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
@@ -91,6 +97,16 @@ else {
 | `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed | `show` | – |
 | `backup-parted` | `restoreBackup`: the data of the device and of the file went separate ways, not overwritten | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
+| `auto-backup-on` | `keepBackup`: the chosen file is written again by itself | `show` | – |
+| `auto-backup-off` | `keepBackup` (nothing chosen), `stopKeepingBackup`: off | `show` | – |
+| `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
+| `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
+| `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
+| `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
+| `authority-checking` | `replaceAuthority`: sent, not known yet; the new key is on this device | `show` | – |
+| `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes |
+| `authority-not-replaced` | `replaceAuthority`: not replaced, and it cannot happen any more; the old key still counts | `show` | yes |
+| `authority-elsewhere` | `replaceAuthority`: this device does not have the key this contract takes; nothing was sent | `show` | – |
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |
@@ -123,9 +139,12 @@ const providers = { /* your existing midnight-js providers */ config: { networkI
 const guard = createCallGuard(providers, {
   journal: new FileJournalStore('./call-guard-journal', password), // 12+ characters
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql',
+  scope: providers.walletProvider.getCoinPublicKey(), // one journal per wallet account (I27). An app already in use without scope: "Switching to scope" below first
 });
 
-await guard.reconcile(); // once at start-up: settle calls interrupted last time
+const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
+for (const r of results) if (r.reason === 'landed-untold') showDone(r); // one cut off last time has landed; the next call of the same request is stopped once
+// Do not call guard.acknowledge(r.key, { id: r.entry!.id }) here: the same request right below would go out again. Only when a person has pressed "OK"
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // instead of submitCallTx
@@ -133,6 +152,7 @@ try {
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
   if (e instanceof RefusedCallLandedError) showDone(e.settled);                   // not sent: an earlier call the wallet said it refused landed after all (done; do not repeat)
+  else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // not sent: another call on the same state is open (e.settled: what settling it once gave)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
   else if (e instanceof InvariantError) throw e;                                    // call-guard bug: stops, deletes nothing
@@ -142,6 +162,7 @@ try {
 }
 ```
 
+- **Backup is not in here.** For the day a device is lost, add the [Node backup example in TOOLS](TOOLS.en.md#portable-backup-export-and-import).
 - **Offer a new request only when `wasNotSent(e)` is true, when the result is `dropped`, or, with the same guard, when `wasRefused(e)` is true.** **The exception is `RefusedCallLandedError`:** this call was not sent, so `wasNotSent` is true, but the earlier transaction did land; show "already done", do not offer a new request. `wasNotSent` marks only errors thrown before this call's bytes reached the node (`PendingCallError`, `CoinConflictError`, `JournalValueError`, `JournalUnreadableError`, and any other error before the hand-over, wrapped as `NotSentError` with the original in `e.cause`). The wallet **explicitly refusing** inside `midnightProvider.submitTx` (`type: 'DAppConnectorAPIError'` with `code` `Rejected` or `PermissionRejected`) is a `WalletRefusedError`: **not a `NotSentError`, `wasNotSent(e)` is false and `wasRefused(e)` is true**. A wallet can say "refused" **after** relaying the bytes, so the entry is **kept**, marked `refused`, as `e.refusedEntry`, settled from the chain until TTL + margin (`e.settlesAfter`) and never sent again (I47). It does not block the next call: the same guard's next `callTx` / `open()` asks the chain about it first and, if it landed, sends nothing and throws `RefusedCallLandedError` (a `PendingCallError` subclass; `settled` is usually `stored`). Right after a refusal the earlier transaction may not show yet, so before the new bytes go it is asked about until 30 s (`refusedSettleMs`) have passed since the refusal. So "fine to try again" holds **only with the same journal** (another device or a cleared journal has no such check). The wallet's error is `e.cause` (you can say "you cancelled"). A wallet that signals a refusal in another shape: throw `NotSentError` from your own `submitTx`. A `{ code: 'Rejected' }` without `type` is not read as a refusal: it is ambiguous (`CallNotStoredError`, `pending`, with `cause`) and waits until TTL + margin; an app that knows nothing was sent throws `NotSentError`. A wallet error that may have reached the node (`Disconnected`, `InternalError`, `InvalidRequest`, a transport error) is a `CallNotStoredError` (`pending` etc.) with that error as `e.cause` and `e.settlesAfter` saying how long it can last (`watch()` settles it then). `CallNotStoredError` and `InvariantError` are never marked. On a `CallNotStoredError`, `retryAfterMs` is at most 30 s for a fresh call whose journaled bytes can be sent again (else until TTL + margin; `settlesAfter` says how long it can last), and `e.fault` names the error that stopped a settle (e.g. `VaultNetworkError`: `offline`, but waiting does not help). After anything else, run `reconcile()` again.
 - `journal` on the result says what happened to the journal entry: `removed`, `kept` (removing failed and it was read back) or `unknown` (not confirmed). All three are `stored`: the state is saved. On a `CallNotStoredError`, `e.journal` is `kept` only when the entry was read back, else `unknown` (e.g. the journal folder was deleted; the reason is in `detail`, and without the entry `reconcile()` cannot settle it either). `cleanup` lists clean-up steps that failed afterwards (a lock release); it never changes the result.
 
@@ -160,6 +181,9 @@ async function connect(account) {
   await guard.reconcile();
   return { providers, guard };
 }
+
+let session = await connect(currentAccount);
+onAccountChange(async (account) => { session = await connect(account); }); // a call under way ends with the account of the old session
 ```
 
 Browser: import from `@proof-kit/call-guard/browser` (as in `connect()` above). Needs a secure context (https or localhost). The IndexedDB journal can be wiped by the browser (private windows on close, Safari after a period of disuse, storage pressure); call-guard does not call `navigator.storage.persist()`. App follow-up work after a save (caches, "my history" lists) is not redone by `reconcile()`: recompute it from the private state or make it idempotent. In the voting DApp we adopted 0.1.0 in, the real `git diff` was 15 source lines added, 3 removed (plus 1 line in `package.json`); the 0.1.1 form adds the `wasNotSent` branch and `scope` (not re-measured). With `guard.wrap()` (B bundle) a DApp that calls the deployed handle's `callTx.x(...)` keeps its call sites: one call site is still 15 added / 1 removed by hand count, each further one 0 (`test/pack/ADOPT.md`).
@@ -203,7 +227,7 @@ Fixes from the adversarial review (2026-12-22) and the T3 result; the sentences 
 - **A pruned indexer (I14).** An indexer with a head but no block 1 gets nothing sent (`NotSentError`: "Point indexerUri at an indexer with the whole chain"). Entries sent before are never dropped on its "absent" (`offline`); past TTL + margin, `discard(key, { id, force: true, reason })` is the way out.
 - **A TTL in seconds is refused (I42)** in `callTx` too: `< 1e12` from `sdk.inspect` is a `NotSentError` before `submitting` is written.
 - **Node refusal narrowed (I35 7).** What the error text calls a node refusal is "Invalid Transaction" or a `1010:` code, only without transport words (timeout, ECONN, ETIMEDOUT, socket, network, disconnect).
-- **Journal entries have 27 fields**: `refused`, `landed`, `slot`, `tx`, `resent`, `passedBy`, `passedRefused`, in R5 `noResend` and in R7 `req` were added ([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)); older entries read as before.
+- **Journal entries have 31 fields**: `refused`, `landed`, `slot`, `tx`, `resent`, `passedBy`, `passedRefused`, in R5 `noResend`, in R7 `req`, in X2 `mayCancel`, `cancelled` and `result`, and for I110 `refusedBy` were added ([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)); older entries read as before.
 - **The tools next to it followed (FIX12).** ui shows `WalletRefusedError` (`not-sent.wallet-refused`: may send, "the earlier request is checked first") apart from `RefusedCallLandedError` (`done.refused-landed`) and turns a `stored` with `entry.refused` into "it went through after all". The start path gives `wallet-refused`, `refused-landed`, `refused-gone` and `double-landing` advice ([docs/START.en.md](START.en.md)). flow never takes a wallet refusal as "not sent" evidence, hands it to a person and resends only through `guard.callTx`. portable does not move entries with S8 marks or keys with an aside entry (a clear refusal, [docs/BACKUP-FORMAT.md](BACKUP-FORMAT.md) section 5, Korean).
 
 ## Fixes after the independent acceptance (0.1.1-rc3): pressing again, the marker, a store of another network
@@ -235,10 +259,10 @@ Fixes N1 of [ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/cla
 
 The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
 
-- **`holdUntold` (guard option, off by default, on in the start path; I50).** When a cut-off call landed and the press that made it never got its result, its entry stays as a marker (`reason: 'landed-untold'`, `journal: 'kept'`). The next `callTx` / `open({ args })` of the **same request** (circuit and arguments) is stopped once: `PendingCallError` with `settled.reason` `'landed-untold'`, `wasNotSent` true. The one after it goes. Another request is never stopped for this, and one that never landed (`dropped`) can be sent again at once.
+- **`holdUntold` (guard option, on by default; I50).** Turn it off (`false`) only for a program that repeats calls with the same arguments and has no person to tell (a bot, a scheduled job). When a cut-off call landed and the press that made it never got its result, its entry stays as a marker (`reason: 'landed-untold'`, `journal: 'kept'`). The next `callTx` / `open({ args })` of the **same request** (circuit and arguments) is stopped once: `PendingCallError` with `settled.reason` `'landed-untold'`, `wasNotSent` true. The one after it goes. Another request is never stopped for this, and one that never landed (`dropped`) can be sent again at once.
 - **Only two things count as "told":** the request's own `callTx` returned its result, or the app called `guard.acknowledge(key, { id })`. A `reconcile()` result, `watch`'s `onChange` and events do not count: the guard cannot know whether a person saw them.
 - **With it off, the guard still says so.** `earlier.sameRequest` tells whether the earlier call was the same request (`true`, `false`, absent when not known: older entries, arguments that cannot be compared). `earlier.outcome === 'stored' && earlier.sameRequest` means the same thing landed twice.
-- **The arguments are not written down.** The journal holds a fingerprint (`req`) made with a new random key per entry. Events, errors, backups and the support bundle do not carry even that. Whoever can open the journal can still check a guess against it.
+- **The arguments are not written down.** The journal holds a fingerprint (`req`) made with a new random key per entry. Events, errors and the support bundle do not carry even that. A backup file carries it, inside the seal, for a call that was under way only (I144): the restored device needs it to stop the same request and let another one go. Whoever can open the journal can still check a guess against it.
 - **A locked wallet no longer blocks (I47).** When a resend, or the late answer, is a refusal, the result is `pending` with `reason: 'hand-over-refused'`. Open the wallet and press the same request again: **the same transaction** is sent on (it used to be blocked for about 12 minutes). After a refusal `reconcile()` and `watch()` never send it again by themselves (R10).
 - **Another request after a refusal (R10).** The earlier request's bytes do not go again. It becomes an ordinary refused call (`refused`), is moved aside, and the new request goes once 30 s have passed since the refusal (`refusedSettleMs`). The result's `earlier` is the earlier request (`refused-until-ttl`, `sameRequest: false`). If the earlier one shows up on chain right before the new one is sent, the new one is not sent: `RefusedCallLandedError` with `settled.sameRequest: false`. When the two cannot be compared (an old entry without `req`, `open()` without `args`), neither is sent and `PendingCallError` waits until the earlier one is settled.
 - **The support bundle** carries `origin`, `slot`, `passedBy` and `passedRefused`, never `req`.
@@ -286,7 +310,7 @@ Recovery calls for the entries `reconcile()` keeps (the key is the entry's journ
 
 ## Same request twice = applied twice
 
-A `callTx` with the same arguments, made **after the earlier result was heard**, is a new piece of work; call-guard does not block it. The same request whose result **nobody heard** is stopped once and told on the start path (`holdUntold`, I50, R7 above); a guard attached by hand sends it by default and says so in `earlier.sameRequest`. On an accumulating contract (balances, counters) a request sent again after the first one landed is applied twice. Offer a new request only after `wasNotSent(e)`, `dropped`, or a wallet refusal (`wasRefused(e)`) with the same guard. The exception is `RefusedCallLandedError`: `wasNotSent` is true, but the earlier transaction landed, so sending again applies it twice. After `CallNotStoredError` or an unknown error, run `reconcile()` only: the first transaction can still land. `holdUntold` recognises "the same work" after a lost response on the same device, in the same journal, with the same arguments. For another device, cleared storage or arguments made anew each time, keep a work id and its result in the app, or make the contract refuse duplicates.
+A `callTx` with the same arguments, made **after the earlier result was heard**, is a new piece of work; call-guard does not block it. The same request whose result **nobody heard** is stopped once and told (`holdUntold`, on by default, I50, R7 above); with `holdUntold: false` it is sent and `earlier.sameRequest` says so. On an accumulating contract (balances, counters) a request sent again after the first one landed is applied twice. Offer a new request only after `wasNotSent(e)`, `dropped`, or a wallet refusal (`wasRefused(e)`) with the same guard. The exception is `RefusedCallLandedError`: `wasNotSent` is true, but the earlier transaction landed, so sending again applies it twice. After `CallNotStoredError` or an unknown error, run `reconcile()` only: the first transaction can still land. `holdUntold` recognises "the same work" after a lost response on the same device, in the same journal, with the same arguments. For another device, cleared storage or arguments made anew each time, keep a work id and its result in the app, or make the contract refuse duplicates.
 
 ## Upgrading the app
 
@@ -294,4 +318,4 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 
 ## Switching to `scope` (account migration)
 
-1. Do not run the old and new versions at the same time. 2. On the account that wrote the old entries, build a guard **without** `scope` over the **old** private-state store and `reconcile()`. 3. Repeat until `pending()` is empty. 4. If anything cannot be read or confirmed, keep the original journal and store and stop. 5. If you moved the private state to a per-account store, read it back there and compare before switching. 6. From then on always pass `scope`. Last resort, outside these steps: if that account is gone for good, `discard(key, { id, force: true, reason, allowOtherScope: true })`, which still removes only other-network or damaged entries.
+1. Do not run the old and new versions at the same time. 2. On the account that wrote the old entries, build a guard **without** `scope` over the **old** private-state store and `reconcile()`. 3. Repeat until `pending()` is empty (news of a request that landed, `landed-untold`, stays until a person has seen it and you call `acknowledge()`). 4. If anything cannot be read or confirmed, keep the original journal and store and stop. 5. If you moved the private state to a per-account store, read it back there and compare before switching. 6. From then on always pass `scope`. Last resort, outside these steps: if that account is gone for good, `discard(key, { id, force: true, reason, allowOtherScope: true })`, which still removes only other-network or damaged entries.

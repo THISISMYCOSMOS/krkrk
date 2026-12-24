@@ -43,6 +43,7 @@ export const ROWS: readonly Row[] = [
   { row: 'not-sent.insufficient-funds', verdict: 'human', input: 'DAppConnectorAPIError `InsufficientFunds`(4.1.0), wasNotSent일 때만', action: `${STOP}: 잔액 채우기` },
   { row: 'not-sent.wallet-refused', verdict: 'human', input: 'WalletRefusedError(지갑이 submitTx에서 거절했다고 답함, 항목은 `refusedEntry`로 TTL+여유까지 남음, I35 S8)', action: `${STOP}: 사람이 거절함. retry(key)·새 call()은 guard.callTx로만 보냄(같은 guard가 그 항목을 먼저 체인에 묻고, 착지했으면 보내지 않음). 의도는 \`sent: 'maybe'\` 그대로` },
   { row: 'not-sent.refused-until-ttl', verdict: 'retry', input: '이 의도 항목의 `pending`, reason `refused-until-ttl`(거절된 항목이 아직 체인에 없음, 다음 호출을 막지 않음)', action: `${SEND}. guard가 그 항목을 먼저 체인에 묻고 옆으로 옮김(착지했으면 RefusedCallLandedError). 사람 판정 뒤의 resume()은 보내지 않음` },
+  { row: 'not-sent.node-refused', verdict: 'human', input: 'CallNotStoredError 또는 이 의도 항목의 `pending`, reason `node-refused`(노드가 받지 않음, 체인에도 없음, I110)', action: `${STOP}: 그사이 값이 바뀌었을 수 있어 사람이 정함. retry(key)는 guard가 앞 항목을 먼저 체인에 묻고 옆으로 옮긴 뒤 새로 보냄(착지했으면 보내지 않음)` },
   { row: 'not-sent.wallet-rejected', verdict: 'human', input: 'DAppConnectorAPIError `Rejected`·`PermissionRejected`, wasNotSent일 때만', action: `${STOP}: 사람이 거절함` },
   { row: 'checking.stale', verdict: 'wait', input: 'StaleDecisionError', action: WAIT },
   { row: 'checking.pending-call', verdict: 'wait', input: 'PendingCallError(settled 없음 또는 stored·dropped)', action: WAIT },

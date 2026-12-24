@@ -8,7 +8,7 @@ An app that only uses the start path does not need this page. "Limit n" is the n
 
 Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`) they ship inside the package: entry points `./flow`, `./ui`, `./support/schema`, `./vault`, `./portable`, and one command, `npx call-guard audit|lab|doctor [--bundle]`. The `.` entry point does not load any of them (checked by the pack smoke). The package is not published to npm yet (`private: true`).
 
-**Install:** `./vault` and `./portable` need the optional peer dependency `@midnightntwrk/midnight-js-level-private-state-provider@^6`; an app that uses them installs it (`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`). `memory-level` 3.x is a runtime dependency and comes with the package (vault's staging store).
+**Install:** `./vault` and `./portable` need the optional peer dependency `@midnightntwrk/midnight-js-level-private-state-provider@^6`; an app that uses them installs it (`npm i @midnightntwrk/midnight-js-level-private-state-provider@^6`; the Node example below also uses `level`: `npm i level`). `memory-level` 3.x is a runtime dependency and comes with the package (vault's staging store).
 
 ### flow: error classes and safe retry
 
@@ -44,6 +44,53 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 ### portable: backup export and import
 
 - From `@proof-kit/call-guard/portable`: `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })` makes a `.cgbackup` file (text); `inspectBackup(file, ctx)` gives a verdict per key; `importBackup(file, ctx, choices?)` also writes. Inside is the official `PrivateStateExport`, outside the `call-guard/seal` envelope: no new crypto. Pending calls' journal entries travel too, and the importing device settles them from the chain.
+- **Backup in a Node app.** The start path is for browsers. In Node, wrap the store in the vault and call these two. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract` and `say` are your app's.
+
+```ts
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { Level } from 'level';
+import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
+import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
+import { createVault, memoryLocks } from '@proof-kit/call-guard/vault';
+import { BackupIncompleteError, exportBackup, fromVault, importBackup } from '@proof-kit/call-guard/portable';
+
+const vault = await createVault({ // give it the Level folder you already use: the states in it are backed up too
+  name: 'my-dapp', accountId: providers.walletProvider.getCoinPublicKey(), password: () => storePassword, networkId, indexerUri,
+  levelFactory: () => new Level(storeFolder), locks: memoryLocks(), signingKeys: 'include', // signingKeys: keep the contract maintenance keys in the vault and in the backup
+});
+const journal = new FileJournalStore('./call-guard-journal', storePassword);
+const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
+await guard.reconcile();
+const UNFINISHED = './restore-unfinished'; // stays when a restore is cut off while it writes
+const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
+if (cutOff !== null) say(`The last restore did not finish. Please restore the same file once more: ${cutOff}`);
+
+async function join(contractAddress: string, privateStateId: string) { // join with this, not with findDeployedContract alone: on a device without the state that one makes a new maintenance key, and a later restore does not bring the real one back
+  try { await vault.open(contractAddress, privateStateId); }
+  catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('This device has no private state. If you have a backup file, restore it first.'); return null; }
+  return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
+}
+async function backup(file: string, password: string) { // password: opens the file; not the store's password
+  try { await writeFile(file, (await exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri, includeSigningKeys: true })).file); }
+  catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // nothing to put in, or not everything: no file is made. e.skipped says what is missing
+}
+async function restore(file: string, password: string) {
+  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
+  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  say(`${report.rows.filter((r) => r.changed).length} written (${report.applied}).`); // 0: nothing changed. 'partial': the same file once more
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
+  if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
+  for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
+}
+```
+
+- **An empty file, or one that holds only part, is not made.** With nothing to put in, or a key left out because its call is under way, it throws `BackupIncompleteError` (`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`). To make it all the same, tell the person what is missing and give `partial: true`. `makeBackup()` of the start path says it in its sentence.
+- The reasons in `skipped`: `busy` (a request is being checked; `reconcile()`, then again), `no-scope` (a request of a guard made without `scope` is open; `reconcile()` once with the guard as it was, then again), `unreadable` (it cannot be decrypted; waiting does not help), `outside-range` (a value that cannot be carried). A value that cannot be decrypted is left out alone; `partial: true` saves the rest.
+- **An app already in use without `scope`** follows [Switching to `scope`](REFERENCE.en.md#switching-to-scope-account-migration) before it changes to the example above. Changed with a request still open, that request is `foreign` and holds up calls and backups of the same state.
+- When the contracts of the app are fixed, give `importBackup` `contracts: [address, ...]` too: rows of another contract are not written.
+- What a restore wrote is the rows with `changed: true`, nothing else. `applied: 'all'` means "all that was to be written was", so it is `'all'` too when there was nothing to write.
+- **On a device without the state, restore first and join after that.** The official `findDeployedContract` makes and stores a new maintenance key when there is none. It stays even when the request fails, and a later restore finds the key parted (`diverged`) and leaves it. `join()` above looks for the state first and prevents this. Only when a person chose "join as new", call `await vault.create(address, id, firstState)` and then join.
+- If it has happened already, restore again with the `seen` of that row: `importBackup(text, the same as before, { [r.key]: { take: 'backup', seen: r.seen } })`.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
 - Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
 - **Wallet refusals (S8) and moving:** a refused call, one moved aside (`<slot>.r.<id>`) or one that went past refused calls (`passedBy`, `passedRefused`) is never carried; what guards a double landing is the aside entry in the source device's journal, so the key is refused clearly instead of carried half: export skips it as `busy`, a file holding such marks is `unreadable`, and an import onto a device with an aside entry on that key is `busy` until it settled (BACKUP-FORMAT section 5).

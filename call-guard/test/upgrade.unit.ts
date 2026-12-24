@@ -20,8 +20,9 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, exists
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createCallGuard, FileJournalStore, PendingCallError, wasNotSent, eraOf, type JournalStore, type SettleResult } from '../src/index.ts';
+import { createCallGuard as createCallGuard0, FileJournalStore, PendingCallError, wasNotSent, eraOf, type JournalStore, type SettleResult } from '../src/index.ts';
 import { IndexedDbJournalStore } from '../src/browser.ts';
+const createCallGuard: typeof createCallGuard0 = (p, o) => createCallGuard0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const HERE = fileURLToPath(import.meta.url);
 const PW = 'upgrade-journal-password';

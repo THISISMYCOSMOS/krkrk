@@ -82,12 +82,20 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   hashOf: async (a: string | undefined) => stateHash(raw.get(a, 'vote')),
   writes: async (a: string | undefined) => ({ init: Number(localStorage.getItem(wKey('init', a)) ?? 0), guard: Number(localStorage.getItem(wKey('guard', a)) ?? 0), app: Number(localStorage.getItem(wKey('app', a)) ?? 0) }),
   call: async () => { try { const r = await guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
-  reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
+  /** The screen of an app: what landed is told, and acknowledged (I50: else its marker stays and holds the same request once). */
+  reconcile: async () => {
+    const rs = await guard.reconcile();
+    for (const r of rs) if (r.outcome === 'stored' && r.entry?.id) await guard.acknowledge(r.key, { id: r.entry.id });
+    return rs.map((r) => r.outcome).join(',');
+  },
   /** case 16: a pass is settling (the slow indexer), then a second one and a press of the same page */
   overlap: async () => {
     const words = (p: Promise<{ outcome: string }[]>) => p.then((rs) => rs.map((r) => r.outcome).join(','));
+    await guard.pending(); // the journal is open: its key takes longer than the 150 ms below on a busy machine
     const first = words(guard.reconcile()); await new Promise((r) => setTimeout(r, 150));
-    return Promise.all([first, words(guard.reconcile()), (window as any).cg.call()]);
+    // the press asks for what just landed and nobody was told: held once with that news (I50), and the next one goes
+    const second = words(guard.reconcile()), press = guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }).then(() => 'sent', (e) => (e instanceof PendingCallError && e.settled?.outcome === 'stored' ? 'landed before' : outcome(e)));
+    return [...await Promise.all([first, second, press]), await (window as any).cg.call()];
   },
   /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),

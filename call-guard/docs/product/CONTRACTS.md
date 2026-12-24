@@ -305,7 +305,7 @@ interface BackupPayload {
 | 4 | C8·C9·C13·Q7 lab | `LAB-CONTRACT.md` 3절 |
 | 5 | C7 flow, C10·C11 ui | U1(5.1 15줄 + 5.2 10판정 + 5.4 6줄 + 5.5 4줄), U2(15장) |
 
-## 8. vault·portable 불변 (V-I1–V-I18)
+## 8. vault·portable 불변 (V-I1–V-I19)
 
 표기: 키 k의 상태 `S(k)`, 메타 `M(k)`, `H`는 0.4, `gen(k) = M(k).generation`. "잠금 해제 시점" = vault 연산이 키 잠금을 놓는 때. P1·V1이 시험해요.
 
@@ -329,6 +329,7 @@ interface BackupPayload {
 | V-I16 | 비밀 안 나감 | 상태 평문·서명 키·비밀번호·유도 키가 사건·오류·로그·보고서·`doctor` 묶음·잠금 이름·겉 봉투에 0건. 임시 저장소는 메모리, 끝나면 캐시 비움 |
 | V-I17 | 잠금 순서 | guard 호출 잠금(`callLockOf`) → guard 키 → `…:all` → `…:<키>` → `…:index`, 역순 0. 정리가 guard 키를 쥔 채 호출 잠금을 물어보는 것만 예외(두 잠금 다 기다리지 않고 바로 `BUSY`, I18 R5). vault 잠금을 쥔 채 guard 호출 0 |
 | V-I18 | 저장 금지 값 | 저장물에 인덱서 id·커서·`startIndex` 0(0.9), 판정에 기기 시계 0(0.8) |
+| V-I19 | 있던 값도 센다 | `levelFactory`로 연 저장소에서, 여는 때 저장소에 있던 `(계약, id)`의 상태는 모두 색인에 있거나 `not-adopted`로 말함. 값은 그대로 |
 
 ## 9. 3.1 메모 (구현이 정한 것, 다섯째 물결)
 

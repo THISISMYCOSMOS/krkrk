@@ -1,0 +1,17 @@
+  31.3s wallet: ready, seed 3
+  70.5s PASS plain 1: replaced on chain: true; the key the contract takes is on the device: false
+ 124.5s PASS normal 1: ok, once more ok; replaced 2x; key on the device: true
+ 177.9s PASS cut 1: opened again: nothing said; key on the device: true; once more ok; replaced 2x
+ 233.4s PASS device 1: backup backup-made, restored on an empty device: restored; key there: true; once more ok; replaced 2x
+ 288.5s PASS refused 1: the wallet said no, call-guard says ok; replaced 1x; key on the device: true
+ 324.4s PASS plain 2: replaced on chain: true; the key the contract takes is on the device: false
+ 377.3s PASS normal 2: ok, once more ok; replaced 2x; key on the device: true
+ 430.9s PASS cut 2: opened again: nothing said; key on the device: true; once more ok; replaced 2x
+ 484.2s PASS device 2: backup backup-made, restored on an empty device: restored; key there: true; once more ok; replaced 2x
+ 539.3s PASS refused 2: the wallet said no, call-guard says ok; replaced 1x; key on the device: true
+ 575.0s PASS plain 3: replaced on chain: true; the key the contract takes is on the device: false
+ 628.0s PASS normal 3: ok, once more ok; replaced 2x; key on the device: true
+ 682.6s PASS cut 3: opened again: nothing said; key on the device: true; once more ok; replaced 2x
+ 736.6s PASS device 3: backup backup-made, restored on an empty device: restored; key there: true; once more ok; replaced 2x
+ 794.4s PASS refused 3: the wallet said no, call-guard says ok; replaced 1x; key on the device: true
+ 794.4s replaceAuthority() on a devnet: 0 round(s) not as expected, 39 hand-overs

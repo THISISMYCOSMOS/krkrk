@@ -24,7 +24,7 @@ const SPEC = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {}
 
 type Node = { value: string; up: Node | null };                             // one stored value and where it was written on
 type Open = { tx: string; next: string };
-interface Dev { name: string; now: Node | null; key: string | null; open: Open | null; code: string | null; holds: { values: string[]; key: string | null } | null; had: Set<string> }
+interface Dev { name: string; now: Node | null; key: string | null; open: Open | null; code: string | null; holds: { values: string[]; key: string | null } | null; had: Set<string>; first: Node | null }
 interface Made { by: string; file: File; code: string; now: Node; key: string | null; open: Open | null }
 const isAbove = (a: Node, b: Node) => { for (let n: Node | null = b.up; n; n = n.up) if (n === a) return true; return false; };
 
@@ -47,7 +47,7 @@ async function device(io: WorldIo, name: string, onBackup: (c: string | null) =>
 
 async function run(ops: Op[]) {
   const io = memoryWorld(), notice: (string | null)[] = [null, null, null], opens = [], S: StartSession[] = []; const C: (Joined | null)[] = [null, null, null];
-  const M: Dev[] = ['A', 'B', 'C'].map((name) => ({ name, now: null, key: null, open: null, code: null, holds: null, had: new Set() })), files: Made[] = []; let n = 0;
+  const M: Dev[] = ['A', 'B', 'C'].map((name) => ({ name, now: null, key: null, open: null, code: null, holds: null, had: new Set(), first: null })), files: Made[] = []; let n = 0;
   const next = { value: '' };
   for (const i of [0, 1, 2]) { opens.push(await device(io, M[i].name, (c) => { notice[i] = c; }, next)); S.push(await opens[i]()); }
   const txs = () => { const w = io.read(); return [...Object.keys(w.landed), ...Object.keys(w.mempool)]; };
@@ -64,7 +64,7 @@ async function run(ops: Op[]) {
       await s.recover(); settle(m);
       if (o.t === 'new') {
         if (m.now) continue;
-        const value = `new ${++n}`; const j = await s.joinAsNew(SPEC, { value }); assert.ok(j.ok, at); if (j.ok) C[o.d] = j.contract; m.now = { value, up: null }; m.key ??= m.name;
+        const value = `new ${++n}`; const j = await s.joinAsNew(SPEC, { value }); assert.ok(j.ok, at); if (j.ok) C[o.d] = j.contract; m.now = m.first = { value, up: null }; m.key ??= m.name;
       } else if (o.t === 'call') {
         if (!C[o.d]) continue;
         edit(io, (w) => { w.landOnSubmit = o.when === 'now'; }); const before = txs(), press = `press ${++n}`; next.value = `value ${n}`;
@@ -82,16 +82,18 @@ async function run(ops: Op[]) {
         if (!files.length) continue; const f = files[o.f % files.length];
         const r = await s.restoreBackup(f.file, f.code.toLowerCase());
         const own = !!m.open && f.open?.tx === m.open.tx;
-        const want = m.open && !own ? 'previous-call-open' : !m.now ? 'restored'
+        const wouldBe = m.open && !own ? 'previous-call-open' : !m.now ? 'restored'
           : m.now.value === f.now.value && !f.open ? 'backup-same' : m.now === f.now ? 'restored' : isAbove(f.now, m.now) ? 'backup-older' : isAbove(m.now, f.now) ? 'restored' : 'backup-parted';
+        // I143: "first time here" pressed by mistake, and nothing happened after it: the file's comes in its place, with its signing key
+        const mistaken = wouldBe === 'backup-parted' && m.now === m.first, want = mistaken ? 'restored' : wouldBe; if (mistaken) count('a mistaken first join gave way');
         assert.equal(r.advice.code, want, `${at}: ${JSON.stringify(r.report?.rows.map((x) => [x.verdict, x.outcome, x.detail]))} ${String(r.error)}`); // a call the file carries that this device never had in its journal, and whose result is not just what it holds: not "all is fine"
         const unsure = want === 'backup-older' && !!f.open && f.by !== m.name && !m.had.has(f.open.tx) && m.now!.value !== f.open.next; if (unsure) count("backup-older, but the file's open call is not known here");
         assert.equal(r.ok, ['restored', 'backup-same', 'backup-older'].includes(want) && !unsure, `${at} ${r.advice.text}`); count(want + (f.open && want === 'restored' ? ' with an open call' : ''));
-        const freshKey = m.key === null && f.key !== null;
+        const freshKey = (m.key === null || mistaken) && f.key !== null;
         if (want === 'restored') { m.now = f.now; if (f.open) { m.open = f.open; m.had.add(f.open.tx); } }
         if (freshKey) m.key = f.key;                                          // (every device with a state has a key: only an empty one takes it)
         settle(m);
-        if (r.ok) { const values = [f.now.value, ...(f.open ? [f.open.next] : [])]; if (!m.holds || (values.includes(m.now!.value) && f.key === m.key)) m.holds = { values, key: f.key }; if (m.code && m.code !== f.code && want === 'restored') { assert.match(r.advice.text, /own recovery code/, at); count('two codes, said so'); } m.code ??= f.code; }
+        if (r.ok) { const values = [f.now.value, ...(f.open ? [f.open.next] : [])]; if (!m.holds || (values.includes(m.now!.value) && f.key === m.key)) m.holds = { values, key: f.key }; if (m.code && m.code !== f.code && want === 'restored') { assert.match(r.advice.text, /keep using the recovery code this device showed before/, at); count('two codes, said so'); } m.code ??= f.code; }
         await join(o.d);
       }
       const st: any = await s.vault.forContract(ADDR).get(PSID); assert.equal(st?.value ?? null, m.now?.value ?? null, `${at}: the stored value`);
@@ -111,5 +113,5 @@ let steps = 0; const t0 = performance.now();
 await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 24, size: 'max' }), async (ops) => { steps += ops.length; await run([{ t: 'new', d: 0 }, ...ops]); }), { numRuns: RUNS, seed: SEED,
   // rare by chance: B took an earlier file, A made one mid-call, B went on, then that file onto B
   examples: [[[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'later' }, { t: 'make', d: 0 }, { t: 'block' }, { t: 'call', d: 1, when: 'now' }, { t: 'restore', d: 1, f: 1 }] as Op[]]] });
-for (const k of ['made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', "backup-older, but the file's open call is not known here", 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
+for (const k of ['made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', 'a mistaken first join gave way', "backup-older, but the file's open call is not known here", 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
 console.log(`ok I51-I53 model: ${RUNS} histories of 3 devices, ${steps} steps, seed ${SEED}: value, open calls, signing key, notice, code and the verdict as in the model after every step; ${JSON.stringify(Object.fromEntries([...seen].sort()))} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);

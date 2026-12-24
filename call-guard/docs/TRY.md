@@ -65,7 +65,13 @@ const guard = createCallGuard(providers, {
   sdk,                                                              // 진짜로는 빼요
 });
 
-console.log('reconcile:', (await guard.reconcile()).map((r) => `${r.outcome} (${r.detail})`));
+// 4) 끊긴 호출이 어떻게 됐는지. 들어간 것은 사용자가 안다고 할 때까지 다시 알려요: 보여 준 뒤에 acknowledge()
+const settled = await guard.reconcile();
+if (!settled.length) console.log('reconcile: nothing open');
+for (const r of settled) {
+  console.log(`reconcile: ${r.outcome} (${r.detail})`);
+  if (r.outcome === 'stored') await guard.acknowledge(r.key, { id: r.entry.id });
+}
 if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', privateStateId: 'ps1', circuitId: 'vote', args: [] }));
 console.log('비공개 상태:', await providers.privateStateProvider.get('ps1'), '/ 일지:', (await guard.pending()).entries.length, '건');
 ```
@@ -74,13 +80,13 @@ console.log('비공개 상태:', await providers.privateStateProvider.get('ps1')
 
 ```text
 $ node try-call-guard.mjs cut
-reconcile: []
+reconcile: nothing open
 노드가 거래를 받음 → 여기서 프로세스를 끊어요
 $ node try-call-guard.mjs
-reconcile: [ 'stored (landed in block 1; saved)' ]
+reconcile: stored (landed in block 1; saved; tell the user it is done: acknowledge(key, { id }) once they know, or the next press of the same request is not sent, once (I50))
 비공개 상태: { votes: 1 } / 일지: 0 건
 $ node try-call-guard.mjs call
-reconcile: []
+reconcile: nothing open
 callTx: { txId: 'fa2c6f11…63bc823', status: 'SucceedEntirely', blockHeight: 2, journal: 'removed', cleanup: [], result: undefined, private: { result: undefined, nextPrivateState: { votes: 2 } }, public: { txId: 'fa2c6f11…63bc823', status: 'SucceedEntirely', blockHeight: 2 } }
 비공개 상태: { votes: 2 } / 일지: 0 건
 ```
@@ -91,8 +97,8 @@ callTx: { txId: 'fa2c6f11…63bc823', status: 'SucceedEntirely', blockHeight: 2,
 
 다른 결과도 이 예시를 한두 줄 고쳐서 볼 수 있어요(새로 하기 전에 위 파일 셋을 지워요).
 
-- `dropped`: 가짜 SDK의 `submitTxAsync` 첫 줄에 `if (mode === 'precut') process.exit(1);`을 넣고 `node try-call-guard.mjs precut`(노드에 넘기기 전 끊김) → `node try-call-guard.mjs`. `reconcile: [ 'dropped (never handed to the node)' ]`, 비공개 상태 `null`, 일지 0건이에요.
-- `offline`: `chain.observe` 첫 줄에 `if (process.env.DOWN) throw new Error('fetch failed');`를 넣고 `node try-call-guard.mjs cut` → `DOWN=1 node try-call-guard.mjs`. `reconcile: [ 'offline (no answer from the chain: fetch failed)' ]`이고 일지 1건이 남아요. `DOWN` 없이 다시 실행하면 `stored`예요.
+- `dropped`: 가짜 SDK의 `submitTxAsync` 첫 줄에 `if (mode === 'precut') process.exit(1);`을 넣고 `node try-call-guard.mjs precut`(노드에 넘기기 전 끊김) → `node try-call-guard.mjs`. `reconcile: dropped (never handed to the node)`, 비공개 상태 `null`, 일지 0건이에요.
+- `offline`: `chain.observe` 첫 줄에 `if (process.env.DOWN) throw new Error('fetch failed');`를 넣고 `node try-call-guard.mjs cut` → `DOWN=1 node try-call-guard.mjs`. `reconcile: offline (no answer from the chain: fetch failed)`이고 일지 1건이 남아요. `DOWN` 없이 다시 실행하면 `stored`예요.
 
 가짜를 진짜로 바꿀 때:
 

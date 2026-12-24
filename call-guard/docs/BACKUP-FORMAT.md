@@ -30,8 +30,9 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
-| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`, 그리고 있으면 회로가 돌려준 값 `result`(I55) 포함; `req`는 뺌). `result`를 모르는 판도 이 파일을 그대로 열고, 그 값만 빠져요. S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) **비공개 상태가 없는 호출(I56)의 항목과 표시는 안 실려요**: 파일은 비공개 상태의 키마다 만들고, 자리 이름이 이 기기 일지의 비밀번호에 묶여 있어서 다른 기기가 못 찾아요. 시작 길은 그런 기록이 있으면 파일을 줄 때 말해요. |
+| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`, 그리고 있으면 회로가 돌려준 값 `result`(I55)와 요청 지문 `req`(I144) 포함. 0.1.1-rc3 이하의 파일에는 `req`가 없고, 꼴이 다른 `req`는 없는 것으로 봐요). `result`를 모르는 판도 이 파일을 그대로 열고, 그 값만 빠져요. S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) **비공개 상태가 없는 호출(I56)의 항목과 표시는 안 실려요**: 파일은 비공개 상태의 키마다 만들고, 자리 이름이 이 기기 일지의 비밀번호에 묶여 있어서 다른 기기가 못 찾아요. 시작 길은 그런 기록이 있으면 파일을 줄 때 말해요. |
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
+| `missing?` | 수(선택, I144). `partial: true`로 만들 때 빠진 값의 개수. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
@@ -47,6 +48,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 `importBackup`의 보고서는 거부 까닭을 `why`에 이름으로도 줘요(파일 전체: `file`·`password`·`contents`·`account`·`network`·`restarted`, 키마다: `open-call`·`tell-first`·`entry-unreadable`·`other-network`·`era`·`no-point`·`contract`). 비밀번호가 틀린 것과 봉인된 칸이 손상된 것은 둘 다 `password`예요(봉인만 보고는 가를 수 없음). `exportBackup`은 `held`에 실은 키와 그 해시를 줘요.
 
 내보내기는 봉인 전에 같은 검사를 스스로 돌려요. 그래서 이 코드가 쓴 파일이 이 검사에 걸리면 내보내기가 먼저 실패해요.
+
+**빈 파일과 일부만 든 파일(I140).** `exportBackup()`은 담은 것이 0이거나 `skipped`가 있으면 파일을 만들지 않고 `BackupIncompleteError`를 던져요. `partial: true`면 만들어요(시작 길이 이렇게 쓰고, 빠진 것을 문장으로 말해요). 그렇게 만든 빈 파일을 가져오면 `applied`는 `'none'`이에요. 형식은 바뀌지 않았어요.
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 

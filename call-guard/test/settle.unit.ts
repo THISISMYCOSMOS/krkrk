@@ -1,8 +1,9 @@
 // reconcile()/resolve() decisions with fake providers (no chain). node test/settle.unit.ts
 import assert from 'node:assert/strict';
-import { createCallGuard, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError, StaleDecisionError, wasNotSent } from '../src/index.ts';
+import { createCallGuard as createCallGuard0, MemoryJournalStore, keyOf, stateHash, InvariantError, CallNotStoredError, StaleDecisionError, wasNotSent } from '../src/index.ts';
 import { BUSY, JournalUnreadableError } from '../src/core/types.ts';
 import { hostname } from 'node:os';
+const createCallGuard: typeof createCallGuard0 = (p, o) => createCallGuard0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const store = new Map<string, unknown>();
 const chain = new Map<string, { status: string; blockHeight: number }>();

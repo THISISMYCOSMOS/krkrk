@@ -149,7 +149,7 @@ let fileMid: File; const B = device(io, 'B');
 
 // ---- 5. what a person can get wrong; nothing changes, one recommendation each
 {
-  const D = device(io), d = await D.open(); await newcomer(d, SPEC, 'other'); const before = JSON.stringify([await state(d), await D.db.keys().all()]);
+  const D = device(io), d = await D.open(); await newcomer(d, SPEC, 'other'); const before = JSON.stringify([await state(d), (await D.db.keys().all()).filter((k) => !k.includes('cg~r~'))]);
   const text = await fileA!.text(), foreign = await drawCode(), film = { size: 3e9, read: 0, slice() { this.read++; return { text: async () => '' }; }, async text() { this.read++; return ''; } }, rows: [string, unknown, unknown, AdviceCode][] = [
     ['a typing mistake', fileA!, codeA.replace(/^./, (c) => (c === '7' ? '8' : '7')), 'backup-code-typo'], ['no code', fileA!, '', 'backup-code-typo'], ['no code at all', fileA!, undefined, 'backup-code-typo'],
     ["another file's code", fileA!, foreign, 'backup-code-other'], ['a damaged file', new File([text.replace(/("data\\":\\")(.{40})/, (_m, p, q) => p + [...q].reverse().join(''))], 'x.cgbackup'), codeA, 'backup-code-other'],
@@ -159,8 +159,16 @@ let fileMid: File; const B = device(io, 'B');
   ];
   for (const [what, f, c, code] of rows) { const r = await d.restoreBackup(f as File, c as string); assert.deepEqual(said(r), [false, code], what); assert.equal(JSON.stringify([await state(d), (await D.db.keys().all()).filter((k) => !k.includes('cg~r~'))]), JSON.stringify([JSON.parse(before)[0], JSON.parse(before)[1]]), what); }
   assert.equal(film.read, 0, 'not read'); { let whole = 0; const pic = new File([new Uint8Array(4000)], 'x.png'); pic.text = async () => { whole++; return ''; }; await d.restoreBackup(pic, codeA); assert.equal(whole, 0, 'told from its first bytes'); }
-  assert.equal((await d.restoreBackup('﻿' + text, codeA)).advice.code, 'backup-parted', 'a text with a byte order mark opens; this device joined as new by mistake: not overwritten'); assert.equal((await state(d)).secret, 'other');
-  assert.equal(made(await d.makeBackup()).code === codeA, false, 'a file that was not taken does not change the code');
+  assert.equal((await d.restoreBackup('﻿' + text, codeA)).advice.code, 'restored', 'a text with a byte order mark opens; this device joined as new by mistake and did nothing since: the file takes its place'); assert.notEqual((await state(d)).secret, 'other');
+  assert.deepEqual(Object.values((await d.vault.record<any>('fresh')).made).map((x: any) => x.was?.secret), ['other'], 'what was there is kept'); await joined(d);
+  { // the same press after a request of its own landed, or after the app changed the state: that one went another way
+    for (const how of ['a request', 'the app'] as const) {
+      const u = await device(memoryWorld()).open(), calls = await newcomer(u, SPEC, 'other');
+      if (how === 'a request') assert.ok((await calls.vote('yes')).ok); else await u.vault.update(ADDR, PSID, (s: any) => ({ ...s, votes: 0, secret: 'other', note: 1 }));
+      assert.equal((await u.restoreBackup(text, codeA)).advice.code, 'backup-parted', how); assert.equal((await state(u)).secret, 'other');
+      assert.equal(made(await u.makeBackup()).code === codeA, false, 'a file that was not taken does not change the code'); u.stop();
+    }
+  }
   d.stop();
   const alien = device(io), al = await alien.open({}, {}, { coin: 'dd'.repeat(32) }); assert.deepEqual(said(await al.restoreBackup(fileA!, codeA)), [false, 'backup-other-account']); al.stop();
   const net = device(io), ns = await net.open({}, {}, { networkId: 'preview' }); const rn = await ns.restoreBackup(fileA!, codeA); assert.deepEqual(said(rn), [false, 'backup-other-network']); assert.match(rn.advice.text, /switch the wallet to that network/); ns.stop();
@@ -168,7 +176,7 @@ let fileMid: File; const B = device(io, 'B');
   const off = device(io), os = await off.open(); await newcomer(os); edit(io, (x) => { x.offline = true; });
   assert.deepEqual(said(await os.makeBackup()), [false, 'network-down']); assert.deepEqual(said(await os.restoreBackup(fileA!, codeA)), [false, 'network-down']); assert.deepEqual(said(await os.restoreBackup(fileA!, foreign)), [false, 'backup-code-other'], 'the code is checked without a connection');
   edit(io, (x) => { x.offline = false; }); assert.equal((await os.vault.record<any>('backup'))?.restoring, undefined); os.stop();
-  ok(`I53: ${rows.length} wrong files and codes (typing mistake / another file's code / not a backup file told apart; a 3 GB film is not read), another account, another network, a network started over, no connection: one recommendation each, nothing changed; joined as new by mistake, then restore -> backup-parted, not overwritten`);
+  ok(`I53: ${rows.length} wrong files and codes (typing mistake / another file's code / not a backup file told apart; a 3 GB film is not read), another account, another network, a network started over, no connection: one recommendation each, nothing changed; joined as new by mistake: the file takes its place while nothing was done with the new state, and is backup-parted after`);
 }
 
 // ---- 6. a call that is not settled: told, never a file that looks whole
@@ -277,11 +285,11 @@ let fileMid: File; const B = device(io, 'B');
 }
 { // a file of which one contract parts and the other is new here: both said, the code and the reminder follow
   const w = memoryWorld(), D = device(w), E = device(w); const d = await D.open(); await newcomer(d, SPEC, 'first'); await newcomer(d, SPEC2, 'second'); const f = made(await d.makeBackup());
-  const e = await E.open(); await newcomer(e, SPEC, 'by mistake'); const r = await e.restoreBackup(f.file, f.code); assert.deepEqual(said(r), [false, 'backup-parted']); assert.equal(r.advice.text, `${textOf('backup-parted', 'en')} ${NOTE.restRestored.en}`);
+  const e = await E.open(); assert.ok((await (await newcomer(e, SPEC, 'by mistake')).vote('no')).ok); const r = await e.restoreBackup(f.file, f.code); assert.deepEqual(said(r), [false, 'backup-parted']); assert.equal(r.advice.text, `${textOf('backup-parted', 'en')} ${NOTE.restRestored.en}`);
   assert.deepEqual([(await state(e)).secret, (await state(e, SPEC2.contractAddress)).secret], ['by mistake', 'second']); assert.equal((await e.vault.record<any>('backup')).restoring, undefined, 'it came to its end');
   assert.equal((await settled(e)).at(-1), 'backup-stale', 'no file holds what this device has now'); assert.equal(made(await e.makeBackup()).code, f.code, 'what came from the file goes on under its code'); assert.equal((await settled(e)).at(-1), null);
   // nothing taken in: nothing of that file is kept, its code neither
-  const g = await device(w).open(); await newcomer(g, SPEC, 'x'); await newcomer(g, SPEC2, 'y'); const no = await g.restoreBackup(f.file, f.code); assert.equal(no.advice.text, textOf('backup-parted', 'en')); assert.equal(await g.vault.record<any>('backup'), null); assert.equal((await settled(g)).at(-1), 'backup-missing'); for (const x of [d, e, g]) x.stop();
+  const g = await device(w).open(); for (const [spec, name] of [[SPEC, 'x'], [SPEC2, 'y']] as const) assert.ok((await (await newcomer(g, spec, name)).vote('no')).ok); const no = await g.restoreBackup(f.file, f.code); assert.equal(no.advice.text, textOf('backup-parted', 'en')); assert.equal(await g.vault.record<any>('backup'), null); assert.equal((await settled(g)).at(-1), 'backup-missing'); for (const x of [d, e, g]) x.stop();
   ok('I53: one contract of the file parted, the other restored: the sentence says both, the device takes over the code, and the reminder asks for a new file; when nothing was taken in, nothing is kept of it');
 }
 { // the mark of a running restore: only once the file has opened and something will be written, with the keys; no other conflict reads as one

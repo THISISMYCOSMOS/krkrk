@@ -51,7 +51,7 @@ assert.equal(cut.status, 1, 'cut: expected exit 1');
 assert.match(cut.stdout, /node accepted the tx/);
 const rerun = run();
 assert.equal(rerun.status, 0);
-assert.match(rerun.stdout, /reconcile: \[ 'stored \(landed in block 1; saved\)' \]/);
+assert.match(rerun.stdout, /reconcile: stored \(landed in block 1; saved; tell the user/);
 assert.match(rerun.stdout, /private state: \{ votes: 1 \} \/ journal: 0 entries/);
 const call = run('call');
 assert.equal(call.status, 0);

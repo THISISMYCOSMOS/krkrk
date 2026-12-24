@@ -15,8 +15,9 @@ export interface FileHandleLike {
   queryPermission?(o: { mode: 'readwrite' }): Promise<string>; requestPermission?(o: { mode: 'readwrite' }): Promise<string>;
 }
 /** wrote: the SHA-256 of what this device put there last, and of what it is about to put there. */
-export interface AutoRecord { handle: FileHandleLike; wrote: string[] }
-export interface AutoStore { get(): Promise<AutoRecord | null>; set(r: AutoRecord | null): Promise<void> }
+/** id: of one choice of a file. set(r, was): only while the stored record is still that choice (one transaction); false: it is not. */
+export interface AutoRecord { id: string; handle: FileHandleLike; wrote: string[] }
+export interface AutoStore { get(): Promise<AutoRecord | null>; set(r: AutoRecord | null, was?: string): Promise<boolean> }
 export interface AutoFile {
   /** Can this browser do it at all? */
   readonly able: boolean;
@@ -34,7 +35,6 @@ const MODE = { mode: 'readwrite' } as const;
 export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileHandleLike>) | undefined = (globalThis as any).showSaveFilePicker?.bind(globalThis)): AutoFile {
   let known: AutoRecord | null | undefined;
   void store.get().then((r) => { if (known === undefined) known = r; }, () => {}); // a press then need not wait for it
-  const keep = async (r: AutoRecord | null) => { await store.set(r); known = r; };
   const allowed = async (h: FileHandleLike) => { try { return (await h.queryPermission?.(MODE) ?? 'granted') === 'granted'; } catch { return false; } };
   /** The hash of what the file holds; '' when it holds nothing or is gone. */
   const inside = async (h: FileHandleLike): Promise<string> => {
@@ -60,27 +60,30 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       if (had) {
         const h = had.handle;
         if (!(await allowed(h)) && await h.requestPermission?.(MODE).catch(() => 'denied') !== 'granted') return 'paused';
-        const s = await stateNow(); if (s !== 'other') return s;
+        const s = await stateNow(); if (s !== 'other' && s !== 'off') return s; // off: switched off in another tab
       }
       let handle: FileHandleLike;
       try { handle = await picker!({ suggestedName, id: 'call-guard-backup', types: [{ description: 'Backup', accept: { 'application/octet-stream': ['.cgbackup'] } }] }); }
-      catch (e) { if ((e as Error)?.name === 'AbortError') return had ? 'other' : null; throw e; }
+      catch (e) { if ((e as Error)?.name === 'AbortError') return had && await stateNow() === 'other' ? 'other' : null; throw e; }
       // the browser has asked "replace it?" and emptied the file by now; one that it left as it is counts as replaced too
       const now = await inside(handle);
-      await keep({ handle, wrote: now ? [now] : [] });
-      return stateNow();
+      known = { id: globalThis.crypto.randomUUID(), handle, wrote: now ? [now] : [] };
+      await store.set(known);
+      const s = await stateNow(); return s === 'on' ? 'empty' : s; // whatever it holds, it is not this device's data yet
     },
     async write(text) {
       const r = known = await store.get();
       if (!r || !(await allowed(r.handle))) return false;
       const now = await inside(r.handle);
       if (now !== '' && !r.wrote.includes(now)) return false; // I92
-      await keep({ handle: r.handle, wrote: [await sha(text), ...(now ? [now] : [])] }); // first: a page that dies around close() still knows the file, whichever of the two it holds
+      const next = { ...r, wrote: [await sha(text), ...(now ? [now] : [])] };
+      if (!await store.set(next, r.id)) return false; // switched off, or another file chosen, meanwhile
+      known = next; // before the file: a page that dies around close() still knows the file, whichever of the two it holds
       const w = await r.handle.createWritable();
       try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; }
       return true;
     },
-    off: () => keep(null),
+    async off() { await store.set(null); known = null; },
   };
 }
 
@@ -94,9 +97,12 @@ export function idbAuto(dbName: string, of: string, idb: IDBFactory | undefined 
       if (!idb || !(await there())) return null; const k = await key, db = await open();
       try { return await new Promise((ok, bad) => { const q = db.transaction('file').objectStore('file').get(k); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => bad(q.error); }); } finally { db.close(); }
     },
-    async set(r) {
-      if (!idb || (r === null && !(await there()))) return; const k = await key, db = await open();
-      try { await new Promise<void>((ok, bad) => { const t = db.transaction('file', 'readwrite', { durability: 'strict' } as any); if (r) t.objectStore('file').put(r, k); else t.objectStore('file').delete(k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => bad(t.error); }); } finally { db.close(); }
+    async set(r, was) {
+      if (!idb || (r === null && !(await there()))) return true; const k = await key, db = await open();
+      try { return await new Promise<boolean>((ok, bad) => { const t = db.transaction('file', 'readwrite', { durability: 'strict' } as any), s = t.objectStore('file'); let done = true;
+        const put = () => { if (r) s.put(r, k); else s.delete(k); };
+        if (was === undefined) put(); else { const q = s.get(k); q.onsuccess = () => { if (q.result?.id === was) put(); else done = false; }; }
+        t.oncomplete = () => ok(done); t.onerror = t.onabort = () => bad(t.error); }); } finally { db.close(); }
     },
   };
 }

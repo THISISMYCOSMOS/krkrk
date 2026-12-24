@@ -63,6 +63,7 @@ export interface EntryFacts {
   scope?: string; // I27: the account the entry was written for
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
   refused?: string; // I35 (REPORT §1): the wallet said it refused to send it (reason 'refused-until-ttl' while pending)
+  refusedBy?: string; // I110: 'node': the node refused it, not the wallet (words only)
   passedBy?: string; // I35 (S8): a refused call a later call went past while it was open (reason 'double-landing' once it lands)
   cancelled?: string; // I54: a person stopped it before anything was handed over: it never will be
   privateStateId?: string; // '' (I56): a call without private state
@@ -192,6 +193,6 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
     return { outcome: 'dropped', action: 'delete', detail: `the indexer has none of its ids and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s): it can no longer land`, reason: 'expired' };
   }
   // I35: a refused call steps aside only on an answer of its own era's code (I37: across eras an empty answer proves nothing)
-  if (e.refused && !cross) return { outcome: 'pending', action: 'none', detail: `the wallet said it refused to send it (${e.refused}) and it is not on chain; kept until ${e.ttl} (+${marginMs / 1000} s) in case the wallet relayed it before refusing, never sent again, and the next call on this private state is not blocked by it (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'refused-until-ttl' };
+  if (e.refused && !cross) return { outcome: 'pending', action: 'none', detail: `${e.refusedBy === 'node' ? `the node refused it (${e.refused})` : `the wallet said it refused to send it (${e.refused})`} and it is not on chain; kept until ${e.ttl} (+${marginMs / 1000} s) in case ${e.refusedBy === 'node' ? 'an earlier copy of it is on its way' : 'the wallet relayed it before refusing'}, never sent again, and the next call on this private state is not blocked by it (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'refused-until-ttl' };
   return { outcome: 'pending', action: 'none', detail: `not on chain yet; it can still land until ${e.ttl} (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'not-on-chain' };
 }

@@ -6,7 +6,7 @@ import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, i
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { withStaging } from './staging.ts';
-import { BackupExportError, ExportOfflineError } from './errors.ts';
+import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
 import type { PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export interface ExportOptions {
@@ -25,6 +25,16 @@ export interface ExportOptions {
   keys?: Array<{ contractAddress: string; privateStateId: string }>;
   /** Carry the official SigningKeyExport too (default off, 1.4.2). */
   includeSigningKeys?: boolean;
+  /**
+   * Also a state whose call has handed nothing over yet (reserved, built), as it is stored, without that call. Only for a file
+   * that is written again before that call goes (./start keepBackup()): any other would be behind a moment later.
+   */
+  includeStarting?: boolean;
+  /**
+   * Default false: a file that would hold nothing, or not everything, is not made (BackupIncompleteError, with `skipped`), so
+   * nobody keeps one that brings nothing back. true: it is made, and the app says what `skipped` leaves out.
+   */
+  partial?: boolean;
   /** 'archive' (every key, 2.3.4) is the only kind a vault on another network can make. */
   kind?: 'backup' | 'archive';
   app?: string;
@@ -32,13 +42,13 @@ export interface ExportOptions {
 export interface ExportResult {
   file: string; backupId: string; carried: number;
   /** deployment (I64): the key is one of the journal of deployments: being made right now (nothing sent yet), of another network, or not readable. */
-  skipped: Array<{ key: string; reason: 'busy' | 'outside-range'; deployment?: 'open' | 'other-network' | 'unreadable' }>;
+  skipped: Array<{ key: string; reason: 'busy' | 'outside-range' | 'no-scope' | 'unreadable'; deployment?: 'open' | 'other-network' | 'unreadable' }>;
   /**
    * What is in the file: every key (journal key, or `signing-key:<address>`) with the hash of its state, and beside it the
    * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
    * device holds.
    */
-  held: Array<{ key: string; hashes: string[] }>;
+  held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
 }
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
@@ -63,6 +73,18 @@ async function pointAndState(vault: VaultPort, slot: Slot): Promise<{ meta: Port
   }
   return 'moving';
 }
+
+const LEFT_OUT: Record<ExportResult['skipped'][number]['reason'], string> = {
+  busy: 'a request on them is still being checked, or was refused a moment ago (run reconcile() and try again)',
+  'no-scope': 'a request on them was made by a guard without `scope`, and this one has a scope: run reconcile() once with a guard made as before (no scope, the same journal and private state store), then try again',
+  unreadable: 'they cannot be decrypted (damaged, or saved with another password): waiting does not help',
+  'outside-range': 'they hold values that call-guard cannot carry (see assertJournalable)',
+};
+/** One damaged value is left out and named, and does not keep the others from being saved. A password that is wrong is not one damaged value. */
+const unreadable = (err: unknown): 'unreadable' => {
+  if ((err as Error)?.name === 'PrivateStateDecryptionError') return 'unreadable';
+  throw err;
+};
 
 export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   if (!o || typeof o.password !== 'string' || !o.password) throw new BackupExportError('give the backup password');
@@ -97,7 +119,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     });
   } else {
     const l = await vault.list();
-    for (const u of l.unreadable) skipped.push({ key: u, reason: 'busy' });
+    for (const u of l.unreadable) skipped.push({ key: u, reason: 'unreadable' });
     targets = l.entries.map((e) => ({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, key: e.key, chosen: false }));
   }
   const seenKeys = new Set<string>();
@@ -138,17 +160,19 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
     catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
     if (entry?.landed !== undefined) entry = null; // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
-    if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // an unscoped call is still open (I29)
+    if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'no-scope' }); continue; } // an unscoped call is still open (I29)
     if (legacy && legacy.scope === undefined) landed.add(t.key);
+    if (entry && o.includeStarting && (entry.phase === 'reserved' || entry.phase === 'built')) entry = null;
     if (entry && entry.phase !== 'submitting' && entry.phase !== 'submitted') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (entry && entryFault(entry, scope, network.genesis)) { skipped.push({ key: t.key, reason: 'busy' }); continue; } // never carried (2.2.2)
     const slot = { kind: 'state' as const, key: t.key, contractAddress: t.contractAddress, privateStateId: t.privateStateId };
-    const got = await pointAndState(vault, slot);
+    const got = await pointAndState(vault, slot).catch(unreadable);
+    if (got === 'unreadable') { skipped.push({ key: t.key, reason: 'unreadable' }); continue; }
     if (got === null) { if (t.chosen) throw new BackupExportError('the vault holds no private state for a chosen key'); continue; }
     if (got === 'moving') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }
     taken.push({ slot, point: point(got.meta), state: got.state });
-    if (entry) { const { req: _req, ...rest } = entry; journal.push(rest); } // I50: the request fingerprint stays on this device (JournalEntry.req)
+    if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through
   }
 
   // signing keys (1.4.2, off by default)
@@ -158,10 +182,16 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     for (const raw of await vault.signingKeySlots()) {
       const addr = raw.toLowerCase();
       if (want && !want.has(addr)) continue;
-      const got = await pointAndState(vault, { kind: 'signing', key: `signing-key:${addr}`, contractAddress: addr });
+      const got = await pointAndState(vault, { kind: 'signing', key: `signing-key:${addr}`, contractAddress: addr }).catch(unreadable);
+      if (got === 'unreadable') { skipped.push({ key: `signing-key:${addr}`, reason: 'unreadable' }); continue; }
       if (got === null || got === 'moving' || got.meta.tombstone || got.meta.stateHash === 'opaque') { if (got === 'moving') skipped.push({ key: `signing-key:${addr}`, reason: 'busy' }); continue; }
       signing.push({ addr, point: point(got.meta), key: got.state });
     }
+  }
+
+  if (!o.partial) {
+    if (skipped.length) throw new BackupIncompleteError(`it would leave out ${skipped.length} of the values here: ${[...new Set(skipped.map((s) => s.reason))].map((x) => LEFT_OUT[x]).join('; ')}. { partial: true } makes the file without them`, skipped);
+    if (!taken.length && !signing.length && !deployments.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
   }
 
   // group per contract, official exports from the staging store
@@ -195,14 +225,15 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
     ...(deployments.length ? { deployments } : {}),
     ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
+    ...(skipped.length ? { missing: skipped.length } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
   const nextOf = new Map(journal.map((e) => [e.key, e.nextHash]));
-  const held = [
-    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])] })),
-    ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash] })),
+  const held: ExportResult['held'] = [
+    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])], generation: t.point.generation + (nextOf.get(t.slot.key) ? 1 : 0) })),
+    ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash], generation: s.point.generation })),
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);

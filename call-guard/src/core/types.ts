@@ -22,6 +22,10 @@ export interface Owner { pid: number; host: string; run: string }
  *    and none of its ids is on chain yet. Kept and asked again until chain time passes TTL + margin (a wallet that relayed
  *    before refusing would show it landing), but it does NOT block the next call on this private state: that call moves it
  *    aside (JournalEntry.slot) and asks the chain about its ids first and again right before its own bytes go.
+ *  - 'node-refused' (pending, I110): the node refused these bytes, and the chain does not show them. On the CallNotStoredError of the call
+ *    itself the entry is marked refused (refusedBy 'node'), so from then on it is 'refused-until-ttl' like one the wallet refused. On a
+ *    result: the node refused the last hand-over after callTx had answered (noResend with refusedBy 'node'): the same bytes never go
+ *    again. Either way the next call, of the same request too, asks the chain about it, right before its own bytes go, and goes past it.
  *  - 'refused-landed' (stored, I35 ACCEPTANCE-RC3 #1): a call the wallet refused landed after all (it was relayed before the
  *    refusal). Its private state is saved; its entry stays (journal 'kept', JournalEntry.landed) until the app acknowledges
  *    it (guard.acknowledge(key, { id })) or the next callTx / open() on this private state is stopped by it once
@@ -60,7 +64,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
  */
 export type SettleReason =
-  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'resent' | 'hand-over-refused' | 'no-wallet-answer'
+  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'node-refused' | 'resent' | 'hand-over-refused' | 'no-wallet-answer'
   | 'refused-landed' | 'landed-untold'
   | 'double-landing'
   | 'fail-entirely' | 'expired' | 'never-sent'
@@ -85,6 +89,7 @@ export interface JournalEntry {
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an unscoped (rc3 or scope-less) entry
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent (0.1.1-rc1 and earlier): read as 'v9' (I37)
   refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError) AND callTx reported that (WalletRefusedError), or a clearly different request went past a call whose last hand-over it had refused (then equal to noResend, and that request's result names it: CallResult.earlier). Kept until chain time passes TTL + margin; never sent again (I47); does not block the next call (it is moved aside)
+  refusedBy?: 'node';      // I110: with `refused` or `noResend`: not the wallet but the node said no (its pool turned these bytes away, or dropped them as invalid). Absent: the wallet, or the app
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
@@ -110,7 +115,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));

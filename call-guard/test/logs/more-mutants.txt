@@ -1,0 +1,56 @@
+call-guard mutation check: key replacement, node refusal, releaseUnsent, batch (I100-I130), 2026-12-24T11:53:40.594Z
+source: working tree at a735fe1 (uncommitted changes); node v22.23.5; copies: 4; stop at the first failing file
+tests (in this order): batch.unit.ts, release.unit.ts, noderefused.unit.ts, authority.unit.ts
+copies: /tmp/call-guard-more-mutants-a7SKWP, /tmp/call-guard-more-mutants-o20UjB, /tmp/call-guard-more-mutants-nKBIht, /tmp/call-guard-more-mutants-ypaJV9 (the real sources untouched)
+
+baseline (unmutated copy): batch.unit.ts ok 0s, release.unit.ts ok 3s, noderefused.unit.ts ok 3s, authority.unit.ts ok 11s
+
+A1 [I100] 넘기기 전에 새 키를 저장하지 않음: caught by authority.unit.ts
+    authority.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+A2 [I101] 체인이 받지 않는 키를 저장함: caught by authority.unit.ts
+    authority.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+A3 [I102] 유효 시간 뒤 여유를 기다리지 않고 키를 버림: caught by authority.unit.ts
+    authority.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+A4 [I103] 이 기기의 키를 계약이 받지 않아도 보냄: caught by authority.unit.ts
+    authority.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+A5 [I100] 다시 누르면 앞서 보낸 새 키 대신 또 새로 뽑음: caught by authority.unit.ts
+    authority.unit.ts (1s): AssertionError [ERR_ASSERTION]: the same new key
+N1 [I110] 이미 블록에 있는 거래의 사본(244)도 거절로 봄: caught by noderefused.unit.ts
+    noderefused.unit.ts (2s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N2 [I110] 노드가 거절해도 거절로 적지 않음: caught by noderefused.unit.ts
+    noderefused.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N3 [I110] 노드가 거절한 바이트를 같은 요청의 누름이 다시 보냄 (실행 중 검사도 뺌): caught by noderefused.unit.ts
+    noderefused.unit.ts (2s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N4 [I110] 늦게 온 노드의 거절을 지갑의 거절로 적음: caught by noderefused.unit.ts
+    noderefused.unit.ts (2s): AssertionError [ERR_ASSERTION]: nobody was told "refused"
+N5 [I110] 노드의 거절이 같은 요청은 지나가지 못하게 함: caught by noderefused.unit.ts
+    noderefused.unit.ts (2s): AssertionError [ERR_ASSERTION]: PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-24T12:04:08.343Z (chain time 2026-12-24T11:54:08.351Z)); reconc
+N6 [I110] 감싼 오류 안의 번호를 읽지 않음: caught by noderefused.unit.ts
+    noderefused.unit.ts (0s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+R1 [I120] 안 보낸 거래를 지갑에 알리지 않음: caught by release.unit.ts
+    release.unit.ts (1s): AssertionError [ERR_ASSERTION]: released
+R2 [I120] 일지 항목이 남아 있어도 코인을 풂: caught by release.unit.ts
+    release.unit.ts (2s): AssertionError [ERR_ASSERTION]: kept
+R3 [I120] 일지를 읽지 못해도 코인을 풂: caught by release.unit.ts
+    release.unit.ts (2s): AssertionError [ERR_ASSERTION]: unreadable
+R4 [I120] 취소한 뒤 늦게 답한 지갑의 코인을 풀지 않음: caught by release.unit.ts
+    release.unit.ts (1s): AssertionError [ERR_ASSERTION]: released
+R5 [I120] 지갑이 던진 오류가 호출의 결과를 바꿈: caught by release.unit.ts
+    release.unit.ts (0s): AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type undefined (undefined)
+R6 [I120] 답 없는 지갑을 끝없이 기다림: caught by release.unit.ts
+    release.unit.ts (2s): ^
+B1 [I130] 순서를 바로잡지 않음: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: 3,2,1
+B2 [I130] 따로 실패할 수 있는 호출을 묶어 보냄: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: Missing expected rejection.
+B3 [I130] 번호가 겹쳐도 그대로 보냄: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B4 [I130] 마지막 회로의 값만 돌려줌: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B5 [I130] 같은 요청을 회로만 보고 정함: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+B6 [I130] 호출 하나짜리 묶음을 받음: caught by batch.unit.ts
+    batch.unit.ts (0s): AssertionError [ERR_ASSERTION]: Missing expected exception.
+
+after restoring the copies: 4 patched files equal the source in every copy
+RESULT more mutants: 23/23 caught

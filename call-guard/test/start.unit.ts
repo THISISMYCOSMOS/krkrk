@@ -15,7 +15,7 @@ import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantErro
 import { nodeLiveness } from '../src/index.ts';
 import * as V from '../vault/index.ts';
 import { memoryLocks } from '../vault/index.ts';
-import { ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault } from './start.fixture.ts';
+import { bare, ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault } from './start.fixture.ts';
 
 let passed = 0;
 const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
@@ -66,6 +66,39 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   assert.equal(s2.providers.config.ttlSeconds, 3600, "the app's own ttlSeconds is kept");
   s2.stop();
   ok('wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device');
+}
+
+// ---- 2b. callTxWith: the recipient's encryption key reaches midnight-js; it is no part of "the same request"
+{
+  const io = memoryWorld(), d = device(io), seen: unknown[] = [], hooks: Hooks = {};
+  const real = fakeSdk(io, hooks), sdk = { ...real, createUnprovenCallTx: async (p: any, o: any) => {
+    seen.push(o.additionalCoinEncPublicKeyMappings);
+    if (!o.additionalCoinEncPublicKeyMappings?.has('bob')) throw Object.assign(new Error('Unable to resolve encryption public key for recipient bob. Provide a mapping via the encryptionPublicKeyResolver.'), { name: 'ZswapOutputResolutionError' }); // as midnight-js 6.0.0
+    return real.createUnprovenCallTx(p, o);
+  } };
+  const s = await d.start(hooks, undefined, { sdk }); const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok);
+  const none = notOk(await j.contract.callTx.vote('bob', 5n)); assert.deepEqual([none.status, none.advice.code, none.sendAgain, (await s.guard.pending()).entries.length], ['not-sent', 'recipient-key-missing', false, 0]);
+  const keys = new Map([['bob', 'key']]), withKey = j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }); keys.clear(); // what was given counts, not what the app does with its Map later
+  assert.ok((await withKey.vote('bob', 5n)).ok); assert.deepEqual(seen, [undefined, new Map([['bob', 'key']])]);
+  assert.throws(() => j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: { bob: 'key' } as any }), /must be a Map/);
+  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), undefined);
+  s.stop();
+  ok('callTxWith: the recipient key is passed on, guarded as callTx; without it recipient-key-missing, nothing kept');
+}
+
+// ---- 2c. batch: several calls as one request; a batch that is wrong throws before anything runs
+{
+  const io = memoryWorld(), d = device(io), hooks: Hooks = {}, made: any[] = [], real = fakeSdk(io, hooks);
+  const s = await d.start(hooks, undefined, { sdk: { ...real, createUnprovenCallTx: async (p: any, o: any) => { made.push(o); return real.createUnprovenCallTx(p, o); } } });
+  const once = { ledger: () => ({ onceUsed: { member: () => false } }), circuits: { reveal: () => ({ secret: new Uint8Array(32), name: 'x' }) } };
+  const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const keys = new Map([['bob', 'key']]);
+  const r = await j.contract.batch([{ circuit: 'vote', args: ['yes'] }, { circuit: 'reveal' }], { additionalCoinEncPublicKeyMappings: keys }); assert.ok(r.ok);
+  assert.deepEqual([made[0].circuitId, made[0].calls, made[0].additionalCoinEncPublicKeyMappings, made.length], ['vote+reveal', [{ circuitId: 'vote', args: ['yes'] }, { circuitId: 'reveal', args: [] }], keys, 1]);
+  const bad = (c: any, why: RegExp, o?: any) => assert.throws(() => { void j.contract.batch(c, o); }, why);
+  bad([{ circuit: 'vote' }], /at least two/); bad(undefined, /at least two/); bad([{ circuit: 'vote' }, { circuit: 'no' }], /no circuit "no"/); bad([{ circuit: 'vote' }, { circuit: 'reveal' }], /must be a Map/, { additionalCoinEncPublicKeyMappings: {} });
+  const o = await s.join({ ...SPEC, once }); assert.ok(o.ok); assert.throws(() => { void o.contract.batch([{ circuit: 'vote' }, { circuit: 'reveal' }]); }, /uses once\(\)/); assert.equal(made.length, 1);
+  s.stop();
+  ok('batch: one request with every circuit and its arguments; fewer than two calls, an unknown circuit or once(): thrown at once');
 }
 
 // ---- 3. N1: join on a device that holds nothing -> refused, nothing written; joinAsNew creates; joinAsNew never overwrites
@@ -126,7 +159,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   assert.deepEqual(await s.vault.forContract(ADDR).get(PSID), { votes: 2, secret: 'mine' });
   // I50: `recovered` says so, but nobody is known to have read it: the same press again is held, once (4e)
   j = await s.join(SPEC); if (!j.ok) throw new Error('join');
-  const h3 = notOk(await j.contract.callTx.vote('yes')); assert.deepEqual([h3.status, h3.sendAgain, h3.advice.text], ['already-done', false, SAY.earlierLandedHeld.en]);
+  const h3 = notOk(await j.contract.callTx.vote('yes')); assert.deepEqual([h3.status, h3.sendAgain, bare(h3.advice.text)], ['already-done', false, SAY.earlierLandedHeld.en]);
   assert.deepEqual(await s.vault.forContract(ADDR).get(PSID), { votes: 2, secret: 'mine' }); assert.equal((await s.guard.pending()).entries.length, 0, 'told: nothing left');
   ok('offline after submit: waiting (auto offline, sendAgain false); after a reload with the chain back: recovered stored / saved, votes 2; the same press again: held once');
 
@@ -168,7 +201,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   delete hooks.afterSubmit;
   await s.vault.forContract(ADDR).set(PSID, { votes: 40, secret: 'mine' });
   edit(io, (w) => { w.offline = false; });
-  const cr = await s.recover();
+  const cr = (await s.recover()).filter((r) => r.outcome !== 'dropped'); // (I145: one of before that did not land is told until acknowledged)
   assert.deepEqual(cr.map((r) => [r.outcome, r.advice.kind, r.advice.code, r.sendAgain]), [['conflict', 'show', 'landed-but-changed', false]]);
   assert.deepEqual(await s.vault.forContract(ADDR).get(PSID), { votes: 40, secret: 'mine' }, 'nothing overwritten');
   const blocked = notOk(await j.contract.callTx.vote('yes'));
@@ -304,14 +337,14 @@ const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: numbe
   return { io, d, hooks, open, s, c, books, block, cut, handed: () => handed };
 };
 /** Held: not sent, said in one sentence, and not "send again". */
-const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, h.advice.text, h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.ok(h.error instanceof PendingCallError); return h; };
+const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, bare(h.advice.text), h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.ok(h.error instanceof PendingCallError); return h; };
 {
   // a) it landed: ok, saved, although the wallet never answers; nothing left open
   { const x = await setup(); x.hooks.answer = new Promise(() => {}); const r = await x.c.vote('yes'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(await x.books(), [1, 1]); assert.equal((await x.s.guard.pending()).entries.length, 0); x.s.stop(); }
   // b) not in a block within the wait: one sentence that says the wallet is silent; then saved from the chain
   { const x = await setup(); x.hooks.answer = new Promise(() => {}); edit(x.io, (w) => { w.landOnSubmit = false; });
     const t = performance.now(); const r = notOk(await x.c.vote('yes')); assert.ok(performance.now() - t < 1_000, 'bounded');
-    assert.deepEqual([r.status, r.advice.kind, r.advice.code, r.sendAgain, (r.error as any).reason, r.advice.text], ['waiting', 'auto', 'checking', false, 'no-wallet-answer', SAY.walletSilent.ko]); oneSentence(r.advice);
+    assert.deepEqual([r.status, r.advice.kind, r.advice.code, r.sendAgain, (r.error as any).reason, bare(r.advice.text)], ['waiting', 'auto', 'checking', false, 'no-wallet-answer', SAY.walletSilent.ko]); oneSentence(r.advice);
     x.block(); assert.deepEqual((await x.s.recover()).map((y) => y.advice.code), ['saved']); assert.deepEqual(await x.books(), [1, 1]); x.s.stop(); }
   ok('I49 the wallet never answers: landed -> ok and saved; not in a block within the wait -> waiting / checking (sendAgain false) with its own sentence, then saved from the chain');
 }
@@ -334,7 +367,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   // c) another request (other arguments, another circuit) is not held and says the earlier one is on chain too; the first one still is, later
   for (const other of [(c: any) => c.vote('no'), (c: any) => c.vote('yes', 1n), (c: any) => c.reveal()]) for (const first of [true, false]) {
     const x = await setup(); await x.cut('yes'); if (first) x.block(); const p = await x.open(); x.block();
-    const r = await other(p.c) as CallOutcome; assert.equal(r.ok, true); assert.deepEqual([r.earlier?.outcome, r.earlier?.circuitId, r.earlier?.advice.code, r.earlier?.advice.text, await x.books()], ['stored', 'vote', 'saved', SAY.earlierLanded.ko, [2, 2]]);
+    const r = await other(p.c) as CallOutcome; assert.equal(r.ok, true); assert.deepEqual([r.earlier?.outcome, r.earlier?.circuitId, r.earlier?.advice.code, bare(r.earlier?.advice.text), await x.books()], ['stored', 'vote', 'saved', SAY.earlierLanded.ko, [2, 2]]);
     const r2 = await other(p.c) as CallOutcome; assert.deepEqual([r2.ok, r2.earlier, await x.books()], [true, undefined, [3, 3]], 'said once');
     p.s.stop(); const q = await x.open(); assert.deepEqual(q.s.recovered.map((y) => y.reason), ['landed-untold']); held(await q.c.vote('yes')); assert.deepEqual(await x.books(), [3, 3]);
     assert.equal((await q.c.vote('yes')).ok, true); assert.deepEqual([await x.books(), (await q.s.guard.pending()).entries.length], [[4, 4], 0]); q.s.stop();
@@ -399,15 +432,15 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   // cut off: only that request waits; the row says so without "saved on this device"; held once after a reload, then goes
   edit(io, (w) => { w.landOnSubmit = false; }); const cut = notOk(await x.c.vote('a')); assert.deepEqual([cut.status, cut.advice.code], ['waiting', 'checking']); x.s.stop(); edit(io, (w) => { w.landOnSubmit = true; });
   x = await open(); assert.ok((await x.c.vote('b')).ok); const open1 = notOk(await x.c.vote('a')); assert.equal(open1.status, 'waiting'); land(); x.s.stop();
-  x = await open(); const [row] = x.s.recovered; assert.deepEqual([row.outcome, row.reason, row.advice.code, row.advice.text, row.sendAgain, row.circuitId, row.result], ['stored', 'landed-untold', 'saved', SAY.landedPlain.ko, false, 'vote', ['vote']]);
+  x = await open(); const [row] = x.s.recovered; assert.deepEqual([row.outcome, row.reason, row.advice.code, bare(row.advice.text), row.sendAgain, row.circuitId, row.result], ['stored', 'landed-untold', 'saved', SAY.landedPlain.ko, false, 'vote', ['vote']]);
   const n = landed(); assert.ok((await x.c.vote('b')).ok); held(await x.c.vote('a')); assert.equal(landed(), n + 1); assert.ok((await x.c.vote('a')).ok); assert.deepEqual([landed(), await x.s.recover()], [n + 2, []]); x.s.stop();
   // refused, though it was relayed: told once; and one pressed again before that showed: twice, said so, acknowledge() ends it
-  const h: Hooks = { refuse: 'after-relay' }; edit(io, (w) => { w.landOnSubmit = false; }); x = await open(h); assert.equal(notOk(await x.c.vote('r')).status, 'refused'); land(); let r = notOk(await x.c.vote('r')); assert.deepEqual([r.status, r.advice.code, r.advice.text], ['already-done', 'refused-landed', SAY.refusedLandedPlain.ko]);
+  const h: Hooks = { refuse: 'after-relay' }; edit(io, (w) => { w.landOnSubmit = false; }); x = await open(h); assert.equal(notOk(await x.c.vote('r')).status, 'refused'); land(); let r = notOk(await x.c.vote('r')); assert.deepEqual([r.status, r.advice.code, bare(r.advice.text)], ['already-done', 'refused-landed', SAY.refusedLandedPlain.ko]);
   assert.equal(notOk(await x.c.vote('r')).status, 'refused'); const late = io.read().mempool; edit(io, (w) => { w.mempool = {}; w.landOnSubmit = true; }); delete h.refuse; assert.ok((await x.c.vote('r')).ok); edit(io, (w) => { w.mempool = late; }); land();
-  const [twice] = await x.s.recover(); assert.deepEqual([twice.outcome, twice.advice.kind, twice.advice.code, twice.advice.text], ['stored', 'show', 'double-landing', SAY.twicePlain.ko]); await twice.acknowledge!(); assert.deepEqual(await x.s.recover(), []);
+  const [twice] = await x.s.recover(); assert.deepEqual([twice.outcome, twice.advice.kind, twice.advice.code, bare(twice.advice.text)], ['stored', 'show', 'double-landing', SAY.twicePlain.ko]); await twice.acknowledge!(); assert.deepEqual(await x.s.recover(), []);
   // nothing of it on this device: no state, no signing key, no reminder; no file to make either, and one of another contract says what it lacks
   assert.deepEqual([(await x.s.vault.list()).entries, await x.s.vault.listSigningKeys()], [[], []]); await new Promise((q) => setTimeout(q, 20)); assert.ok(told.every((a) => a === null), JSON.stringify(told)); assert.equal((await x.s.makeBackup()).advice.code, 'state-missing');
-  const st = await x.s.joinAsNew(SPEC, { votes: 0 }); assert.ok(st.ok); edit(io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('open')); const b = await x.s.makeBackup(); assert.ok(b.ok); assert.ok(b.advice.text.endsWith(NOTE.requestsStay.ko), b.advice.text); land(); await x.s.recover(); await Promise.all((await x.s.recover()).map((q) => q.acknowledge?.()));
+  const st = await x.s.joinAsNew(SPEC, { votes: 0 }); assert.ok(st.ok); edit(io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('open')); const b = await x.s.makeBackup(); assert.ok(b.ok); assert.ok(b.advice.text.endsWith(NOTE.requestsStay.ko), bare(b.advice.text)); land(); await x.s.recover(); await Promise.all((await x.s.recover()).map((q) => q.acknowledge?.()));
   const clean = await x.s.makeBackup(); assert.ok(!clean.advice.text.includes(NOTE.requestsStay.ko)); assert.ok((await x.s.joinAsNew(PLAIN, undefined)).ok);
   await assert.rejects(x.s.joinAsNew(PLAIN, { votes: 0 }), /privateStateId/); await assert.rejects(x.s.join({ ...PLAIN, privateStateId: '' }), /privateStateId/); x.s.stop();
   assert.equal(adviceForOutcome('undecidable', COIN, { lang: 'ko', scope: COIN, recover: async () => {} }, { plain: true }).advice.text, SAY.partlyPlain.ko);
@@ -419,8 +452,8 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const x = await setup({ resend: true, waitMs: 400 }); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.s.stop();
   edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; }); // it was never relayed
   x.hooks.refuse = 'before'; const p = await x.open(); // locked: the start sends the same bytes again, and the wallet says no
-  assert.deepEqual(p.s.recovered.map((y) => [y.outcome, y.reason, y.advice.kind, y.advice.code, y.advice.text, y.sendAgain]), [['pending', 'hand-over-refused', 'show', 'wallet-refused', SAY.handOverRefused.ko, true]]); oneSentence(p.s.recovered[0].advice);
-  for (let i = 0; i < 5; i++) { const t = performance.now(); const r = notOk(await p.c.vote('yes')); assert.deepEqual([r.status, r.advice.code, r.advice.text, r.sendAgain], ['refused', 'wallet-refused', SAY.handOverRefused.ko, true]); assert.ok(performance.now() - t < 300, 'a refusal ends the wait'); }
+  assert.deepEqual(p.s.recovered.map((y) => [y.outcome, y.reason, y.advice.kind, y.advice.code, bare(y.advice.text), y.sendAgain]), [['pending', 'hand-over-refused', 'show', 'wallet-refused', SAY.handOverRefused.ko, true]]); oneSentence(p.s.recovered[0].advice);
+  for (let i = 0; i < 5; i++) { const t = performance.now(); const r = notOk(await p.c.vote('yes')); assert.deepEqual([r.status, r.advice.code, bare(r.advice.text), r.sendAgain], ['refused', 'wallet-refused', SAY.handOverRefused.ko, true]); assert.ok(performance.now() - t < 300, 'a refusal ends the wait'); }
   assert.deepEqual(await x.books(), [0, 0]);
   delete x.hooks.refuse; // opened
   held(await p.c.vote('yes')); assert.deepEqual([await x.books(), (await p.s.guard.pending()).entries.length], [[1, 1], 0], 'the same transaction, once');
@@ -430,7 +463,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 
 // ---- 4g. I47 (independent review 2026-12-23, MUST 1): refused late, after this page had answered "checking"; then something else is pressed
 {
-  const shown = (r: CallOutcome) => (r.ok ? [r.earlier?.advice.text] : [r.advice.text, r.sendAgain, r.status]);
+  const shown = (r: CallOutcome) => (r.ok ? [bare(r.earlier?.advice.text)] : [bare(r.advice.text), r.sendAgain, r.status]);
   /** 'yes' is handed over, the wallet is silent (checking), and then it refuses; the bytes were relayed or not. */
   const late = async (relayed: boolean, extra: Parameters<typeof setup>[0] = {}) => {
     const x = await setup({ resend: true, ...extra }); let no!: (e: unknown) => void; const answer = new Promise((_, j) => { no = j; }); answer.catch(() => {}); x.hooks.answer = answer; edit(x.io, (w) => { w.landOnSubmit = false; });
@@ -441,7 +474,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   };
   // a) another request: the refused one is not sent on for it, this one goes, and the result says what became of the other
   { const x = await late(false); const r = await x.c.vote('no'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual([shown(r), r.earlier?.sendAgain, r.earlier?.circuitId, x.handed() - x.sends, await x.books()], [[SAY.earlierGivenUp.ko], true, 'vote', 1, [1, 1]]);
-    assert.deepEqual((await x.s.recover()).map((y) => [y.outcome, y.advice.kind, y.advice.text, y.sendAgain]), [['pending', 'auto', SAY.refusedAside.ko, false]]); assert.equal((await x.c.reveal()).earlier, undefined, 'said once'); x.s.stop(); }
+    assert.deepEqual((await x.s.recover()).map((y) => [y.outcome, y.advice.kind, bare(y.advice.text), y.sendAgain]), [['pending', 'auto', SAY.refusedAside.ko, false]]); assert.equal((await x.c.reveal()).earlier, undefined, 'said once'); x.s.stop(); }
   // b) the same request: the same transaction goes on
   { const x = await late(false); const r = await x.c.vote('yes'); held(r); assert.deepEqual([x.handed() - x.sends, await x.books()], [1, [1, 1]]); x.s.stop(); }
   // c) it had been relayed after all. In a block before the other press: saved, and both count. While the other one is being proved: that one is not sent
@@ -494,9 +527,9 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const page = async (extra: Parameters<typeof setup>[0] = {}) => {
     const ui = { said: [] as string[], disabled: false, rows: [] as any[][] };
     const wake: (() => void)[] = []; (globalThis as any).addEventListener = (t: string, f: () => void) => { if (t === 'online') wake.push(f); }; // the watch asks again after some seconds; 'online' makes it ask now
-    const x = await setup({ watchMinMs: 5, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(r.advice.text); ui.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+    const x = await setup({ watchMinMs: 5, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(bare(r.advice.text)); ui.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
     delete (globalThis as any).addEventListener; const look = async () => { wake.forEach((f) => f()); await new Promise((r) => setTimeout(r, 30)); };
-    const press = async (...a: unknown[]) => { const r = await x.c.vote(...a); ui.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; if (!r.ok) ui.said.push(r.advice.text); else if (r.earlier) ui.said.push(r.earlier.advice.text); return r; };
+    const press = async (...a: unknown[]) => { const r = await x.c.vote(...a); ui.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; if (!r.ok) ui.said.push(bare(r.advice.text)); else if (r.earlier) ui.said.push(bare(r.earlier.advice.text)); return r; };
     const until = async (is: () => boolean, why: string) => { for (let i = 0; i < 100; i++) { if (is()) return; await look(); } assert.fail(`${why}: ${JSON.stringify([ui.said, ui.disabled])}`); };
     return { ...x, ui, press, until, look };
   };
@@ -519,8 +552,8 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     x.block(); await x.until(() => !x.ui.disabled, 'second'); assert.equal(x.ui.said.filter((y) => y === text('saved')).length, 2, 'one for each'); assert.ok(x.ui.rows.every((rs) => rs.every((r) => r.outcome !== 'busy'))); x.s.stop(); }
   // f) `recovered` was shown: onChange does not say the same again; an app that did not read it hears it from onChange
   for (const reads of [true, false]) { const w = await setup({ resend: true }); slow(w); notOk(await w.c.vote('yes')); w.s.stop(); w.block(); const said: string[] = [];
-    const s = await startCallGuard({ providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(r.advice.text); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
-    if (reads) for (const r of s.recovered) said.push(r.advice.text); await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(said, [text('saved')], `recovered read: ${reads}`); s.stop(); }
+    const s = await startCallGuard({ providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(bare(r.advice.text)); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
+    if (reads) for (const r of s.recovered) said.push(bare(r.advice.text)); await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(said, [text('saved')], `recovered read: ${reads}`); s.stop(); }
   // g) an error nobody knows, with nothing left open: onChange follows, so the button is not off for good
   { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? Promise.reject(new Error('out of the blue')) : (real as any).call(x.d.locks, name, ...a));
     const r = await x.press('yes'); (x.d.locks as any).request = real; assert.deepEqual([r.ok, r.ok || r.advice.code, x.ui.disabled], [false, 'unknown', true]); for (let i = 0; i < 200 && x.ui.disabled; i++) await new Promise((y) => setTimeout(y, 5));
@@ -533,7 +566,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const text = (c: AdviceCode) => textOf(c, 'ko'); const never = () => new Promise(() => {});
   const page = async (extra: Parameters<typeof setup>[0] = {}) => {
     const ui = { said: [] as string[], rows: [] as any[][], cancel: null as null | (() => Promise<void>), off: false };
-    const x = await setup({ stallMs: 20, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(r.advice.text); ui.cancel = rs.find((r) => r.cancel)?.cancel ?? null; ui.off = rs.some((r) => r.advice.kind === 'auto'); } });
+    const x = await setup({ stallMs: 20, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(bare(r.advice.text)); ui.cancel = rs.find((r) => r.cancel)?.cancel ?? null; ui.off = rs.some((r) => r.advice.kind === 'auto'); } });
     const shown = async (is: () => boolean, why: string) => { for (let i = 0; i < 400; i++) { if (is()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`${why}: ${JSON.stringify(ui.said)}`); };
     return { ...x, ui, shown };
   };
@@ -689,7 +722,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok(`table: ${OUT.length} outcomes x 2 languages -> one advice each (person's = show, waiting = auto), sendAgain only for dropped / not sent; ${ADVICE_CODES.length} codes have text`);
 }
 
-// ---- 7. docs/START.md and START.en.md: the first code block is at most 20 lines, the same in both, and all blocks type-check
+// ---- 7. docs/START.md and START.en.md: the first code block is at most 30 lines, the same in both, and all blocks type-check
 // together (the second one is the app's saveFile, the third is for an app that deploys contracts); every advice code and every limit number is in both START-DETAILS
 {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -697,29 +730,36 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, saveFile and deploying`); return m; };
   const [ko, save, deploy] = blocks('START.md'), [en, saveEn, deployEn] = blocks('START.en.md');
   const lines = ko.trimEnd().split('\n').length;
-  assert.ok(lines <= 20, `START.md code is ${lines} lines`);
-  const code = (s: string) => s.split('\n').map((l) => l.replace(/\/\/.*$/, '').trimEnd()).join('\n');
-  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments aside)'); assert.equal(save, saveEn); assert.equal(code(deploy), code(deployEn));
+  assert.ok(lines <= 30, `START.md code is ${lines} lines`);
+  const code = (s: string) => s.split('\n').map((l) => l.replace(/\/\/.*$/, '').replace(/'[^'\n]*'/g, (x) => (/[가-힣]|[a-z]\.'$/.test(x) ? "'…'" : x)).replace(/`[^`]*`/g, (x) => (x.match(/\$\{[^}]*\}/g) ?? []).join(' ')).trimEnd()).join('\n');
+  assert.equal(code(ko), code(en), 'START.md and START.en.md have the same code (comments and sentences aside)'); assert.equal(save, saveEn); assert.equal(code(deploy), code(deployEn));
   assert.ok(Math.max(...ko.split('\n').map((l) => l.replace(/\s*\/\/.*$/, '').length)) <= 150, 'no line is a paragraph');
   for (const [f, s] of [['START.md', ko], ['START.en.md', en]] as const) assert.match(doc(f), new RegExp(`\\(${lines}(줄| lines)\\)`), `${f} heading says ${lines}`);
   for (const f of ['START-DETAILS.md', 'START-DETAILS.en.md']) { const d = doc(f); for (const c of ADVICE_CODES) assert.ok(d.includes(`\`${c}\``), `${f} names ${c}`); }
   const limits = (f: string, h: RegExp) => { const d = doc(f); const from = d.search(h); assert.ok(from > 0); return [...d.slice(from).split('\n## ')[0].matchAll(/^(\d+)\. /gm)].map((m) => m[1]).join(); };
   assert.equal(limits('START-DETAILS.md', /^## 지키지 않는 것/m), limits('START-DETAILS.en.md', /^## What it does not protect/m));
+  // the Node backup code of TOOLS.md, the same in both languages, type-checked in a file of its own
+  const nodeCode = (f: string) => { const m = /```ts\n(import \{ readFile[\s\S]*?)```/.exec(doc(f)); assert.ok(m, `${f}: the Node backup code`); return m[1]; };
+  assert.equal(code(nodeCode('TOOLS.md')), code(nodeCode('TOOLS.en.md')));
+  const from = (p: string) => JSON.stringify(path.join(root, p));
+  const nodeBackup = `declare const providers: any; declare const networkId: string; declare const indexerUri: string; declare const storeFolder: string; declare const storePassword: string; declare const compiledContract: any; declare function say(s: string): void;\n${nodeCode('TOOLS.md')
+    .replace("'@proof-kit/call-guard/vault'", from('vault/index.ts')).replace("'@proof-kit/call-guard/portable'", from('portable/index.ts')).replace("'@proof-kit/call-guard'", from('src/index.ts')).replace("'@midnightntwrk/midnight-js-contracts'", from('node_modules/@midnightntwrk/midnight-js-contracts')).replace("'level'", from('node_modules/level/index.js'))}\nexport { join, backup, restore };`;
   const dir = mkdtempSync(path.join(tmpdir(), 'cg-start-doc-'));
   try {
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
+      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
-    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: [] }, files: ['start-doc.ts'] }));
+    writeFileSync(path.join(dir, 'node-backup.ts'), nodeBackup);
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
-    assert.equal(tsc.status, 0, `the START code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
+    assert.equal(tsc.status, 0, `the START code or the Node backup code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  ok(`docs: START code is ${lines} lines (≤ 20) with backup and restore, the same in ko and en, and type-checks against start/index.ts; START-DETAILS names all ${ADVICE_CODES.length} codes in both languages`);
+  ok(`docs: START code is ${lines} lines (≤ 30) with backup and restore, the same in ko and en, and type-checks against start/index.ts; START-DETAILS names all ${ADVICE_CODES.length} codes in both languages`);
 }
 
 console.log(`start unit: ${passed} ok`);

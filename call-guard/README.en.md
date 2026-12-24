@@ -15,7 +15,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
-**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (20 lines of code)
+**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (29 lines of code)
 
 ## Install
 
@@ -43,20 +43,23 @@ For a browser app, use the start path (`@proof-kit/call-guard/start`). There is 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
+let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
-    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait
+    sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // news of what was cut off last time
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
 if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
 else {
+  sending = sendButton.disabled = true; show('Sending.');
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
-  if (!r.ok) show(r.advice.text);                       // one sentence for the person
-  else if (r.earlier) show(r.earlier.advice.text);      // what became of the request pressed before
+  sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // while it is checked; onChange turns it on again
+  show(r.ok ? 'Done.' : r.advice.text);                 // one sentence per failure
+  if (r.ok && r.earlier) show(r.earlier.advice.text);   // what became of the request pressed before
 }
 ```
 
-- `providers` are the midnight-js providers your app already makes. `show` and `sendButton` are your code.
+- `providers` are the midnight-js providers your app already makes. `show` and `sendButton` are your code. When `show` gets a second value, put an "OK" button beside the sentence that calls it: the same news then does not come back at the next start.
 - A failed result has one `advice`: a sentence to show, or something the app can do by itself (look at the chain again). It never asks the person to choose.
 - Sending the same request again is safe only when `sendAgain` is true.
 - `already-done` means the earlier request already landed. This one was not sent. Whoever wants one more presses once more.
@@ -65,8 +68,9 @@ The full code, with a failed start and a "first time here" button, is in [docs/S
 
 Other ways:
 
+- **Several calls in one transaction, a shielded coin to somebody else, deploying, replacing the key.** All on the start path: [docs/START-DETAILS.en.md](docs/START-DETAILS.en.md)
 - **See it first, without a wallet.** One file shows a cut and the recovery: [docs/TRY.en.md](docs/TRY.en.md)
-- **On Node, or to choose the stores yourself.** Use `createCallGuard`: [docs/REFERENCE.en.md](docs/REFERENCE.en.md#adopting-it-with-the-real-sdk-node)
+- **On Node, or to choose the stores yourself.** Use `createCallGuard`: [docs/REFERENCE.en.md](docs/REFERENCE.en.md#adopting-it-with-the-real-sdk-node). Backup on Node: [docs/TOOLS.en.md](docs/TOOLS.en.md#portable-backup-export-and-import)
 
 ## What it does not protect
 
@@ -91,13 +95,13 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 
 **Waiting**
 - When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
-- While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes. Without a connection to the chain, it waits until there is one.
+- While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes, about 12 in all. It is measured in chain time, so it can take some tens of seconds more. Without a connection to the chain, it waits until there is one.
 - Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until the app's operator decides ([how](docs/REFERENCE.en.md#the-9-outcomes)).
 
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** It has been run on a local devnet from Node only, not yet with a real wallet ([details](docs/START-DETAILS.en.md)).
+The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** It has been run on a local devnet from Node and in Chromium, not yet with a real wallet ([details](docs/START-DETAILS.en.md)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not
@@ -124,7 +128,7 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 **Not done yet**
 
 - The test of "the same protection as a well-written hand-made implementation". We do not claim "better than hand-written".
-- Running it with the real Lace wallet (limit 2). Running the start path in a real browser.
+- Running it with the real Lace wallet (limit 2). Firefox and Safari: in a browser it has been checked in Chromium only, on a local chain with a test wallet.
 - Any record from real people using it.
 
 All tables, log files, and what we do not claim: [docs/EVIDENCE.en.md](docs/EVIDENCE.en.md)

@@ -10,6 +10,7 @@ export function createCallGuard(providers: any, opts: BrowserGuardOptions) {
   return createGuardCore(providers, { ...opts, coinCheck: false, liveness: opts.liveness ?? webLocksLiveness() });
 }
 export { isNodeRejection, PendingCallError, WalletRefusedError, RefusedCallLandedError, CallCancelledError, PrivateStateIdMissingError, CallNotStoredError, StaleDecisionError, NotSentError, wasNotSent, wasRefused, InvariantError, JournalValueError, assertJournalable, type GuardOptions, type GuardEvent, type DiscardOptions, type DiscardRecord, type AcknowledgeRecord, type CancelResult, type CircuitResult, type RecordedResult, type CallStage, type Sdk, type JournalState, type WarningCode, type CallResult, type SettleResult, type ResolveRecord, type ResolveOptions, type Seen, type ReconcileOptions, type WatchOptions, type Watch, type OpenSpec, type OpenRecord } from './guard.ts';
+export { batchName, checkBatch, type BatchCall } from './batch.ts';
 export { decide, LEDGER_ERA, UNMARKED_ERA, eraOf, type Outcome, type ChainAnswer, type TxStatus, type Segment, type ContractCallInfo } from './core/decide.ts';
 export { indexerChain, type ChainReader } from './chain/indexer.ts';
 export { JournalUnreadableError, JournalOwnershipError, entryInfo, sideKey, lockKeyOf, isSideKey, type EntryInfo, type JournalStore, type JournalEntry, type Liveness, type SettleReason } from './core/types.ts';

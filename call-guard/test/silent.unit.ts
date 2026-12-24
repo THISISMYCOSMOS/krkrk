@@ -6,11 +6,12 @@
 // Also CE1 of the review of 70ac09b: a refusal of call-guard's own send again is not "the person was told it was refused".
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { createGuardCore, CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, WalletRefusedError, wasNotSent, wasRefused, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore as createGuardCore0, CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, WalletRefusedError, wasNotSent, wasRefused, type GuardEvent } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
 import { callLockOf, type JournalEntry, type JournalStore } from '../src/core/types.ts';
 import { checkResend, checkTransition, checkWaiting } from '../src/core/invariants.ts';
+const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const stray: string[] = [];
 process.on('unhandledRejection', (r) => { stray.push(String((r as Error)?.message ?? r)); });

@@ -40,6 +40,7 @@ export function callGuardSubject(env: GuardEnv, name = 'call-guard'): LabSubject
       const p = ctx.providers;
       const { address, privateStateId } = ctx.contract;
       const guard = env.createCallGuard(p, {
+        holdUntold: false, // as measured: this subject's person never says "seen"
         journal: env.journalFor(ctx.storage), chain: p.indexer, sdk: ctx.sdk, scope: ctx.scope,
         waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs,
       });

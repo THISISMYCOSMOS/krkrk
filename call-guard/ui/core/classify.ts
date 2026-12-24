@@ -59,6 +59,7 @@ export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: str
       return { state: 'dropped', reason: failed ? 'failed' : undefined, entryId, terminal: true, journal: r.journal };
     case 'pending':
       if (r.reason === 'refused-until-ttl') return aside ? { state: 'idle', entryId } : { state: 'not-sent', reason: 'refused-until-ttl', entryId, ...times };
+      if (r.reason === 'node-refused') return { state: 'not-sent', reason: 'node-refused', entryId, ...times }; // I110: the node refused it; pressing again asks the chain about it first
       if (r.reason === 'resent' || r.reason === 'no-wallet-answer' || r.reason === 'hand-over-refused') return { state: 'pending', reason: r.reason, entryId, ...times };
       return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
     case 'offline': return { state: 'offline', entryId, ...times };

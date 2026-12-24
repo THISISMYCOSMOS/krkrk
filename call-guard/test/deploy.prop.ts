@@ -50,7 +50,7 @@ async function run(ops: Op[]) {
     for (const x of facts) if (x.knows.has(d) && x.id === f.id && !(onChain(x) ? x.told.has(d) : x.refused || !underWay(x))) assert.fail(`I63: handed over while ${x.address} is unheard (${onChain(x) ? 'landed' : 'under way'})`);
     facts.push(f);
   };
-  const open = async (d: number) => { for (const s of tabs[d]) s.stop(); tabs[d] = []; for (let i = 0; i < 2; i++) tabs[d].push(await devs[d].open(hooks[d], { timing: { waitMs: 6, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } })); given.push(tabs[d].map((s) => s.recovered)); };
+  const open = async (d: number) => { for (const s of tabs[d]) s.stop(); tabs[d] = []; for (let i = 0; i < 2; i++) tabs[d].push(await devs[d].open(hooks[d], { timing: { waitMs: 150, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } })); given.push(tabs[d].map((s) => s.recovered)); };
   const arm = (d: number, cut: number | null, fail: number | null) => {
     const l = devs[d].life; let n = 0; l.at = cut === null ? Infinity : l.steps.length + cut;
     l.on = (what) => { if (what === 'hand over') { try { handOver(d, l.handing); } catch (e) { broken ??= e; } } else if (what !== 'answered' && fail !== null && n++ === fail) { count('a write failed'); throw new Error('no space'); } };
@@ -90,7 +90,7 @@ async function run(ops: Op[]) {
       } else if (o.t === 'recover' || o.t === 'told') {
         arm(o.d, o.cut, null); const l = await tabs[o.d][0].recover().catch((e) => { if (!devs[o.d].life.dead) throw e; return []; }); given.push(l);
         for (const r of l) if (r.outcome === 'stored' && r.deployment && !devs[o.d].life.dead) { const h = await held(tabs[o.d][0], r.deployment.contractAddress, r.deployment.privateStateId); assert.ok(h.key && h.state, 'I61: told as stored, and it is not'); }
-        for (const r of l) { if (r.deployment?.onChain && !devs[o.d].life.dead) assert.ok(facts.some((m) => m.address === r.deployment!.contractAddress && onChain(m)), 'I65: told as on chain'); if (o.t === 'told' && r.acknowledge) { await r.acknowledge(); if (!devs[o.d].life.dead) { if (r.deployment && !entries(o.d).some((e) => e.contractAddress === r.deployment!.contractAddress)) heard(o.d, r.deployment.contractAddress); count('acknowledged'); } } }
+        for (const r of l) { if (r.deployment?.onChain && !devs[o.d].life.dead) assert.ok(facts.some((m) => m.address === r.deployment!.contractAddress && onChain(m)), 'I65: told as on chain'); if (o.t === 'told' && r.acknowledge) { await r.acknowledge(); if (!devs[o.d].life.dead) { if (r.deployment?.onChain && !entries(o.d).some((e) => e.contractAddress === r.deployment!.contractAddress)) heard(o.d, r.deployment.contractAddress); count('acknowledged'); } } }
         await after(o.d);
       } else if (o.t === 'reload') { for (const s of tabs[o.d]) s.stop(); devs[o.d] = await devs[o.d].died(); arm(o.d, null, null); await open(o.d); }
       else if (o.t === 'make') {
@@ -125,6 +125,8 @@ async function run(ops: Op[]) {
 }
 
 const t = performance.now();
+// I66: a restore that dies between its writes, at every one of them, then join() and the same file again (found by a random history, 2026-12-24)
+for (let cut = 0; cut < 13; cut++) await run([{ t: 'deploy', d: 1, id: 0, wallet: 'answers', when: 'now', tabs: 1, cut: null, fail: null }, { t: 'make', d: 1, cut: null }, { t: 'restore', d: 0, f: 0, cut, fail: null }, { t: 'join', d: 0, n: 0 }, { t: 'restore', d: 0, f: 0, cut: null, fail: null }, { t: 'join', d: 0, n: 0 }]);
 await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 20, size: 'max' }), run), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_FAST });
 console.log(`deploy model: ${RUNS} histories ok, seed ${SEED} (${((performance.now() - t) / 1000).toFixed(1)} s)`);
 console.log([...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));

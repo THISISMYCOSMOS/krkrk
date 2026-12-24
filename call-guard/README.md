@@ -15,7 +15,7 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 
 **무엇을 지키지 않나요.** 다른 기기, 지운 브라우저 데이터, 앱이 저장된 상태를 스스로 덮어쓰는 것은 못 막아요. 자세히: [지키지 않는 것](#지키지-않는-것)
 
-**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 20줄)
+**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 29줄)
 
 ## 설치
 
@@ -43,20 +43,23 @@ npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-l
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
+let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // 기다리던 요청의 결과
-    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과
+    sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // 지난번에 끊긴 요청의 소식
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요
 if (!voting.ok) show(voting.advice.text);               // 예: 이 기기에 비공개 데이터가 없어요
 else {
+  sending = sendButton.disabled = true; show('보내는 중이에요.');
   const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 오류를 던지지 않아요
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
-  if (!r.ok) show(r.advice.text);                       // 사람에게 보일 문장 하나
-  else if (r.earlier) show(r.earlier.advice.text);      // 앞서 누른 요청이 어떻게 됐는지
+  sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // 확인 중이면 onChange가 다시 켜요
+  show(r.ok ? '반영됐어요.' : r.advice.text);           // 실패마다 사람에게 보일 문장 하나
+  if (r.ok && r.earlier) show(r.earlier.advice.text);   // 앞서 누른 요청이 어떻게 됐는지
 }
 ```
 
-- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`와 `sendButton`은 앱 코드예요.
+- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`와 `sendButton`은 앱 코드예요. `show`에 둘째 값이 오면 문장 옆에 "확인" 버튼을 두고 누를 때 불러 주세요. 그래야 다음에 열 때 같은 소식이 또 나오지 않아요.
 - 실패하면 `advice`가 하나 있어요. 사람에게 보일 문장이거나, 앱이 알아서 체인을 다시 보면 되는 일이에요. 사람에게 무엇을 고르라고 하지 않아요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 안전해요.
 - `already-done`은 앞서 누른 요청이 이미 들어갔다는 뜻이에요. 이번 것은 보내지 않았어요. 하나 더 원하면 한 번 더 눌러요.
@@ -65,8 +68,9 @@ else {
 
 다르게 붙이고 싶다면:
 
+- **한 거래에 여러 호출, 다른 사람에게 비공개 코인, 배포, 키 교체.** 모두 시작 길에 있어요: [docs/START-DETAILS.md](docs/START-DETAILS.md)
 - **지갑 없이 먼저 보기.** 파일 하나로 끊김과 복구를 볼 수 있어요: [docs/TRY.md](docs/TRY.md)
-- **Node이거나 저장소를 직접 고르고 싶을 때.** `createCallGuard`를 써요: [docs/REFERENCE.md](docs/REFERENCE.md#node)
+- **Node이거나 저장소를 직접 고르고 싶을 때.** `createCallGuard`를 써요: [docs/REFERENCE.md](docs/REFERENCE.md#node). Node의 백업은 [docs/TOOLS.md](docs/TOOLS.md#portable-백업-내보내기가져오기)
 
 ## 지키지 않는 것
 
@@ -91,13 +95,13 @@ else {
 
 **기다림**
 - 증명 서버나 지갑이 1분 넘게 답하지 않으면 아직 안 보냈다고 알리고, 사람이 그만둘 수 있어요. 그만둔 요청은 보내지 않아요. 저절로 끊지는 않아요(버튼 한 줄: [START](docs/START.md), 한계 12).
-- 보낸 결과를 모르는 동안 같은 상태의 다음 요청은 기다려요. 거래의 유효 시간(시작 길 기본 10분)에 2분을 더한 만큼까지예요. 체인에 연결이 안 되면 연결될 때까지예요.
+- 보낸 결과를 모르는 동안 같은 상태의 다음 요청은 기다려요. 거래의 유효 시간(시작 길 기본 10분)에 2분을 더한 만큼, 약 12분이에요. 체인 시각으로 재서 수십 초 더 걸릴 수 있어요. 체인에 연결이 안 되면 연결될 때까지예요.
 - 드물게 앱이 정할 수 없는 경우가 있어요. 거래가 일부만 들어갔거나, 그사이 저장된 값이 바뀐 때예요. 아무것도 지우지 않고 멈추고, 앱 운영자가 정할 때까지 그 상태의 다음 요청도 멈춰요([정하는 법](docs/REFERENCE.md#사건과-나머지-api)).
 
 ### 백업
 
 <!-- BACKUP-START-PATH: 시작 길에 백업이 들어오면 표시 사이의 글을 바꿔요. README.en.md의 같은 표시, docs/START.md "지키지 않는 것" 2도 함께. -->
-시작 길에서 버튼 하나로 백업 파일을 만들고, 다른 기기에서 되살려요(`makeBackup`, `restoreBackup`). 파일은 암호화되고, 여는 데 복구 코드가 필요해요. 서버에는 올리지 않아요. **마지막 백업 뒤에 바뀐 것과 백업한 적 없는 것은 되살릴 수 없어요.** 로컬 devnet에서 Node로만 돌렸고, 실제 지갑과 함께는 아직 돌리지 않았어요([자세히](docs/START-DETAILS.md)).
+시작 길에서 버튼 하나로 백업 파일을 만들고, 다른 기기에서 되살려요(`makeBackup`, `restoreBackup`). 파일은 암호화되고, 여는 데 복구 코드가 필요해요. 서버에는 올리지 않아요. **마지막 백업 뒤에 바뀐 것과 백업한 적 없는 것은 되살릴 수 없어요.** 로컬 devnet에서 Node와 Chromium으로 돌렸고, 실제 지갑과 함께는 아직 돌리지 않았어요([자세히](docs/START-DETAILS.md)).
 <!-- /BACKUP-START-PATH -->
 
 ## 확인한 것과 아직 아닌 것
@@ -124,7 +128,7 @@ else {
 **아직 안 한 것**
 
 - "잘 짠 직접 구현과 같은 만큼 지킨다"를 재는 시험. "직접 짠 것보다 더 지킨다"는 주장하지 않아요.
-- 실제 Lace 지갑에 붙여 돌리기(한계 2). 시작 길을 실제 브라우저에서 돌리기.
+- 실제 Lace 지갑에 붙여 돌리기(한계 2). Firefox와 Safari. 브라우저 확인은 Chromium, 로컬 체인, 시험용 지갑까지예요.
 - 사람이 실제로 쓴 기록.
 
 모든 표, 기록 파일, 다시 돌리는 법, 주장하지 않는 것: [docs/EVIDENCE.md](docs/EVIDENCE.md)

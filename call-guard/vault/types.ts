@@ -39,7 +39,7 @@ export interface KeyRef { contractAddress: string; privateStateId: string }
 export interface IndexEntry extends KeyRef { key: string }
 
 /** In-app events. No plaintext state, password or key material (0.7, V-I16); state hashes are allowed in-app. */
-export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped' | 'rolled-back' | 'copy-failed';
+export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped' | 'rolled-back' | 'copy-failed' | 'not-adopted';
 export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: string; generation?: number; detail: string }
 
 /** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there (one table per process). */
@@ -80,7 +80,8 @@ export interface VaultOptions {
   /** 'off' (default): the six signing-key members go to `signingKeyDelegate` (required; `null` = this DApp never deploys). */
   signingKeys?: 'off' | 'include';
   signingKeyDelegate?: SigningKeyMembers | null;
-  levelFactory?: LevelFactory;
+  /** Outside a browser: `() => new Level(folder)`. Any abstract-level store; a fresh object for each call may open the same folder, one after another. */
+  levelFactory?: LevelFactory | ((name: string) => any);
   /** Web Locks to use. Default navigator.locks. Node has none: pass memoryLocks() (one table per process: every vault of the process that uses it serializes with the others on the same store). A LockManager of your own must be the same object for every vault on one store. */
   locks?: LockManagerLike;
   /** Where the password comes from, shown by environment() (ui 5.4). deviceSecret() providers are recognised. */

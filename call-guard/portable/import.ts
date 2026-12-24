@@ -12,7 +12,7 @@
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { H, ADDRESS, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, verifyContents, type Contents } from './inner.ts';
 import { leadsTo } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
@@ -47,7 +47,7 @@ const TELL_FIRST = 'on this device a call the wallet said it refused landed afte
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result'] }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -133,6 +133,8 @@ export interface ImportReport {
    * 'partial' = a failure left keys written (an undo failed, or a carried call was journaled before the failure).
    */
   applied?: 'all' | 'none' | 'partial';
+  /** I144: how many values of the device that made the file it does not hold (exportBackup({ partial: true })). Absent: none, or made by 0.1.1-rc3 or earlier. */
+  missing?: number;
 }
 
 interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore }
@@ -183,7 +185,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   let p: BackupPayload, c: Contents;
   try { const o = await openBox(text, ctx.password); p = o.payload; c = await verifyContents(p, o.password); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
-  const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
+  const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
   let genesis: string, origin: AnchorRead['origin'];
   try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
@@ -406,7 +408,8 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     let now: Set<string>;
     try { now = asideOf(await ctx.guard.pending()); } catch { now = new Set([x.slot.key]); }
     if (now.has(x.slot.key)) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
-    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}) }); }
+    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
+      ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); } // I144
     catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; failed ??= x; return; }
     x.row.carriedEntry = rec.opened ? 'written' : 'resumed';
     if (rec.opened) x.row.changed = true;
@@ -474,7 +477,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     const rs = await ctx.deploys!.reconcile();
     for (const x of written) x.row.outcome = rs.find((y) => y.entry?.id === x.entry.id)?.outcome ?? 'not-settled';
   }
-  report.applied = !failed && !lost ? 'all' : stays ? 'partial' : 'none';
+  report.applied = !report.rows.length ? 'none' /* an empty file: nothing came back */ : !failed && !lost ? 'all' : stays ? 'partial' : 'none';
   report.rows.forEach(emit);
   return report;
 }

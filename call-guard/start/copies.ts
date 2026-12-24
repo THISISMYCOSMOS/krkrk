@@ -21,6 +21,7 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
       r.onupgradeneeded = () => { r.result.createObjectStore(ROWS); r.result.createObjectStore(META); };
       r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); r.onblocked = () => bad(new Error('blocked'));
     });
+    db.onclose = () => { opened = undefined; }; db.onversionchange = () => { opened = undefined; db.close(); }; // closed by the browser: opened again at the next use
     const t = db.transaction(META, 'readwrite', STRICT), m = t.objectStore(META);
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs
     if (!salt) { salt = newSalt(); m.put(salt, 'salt'); }

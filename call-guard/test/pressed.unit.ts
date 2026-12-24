@@ -5,10 +5,11 @@
 // 'double-landing'); one that cannot be compared is held until X has settled.   node test/pressed.unit.ts
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, RefusedCallLandedError, wasNotSent, wasRefused, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore as createGuardCore0, CallNotStoredError, PendingCallError, RefusedCallLandedError, wasNotSent, wasRefused, type GuardEvent } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
 import { sideKey, type JournalEntry, type JournalStore } from '../src/core/types.ts';
+const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (is: () => boolean) => { for (let i = 0; i < 1000 && !is(); i++) await sleep(2); };

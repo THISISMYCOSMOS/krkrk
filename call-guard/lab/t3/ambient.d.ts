@@ -6,6 +6,7 @@ declare module '*/@proof-kit/call-guard/dist/src/index.js' { export * from '#cg/
 declare module '*/@proof-kit/call-guard/dist/start/index.js' { export * from '#cg/start/index.ts'; }
 declare module '*/@proof-kit/call-guard/dist/vault/index.js' { export * from '#cg/vault/index.ts'; }
 declare module '*/@proof-kit/call-guard/dist/portable/index.js' { export * from '#cg/portable/index.ts'; }
+declare module '*/@proof-kit/call-guard/dist/src/seal.js' { export * from '#cg/src/seal.ts'; }
 declare module '*/@proof-kit/call-guard/dist/src/chain/indexer.js' { export * from '#cg/src/chain/indexer.ts'; }
 declare module '*/@proof-kit/call-guard/dist/src/core/nullifiers.js' { export * from '#cg/src/core/nullifiers.ts'; }
 // `ws` ships no types and @types/ws is not a dependency; lab/t3 uses only its default export, as the global WebSocket.

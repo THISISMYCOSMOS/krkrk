@@ -66,7 +66,12 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   hashOf: async (a: string | undefined) => stateHash(await raw.get(a, 'vote')),
   writes: async (a: string | undefined) => ({ init: Number(localStorage.getItem(wKey('init', a)) ?? 0), guard: Number(localStorage.getItem(wKey('guard', a)) ?? 0), app: Number(localStorage.getItem(wKey('app', a)) ?? 0) }),
   call: async () => { try { const r = await guard.callTx({ contractAddress: ADDR, privateStateId: 'vote', circuitId: 'vote', args: [] }); return 'stored:' + r.status; } catch (e) { return outcome(e); } },
-  reconcile: async () => (await guard.reconcile()).map((r) => r.outcome).join(','),
+  /** The screen of an app: what landed is told, and acknowledged (I50: else its marker stays and holds the same request once). */
+  reconcile: async () => {
+    const rs = await guard.reconcile();
+    for (const r of rs) if (r.outcome === 'stored' && r.entry?.id) await guard.acknowledge(r.key, { id: r.entry.id });
+    return rs.map((r) => r.outcome).join(',');
+  },
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
   resolve: async (key: string, action: 'store' | 'drop', seen: Seen, opts?: { allowLanded?: boolean }) => { try { return 'ok:' + (await guard.resolve(key, action, seen, opts)).journal; } catch (e) { return outcome(e); } },
   pending: async () => (await guard.pending()).entries.map((e) => e.phase + (e.scope ? '@' + e.scope : '')).join(','),

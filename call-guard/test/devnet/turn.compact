@@ -1,0 +1,11 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/devnet/node-refused.ts: every call reads what the call before it wrote, so of two made from one state the node takes one
+export ledger turn: Uint<64>;
+export ledger taken: Counter;
+witness step(): Uint<64>;
+export circuit take(by: Uint<16>): [] {
+  const seen = step();
+  turn = (turn + disclose(by)) as Uint<64>;
+  taken.increment(1);
+}

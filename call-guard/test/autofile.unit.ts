@@ -9,28 +9,28 @@ import { autoFile, type AutoRecord, type AutoStore, type FileHandleLike } from '
 import { MemoryJournalStore } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
-import { ADDR, PSID, PW, memoryWorld, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
+import { ADDR, PSID, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
 
 const ok = (m: string) => console.log(`ok ${m}`);
 const SPEC = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
 /** A file as the browser gives it: what is written appears at close(), all of it or nothing. */
-class Disk { text = ''; gone = false; writes: string[] = []; permission = 'granted'; onAsk = 'granted'; asked = 0; dieAtClose = false; full = false; delay = 0;
+class Disk { text = ''; gone = false; writes: string[] = []; permission = 'granted'; onAsk = 'granted'; asked = 0; dieAtClose = false; full = false; delay = 0; hang = false;
   handle(): FileHandleLike { const d = this; return {
     async getFile() { if (d.gone) throw Object.assign(new Error('gone'), { name: 'NotFoundError' }); const t = d.text; return { size: t.length, text: async () => t }; },
-    async createWritable() { let next = ''; return { async write(x) { if (d.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); next += String(x); }, async close() { if (d.delay) await new Promise((r) => setTimeout(r, d.delay)); if (d.dieAtClose) throw new Error('the page died'); d.text = next; d.gone = false; d.writes.push(next); } }; },
+    async createWritable() { if (d.hang) await new Promise(() => {}); let next = ''; return { async write(x) { if (d.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); next += String(x); }, async close() { if (d.delay) await new Promise((r) => setTimeout(r, d.delay)); if (d.dieAtClose) throw new Error('the page died'); d.text = next; d.gone = false; d.writes.push(next); } }; },
     queryPermission: async () => d.permission, async requestPermission() { d.asked++; return d.permission = d.onAsk; } }; } }
-const memStore = (): AutoStore & { at: AutoRecord | null } => ({ at: null, async get() { return this.at; }, async set(r) { this.at = r; } });
+const memStore = (): AutoStore & { at: AutoRecord | null } => ({ at: null, async get() { return this.at; }, async set(r, was) { if (was !== undefined && this.at?.id !== was) return false; this.at = r; return true; } });
 
 function device(io: WorldIo, name: string) {
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = isolatedLocks(), store = memStore();
-  const picks: (Disk | null)[] = []; let asked = 0;
+  const picks: (Disk | Error | null)[] = []; let asked = 0;
   return { store, picks, asked: () => asked, async open(hooks: Hooks = {}, extra: Partial<StartEnvironment> = {}, able = true) {
     hooks.nextState ??= (c: any) => ({ ...c, votes: c.votes + 1, at: `${c.at ?? ''}${name}` });
     const notices: (string | null)[] = [], texts: string[] = [];
     const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit', indexerUri: 'http://indexer.test/', lang: 'en', onBackup: (a) => { notices.push(a?.code ?? null); if (a) texts.push(a.text); } },
       { journal, liveness: nodeLiveness(), locks, levelFactory: () => db as any, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind({ n: 0 }, { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') }),
-        autoFile: autoFile(store, able ? async () => { asked++; const d = picks.shift(); if (!d) throw Object.assign(new Error('closed'), { name: 'AbortError' }); d.text = ''; return d.handle(); } : undefined),
-        timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });
+        autoFile: autoFile(store, able ? async () => { asked++; const d = picks.shift(); if (!d) throw Object.assign(new Error('closed'), { name: 'AbortError' }); if (d instanceof Error) throw d; d.text = ''; return d.handle(); } : undefined),
+        timing: { waitMs: 3_000, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });
     return Object.assign(s, { notices, texts });
   } };
 }
@@ -59,7 +59,7 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
   const a = await A.open(hooks); const call = await again(a); const before = disk.text; await settled(a); assert.ok((await call.vote('no')).ok);
   assert.notEqual(there, before); const now = await state(a);
   const C = device(io, 'C'), c = await C.open(); const r = await c.restoreBackup(there, code); assert.ok(r.ok, r.advice.text); assert.equal(await c.recover().then(() => state(c)).then((x) => x.votes), now.votes, 'lost right after the hand-over: another device goes on to the landed state'); c.stop();
-  disk.delay = 400; const slow = await A.open({}, { timing: { waitMs: 60, pollMs: 2, backupMs: 50, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } }); const t = performance.now(); assert.ok((await (await again(slow)).vote('x')).ok); assert.ok(performance.now() - t < 390, `${performance.now() - t} ms`); await new Promise((r) => setTimeout(r, 900)); disk.delay = 0; assert.equal((await settled(slow)).at(-1) ?? null, null); slow.stop(); a.stop();
+  disk.delay = 400; const slow = await A.open({}, { timing: { waitMs: 3_000, pollMs: 2, backupMs: 50, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } }); const t = performance.now(); assert.ok((await (await again(slow)).vote('x')).ok); assert.ok(performance.now() - t < 390, `${performance.now() - t} ms`); await new Promise((r) => setTimeout(r, 900)); disk.delay = 0; assert.equal((await settled(slow)).at(-1) ?? null, null); slow.stop(); a.stop();
   ok('I91: the file holds the call before the wallet has it (restored from it elsewhere, the landed state is reached); a slow disk holds a call up for backupMs at most, and the file follows');
 }
 { // permission
@@ -68,6 +68,12 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
   disk.onAsk = 'denied'; assert.equal((await a.keepBackup()).advice.code, 'auto-backup-paused'); disk.onAsk = 'granted'; disk.permission = 'prompt';
   assert.ok((await a.keepBackup()).ok); assert.equal(A.asked(), 2, 'the same file, no window'); assert.equal((await settled(a)).at(-1), null); assert.ok(disk.writes.length > n);
   a.stop(); ok('I93: without the permission nothing is written and no call waits; auto-backup-paused; the button asks for it and writes the same file');
+}
+{ // the permission taken away between the look and the write: write() asks for itself
+  const st = memStore(), d = new Disk(), f = autoFile(st, async () => d.handle()); assert.equal(await f.choose('x.cgbackup'), 'empty'); assert.equal(await f.write('one'), true);
+  for (const p of ['prompt', 'denied']) { d.permission = p; assert.equal(await f.write('two'), false); } assert.deepEqual([d.text, d.writes.length, d.asked], ['one', 1, 0]);
+  d.permission = 'granted'; assert.equal(await f.write('two'), true); assert.equal(d.text, 'two');
+  ok('I93: a permission taken away just before a write: that write does not happen and nothing is asked');
 }
 { // another device's file
   const theirs = '{"format":"call-guard-backup", of another device'; disk.text = theirs; const a = await A.open(); const call = await again(a);
@@ -101,3 +107,49 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
   hooks.balance = undefined; assert.ok((await call.vote('a')).ok); s.stop();
   ok('too little DUST or token, no space left: not sent, one sentence each, and the next press goes');
 }
+// ---- found by the review of 2c323e1 (Fable, 12-24)
+const T = { waitMs: 300, pollMs: 2, backupMs: 200, fileMs: 150, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 };
+const until = async (f: () => boolean | Promise<boolean>, what: string) => { for (let i = 0; i < 300; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error(what); };
+{ // M1: a request of one private state goes while another one is still being proved
+  const w = memoryWorld(), D = device(w, 'M'), file = new Disk(), hooks: Hooks = {}, s = await D.open(hooks, { timing: T }), one = await begin(s);
+  const two = ((await s.joinAsNew({ ...SPEC, privateStateId: 'second' }, { votes: 0, secret: 'two' })) as any).contract.callTx;
+  D.picks.push(file); const k = await s.keepBackup(); assert.ok(k.ok); await settled(s); edit(w, (x) => { x.landOnSubmit = false; });
+  const elsewhere = async (text: string, id: string) => { edit(w, (x) => { x.landed[id] = 5; }); const c = await device(w, 'M2').open(); assert.ok((await c.restoreBackup(text, (k as any).code)).ok); await c.recover(); const v = (await state(c)).votes; c.stop(); return v; };
+  let fail!: (e: Error) => void; hooks.prove = new Promise((_, no) => { fail = no; }); hooks.prove.catch(() => {}); const waiting = two.vote('b'); await new Promise((r) => setTimeout(r, 50)); hooks.prove = undefined;
+  let id = ''; hooks.afterSubmit = (x) => { id = x; }; let atGo = ''; hooks.beforeSubmit = () => { atGo = file.text; };
+  assert.ok(!(await one.vote('a')).ok); assert.equal(await elsewhere(atGo, id), 1, 'in the file at the hand-over');
+  fail(new Error('down')); await waiting; s.stop();
+  // and a file that could not be written at the hand-over is made up for, or it is said
+  const w2 = memoryWorld(), f2 = new Disk(), V = device(w2, 'V'), t = await V.open({}, { timing: T }), call = await begin(t); V.picks.push(f2); assert.ok((await t.keepBackup()).ok); await settled(t);
+  edit(w2, (x) => { x.landOnSubmit = false; }); f2.full = true; assert.ok(!(await call.vote('a')).ok); assert.equal((await t.guard.pending()).entries.length, 1);
+  assert.equal((await settled(t)).at(-1), 'backup-stale', 'the stored state did not change, the open request is what the file lacks'); f2.full = false; assert.ok(!(await call.vote('b')).ok); assert.equal((await settled(t)).at(-1), null); t.stop();
+  ok('I91: a request goes while another is being proved: it is in the file all the same; a hand-over the file missed is said');
+}
+{ // S1, S2, S3, N1
+  const D = device(memoryWorld(), 'Q'), file = new Disk(), s = await D.open({}, { timing: T }), call = await begin(s); D.picks.push(Object.assign(new Error('no gesture'), { name: 'SecurityError' })); const no = await s.keepBackup(); assert.equal(no.advice.code, 'auto-backup-off'); assert.match(no.advice.text, /once more/);
+  for (const at of [0, 5, 15, 30, 60]) {
+    D.picks.push(file); assert.ok((await s.keepBackup()).ok); await settled(s); file.delay = 20; const p = call.vote('a'); await new Promise((r) => setTimeout(r, at)); assert.equal((await s.stopKeepingBackup()).code, 'auto-backup-off'); await p; await settled(s); file.delay = 0;
+    assert.equal(await s.autoBackup(), 'off', `off ${at} ms into a call stays off`); const n = file.writes.length; assert.ok((await call.vote('b')).ok); await settled(s); assert.equal(file.writes.length, n);
+  }
+  D.picks.push(file); assert.ok((await s.keepBackup()).ok); await settled(s); file.hang = true; assert.ok((await call.vote('c')).ok); await until(() => s.notices.at(-1) === 'backup-stale', 'a file that never answers is said'); assert.equal((await s.keepBackup()).advice.code, 'backup-failed'); s.stop();
+  const bad = device(memoryWorld(), 'R'); bad.store.get = async () => { throw new Error('unreadable'); }; const b = await bad.open({}, { timing: T }); await begin(b); assert.equal((await settled(b)).at(-1), 'backup-missing'); b.stop();
+  ok('off during a write stays off; a file that never answers is told and holds nothing up; an unreadable record of the choice does not silence the usual notice; a press the browser no longer counts asks for another');
+}
+{ // the narrow moments, on the file alone: between looking and writing
+  const d = new Disk(), store = memStore(), f = autoFile(store, async () => d.handle()); assert.equal(await f.choose('x'), 'empty'); assert.equal(await f.write('one'), true); assert.equal(await f.state(), 'on');
+  d.text = 'of another device'; assert.equal(await f.write('two'), false); assert.equal(d.text, 'of another device'); d.text = 'one';
+  const h = store.at!.handle, get = h.getFile.bind(h); let go!: () => void; const gate = new Promise<void>((r) => { go = r; }); h.getFile = async () => { await gate; return get(); };
+  const w = f.write('three'); await new Promise((r) => setTimeout(r, 5)); await f.off(); go(); assert.equal(await w, false); assert.equal(await f.state(), 'off'); assert.equal(d.text, 'one');
+  ok('I92: another device writes, or the person switches it off, between the look and the write: nothing is written, and it stays off');
+}
+{ // a value that comes back (off, on, off) has the hash the file already held
+  const w = memoryWorld(), D = device(w, 'T'), file = new Disk(), hooks: Hooks = { nextState: (c: any) => ({ ...c, on: !c.on }) }, s = await D.open(hooks, { timing: { ...T, fileMs: 100_000 } }), call = await begin(s); assert.ok((await call.vote('0')).ok); assert.ok((await call.vote('0')).ok);
+  D.picks.push(file); const k = await s.keepBackup(); assert.ok(k.ok); await settled(s); const byHand = await s.makeBackup(); assert.ok(byHand.ok);
+  assert.ok((await call.vote('1')).ok); assert.equal((await settled(s)).at(-1), null); file.full = true; assert.ok((await call.vote('2')).ok); assert.equal((await settled(s)).at(-1), 'backup-stale', 'the same hash as in the file, two calls later');
+  file.full = false; s.stop(); const again2 = await D.open(hooks, { timing: { ...T, fileMs: 40 } }); file.full = true; await until(() => again2.notices.at(-1) === 'backup-stale' || again2.notices.length === 0, 'x'); file.full = false; await until(async () => { const c = await device(w, 'T2').open(); const ok = (await c.restoreBackup(file.text, (k as any).code)).ok && (await state(c)).on === (await state(again2)).on; c.stop(); return ok; }, 'written again by itself'); again2.stop();
+  // the same for a file made by hand
+  const H = device(memoryWorld(), 'H'), h = await H.open({ nextState: (c: any) => ({ ...c, on: !c.on }) }), hc = await begin(h); assert.ok((await hc.vote('0')).ok); assert.ok((await hc.vote('0')).ok); assert.ok((await h.makeBackup()).ok); assert.equal((await settled(h)).at(-1), null);
+  assert.ok((await hc.vote('1')).ok); await settled(h); assert.ok((await hc.vote('2')).ok); assert.equal((await settled(h)).at(-1), 'backup-stale'); h.stop();
+  ok('I90: a value that comes back is not taken for the one in the file; a file that could not be written is tried again by itself');
+}
+process.exit(0);

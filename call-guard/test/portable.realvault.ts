@@ -33,12 +33,12 @@ async function device(net: FakeNet, label: string, o: { signing?: boolean } = {}
   const keys = o.signing ? { signingKeys: 'include' } : { signingKeyDelegate: null };
   const vault = await mod.createVault({ name: `pv-${label}-${seq++}`, accountId: ACCT, password: () => PW, networkId: NETWORK_ID, chain, locks: mod.memoryLocks(), levelFactory: () => db, ...keys });
   const journal = new MemoryJournalStore();
-  const guard = createCallGuard({ privateStateProvider: vault }, { journal, chain: net, scope: ACCT, ttlMarginMs: 60_000 });
+  const guard = createCallGuard({ privateStateProvider: vault }, { holdUntold: false, journal, chain: net, scope: ACCT, ttlMarginMs: 60_000 });
   return { label, net, vault, port: fromVault(vault), journal, guard };
 }
 type Dev = Awaited<ReturnType<typeof device>>;
 const ctx = (d: Dev, extra: Partial<ImportContext> = {}): ImportContext => ({ password: BPW, vault: d.port, guard: d.guard, networkId: NETWORK_ID, anchor: d.net, ...extra });
-const backup = (d: Dev, extra: Record<string, unknown> = {}) => exportBackup({ password: BPW, vault: d.port, journal: d.journal, networkId: NETWORK_ID, anchor: d.net, ...extra });
+const backup = (d: Dev, extra: Record<string, unknown> = {}) => exportBackup({ password: BPW, vault: d.port, journal: d.journal, networkId: NETWORK_ID, anchor: d.net, partial: true, ...extra });
 const k = (id: string) => keyOf(A1, id, ACCT);
 const rowOf = (rep: ImportReport, key?: string) => { const r = key === undefined ? rep.rows[0] : rep.rows.find((x) => x.key === key); assert.ok(r, `no row ${key?.slice(0, 10)}`); return r!; };
 async function imp(d: Dev, file: string, key: string, verdict: string, choices?: Record<string, ImportChoice>) {

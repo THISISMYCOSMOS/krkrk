@@ -106,7 +106,7 @@ ok('another device pressed it before: nothing is built, proved or sent, and it s
 { // not on chain yet, and somebody else's is
   const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT }); edit(w.io, (q) => { q.landOnSubmit = false; });
   a.hooks.afterSubmit = (tx) => { w.wrote.set('ee'.repeat(32), w.wrote.get(tx)!); edit(w.io, (q) => { q.landed['ee'.repeat(32)] = 1; }); };
-  elsewhere(await a.claim('claim'), false); assert.equal((await a.cg.guard.pending()).entries.length, 1, 'kept until its TTL'); elsewhere(await a.claim('claim'), false); assert.equal(sent(w.io).filter((x) => x !== 'ee'.repeat(32)).length, 1);
+  elsewhere(await a.claim('claim'), false); assert.equal((await a.cg.guard.pending()).entries.length, 1, 'kept until its TTL'); let more = 0; a.hooks.afterSubmit = () => { more++; }; elsewhere(await a.claim('claim'), false); delete a.hooks.afterSubmit; assert.equal(more, 0, 'pressed again: its own open transaction is not handed over once more'); assert.equal(sent(w.io).filter((x) => x !== 'ee'.repeat(32)).length, 1);
   expire(w.io); assert.equal((await a.cg.recover())[0].outcome, 'dropped'); assert.equal((await a.held()).votes, 0); a.cg.stop();
   ok('sent, not in a block, and done by another device meanwhile: done elsewhere at once, its record goes after its TTL');
 }
@@ -117,15 +117,15 @@ for (const whose of ['another device', 'this one', 'nobody']) { // the node refu
   if (whose === 'another device') {
     elsewhere(r, false); let n = 0; a.hooks.afterSubmit = () => { n++; }; elsewhere(await a.claim('claim'), false); delete a.hooks.afterSubmit; assert.equal(n, 0, 'pressed again: its own open transaction is not handed over once more'); const row = (await a.cg.recover())[0]; assert.deepEqual([row.outcome, row.advice.code, row.sendAgain], ['pending', 'done-elsewhere', false], 'never "wait" after it');
     expire(w.io); const end = (await a.cg.recover())[0]; assert.deepEqual([end.outcome, end.advice.code, end.sendAgain], ['dropped', 'done-elsewhere', false], 'never "again" after it'); assert.ok(!a.told.some((x) => x === 'checking' || x === 'did-not-land'), a.told.join());
-  } else assert.deepEqual([r.status, r.advice.code], ['waiting', 'checking']);
-  if (whose === 'this one') { assert.equal(a.told.at(-1), 'saved', 'onChange has the last word'); assert.equal((await a.held()).votes, 1); }
+  } else assert.deepEqual([r.status, r.advice.code], ['refused', 'node-refused']);
+  if (whose === 'this one') { assert.equal(a.told.at(-1), 'refused-landed', 'onChange has the last word'); assert.equal((await a.held()).votes, 1); }
   a.cg.stop();
 }
 ok('the node refused it before the other one is to be seen: the ledger is asked for a while, then done elsewhere, and nothing says "wait" or "again" after it; when it was this very transaction it is saved and told');
 { // only the ledger says "done"
   const w = world(), d = new Device(w.io), a = await w.page(d, { state: STATE }, { nextState: NEXT }); w.set.down = true;
   const r = await a.claim('claim'); assert.ok(r.ok, 'an unreadable ledger holds nothing back'); assert.equal(a.n.proved, 1);
-  const again = await a.claim('claim'); assert.deepEqual([again.status, again.advice.code], ['not-sent', 'not-sent'], 'the assert stopped it, the ledger cannot be read: never "done"'); w.set.down = false; elsewhere(await a.claim('claim'), false); a.cg.stop();
+  const again = await a.claim('claim'); assert.deepEqual([again.status, again.advice.code], ['not-sent', 'contract-refused'], 'the assert stopped it, the ledger cannot be read: never "done"'); w.set.down = false; elsewhere(await a.claim('claim'), false); a.cg.stop();
   const v = world(), b = await v.page(new Device(v.io), { state: STATE }, { nextState: NEXT, buildThrows: new Error('call-guard: already done') });
   assert.deepEqual((({ status, advice, sendAgain }) => [status, advice.code, sendAgain])(await b.claim('claim')), ['not-sent', 'not-sent', true], 'the words of the assert, and nothing on the ledger'); b.cg.stop();
   const u = world(), c = await u.page(new Device(u.io), { state: STATE }, { nextState: NEXT, late: () => { u.wrote.set('dd'.repeat(32), other!); edit(u.io, (q) => { q.landed['dd'.repeat(32)] = 1; }); } }), other: string | undefined = hex(await onceId(ADDR, { secret: SECRET, name: 'claim' }));

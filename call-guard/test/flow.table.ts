@@ -52,6 +52,7 @@ const cases: [string, string, () => Decision][] = [
   ['not-sent.insufficient-funds', 'InsufficientFunds marked not sent', () => classifyError(new NotSentError('no funds', { cause: connector('InsufficientFunds') }))],
   ['not-sent.wallet-refused', 'WalletRefusedError (Rejected at submit, entry kept)', () => classifyError(new WalletRefusedError(connector('Rejected'), refusedEntry, 'kept', '2026-12-19T13:02:00.000Z', ''))],
   ['not-sent.wallet-refused', "WalletRefusedError (the app's NotSentError from submitTx)", () => classifyError(new WalletRefusedError(new NotSentError('app: not sent'), refusedEntry, 'kept', undefined, ''))],
+  ['not-sent.node-refused', 'CallNotStoredError pending, reason node-refused (I110)', () => classifyError(new CallNotStoredError(refusedEntry, 'pending', 'x', undefined, { reason: 'node-refused' } as any))],
   ['not-sent.refused-until-ttl', 'pending row, reason refused-until-ttl (in its slot)', () => classifyResult(settleS8('pending', { reason: 'refused-until-ttl' }))],
   ['not-sent.wallet-rejected', 'Rejected marked not sent', () => classifyError(new NotSentError('no', { cause: connector('Rejected') }))],
   ['not-sent.wallet-rejected', 'PermissionRejected marked not sent', () => classifyError(new NotSentError('no', { cause: connector('PermissionRejected') }))],

@@ -5,9 +5,10 @@
 // settle's result, a call or a decision waits for it (at most 10 s), and the wait after a send again holds no lock.
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, wasNotSent, type GuardEvent, type SettleResult } from '../src/guard.ts';
+import { createGuardCore as createGuardCore0, CallNotStoredError, PendingCallError, wasNotSent, type GuardEvent, type SettleResult } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
+const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 let worlds = 0; const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (f: () => boolean, what: string, ms = 5_000) => { const end = performance.now() + ms; while (!f()) { if (performance.now() > end) throw new Error(`timed out: ${what}`); await sleep(1); } };
