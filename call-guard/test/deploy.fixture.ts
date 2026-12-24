@@ -93,7 +93,7 @@ export const buildDeploy = (io: WorldIo, made: Made[], ttlMs = 600_000) => async
 export const held = async (s: StartSession, address: string, id = PSID) => ({ key: await s.vault.getSigningKey(address as any) as any, state: await s.vault.forContract(address).get(id) as any });
 export const landed = (io: WorldIo) => Object.keys(io.read().landed);
 /** Every transaction the node was handed. */
-export const sent = (io: WorldIo) => { const w = io.read(); return [...Object.keys(w.landed), ...Object.keys(w.mempool)]; };
+export const sent = (io: WorldIo) => { const w = io.read(); return [...new Set([...Object.keys(w.landed), ...Object.keys(w.mempool)])]; };
 export const block = (io: WorldIo) => edit(io, (w) => { for (const id of Object.keys(w.mempool)) w.landed[id] = Object.keys(w.landed).length + 1; w.mempool = {}; });
 /** The mempool forgets it, and chain time passes every TTL. */
 export const expire = (io: WorldIo, ms = 700_000) => edit(io, (w) => { w.mempool = {}; w.chainTime += ms; });
