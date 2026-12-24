@@ -30,7 +30,7 @@ function device(io: WorldIo, name: string) {
     const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit', indexerUri: 'http://indexer.test/', lang: 'en', onBackup: (a) => { notices.push(a?.code ?? null); if (a) texts.push(a.text); } },
       { journal, liveness: nodeLiveness(), locks, levelFactory: () => db as any, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind({ n: 0 }, { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') }),
         autoFile: autoFile(store, able ? async () => { asked++; const d = picks.shift(); if (!d) throw Object.assign(new Error('closed'), { name: 'AbortError' }); if (d instanceof Error) throw d; d.text = ''; return d.handle(); } : undefined),
-        timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });
+        timing: { waitMs: 3_000, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });
     return Object.assign(s, { notices, texts });
   } };
 }
@@ -59,7 +59,7 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
   const a = await A.open(hooks); const call = await again(a); const before = disk.text; await settled(a); assert.ok((await call.vote('no')).ok);
   assert.notEqual(there, before); const now = await state(a);
   const C = device(io, 'C'), c = await C.open(); const r = await c.restoreBackup(there, code); assert.ok(r.ok, r.advice.text); assert.equal(await c.recover().then(() => state(c)).then((x) => x.votes), now.votes, 'lost right after the hand-over: another device goes on to the landed state'); c.stop();
-  disk.delay = 400; const slow = await A.open({}, { timing: { waitMs: 60, pollMs: 2, backupMs: 50, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } }); const t = performance.now(); assert.ok((await (await again(slow)).vote('x')).ok); assert.ok(performance.now() - t < 390, `${performance.now() - t} ms`); await new Promise((r) => setTimeout(r, 900)); disk.delay = 0; assert.equal((await settled(slow)).at(-1) ?? null, null); slow.stop(); a.stop();
+  disk.delay = 400; const slow = await A.open({}, { timing: { waitMs: 3_000, pollMs: 2, backupMs: 50, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } }); const t = performance.now(); assert.ok((await (await again(slow)).vote('x')).ok); assert.ok(performance.now() - t < 390, `${performance.now() - t} ms`); await new Promise((r) => setTimeout(r, 900)); disk.delay = 0; assert.equal((await settled(slow)).at(-1) ?? null, null); slow.stop(); a.stop();
   ok('I91: the file holds the call before the wallet has it (restored from it elsewhere, the landed state is reached); a slow disk holds a call up for backupMs at most, and the file follows');
 }
 { // permission
@@ -68,6 +68,12 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
   disk.onAsk = 'denied'; assert.equal((await a.keepBackup()).advice.code, 'auto-backup-paused'); disk.onAsk = 'granted'; disk.permission = 'prompt';
   assert.ok((await a.keepBackup()).ok); assert.equal(A.asked(), 2, 'the same file, no window'); assert.equal((await settled(a)).at(-1), null); assert.ok(disk.writes.length > n);
   a.stop(); ok('I93: without the permission nothing is written and no call waits; auto-backup-paused; the button asks for it and writes the same file');
+}
+{ // the permission taken away between the look and the write: write() asks for itself
+  const st = memStore(), d = new Disk(), f = autoFile(st, async () => d.handle()); assert.equal(await f.choose('x.cgbackup'), 'empty'); assert.equal(await f.write('one'), true);
+  for (const p of ['prompt', 'denied']) { d.permission = p; assert.equal(await f.write('two'), false); } assert.deepEqual([d.text, d.writes.length, d.asked], ['one', 1, 0]);
+  d.permission = 'granted'; assert.equal(await f.write('two'), true); assert.equal(d.text, 'two');
+  ok('I93: a permission taken away just before a write: that write does not happen and nothing is asked');
 }
 { // another device's file
   const theirs = '{"format":"call-guard-backup", of another device'; disk.text = theirs; const a = await A.open(); const call = await again(a);
