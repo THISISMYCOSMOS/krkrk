@@ -1,4 +1,4 @@
-# call-guard (0.1.1-rc3)
+# call-guard (0.1.1-rc4)
 
 > 한국어: [README.md](README.md)
 
@@ -25,9 +25,9 @@ It is not on npm yet. Build a package file (tgz) from the repository and install
 cp -r krkrk/call-guard /tmp/call-guard-build   # copy this folder of the repository (keeps your clone clean)
 cd /tmp/call-guard-build
 npm install                                    # build tools
-npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.1.1-rc3.tgz
+npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.1.1-rc4.tgz
 cd <your DApp folder>
-npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
+npm install /tmp/proof-kit-call-guard-0.1.1-rc4.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
 ```
 
 - Needs Node 22.18 or later.

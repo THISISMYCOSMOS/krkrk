@@ -1,4 +1,4 @@
-# call-guard (0.1.1-rc3)
+# call-guard (0.1.1-rc4)
 
 > English: [README.en.md](README.en.md)
 
@@ -25,9 +25,9 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 cp -r krkrk/call-guard /tmp/call-guard-build   # 저장소 안의 이 폴더를 복사(저장소를 깨끗하게 두려고)
 cd /tmp/call-guard-build
 npm install                                    # 빌드 도구 설치
-npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.1.1-rc3.tgz 가 생겨요
+npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.1.1-rc4.tgz 가 생겨요
 cd <내 DApp 폴더>
-npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
+npm install /tmp/proof-kit-call-guard-0.1.1-rc4.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
 ```
 
 - Node 22.18 이상이 필요해요.
