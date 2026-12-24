@@ -129,4 +129,11 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   const bad = device(memoryWorld(), 'R'); bad.store.get = async () => { throw new Error('unreadable'); }; const b = await bad.open({}, { timing: T }); await begin(b); assert.equal((await settled(b)).at(-1), 'backup-missing'); b.stop();
   ok('off during a write stays off; a file that never answers is told and holds nothing up; an unreadable record of the choice does not silence the usual notice; a press the browser no longer counts asks for another');
 }
+{ // the narrow moments, on the file alone: between looking and writing
+  const d = new Disk(), store = memStore(), f = autoFile(store, async () => d.handle()); assert.equal(await f.choose('x'), 'empty'); assert.equal(await f.write('one'), true); assert.equal(await f.state(), 'on');
+  d.text = 'of another device'; assert.equal(await f.write('two'), false); assert.equal(d.text, 'of another device'); d.text = 'one';
+  const h = store.at!.handle, get = h.getFile.bind(h); let go!: () => void; const gate = new Promise<void>((r) => { go = r; }); h.getFile = async () => { await gate; return get(); };
+  const w = f.write('three'); await new Promise((r) => setTimeout(r, 5)); await f.off(); go(); assert.equal(await w, false); assert.equal(await f.state(), 'off'); assert.equal(d.text, 'one');
+  ok('I92: another device writes, or the person switches it off, between the look and the write: nothing is written, and it stays off');
+}
 process.exit(0);

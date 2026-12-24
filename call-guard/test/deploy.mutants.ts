@@ -153,7 +153,7 @@ const MUTATIONS: Mutation[] = [
   one('D55', 'I63', "비공개 상태 없는 계약을 종류와 상관없이 하나로 봄 (다른 계약의 주소를 줌)", S,
     "s.privateStateId ?? NO_STATE_ID + s.kind;", "s.privateStateId ?? NO_STATE_ID + 'x';"),
   one('D56', 'I63', "그만둔 배포가 거절된 앞 배포를 지나갔다고 적음", S,
-    "if (typeof finalized === 'object' && finalized !== null) goesPast.set(finalized, past);", "await vault.record<Kept>('deploys', () => ({ v: 1, passed: [...past] }));"),
+    "goesPast.set(finalized, past);", "await vault.record<Kept>('deploys', () => ({ v: 1, passed: [...past] }));"),
   one('D57', 'I23', "정리된 요청을 onChange가 다시 확인 중이라 함", X,
     "last = last.filter(open); now.calls", "now.calls"),
 ];

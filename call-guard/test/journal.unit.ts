@@ -195,7 +195,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 // deriveKey(password, salt) + unseal + decode, and a box sealed with them is read by the store (same key, same bytes).
 {
   const S = await import('../src/seal.ts');
-  assert.deepEqual(Object.keys(S).sort(), ['PBKDF2_ITERATIONS', 'decode', 'deriveKey', 'encode', 'newSalt', 'seal', 'unseal']);
+  assert.deepEqual(Object.keys(S).sort(), ['PBKDF2_ITERATIONS', 'decode', 'deriveKey', 'deriveTagKey', 'encode', 'newSalt', 'seal', 'tagWith', 'unseal']);
   const d = mkdtempSync(path.join(tmpdir(), 'cg-seal-')); const pw = 'correct horse battery';
   const st = new FileJournalStore(d, pw);
   const old = { ...e, key: keyOf('c', 'sealed'), id: 's1' }; // an entry without era (as 0.1.1-rc1 wrote): read back unchanged
