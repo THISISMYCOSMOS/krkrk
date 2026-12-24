@@ -190,7 +190,7 @@ for (const [what, when] of [['the journal takes no new entry', 'deploys create r
   const w = world(true); const x = await w.d.open(); await press(x); await x.vault.forContract(w.d.made[0].address).set('else', { z: 1 }); block(w.io); assert.equal((await x.recover())[0].outcome, 'stored'); await kept(x, w.d.made[0]); assert.deepEqual((await held(x, w.d.made[0].address, 'else')).state, { z: 1 }); x.stop();
   // and one that is stored in the very moment between the look and the write (another tab, another program)
   for (const what of ['state', 'key'] as const) {
-    const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made, theirs = { tag: 'schnorr', value: '55'.repeat(32) }, v = s.vault as any; block(io); let there = false;
+    const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made, theirs = { tag: 'schnorr', value: '55'.repeat(32) }, v = Object.getPrototypeOf(s.vault) as any; block(io); let there = false;
     const name = what === 'state' ? 'meta' : 'signingKeyMeta', real = v[name]; v[name] = async (...a: any[]) => { if (!there && a[0] === m.address) { there = true; if (what === 'state') await s.vault.forContract(m.address).set(PSID, { theirs: 1 }); else await s.vault.setSigningKey(m.address as any, theirs as any); } return real(...a); };
     const r = await s.recover(); assert.ok(there, what); assert.notEqual(r[0].outcome, 'stored', what); const h = await held(s, m.address); if (what === 'state') assert.deepEqual(h, { key: null, state: { theirs: 1 } }); else assert.deepEqual(h.key, theirs);
     v[name] = real; assert.deepEqual(rows(await s.recover()).map((x) => x[0]), ['conflict'], what); assert.equal(d.deploys.m.size, 1); s.stop();

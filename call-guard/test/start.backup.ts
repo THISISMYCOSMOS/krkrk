@@ -14,7 +14,7 @@ import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { fromVault, inspectBackup } from '../portable/index.ts';
 import { browserBundle } from '../support/browser.ts';
-import { ADDR, PSID, COIN, PW, GENESIS, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
+import { ADDR, PSID, COIN, PW, GENESIS, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault } from './start.fixture.ts';
 
 let passed = 0;
 const T0 = performance.now();
@@ -220,7 +220,7 @@ let fileMid: File; const B = device(io, 'B');
 // ---- 8. a write that fails half-way: put back (all or nothing), the same file again finishes; a mark without a running restore is a cut
 {
   const w = memoryWorld(); const D = device(w); const d = await D.open(); await newcomer(d); await newcomer(d, SPEC2); const f = made(await d.makeBackup()); d.stop();
-  const E = device(w), e = await E.open(); const v = e.vault as any, real = v.importRecord; let n = 0; v.importRecord = async (...x: unknown[]) => { if (++n === 2) throw new Error('disk full'); return real(...x); };
+  const E = device(w), e = await E.open(); const v = rawVault(e.vault), real = v.importRecord; let n = 0; v.importRecord = async (...x: unknown[]) => { if (++n === 2) throw new Error('disk full'); return real(...x); };
   const r = await e.restoreBackup(f.file, f.code); assert.deepEqual(said(r), [false, 'restore-unfinished']); assert.equal(r.report!.applied, 'none'); assert.deepEqual([await state(e), await state(e, SPEC2.contractAddress)], [null, null]);
   assert.equal((await e.vault.record<any>('backup')).restoring, undefined, 'all put back: no mark'); v.importRecord = real;
   // the page dies in the middle: the mark is there and nobody restores
@@ -231,13 +231,13 @@ let fileMid: File; const B = device(io, 'B');
   // the person goes on as new instead: the reminder ends; the code they typed is this device's
   const G = device(w), g0 = await G.open(); await g0.vault.record<any>('backup', () => ({ v: 1, restoring: { code: f.code, keys: [SLOT] } })); g0.stop(); const g = await G.open(); await newcomer(g); assert.deepEqual(await settled(g), ['restore-unfinished', 'backup-missing']); assert.equal(made(await g.makeBackup()).code, f.code); g.stop();
   // a part is written and cannot be put back: it stays marked, the device goes on with that file's code, the same file ends it
-  { const h = await device(w).open(); const vh = h.vault as any, keepReal = vh.importRecord; let k = 0; vh.importRecord = async (...x: unknown[]) => { if (++k > 1) throw new Error('disk full'); return keepReal(...x); };
+  { const h = await device(w).open(); const vh = rawVault(h.vault), keepReal = vh.importRecord; let k = 0; vh.importRecord = async (...x: unknown[]) => { if (++k > 1) throw new Error('disk full'); return keepReal(...x); };
     const p = await h.restoreBackup(f.file, f.code); assert.deepEqual([...said(p), p.report!.applied], [false, 'restore-unfinished', 'partial']); vh.importRecord = keepReal;
     assert.equal((await settled(h)).at(-1), 'restore-unfinished'); const part = made(await h.makeBackup()); assert.equal(part.code, f.code, 'no second code');
     assert.equal((await settled(h)).at(-1), 'restore-unfinished', 'a file of the part does not end the reminder'); assert.deepEqual(said(await h.restoreBackup(f.file, f.code)), [true, 'restored']); assert.equal((await settled(h)).at(-1), null); assert.deepEqual([(await state(h)).votes, (await state(h, SPEC2.contractAddress)).votes], [0, 0]); h.stop(); }
   // the same in the middle of a call: the carried call is journaled, its state is not there: not "a value changed elsewhere"
   { const m = memoryWorld(), src = await device(m).open(), sc = await newcomer(src); edit(m, (x) => { x.landOnSubmit = false; }); await sc.vote('yes'); const mid = made(await src.makeBackup()); src.stop();
-    const H = device(m), h = await H.open(); const vh = h.vault as any, keepReal = vh.importRecord; vh.importRecord = async () => { throw new Error('disk full'); };
+    const H = device(m), h = await H.open(); const vh = rawVault(h.vault), keepReal = vh.importRecord; vh.importRecord = async () => { throw new Error('disk full'); };
     const p = await h.restoreBackup(mid.file, mid.code); assert.deepEqual([...said(p), p.report!.applied], [false, 'restore-unfinished', 'partial']); h.stop();
     edit(m, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
     const h2 = await H.open(); assert.deepEqual(h2.recovered.map((x) => [x.outcome, x.advice.code, x.sendAgain]), [['conflict', 'restore-unfinished', false]]); assert.deepEqual(await settled(h2), ['restore-unfinished']);
@@ -286,17 +286,17 @@ let fileMid: File; const B = device(io, 'B');
 }
 { // the mark of a running restore: only once the file has opened and something will be written, with the keys; no other conflict reads as one
   const w = memoryWorld(), D = device(w), d = await D.open(); await newcomer(d); await newcomer(d, SPEC2); const f = made(await d.makeBackup()), K2 = keyOf(SPEC2.contractAddress, PSID, COIN);
-  const E = device(w), e = await E.open(), marks: any[] = []; const rec = e.vault.record.bind(e.vault); (e.vault as any).record = async (n: string, fn?: (x: any) => any) => (fn ? rec(n, (k: any) => { const y = fn(k); if (y?.restoring) marks.push(y.restoring); return y; }) : rec(n));
+  const E = device(w), e = await E.open(), marks: any[] = []; const rec = e.vault.record.bind(e.vault); rawVault(e.vault).record = async (n: string, fn?: (x: any) => any) => (fn ? rec(n, (k: any) => { const y = fn(k); if (y?.restoring) marks.push(y.restoring); return y; }) : rec(n));
   await e.restoreBackup(f.file, await drawCode()); assert.deepEqual([marks.length, await rec('backup')], [0, null], 'a code that opens nothing is not kept'); assert.ok((await e.restoreBackup(f.file, f.code)).ok);
   assert.ok(marks.length >= 1); assert.equal(marks[0].code, f.code); assert.ok([SLOT, K2].every((k) => marks[0].keys.includes(k)), JSON.stringify(marks[0])); marks.length = 0; assert.deepEqual(said(await e.restoreBackup(f.file, f.code)), [true, 'backup-same']); assert.equal(marks.length, 0, 'nothing to write: nothing to mark');
   // a restore of the second contract was cut off; a value of the first one was changed elsewhere: that conflict is not the restore's
-  const call = await joined(e); edit(w, (x) => { x.landOnSubmit = false; }); await call.vote('yes'); await e.vault.forContract(ADDR).set(PSID, { votes: 70 }); edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
+  const call = await joined(e); edit(w, (x) => { x.landOnSubmit = false; }); await call.vote('yes'); await rawVault(e.vault).forContract(ADDR).set(PSID, { votes: 70 }); edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
   await rec('backup', (k: any) => ({ ...k, restoring: { code: f.code, keys: [K2] } })); e.stop(); const e2 = await E.open(); assert.deepEqual(e2.recovered.map((x) => [x.outcome, x.advice.code]), [['conflict', 'landed-but-changed']]); assert.deepEqual(await settled(e2), ['restore-unfinished']);
   await e2.vault.record<any>('backup', (k) => ({ ...k, restoring: { code: f.code, keys: [SLOT] } })); assert.ok(await (async () => { e2.stop(); const e3 = await E.open(); const c = e3.recovered[0].advice.code; e3.stop(); return c === 'restore-unfinished'; })()); d.stop();
   ok('I53: the mark of a restore is written only for a file that opened and has something to write, with the keys; a conflict on another key stays "changed elsewhere"');
 }
 { // the reminder ends only once the caller has had the file: a page that dies in between asks again
-  const D = device(memoryWorld()), d = await D.open(); await newcomer(d); const rec = d.vault.record.bind(d.vault); const wrote: any[] = []; (d.vault as any).record = async (n: string, fn?: (x: any) => any) => rec(n, fn && ((k: any) => { const y = fn(k); wrote.push(y); return y; }));
+  const D = device(memoryWorld()), d = await D.open(); await newcomer(d); const rec = d.vault.record.bind(d.vault); const wrote: any[] = []; rawVault(d.vault).record = async (n: string, fn?: (x: any) => any) => rec(n, fn && ((k: any) => { const y = fn(k); wrote.push(y); return y; }));
   const b = made(await d.makeBackup()); assert.deepEqual(wrote.map((y) => [y.code, y.holds]), [[b.code, undefined]], 'the code is kept before the file is out, what it holds after'); await new Promise((r) => setTimeout(r, 30)); assert.ok((await rec<any>('backup')).holds[SLOT]);
   // another tab or a restore wrote down more in that moment: this file's list does not replace it
   await d.makeBackup(); await rec('backup', (k: any) => ({ ...k, holds: { 'signing-key:x': ['newer'] } })); await new Promise((r) => setTimeout(r, 30)); assert.deepEqual((await rec<any>('backup')).holds, { 'signing-key:x': ['newer'] });

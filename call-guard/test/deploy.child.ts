@@ -8,7 +8,7 @@ import { ClassicLevel } from 'classic-level';
 import { startCallGuard } from '../start/index.ts';
 import { FileJournalStore, nodeLiveness } from '../src/index.ts';
 import { memoryLocks } from '../vault/index.ts';
-import { PW, fileWorld, edit, fakeFind, fakeProviders, type Hooks } from './start.fixture.ts';
+import { PW, fileWorld, edit, fakeFind, fakeProviders, type Hooks, rawVault } from './start.fixture.ts';
 import { SPEC, PSID, block, buildDeploy, chainOf, sdkOf, type Made } from './deploy.fixture.ts';
 
 const [dir, mode, moment] = process.argv.slice(2);
@@ -29,7 +29,7 @@ const vault = async (m: { address: string }) => ({ key: await cg.vault.getSignin
 const recovered = (l: typeof cg.recovered) => l.map((r) => [r.outcome, r.advice.code, r.sendAgain, r.deployment?.contractAddress ?? null]);
 say({ step: 'opened', recovered: recovered(cg.recovered) });
 if (mode === 'deploy') {
-  const v = cg.vault as any, write = v.importSigningKeyRecord;
+  const v = rawVault(cg.vault), write = v.importSigningKeyRecord;
   v.importSigningKeyRecord = async (...a: unknown[]) => { die('state stored'); await write(...a); die('key stored'); };
   const r = await cg.deploy(SPEC); say({ step: 'deploy', ok: r.ok, code: r.ok ? null : r.advice.code }); die('in the pool'); // it waits in the pool
   block(io); await cg.recover();

@@ -448,7 +448,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
-  OnceConfigError: 'app-bug',
+  OnceConfigError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
   QuotaExceededError: 'storage-unavailable', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 const NO_CONNECTION = /fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;

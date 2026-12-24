@@ -17,7 +17,7 @@ import { ClassicLevel } from 'classic-level';
 import { startCallGuard } from '../start/index.ts';
 import { FileJournalStore, nodeLiveness } from '../src/index.ts';
 import { memoryLocks } from '../vault/index.ts';
-import { ADDR, PSID, PW, fileWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks } from './start.fixture.ts';
+import { ADDR, PSID, PW, fileWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, rawVault } from './start.fixture.ts';
 
 const ADDR2 = 'b2'.repeat(32), SPECS = [ADDR, ADDR2].map((contractAddress) => ({ contractAddress, privateStateId: PSID, compiledContract: {} }));
 const key = (n: string) => ({ tag: 'schnorr', value: n.repeat(32) });
@@ -46,7 +46,7 @@ if (mode === 'backup' || mode === 'restore') {
   const { cg } = await open(dir, mode === 'backup' ? 'a' : 'b'); const counts: Record<string, number> = {}; const nth = Number(nthS);
   const hit = (s: string) => { counts[s] = (counts[s] ?? 0) + 1; if (s === step && counts[s] === nth) process.kill(process.pid, 'SIGKILL'); };
   const around = (o: any, k: string, name = k) => { const f = o[k].bind(o); o[k] = async (...a: unknown[]) => { hit(`${name}:before`); const r = await f(...a); hit(`${name}:after`); return r; }; };
-  const record = cg.vault.record.bind(cg.vault); (cg.vault as any).record = async (n: string, fn?: any) => { if (!fn) return record(n); hit('record:before'); const r = await record(n, fn); hit('record:after'); return r; };
+  const record = cg.vault.record.bind(cg.vault); rawVault(cg.vault).record = async (n: string, fn?: any) => { if (!fn) return record(n); hit('record:before'); const r = await record(n, fn); hit('record:after'); return r; };
   for (const k of ['importRecord', 'importSigningKeyRecord', 'list']) around(cg.vault, k);
   for (const k of ['open', 'reconcile']) around(cg.guard, k);
   process.stdout.write('BEGIN\n');

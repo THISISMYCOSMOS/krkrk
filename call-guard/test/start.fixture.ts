@@ -95,3 +95,6 @@ export function fakeFind(calls: { n: number } = { n: 0 }, key: unknown = { tag: 
     return { era: 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: { vote: unguarded, reveal: unguarded }, deployTxData: { era: 'v9', private: { signingKey, initialPrivateState }, public: { contractAddress: o.contractAddress } } };
   };
 }
+
+/** The vault under the app's view (Vault.forApp): what the guard, the backup and the deployments go through. For a test that cuts between its steps. */
+export const rawVault = (v: unknown): any => Object.getPrototypeOf(v as object);

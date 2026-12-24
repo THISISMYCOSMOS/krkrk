@@ -54,6 +54,7 @@ import { fileURLToPath } from 'node:url';
 import * as pkg from './node_modules/@proof-kit/call-guard/dist/src/index.js';
 import * as pkgVault from './node_modules/@proof-kit/call-guard/dist/vault/index.js';
 import { startCallGuard } from './node_modules/@proof-kit/call-guard/dist/start/index.js';
+import { decode, encode } from './node_modules/@proof-kit/call-guard/dist/src/seal.js';
 import type { LabContext, LabSubject } from '../../engine/contract.ts';
 import { kvLevelFactory, LAB_STORE_PASSWORD } from '../level-kv.ts';
 
@@ -63,6 +64,11 @@ const LAB_JOURNAL_PASSWORD = 'lab-journal-password-not-secret';
 export const CG_PACKAGE_DIR = fileURLToPath(new URL('./node_modules/@proof-kit/call-guard/', import.meta.url));
 
 const LOCKS = new Map<string, any>();
+/** The device's second place for its values (./start/copies.ts keeps them in an IndexedDB of its own): a store of this lab device. */
+const copiesOf = (storage: any) => {
+  const kv = storage.kv('copies'), read = async (k: string) => { const v = await kv.get(k); return v === undefined || v === null ? null : decode<any>(String(v)); };
+  return { get: (k: string) => read(k), kept: (k: string) => read(`${k}#kept`), async put(k: string, c: unknown, kept?: unknown) { await kv.set(k, encode(c)); if (kept) await kv.set(`${k}#kept`, encode(kept)); else if (kept === null) await kv.delete(`${k}#kept`); } };
+};
 const locksOf = (id: string) => { let l = LOCKS.get(id); if (!l) LOCKS.set(id, (l = pkgVault.memoryLocks())); return l; };
 const joinedOnce = new Set<string>(); // run|contract|account that ever took part: the first join is a true new participant
 const te = new TextEncoder(), td = new TextDecoder();
@@ -99,10 +105,10 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
             journal: new pkg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: pkg.nodeLiveness(), locks: locksOf(ctx.storage.id),
             levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
             ...(env.devnet ? { chain: ctx.providers.indexer as any } : lab() as any),
+            // injection points 6 and 7 (E5): around the store the guard writes through. `store` and `copies` are in 0.1.1-rc3's final pack
+            store: (vault: any) => new Proxy(vault, { get: (t: any, k) => (k === 'forContract' ? (a: string) => { const raw = vault.forContract(a); return Object.assign(Object.create(raw), ctx.instrumentStore(raw)); } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }),
+            copies: copiesOf(ctx.storage),
           });
-          // injection points 6 and 7 (E5): the guard reads session.providers.privateStateProvider at each use
-          const vault = s.vault;
-          s.providers.privateStateProvider = new Proxy(vault, { get: (t: any, k) => (k === 'forContract' ? (a: string) => { const raw = vault.forContract(a); return Object.assign(Object.create(raw), ctx.instrumentStore(raw)); } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
         }
         if (!j?.ok) {
           const first = !joinedOnce.has(who);
@@ -158,7 +164,14 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
           const v: any = s ? await s.vault.forContract(address).get(id) : null;
           return v === null || v === undefined || (!env.devnet && v.count === 0n) ? null : env.stateHash(v);
         },
-        async labSetState(v) { await (await start()).vault.forContract(address).set(privateStateId, v); }, // E12
+        // E12. Two kinds of writer: another program over the same store (scene 25, T-outside-*: a device that is opened only to
+        // write), and this very app writing over its own state (H13), which has nothing but what START.md gives it: cg.vault.
+        // There a write the store refuses (VaultUnreadOverwriteError, I83) is an error in the app, and nothing is written.
+        async labSetState(v) {
+          const other = !s, { vault } = await start();
+          if (other) return void await Object.getPrototypeOf(vault).forContract(address).set(privateStateId, v);
+          try { await vault.forContract(address).set(privateStateId, v); } catch (e) { if ((e as Error)?.name !== 'VaultUnreadOverwriteError') throw e; }
+        },
         async join() { try { await start(); } catch (e: any) { return { ok: false, word: 'join-refused', error: String(e?.message ?? e).slice(0, 120) }; } return j.ok ? { ok: true } : { ok: false, word: j.advice.code, error: String(j.advice.text).slice(0, 120) }; }, // E13
         async close() { s?.stop(); },
       };

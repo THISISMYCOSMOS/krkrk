@@ -20,8 +20,9 @@
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
-import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
+import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
+import { idbCopies } from './copies.ts';
 import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
@@ -68,6 +69,10 @@ export interface StartEnvironment {
   journal?: JournalStore;
   /** The journal of deployments: another store than `journal`. With `journal` and without it, deploy() sends nothing. */
   deployJournal?: JournalStore;
+  /** The second place of every stored value (I80). With `journal` or `levelFactory` and without it: none. */
+  copies?: CopyStore;
+  /** Wraps the vault for the guard and everything else in here (not for the app's own view): for a test that cuts between its steps. */
+  store?: (vault: Vault) => Vault;
   liveness?: Liveness;
   locks?: LockManagerLike;
   levelFactory?: (name: string) => any;
@@ -172,6 +177,13 @@ export interface StartSession {
   restoreBackup(file: Blob | string, code: string): Promise<RestoreResult>;
   /** What recover() found when the session started. Once read here, an outcome is not given to onChange a second time. */
   readonly recovered: Recovery[];
+  /**
+   * I84: takes back the last change the app itself made to a stored private state (set, remove or update through `vault` or
+   * `providers`): the value before it is stored again, and the one it replaces is kept, so a second time undoes the first.
+   * false: nothing is kept, or a request of this private state is still being checked. A write of the guard is never undone by it
+   * alone: calls that landed after the change are in the value that is kept then.
+   */
+  undoChange(spec: JoinSpec): Promise<boolean>;
   /** The providers with the vault in place (for anything the start path does not do; a deployContract() with them is not protected: use deploy()). */
   providers: any;
   /** The pieces, for anything the start path does not do. */
@@ -236,16 +248,20 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   const password = env.password ?? deviceSecret(`${name}-call-guard`);
   const journalPassword = await stage('storage-unavailable', () => password());
-  const vault = await stage('start-failed', () => createVault({
+  const made = await stage('start-failed', () => createVault({
     name: `${name}-call-guard`, accountId, password, networkId,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     signingKeys: 'include',
+    ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${name}-call-guard-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
   }));
+  const vault = env.store?.(made) ?? made;
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
+  // I83: the app gets the same store, but not a way to write over a state it has not seen
+  const appVault = vault.forApp();
   const t = env.timing ?? {};
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -480,8 +496,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     makeBackup: backups.makeBackup,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); return r; },
     get recovered() { recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); return recovered; },
-    providers,
-    guard, vault, get deployGuard() { return deploys.guard; },
+    async undoChange(spec) {
+      checkSpec(spec); if (spec.privateStateId === undefined) return false;
+      const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
+      return open ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
+    },
+    providers: { ...providers, privateStateProvider: appVault },
+    guard, vault: appVault, get deployGuard() { return deploys.guard; },
     stop: () => { watch.stop(); deploys.stop(); backups.stop(); },
   };
 }

@@ -15,7 +15,7 @@ import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantErro
 import { nodeLiveness } from '../src/index.ts';
 import * as V from '../vault/index.ts';
 import { memoryLocks } from '../vault/index.ts';
-import { ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo } from './start.fixture.ts';
+import { ADDR, PSID, COIN, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault } from './start.fixture.ts';
 
 let passed = 0;
 const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
@@ -591,7 +591,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const io = memoryWorld(); const d = device(io); const s = await d.start(); assert.ok((await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' })).ok);
   const codeOf = (j: JoinResult) => { assert.equal(j.ok, false); const a = (j as Extract<JoinResult, { ok: false }>).advice; oneSentence(a); assert.equal(a.kind, 'show'); return a.code; };
   const named = (name: string, more: object = {}) => Object.assign(new Error(`${name} (test)`), { name }, more);
-  const vault = s.vault as any; const open = vault.open;
+  const vault = rawVault(s.vault); const open = vault.open;
   const rows: [unknown, AdviceCode][] = [
     [new V.VaultStateMismatchError('k', 1), 'state-mismatch'], [new V.VaultRaceError('k', null, null), 'changed-elsewhere'], [new V.VaultOfflineError('open()'), 'network-down'],
     [new V.VaultConfigError('scope differs'), 'app-config'], [new V.VaultSigningKeysOffError('setSigningKey'), 'signing-keys-off'], [new V.VaultStateMissingError('k', false, null), 'state-missing'],
@@ -623,8 +623,8 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 // ---- 5d. ACCEPTANCE-RC3 #9: a call that landed while the store refuses to save it: not "offline, goes on by itself"
 {
   const io = memoryWorld(); const d = device(io); const s = await d.start(); const c = await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); assert.ok(c.ok);
-  const vault = s.vault as any; const fc = vault.forContract; const named = Object.assign(new Error('this store belongs to another network'), { name: 'VaultNetworkError', storedNetwork: { networkId: 'x' }, currentNetwork: { networkId: 'y' } });
-  s.providers.privateStateProvider = new Proxy(vault, { get: (t, k) => (k === 'forContract' ? (a: string) => ({ ...fc.call(t, a), get: (i: string) => fc.call(t, a).get(i), set: async () => { throw named; } }) : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+  const vault = Object.getPrototypeOf(s.vault) as any; const fc = vault.forContract; const named = Object.assign(new Error('this store belongs to another network'), { name: 'VaultNetworkError', storedNetwork: { networkId: 'x' }, currentNetwork: { networkId: 'y' } });
+  vault.forContract = (a: string) => ({ ...fc.call(vault, a), set: async () => { throw named; } }); // the vault under the app's view: what the guard writes through
   if (c.ok) {
     const r = notOk(await c.contract.callTx.vote(1)); assert.deepEqual([r.status, r.advice.code, r.advice.kind, r.sendAgain], ['needs-person', 'store-other-network', 'show', false], String((r.error as Error).message));
     assert.equal((r.error as CallNotStoredError).fault, 'VaultNetworkError'); assert.equal((r.error as CallNotStoredError).journal, 'kept');

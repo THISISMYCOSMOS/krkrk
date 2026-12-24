@@ -39,7 +39,7 @@ export interface KeyRef { contractAddress: string; privateStateId: string }
 export interface IndexEntry extends KeyRef { key: string }
 
 /** In-app events. No plaintext state, password or key material (0.7, V-I16); state hashes are allowed in-app. */
-export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped';
+export type VaultWarningCode = 'outside-write' | 'foreign-network' | 'archive-skipped' | 'rolled-back' | 'copy-failed';
 export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: string; generation?: number; detail: string }
 
 /** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there (one table per process). */
@@ -51,6 +51,20 @@ export interface LockManagerLike {
 export type SigningKeyMembers = Pick<PrivateStateProvider<string, unknown>, 'setSigningKey' | 'getSigningKey' | 'removeSigningKey' | 'clearSigningKeys' | 'exportSigningKeys' | 'importSigningKeys'>;
 
 export type PasswordSource = 'passphrase' | 'device-secret' | 'app';
+
+/** I80: what CopyStore keeps of one key: the point it was written at and the value (absent for a removal or one that cannot be carried). */
+export interface StateCopy { meta: KeyMeta; network?: NetworkIdentity; value?: unknown }
+/**
+ * I80-I82: a second place for every value the vault accepts, on disk before the vault's own write. The official Level store
+ * writes with the browser's relaxed durability: after a power cut its last writes can be gone although they were read back,
+ * and a landed state with them. Written under the key's lock. A failing put() does not stop a write (it is then as without copies).
+ */
+export interface CopyStore {
+  get(key: string): Promise<StateCopy | null>;
+  /** kept: undefined leaves the kept value as it is, null drops it, else it replaces it. One transaction with the copy. */
+  put(key: string, copy: StateCopy, kept?: StateCopy | null): Promise<void>;
+  kept(key: string): Promise<StateCopy | null>;
+}
 
 export interface VaultOptions {
   /** Level `midnightDbName`. */
@@ -72,6 +86,8 @@ export interface VaultOptions {
   /** Where the password comes from, shown by environment() (ui 5.4). deviceSecret() providers are recognised. */
   passwordSource?: PasswordSource;
   onEvent?: (e: VaultEvent) => void;
+  /** I80: a durable second place for every accepted value. Default: none. The start path gives one. */
+  copies?: CopyStore;
 }
 
 export type { JournalEntry };

@@ -81,6 +81,15 @@ export class VaultStateExistsError extends Error {
     this.name = 'VaultStateExistsError'; this.key = key; this.generation = generation;
   }
 }
+/** I83: set() was about to replace a stored state this page never read. Nothing was written: read it first (get, open, update), or leave the write out. */
+export class VaultUnreadOverwriteError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_UNREAD_OVERWRITE';
+  key: string;
+  constructor(key: string) {
+    super('call-guard vault: a private state is already stored here and this page has not read it as it is now; set() would replace it unseen, so nothing was written. Read it first (get) and write what follows from it, or use update(). With findDeployedContract / deployContract, leave out initialPrivateState when a state is stored.');
+    this.name = 'VaultUnreadOverwriteError'; this.key = key;
+  }
+}
 /** N1: open({ check }) — the app's own comparison with what the chain shows returned false. Nothing was written or deleted. */
 export class VaultStateMismatchError extends Error {
   readonly code = 'CALL_GUARD_VAULT_STATE_MISMATCH';

@@ -9,7 +9,7 @@ import { deploymentFault, type BackupPayload } from '../portable/format.ts';
 import { openFile, sealPayload } from '../portable/inner.ts';
 import { stateHash, type JournalEntry } from '../src/browser.ts';
 import { Device, SPEC, COIN, block, clean, edit, expire, held, landed, memoryWorld, sdkOf, sent, type Made, type More } from './deploy.fixture.ts';
-import { GENESIS, type Hooks } from './start.fixture.ts';
+import { GENESIS, type Hooks, rawVault } from './start.fixture.ts';
 
 let passed = 0; const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
 type Made1 = Extract<BackupResult, { ok: true }>;
@@ -70,8 +70,8 @@ for (const lang of ['ko', 'en'] as const) {
 
 // ---- 5. between the two writes: the state is stored, the key is not yet
 {
-  const { io, a, s, m } = await onItsWay(); block(io); let keys = 0; const real = s.vault.importSigningKeyRecord; (s.vault as any).importSigningKeyRecord = async () => { keys++; throw new Error('no space'); };
-  assert.equal((await s.recover())[0].outcome, 'offline'); assert.equal(keys, 1); assert.deepEqual(await held(s, m.address), { key: null, state: m.state }); const f = made(await s.makeBackup()); (s.vault as any).importSigningKeyRecord = real;
+  const { io, a, s, m } = await onItsWay(); block(io); let keys = 0; const real = s.vault.importSigningKeyRecord; rawVault(s.vault).importSigningKeyRecord = async () => { keys++; throw new Error('no space'); };
+  assert.equal((await s.recover())[0].outcome, 'offline'); assert.equal(keys, 1); assert.deepEqual(await held(s, m.address), { key: null, state: m.state }); const f = made(await s.makeBackup()); rawVault(s.vault).importSigningKeyRecord = real;
   const p = await payloadOf(f); assert.deepEqual([p.contracts.length, p.signingKeys, p.deployments!.length], [1, undefined, 1]); s.stop();
   const b = new Device(io), t = await b.open(); assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await kept(t, m); t.stop();
   const s2 = await (await a.died()).open(); assert.deepEqual(rows(s2.recovered), [['stored', 'deployed', m.address]]); await kept(s2, m); s2.stop();
@@ -128,8 +128,8 @@ for (const kind of ['open', 'landed'] as const) {
   const row = (r: RestoreResult) => r.report!.rows.find((x) => x.target?.deployment)!;
   { const b = new Device(io), t = await b.open(); b.life.on = (x) => { if (x.startsWith('deploys create')) throw new Error('no space'); }; const r = await t.restoreBackup(f.file, f.code); assert.deepEqual([said(r), r.report!.applied, row(r).outcome], [[false, 'restore-unfinished'], 'none', 'error']); await gone(t); assert.deepEqual(await t.recover(), []);
     b.life.on = undefined; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await whole(t); await tells(t); t.stop(); }
-  { const b = new Device(io), t = await b.open(); const real = t.vault.importRecord; let n = 0; (t.vault as any).importRecord = async (...x: any[]) => { if (n++ === 0) throw new Error('no space'); return (real as any)(...x); }; const r = await t.restoreBackup(f.file, f.code); assert.equal(r.report!.applied, 'none'); assert.equal(b.deploys.m.size, 0); assert.equal(row(r).outcome, kind === 'open' ? 'undone' : 'not-written');
-    (t.vault as any).importRecord = real; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await whole(t); t.stop(); }
+  { const b = new Device(io), t = await b.open(); const real = t.vault.importRecord; let n = 0; rawVault(t.vault).importRecord = async (...x: any[]) => { if (n++ === 0) throw new Error('no space'); return (real as any)(...x); }; const r = await t.restoreBackup(f.file, f.code); assert.equal(r.report!.applied, 'none'); assert.equal(b.deploys.m.size, 0); assert.equal(row(r).outcome, kind === 'open' ? 'undone' : 'not-written');
+    rawVault(t.vault).importRecord = real; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await whole(t); t.stop(); }
   for (let k = 0; ; k++) {
     const b = new Device(io), t = await b.open(); b.life.at = b.life.steps.length + k; const r = await t.restoreBackup(f.file, f.code).catch((e) => e); leaves.push(r); t.stop(); if (!b.life.dead) { assert.ok(r.ok); break; } cuts++;
     // what a cut leaves never says more than is there: one told as stored is stored
