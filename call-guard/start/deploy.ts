@@ -172,8 +172,11 @@ export function createDeploys(d: DeployDeps) {
   // ---- deploy()
   const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, contractAddress?: string): No =>
     ({ ok: false, status: statusOf(r.advice.code), ...r, error, ...(contractAddress ? { contractAddress } : {}) });
-  /** Refused by the wallet, and not on chain: a new deployment may go past it once it had the time to show up (I63). */
-  const givenUp = (r: SettleResult) => r.outcome === 'pending' && (!!r.entry?.refused || r.reason === 'hand-over-refused');
+  /**
+   * Refused by the wallet, and not on chain: a new deployment may go past it once it had the time to show up (I63). Not when only
+   * sending the same bytes AGAIN was refused ('hand-over-refused'): the wallet took them once, so they can be on their way.
+   */
+  const givenUp = (r: SettleResult) => r.outcome === 'pending' && !!r.entry?.refused;
   /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
   async function inTheWay(rs: SettleResult[], id: string): Promise<No | null> {
     const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];

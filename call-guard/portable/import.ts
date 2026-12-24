@@ -4,8 +4,8 @@
 //   fresh / newer and an entry is carried, else R itself. A carried entry on R = same whose point is behind the
 //   device's lineage / generation (position() = older: the state came back, A -> B -> A) is 7 older, not 10; one beside
 //   it (position() = diverged / unknown: a device with a history of its own, REPORT 2026-12-22 §2 라) is 8 / 9, not 10.
-//   I64: a deployment of ./start travels as its journal entry (BackupPayload.deployments) into ctx.deploys, before any other write;
-//   its row's key is `deployment:<address>`.
+//   I64: a deployment of ./start travels as its journal entry (BackupPayload.deployments) into ctx.deploys: an open one before any
+//   other write, the mark of one that landed after all of them; its row's key is `deployment:<address>`.
 //   A put-back tombstone (`undone`, §2 사) is no record: the next import of the same backup is 5 fresh and finishes.
 // N3 (FINDINGS H8): a row is foreign for its key when its contract is not one the app imports into (ctx.contracts) or
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
@@ -58,7 +58,11 @@ export interface ImportContext {
    * I64: where a deployment that was under way travels to: the journal of deployments (null: there is none), and the look at the
    * chain after it was written there. Asked for only when the file carries one. ./start gives it.
    */
-  deploys?: { journal(): JournalStore | null; reconcile(): Promise<ReadonlyArray<{ entry?: { id: string }; outcome: string }>> };
+  deploys?: {
+    journal(): JournalStore | null; reconcile(): Promise<ReadonlyArray<{ entry?: { id: string }; outcome: string }>>;
+    /** A restore that was cut off had this row still to write: what it left is no sign that the device settled the deployment. */
+    unfinished?(rowKey: string): boolean;
+  };
   /** The network the app runs on: a file of another networkId is foreign. */
   networkId: string;
   /**
@@ -292,7 +296,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (dev && dev.id !== e.id) { busy('open-call', 'this device holds another deployment at this address: reconcile() it first'); continue; }
     const key = await vault.meta({ kind: 'signing', key: `signing-key:${e.contractAddress}`, contractAddress: e.contractAddress });
     // the key goes last into the vault (I61): with it here, this device has settled the deployment, or imported its result
-    const settled = !!key && key.stateHash !== 'absent' && (e.landed !== undefined || (isDeploymentState(e.nextPrivateState) && key.stateHash === H(e.nextPrivateState.signingKey)));
+    const settled = !!key && key.stateHash !== 'absent' && (e.landed !== undefined ? !ctx.deploys?.unfinished?.(row.key!) : (isDeploymentState(e.nextPrivateState) && key.stateHash === H(e.nextPrivateState.signingKey)));
     if (dev || settled) { row.verdict = 'same'; row.detail = 'this device already has this deployment: nothing to write'; continue; }
     if (e.landed !== undefined && !c.signing.has(e.contractAddress)) { rows.pop(); continue; } // a marker whose key is not in the file: nothing to tell
     deployed.push({ row, entry: e, journal });
@@ -409,15 +413,19 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     carried.push(x);
     if (writeState) await write(x, expect, 'copy');
   };
-  // I64: the deployments first: each goes back exactly (its entry is removed) while nothing has settled it
+  // I64: a deployment that is open goes first: it goes back exactly (its entry is removed) while nothing has settled it, and it
+  // needs nothing else of the file. The mark of one that landed goes last: it says that key and state are stored here
   const written: Deployed[] = []; let lost = false;
-  for (const x of deployed) {
-    if (lost) { x.row.outcome = 'not-written'; x.row.carriedEntry = 'not-written'; x.row.detail += NOT_WRITTEN; continue; }
-    try {
-      if (!await x.journal.create(x.entry)) throw new PortRaceError('another entry is there now');
-      x.row.changed = true; x.row.carriedEntry = 'written'; written.push(x);
-    } catch (err) { lost = true; x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; it could not be journaled here (${nameOf(err)}): nothing written`; }
-  }
+  const place = async (list: Deployed[]) => {
+    for (const x of list) {
+      if (failed || lost) { x.row.outcome = 'not-written'; x.row.carriedEntry = 'not-written'; x.row.detail += NOT_WRITTEN; continue; }
+      try {
+        if (!await x.journal.create(x.entry)) throw new PortRaceError('another entry is there now');
+        x.row.changed = true; x.row.carriedEntry = 'written'; written.push(x);
+      } catch (err) { lost = true; x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; it could not be journaled here (${nameOf(err)}): nothing written`; }
+    }
+  };
+  await place(deployed.filter((x) => x.entry.landed === undefined));
   // N3 (나): keys the device holds first (they go back exactly), fresh keys next, carried calls last (a journaled call
   // cannot be taken back through the guard's public surface); the first failure stops the rest
   const neverHeld = (x: Plan) => x.d === null || (x.d.tombstone === true && x.d.undone === true);
@@ -431,13 +439,14 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       if (t.act === 'rollback') x.row.detail += '; rolled back on an operator\'s choice: the chain may be ahead of this state';
     }
   }
+  await place(deployed.filter((x) => x.entry.landed !== undefined));
   // N3 (나): put back what this import wrote, newest first, each only while it still holds the backup's value
   let stays = false;
   if (failed || lost) for (const x of written) {
     try { await x.journal.remove(x.entry.key, x.entry.id); x.row.outcome = 'undone'; x.row.changed = false; x.row.carriedEntry = 'not-written'; x.row.detail += '; taken back (all or nothing: another key failed)'; }
     catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be taken back (${nameOf(err)}): it stays journaled here`; stays = true; }
   }
-  if (failed) {
+  if (failed || lost) {
     for (const x of done.reverse()) {
       try {
         const now = await ctx.vault.meta(x.slot);
@@ -453,7 +462,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       } catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be put back (${nameOf(err)}): the backup value stays for this key`; stays = true; }
     }
   }
-  if (carried.length && failed) stays = true; // a journaled call stays and is settled from the chain (3.7)
+  if (carried.length && (failed || lost)) stays = true; // a journaled call stays and is settled from the chain (3.7)
   if (carried.length) {
     const rs = await ctx.guard.reconcile();
     for (const x of carried) {

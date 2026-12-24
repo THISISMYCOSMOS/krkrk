@@ -110,6 +110,14 @@ for (const lang of ['ko', 'en'] as const) {
   ok('the network is gone while the refused one has to be asked about: not sent');
 }
 
+{ // taken once, and refused only when the same bytes were sent again: it can be on its way (found by test/deploy.prop.ts)
+  const { io, d } = world(true), hooks: Hooks = {}; const s = await d.open(hooks); await press(s); const [m] = d.made; hooks.refuse = 'before';
+  for (let i = 0; i < 2; i++) { assert.deepEqual(rows(await s.recover()), [['pending', 'auto', 'checking', false, m.address, false]]); assert.deepEqual(said(await press(s)), ['waiting', 'auto', 'previous-call-open', false]); }
+  hooks.refuse = undefined; assert.deepEqual(said(await press(s)), ['waiting', 'auto', 'previous-call-open', false]); assert.equal(sent(io).length, 1); block(io);
+  assert.equal(no(await press(s)).contractAddress, m.address); assert.equal(sent(io).length, 1); await kept(s, m); s.stop();
+  ok('a wallet that took a deployment and refuses only its second hand-over: still on its way, so a new deploy() waits');
+}
+
 // ---- 5. the wallet says nothing
 {
   const { io, d } = world(true); const s = await d.open({ answer: new Promise(() => {}) }); const r = no(await press(s)); assert.deepEqual([r.status, r.advice.code, r.advice.text], ['waiting', 'checking', SAY.walletSilent.en]);

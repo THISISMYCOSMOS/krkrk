@@ -16,6 +16,7 @@ export const PSID = 'owner', SPEC = { compiledContract: { name: 'Counter' }, pri
 /** Everything one process of a device can do to the outside: step() is asked before each. at: the one before which it dies. */
 export class Life {
   steps: string[] = []; at = Infinity; dead = false;
+  /** The transaction of the step 'hand over'. */ handing = '';
   /** Runs before a step; a throw is that step failing (a full disk, say), not the end of the process. */
   on: ((what: string) => void) | undefined;
   step(what: string) { this.live(); if (this.steps.length >= this.at) { this.dead = true; this.live(); } this.steps.push(what); this.on?.(what); }
@@ -65,7 +66,7 @@ export class Device {
     const { opts, coin, networkId, ttlSeconds, ...env } = more, { io, life, made } = this;
     const providers = fakeProviders(io, hooks, { networkId: networkId ?? 'undeployed', ...(ttlSeconds ? { ttlSeconds } : {}) });
     if (coin) providers.walletProvider.getCoinPublicKey = coin;
-    const submit = providers.midnightProvider.submitTx; providers.midnightProvider.submitTx = async (tx) => { life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; };
+    const submit = providers.midnightProvider.submitTx; providers.midnightProvider.submitTx = async (tx) => { life.handing = tx.id; life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; };
     return startCallGuard({ providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
       journal: this.journal, deployJournal: this.deploys, liveness: pageLiveness(this.locks), locks: this.locks, levelFactory: () => this.level, password: () => PW, chain: chainOf(io), sdk: sdkOf(io, hooks), find: fakeFind(),
       buildDeploy: buildDeploy(io, made), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env });

@@ -109,18 +109,25 @@ for (const lang of ['ko', 'en'] as const) {
   ok('one that cannot travel (another network, a record that cannot be read): the file is made and says that something is not in it');
 }
 
-// ---- 9. all or nothing, a cut anywhere, and then the same file again
-{
-  const { io, s, m } = await onItsWay(); edit(io, (w) => { w.landOnSubmit = true; }); yes(await s.deploy({ ...SPEC, privateStateId: 'second' })); const f = made(await s.makeBackup()); s.stop(); let cuts = 0; block(io);
-  { const b = new Device(io), t = await b.open(); b.life.on = (x) => { if (x === 'deploys create submitting' || x === 'deploys create submitted') throw new Error('no space'); }; const r = await t.restoreBackup(f.file, f.code); assert.deepEqual([said(r), r.report!.applied], [[false, 'restore-unfinished'], 'none']); assert.equal((await t.vault.list()).entries.length, 0, 'nothing of the rest'); await none(t, m);
-    b.life.on = undefined; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await kept(t, m); t.stop(); }
-  { const b = new Device(io), t = await b.open(); const real = t.vault.importRecord; let n = 0; (t.vault as any).importRecord = async (...x: any[]) => { if (n++ === 0) throw new Error('no space'); return (real as any)(...x); }; const r = await t.restoreBackup(f.file, f.code); assert.equal(r.report!.applied, 'none'); assert.equal(b.deploys.m.size, 0, 'taken back'); assert.equal(r.report!.rows.find((x) => x.target?.deployment)!.outcome, 'undone');
-    (t.vault as any).importRecord = real; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await kept(t, m); t.stop(); }
+// ---- 9. all or nothing, a cut anywhere, and then the same file again: one that is open, and the mark of one that landed and was not told
+for (const kind of ['open', 'landed'] as const) {
+  const io = memoryWorld(), a = new Device(io), s = await a.open(); yes(await s.deploy({ ...SPEC, privateStateId: 'second' })); edit(io, (w) => { w.landOnSubmit = false; }); await s.deploy(SPEC); const m = a.made[1]; secrets.push(...a.made);
+  if (kind === 'landed') { block(io); await s.recover(); } const f = made(await s.makeBackup()); s.stop(); block(io); assert.deepEqual((await payloadOf(f)).deployments!.map((e) => !!e.landed), [kind === 'landed']); let cuts = 0;
+  const gone = async (t: StartSession) => { for (const x of a.made) assert.deepEqual(await held(t, x.address, x === m ? undefined : 'second'), { key: null, state: null }, 'nothing of the rest'); };
+  const whole = async (t: StartSession) => { await kept(t, m); assert.deepEqual(await held(t, a.made[0].address, 'second'), { key: a.made[0].key, state: a.made[0].state }); };
+  const tells = async (t: StartSession) => { const h = await t.deploy(SPEC); assert.ok(!h.ok); assert.deepEqual([h.status, h.contractAddress], ['already-done', m.address], 'and it is still told'); assert.equal(sent(io).length, 2); };
+  const row = (r: RestoreResult) => r.report!.rows.find((x) => x.target?.deployment)!;
+  { const b = new Device(io), t = await b.open(); b.life.on = (x) => { if (x.startsWith('deploys create')) throw new Error('no space'); }; const r = await t.restoreBackup(f.file, f.code); assert.deepEqual([said(r), r.report!.applied, row(r).outcome], [[false, 'restore-unfinished'], 'none', 'error']); await gone(t); assert.deepEqual(await t.recover(), []);
+    b.life.on = undefined; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await whole(t); await tells(t); t.stop(); }
+  { const b = new Device(io), t = await b.open(); const real = t.vault.importRecord; let n = 0; (t.vault as any).importRecord = async (...x: any[]) => { if (n++ === 0) throw new Error('no space'); return (real as any)(...x); }; const r = await t.restoreBackup(f.file, f.code); assert.equal(r.report!.applied, 'none'); assert.equal(b.deploys.m.size, 0); assert.equal(row(r).outcome, kind === 'open' ? 'undone' : 'not-written');
+    (t.vault as any).importRecord = real; assert.deepEqual(said(await t.restoreBackup(f.file, f.code)), [true, 'restored']); await whole(t); t.stop(); }
   for (let k = 0; ; k++) {
     const b = new Device(io), t = await b.open(); b.life.at = b.life.steps.length + k; const r = await t.restoreBackup(f.file, f.code).catch((e) => e); leaves.push(r); t.stop(); if (!b.life.dead) { assert.ok(r.ok); break; } cuts++;
-    const t2 = await (await b.died()).open(), again = await t2.restoreBackup(f.file, f.code); assert.ok(again.ok, `cut before ${k}: ${again.advice.code}`); await kept(t2, m); assert.equal((await t2.vault.list()).entries.length, 2); assert.deepEqual(landed(io).length, 2); t2.stop();
+    // what a cut leaves never says more than is there: one told as stored is stored
+    const b2 = await b.died(), t2 = await b2.open(); for (const x of t2.recovered) if (x.outcome === 'stored') await kept(t2, m);
+    const again = await t2.restoreBackup(f.file, f.code); assert.ok(again.ok, `cut before ${k}: ${again.advice.code}`); await whole(t2); assert.equal((await t2.vault.list()).entries.length, 2); await tells(t2); t2.stop();
   }
-  assert.ok(cuts > 12, String(cuts)); ok(`a write that fails takes the deployment back with everything else; ${cuts} cuts, one before every write of the restore: the same file again ends it`);
+  assert.ok(cuts > 12, String(cuts)); ok(`${kind}: a write that fails takes everything back; ${cuts} cuts, one before every write of the restore: nothing is told as stored that is not, the same file again ends it, and the landing is still told once`);
 }
 
 // ---- 10. the format: what a file may hold, an import without a journal of deployments, a file without any

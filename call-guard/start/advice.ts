@@ -544,7 +544,7 @@ export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { adv
   if (d.outcome === 'conflict') return say('landed-but-changed', 'deployChanged');
   if (d.outcome === 'pending' || d.outcome === 'busy') {
     if (d.passed) return say('checking', 'refusedAside');
-    if (d.refused || d.reason === 'hand-over-refused') return say('wallet-refused', 'deployRefused', true);
+    if (d.refused) return say('wallet-refused', 'deployRefused', true); // (not 'hand-over-refused': it was taken before, and can land)
     return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');
   }
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });
