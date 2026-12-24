@@ -29,7 +29,19 @@ export interface BackupPayload {
   journal: JournalEntry[];
   /** Journal keys whose state holds a call that landed and that nobody had been told of when the file was made (I50, I35): another device cannot know it otherwise. Absent in files up to 0.1.1-rc3 and when there is none. */
   untold?: string[];
+  /**
+   * I64 (2026-12-24): contract deployments of ./start that were under way when the file was made (deploymentFault): the
+   * address, the signing key and the first private state of each, which nothing else in the file holds; and, as markers, the
+   * ones that landed and nobody had been told of. Absent when there is none, and in
+   * older files. A version that does not know the field reads the rest of the file and says nothing about it (docs/LIMITS.md).
+   */
+  deployments?: JournalEntry[];
 }
+
+/** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
+export const DEPLOYMENT = '(deploy)';
+export interface DeploymentState { v: 1; signingKey: unknown; state: unknown }
+export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && x.state !== undefined && x.state !== null && Object.keys(x).length === 3;
 /** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
 export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
 
@@ -143,6 +155,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
     if (!(sk.points as Array<{ tombstone?: true }>).some((pt) => !pt.tombstone)) bad('signingKeys carries an export but only tombstones');
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
+  if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }
@@ -172,4 +185,21 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   try { assertJournalable(x.nextPrivateState, 'entry'); } catch { return 'an entry next state is outside the journal range (I26)'; }
   if (x.nextHash !== stateHash(x.nextPrivateState)) return 'an entry nextHash does not match its next state';
   return null;
+}
+
+/**
+ * I64: entryFault for a deployment, carried as it stands in the journal of deployments. A refused one may travel: it has a contract
+ * address of its own, so no other call can land on the same state. A marker (`landed`) carries no key and no state: they are in the
+ * device's records.
+ */
+export function deploymentFault(e: unknown, scope: string, genesis: string): string | null {
+  if (!isObj(e) || e.circuitId !== DEPLOYMENT) return 'a deployment is not one';
+  if (typeof e.contractAddress !== 'string' || !ADDRESS.test(e.contractAddress)) return 'a deployment has no lower-case contract address';
+  if (e.req !== undefined) return 'a deployment carries req';
+  const { refused, landed, ...x } = e;
+  if (refused !== undefined && typeof refused !== 'string' || landed !== undefined && !isStr(landed)) return 'a deployment has a bad refused / landed';
+  if (landed !== undefined && (x.nextPrivateState !== undefined || x.tx !== undefined)) return 'a deployment that landed carries its key or its transaction';
+  const why = entryFault(landed === undefined ? x : { ...x, nextHash: stateHash(undefined) }, scope, genesis);
+  if (why !== null) return why;
+  return landed !== undefined || isDeploymentState(x.nextPrivateState) ? null : 'a deployment has no signing key or no first private state';
 }

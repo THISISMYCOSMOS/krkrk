@@ -81,6 +81,15 @@ export class VaultStateExistsError extends Error {
     this.name = 'VaultStateExistsError'; this.key = key; this.generation = generation;
   }
 }
+/** I61: createSigningKey() found another signing key for the contract. Nothing was written, neither key is in the message. */
+export class VaultSigningKeyExistsError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_SIGNING_KEY_EXISTS';
+  contractAddress: string;
+  constructor(contractAddress: string) {
+    super('call-guard vault: another signing key is already stored for this contract; it was not replaced and nothing was written.');
+    this.name = 'VaultSigningKeyExistsError'; this.contractAddress = contractAddress;
+  }
+}
 /** N1: open({ check }) — the app's own comparison with what the chain shows returned false. Nothing was written or deleted. */
 export class VaultStateMismatchError extends Error {
   readonly code = 'CALL_GUARD_VAULT_STATE_MISMATCH';

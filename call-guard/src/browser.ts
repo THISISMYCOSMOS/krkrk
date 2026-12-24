@@ -16,3 +16,4 @@ export { JournalUnreadableError, JournalOwnershipError, entryInfo, sideKey, lock
 export { keyOf, stateHash } from './core/hash.ts';
 export { IndexedDbJournalStore } from './journal/indexeddb.ts';
 export { MemoryJournalStore } from './journal/memory.ts';
+export { loadSdk } from './guard.ts';

@@ -1,0 +1,286 @@
+// call-guard/start: a contract deployment that can be cut (INVARIANTS I60-I65). midnight-js 6.0.0 stores the maintenance
+// signing key, the first private state and nothing of the address only after it has SEEN the deployment on chain: a tab closed
+// in between leaves a contract nobody can maintain (test/devnet/deploy-cut.ts). Here all of it is written first.
+//
+// No second engine: a deployment is one guarded call (createCallGuard, src/guard.ts) of a guard of its own, so its journal
+// order, the chain's verdict, the same bytes sent again, a silent wallet, tabs, accounts and networks are the rules every
+// call has (I1-I50). What differs is only this file:
+//   - its journal is a database of its own (<name>-call-guard-deploys): the calls' journal, and older versions reading it,
+//     never meet such an entry; it is opened only on a device that has deployed;
+//   - its slot is the new contract's address, known before anything is proved, and its "next private state" is
+//     { v: 1, signingKey, state }: sealed with the journal, never in a result, an error, an event or a file name;
+//   - "saving" it (stateOf) is: the first private state, then the signing key, each only where nothing is stored (I61). The vault
+//     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
+//   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63).
+import { createCallGuard, InvariantError, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { DEPLOYMENT, isDeploymentState, type DeploymentState } from '../portable/index.ts';
+import { H, VaultStateExistsError, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
+
+export interface DeploySpec {
+  compiledContract: unknown; privateStateId: string;
+  /** What deployContract takes: the private state given to the contract's constructor. */
+  initialPrivateState: unknown;
+  /** The constructor's arguments. */
+  args?: readonly unknown[];
+  /** The maintenance signing key to use. Left out: a new one is drawn, as deployContract does. */
+  signingKey?: unknown;
+  circuitIds?: readonly string[];
+  additionalCoinEncPublicKeyMappings?: unknown;
+}
+/**
+ * ok: the contract is on chain, its signing key and first private state are stored on this device, and `contract` is what join() gives.
+ * ok: false: `advice` is what to show. contractAddress is there only when the chain shows a contract at it: with status
+ * 'already-done' (an earlier deployment nobody had heard of: this one was not sent; or this one, not connected yet) join() it.
+ */
+export type DeployOutcome =
+  | { ok: true; contractAddress: string; contract: Joined }
+  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; contractAddress?: string };
+
+export interface DeployDeps {
+  name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike;
+  /** The app's providers with the vault in place and a TTL. */
+  providers: any;
+  chain: { chain: ChainReader } | { indexerUri: string };
+  /** The journal of deployments; null: this environment gave none (StartEnvironment.journal without deployJournal). */
+  journal: () => JournalStore | null;
+  /** Whether that journal is there already (nothing is made for an app that never deploys). */
+  exists: () => Promise<boolean>;
+  sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
+  /** createUnprovenDeployTx of midnight-js-contracts. */
+  build: (providers: any, options: any) => Promise<any>;
+  timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
+  /** Runs beside other calls, never beside a restore (start/backup.ts). */
+  during: <T>(fn: () => Promise<T>) => Promise<T>;
+  attach: (spec: JoinSpec) => Promise<JoinResult>;
+  /** The watch's rows changed. */
+  onRows: (rows: SettleResult[]) => void;
+}
+
+/** What createDeploys keeps in the vault's record 'deploys': the refused deployments a later one went past. */
+interface Kept { v: 1; passed: string[] }
+type No = Extract<DeployOutcome, { ok: false }>;
+class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
+const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
+/** Stands for "something else is stored there": never equal to what a deployment stores, never written. */
+const OTHER = { v: 1, other: true };
+
+export function createDeploys(d: DeployDeps) {
+  const { vault, ctx } = d;
+  const settleMs = d.timing.refusedSettleMs ?? 30_000, pollMs = d.timing.pollMs ?? 1_000;
+  const scoped = (address: string, id: string) => keyOf(address, id, vault.scope);
+  /** The deployment this page is making now, by slot (its journal entry can be wiped with the site data while it runs). */
+  const making = new Map<string, DeploymentState>();
+  /** When the wallet refused one in this page (monotonic). */
+  const refusedAt = new Map<string, number>();
+  const rows = new WeakSet<SettleResult>();
+  let passed = new Set<string>(), stopped = false;
+
+  // ---- the private state a deployment leaves, as the guard's store: the first state and the signing key as one value
+  async function madeWith(address: string, id: string): Promise<DeploymentState | null> {
+    const key = scoped(address, id), here = making.get(key);
+    if (here) return here;
+    const x = (await d.journal()!.get(key))?.nextPrivateState;
+    return isDeploymentState(x) ? x : null;
+  }
+  const read = async (address: string, id: string) => {
+    const key = await vault.getSigningKey(address as any) as unknown, state = await vault.forContract(address).get(id);
+    return { key: key ?? null, state: state ?? null };
+  };
+  const stateOf = (address: string) => ({
+    async get(id: string): Promise<unknown> {
+      const ours = await madeWith(address, id), { key, state } = await read(address, id);
+      if (!ours) return key === null && state === null ? null : OTHER;
+      const mine = key !== null && H(key) === H(ours.signingKey);
+      if (mine && state !== null) return ours; // done: the state went first, so it was stored, and calls may have changed it since
+      return (key === null || mine) && (state === null || H(state) === H(ours.state)) ? null : OTHER;
+    },
+    /** I61: the state, then the key; nothing that is stored is ever replaced (a race throws, the entry stays). */
+    async set(id: string, next: unknown): Promise<void> {
+      if (!isDeploymentState(next)) throw named('InvalidArgumentError', 'not a deployment');
+      try { await vault.create(address, id, next.state); }
+      catch (error) { if (!(error instanceof VaultStateExistsError) || H((await read(address, id)).state) !== H(next.state)) throw error; }
+      await vault.createSigningKey(address, next.signingKey);
+    },
+  });
+
+  // ---- the guard
+  const sdkOf = (s: Sdk): Sdk => ({
+    ...(s.era !== undefined ? { era: s.era } : {}),
+    createUnprovenCallTx: async (_p, o) => o.made,
+    // last(): right before this deployment is journaled as 'submitting' and handed over
+    submitTxAsync: (p, { unprovenTx: { tx, last } }) => {
+      const midnightProvider = Object.create(p.midnightProvider);
+      midnightProvider.submitTx = async (finalized: unknown) => { await last(); return p.midnightProvider.submitTx(finalized); };
+      return s.submitTxAsync({ ...p, midnightProvider }, { unprovenTx: tx });
+    },
+    inspect: (f) => s.inspect(f),
+    ...(s.txBytes && s.fromBytes ? { txBytes: (f: unknown) => s.txBytes!(f), fromBytes: (b: Uint8Array, era: string) => s.fromBytes!(b, era) } : {}),
+  });
+  let made: ReturnType<typeof createCallGuard> | undefined, watch: ReturnType<ReturnType<typeof createCallGuard>['watch']> | undefined;
+  function guardOf(journal: JournalStore) {
+    const t = d.timing;
+    return made ??= createCallGuard({ ...d.providers, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
+      journal, ...d.chain, holdUntold: true, scope: vault.scope, scopeNow: () => vault.scope,
+      ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
+      ...(d.liveness ? { liveness: d.liveness } : {}),
+      ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
+      ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
+    });
+  }
+  /** The guard, when there can be a deployment to settle on this device; else null. */
+  const known = async () => { const j = made || await d.exists() ? d.journal() : null; return j ? guardOf(j) : null; };
+  const own = (e: { scope?: string } | undefined) => e?.scope === vault.scope;
+  const tag = (rs: SettleResult[]) => { for (const r of rs) rows.add(r); return rs; };
+  const refresh = async () => { passed = new Set((await vault.record<Kept>('deploys'))?.passed ?? []); };
+
+  /** Looks at the chain for every deployment that is open (reconcile): [] on a device that never deployed. */
+  async function settle(): Promise<SettleResult[]> {
+    const g = await known(); if (!g) return [];
+    await refresh();
+    try { return tag(await g.reconcile({ deadlineMs: 20_000 })); }
+    catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return tag(error.results as SettleResult[]); }
+  }
+  /** What this page is making right now says itself how it ends. */
+  const quiet = (r: SettleResult) => (r.entry !== undefined && making.has(r.entry.key)) || (r.outcome === 'pending' && r.entry !== undefined && passed.has(r.entry.id));
+  function look(): void {
+    if (watch || stopped || !made) return;
+    watch = made.watch({
+      onChange: (rs) => { tag(rs); void refresh().catch(() => {}).then(() => { if (!stopped) d.onRows(rs); }); },
+      ...(d.timing.watchMinMs !== undefined ? { minMs: d.timing.watchMinMs } : {}),
+    });
+  }
+
+  const landedAt = (r: SettleResult) => r.outcome === 'stored' || r.outcome === 'conflict' || r.entry?.landed !== undefined;
+  const factsOf = (r: SettleResult) => ({ ...detailOf(r), outcome: r.outcome, address: r.entry?.contractAddress ?? '', ...(r.entry?.scope !== undefined ? { scope: r.entry.scope } : {}), ...(r.entry && passed.has(r.entry.id) ? { passed: true } : {}) });
+  function view(r: SettleResult): Recovery {
+    const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
+    return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
+      ...(e ? { deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: landedAt(r) } } : {}),
+      ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => tell(r.key, e.id) } : {}) };
+  }
+  /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
+  const tell = async (key: string, id: string) => { try { await made!.acknowledge(key, { id }); } catch { /* as above */ } };
+
+  // ---- deploy()
+  const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, contractAddress?: string): No =>
+    ({ ok: false, status: statusOf(r.advice.code), ...r, error, ...(contractAddress ? { contractAddress } : {}) });
+  /** Refused by the wallet, and not on chain: a new deployment may go past it once it had the time to show up (I63). */
+  const givenUp = (r: SettleResult) => r.outcome === 'pending' && (!!r.entry?.refused || r.reason === 'hand-over-refused');
+  /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
+  async function inTheWay(rs: SettleResult[], id: string): Promise<No | null> {
+    const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
+    const landed = newest(mine.filter((r) => r.outcome === 'stored'));
+    if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
+      const at = landed.entry!.contractAddress;
+      await tell(landed.key, landed.entry!.id);
+      return no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at} and nobody had been told; this one was not sent. Call deploy() again to deploy one more`), at);
+    }
+    const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
+    if (lost) return no(adviceForDeployment(factsOf(lost), ctx), named('JournalUnreadableError', 'the record of an earlier deployment cannot be read; not sent'));
+    const open = mine.find((r) => r.outcome === 'conflict' || r.outcome === 'undecidable' || r.reason === 'invariant')
+      ?? mine.find((r) => r.outcome !== 'dropped' && r.outcome !== 'foreign' && !givenUp(r));
+    if (!open) return null;
+    const said = adviceForDeployment(factsOf(open), ctx), waits = said.advice.kind === 'auto' && open.outcome !== 'offline';
+    return no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
+      named('DeploymentOpenError', `an earlier deployment is not settled (${open.outcome}${open.reason ? `, ${open.reason}` : ''}); this one was not sent`), open.outcome === 'conflict' ? open.entry!.contractAddress : undefined);
+  }
+  async function accountHere(): Promise<void> {
+    if (String(await d.providers.walletProvider.getCoinPublicKey()) !== vault.scope) throw new Stopped(no({ advice: deploymentAdvice('other-account', ctx, '', 'accountChanged'), sendAgain: false }, named('AccountChangedError', 'the wallet account is not the one this page was opened with; not sent')));
+  }
+
+  /** Before the guard's own part: nothing was journaled, nothing was sent. */
+  const notSent = (error: unknown): No => {
+    const e = wasNotSent(error) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error });
+    return { ok: false, ...adviceForError(e, ctx), error };
+  };
+
+  async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
+    const began = performance.now(), id = spec.privateStateId, g = guardOf(journal);
+    let address = '';
+    try {
+      await accountHere();
+      await vault.checkNetwork(); // a store of another network: nothing is looked at or built
+      look();
+      const before = await settle(), way = await inTheWay(before, id);
+      if (way) return way;
+      const past = new Set(before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).map((r) => r.entry!.id));
+
+      const tx = await d.build(d.providers, {
+        compiledContract: spec.compiledContract, privateStateId: id, initialPrivateState: spec.initialPrivateState, ...(spec.args !== undefined ? { args: spec.args } : {}),
+        ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
+        ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
+      });
+      const at = tx?.public?.contractAddress, ours = { v: 1, signingKey: tx?.private?.signingKey, state: tx?.private?.initialPrivateState } as DeploymentState;
+      if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
+      if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
+      if (ours.state === undefined || ours.state === null) throw named('InvalidArgumentError', 'the constructor returned no private state; deploy() is for contracts that keep one; not sent');
+      if (!isDeploymentState(ours)) throw named('InvalidArgumentError', 'midnight-js gave no signing key for the new contract; not sent');
+      making.set(begun.slot = scoped(at, id), ours);
+
+      /** Right before the bytes are journaled and handed over, whatever proving and the wallet took. */
+      const last = async () => {
+        // I63: a refused one had the time to show up on the chain, and was asked for after that
+        for (; past.size;) {
+          const left = Math.max(...[...past].map((x) => (refusedAt.get(x) ?? began) + settleMs)) - performance.now();
+          const rs = (await settle()).filter((r) => r.entry && past.has(r.entry.id));
+          const stop = await inTheWay(rs.filter((r) => r.outcome !== 'offline' && r.outcome !== 'busy'), id);
+          if (stop) throw new Stopped(stop);
+          if (left <= 0) {
+            if (rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
+            throw new Stopped(no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')));
+          }
+          await new Promise((r) => setTimeout(r, Math.min(left, pollMs)));
+        }
+        await accountHere();
+        // also the proof that the vault can write now: it has to when this lands
+        await vault.record<Kept>('deploys', (k) => ({ v: 1, passed: [...new Set([...past, ...(k?.passed ?? [])])].slice(0, 64) }));
+      };
+      address = at;
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: tx.private.unprovenTx, last } } } });
+    } catch (error) {
+      for (let x = error as { cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) if (x instanceof Stopped) return x.no;
+      if (!address) return notSent(error);
+      if (wasRefused(error)) { const e = (error as { entry?: { id?: string } }).entry; if (e?.id) refusedAt.set(e.id, performance.now()); }
+      return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}) };
+    }
+
+    // I61, I65: on chain, and its key and state are stored. The marker stays until this page has the contract in its hands
+    const j = await d.attach({ contractAddress: address, privateStateId: id, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+    if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
+    const mark = await journal.get(begun.slot).catch(() => null);
+    if (mark) await tell(mark.key, mark.id);
+    return { ok: true, contractAddress: address, contract: j.contract };
+  }
+
+  return {
+    async deploy(spec: DeploySpec): Promise<DeployOutcome> {
+      if (!spec || typeof spec !== 'object' || typeof spec.privateStateId !== 'string' || !spec.privateStateId || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
+      if (spec.initialPrivateState === undefined || spec.initialPrivateState === null) throw new Error('call-guard/start: deploy() needs initialPrivateState (deploy a contract without a private state with midnight-js deployContract)');
+      if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard/start: deploy({ args }) must be an array');
+      const begun = { slot: '' };
+      try {
+        const journal = d.journal();
+        if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
+        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, spec.privateStateId)}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
+          : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
+      } catch (error) { return notSent(error); } finally { making.delete(begun.slot); }
+    },
+    settle, view, quiet, look,
+    /** A row of this module (settle(), the watch)? */
+    mine: (r: SettleResult) => rows.has(r),
+    /**
+     * join() of a contract whose deployment is not settled here yet: settled first, or nothing is opened (findDeployedContract would
+     * store a signing key of its own making there). null: nothing in the way.
+     */
+    async before(address: string): Promise<{ advice: Advice; error: unknown } | null> {
+      const at = address.toLowerCase(), here = (e: { contractAddress: string; scope?: string } | undefined) => own(e) && e!.contractAddress === at;
+      if (!await known() || !(await d.journal()!.list()).entries.some((e) => here(e) && e.landed === undefined)) return null;
+      const r = (await settle()).find((x) => here(x.entry) && x.outcome !== 'stored' && x.outcome !== 'dropped');
+      return r ? { advice: view(r).advice, error: named('DeploymentOpenError', `the deployment of this contract is not settled on this device yet (${r.outcome}); nothing was opened or stored`) } : null;
+    },
+    get guard() { return made; },
+    stop() { stopped = true; watch?.stop(); },
+  };
+}
