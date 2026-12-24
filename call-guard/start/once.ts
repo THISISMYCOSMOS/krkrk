@@ -24,7 +24,7 @@ export interface OnceSpec {
 /** The secret, the name or the ledger function is not what once() takes: for the developer. Nothing was sent. The secret is never in it. */
 export class OnceConfigError extends NotSentError { constructor(why: string) { super(`call-guard/start: once: ${why}; not sent`); this.name = 'OnceConfigError'; } }
 /** The ledger has the id already: another device did it, or this one did and was told. Nothing was sent. */
-export class OnceUsedError extends NotSentError { constructor(cause?: unknown) { super('call-guard/start: once: the ledger shows that this request is done; not sent', cause === undefined ? undefined : { cause }); this.name = 'OnceUsedError'; } }
+export class OnceUsedError extends NotSentError { constructor() { super('call-guard/start: once: the ledger shows that this request is done; not sent'); this.name = 'OnceUsedError'; } }
 
 /** A wrong `once` in the options: thrown before any person sees the page. */
 export function checkOnce(s: OnceSpec | undefined): void {
@@ -95,9 +95,7 @@ export function createOnce(d: Deps) {
         const w = requestOf(o); if (!w) return sdk.createUnprovenCallTx(p, o);
         const id = await idOf(o, w.of, o.privateStateId === undefined ? undefined : await d.state(o.contractAddress, o.privateStateId));
         if (await used(w.s, o.contractAddress, id) === true) throw new OnceUsedError();
-        let made: any;
-        try { made = await sdk.createUnprovenCallTx(p, o); }
-        catch (error) { if (await used(w.s, o.contractAddress, id) === true) throw new OnceUsedError(error); throw error; } // done meanwhile, perhaps: only the ledger says so
+        const made: any = await sdk.createUnprovenCallTx(p, o); // stopped by the assert (done meanwhile, perhaps)? elsewhere() reads the ledger again
         // the circuit has just run here: an id it did not write is not the one it is asked about, and no page would ever be told "done"
         const next = made?.public?.nextContractState;
         if (typeof next === 'object' && next !== null && !has(w.s, next, id)) throw new OnceConfigError(`circuit "${o.circuitId}" did not write the id of the secret and name given for it`);

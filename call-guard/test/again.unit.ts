@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { StartSession } from '../start/index.ts';
 import type { Hooks } from './start.fixture.ts';
+import { sameDeploy, withEarlier } from '../start/again.ts';
 import { Device, SPEC, chainOf, block, clean, edit, expire, held, landed, memoryWorld, sdkOf, sent, type Made, type More, type WorldIo } from './deploy.fixture.ts';
 
 let passed = 0; const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
@@ -92,6 +93,22 @@ ok('another first state, arguments, code or key: that is another contract, never
   }
   assert.ok(cuts > 20 && kept > 12 && steps.has('hand over'), `${cuts} ${kept} ${[...steps]}`);
   ok(`${cuts} cuts, one before every write, hand-over and answer of the second press, then the refused, the second or no transaction lands: never two contracts, and what landed (${kept}) has its key and first state`);
+}
+{ // the real sameDeploy, on transactions of the real ledger: what may differ is the key and the nonce, nothing else
+  const [L, { LedgerTransaction }, R] = await Promise.all([import('@midnightntwrk/ledger-v9'), import('@midnightntwrk/midnight-js-types'), import('@midnightntwrk/midnight-js-protocol/v9/compact-runtime')]) as any[];
+  const deployOf = (value: number, circuit = 'claim') => {
+    const s = new L.ContractState(), b = R.CompactTypeBytes; s.data = new L.ChargedState(L.StateValue.newCell({ value: new b(1).toValue(new Uint8Array([value])), alignment: new b(1).alignment() })); s.setOperation(circuit, new L.ContractOperation());
+    s.maintenanceAuthority = new L.ContractMaintenanceAuthority([L.signatureVerifyingKey(L.sampleSigningKey())], 1); return new L.ContractDeploy(s);
+  };
+  const txOf = (x: any, min = 10) => LedgerTransaction.seal('v9', 'Unproven', L.Transaction.fromParts('undeployed', undefined, undefined, L.Intent.new(new Date(Date.now() + min * 60_000)).addDeploy(x)));
+  const at = (t: any) => [...t.deserialize({ v9: L.Transaction }).intents.values()].flatMap((i: any) => i.actions).map((a: any) => String(a.address));
+  const was = deployOf(1), address = String(was.address), go = (built: any) => sameDeploy(txOf(was), address, built, 'undeployed');
+  const again: any = await go(txOf(deployOf(1))); assert.deepEqual(at(again), [address]);
+  assert.equal(await go(txOf(deployOf(2))), null, 'another first ledger'); assert.equal(await go(txOf(deployOf(1, 'other'))), null, 'another circuit');
+  assert.equal(await sameDeploy(txOf(was), 'ab'.repeat(32), txOf(deployOf(1)), 'undeployed'), null, 'not the deployment the record names');
+  const e = { ttl: new Date(600_000).toISOString(), txIds: ['aa', 'bb'] } as any;
+  assert.deepEqual(withEarlier({ txIds: ['cc', '0xAA'], ttl: 600_000 }, e).txIds, ['cc', '0xAA', 'bb']); assert.throws(() => withEarlier({ txIds: ['cc'], ttl: 599_000 }, e), /less time/);
+  ok('on transactions of the real ledger: the same address in a new one when code and first ledger are the same, otherwise none; one that would end before the refused one is not taken');
 }
 for (const x of everything) clean(x, all);
 ok(`no signing key in ${everything.length} results`);
