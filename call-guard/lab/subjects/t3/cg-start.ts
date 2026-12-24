@@ -8,32 +8,35 @@
 //
 // START.md line                                                        here
 //   1  import { startCallGuard } from '@proof-kit/call-guard/start'     the import below, from the tgz's dist/start/index.js
-//   2  startCallGuard({ providers, name, indexerUri, onBackup, onChange })  start(): the same five options, nothing else
+//   2  let joined, sending, checking = false                            nothing here: `last` and `j` below are what the person knows
+//   3  button(): off while not joined, sending or checking              call(): not joined, or told to wait -> the person cannot press; one call at a time
+//   4  startCallGuard({ providers, name, indexerUri, onBackup, onChange })  start(): the same five options, nothing else
 //        onBackup: (a) => backupNotice(a?.text)                         shown beside the backup button. It asks for a backup file; WHEN a file is made is the scene's to say
 //                                                                       (exportBackup), so the person never presses the button by themselves here
-//   3  onChange: (rs) => { show each r.advice.text of kind 'show';      see(rs): the person hears what became of the request they were told to wait for
-//   4    cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick
-//                                                                       nothing here: the simulated person waits for the wallet and never presses "cancel" (it is shown only
+//   5  onChange: show(r.advice.text, r.acknowledge) for kind 'show'     see(rs): the person hears what became of the request they were told to wait for, and heard(rs): presses "OK" beside it
+//   6    cancelButton.onclick / hidden                                  nothing here: the simulated person waits for the wallet and never presses "cancel" (it is shown only
 //                                                                       for a request that was not handed over for a minute)
-//   5    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto') }   see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
+//   7    checking = rs.some((r) => r.advice.kind === 'auto'); button()  see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
 //                                                                       with the same rows, because in the lab the watch is slowed (below)
-//   6  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
-//   7  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
-//   8  const spec = { contractAddress, privateStateId, compiledContract }   spec
-//   9  let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text)   start(): j = await s.join(spec); told: the person hears j.advice (one sentence) and does what it says
-//  11  if (!voting.ok) return show(voting.advice.text)                  call(): not joined -> ok: false, nothing sent, told again
-//  12  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
-//  13  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled
-//  14  if (!r.ok) return show(r.advice.text)                            last = r (one sentence)
-//  15  if (r.earlier) show(r.earlier.advice.text)                       call(): ok: true all the same; what became of an earlier request is one more sentence, and the person presses nothing for it here
-//  16  return r.result                                                  call(): ok: true
-//  18  onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
+//   8  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
+//   9  for (const r of cg.recovered) show(r.advice.text, r.acknowledge)  recover(), first time after open: the outcomes of cg.recovered; "OK" is pressed beside each that has it
+//  10  const spec = { contractAddress, privateStateId, compiledContract }   spec
+//  11  let voting = await cg.join(spec); joined = voting.ok; ... show(voting.advice.text)   start(): j = await s.join(spec); told: the person hears j.advice (one sentence) and does what it says
+//  13  if (!voting.ok) return                                           call(): not joined -> ok: false, nothing sent
+//  14  sending = true; button(); show('Sending. ...')                   nothing here
+//  15  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
+//  16  sending = false; checking = !r.ok && r.advice.kind === 'auto'    call(): last = r. The button is on after a 'show', but a person who was told not to repeat THIS request (sendAgain false, not
+//                                                                       already-done) does not press it again: the sentence is what the person follows
+//  17  if (!r.ok) return show(r.advice.text)                            last = r (one sentence)
+//  18  show(r.earlier ? ... : 'Done.')                                  call(): ok: true all the same; what became of an earlier request is one more sentence, and the person presses nothing for it here
+//  19  return r.result                                                  call(): ok: true
+//  21  onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
 //                                                                       exportBackup(): the person presses it when the scene says so and keeps the file and the code. No file
 //                                                                       (b.ok false) -> it throws what the person was told; pressed once, as every button here
-//  19  onRestoreButton(file, code) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec) }
+//  22  onRestoreButton(file, code) { cg.restoreBackup(file, code) ...; voting = await cg.join(spec) ... }
 //                                                                       importBackup(): the person picks the file and types the code, once. This is what the advice of an empty device
 //                                                                       says first ("If you have taken part before, restore your backup file first")
-//  20  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) }
+//  26  onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()) ... }
 //                                                                       pressed only when this account takes part in this contract for the FIRST time in the run
 //                                                                       (a true new participant). On a second, empty device the advice is "restore your backup file first; join
 //                                                                       as new only if this is really your first time": without a file the person does not press it
@@ -98,10 +101,12 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         find: async (p: any, o: any) => ({ ...(await ctx.sdk.findDeployedContract!({ ...p, privateStateProvider: p.privateStateProvider }, o)), era: ctx.sdk.era ?? 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: { [ctx.contract.circuitId]: async () => { throw new Error('unguarded'); } }, deployTxData: { era: ctx.sdk.era ?? 'v9', private: {}, public: { contractAddress: o.contractAddress } } }),
         timing: { waitMs: ctx.timing.waitMs, pollMs: ctx.timing.pollMs, ttlMarginMs: ctx.timing.ttlMarginMs, watchMinMs: 60_000 },
       });
+      /** START.md lines 5 and 9: a sentence that comes with acknowledge() has an "OK" button beside it; the person reads it and presses it. */
+      const heard = async (rs: any[]) => { for (const r of rs) if (r.advice.kind === 'show') await r.acknowledge?.(); };
       const start = async () => {
         if (!s) {
           const providers = env.devnet ? ctx.providers : { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } };
-          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en', onBackup: () => { /* the sentence beside the backup button */ }, onChange: (rs: any[]) => { if (last) see(rs); } }, {
+          s = await startCallGuard({ providers, name: 't3-dapp', indexerUri: env.devnet?.indexerUri ?? 'http://lab.invalid', lang: 'en', onBackup: () => { /* the sentence beside the backup button */ }, onChange: (rs: any[]) => { if (last) see(rs); void heard(rs); } }, {
             journal: new pkg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: pkg.nodeLiveness(), locks: locksOf(ctx.storage.id),
             levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
             ...(env.devnet ? { chain: ctx.providers.indexer as any } : lab() as any),
@@ -126,7 +131,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         if (rs.some((r) => r.advice.code === 'saved' || r.advice.code === 'refused-landed')) { ownDone = true; last = undefined; }
         else if (rs.some((r) => r.sendAgain) || !rs.length) last = undefined;
       };
-      const look = async () => { const x = await start(); const rs = await x.recover(); see(rs); return rs; };
+      const look = async () => { const x = await start(); const rs = await x.recover(); see(rs); await heard(rs); return rs; };
       return {
         async call(circuit, args) {
           try {
@@ -143,7 +148,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         },
         async recover() {
           const x = await start();
-          if (!shownFirst) { shownFirst = true; if (x.recovered.length) return { outcomes: x.recovered.map((r: any) => String(r.outcome)) }; }
+          if (!shownFirst) { shownFirst = true; if (x.recovered.length) { await heard(x.recovered); return { outcomes: x.recovered.map((r: any) => String(r.outcome)) }; } }
           return { outcomes: (await look()).map((r: any) => String(r.outcome)) };
         },
         // E9: the default recommendation never decides for the person; all they get is the sentence (counted as a person step)
