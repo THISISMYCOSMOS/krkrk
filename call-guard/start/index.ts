@@ -19,7 +19,7 @@
 //     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
@@ -28,12 +28,14 @@ import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts'
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
+import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
+export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {
@@ -88,6 +90,8 @@ export interface StartEnvironment {
   buildDeploy?: (providers: any, options: any) => Promise<any>;
   /** sameDeploy of start/again.ts; with buildDeploy and without it, a refused deployment is never gone on with (I73). */
   sameDeploy?: SameDeploy;
+  /** What replaceAuthority() takes from midnight-js and the ledger (default: the packages). */
+  authority?: AuthorityTools;
   /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
   autoFile?: AutoFile;
   timing?: { backupMs?: number; fileMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
@@ -115,6 +119,8 @@ export interface Recovery {
    * signing key and first private state are on this device: join() it. Before that the address is not a contract yet.
    */
   deployment?: { contractAddress: string; privateStateId?: string; kind?: string; onChain: boolean };
+  /** Only on a replacement of a contract's signing key (replaceAuthority()) that was cut off. outcome 'stored': the new key counts, and it is on this device. */
+  authority?: { contractAddress: string };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -166,6 +172,13 @@ export interface StartSession {
    * except for a spec that is wrong before any person sees the page.
    */
   deploy(spec: DeploySpec): Promise<DeployOutcome>;
+  /**
+   * Replaces the maintenance signing key of a contract by a new one (midnight-js: contractMaintenanceTx.replaceAuthority). The
+   * new key is stored on this device, and is in its backups, before anything is sent; it takes the old one's place when the chain
+   * shows it. Cut off, it is finished at the next start: `recovered` / onChange then give a Recovery with `authority`. Never
+   * throws, except for a spec that is wrong before any person sees the page.
+   */
+  replaceAuthority(spec: AuthoritySpec): Promise<AuthorityOutcome>;
   /** Look at the chain for every open call now (also run at start and by the built-in watch). */
   recover(): Promise<Recovery[]>;
   /**
@@ -364,6 +377,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
+  const authority = createAuthority({
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
+    sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
+  });
   const view = (r: SettleResult): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
@@ -373,11 +390,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
-    const rs = await settleEvery(); backups.look();
-    return rs.map(view);
+    const rs = await settleEvery(), keys = await authority.settleAll(); backups.look();
+    return [...rs.map(view), ...keys];
   }
-  const first = await stage('start-failed', settleEvery); backups.look();
-  const recovered = first.map(view);
+  const first = await stage('start-failed', settleEvery), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
+  const recovered = [...first.map(view), ...firstKeys];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
@@ -515,11 +532,12 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return attach(spec);
     },
+    async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
     async deploy(spec) { try { return await deploys.deploy(spec); } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
-    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); return r; },
-    get recovered() { recovered.forEach((x, i) => heard.add(nameOf(x, first[i]))); return recovered; },
+    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during); const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+    get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
@@ -527,6 +545,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { watch.stop(); deploys.stop(); backups.stop(); },
+    stop: () => { watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
   };
 }

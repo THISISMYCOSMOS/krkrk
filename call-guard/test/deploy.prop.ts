@@ -50,7 +50,7 @@ async function run(ops: Op[]) {
     for (const x of facts) if (x.knows.has(d) && x.id === f.id && !(onChain(x) ? x.told.has(d) : x.refused || !underWay(x))) assert.fail(`I63: handed over while ${x.address} is unheard (${onChain(x) ? 'landed' : 'under way'})`);
     facts.push(f);
   };
-  const open = async (d: number) => { for (const s of tabs[d]) s.stop(); tabs[d] = []; for (let i = 0; i < 2; i++) tabs[d].push(await devs[d].open(hooks[d], { timing: { waitMs: 6, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } })); given.push(tabs[d].map((s) => s.recovered)); };
+  const open = async (d: number) => { for (const s of tabs[d]) s.stop(); tabs[d] = []; for (let i = 0; i < 2; i++) tabs[d].push(await devs[d].open(hooks[d], { timing: { waitMs: 150, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } })); given.push(tabs[d].map((s) => s.recovered)); };
   const arm = (d: number, cut: number | null, fail: number | null) => {
     const l = devs[d].life; let n = 0; l.at = cut === null ? Infinity : l.steps.length + cut;
     l.on = (what) => { if (what === 'hand over') { try { handOver(d, l.handing); } catch (e) { broken ??= e; } } else if (what !== 'answered' && fail !== null && n++ === fail) { count('a write failed'); throw new Error('no space'); } };

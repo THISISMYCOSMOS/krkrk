@@ -24,6 +24,8 @@ export type AdviceCode =
   | 'done-elsewhere'
   // I60-I65: a contract deployment (deploy()) that landed: where, and that its key and first state are on this device
   | 'deployed'
+  // I100-I103: the maintenance signing key of a contract, replaced (replaceAuthority())
+  | 'authority-replaced' | 'authority-checking' | 'authority-refused' | 'authority-not-replaced' | 'authority-elsewhere'
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
@@ -122,6 +124,26 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'done-elsewhere': {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
     en: 'This request is already done, so it was not done a second time. This device has no record of it and its data may be behind: if you did it on another device, please restore a backup file made there.',
+  },
+  'authority-replaced': {
+    ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 예전에 만든 백업 파일에는 새 키가 없으니 백업을 다시 만들어 주세요.',
+    en: 'The key that manages the contract was replaced, and the new one is saved on this device. Earlier backup files do not hold it, so please make a new backup.',
+  },
+  'authority-checking': {
+    ko: '계약을 관리하는 키가 바뀌었는지 확인하고 있어요. 새 키는 이 기기에 저장해 두었으니, 화면을 닫아도 다음에 열 때 이어서 확인해요.',
+    en: 'Checking whether the key that manages the contract was replaced. The new key is kept on this device, so if you close this page, the check goes on next time you open it.',
+  },
+  'authority-refused': {
+    ko: '계약을 관리하는 키는 아직 바뀌지 않았어요. 다시 해도 키가 두 번 바뀌지 않으니, 원하면 다시 해 주세요.',
+    en: 'The key that manages the contract has not been replaced yet. Trying again cannot replace it twice, so please do if you still want to.',
+  },
+  'authority-not-replaced': {
+    ko: '계약을 관리하는 키는 바뀌지 않았고, 예전 키를 그대로 쓸 수 있어요. 원하면 다시 해 주세요.',
+    en: 'The key that manages the contract was not replaced, and the old one still works. Please try again if you still want to.',
+  },
+  'authority-elsewhere': {
+    ko: '이 기기에는 지금 이 계약을 관리하는 키가 없어요. 다른 기기에서 키를 바꿨다면, 그 뒤에 거기서 만든 백업 파일로 복구해 주세요.',
+    en: 'This device does not hold the key that manages this contract now. If it was replaced on another device, please restore a backup file made there afterwards.',
   },
   'not-sent-yet': {
     ko: '요청을 준비하는 데 오래 걸리고 있어요. 아직 아무것도 보내지 않았으니 조금 더 기다려 주세요. 그만두면 이 요청은 보내지 않아요.',
@@ -599,11 +621,11 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
 /** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': an earlier request (refused, or not to be sent again) landed; this one was not sent. */
 export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
 export const statusOf = (code: AdviceCode): CallStatus =>
-  code === 'wallet-refused' ? 'refused'
-  : code === 'refused-landed' || code === 'deployed' || code === 'done-elsewhere' ? 'already-done'
+  code === 'wallet-refused' || code === 'authority-refused' ? 'refused'
+  : code === 'refused-landed' || code === 'deployed' || code === 'authority-replaced' || code === 'done-elsewhere' ? 'already-done'
   : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
-    : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
-      : code === 'did-not-land' ? 'did-not-land'
+    : code === 'checking' || code === 'authority-checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
+      : code === 'did-not-land' || code === 'authority-not-replaced' ? 'did-not-land'
         : code === 'stopped' ? 'stopped'
           : code === 'unknown' ? 'unknown'
             : 'needs-person';
@@ -652,6 +674,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);
+
+/** A sentence about the maintenance signing key of a contract (start/authority.ts). Its own check is not one a button waits for: always 'show'. */
+export const authorityAdvice = (code: AdviceCode, c: AdviceContext): Advice => show(code, c);
 
 /** What is known of one deployment: its settle result, and whether a later deploy() already went past it (a refused one). */
 export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }
