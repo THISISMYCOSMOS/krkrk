@@ -7,11 +7,14 @@
 //      the same kind and sendAgain
 //   4. the READMEs stay a first page: at most 200 lines, the same sections in both, a link to every guide in docs/, the backup
 //      mark in both; the numbered limits (docs/LIMITS*.md) have no gap, and a limit number a shipped doc cites exists
+//   5. every ts / js block parses, and an English block is the Korean one but for comments and sentences (ACCEPTANCE round 3: a
+//      half-made edit left a line in docs/REFERENCE.en.md that sent the same request twice)
 //   node test/docs.check.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { ADVICE_CODES } from '../start/advice.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,6 +121,23 @@ for (const doc of docs) {
   // a bare "한계 n" / "limit n" is a number of LIMITS; "vault 한계 n" is vault/README.md's own
   for (const f of ['README.md', 'docs/REFERENCE.md', 'docs/EVIDENCE.md', 'docs/TOOLS.md', 'docs/LIMITS.md', 'DESIGN.md']) cited(f, /(?<!vault |flow )한계 (\d+)/g, ko.length, 'docs/LIMITS.md');
   for (const f of ['README.en.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.en.md', 'docs/LIMITS.en.md']) cited(f, /(?<!vault |flow )[Ll]imits? (\d+)/g, en.length, 'docs/LIMITS.en.md');
+}
+
+// ---- 5. code blocks
+{
+  const blocks = (f: string) => [...read(f).matchAll(/^ *```(?:ts|js|tsx|jsx|typescript|javascript)\n([\s\S]*?)^ *```/gm)].map((m) => m[1]);
+  const sentence = (x: string) => (/[가-힣]|[a-z]\.'$/.test(x) ? "'…'" : x);
+  const code = (s: string) => s.split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '').replace(/\/\*.*?\*\//g, '').replace(/'[^'\n]*'/g, l.includes('console.log(') ? "'…'" : sentence).replace(/`[^`]*`/g, (x) => (x.match(/\$\{[^}]*\}/g) ?? []).join(' ')).replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  for (const f of docs) {
+    for (const b of blocks(f)) {
+      const bad = ts.transpileModule(b, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).diagnostics ?? [];
+      want(!bad.length, `${f}: a code block does not parse (${bad.map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ')}): ${b.split('\n')[0].slice(0, 80)}`);
+    }
+    const ko = f.replace(/\.en\.md$/, '.md');
+    if (ko === f || !docs.includes(ko)) continue;
+    const there = blocks(ko).map(code);
+    for (const b of blocks(f)) want(there.includes(code(b)), `${f}: no code block of ${ko} is the same as the one that begins "${b.trim().split('\n')[0].slice(0, 80)}"`);
+  }
 }
 
 if (problems.length) { for (const p of problems) console.error(`not ok ${p}`); console.error(`FAIL docs check: ${problems.length} problem(s)`); process.exit(1); }

@@ -67,7 +67,7 @@ async function backup(file: string, password: string) { // password: 저장소 �
 }
 async function restore(file: string, password: string) {
   const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
-  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome}`).join(', ')}`); // applied: 'none'이면 아무것도 안 쓴 것
+  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome ?? r.detail}`).join(', ')}`); // applied: 'none'이면 아무것도 안 쓴 것
   if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }

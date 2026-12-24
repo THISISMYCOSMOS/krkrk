@@ -25,7 +25,7 @@ const vault = await createVault({
   signingKeyDelegate: null,                            // 배포하지 않는 DApp. 배포하면 signingKeys: 'include' 또는 delegate
 });
 const providers = { ...rest, privateStateProvider: vault };
-const guard = createCallGuard(providers, { ..., scope: vault.scope, scopeNow: () => vault.scope });
+const guard = createCallGuard(providers, { ...options, scope: vault.scope, scopeNow: () => vault.scope });
 await vault.update(addr, 'state', (cur) => next(cur));  // 두 탭이 동시에 써도 잃지 않음(V2, Chromium 3/3회)
 
 // join (N1): 공식 예제의 `existing ?? fresh`를 initialPrivateState로 넘기는 대신

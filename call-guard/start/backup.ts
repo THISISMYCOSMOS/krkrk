@@ -151,7 +151,7 @@ export function createBackups(d: BackupDeps) {
   async function stored(): Promise<Map<string, string>> {
     const out = new Map<string, string>(); gens = new Map();
     for (const e of (await vault.list()).entries) { const m = await vault.meta(e.contractAddress, e.privateStateId); if (m && m.stateHash !== ABSENT) { out.set(e.key, m.stateHash); gens.set(e.key, m.generation); } }
-    for (const a of await vault.listSigningKeys()) { const m = await vault.signingKeyMeta(a); if (m && m.stateHash !== ABSENT) { out.set(`signing-key:${a}`, m.stateHash); gens.set(`signing-key:${a}`, m.generation); } }
+    for (const a of await vault.listSigningKeys()) { const m = await vault.signingKeyMeta(a).catch(() => null); /* damaged: no file can hold it, makeBackup() says so */ if (m && m.stateHash !== ABSENT) { out.set(`signing-key:${a}`, m.stateHash); gens.set(`signing-key:${a}`, m.generation); } }
     return out;
   }
   /** The generations of what stored() found last. */

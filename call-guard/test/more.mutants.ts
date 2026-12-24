@@ -94,13 +94,15 @@ const MUTATIONS: Mutation[] = [
   one("T11", "I144", "가져온 요청이 어느 요청이었는지 잊음 (다른 요청까지 멈춤)", I, "FINGERPRINT.test(e.req ?? '')", "false"),
   one("T12", "I144", "가져온 요청의 누른 시각이 복구한 시각이 됨", I, "Number.isFinite(Date.parse(e.createdAt))", "false"),
   one("T13", "I144", "비교할 수 없는 요청을 같은 요청이라고 말함", V, "s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown'", "'earlierLandedHeld'"),
-  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "x.carriedEntry === 'written' && x.outcome !== 'stored'", "false && x.outcome !== 'stored'"),
+  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "if (rs?.length) await changed(k, rs);", ""),
   one("T15", "I144", "풀 수 없는 값 하나가 백업 전체를 막음", E, "if ((err as Error)?.name === 'PrivateStateDecryptionError') return 'unreadable';", ""),
   one("T16", "I144", "일부만 담은 파일이라는 것을 파일에 적지 않음", E, "...(skipped.length ? { missing: skipped.length } : {}),", ""),
   one("T17", "I145", "안 들어갔다는 소식을 한 번만 말함", S, "inOrder([...rs, ...(await keepNews(rs))", "inOrder([...rs, ...((await keepNews(rs)), [] as News['gone'])"),
   one("T18", "I145", "확인을 눌러도 안 들어갔다는 소식이 계속 옴", S, "acknowledge: () => dropNews((x) => x.entry!.id === id)", "acknowledge: async () => {}"),
   one("T19", "I145", "다른 계약의 요청이 들어가도 안 들어갔다는 소식을 지움", S, "x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && ", ""),
   one("T20", "I145", "다시 배포하는 동안 앞 거절 문장이 다시 옴", D, "(running > 0 && givenUp(r))", "false"),
+  one("T21", "I146", "복구하면서 끝난 요청의 안 들어갔다는 소식을 남기지 않음", S, "const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs;", "const rs = await settleAll();"),
+  one("T22", "I144", "손상된 관리 키 하나가 서명 키 목록 전체를 막음", W, "} catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ }", "} catch (e) { throw e; }"),
   one("T10", "I141", "소식이 어느 누름인지 말하지 않음", V, "a.kind !== 'show' || Number.isNaN(d.getTime())", "true"),
 ];
 

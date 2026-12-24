@@ -464,7 +464,7 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 
 1. **구판과 신판을 동시에 돌리지 않아요.** 다른 탭·프로세스에서 구판이 같은 일지를 쓰고 있지 않게 해요.
 2. 옛 항목을 만든 계정에서, **옛 위치의 비공개 상태 저장소로 `scope` 없는 guard**(옛 설정 그대로)를 만들어 `reconcile()`해요.
-3. `pending()`이 비었는지 확인해요. 안 비었으면 결과대로 처리하고(`pending`이면 기다림, `conflict`면 `resolve`) 2를 다시 해요.
+3. `pending()`이 비었는지 확인해요. 들어간 요청의 소식(`landed-untold`)은 사람에게 보이고 `acknowledge()`해야 비워져요. 그 밖에 안 비었으면 결과대로 처리하고(`pending`이면 기다림, `conflict`면 `resolve`) 2를 다시 해요.
 4. **확인할 수 없거나 읽기가 실패하면(`unreadable`, `offline`, 읽기 오류) 원본 일지와 저장소를 그대로 두고 중단해요.** 지우거나 옮기지 않아요.
 5. 비공개 상태를 새 위치(계정별 저장소)로 옮겼으면, **새 위치에서 읽어 옛 값과 같은지 확인한 뒤에** 전환해요.
 6. 그다음부터 `scope`를 주고 계속 줘요. 계정이 바뀌면 providers와 guard를 새로 만들어요(위 `connect()`).

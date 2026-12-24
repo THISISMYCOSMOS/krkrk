@@ -123,6 +123,15 @@ for (const old of [false, true]) { // ---- I144: a backup made while a request w
   assert.equal(Object.keys(io.read().landed).length, 2); t.stop();
   ok(`I144: a request that came with ${old ? 'an old file (which request it was is not known) holds that circuit once, and says that it cannot tell' : 'the file holds only itself on the restored device, with the time it was pressed'}`);
 }
+for (const how of ['over', 'landed'] as const) { // ---- I146: the request in the file was over before the restore: the page that restores says so
+  const io = memoryWorld(), a = device(io), b = device(io), got: Recovery[] = []; edit(io, (w) => { w.landOnSubmit = false; });
+  const s = await a.open(), j = await s.joinAsNew(SPEC, FIRST); assert.ok(j.ok); no(await j.contract.callTx.vote('yes')); const made = (await a.journal.list()).entries[0];
+  const f = await s.makeBackup(); assert.ok(f.ok); s.stop(); if (how === 'landed') block(io); else edit(io, (w) => { w.mempool = {}; w.chainTime += 700_000; });
+  const t = await b.open({}, (rs) => { got.push(...rs); }), r = await t.restoreBackup(f.file, f.code); assert.ok(r.ok, JSON.stringify(r.advice)); const code = how === 'landed' ? 'saved' : 'did-not-land';
+  assert.deepEqual(got.map((x) => [x.advice.code, x.pressedAt, typeof x.acknowledge]), [[code, made.createdAt, 'function']]); t.stop();
+  const u = await b.open(); assert.deepEqual(u.recovered.map((x) => x.advice.code), [code], 'until acknowledged'); await u.recovered[0].acknowledge!(); u.stop(); const v = await b.open(); assert.deepEqual(v.recovered, []); v.stop();
+  ok(`I146: restored after the request of the file ${how === 'landed' ? 'had landed' : 'could not land any more'}: said on that page, and again until acknowledged`);
+}
 { // ---- I144: what is left out is named: one damaged value does not keep the rest from a file, a request made without scope says how to end it
   const io = memoryWorld(), chain = fakeChain(io), db = new MemoryLevel<string, string>(), SECRET = 'File-Pass-word!7Q', other = 'c3'.repeat(32), key = (x: string) => ({ tag: 'schnorr', value: x.repeat(32) });
   const open = (level: MemoryLevel<string, string>) => createVault({ name: 'node-app', accountId: COIN, password: () => PW, networkId: 'undeployed', chain, locks: memoryLocks(), levelFactory: () => level as any, signingKeys: 'include' });
@@ -132,6 +141,10 @@ for (const old of [false, true]) { // ---- I144: a backup made while a request w
   const make = (more: object = {}) => exportBackup({ password: SECRET, vault: damaged, journal, includeSigningKeys: true, ...at, ...more } as any);
   await assert.rejects(make(), (e: any) => e instanceof BackupIncompleteError && /cannot be decrypted/.test(e.message) && !/reconcile/.test(e.message));
   const f = await make({ partial: true }); assert.deepEqual([f.held.length, f.skipped], [2, [{ key: `signing-key:${other}`, reason: 'unreadable' }]]);
+  // the same with a store whose bytes are really damaged, not a stand-in for it
+  const cut = new MemoryLevel<string, string>(), whole = await open(cut); await whole.forContract(ADDR).set(PSID, FIRST); await whole.setSigningKey(ADDR as any, key('fe') as any); await whole.setSigningKey(other as any, key('fd') as any); let hurt = 0;
+  if (cut.status !== 'open') await cut.open(); for await (const [k, x] of cut.iterator()) if (k.includes('sign') && k.endsWith(other) && !k.includes('cg~')) { hurt++; await cut.put(k, `${x.slice(0, -8)}AAAAAAAA`); } assert.equal(hurt, 1, 'the one stored key was found');
+  const g = await exportBackup({ password: SECRET, vault: fromVault(await open(cut)), journal, includeSigningKeys: true, partial: true, ...at } as any); assert.deepEqual([g.held.length, g.skipped], [2, [{ key: `signing-key:${other}`, reason: 'unreadable' }]]);
   const v2 = await open(new MemoryLevel<string, string>()), guard = (v: typeof vault, o: object) => createCallGuard({ ...fakeProviders(io), privateStateProvider: v } as any, { journal: 'j' in o ? journal : new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), chain, sdk: fakeSdk(io) as any, waitMs: 30, pollMs: 2, ...o } as any);
   const back = await importBackup(f.file, { password: SECRET, vault: fromVault(v2), guard: guard(v2, { scope: v2.scope }), ...at } as any); assert.deepEqual([back.applied, back.missing], ['all', 1], 'the restore knows that the file was not everything');
   edit(io, (w) => { w.landOnSubmit = false; }); await assert.rejects(guard(vault, { j: 1 }).callTx({ compiledContract: {}, contractAddress: ADDR, circuitId: 'vote', privateStateId: PSID, args: ['yes'] } as any));

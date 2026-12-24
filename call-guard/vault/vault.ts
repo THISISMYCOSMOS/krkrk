@@ -94,6 +94,7 @@ export interface Vault extends SigningKeyMembers {
   /** 1.2.2 + 1.2.5 under the key lock, then the signing key's meta (null = neither meta nor key). */
   signingKeyMeta(contractAddress: string): Promise<(KeyMeta & { key: string }) | null>;
   /** Contract addresses with a signing-key meta (tombstones included), as list() does for states. */
+  /** The contracts whose signing key is here. One that cannot be read (damaged) is among them: signingKeyMeta() throws for it alone. */
   listSigningKeys(): Promise<string[]>;
   /** importRecord for the signing key of one contract (1.3.2). key = null writes a tombstone. */
   importSigningKeyRecord(contractAddress: string, key: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
@@ -523,7 +524,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     signingKeyMeta: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; }); },
     listSigningKeys: () => allShared(async () => {
       const out: string[] = [];
-      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); if ((await keyLock(slot.lock, () => settle(slot))).meta) out.push(a); }
+      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); try { if ((await keyLock(slot.lock, () => settle(slot))).meta === null) continue; } catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ } out.push(a); }
       return out;
     }),
     importSigningKeyRecord: (a, key, point, expect, mode) => importInto(signingSlot(addrOf(a)), key, point, expect, mode, 'importSigningKeyRecord'),

@@ -67,7 +67,7 @@ async function backup(file: string, password: string) { // password: opens the f
 }
 async function restore(file: string, password: string) {
   const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
-  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome}`).join(', ')}`); // applied 'none': nothing was written
+  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome ?? r.detail}`).join(', ')}`); // applied 'none': nothing was written
   if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
 }

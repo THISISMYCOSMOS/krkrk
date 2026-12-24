@@ -93,7 +93,7 @@ if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
 지갑은 잔액을 맞출 때 코인과 DUST를 잡아 둬요. 그 뒤에 사람이 그만두거나 call-guard가 보내기를 멈추면, 그 거래는 다시 나가지 않는데도 코인은 묶여 있어요. 서버나 앱 안의 지갑처럼 **지갑 SDK를 직접 쓰는 앱**은 한 줄로 풀 수 있어요.
 
 ```ts
-await startCallGuard({ …, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
+await startCallGuard({ ...options, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
 ```
 
 `toWallet`은 앱의 `submitTx`가 `wallet.submitTransaction`에 넘기기 전에 하는 변환과 같은 것이에요. **midnight-js의 거래를 그대로 넘기면 지갑 SDK는 오류 없이 아무것도 하지 않아요**(devnet에서 확인). 한 번 취소해 보고 코인이 풀리는지 꼭 확인하세요.

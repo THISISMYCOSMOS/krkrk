@@ -142,8 +142,7 @@ const guard = createCallGuard(providers, {
   scope: providers.walletProvider.getCoinPublicKey(), // one journal per wallet account (I27). An app already in use without scope: "Switching to scope" below first
 });
 
-const results = const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
-for (const r of results) if (r.reason === 'landed-untold') { showDone(r); await guard.acknowledge(r.key, { id: r.entry!.id }); } // one cut off last time has landed. Call it once the person has seen it; without it the next call of the same request is stopped once
+const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
 for (const r of results) if (r.reason === 'landed-untold') showDone(r); // one cut off last time has landed; the next call of the same request is stopped once
 // Do not call guard.acknowledge(r.key, { id: r.entry!.id }) here: the same request right below would go out again. Only when a person has pressed "OK"
 
@@ -153,7 +152,6 @@ try {
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
   if (e instanceof RefusedCallLandedError) showDone(e.settled);                   // not sent: an earlier call the wallet said it refused landed after all (done; do not repeat)
-  else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // not sent: another call on the same state is open (e.settled: what settling it once gave)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
@@ -182,6 +180,9 @@ async function connect(account) {
   await guard.reconcile();
   return { providers, guard };
 }
+
+let session = await connect(currentAccount);
+onAccountChange(async (account) => { session = await connect(account); }); // a call under way ends with the account of the old session
 ```
 
 Browser: import from `@proof-kit/call-guard/browser` (as in `connect()` above). Needs a secure context (https or localhost). The IndexedDB journal can be wiped by the browser (private windows on close, Safari after a period of disuse, storage pressure); call-guard does not call `navigator.storage.persist()`. App follow-up work after a save (caches, "my history" lists) is not redone by `reconcile()`: recompute it from the private state or make it idempotent. In the voting DApp we adopted 0.1.0 in, the real `git diff` was 15 source lines added, 3 removed (plus 1 line in `package.json`); the 0.1.1 form adds the `wasNotSent` branch and `scope` (not re-measured). With `guard.wrap()` (B bundle) a DApp that calls the deployed handle's `callTx.x(...)` keeps its call sites: one call site is still 15 added / 1 removed by hand count, each further one 0 (`test/pack/ADOPT.md`).
@@ -316,4 +317,4 @@ If a new app version changes the shape of the private state: (1) on start, `reco
 
 ## Switching to `scope` (account migration)
 
-1. Do not run the old and new versions at the same time. 2. On the account that wrote the old entries, build a guard **without** `scope` over the **old** private-state store and `reconcile()`. 3. Repeat until `pending()` is empty. 4. If anything cannot be read or confirmed, keep the original journal and store and stop. 5. If you moved the private state to a per-account store, read it back there and compare before switching. 6. From then on always pass `scope`. Last resort, outside these steps: if that account is gone for good, `discard(key, { id, force: true, reason, allowOtherScope: true })`, which still removes only other-network or damaged entries.
+1. Do not run the old and new versions at the same time. 2. On the account that wrote the old entries, build a guard **without** `scope` over the **old** private-state store and `reconcile()`. 3. Repeat until `pending()` is empty (news of a request that landed, `landed-untold`, stays until a person has seen it and you call `acknowledge()`). 4. If anything cannot be read or confirmed, keep the original journal and store and stop. 5. If you moved the private state to a per-account store, read it back there and compare before switching. 6. From then on always pass `scope`. Last resort, outside these steps: if that account is gone for good, `discard(key, { id, force: true, reason, allowOtherScope: true })`, which still removes only other-network or damaged entries.

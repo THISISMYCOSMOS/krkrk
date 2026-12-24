@@ -93,7 +93,7 @@ if (r.ok) show(r.result.result);   // what each circuit returned, in order
 The wallet books coins and DUST when it balances a transaction. When the person then cancels, or call-guard stops the request, that transaction never goes, yet its coins stay booked. An app that uses **the wallet SDK itself** (a server, a wallet inside the app) can give them back with one line.
 
 ```ts
-await startCallGuard({ …, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
+await startCallGuard({ ...options, releaseUnsent: async (tx) => wallet.revertTransaction(await toWallet(tx)) });
 ```
 
 `toWallet` is the step your `submitTx` takes before `wallet.submitTransaction`. **Given the midnight-js transaction as it is, the wallet SDK does nothing and reports no error** (seen on a devnet). Cancel once and check that the coins are free again.

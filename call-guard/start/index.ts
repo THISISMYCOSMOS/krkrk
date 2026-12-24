@@ -326,6 +326,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string, Recovery>(); let last: SettleResult[] = [];
+  const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};
   const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
@@ -379,8 +380,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const backups = createBackups({
     missing,
     name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
-    guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: settleAll },
-    deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); deploys.look(); return rs; } },
+    guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
+    deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
@@ -633,7 +634,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
       // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
-      if (r.report?.rows.some((x) => x.carriedEntry === 'written' && x.outcome !== 'stored' && x.outcome !== 'dropped')) await watch.check().then((rs) => changed('calls', rs), () => {});
+      // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
+      for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
       const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
     get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
