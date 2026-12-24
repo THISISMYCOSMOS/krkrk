@@ -1,14 +1,14 @@
- 342.5s === V3: plaintext markers (string, 24 bytes, bigint, signing key hex) written through the vault; scan in-page IndexedDB/web storage dump and every profile file (utf8, utf16le/be, hex, base64, raw bytes) alive, after SIGKILL, after restart
- 342.5s   markers: CGVAULT-STR-84eb99b1ae878b7b | bytes hex 065c4572729c91fdc2c8cc5f87180f8accfa4e85a8771628 | bigint 8123456789013964598610 | signing key b466ef5646b7…; 17 patterns
- 344.8s   [vault] wrote markers: {"readBack":true,"sk":true,"hash":"a117e646"}
- 345.0s   [vault] in-page dump: 11 IndexedDB records (level-js-v3db/v3db:11) -> hits 0; profile files alive: 147 files / 3510084 bytes (IndexedDB 2 files / 300768 bytes) -> hits 0
- 345.2s   [vault] after SIGKILL: 147 files / 3510084 bytes (IndexedDB 300768 bytes) -> hits 0
- 346.9s   [vault] after restart: markers read back through the vault true; dump + files -> hits 0
- 348.6s   [control] wrote markers: "ok"
- 348.8s   [control] in-page dump: 1 IndexedDB records (plain-control/s:1) -> hits 3; profile files alive: 147 files / 3304084 bytes (IndexedDB 2 files / 94768 bytes) -> hits 3 [Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal str/utf8 x1; Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal bigint-dec/utf8 x1; Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal sk-hex/utf8 x1]
- 348.9s   [control] after SIGKILL: 148 files / 3304195 bytes (IndexedDB 94768 bytes) -> hits 3 [Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal str/utf8 x1; Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal bigint-dec/utf8 x1; Default/IndexedDB/http_localhost_44403/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal sk-hex/utf8 x1]
- 349.2s PASS V3: markers stored and read back through the vault
- 349.2s PASS V3: the store had records to inspect (11 IndexedDB records, 300768 bytes on disk)
- 349.2s PASS V3: plaintext marker hits in the vault profile = 0 (dump 0, files alive 0, after SIGKILL 0, after restart 0)
- 349.2s PASS V3: after restart the markers still read back (the 0 is not an empty store)
- 349.2s PASS V3 control (plaintext IndexedDB): dump hits 3, file hits alive/after SIGKILL 3/3 (the scanner can see them)
+ 228.9s === V3: plaintext markers (string, 24 bytes, bigint, signing key hex) written through the vault; scan in-page IndexedDB/web storage dump and every profile file (utf8, utf16le/be, hex, base64, raw bytes) alive, after SIGKILL, after restart
+ 228.9s   markers: CGVAULT-STR-961bc69fdafa2cc2 | bytes hex 24ea7c6cce460da2385acfa69b87cd7f8aa2475d65a1cbc4 | bigint 8123456789013141924386 | signing key 2502782b45e2…; 17 patterns
+ 230.2s   [vault] wrote markers: {"readBack":true,"sk":true,"hash":"1cbf5a3d"}
+ 230.3s   [vault] in-page dump: 11 IndexedDB records (level-js-v3db/v3db:11) -> hits 0; profile files alive: 147 files / 3510108 bytes (IndexedDB 2 files / 300768 bytes) -> hits 0
+ 230.4s   [vault] after SIGKILL: 148 files / 3510219 bytes (IndexedDB 300768 bytes) -> hits 0
+ 231.6s   [vault] after restart: markers read back through the vault true; dump + files -> hits 0
+ 232.5s   [control] wrote markers: "ok"
+ 232.6s   [control] in-page dump: 1 IndexedDB records (plain-control/s:1) -> hits 3; profile files alive: 147 files / 3304084 bytes (IndexedDB 2 files / 94768 bytes) -> hits 3 [Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal str/utf8 x1; Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal bigint-dec/utf8 x1; Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal sk-hex/utf8 x1]
+ 232.7s   [control] after SIGKILL: 147 files / 3304084 bytes (IndexedDB 94768 bytes) -> hits 3 [Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal str/utf8 x1; Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal bigint-dec/utf8 x1; Default/IndexedDB/http_localhost_38691/EEXO2NQWNE3G2Z4NZXJHT5L6ZDZ6BSUQ6JQX3WUMXOI67TDQWS2A-wal sk-hex/utf8 x1]
+ 232.7s PASS V3: markers stored and read back through the vault
+ 232.7s PASS V3: the store had records to inspect (11 IndexedDB records, 300768 bytes on disk)
+ 232.7s PASS V3: plaintext marker hits in the vault profile = 0 (dump 0, files alive 0, after SIGKILL 0, after restart 0)
+ 232.7s PASS V3: after restart the markers still read back (the 0 is not an empty store)
+ 232.7s PASS V3 control (plaintext IndexedDB): dump hits 3, file hits alive/after SIGKILL 3/3 (the scanner can see them)

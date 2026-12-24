@@ -220,6 +220,8 @@ await prop('I37 across eras: the same decision as within the era, a drop becomes
   const d = decide(e, o, m); const same = decide(e, { ...o, era: e.era ?? 'v9' } as Observation, m);
   if (o.pre || same.outcome !== 'dropped') { assert.deepEqual(d, same); return; }
   assert.equal(d.action, 'none'); assert.equal(d.outcome, 'undecidable');
+  // (I150: recorded as failed whole. It is shown on chain, so the way out is resolve(), as for any other FailFallible)
+  if (same.reason === 'no-effect') { assert.equal(d.reason, 'fail-fallible'); assert.match(d.detail, /decide with resolve\(\)|resolve\(key, 'drop'/); return; }
   assert.match(d.detail, /ledger era .*\(I37\).*force: true/);
 });
 // Time only moves a missing tx towards dropped, never back: pending at t => pending at any earlier t; dropped => dropped later.
@@ -1004,7 +1006,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         // I35 (S8): a refused call still open beside the slot when these bytes go is durably marked as passed by this call,
         // and this call journals it (both written before the send): either landing is then a person's ('double-landing')
         // (one that can no longer land, settled dropped but whose remove failed, needs no mark: 30000 runs, seed -1141068286)
-        const gone = validTtl(x.ttl) && W.now > Date.parse(x.ttl) + MARGIN && !landed(xt);
+        const gone = validTtl(x.ttl) && W.now > Date.parse(x.ttl) + MARGIN && !landed(xt)
+          || whole(xt) && !!x.fallibleIn?.length && listed(xt, W.now).some((l) => l.status === 'FailFallible'); // I150: recorded as failed whole, the same case (30000 runs, seed -1442385693)
         if (gone && x.slot !== undefined && x.passedBy !== e?.id) count('I35/S8 a call went out beside a refused call that can no longer land (not marked)');
         if (x.slot !== undefined && e && !gone) {
           if (x.passedBy !== e.id) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag}, which is not marked passed by it (passedBy ${x.passedBy})`);

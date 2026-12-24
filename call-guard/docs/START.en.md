@@ -9,7 +9,7 @@ For a Midnight browser DApp built by following the official guide. You attach on
 - A device that holds no private data does not quietly start over.
 - When the device is lost, **a backup file and its recovery code** bring the data back on another one.
 
-The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is **not measured yet**. The only evidence today is [our own tests](START-DETAILS.en.md#tests).
+The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is not shown yet. On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. The other evidence is [our own tests](START-DETAILS.en.md#tests).
 
 ## The code (29 lines)
 

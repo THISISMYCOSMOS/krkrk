@@ -1,27 +1,27 @@
-U3 vote page (C11): 2026-12-24T17:16:44.658Z
-   4.1s diff plain.tsx -> guarded.tsx: +7 -5
-   4.1s    -import { providers, sdk, contract, myVotes, chainVotes } from './env.ts';
-   4.1s    +import { providers, sdk, contract, myVotes, chainVotes, ACCOUNT } from './env.ts';
-   4.1s    +import { createCallGuard, IndexedDbJournalStore, keyOf } from '../../src/browser.ts';
-   4.1s    +import { useCallGuard, StatusBanner, useCloseWarning, createGuardEvents } from '../../ui/react/index.ts';
-   4.1s    +const events = createGuardEvents(), guard = createCallGuard(providers, { journal: new IndexedDbJournalStore('vote-journal', 'vote-journal-word-7q'), chain: providers.indexer, sdk, scope: ACCOUNT, onEvent: events.emit });
-   4.1s    -  const [status, setStatus] = useState('');
-   4.1s    +  const cg = useCallGuard({ guard, key: keyOf(contract.contractAddress, contract.privateStateId, ACCOUNT), call: () => guard.callTx(contract), events: events.subscribe });
-   4.1s    +  useCloseWarning(cg.models);
-   4.1s    -  const vote = () => { setStatus('Sending…'); sdk.submitCallTx(providers, contract).then(() => setStatus('Done.'), (e) => setStatus(String(e.message))); };
-   4.1s    -      <button type="button" data-action="vote" onClick={vote}>Vote yes</button>
-   4.1s    -      <p data-part="status">{status}</p>
-   4.1s    +      <StatusBanner view={cg.view} onAction={(id) => cg.act(id)} />
-   4.1s PASS the diff is at most 12 lines (12: +7 -5)
-   4.1s -- vote-plain
-   6.9s PASS vote-plain: closing while waiting does not ask (no warning in the plain page)
-  27.5s PASS vote-plain (comparison): reopened, the chain has the vote (1) and the device lost it (0)
-  27.5s -- vote-guarded
-  30.1s PASS vote-guarded: closing while waiting asks first (close warning)
-  31.8s PASS vote-guarded: reopened, the call settled: device 1 = chain 1, screen done
-  31.8s -- vanilla
-  34.5s PASS vanilla: closing while waiting asks first (close warning)
-  35.9s PASS vanilla: reopened, the call settled: device 1 = chain 1, screen done
-  35.9s PASS no request left localhost (0 refused)
-  35.9s PASS no uncaught page error (0)
-  35.9s OK: 9 passed, 0 failed
+U3 vote page (C11): 2026-12-24T22:23:16.770Z
+   2.8s diff plain.tsx -> guarded.tsx: +7 -5
+   2.8s    -import { providers, sdk, contract, myVotes, chainVotes } from './env.ts';
+   2.8s    +import { providers, sdk, contract, myVotes, chainVotes, ACCOUNT } from './env.ts';
+   2.8s    +import { createCallGuard, IndexedDbJournalStore, keyOf } from '../../src/browser.ts';
+   2.8s    +import { useCallGuard, StatusBanner, useCloseWarning, createGuardEvents } from '../../ui/react/index.ts';
+   2.8s    +const events = createGuardEvents(), guard = createCallGuard(providers, { journal: new IndexedDbJournalStore('vote-journal', 'vote-journal-word-7q'), chain: providers.indexer, sdk, scope: ACCOUNT, onEvent: events.emit });
+   2.8s    -  const [status, setStatus] = useState('');
+   2.8s    +  const cg = useCallGuard({ guard, key: keyOf(contract.contractAddress, contract.privateStateId, ACCOUNT), call: () => guard.callTx(contract), events: events.subscribe });
+   2.8s    +  useCloseWarning(cg.models);
+   2.8s    -  const vote = () => { setStatus('Sending…'); sdk.submitCallTx(providers, contract).then(() => setStatus('Done.'), (e) => setStatus(String(e.message))); };
+   2.8s    -      <button type="button" data-action="vote" onClick={vote}>Vote yes</button>
+   2.8s    -      <p data-part="status">{status}</p>
+   2.8s    +      <StatusBanner view={cg.view} onAction={(id) => cg.act(id)} />
+   2.8s PASS the diff is at most 12 lines (12: +7 -5)
+   2.8s -- vote-plain
+   5.1s PASS vote-plain: closing while waiting does not ask (no warning in the plain page)
+  25.6s PASS vote-plain (comparison): reopened, the chain has the vote (1) and the device lost it (0)
+  25.6s -- vote-guarded
+  28.3s PASS vote-guarded: closing while waiting asks first (close warning)
+  29.4s PASS vote-guarded: reopened, the call settled: device 1 = chain 1, screen done
+  29.4s -- vanilla
+  31.9s PASS vanilla: closing while waiting asks first (close warning)
+  32.9s PASS vanilla: reopened, the call settled: device 1 = chain 1, screen done
+  32.9s PASS no request left localhost (0 refused)
+  32.9s PASS no uncaught page error (0)
+  32.9s OK: 9 passed, 0 failed
