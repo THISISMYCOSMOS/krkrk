@@ -51,7 +51,8 @@ export interface ChainAnswer {
 export interface ChainOrigin { hash: string; time: Date }
 /**
  * Read-only per-call detail from the indexer (src/chain/indexer.ts), when it gives it: which segments of the tx
- * succeeded and which contract entry points it called. Shown in event/result detail only; decide() never reads it.
+ * succeeded and which contract entry points it called. Shown in event/result detail; decide() reads only the segments, and only to
+ * see that the ones a call is in failed (I150).
  */
 export interface Segment { id: number; success: boolean }
 export interface ContractCallInfo { kind: string; address: string; entryPoint?: string }
@@ -68,7 +69,19 @@ export interface EntryFacts {
   cancelled?: string; // I54: a person stopped it before anything was handed over: it never will be
   privateStateId?: string; // '' (I56): a call without private state
   passedRefused?: readonly string[]; // I35 (S8): a call that went past refused calls still open (its "already saved" is no proof)
+  fallibleIn?: readonly number[]; // I150: the segments that hold all this call does
 }
+
+/**
+ * I150: the chain recorded this call as FailFallible and says that every segment the call has anything in failed: nothing of it is
+ * on chain. Positive proof only: the entry names its segments, and the answer names each of them as failed.
+ */
+export const noEffect = (e: { fallibleIn?: readonly number[] }, found: ChainAnswer['found'] | undefined): boolean =>
+  found?.status === 'FailFallible' && Array.isArray(e.fallibleIn) && e.fallibleIn.length > 0
+  && e.fallibleIn.every((id) => { const s = found.segments?.filter((x) => x.id === id) ?? []; return s.length === 1 && s[0].success === false; });
+/** The chain shows this call, or part of it, on chain. */
+export const landedShown = (e: { fallibleIn?: readonly number[] }, found: ChainAnswer['found'] | undefined): boolean =>
+  found?.status === 'SucceedEntirely' || (found?.status === 'FailFallible' && !noEffect(e, found));
 
 /**
  * scope: the guard's own account (GuardOptions.scope), undefined when the guard runs without one.
@@ -171,6 +184,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
       if (late && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`, reason: 'fail-entirely' };
       return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };
     }
+    if (noEffect(e, found) && !cross) return { outcome: 'dropped', action: 'delete', detail: `recorded in ${at} as FailFallible: the only part this call had anything in failed (segment ${e.fallibleIn!.join(', ')}), so nothing of it is on chain; it cannot land again`, reason: 'no-effect' };
     if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; ${stateless(e) ? "it has no private state: resolve(key, 'drop', seen) once a person has seen it" : 'decide with resolve()'}`, reason: 'fail-fallible' };
     // I56: no private state: landed is all there is to know, and nothing is saved (a second landing is told, not decided)
     if (stateless(e)) return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; it has no private state to save` };

@@ -8,11 +8,11 @@ import { stateless, type JournalEntry, type JournalStore, type Liveness, type En
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
-import { nullifiersOf } from './core/nullifiers.ts';
+import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
-import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkRelease, checkTold, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
@@ -397,7 +397,7 @@ export interface Sdk {
   /** options.calls (guard.batch()): several calls in one transaction, options.circuitId then names them all (src/batch.ts). */
   createUnprovenCallTx(providers: any, options: any): Promise<any>;
   submitTxAsync(providers: any, options: any): Promise<string>;
-  inspect(finalized: any): { txIds: string[]; ttl?: number; zswap: string[]; dust: string[] };
+  inspect(finalized: any): { txIds: string[]; ttl?: number; zswap: string[]; dust: string[]; /** I150: JournalEntry.fallibleIn; left out when not known */ fallibleIn?: number[] };
   /**
    * I47 (T3-RESULT): the finalized tx's bytes as handed to the node (midnight-js LedgerTransaction.serialize()), and the
    * same tx made again from them (LedgerTransaction.fromBytes(era, 'Finalized', bytes)). With both, callTx journals the
@@ -615,7 +615,7 @@ export async function loadSdk(): Promise<Sdk> {
     inspect(finalized: any) {
       const tx = finalized.deserialize({ v9: Transaction });
       const ttls = [...tx.intents.values()].map((i: any) => i.ttl.getTime());
-      return { txIds: [...tx.identifiers()].map(String), ttl: ttls.length ? Math.min(...ttls) : undefined, ...nullifiersOf(tx) };
+      return { txIds: [...tx.identifiers()].map(String), ttl: ttls.length ? Math.min(...ttls) : undefined, ...nullifiersOf(tx), fallibleIn: fallibleOnly(tx) };
     },
     ...(LT && typeof LT.fromBytes === 'function' ? {
       txBytes: (finalized: any) => finalized.serialize(),
@@ -1555,8 +1555,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const c = await look(s);
         left = Math.max(left, refusedSettleMs - waitedSince(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined));
         if (!c.ok) { noAnswer = c.why; continue; }
-        const st = c.answer.found?.status;
-        if (st !== 'SucceedEntirely' && st !== 'FailFallible') continue;
+        if (!landedShown(s, c.answer.found)) continue;
         const t = performance.now();
         const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, true))); // told: it stops this call right below
         const x = beside(resultOf(s, r, performance.now() - t), s, next);
@@ -1613,8 +1612,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (isLandedMark(l)) return 'a call the wallet refused on this private state landed (it was relayed), and that is not acknowledged yet';
       const c = await look(l);
       if (!c.ok) return `the chain could not be asked about a call the wallet refused on this private state (${c.why})`;
-      const st = c.answer.found?.status;
-      if (st === 'SucceedEntirely' || st === 'FailFallible') return 'a call the wallet refused on this private state shows landed (it was relayed)';
+      if (landedShown(l, c.answer.found)) return 'a call the wallet refused on this private state shows landed (it was relayed)';
     }
     return null;
   }
@@ -1947,7 +1945,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         }
         // I54: from this write on the call counts as handed over: a cancel() before it wins (nothing is sent), one after it is refused.
         // I35 (S8): in that same moment the refused calls still open are marked as passed by this call, and it journals them
-        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}) }, cleanup, async () => {
+        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) }, cleanup, async () => {
           const past = open.length ? await markPassed(open, entry, held) : [];
           return past.length ? { passedRefused: past } : {};
         });

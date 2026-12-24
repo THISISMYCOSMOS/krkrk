@@ -54,12 +54,17 @@ const submittedA = fc.record({
   // I35 (S8): a refused call a later call went past / a call that went past refused calls (mostly neither)
   passedBy: fc.oneof({ weight: 4, arbitrary: fc.constant(undefined) }, fc.constant('n1')),
   passedRefused: fc.oneof({ weight: 4, arbitrary: fc.constant(undefined) }, fc.constant(['r1']), fc.constant([] as string[])),
+  fallibleIn: fc.oneof(fc.constant(undefined), fc.constantFrom([] as number[], [7], [7, 9])), // I150
 });
 const preA = fc.record({ phase: fc.constantFrom('reserved' as const, 'built' as const), prevHash: hashA, nextHash: hashA, scope: scopeA, era: eraA });
 // I14 / B1: block 1 as the answer gives it: not given (a reader without it), none yet (null), or a hash and its time
 const originA = fc.oneof({ weight: 3, arbitrary: fc.constant(undefined) }, fc.constant(null),
   { weight: 3, arbitrary: fc.record({ hash: fc.constantFrom('o1', 'o2'), time: fc.integer({ min: -2 * H, max: 2 * H }).map((d) => new Date(T0 + d)) }) });
-const foundA = fc.option(fc.record({ txId: fc.constantFrom('t1', 't2'), status: fc.constantFrom('SucceedEntirely' as const, 'FailFallible' as const, 'FailEntirely' as const), blockHeight: fc.nat(100) }), { nil: null });
+const foundA = fc.option(fc.record({ txId: fc.constantFrom('t1', 't2'), status: fc.constantFrom('SucceedEntirely' as const, 'FailFallible' as const, 'FailEntirely' as const), blockHeight: fc.nat(100),
+  segments: fc.constantFrom(undefined, [{ id: 0, success: true }, { id: 7, success: false }], [{ id: 7, success: true }, { id: 9, success: false }], [{ id: 7, success: false }, { id: 9, success: false }], [{ id: 7, success: false }, { id: 7, success: true }]) }), { nil: null }).map((x) => x as (typeof x & { segments?: { id: number; success: boolean }[] }) | null);
+/** I150, restated: every segment of the call is there once and failed. */
+const gone = (e: EntryFacts, o: Observation) => !o.pre && o.chain.ok && o.chain.answer.found?.status === 'FailFallible' && !!e.fallibleIn?.length
+  && !e.fallibleIn.some((id) => ((o.chain as any).answer.found.segments ?? []).filter((s: any) => s.id === id).map((s: any) => s.success).join() !== 'false');
 const chainA = fc.oneof(
   fc.record({ ok: fc.constant(false as const), why: fc.constantFrom('timeout', 'ECONNREFUSED') }),
   fc.record({ ok: fc.constant(true as const), answer: fc.record({ time: fc.integer({ min: -2 * H, max: 2 * H }).map((d) => new Date(T0 + d)), found: foundA, origin: originA }), network: fc.option(fc.constantFrom('gA', 'gB'), { nil: undefined }) }),
@@ -119,7 +124,7 @@ await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tupl
   assert.ok(o.chain.ok, 'delete without an answer');
   const found = o.chain.answer.found;
   const late = o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m;
-  const proof = found ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
+  const proof = found ? gone(e, o) || (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
   assert.ok(proof, JSON.stringify({ e, o, d }));
 });
 // I2 + I8: save only on SucceedEntirely over exactly the state the call started from.
@@ -190,7 +195,7 @@ await prop('I17 retryAfterMs defined iff pending, and >= 0', fc.tuple(caseA, mar
 await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA), ([e, o], m) => {
   const d = decide(e, o, m);
   const st = !o.pre && o.chain.ok ? o.chain.answer.found?.status : undefined;
-  const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : 'expired')
+  const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : st === 'FailFallible' ? (gone(e, o) ? 'no-effect' : 'BAD') : 'expired')
     : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
     : d.outcome === 'undecidable' ? (!e.txIds?.length || !validTtl(e.ttl) ? 'no-tx-ids-or-ttl' : st === 'FailFallible' ? 'fail-fallible' : 'cross-era')
     : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e) : o.storedHash === e.prevHash && passedR(e)) ? 'double-landing' : undefined)
@@ -542,7 +547,7 @@ if (!modelOnly) {
 }
 
 // ───────────────────────── C. random scenarios ─────────────────────────
-type Fate = 'land' | 'never' | 'fail' | 'partial' | 'failThenLand'; // failThenLand: FailEntirely, then the same bytes land SucceedEntirely (no replay protection)
+type Fate = 'land' | 'never' | 'fail' | 'partial' | 'empty' | 'failThenLand'; // failThenLand: FailEntirely, then the same bytes land SucceedEntirely (no replay protection)
 type Cut = { kind: 'crash' | 'fail' | 'lose'; point: string; nth: number } | null;
 const CRASH_POINTS = ['hold', 'build', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after',
   'put:submitted:before', 'put:submitted:after', 'observe', 'psget', 'set:before', 'set:after', 'remove:before', 'remove:after', 'create:after'];
@@ -578,7 +583,7 @@ const SUBMIT_GAP = new Set(['scopeNow', 'put:submitting:after']);
 const swA: fc.Arbitrary<Sw> = fc.option(fc.record({ point: fc.constantFrom(...SWITCH_POINTS), nth: fc.integer({ min: 1, max: 4 }) }), { nil: null, freq: 6 });
 const callA = fc.record({
   t: fc.constant('call' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
-  fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
+  fate: fc.constantFrom<Fate>('land', 'land', 'land', 'land', 'land', 'never', 'fail', 'partial', 'empty', 'failThenLand'), againSec: fc.integer({ min: 1, max: 600 }),
   landSec: fc.oneof({ weight: 5, arbitrary: fc.constant(0) }, fc.constant(-1), fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 900 })), lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 }), fc.constant(60)), // -1: lands exactly at its TTL
   ttlSec: fc.integer({ min: 30, max: 600 }), noTtl: fc.integer({ min: 0, max: 9 }).map((x) => x === 0), multiId: fc.boolean(),
   node: fc.constantFrom('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'reject', 'lost', 'arrivedErr', 'retry1010', 'refused', 'relayRefused', 'disconnected', 'silent', 'silent', 'silentLost'), cut: cutA, sw: swA, // retry1010: a wallet that retried; the first send landed, the retry got 1010
@@ -601,7 +606,7 @@ const CANCEL_POINTS = ['build', 'build', 'prove', 'prove', 'inspect', 'put:built
 const cancelA = fc.record({ t: fc.constant('cancel' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null, noTtl: false })), point: fc.constantFrom(...CANCEL_POINTS), tab: fc.boolean(), ticks: fc.option(fc.integer({ min: 0, max: 12 }), { nil: null, freq: 2 }), again: fc.boolean() });
 const openA = fc.record({
   t: fc.constant('open' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
-  fate: fc.constantFrom<Fate>('land', 'land', 'land', 'never', 'fail', 'partial'), landSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 900 })),
+  fate: fc.constantFrom<Fate>('land', 'land', 'land', 'never', 'fail', 'partial', 'empty'), landSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 900 })),
   lagSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 60 })), ttlSec: fc.integer({ min: 30, max: 600 }),
   node: fc.constantFrom('ok', 'ok', 'ok', 'lost', 'reject', 'arrivedErr'), cut: cutA, arg: fc.constantFrom(undefined, 'yes', 'yes', 'no'), // I50: open() with or without the arguments
   // I42 (FABLE-REVIEW-G must-fix 1, 2): after the open, the app opens again with the same id: the same call ('same': must be
@@ -678,7 +683,7 @@ const expand = (s: Step): Step[] => (s.t !== 'refusedThen' ? [s] : [
 /** ACCEPTANCE-RC3 #2: the settling window of a refused call in the scenarios that use it (virtual time). */
 const WINDOW = 30_000;
 const MARGIN = 120_000;
-const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'node-refused': 'pending', 'refused-landed': 'stored', 'landed-untold': 'stored', resent: 'pending', 'hand-over-refused': 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'node-refused': 'pending', 'refused-landed': 'stored', 'landed-untold': 'stored', resent: 'pending', 'hand-over-refused': 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', 'no-effect': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
@@ -694,6 +699,9 @@ const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-record
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; hands?: number; noRun?: string; noRes?: boolean }
+/** I150: an 'empty' call does all it does in one fallible part, so recorded as FailFallible nothing of it is on chain. */
+const whole = (tx: { fate: Fate }) => tx.fate === 'empty';
+const partOf = (tx: { fate: Fate }, l: { status: St }) => l.status === 'SucceedEntirely' || (l.status === 'FailFallible' && !whole(tx));
 const GQL: Record<St, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
 const BASE = T0 - 24 * H; // block height h has time BASE + h s (1 s blocks) on the first chain instance (W.base after a 'recreate')
 
@@ -939,7 +947,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (e && !W.down) for (const x of (await inner.list()).entries) {
           if (x.slot !== e.key || !x.refused) continue;
           const xt: any = W.byId.get(x.txIds?.[0] ?? ''); if (!xt) continue;
-          const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+          const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => partOf(xt, l));
           if (shows) bad(`I35/I47 ${tx.tag} sent again although the refused call ${xt.tag} beside it shows landed`);
         }
         const again = tx.again ?? 'ok';
@@ -954,7 +962,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (W.now > tx.ttl) { (tx as any).nodeNo = true; count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
         tx.arrived = true; tx.entryId = e?.id; (tx as any).viaResend = true; count('I47 sent again: arrived'); // (not this call's own hand-over)
         const at = W.now + Math.max(0, tx.landSec) * 1000;
-        tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }],
+        tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }], empty: [{ at, status: 'FailFallible' }],
           failThenLand: [{ at, status: 'FailEntirely' }, { at: at + tx.againSec * 1000, status: 'SucceedEntirely' }] } as Record<Fate, Tx['lands']>)[tx.fate];
         return said();
       }
@@ -982,7 +990,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (!W.down && !tx.carried) for (const x of (await inner.list()).entries) {
         const xt: any = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
         if (!xt || xt === tx) continue;
-        const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+        const shows = xt.askedStep === W.step ? xt.askedShown : W.behind === 0 && listed(xt, W.now).some((l) => partOf(xt, l));
         if (shows) bad(`I35/S8 ${tx.tag} went out although the refused call ${xt.tag} on this private state shows landed`);
         // ACCEPTANCE-RC3 #2: never within the settling window of the refusal, and so a refused call an indexer that keeps up
         // shows within it is never followed by a second landing (one it hides is the residual counted below)
@@ -1010,7 +1018,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (tx.node === 'silentLost') { count('I49 no answer, nothing left the wallet'); return silent(e?.id); }
       tx.arrived = true; tx.entryId = e?.id;
       const at = tx.landSec < 0 ? tx.ttl : W.now + tx.landSec * 1000;
-      tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }],
+      tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }], empty: [{ at, status: 'FailFallible' }],
         failThenLand: [{ at, status: 'FailEntirely' }, { at: at + tx.againSec * 1000, status: 'SucceedEntirely' }] } as Record<Fate, Tx['lands']>)[tx.fate];
       await hook('submit:after');
       if (tx.node === 'silent') { count('I49 no answer, the bytes are on their way'); return silent(e?.id); }
@@ -1034,7 +1042,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       return { private: { result: returnOf(tag), nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
     },
     async submitTxAsync(p: any, o: any) { await hook('inspect'); return p.midnightProvider.submitTx(o.unprovenTx); },
-    inspect(f: any) { return { txIds: f.tx.ids, ttl: f.ttl, zswap: [], dust: [] }; },
+    inspect(f: any) { return { txIds: f.tx.ids, ttl: f.ttl, zswap: [], dust: [], ...(whole(f.tx) ? { fallibleIn: [3] } : {}) }; },
     // I47: the bytes as handed over (the call's tag and TTL) and the same tx made again from them (marked: sent again)
     txBytes(f: any) { return new TextEncoder().encode(`${f.tx.tag}|${f.ttl}`); },
     fromBytes(b: Uint8Array) { const [tag, ttl] = new TextDecoder().decode(b).split('|'); const tx = W.byTag.get(tag); if (!tx) throw new Error(`no such tx ${tag}`); return { tx, ttl: Number(ttl), resent: true }; },
@@ -1064,9 +1072,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         for (const [, alias, v] of query.matchAll(/(t\d+): transactions\(offset: \{ identifier: \$(i\d+) \}\)/g)) {
           const tx = W.byId.get(variables[v]);
           const blind = !!tx && W.blind && tx.era !== W.era; // B8: this era's code cannot see the other era's txs
-          data[alias] = tx && !blind ? listed(tx, before).map((l) => ({ block: { height: hAt(l.at) }, transactionResult: { status: GQL[l.status] } })) : [];
+          data[alias] = tx && !blind ? listed(tx, before).map((l) => ({ block: { height: hAt(l.at) }, transactionResult: { status: GQL[l.status], ...(l.status === 'FailFallible' ? { segments: [{ id: 0, success: true }, { id: 3, success: false }] } : {}) } })) : [];
           // I35/S8: what the indexer last answered about this tx, and in which step (time does not move within a step)
-          if (tx) { (tx as any).askedStep = W.step; (tx as any).askedShown = !blind && listed(tx, before).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible'); }
+          if (tx) { (tx as any).askedStep = W.step; (tx as any).askedShown = !blind && listed(tx, before).some((l) => partOf(tx, l)); }
           if (blind && tx.lands.length) count('era:blind lookup');
         }
       }
@@ -1212,6 +1220,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (r.reason !== undefined && REASON_OUTCOME[r.reason] !== r.outcome) bad(`reason ${r.reason} on a ${r.outcome} result`);
       if ((r.outcome === 'pending' || r.outcome === 'dropped') && r.reason === undefined) bad(`${r.outcome} result without a reason: ${r.detail.slice(0, 60)}`);
       const tx = W.byId.get(r.entry?.txIds?.[0] ?? '');
+      if (r.reason === 'no-effect' && !(tx && whole(tx) && tx.lands.some((l) => l.status === 'FailFallible' && l.at <= W.now))) bad(`I150 no-effect, but the chain never recorded ${tx?.tag} as failed whole`);
+      if (r.reason === 'no-effect') count('I150 let go of a call that was recorded without any effect');
       if (r.reason === 'fail-entirely-until-ttl' && !(tx && seen(tx, 'FailEntirely'))) bad(`reason fail-entirely-until-ttl but the chain has no FailEntirely for ${tx?.tag}`);
       if ((r.outcome === 'stored' && !!r.entry?.refused) !== (r.reason === 'refused-landed')) bad(`RC3#1 ${r.outcome} result of a ${r.entry?.refused ? 'refused' : 'not refused'} call with reason ${r.reason}`);
       if (r.reason === 'landed-untold' && !hold) bad("I50 reason 'landed-untold' without holdUntold");
@@ -1343,7 +1353,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         const tx = W.byId.get(st.entry?.txIds?.[0] ?? '');
         if (!st.entry?.refused) bad('I35/S8 RefusedCallLandedError for an entry the wallet did not refuse');
         // (a marker, already settled: it landed on its own chain, whatever the chain is now or its ids were damaged to)
-        const shows = st.entry?.landed ? !tx || landed(tx) : !!tx && listed(tx, W.now).some((l) => l.status === 'SucceedEntirely' || l.status === 'FailFallible');
+        const shows = st.entry?.landed ? !tx || landed(tx) : !!tx && listed(tx, W.now).some((l) => partOf(tx, l));
         if (!shows) bad(`I35/S8 RefusedCallLandedError but the chain does not show ${tx?.tag} landed`);
       }
     }
@@ -1618,7 +1628,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const matches = !!e && e.id === sn.id && sn.storedHash === hNow;
       // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
       // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
-      const autoNow = !!e?.landed || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
+      const autoNow = !!e?.landed || !!e && !!tx && whole(tx) && seen(tx, 'FailFallible') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && eraOf(e) === W.era /* I150 */ || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
       // I32 (다): the person's explicit word for keeping the stored state over a landed call ('drop' only)
       const allow = s.action === 'drop' && s.allow === true;
       W.inResolve = true;

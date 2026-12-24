@@ -144,9 +144,11 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   }
   const late = !!e.ttl && o.chain.answer.time.getTime() > Date.parse(e.ttl) + marginMs;
   // I14 (REPORT §2 아): an incomplete history (no block 1 below the head) proves no absence and no failure
-  invariant(!o.chain.answer.pruned || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
+  // I150: FailFallible with every segment of the call named and failed is a recorded fact about this very tx, also in such a history
+  const none = found?.status === 'FailFallible' && !!e.fallibleIn?.length && e.fallibleIn.every((id) => { const s = found.segments?.filter((x) => x.id === id); return s?.length === 1 && !s[0].success; });
+  invariant(!o.chain.answer.pruned || none || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
   const proven = found
-    ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
+    ? none || (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
   // I56: without private state nothing is ever saved, and there is no "already saved" to doubt
