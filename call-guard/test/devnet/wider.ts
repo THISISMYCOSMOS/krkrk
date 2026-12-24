@@ -17,6 +17,9 @@
 //   result    X is handed over and its page is gone; a file is backed up meanwhile. Opened again after the block: what the circuit
 //             returned (a struct with a number, bytes and a flag, and a number) is in `recovered`, in the press that is told, and on
 //             another device that restores the file; nothing is sent twice
+//   plain     a contract without private state (I56), join() without privateStateId, the journal in files. X and Y pressed at once: both.
+//             Then X2 is handed over, the wallet stays silent and the page is gone. Opened again: Y2 goes at once beside it; X2 pressed
+//             before and after its block is not sent; pressed once more after being told, it is. Nothing is in the store
 import { deepStrictEqual } from 'node:assert';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -27,7 +30,7 @@ import { MemoryLevel } from 'memory-level';
 import WebSocket from 'ws';
 import { startCallGuard } from '../../start/index.ts';
 import { MemoryJournalStore } from '../../src/browser.ts';
-import { nodeLiveness } from '../../src/index.ts';
+import { FileJournalStore, nodeLiveness } from '../../src/index.ts';
 import { memoryLocks } from '../../vault/index.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
@@ -44,9 +47,10 @@ catch { console.error(`no devnet: ${INDEXER} does not answer. This script starts
 const [{ indexerPublicDataProvider }, { NodeZkConfigProvider }, { httpClientProofProvider }, { CompiledContract }, { ContractState }, { deployContract }, { MidnightWalletProvider }, { default: pino }] = await Promise.all([import('@midnightntwrk/midnight-js-indexer-public-data-provider'), import('@midnightntwrk/midnight-js-node-zk-config-provider'),
   import('@midnightntwrk/midnight-js-http-client-proof-provider'), import('@midnightntwrk/midnight-js-protocol/v9/compact-js'), import('@midnightntwrk/midnight-js-protocol/v9/compact-runtime'), import('@midnightntwrk/midnight-js-contracts'), import('@midnightntwrk/testkit-js'), import('pino')]) as any[];
 const load = async (n: string) => { const dir = path.join(APPS, n); return { dir, app: await import(pathToFileURL(path.join(dir, 'contract', 'index.js')).href) as any, zk: new NodeZkConfigProvider(dir) }; };
-const receipt = await load('receipt'), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
+const board = await load('board'), receipt = await load('receipt'), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
 const witnesses = { bump: ({ privateState }: any) => [{ steps: privateState.steps + 1 }, BigInt(privateState.steps + 1)] };
 const receiptContract = CompiledContract.make('receipt', receipt.app.Contract).pipe(CompiledContract.withWitnesses(witnesses), CompiledContract.withCompiledFileAssets(receipt.dir));
+const boardContract = CompiledContract.make('board', board.app.Contract).pipe(CompiledContract.withVacantWitnesses, CompiledContract.withCompiledFileAssets(board.dir));
 const real: any = await MidnightWalletProvider.build(pino({ level: 'warn' }), { walletNetworkId: 'undeployed', networkId: 'undeployed', indexer: INDEXER, indexerWS: INDEXER_WS, node: NODE_URL, nodeWS: NODE_URL.replace(/^http/, 'ws'), proofServer: PROOF, faucet: undefined }, '0'.repeat(63) + (E.SEED_NO ?? '2'));
 await real.start(true); log('wallet: ready, seed', E.SEED_NO ?? '2');
 
@@ -59,18 +63,18 @@ const release = async () => { for (const [h, tx] of native) if (!left.has(h)) aw
 const hold: { proof?: boolean; wallet?: boolean } = {}; let let_: (() => void)[] = []; const letAll = () => { for (const f of let_) f(); let_ = []; };
 let held: () => void = () => {}, handed: () => void = () => {}; const nextHeld = () => new Promise<void>((r) => { held = r; });
 const late = async <T>(which: 'proof' | 'wallet', v: Promise<T>) => { if (!hold[which]) return v; hold[which] = false; const gate = new Promise<void>((r) => { let_.push(r); }); const x = await v; held(); await gate; return x; };
-const hands: string[] = [];
+const hands: string[] = []; let silent = false;
 const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(),
   balanceTx: (tx: any, ttl?: Date) => late('wallet', (async () => { const x = await real.balanceTx(tx, ttl); native.set(sha(x), made); return x; })()),
-  submitTx: async (tx: any) => { const h = sha(tx); hands.push(h); left.add(h); handed(); return real.submitTx(tx); } };
+  submitTx: async (tx: any) => { const h = sha(tx); hands.push(h); left.add(h); handed(); const a = real.submitTx(tx); if (!silent) return a; await a; return new Promise(() => {}); } };
 const proofOf = (zk: any) => { const p: any = httpClientProofProvider(PROOF, zk); return Object.assign(Object.create(p), { proveTx: (...a: any[]) => late('proof', p.proveTx(...a)) }); };
 const providersOf = (zk: any) => ({ zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: proofOf(zk), walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } });
 const ledgerOf = async (app: any, address: string) => { const r: any = await pdp.queryContractState(address); return app.ledger(r.contractState.deserialize({ v9: ContractState }).data); };
 const chain = async (address: string) => { const l = await ledgerOf(receipt.app, address); return { calls: Number(l.calls), total: Number(l.total) }; };
 
 /** A device (one browser profile): its own store, journal and locks; tab() opens the app in it once more. */
-function device(zk: any) {
-  const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = memoryLocks();
+function device(zk: any, dir?: string) {
+  const db = new MemoryLevel<string, string>(), journal = dir ? new FileJournalStore(dir, 'Device-Store-Pass#2026!x') : new MemoryJournalStore(), locks = memoryLocks();
   return { journal, async tab(timing: Record<string, number> = {}) {
     const told: string[] = [], rows: any[] = [];
     const cg = await startCallGuard({ providers: providersOf(zk), name: 'x2-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { rows.splice(0, rows.length, ...rs); for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
@@ -84,7 +88,7 @@ const says = (r: any) => `${r.ok ? 'ok' : `${r.status}/${r.advice.code}`}${r.ear
 const settle = async (cg: any) => { for (let k = 0; k < 40 && (await cg.guard.pending()).entries.some((e: any) => !e.landed && !e.refused); k++) { await sleep(2_500); await cg.recover(); } };
 
 const rounds = Number(opt('--rounds') ?? 5); let bad = 0, n = 1; const table: Record<string, string[]> = {};
-const scenes = (opt('--scenes') ?? 'proof,wallet,tabs,race,late,result').split(',');
+const scenes = (opt('--scenes') ?? 'proof,wallet,tabs,race,late,result,plain').split(',');
 const report = (scene: string, i: number, ok: boolean, cell: string, line: string) => { if (!ok) bad++; (table[scene] ??= []).push(cell); log(`${ok ? 'PASS' : 'FAIL'} ${scene} ${i}: ${line}`); };
 
 const first = await device(receipt.zk).tab(); const address: string = (await (deployContract as any)(first.cg.providers, { compiledContract: receiptContract, privateStateId: PSID, initialPrivateState: { steps: 0 } })).deployTxData.public.contractAddress; first.cg.stop(); log('receipt deployed', address);
@@ -138,6 +142,25 @@ for (let i = 1; scenes.includes('result') && i <= rounds; i++) {
   const ok = r1.advice?.code === 'checking' && got.length === 1 && same(got[0]) && told.status === 'already-done' && same(told.earlier?.result) && restored.ok && there.length === 1 && same(there[0]) && calls === 1 && steps.every((q) => q === 1) && hands.length === 1;
   report('result', i, ok, `${calls}/${steps.join('+')}`, `chain +${calls}, device ${steps[0]}, restored device ${steps[1]}, handed over ${hands.length} | X ${says(r1)}, page gone | opened again: ${inspect(got[0], { breakLength: Infinity })} | X again ${says(told)}, the same value ${same(told.earlier?.result)} | other device ${restored.advice.code}, the same value ${same(there[0])}`);
   again.cg.stop(); e.cg.stop(); await release();
+}
+
+if (scenes.includes('plain')) {
+  const pub = { ...providersOf(board.zk), privateStateProvider: (await device(board.zk).tab()).cg.vault };
+  const at: string = (await (deployContract as any)(pub, { compiledContract: boardContract })).deployTxData.public.contractAddress; log('board deployed', at);
+  for (let i = 0; i < 40; i++) { if (await pdp.queryContractState(at)) break; await sleep(1_500); }
+  const plain = { contractAddress: at, compiledContract: boardContract }, count = async () => { const l = await ledgerOf(board.app, at); return { posts: Number(l.posts), total: Number(l.total) }; };
+  for (let i = 1; i <= rounds; i++) {
+    const dir = fs.mkdtempSync('/tmp/x2-board-'), d = device(board.zk, dir); const open = async (t = {}) => { const s = await d.tab(t), j = await s.cg.join(plain); if (!j.ok) throw new Error(`${j.advice.text} ${j.error}`); return { s, press: j.contract.callTx.post as (n: bigint) => Promise<any> }; };
+    const [x, y, x2, y2] = [n++, n++, n++, n++].map(BigInt), c0 = await count(); hands.length = 0; const t = performance.now();
+    const a = await open(), both = await Promise.all([a.press(x), a.press(y)]); const ms = Math.round(performance.now() - t); a.s.cg.stop();
+    const b = await open({ waitMs: 1_000 }); silent = true; const r1 = await b.press(x2); silent = false; b.s.cg.stop();
+    const c = await open(), started = performance.now(); const [early, other] = await Promise.all([c.press(x2), c.press(y2)]); const otherMs = Math.round(performance.now() - started);
+    await settle(c.s.cg); c.s.cg.stop(); const e = await open(), row = e.s.cg.recovered[0]; const told = early.status === 'already-done' ? early : await e.press(x2); const again = await e.press(x2); await settle(e.s.cg); await sleep(12_000);
+    const c1 = await count(), posts = c1.posts - c0.posts, total = c1.total - c0.total, inStore = (await e.s.cg.vault.list()).entries.length + (await e.s.cg.vault.listSigningKeys()).length, open1 = (await e.s.cg.guard.pending()).entries.length;
+    const ok = both.every((q) => q.ok) && r1.advice?.code === 'checking' && other.ok && ['waiting', 'already-done'].includes(early.status) && told.status === 'already-done' && again.ok && posts === 5 && total === Number(x + y + y2 + 2n * x2) && new Set(hands).size === 5 && inStore === 0 && open1 === 0;
+    report('plain', i, ok, `${posts}/5`, `chain +${posts} of 5 wanted (sum +${total}), handed over ${new Set(hands).size} different transactions (${hands.length} times: the same bytes may go again, I47), in the store ${inStore}, journal ${open1} | X, Y at once: ${both.map(says).join(', ')} in ${ms} ms | X2 ${says(r1)}, page gone | opened again: X2 ${says(early)}, Y2 ${says(other)} in ${otherMs} ms | ${row ? `recovered: "${row.advice.text}" ${inspect(row.result)}, ` : ''}X2 ${says(told)}, once more ${says(again)}`);
+    e.s.cg.stop(); await release(); fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 for (const [s, v] of Object.entries(table)) log(`${s}: chain/device ${v.join(' ')}`);

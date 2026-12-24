@@ -732,6 +732,7 @@
   4. **옛 판의 호출은 그만둘 수 없어요.** 옛 판은 `cancelled`를 모르고 덮어써서 보내요. 그래서 새 판의 호출만 `mayCancel`을 적고, 없으면 `not-cancellable`이에요(`open()`의 호출도 앱이 스스로 보내니 같아요).
   5. 잠금을 빼앗지 않아요. 얼어 있는 탭의 호출은 그만둬졌고 깨어나도 보내지 않지만, 그 탭이 잠금을 쥐고 있어서 `freed: false`예요.
   6. 일지가 답하지 않으면 `cancel()`은 던져요: 아무것도 정해지지 않았고 "그만뒀다"고 말하지 않아요.
+- **잠금 순서:** 호출 잠금 → `k` → 결정 잠금 `goLockOf(k)`(`k` + `.go`). 결정 잠금만 잠깐 기다려요(최대 10초). 그 안에서는 일지만 읽고 쓰고 다른 guard·vault 잠금을 달라고 하지 않아서 서로 물리지 않아요(`vault.unit.ts` V-I17).
 - **런타임 검사:** `checkTransition`: `mayCancel`은 바뀌지 않음, `cancelled`는 `mayCancel`이 있고 `submitting` 전일 때만 적고 지워지지 않음. `checkSubmittable`: `cancelled`면 `InvariantError('I54')`. `checkDecision`: 제출 전에 그만둔 항목은 주인이 살아 있어도 지울 수 있음.
 - **검사:** unit `cancel.unit.ts`(16줄: 증명·균형 맞추기에서 멈춤, 늦은 답, 다른 탭, 같은 순간 300번, 두 프로세스 60번, 옛 판, 옆의 거절된 호출), `start.unit.ts` "I54 …"; model `cancel`(짓기부터 `submitTx` 안까지 모든 자리, 같은 탭·다른 탭; 모델 자신의 체인·넘김 기록으로: 그만뒀다고 답한 호출의 바이트가 나가면 위반, 나간 호출에 그만뒀다고 답하면 위반); devnet `test/devnet/wider.ts` `proof`·`wallet`·`tabs`·`race`·`late`(`test/logs/devnet-x2-cancel.txt`); 변이 X300–X313.
 - **남은 틈:** ① 지갑이 그 거래에 잡아 둔 코인과 열린 지갑 창, 증명 서버의 남은 일은 이 조건 밖이에요(midnight-wallet#705). ② 지갑의 `balanceTx`가 스스로 거래를 내보내는 지갑이라면 막지 못해요(connector의 `balanceUnsealedTransaction`은 내보내지 않아요). ③ `open()`으로 앱이 직접 보내는 호출. ④ 일지가 답하지 않을 때.
