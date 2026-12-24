@@ -12,6 +12,8 @@ midnight-js `submitTx` saves the new private state only **after** it has seen th
 
 The window is not short. On Preview (testkit wallet, 5 uninterrupted runs) it was **≈21.5 s median from hand-off to the wallet to save, and ≈0.4 s from the wallet's submit call returning to save** (the time the Midnight node accepted the transaction was not recorded). Most of the 21.5 s is waiting for the wallet's submit call to return. On a local devnet (browser test) submit → saved was about 1 s.
 
+**Recorded in real use:** no real user is recorded as having lost state (the tests above cut calls on purpose). A wallet that never answers is recorded on mainnet: one operator's server, 77 times, none of which landed (midnight-wallet#834). That is not evidence of lost state.
+
 midnight-js issue #807 (Durable Transactions) covers this problem and is still open (checked 2026-12-20: no linked PR, not in v6.0.0 release notes). call-guard is an implementation of what #807 describes. **If the official SDK absorbs this, use the official feature.**
 
 How it works, in one line: before proving, the new private state is written AES-256-GCM-encrypted to a journal; right **before** submitting, the transaction id and TTL are written; after an interruption, `reconcile()` asks the indexer and saves the state only when the chain proves the call landed.

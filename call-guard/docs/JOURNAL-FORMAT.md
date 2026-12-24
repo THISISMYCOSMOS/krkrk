@@ -16,10 +16,10 @@
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
-| `key` | `string` | reserved | `sha256(contractAddress + "\u0000" + privateStateId)`의 16진수(`keyOf`, `src/core/hash.ts`). `scope`가 있으면 `sha256(scope + "\u0000" + contractAddress + "\u0000" + privateStateId)`. 파일 이름이자 IndexedDB 키라서, 한 쌍(계정마다)에 열린 호출은 하나뿐이에요. |
+| `key` | `string` | reserved | `sha256(contractAddress + "\u0000" + privateStateId)`의 16진수(`keyOf`, `src/core/hash.ts`). `scope`가 있으면 `sha256(scope + "\u0000" + contractAddress + "\u0000" + privateStateId)`. 파일 이름이자 IndexedDB 키라서, 한 쌍(계정마다)에 열린 호출은 하나뿐이에요. 비공개 상태가 없는 호출(I56)은 쌍이 아니라 **요청마다** 한 자리예요: 계정·계약·회로·인자로 만든 글을 `JournalStore.tag()`(일지 비밀번호에서 뽑은 열쇠의 HMAC-SHA-256)에 넣은 64자리 16진수. 비밀번호 없이는 이름에서 인자를 맞혀 볼 수 없어요. `tag()`가 없거나 인자를 비교할 수 없으면 회로마다 한 자리예요. |
 | `id` | `string` | reserved | 이 호출 하나의 난수 UUID(`crypto.randomUUID()`). 덮어쓰기·지우기는 저장된 항목의 `id`가 같을 때만 해요. |
 | `contractAddress` | `string` | reserved | 호출한 계약 주소. 정리할 때 이 주소의 비공개 상태 저장소를 열어요. |
-| `privateStateId` | `string` | reserved | 비공개 상태 id. 이게 없는 호출은 `callTx`가 받지 않아요. |
+| `privateStateId` | `string` | reserved | 비공개 상태 id. **빈 문자열이면 비공개 상태가 없는 호출이에요(I56, X2).** 그때 `prevHash`와 `nextHash`는 둘 다 `stateHash(undefined)`이고 `nextPrivateState`는 없어요. 그래서 이 형식을 모르는 옛 판이 정리해도 "이미 저장됨"으로 보고 저장소에 아무것도 쓰지 않아요. |
 | `circuitId` | `string` | reserved | 호출한 회로 이름. 오류 문구와 로그에만 써요. |
 | `phase` | `Phase` | reserved부터 단계마다 | `reserved`·`built`·`submitting`·`submitted` 중 하나. 뒤로 가지 않아요(3절). |
 | `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run }`. 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
@@ -168,7 +168,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `key` | 있음 | 예 |
 | `id` | 있음 | 예 |
 | `contractAddress` | 있음 | 예 |
-| `privateStateId` | 있음 | 예 |
+| `privateStateId` | 있음(비공개 상태가 없는 호출은 빈 문자열) | 예 |
 | `circuitId` | 있음 | 예 |
 | `phase` | 있음 | 예 |
 | `owner` (`pid`, `host`, `run`) | 있음 | 예(얼린 복사본) |
