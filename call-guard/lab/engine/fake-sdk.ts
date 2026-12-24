@@ -64,7 +64,7 @@ export function fakeSdk(o: { marker: string; era: string }): LabSdk {
     },
     inspect(finalized: any) {
       if (finalized?.kind !== 'lab-fake-tx') throw new Error('inspect: not a lab tx');
-      return { txIds: [finalized.id], ttl: finalized.ttl || undefined, zswap: [], dust: [] };
+      return { txIds: [finalized.id], ttl: finalized.ttl || undefined, zswap: [], dust: [], fallibleIn: [1] }; // fake-chain.ts FAILED_SEGMENTS
     },
   };
   return sdk;

@@ -47,7 +47,7 @@ try {
   // LAB3: the next call is made in every scene; call-guard's person entries block it (stuck), its own person path
   // (resolve / discard) clears them in one round: counted as interventions, not red
   const cg = rep.summary.subjects['call-guard'];
-  assert.deepEqual(cg.stuckIn, ['cut-after-submit@block#fail-fallible', 'network-restart', 'ledger-era-mismatch#unlanded', 'fail-fallible@block']);
+  assert.deepEqual(cg.stuckIn, ['network-restart', 'ledger-era-mismatch#unlanded']);
   for (const c of rep.cells.filter((x: any) => x.result === 'stuck')) assert.ok(c.subject === 'call-guard' && c.human.after === 'ok' && !c.red && c.interventions >= 1, c.id);
   assert.equal(rep.summary.interventions, rep.cells.reduce((a: number, c: any) => a + c.interventions, 0));
   assert.equal(rep.summary.subjects['plain-sdk'].interventions, 0); assert.ok(cg.interventions > 0 && cg.personActions > 0);
