@@ -991,7 +991,7 @@
 - **까닭(전부):** fallible 부분은 호출마다 따로 실패해요. 그러면 마지막 호출의 상태가 체인과 맞지 않아요.
 - **같은 요청:** 회로와 인자의 목록이 순서까지 같을 때예요(I50).
 - **지키는 곳:** `src/batch.ts`, `src/guard.ts`의 `batch`, `start/index.ts`의 `batch`.
-- **검사:** `batch.unit.ts`, `devnet/batch.ts`.
+- **검사:** `batch.unit.ts`, `devnet/batch.ts`, 고장 시험 `more.mutants.ts`(I100–I130).
 - **남은 틈:** `withContractScopedTransaction`을 직접 부르는 것은 막지 못해요. `wrap()`이 준 `callTx`에 그 맥락을 넘기면 거절해요.
 
 ---

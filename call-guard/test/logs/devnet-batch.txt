@@ -1,0 +1,28 @@
+# test/devnet/batch.ts, three processes side by side (seeds 2, 1, 3), 2026-12-24, code a735fe1
+  32.1s wallet: ready, seed 2
+  84.0s PASS cut 1: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 108.2s PASS plain 1: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 157.1s PASS cut 2: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+
+  32.2s wallet: ready, seed 1
+  76.2s PASS batch 1: ok in 24 s, results 3,6; chain calls +2, turn 6, device 2
+ 129.6s PASS stale 1: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+ 165.5s PASS batch 2: ok in 17 s, results 3,6; chain calls +2, turn 6, device 2
+ 225.6s PASS stale 2: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+ 261.6s PASS batch 3: ok in 17 s, results 3,6; chain calls +2, turn 6, device 2
+ 315.0s PASS stale 3: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+ 351.0s PASS batch 4: ok in 17 s, results 3,6; chain calls +2, turn 6, device 2
+ 407.7s PASS stale 4: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+
+  32.7s wallet: ready, seed 3
+  81.6s PASS gift 1: without the key not-sent/recipient-key-missing; with it ok; chain calls +1
+  87.2s PASS release, not given 1: not-sent/cancelled; DUST coins free/booked: before 5/0, balanced 4/1, after the cancel 4/1; not called, seen after 0.0 s
+  92.4s PASS release 1: not-sent/cancelled; DUST coins free/booked: before 4/1, balanced 3/2, after the cancel 4/1; released, seen after 0.0 s
+ 135.4s PASS gift 2: without the key not-sent/recipient-key-missing; with it ok; chain calls +1
+ 140.7s PASS release, not given 2: not-sent/cancelled; DUST coins free/booked: before 4/1, balanced 3/2, after the cancel 3/2; not called, seen after 0.0 s
+ 146.0s PASS release 2: not-sent/cancelled; DUST coins free/booked: before 3/2, balanced 2/3, after the cancel 3/2; released, seen after 0.0 s
+ 189.8s PASS gift 3: without the key not-sent/recipient-key-missing; with it ok; chain calls +1
+ 194.8s PASS release, not given 3: not-sent/cancelled; DUST coins free/booked: before 3/2, balanced 2/3, after the cancel 2/3; not called, seen after 0.0 s
+ 200.0s PASS release 3: not-sent/cancelled; DUST coins free/booked: before 2/3, balanced 1/4, after the cancel 2/3; released, seen after 0.0 s
+ 200.0s all as expected
+

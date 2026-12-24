@@ -33,6 +33,7 @@
     "test:deploy-mutants": "node test/deploy.mutants.ts --ref HEAD --log test/logs/deploy-mutants.txt",
     "test:once": "node test/copies.unit.ts && node test/again.unit.ts && node test/once.unit.ts",
     "test:copies-mutants": "node test/copies.mutants.ts --ref HEAD --log test/logs/copies-mutants.txt",
+    "test:more-mutants": "node test/more.mutants.ts --ref HEAD --log test/logs/more-mutants.txt",
     "test:once-mutants": "node test/once.mutants.ts --ref HEAD --log test/logs/once-mutants.txt",
     "test:deploy-browser": "node test/deploy.browser.ts",
     "test:start-mutants": "node test/start.backup.mutants.ts --ref HEAD --log test/logs/start-backup-mutants.txt",
