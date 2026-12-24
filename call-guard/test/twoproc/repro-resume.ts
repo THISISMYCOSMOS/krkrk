@@ -176,7 +176,8 @@ async function child() {
       return { time, found, network: NETWORK };
     },
   };
-  const g = createCallGuard(providers, { journal, sdk, chain, waitMs: WAIT_MS, pollMs: POLL_MS });
+  // holdUntold off: these rounds look at who may write (I34); a marker that waits to be told (I50) would only keep the journal from draining
+  const g = createCallGuard(providers, { journal, sdk, chain, waitMs: WAIT_MS, pollMs: POLL_MS, holdUntold: false });
   const brief = (r: SettleResult) => ({ key: r.key, outcome: r.outcome, journal: r.journal, detail: r.detail.slice(0, 220), storedHash: r.storedHash, id: r.entry?.id });
   const errOf = (e: any) => e instanceof CallNotStoredError ? { kind: 'CallNotStoredError', outcome: e.outcome, journal: e.journal, storedHash: e.storedHash, id: e.entry?.id, detail: String(e.message).slice(0, 220) }
     : e instanceof PendingCallError ? { kind: 'PendingCallError', id: e.entry?.id, detail: String(e.message).slice(0, 220) }

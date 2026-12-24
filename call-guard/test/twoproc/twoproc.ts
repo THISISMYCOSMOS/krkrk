@@ -142,13 +142,19 @@ async function child() {
     try { await g.callTx({ contractAddress: CONTRACT, privateStateId: psId, circuitId: 'inc', args: [] }); bump('call:stored'); }
     catch (e: any) {
       if (e instanceof CallNotStoredError) bump(`call:${e.outcome}`);
-      else if (e instanceof PendingCallError) bump('call:refused-busy');
+      else if (e instanceof PendingCallError) bump(e.settled?.outcome === 'stored' ? 'call:held, landed before' : 'call:refused-busy');
       else { bump('call:error'); violation('callTx-unexpected-error', { msg: String(e?.message ?? e).slice(0, 300) }); }
     }
     await checkMine(keyOf(CONTRACT, psId), 'after callTx');
   }
   async function oneReconcile() {
-    try { for (const r of await g.reconcile()) bump(`rec:${r.outcome}`); }
+    try {
+      for (const r of await g.reconcile()) {
+        bump(`rec:${r.outcome}`);
+        // the app tells its user, then clears the marker (I50); another process at work on it: told again by the next pass
+        if (r.outcome === 'stored' && r.entry?.id) await g.acknowledge(r.key, { id: r.entry.id }).catch((e) => { if (!(e instanceof PendingCallError)) throw e; bump('ack:busy'); });
+      }
+    }
     catch (e: any) { bump('rec:error'); violation('reconcile-threw', { msg: String(e?.message ?? e).slice(0, 300) }); }
   }
   const waitStart = async (at: number, jitter: number) => { await sleep(Math.max(0, at - Date.now())); await sleep(rand() * jitter); };

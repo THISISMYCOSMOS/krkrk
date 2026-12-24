@@ -91,10 +91,11 @@ const outcome = (e: unknown) => e instanceof PendingCallError ? 'busy' : e insta
   /** case 16: a pass is settling (the slow indexer), then a second one and a press of the same page */
   overlap: async () => {
     const words = (p: Promise<{ outcome: string }[]>) => p.then((rs) => rs.map((r) => r.outcome).join(','));
+    await guard.pending(); // the journal is open: its key takes longer than the 150 ms below on a busy machine
     const first = words(guard.reconcile()); await new Promise((r) => setTimeout(r, 150));
     // the press asks for what just landed and nobody was told: held once with that news (I50), and the next one goes
-    const press = guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }).then(() => 'sent', (e) => (e instanceof PendingCallError && e.settled?.outcome === 'stored' ? 'landed before' : outcome(e)));
-    return [...await Promise.all([first, words(guard.reconcile()), press]), await (window as any).cg.call()];
+    const second = words(guard.reconcile()), press = guard.callTx({ contractAddress: 'c1', privateStateId: 'vote', circuitId: 'vote', args: [] }).then(() => 'sent', (e) => (e instanceof PendingCallError && e.settled?.outcome === 'stored' ? 'landed before' : outcome(e)));
+    return [...await Promise.all([first, second, press]), await (window as any).cg.call()];
   },
   /** What a confirm dialog would hold: key, outcome, entry id and storedHash from the same result (I32). */
   reconcileFull: async () => (await guard.reconcile()).map((r) => ({ key: r.key, outcome: r.outcome, id: r.entry?.id, storedHash: r.storedHash })),
