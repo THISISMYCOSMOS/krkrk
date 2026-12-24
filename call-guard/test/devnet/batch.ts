@@ -83,8 +83,10 @@ for (let i = 1; i <= rounds; i++) {
     const c0 = await chain(a.at); let state: any = { steps: 0 }, cut = false; const store: any = { setContractAddress() {}, forContract: () => store, get: async () => state, set: async (_: string, x: any) => { if (!cut) state = x; } };
     const pw = { ...providers, privateStateProvider: store, midnightProvider: { ...wallet, submitTx: async (tx: any) => { const id = await real.submitTx(tx); cut = true; return id; } } };
     const at = { compiledContract, contractAddress: a.at, privateStateId: 'me' };
-    await MJC.withContractScopedTransaction(pw, async (s: any) => { await MJC.submitCallTx(pw, { ...at, circuitId: 'take', args: [1n] }, s); await MJC.submitCallTx(pw, { ...at, circuitId: 'double' }, s); }); const c = await chain(a.at);
-    report('plain', i, c.taken - c0.taken === 2 && state.steps === 0, `midnight-js alone: chain calls +${c.taken - c0.taken}, device +${state.steps} (both steps lost)`);
+    let refused = ''; // (it draws the order of the calls at random, midnight-js#1772: the node refuses about half; tried until one goes)
+    for (let k = 0; k < 8; k++) { try { await MJC.withContractScopedTransaction(pw, async (s: any) => { await MJC.submitCallTx(pw, { ...at, circuitId: 'take', args: [1n] }, s); await MJC.submitCallTx(pw, { ...at, circuitId: 'double' }, s); }); break; } catch (e) { refused += `${/Custom error: \d+/.exec(inside(e))?.[0] ?? inside(e)}; `; } }
+    const c = await chain(a.at);
+    report('plain', i, c.taken - c0.taken === 2 && state.steps === 0, `midnight-js alone: chain calls +${c.taken - c0.taken}, device +${state.steps} (both steps lost)${refused ? `; refused before that: ${refused}` : ''}`);
   }
   if (does('stale')) { // stale
     const c0 = await chain(a.at), e = await device(a.at); let first: () => void, n = 0; const landed = new Promise<void>((r) => { first = r; }), had = await d.steps();

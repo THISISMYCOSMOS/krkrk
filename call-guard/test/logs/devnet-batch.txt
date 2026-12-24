@@ -1,9 +1,12 @@
-# test/devnet/batch.ts, three processes side by side (seeds 2, 1, 3), 2026-12-24, code a735fe1
+# test/devnet/batch.ts, 2026-12-24, shared devnet, code a735fe1. Processes ran side by side (seeds 1-3).
+# The first process below (l1) ended with exit 1 after 'cut 2': its control scene (midnight-js alone) threw and the script did not record why. The scene now records the refusal and tries again; p1 and p3 are the reruns.
+## l1
   32.1s wallet: ready, seed 2
   84.0s PASS cut 1: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
  108.2s PASS plain 1: midnight-js alone: chain calls +2, device +0 (both steps lost)
  157.1s PASS cut 2: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
 
+## l2
   32.2s wallet: ready, seed 1
   76.2s PASS batch 1: ok in 24 s, results 3,6; chain calls +2, turn 6, device 2
  129.6s PASS stale 1: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
@@ -13,7 +16,11 @@
  315.0s PASS stale 3: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
  351.0s PASS batch 4: ok in 17 s, results 3,6; chain calls +2, turn 6, device 2
  407.7s PASS stale 4: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+ 441.8s PASS batch 5: ok in 19 s, results 3,6; chain calls +2, turn 6, device 2
+ 495.1s PASS stale 5: the other ok; the batch refused/node-refused, pressed again ok; chain calls +3, device +2
+ 495.1s all as expected
 
+## l3
   32.7s wallet: ready, seed 3
   81.6s PASS gift 1: without the key not-sent/recipient-key-missing; with it ok; chain calls +1
   87.2s PASS release, not given 1: not-sent/cancelled; DUST coins free/booked: before 5/0, balanced 4/1, after the cancel 4/1; not called, seen after 0.0 s
@@ -25,4 +32,28 @@
  194.8s PASS release, not given 3: not-sent/cancelled; DUST coins free/booked: before 3/2, balanced 2/3, after the cancel 2/3; not called, seen after 0.0 s
  200.0s PASS release 3: not-sent/cancelled; DUST coins free/booked: before 2/3, balanced 1/4, after the cancel 2/3; released, seen after 0.0 s
  200.0s all as expected
+
+## p1
+  16.5s wallet: ready, seed 1
+  63.7s PASS cut 1: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+  84.2s PASS plain 1: midnight-js alone: chain calls +2, device +0 (both steps lost); refused before that: Custom error: 104; 
+ 128.4s PASS cut 2: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 149.6s PASS plain 2: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 195.1s PASS cut 3: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 221.7s PASS plain 3: midnight-js alone: chain calls +2, device +0 (both steps lost); refused before that: Custom error: 104; Custom error: 104; Custom error: 104; 
+ 267.9s PASS cut 4: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 288.4s PASS plain 4: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 288.4s all as expected
+
+## p3
+  16.6s wallet: ready, seed 3
+  63.6s PASS cut 1: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+  89.6s PASS plain 1: midnight-js alone: chain calls +2, device +0 (both steps lost); refused before that: Custom error: 104; Custom error: 104; Custom error: 104; Custom error: 104; 
+ 135.1s PASS cut 2: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 156.3s PASS plain 2: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 200.4s PASS cut 3: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 221.7s PASS plain 3: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 268.1s PASS cut 4: device 0 -> 2 after the restart; pressed again: already-done/saved; chain calls +2, handed over 1 time(s)
+ 288.4s PASS plain 4: midnight-js alone: chain calls +2, device +0 (both steps lost)
+ 288.4s all as expected
 
