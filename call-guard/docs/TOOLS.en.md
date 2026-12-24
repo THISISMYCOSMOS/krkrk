@@ -82,7 +82,7 @@ async function restore(file: string, password: string) {
   const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
   if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 'none': nothing changed, so only a mark of this very run goes
   say(`${report.rows.filter((r) => r.changed).length} written (${report.applied}).`); // 0: nothing changed. 'partial': the same file once more
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key ?? 'this file'} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key ?? file} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
   if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
 }

@@ -82,7 +82,7 @@ async function restore(file: string, password: string) {
   const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
   if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 아무것도 안 바뀌었으면(none) 이번에 남긴 표시만 지워요
   say(`${report.rows.filter((r) => r.changed).length}개를 썼어요 (${report.applied}).`); // 0개면 바뀐 것이 없어요. 'partial'이면 같은 파일로 한 번 더
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key ?? '이 파일'} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key ?? file} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
   if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }
