@@ -113,9 +113,10 @@ export type CallOutcome =
   | { ok: true; result: CallResult; earlier?: Recovery }
   | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery };
 
-export interface JoinSpec { contractAddress: string; privateStateId: string; compiledContract: unknown; circuitIds?: readonly string[] }
+/** privateStateId: left out for a contract without private state (I56): join() then needs nothing stored, and its calls are guarded all the same. */
+export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[] }
 export interface Joined {
-  contractAddress: string; privateStateId: string;
+  contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
   callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
@@ -316,14 +317,18 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     } finally { backups.look(); }
   };
 
+  // I56: midnight-js findDeployedContract stores a random signing key for a contract that has none here. Without private state
+  // nothing of the contract is kept on this device, so it is not stored either (else the backup reminder would speak of it)
+  const noNewKey = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
   async function attach(spec: JoinSpec): Promise<JoinResult> {
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
     let deployed: any; let wrapped: ReturnType<typeof guard.wrap>;
     try {
       await contractThere(spec.contractAddress);
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
-      deployed = await find(providers, { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
-      wrapped = guard.wrap(deployed, { privateStateId: spec.privateStateId, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+      const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
+      deployed = await find(psid.privateStateId === undefined ? { ...providers, privateStateProvider: noNewKey } : providers, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+      wrapped = guard.wrap(deployed, { ...psid, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     const callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>> = {};
     for (const [circuit, f] of Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>)) {
@@ -331,7 +336,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    return { ok: true, contract: { contractAddress: spec.contractAddress, privateStateId: spec.privateStateId, callTx: Object.freeze(callTx), deployed } };
+    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx: Object.freeze(callTx), deployed } };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');
@@ -354,14 +359,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
   }
   const checkSpec = (spec: JoinSpec) => {
-    if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || typeof spec.privateStateId !== 'string' || !spec.privateStateId) {
-      throw new Error('call-guard/start: join({ contractAddress, privateStateId, compiledContract })');
+    if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId))) {
+      throw new Error('call-guard/start: join({ contractAddress, privateStateId, compiledContract }) (privateStateId is left out only for a contract without private state)');
     }
   };
 
   return {
     async join(spec) {
       checkSpec(spec);
+      if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)
@@ -377,6 +383,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async joinAsNew(spec, initialPrivateState) {
       checkSpec(spec);
+      if (spec.privateStateId === undefined) {
+        if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
+        return attach(spec);
+      }
       try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
       try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState); }

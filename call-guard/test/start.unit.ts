@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
-import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, type Advice, type AdviceCode } from '../start/advice.ts';
+import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, NOTE, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import * as V from '../vault/index.ts';
@@ -384,6 +384,34 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const y = await setup(); y.hooks.returns = { value }; await y.cut('yes'); const q = await y.open(); const [w] = q.s.recovered; assert.ok(!('result' in w) && !('resultMissing' in w), 'not on chain yet');
     y.block(); const [z] = await q.s.recover(); assert.deepEqual({ ...('result' in z ? { result: z.result } : {}), ...('resultMissing' in z ? { resultMissing: z.resultMissing } : {}) }, want); assert.equal(z.advice.code, 'saved'); assert.deepEqual(await y.books(), [1, 1]); q.s.stop(); }
   ok('I55 the return value of a request that was cut off: in recovered, onChange, earlier and the press that is told, until acknowledge(); not in errors or advice; one the journal cannot carry -> resultMissing, and the request still goes');
+}
+
+// ---- 4e''. I56: a contract without private state: join() without privateStateId needs nothing stored and stores nothing; its requests are guarded one by one
+{
+  const PLAIN = { contractAddress: ADDR, compiledContract: { name: 'Board' } }; const io = memoryWorld(), d = device(io); const told: unknown[] = [];
+  const open = async (hooks: Hooks = {}) => {
+    const chain = fakeChain(io), env: StartEnvironment = { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain, sdk: fakeSdk(io, hooks), find: fakeFind(d.finds), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 0 } };
+    const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'ko', onBackup: (a) => told.push(a) }, env);
+    const j = await s.join(PLAIN); assert.ok(j.ok, JSON.stringify(j)); assert.ok(!('privateStateId' in j.contract)); return { s, c: j.contract.callTx, contract: j.contract };
+  };
+  const landed = () => Object.keys(io.read().landed).length, land = () => edit(io, (w) => { for (const id of Object.keys(w.mempool)) { w.landed[id] = Object.keys(w.landed).length + 1; delete w.mempool[id]; } });
+  let x = await open(); const both = await Promise.all([x.c.vote('a'), x.c.vote('b'), x.c.reveal()]); assert.ok(both.every((r) => r.ok), JSON.stringify(both)); assert.equal(landed(), 3);
+  // cut off: only that request waits; the row says so without "saved on this device"; held once after a reload, then goes
+  edit(io, (w) => { w.landOnSubmit = false; }); const cut = notOk(await x.c.vote('a')); assert.deepEqual([cut.status, cut.advice.code], ['waiting', 'checking']); x.s.stop(); edit(io, (w) => { w.landOnSubmit = true; });
+  x = await open(); assert.ok((await x.c.vote('b')).ok); const open1 = notOk(await x.c.vote('a')); assert.equal(open1.status, 'waiting'); land(); x.s.stop();
+  x = await open(); const [row] = x.s.recovered; assert.deepEqual([row.outcome, row.reason, row.advice.code, row.advice.text, row.sendAgain, row.circuitId, row.result], ['stored', 'landed-untold', 'saved', SAY.landedPlain.ko, false, 'vote', ['vote']]);
+  const n = landed(); assert.ok((await x.c.vote('b')).ok); held(await x.c.vote('a')); assert.equal(landed(), n + 1); assert.ok((await x.c.vote('a')).ok); assert.deepEqual([landed(), await x.s.recover()], [n + 2, []]); x.s.stop();
+  // refused, though it was relayed: told once; and one pressed again before that showed: twice, said so, acknowledge() ends it
+  const h: Hooks = { refuse: 'after-relay' }; edit(io, (w) => { w.landOnSubmit = false; }); x = await open(h); assert.equal(notOk(await x.c.vote('r')).status, 'refused'); land(); let r = notOk(await x.c.vote('r')); assert.deepEqual([r.status, r.advice.code, r.advice.text], ['already-done', 'refused-landed', SAY.refusedLandedPlain.ko]);
+  assert.equal(notOk(await x.c.vote('r')).status, 'refused'); const late = io.read().mempool; edit(io, (w) => { w.mempool = {}; w.landOnSubmit = true; }); delete h.refuse; assert.ok((await x.c.vote('r')).ok); edit(io, (w) => { w.mempool = late; }); land();
+  const [twice] = await x.s.recover(); assert.deepEqual([twice.outcome, twice.advice.kind, twice.advice.code, twice.advice.text], ['stored', 'show', 'double-landing', SAY.twicePlain.ko]); await twice.acknowledge!(); assert.deepEqual(await x.s.recover(), []);
+  // nothing of it on this device: no state, no signing key, no reminder; no file to make either, and one of another contract says what it lacks
+  assert.deepEqual([(await x.s.vault.list()).entries, await x.s.vault.listSigningKeys()], [[], []]); await new Promise((q) => setTimeout(q, 20)); assert.ok(told.every((a) => a === null), JSON.stringify(told)); assert.equal((await x.s.makeBackup()).advice.code, 'state-missing');
+  const st = await x.s.joinAsNew(SPEC, { votes: 0 }); assert.ok(st.ok); edit(io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('open')); const b = await x.s.makeBackup(); assert.ok(b.ok); assert.ok(b.advice.text.endsWith(NOTE.requestsStay.ko), b.advice.text); land(); await x.s.recover(); await Promise.all((await x.s.recover()).map((q) => q.acknowledge?.()));
+  const clean = await x.s.makeBackup(); assert.ok(!clean.advice.text.includes(NOTE.requestsStay.ko)); assert.ok((await x.s.joinAsNew(PLAIN, undefined)).ok);
+  await assert.rejects(x.s.joinAsNew(PLAIN, { votes: 0 }), /privateStateId/); await assert.rejects(x.s.join({ ...PLAIN, privateStateId: '' }), /privateStateId/); x.s.stop();
+  assert.equal(adviceForOutcome('undecidable', COIN, { lang: 'ko', scope: COIN, recover: async () => {} }, { plain: true }).advice.text, SAY.partlyPlain.ko);
+  ok('I56 a contract without private state: join() on an empty device, requests side by side; one that was cut off holds only itself, once; refused and landed is told; nothing stored, no reminder; a backup says that such records stay here');
 }
 
 // ---- 4f. I47 (independent review 2026-12-23): a locked wallet refuses the send again. Opening it and pressing again is the way out

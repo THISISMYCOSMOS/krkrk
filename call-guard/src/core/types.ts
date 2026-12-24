@@ -71,7 +71,7 @@ export interface JournalEntry {
   key: string;             // hash([scope,] contractAddress, privateStateId): the file name, one open call per pair (per account with scope)
   id: string;              // this call, for logs
   contractAddress: string;
-  privateStateId: string;
+  privateStateId: string;  // '' (I56): the call has no private state (stateless()): nothing is read from or written to that store for it, and its key is one per request
   circuitId: string;
   phase: Phase;
   owner: Owner;            // who is running the call; only matters before submit
@@ -159,6 +159,13 @@ export interface JournalStore {
    */
   hold?(key: string): Promise<HoldRelease | null>;
   /**
+   * Optional (I56): a name for `text` that only this journal's password gives: 64 lower-case hex, the same for the same text
+   * every time the journal is opened, telling nothing about the text to who cannot open the journal. The guard names the
+   * slot of a call without private state with it (contract, circuit and arguments, which can be private). Without it such
+   * calls get one slot per circuit: just as safe, but two different requests of one circuit wait for each other.
+   */
+  tag?(text: string): Promise<string>;
+  /**
    * Optional (I31, REPORT §2 마): why an entry this store object reads now could NOT be read by the same store opened
    * again (after a restart), or null when it could. FileJournalStore: the salt file on disk is gone or is not the one this
    * object derived its key from (an age-based cleaner removed it; the folder was deleted and another process made it
@@ -199,6 +206,9 @@ export const isSideKey = (key: string) => SIDE.test(key);
 export const isLandedMark = (e: { landed?: unknown }): boolean => typeof e.landed === 'string' && e.landed !== '';
 /** I50: the marker of a call that nobody refused: it was cut off, landed, and its outcome was never told. */
 export const isUntoldMark = (e: { refused?: unknown; landed?: unknown }): boolean => isLandedMark(e) && !e.refused;
+
+/** I56: a call without private state (callTx without privateStateId): only the chain is concerned, nothing is stored for it. */
+export const stateless = (e: { privateStateId?: unknown }): boolean => e.privateStateId === '';
 
 /** What hold() returns: release the lock; lost() (optional) is true once the lock was seen taken over by someone else. */
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };

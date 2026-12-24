@@ -318,6 +318,24 @@ export const SAY = {
     ko: '백업을 이 기기에 넣었지만, 이 앱이 지금 쓰는 계약의 데이터는 그 파일에 없어요. 이 앱에서 만든 다른 백업 파일이 있으면 그 파일로 복구해 주세요.',
     en: 'The backup is on this device now, but it holds nothing for the contract this app uses. If you have another backup file made in this app, please restore that one.',
   },
+  // I56: requests without private state: nothing of them is kept on this device, so nothing is said to be saved there
+  landedPlain: {
+    ko: '끊겼던 요청이 체인에 반영됐어요. 다시 하지 않아도 돼요.',
+    en: 'An interrupted request reached the chain. There is no need to make it again.',
+  },
+  refusedLandedPlain: {
+    ko: '지갑이 거절했다던 요청이 결국 체인에 들어갔어요. 다시 보내지 않아도 돼요.',
+    en: 'The request the wallet said it refused got onto the chain after all. There is no need to send it again.',
+  },
+  /** 'double-landing': the refused one landed after the person had pressed the same request again. */
+  twicePlain: {
+    ko: '지갑이 거절했다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
+    en: 'The request the wallet said it refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
+  },
+  partlyPlain: {
+    ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team.',
+  },
   networkRestarted: {
     ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
     en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
@@ -325,6 +343,11 @@ export const SAY = {
 } satisfies Record<string, Record<Lang, string>>;
 /** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
 export const NOTE = {
+  /** makeBackup(): requests without private state that are open, or landed and nobody was told, are not in the file (I56). */
+  requestsStay: {
+    ko: '아직 확인 중이거나 결과를 알리지 못한 요청의 기록은 이 파일에 없으니, 그 결과는 이 기기에서 봐 주세요.',
+    en: 'The file does not hold the record of a request that is still being checked or whose result you have not seen yet; please look at that result on this device.',
+  },
   /** makeBackup(): a request that landed and nobody was told (I50, I35) is in the file: another device will not know to say so. */
   untold: {
     ko: '앞서 보낸 요청이 이미 반영됐고, 그 내용도 파일에 들어 있어요.',
@@ -364,7 +387,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   VaultNetworkError: 'store-other-network', VaultForeignNetworkError: 'store-other-network',
   VaultStateMissingError: 'state-missing', PrivateStateNotFoundError: 'state-missing',
   VaultStateMismatchError: 'state-mismatch', VaultRaceError: 'changed-elsewhere', VaultOfflineError: 'network-down',
-  VaultConfigError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
+  VaultConfigError: 'app-config', PrivateStateIdMissingError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
   PrivateStateDecryptionError: 'device-secret-changed',
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
@@ -417,12 +440,15 @@ export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: A
  * What else a settle result says (S8): its reason, whether its entry is a wallet-refused one (entry.refused), and whether
  * it was moved aside (a later call stepped past it: key <slot>.r.<id>, entry.slot).
  */
-export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string }
+/** plain (I56): a call without private state; passed: a later press of the same request went past it. */
+export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string; plain?: boolean; passed?: boolean }
 /** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
-export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; slot?: unknown } }): OutcomeDetail => ({
+export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
   ...(r.reason !== undefined ? { reason: r.reason } : {}),
   ...(r.fault !== undefined ? { fault: r.fault } : {}),
   ...(r.entry?.refused ? { refused: true } : {}),
+  ...(r.entry?.privateStateId === '' ? { plain: true } : {}),
+  ...(r.entry?.passedBy ? { passed: true } : {}),
   ...(isSideKey(r.key) || (typeof r.entry?.slot === 'string' && r.entry.slot !== '') ? { aside: true } : {}),
 });
 
@@ -432,6 +458,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   if (d.reason === 'double-landing') return { advice: show('double-landing', c), sendAgain: false };
   if (d.refused) {
     // the call the wallet said it refused landed after all: saved, the action is done (not "try again")
+    if (outcome === 'stored' && d.plain) return { advice: d.passed ? saying(show('double-landing', c), 'twicePlain', c) : saying(show('refused-landed', c), 'refusedLandedPlain', c), sendAgain: false };
     if (outcome === 'stored') return { advice: show('refused-landed', c), sendAgain: false };
     // moved aside and gone: the later call stands; sending "the same request" again would be a second one
     if (outcome === 'dropped' && d.aside) return { advice: show('refused-gone', c), sendAgain: false };
@@ -447,14 +474,14 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   const fault = outcome === 'offline' && d.fault !== undefined && Object.hasOwn(BY_NAME, d.fault) ? BY_NAME[d.fault] : undefined;
   if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };
   switch (outcome) {
-    case 'stored': return { advice: show('saved', c), sendAgain: false };
+    case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };
     case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
     // I49: the wallet was handed the request and has not answered (it may never): the chain is asked instead
     case 'pending': if (d.reason === 'no-wallet-answer') return { advice: saying(auto('checking', c), 'walletSilent', c), sendAgain: false };
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
     case 'offline': return { advice: auto('offline', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
-    case 'undecidable': return { advice: show('partly-landed', c), sendAgain: false };
+    case 'undecidable': return { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
     case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };
     case 'unreadable': return { advice: show('unreadable', c), sendAgain: false };
     default: return { advice: auto('unknown', c), sendAgain: false };
@@ -477,13 +504,14 @@ const statusOf = (code: AdviceCode): CallStatus =>
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
-  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }));
+  if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}), ...(e.entry?.privateStateId === '' ? { plain: true } : {}) }));
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {
     const s = e.settled;
     // pressed for something clearly else: that was not done, and it is safe to press again (the refused one is told, here)
     if (s?.outcome === 'stored' && s.sameRequest === false) return { status: 'not-sent', advice: saying(show('refused-landed', c), 'refusedLandedOther', c), sendAgain: true };
-    if (!s || s.outcome === 'stored') return pick({ advice: show('refused-landed', c), sendAgain: false });
+    if (!s) return pick({ advice: show('refused-landed', c), sendAgain: false });
+    if (s.outcome === 'stored') return { ...pick({ ...adviceForOutcome('stored', s.entry?.scope, c, { ...detailOf(s), refused: true }), sendAgain: false }), status: 'already-done' };
     return pick({ ...adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)), sendAgain: false });
   }
   if (e instanceof PendingCallError) {

@@ -4,12 +4,12 @@
 //
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
-import { type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark } from './core/types.ts';
-import { keyOf, stateHash } from './core/hash.ts';
+import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark } from './core/types.ts';
+import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
 import { nullifiersOf } from './core/nullifiers.ts';
-import { requestOf, fingerprint, sameRequest, type Request } from './core/request.ts';
+import { requestOf, fingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
@@ -111,6 +111,16 @@ export class CallCancelledError extends NotSentError {
     const info = entryInfo(entry);
     super(`call-guard: this call ("${info.circuitId}", journal ${String(info.id).slice(0, 8)}) was cancelled before anything was handed over: nothing was sent, and a proof or a wallet that still answers changes nothing`);
     this.name = 'CallCancelledError'; this.entry = info;
+  }
+}
+/**
+ * I56: callTx (or open()) without a privateStateId, but the circuit made a private state: midnight-js would drop it and
+ * land the call. Nothing was sent. Give the privateStateId (as to findDeployedContract).
+ */
+export class PrivateStateIdMissingError extends NotSentError {
+  constructor(circuitId: string) {
+    super(`call-guard: circuit "${circuitId}" made a private state, but no privateStateId was given, so there is nowhere to keep it; not sent. Pass the privateStateId (it is left out only for a contract without private state)`);
+    this.name = 'PrivateStateIdMissingError';
   }
 }
 /** What acknowledge() removed; the same record is emitted as a 'resolved' event. */
@@ -313,7 +323,9 @@ export interface WatchOptions {
 export interface Watch { stop(): void; check(): Promise<SettleResult[]> }
 /** B7: what open() journals for a call submitted outside callTx (see open()). */
 export interface OpenSpec {
-  contractAddress: string; privateStateId: string; circuitId: string;
+  contractAddress: string; circuitId: string;
+  /** Left out (I56): a call without private state; then nextPrivateState and prev... are left out too, and args names its slot. */
+  privateStateId?: string;
   /** Every identifier of the finalized tx (hex; a leading 0x is stripped). */
   txIds: readonly string[];
   /**
@@ -322,8 +334,8 @@ export interface OpenSpec {
    * first reconcile() would drop the entry before the tx can land. Pass seconds as new Date(seconds * 1000).
    */
   ttl: Date | number | string;
-  /** What the store must hold once the tx lands (the call's next private state). */
-  nextPrivateState: unknown;
+  /** What the store must hold once the tx lands (the call's next private state). Required with privateStateId. */
+  nextPrivateState?: unknown;
   /** The stored private state the call was built on (its hash is the entry's prevHash). */
   prevPrivateState?: unknown;
   /** Or its hash, as carried in another device's entry (EntryInfo.prevHash, stateHash). */
@@ -788,6 +800,39 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const store = providers.privateStateProvider as { checkNetwork?: unknown } | undefined;
     if (typeof store?.checkNetwork === 'function') await store.checkNetwork();
   }
+  /** I56: the hash both states of a call without private state have. An older version reads it as "already saved" and writes nothing. */
+  const NO_STATE = stateHash(undefined);
+  /**
+   * I56: privateStateId as given to callTx / open() / wrap(): left out, '' (the call has no private state); else a real id. An
+   * empty one is a mistake, not "none".
+   */
+  const idOf = (x: { privateStateId?: unknown }, where: string): string => {
+    if (x.privateStateId === undefined) return '';
+    if (typeof x.privateStateId !== 'string' || !x.privateStateId) throw new NotSentError(`call-guard: ${where}: privateStateId must be a non-empty string (leave it out for a contract without private state)`);
+    return x.privateStateId;
+  };
+  /**
+   * The slot of a call: one per private state (I6). I56: without one, two calls have nothing in common but the request, so
+   * there is one per request (account, contract, circuit, arguments): different ones run side by side, and the same one
+   * finds its own earlier call. The name comes from the journal (tag(), keyed by its password): the arguments can be
+   * private. A journal without tag(), or arguments that cannot be told apart: one per circuit.
+   */
+  async function slotOf(contractAddress: string, privateStateId: string, r: Request, of: string | undefined): Promise<string> {
+    if (privateStateId !== '') return keyOf(contractAddress, privateStateId, of);
+    if (typeof journal.tag !== 'function') return sha256hex(slotText(of, contractAddress, r, false));
+    const t = await journal.tag(slotText(of, contractAddress, r, true));
+    if (typeof t !== 'string' || !/^[0-9a-f]{64}$/.test(t)) throw new NotSentError('call-guard: the journal store\'s tag() did not give 64 lower-case hex; not sent');
+    return t;
+  }
+  /**
+   * I56: an entry that cannot be read may be this very request's under another name (the journal's password changed: every name
+   * did), so a call without private state goes only when all can be read. (With one, its slot is found by its plain name.)
+   */
+  async function allReadable(): Promise<void> {
+    const bad = (await journal.list()).unreadable[0];
+    if (bad) throw new JournalUnreadableError(bad.key, new Error(`${bad.error}; it may be this very request, so it is not sent`));
+  }
+
   /** I27/I29: why an entry is not this guard's, for refusals. */
   const notOurs = (e: JournalEntry) => e.scope === undefined
     ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
@@ -910,6 +955,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * (nothing written, entry kept, resolve() decides). Never 'already saved', never a save over it.
    */
   async function readStored(e: JournalEntry, what: string): Promise<{ ok: true; hash: string; outOfRange?: JournalValueError } | { ok: false; outcome: 'foreign' | 'offline'; detail: string }> {
+    if (stateless(e)) return { ok: true, hash: NO_STATE }; // I56: there is none, and the store is not asked
     const gate = await scopeHere(`before ${what} reads its private state`); if (!gate.ok) return gate;
     const stored = await ps(e.contractAddress).get(e.privateStateId);
     const gate2 = await scopeHere(`while ${what} read its private state`); if (!gate2.ok) return gate2;
@@ -941,7 +987,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!other && isLandedMark(e)) {
       const m = told ? await clearMark(e, held) : await landedKept(e);
       if (!m) return lostHold('before removing its journal entry');
-      return { outcome: 'stored', reason: e.refused ? 'refused-landed' : 'landed-untold', journal: m.journal, detail: `${e.refused ? `the wallet said it refused this call (${e.refused}), but it landed` : 'this call landed'} (seen ${e.landed}) and its private state is saved${told ? '' : `; ${tell(e)}`}${m.note}` };
+      return { outcome: 'stored', reason: e.refused ? 'refused-landed' : 'landed-untold', journal: m.journal, detail: `${e.refused ? `the wallet said it refused this call (${e.refused}), but it landed` : 'this call landed'} (seen ${e.landed})${stateless(e) ? '' : ' and its private state is saved'}${told ? '' : `; ${tell(e)}`}${m.note}` };
     }
     if (isPreSubmit(e)) o = { pre: true, ownerAlive: !ownRun(e.owner) && live.alive(e.owner, e.updatedAt), scope, era: eraNow() };
     else {
@@ -1202,7 +1248,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { s = await sdkNow(); } catch (err) { if (err instanceof InvariantError) throw err; return null; }
     if (typeof s.fromBytes !== 'function' || typeof s.txBytes !== 'function') return null;
     const gate = await scopeHere('before its journaled transaction is sent again'); if (!gate.ok) return null;
-    try { await storeNetwork(); } // the store cannot save it if it lands: not sent again
+    try { if (!stateless(e)) await storeNetwork(); } // the store cannot save it if it lands: not sent again
     catch (err) { return not(`the private-state store refused (${why(err)}), so its journaled transaction was not sent again`); }
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
     try { f = await s.fromBytes(fromHex(e.tx), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
@@ -1319,11 +1365,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * open call. A scoped guard never settles it (I29, its account is unknown, so B1's settling of the slot does not apply
    * to it); until a guard without scope on the account that made it settles it, no scoped call starts beside it.
    */
-  async function legacyBlocks(contractAddress: string, privateStateId: string, next: Request | null) {
+  async function legacyBlocks(contractAddress: string, privateStateId: string, next: Request | null, request: Request) {
     if (scope !== undefined) {
       // Not caught (Fable F4 must-fix 1): an unreadable legacy entry or a failed read blocks this call, as on the own slot
       // below; discard(legacy key) or a working read lets it go on. Reading it as "none" would open a second call.
-      const legacy = await journal.get(keyOf(contractAddress, privateStateId)); // throws: blocked until fixed or discarded
+      const legacy = await journal.get(await slotOf(contractAddress, privateStateId, request, undefined)); // throws: blocked until fixed or discarded
       // I50: another request's marker holds nobody up, and without holdUntold none does; the same request is stopped until it is acknowledged there
       if (legacy && legacy.scope === undefined && isUntoldMark(legacy)) {
         if (!holdUntold || next === null || sameRequest(legacy, next) === false) return;
@@ -1390,7 +1436,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return same === undefined ? x : alike({ ...x, sameRequest: same }, x);
   };
   /** I50: the press that is held, once: the request landed before, and this error is where the person hears it. */
-  const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, alike({ ...x, reason: 'landed-untold' }, x));
+  const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before${stateless(e) ? '' : ' and its private state is saved'}, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, alike({ ...x, reason: 'landed-untold' }, x));
   /**
    * I35 (ACCEPTANCE-RC3 #2): how long ago, at least, the wallet refused `s`, as of `at` (monotonic) and `wall`. Refused in
    * this page or process: the monotonic clock says it, no clock jump matters. Refused elsewhere (another tab, before a
@@ -1643,15 +1689,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
 
   /**
-   * Same options as midnight-js submitCallTx (privateStateId required). Returns { txId, status, blockHeight, journal,
+   * Same options as midnight-js submitCallTx. Without privateStateId (I56: a contract without private state) the call is
+   * guarded per request: see slotOf(). Returns { txId, status, blockHeight, journal,
    * cleanup } once the new private state is stored (I31: also when only the journal clean-up failed, journal 'kept' /
    * 'unknown'; I30: cleanup lists failed clean-up steps), and B2 the call's return value (result, private, public).
    * B1: an earlier call of this private state still in the journal is settled first, as reconcile() would.
    */
   async function callTx(options: CallOptions): Promise<CallResult> {
-    const { contractAddress, privateStateId } = options;
-    if (!privateStateId) throw new NotSentError('call-guard: callTx needs privateStateId (calls without private state need no guard)');
-    const key = keyOf(contractAddress, privateStateId, scope);
+    const contractAddress: string = options.contractAddress, psid = idOf(options, 'callTx');
+    // midnight-js refuses a privateStateId that is there but undefined: left out for it too
+    if (psid === '' && 'privateStateId' in options) { const { privateStateId: _none, ...rest } = options; options = rest; }
+    let key: string;
+    try { key = await slotOf(contractAddress, psid, requestOf(options.circuitId, options.args), scope); } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
     const past: Past = {};
@@ -1699,7 +1748,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
   /** callTx under the private state's lock, up to the hand-over. Returns what is left, run once that lock is released (I49), or 'wait' (takeSlot). */
   async function callTxLocked(options: CallOptions, key: string, held: () => boolean, heldCall: () => boolean, cleanup: string[], sent: { handed: boolean }, past: Past): Promise<(() => Promise<CallResult>) | 'wait'> {
-    const { contractAddress, privateStateId, circuitId } = options;
+    const { contractAddress, circuitId } = options, privateStateId = idOf(options, 'callTx');
     const request = requestOf(circuitId, options.args), req = fingerprint(request); // I50: the arguments themselves are never journaled
     const began = clock.mono();
     const sdk = await sdkNow(); // I46: the loaded SDK reads the era this guard has used since it was created (LEDGER_ERA)
@@ -1708,12 +1757,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
     const acct = await scopeHere('when the call starts');
     if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
-    await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
+    if (privateStateId !== '') await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
+    else await allReadable();
     const entry: JournalEntry = {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
-    await legacyBlocks(contractAddress, privateStateId, request);
+    await legacyBlocks(contractAddress, privateStateId, request, request);
     // I35 (REPORT §1): calls the wallet refused earlier on this private state are asked about first (and again right
     // before this call's bytes go); one that landed stops this call
     const aside = await checkAside(key, held, entry, request);
@@ -1745,15 +1795,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
     try {
       // 2. Build, journal the candidate state BEFORE proving.
-      const prev = await before.or(ps(contractAddress).get(privateStateId));
+      const prev = privateStateId === '' ? undefined : await before.or(ps(contractAddress).get(privateStateId));
       // I26: both states must survive the journal and the hash exactly, else refuse before anything is journaled or
       // sent (the slot is freed below: pre-submit). A Map/Set/Date would silently become {} (state lost or corrupted).
       assertJournalable(prev, 'stored private state');
       const unproven = await before.or(sdk.createUnprovenCallTx(providers, options));
       const next = unproven.private.nextPrivateState;
+      if (privateStateId === '' && next !== undefined && next !== null) throw new PrivateStateIdMissingError(circuitId); // I56
       assertJournalable(next, 'nextPrivateState');
       built = { result: unproven.private.result, pub: unproven.public && typeof unproven.public === 'object' ? { ...unproven.public } : {}, next };
-      await stepOn(entry, { phase: 'built', prevHash: stateHash(prev), nextHash: stateHash(next), nextPrivateState: next, result: recordResult(unproven.private.result) }, cleanup);
+      await stepOn(entry, { phase: 'built', prevHash: stateHash(prev), nextHash: stateHash(next), ...(privateStateId === '' ? {} : { nextPrivateState: next }), result: recordResult(unproven.private.result) }, cleanup);
       emit({ kind: 'journal', entry: entryInfo(entry) });
 
       // 3. Wrap only this call's submit: learn tx ids and TTL before the bytes leave.
@@ -2247,6 +2298,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
     checkLandedDrop(typeof action === 'string' ? action : 'set', s, allowLanded);
     if (action !== 'drop') {
+      if (stateless(e)) throw new Error(`call-guard: this call has no private state, so there is nothing to store: resolve(key, 'drop', seen) clears it once a person has seen it (I56). Nothing is changed`);
       const value = action === 'store' ? e.nextPrivateState : action.set;
       // Compared with the hash of the value just written, not e.nextHash: an rc1 entry carries an rc1-style (key order)
       // hash, which would report a false I5 after a successful store (Fable F2 recommendation 1). For an rc2+ entry the
@@ -2459,8 +2511,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function open(spec: OpenSpec): Promise<OpenRecord> {
     try {
       if (!spec || typeof spec !== 'object') throw new Error('call-guard: open(spec) needs { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState }');
-      const { contractAddress, privateStateId, circuitId } = spec;
-      for (const [k, v] of [['contractAddress', contractAddress], ['privateStateId', privateStateId], ['circuitId', circuitId]] as const) if (typeof v !== 'string' || !v) throw new Error(`call-guard: open() needs ${k} (a non-empty string); nothing journaled, do not submit`);
+      const { contractAddress, circuitId } = spec, privateStateId = idOf(spec, 'open()'), none = privateStateId === '';
+      if (none && ((spec.nextPrivateState ?? undefined) !== undefined || (spec.prevPrivateState ?? undefined) !== undefined || spec.prevHash !== undefined)) throw new PrivateStateIdMissingError(String(circuitId).slice(0, 40)); // I56
+      for (const [k, v] of [['contractAddress', contractAddress], ['circuitId', circuitId]] as const) if (typeof v !== 'string' || !v) throw new Error(`call-guard: open() needs ${k} (a non-empty string); nothing journaled, do not submit`);
       const phase = spec.phase ?? 'submitting';
       if (phase !== 'submitting' && phase !== 'submitted') throw new Error(`call-guard: open({ phase }) is 'submitting' (default) or 'submitted', not ${String(phase).slice(0, 20)}`);
       // I21: hex ids only (0x stripped), at least one; I10 / I4: a TTL the chain time can be compared with
@@ -2476,16 +2529,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (spec.id !== undefined && (typeof spec.id !== 'string' || !spec.id)) throw new Error('call-guard: open({ id }) must be a non-empty string');
       // I42 ③ (FABLE-REVIEW-G must-fix 2): a carried, already sent call states the state it was built on. "The stored state
       // now" as its base would make I2 void for it: a newer stored state would be overwritten by its older candidate.
-      if (phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error("call-guard: open({ phase: 'submitted' }) needs prevHash or prevPrivateState (the state the carried call was built on, EntryInfo.prevHash); nothing journaled");
+      if (!none && phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error("call-guard: open({ phase: 'submitted' }) needs prevHash or prevPrivateState (the state the carried call was built on, EntryInfo.prevHash); nothing journaled");
       if (spec.era !== undefined && (typeof spec.era !== 'string' || !spec.era)) throw new Error('call-guard: open({ era }) must be a non-empty string (the ledger era the call was built for, EntryInfo.era)');
       const era = spec.era ?? eraNow();
       assertJournalable(spec.nextPrivateState, 'open({ nextPrivateState })'); // I26
       if ('prevPrivateState' in spec) assertJournalable(spec.prevPrivateState, 'open({ prevPrivateState })');
-      const key = keyOf(contractAddress, privateStateId, scope);
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard: open({ args }) must be the list of the circuit\'s arguments; nothing journaled, do not submit');
       const past: Past = {};
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const known: Request = spec.args === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args);
+      const key = await slotOf(contractAddress, privateStateId, known, scope);
       const next = phase === 'submitting' ? known : null, req = fingerprint(known);
       const opening = async (held: () => boolean): Promise<OpenRecord | 'wait'> => {
         const began = clock.mono();
@@ -2493,21 +2546,21 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const network = here.network, origin = originField(here).origin;
         const acct = await scopeHere('when open() starts'); // I28
         if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
-        await storeNetwork(); // as callTx: a store of another network journals nothing, so the app sends nothing
-        let prevHash = spec.prevHash;
+        if (none) await allReadable(); else await storeNetwork(); // as callTx: a store of another network journals nothing, so the app sends nothing
+        let prevHash = none ? NO_STATE : spec.prevHash;
         if (prevHash === undefined && 'prevPrivateState' in spec) prevHash = stateHash(spec.prevPrivateState);
         if (prevHash === undefined) { const st = await readStored({ contractAddress, privateStateId } as JournalEntry, 'open()'); if (!st.ok) throw new NotSentError(`call-guard: ${st.detail}; nothing journaled, do not submit`); if (st.outOfRange) throw st.outOfRange; prevHash = st.hash; }
         const ttl = new Date(ttlMs).toISOString();
         const entry: JournalEntry = {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
-          nextPrivateState: decode(encode(spec.nextPrivateState)), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: iso(), updatedAt: iso(),
+          ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}), createdAt: iso(), updatedAt: iso(),
         };
-        await legacyBlocks(contractAddress, privateStateId, next);
+        await legacyBlocks(contractAddress, privateStateId, next, known);
         // I42 ① (FABLE-REVIEW-G must-fix 1): the slot already holds THIS call only if its content is this call's too: an
         // entry with the same id but other tx ids, TTL, candidate, era, network or (given) starting state is another call,
         // and taking it as this one would let this call's tx go out with no entry watching it.
-        const given = spec.prevHash !== undefined || 'prevPrivateState' in spec;
+        const given = none || spec.prevHash !== undefined || 'prevPrivateState' in spec;
         const want = { id: entry.id, txIds: entry.txIds!, ttl, nextHash: entry.nextHash!, era, ...(given ? { prevHash } : {}) };
         const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id && !isPreSubmit(other)
           && entry.txIds!.every((t) => other.txIds?.includes(t)) && other.ttl === ttl && other.nextHash === entry.nextHash
@@ -2572,16 +2625,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * guard.wrap(deployed, { privateStateId }).callTx.vote(a, b) runs guard.callTx({ compiledContract, contractAddress,
    * privateStateId, circuitId: 'vote', args: [a, b] }) and resolves to its CallResult (result / private / public as the
    * SDK's finalized call data, plus journal and cleanup). privateStateId is the one given to findDeployedContract (the
-   * handle does not expose it). A transaction context (several calls in one tx) is refused, nothing sent.
+   * handle does not expose it); none was given: wrap(deployed) (I56). A transaction context (several calls in one tx) is refused, nothing sent.
    * I43: the handle's ledger era (deployed.era, midnight-js 6: 'v8' | 'v9') must be this guard's: a v8 handle uses another
    * call interface and its calls would be journaled under the wrong era, so wrap() refuses it at once. circuitIds: the
    * circuitIds given to findDeployedContract. The handle's own callTx refuses the circuits it did not check, but wrap()
    * never calls the handle's functions, so that refusal is not seen here: pass the same circuitIds and the other circuits
    * are refused (NotSentError, nothing journaled). Without it every circuit on the handle is guarded.
    */
-  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId: string; circuitIds?: readonly string[] }): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
+  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[] } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
     if (!deployed || typeof deployed !== 'object' || !deployed.callTx || typeof deployed.callTx !== 'object') throw new Error('call-guard: wrap(deployed) needs the handle findDeployedContract / deployContract returned (with callTx)');
-    if (!o || typeof o.privateStateId !== 'string' || !o.privateStateId) throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract (calls without private state need no guard)');
+    if (!o || typeof o !== 'object') throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract ({} when none was: a contract without private state, I56)');
+    const psid = idOf(o, 'wrap');
     const contractAddress = deployed.contractAddress ?? deployed.deployTxData?.public?.contractAddress;
     if (typeof contractAddress !== 'string' || !contractAddress) throw new Error('call-guard: wrap(deployed) found no contractAddress on the handle');
     // I43 (FABLE-REVIEW-G recommendation 3): one era: the handle's (when it names one) is the guard's
@@ -2601,7 +2655,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (a0 && typeof a0 === 'object' && (typeof a0.getAdditionalMappings === 'function' || typeof a0.getLastUnsubmittedCallTxDataToTransact === 'function')) {
           throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Call the circuits one at a time`);
         }
-        return callTx({ compiledContract, contractAddress, privateStateId: o.privateStateId, circuitId, ...(args.length ? { args } : {}) });
+        return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...(args.length ? { args } : {}) });
       };
     }
     return { ...deployed, callTx: Object.freeze(callTxs) } as any;

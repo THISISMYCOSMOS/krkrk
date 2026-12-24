@@ -203,8 +203,9 @@ export function createBackups(d: BackupDeps) {
         } while (k!.code !== code); // another tab made the first file meanwhile: once more, with its code
         const file = new File([r.file], fileName(d.name, await labelOf(code), new Date()), { type: 'application/octet-stream' });
         handedOut(code, Object.fromEntries(r.held.map((h) => [h.key, h.hashes])), k!.holds);
-        const untold = (await d.guard.pending()).entries.some((e) => e.landed !== undefined && r.held.some((h) => h.key === lockKeyOf(e.key)));
-        return { ok: true, file, code, advice: say({ code: left ? 'backup-partial' : 'backup-made', ...(left?.forGood ? { what: 'partialForGood' as const } : {}), notes: untold ? ['untold'] : [] }) };
+        const open = (await d.guard.pending()).entries;
+        const untold = open.some((e) => e.landed !== undefined && r.held.some((h) => h.key === lockKeyOf(e.key)));
+        return { ok: true, file, code, advice: say({ code: left ? 'backup-partial' : 'backup-made', ...(left?.forGood ? { what: 'partialForGood' as const } : {}), notes: [...(untold ? ['untold' as const] : []), ...(open.some((e) => e.privateStateId === '' && e.scope === vault.scope) ? ['requestsStay' as const] : [])] }) };
       });
     } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
     finally { look(); }

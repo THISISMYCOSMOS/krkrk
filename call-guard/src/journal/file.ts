@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, o
 import { hostname, uptime } from 'node:os';
 import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
-import { deriveKeys, newSalt, seal, unsealAny } from '../core/seal.ts';
+import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
 import { nodeLiveness } from '../lock/owner.ts';
 
@@ -95,6 +95,8 @@ export class FileJournalStore implements JournalStore {
   private dir: string;
   /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
   private k: Promise<CryptoKey[]>;
+  /** I56: tag()'s key, derived once, when it is first asked for. */
+  private tagKey: () => Promise<CryptoKey>;
   readonly readOnly: boolean;
   private holdStaleMs: number;
   private me: Owner;
@@ -125,7 +127,9 @@ export class FileJournalStore implements JournalStore {
     this.salt = readFileSync(saltFile, 'utf8').trim();
     this.k = deriveKeys(password, this.salt);
     this.k.catch(() => {}); // surfaced on first use
+    let t: Promise<CryptoKey> | undefined; this.tagKey = () => (t ??= deriveTagKey(password, this.salt));
   }
+  async tag(text: string) { return tagWith(await this.tagKey(), text); }
   private file(key: string) { return path.join(this.dir, `${key}.entry`); }
   /**
    * I31 (REPORT §2 마, 2026-12-22): null when the same folder opened again (after a restart) can read what this object

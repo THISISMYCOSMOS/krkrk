@@ -71,8 +71,9 @@ export function fakeSdk(io: WorldIo, hooks: Hooks = {}) {
     era: 'v9',
     async createUnprovenCallTx(p: any, o: any) {
       if (hooks.buildThrows) throw hooks.buildThrows;
-      const cur = await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId);
-      const next = hooks.nextState ? hooks.nextState(cur) : { votes: (cur?.votes ?? 0) + 1, secret: cur?.secret ?? 's' };
+      if ('privateStateId' in o && o.privateStateId === undefined) throw new Error("privateStateId is there but undefined"); // as midnight-js-contracts 6.0.0
+      const cur = 'privateStateId' in o ? await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId) : undefined;
+      const next = !('privateStateId' in o) ? undefined : hooks.nextState ? hooks.nextState(cur) : { votes: (cur?.votes ?? 0) + 1, secret: cur?.secret ?? 's' };
       return { private: { nextPrivateState: next, result: hooks.returns ? hooks.returns.value : [o.circuitId], unprovenTx: { id: randomBytes(32).toString('hex'), ttl: io.read().chainTime + 600_000 } }, public: { nextContractState: 'cs' } };
     },
     async submitTxAsync(p: any, o: any) { if (hooks.prove) await hooks.prove; return p.midnightProvider.submitTx(await (p.walletProvider?.balanceTx?.(o.unprovenTx) ?? o.unprovenTx)); },
@@ -88,7 +89,7 @@ export function fakeFind(calls: { n: number } = { n: 0 }, key: unknown = { tag: 
     let signingKey = await ps.getSigningKey(o.contractAddress);
     if (!signingKey) { signingKey = key; await ps.setSigningKey(o.contractAddress, signingKey); }
     if ('initialPrivateState' in o) await ps.forContract(o.contractAddress).set(o.privateStateId, o.initialPrivateState);
-    const initialPrivateState = await ps.forContract(o.contractAddress).get(o.privateStateId);
+    const initialPrivateState = !('privateStateId' in o) ? undefined : await ps.forContract(o.contractAddress).get(o.privateStateId);
     if (initialPrivateState === null) { const e = new Error(`No private state found at private state ID '${o.privateStateId}'`); e.name = 'PrivateStateNotFoundError'; throw e; }
     const unguarded = async () => { throw new Error('the unguarded handle was called'); };
     return { era: 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: { vote: unguarded, reveal: unguarded }, deployTxData: { era: 'v9', private: { signingKey, initialPrivateState }, public: { contractAddress: o.contractAddress } } };

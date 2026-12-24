@@ -3,6 +3,7 @@
 // Envelope v3: { v: 3, kdf: 'pbkdf2-sha256', it, iv, data } (data = ciphertext || GCM tag, base64).
 // (0.0.2 files were envelope v2 with scrypt; there are no users of it, so no migration.)
 import { toHex, fromHex } from './codec.ts';
+import { sha256hex } from './hash.ts';
 
 export const PBKDF2_ITERATIONS = 600_000; // OWASP 2023 figure for PBKDF2-SHA256
 const subtle = () => {
@@ -31,6 +32,16 @@ export function deriveKeys(password: string, saltHex: string): Promise<CryptoKey
   const forms = [...new Set([password, password.normalize('NFC'), password.normalize('NFD')])].filter((p, i) => i === 0 || p.length >= 12);
   return Promise.all(forms.map((p) => deriveKey(p, saltHex)));
 }
+
+/**
+ * I56: the key of JournalStore.tag(): from the password (one Unicode form, so that every way of typing it gives the same
+ * names) and a salt of its own, so it is another key than the one that seals.
+ */
+export async function deriveTagKey(password: string, saltHex: string): Promise<CryptoKey> {
+  const base = await subtle().importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return subtle().deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(sha256hex(`${saltHex}:tag`)), iterations: PBKDF2_ITERATIONS }, base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
+}
+export const tagWith = async (key: CryptoKey, text: string): Promise<string> => toHex(new Uint8Array(await subtle().sign('HMAC', key, new TextEncoder().encode(text))));
 
 export async function seal(key: CryptoKey, plain: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));

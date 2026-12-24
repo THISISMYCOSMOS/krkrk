@@ -53,6 +53,7 @@ function onEvent(m: CallModel, e: GuardEvent, at?: number): Step<CallModel, Call
   if (e.kind === 'warning') return same({ ...m, operatorLog: [...m.operatorLog, { code: e.code, detail: e.detail }].slice(-MAX_LOG) });
   const id = idOfEvent(e);
   if (id !== undefined && m.closed.includes(id)) return same(m); // 5.1.4: a late event about an ended entry
+  if (e.kind === 'stalled' || e.kind === 'stall-over') return same(m); // I54: nothing was handed over: the same step of the call as before
   if (e.kind === 'resolved') {
     if (inFlight(m)) return same(m);
     return apply({ ...m, closed: close(m.closed, id ?? m.entryId) }, { state: 'idle' }, 0);

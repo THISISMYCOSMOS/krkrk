@@ -7,7 +7,7 @@
 // put/remove(key, id) refuse it with nothing changed, and get/list report it unreadable (discard(key) removes it).
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';
-import { deriveKeys, newSalt, seal, unsealAny } from '../core/seal.ts';
+import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
 
 const ENTRIES = 'entries'; const META = 'meta';
@@ -27,6 +27,8 @@ export class IndexedDbJournalStore implements JournalStore {
   private k: Promise<CryptoKey[]>;
   /** I31: the salt the key was derived from, compared with the database's by reopenable(). */
   private salt: string | undefined;
+  /** I56: tag()'s key, derived once, when it is first asked for. */
+  private tagKey: () => Promise<CryptoKey>;
   private name: string; private idb: IDBFactory;
   constructor(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB) {
     this.name = dbName; this.idb = idb;
@@ -49,7 +51,9 @@ export class IndexedDbJournalStore implements JournalStore {
       return deriveKeys(password, salt);
     });
     this.k.catch(() => {});
+    let t: Promise<CryptoKey> | undefined; this.tagKey = () => (t ??= this.k.then(() => deriveTagKey(password, this.salt!)));
   }
+  async tag(text: string) { return tagWith(await this.tagKey(), text); }
   /**
    * I31 (ACCEPTANCE-RC3 #7): null when a reload can read what this object reads. This tab's key stays in memory, so after
    * the site data was cleared (the salt with it) its entries still read fine here, and nobody can read them after a
