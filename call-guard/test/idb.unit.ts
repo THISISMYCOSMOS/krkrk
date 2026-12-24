@@ -118,3 +118,13 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   await assert.rejects(new IndexedDbJournalStore('cg-nf-0', nfc).get(k), (x: any) => x instanceof JournalUnreadableError && /unsupported journal envelope/.test(x.message)); db.close();
   console.log('ok R4 NFC and NFD forms of the journal password open each other\'s entries; another iteration count in the envelope: unreadable by name');
 }
+
+// I56: the slot name of a call without private state is the same after reopening and differs with the password or the database
+{
+  const tag = (db: string, pw: string, text = 'request') => new IndexedDbJournalStore(db, pw).tag(text);
+  const one = await tag('tag-a', 'correct horse battery');
+  assert.match(one, /^[0-9a-f]{64}$/); assert.equal(await tag('tag-a', 'correct horse battery'), one);
+  assert.notEqual(await tag('tag-a', 'correct horse battery', 'other'), one);
+  assert.notEqual(await tag('tag-a', 'wrong password here'), one); assert.notEqual(await tag('tag-b', 'correct horse battery'), one);
+  console.log('ok I56 tag(): same after reopening; another text, password or database gives another name');
+}

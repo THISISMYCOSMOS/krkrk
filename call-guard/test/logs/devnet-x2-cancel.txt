@@ -1,0 +1,38 @@
+  31.5s wallet: ready, seed 2
+  58.2s receipt deployed 0ed29d6298c9068e5a36851496b12fe96eb85d5ff14e01575c97a9bebe44e399
+ 102.2s PASS proof 1: chain +1 (sum +2; X 1, Y 2), device 1, handed over 1 | X not-sent/cancelled after 12 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 143.6s PASS wallet 1: chain +1 (sum +3; X 3, Y 4), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 186.2s PASS tabs 1: chain +1 (sum +6; X 5, Y 6), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 109 ms | Y ok | onChange: not-sent-yet
+ 208.2s PASS race 1: chain +0 (sum +0; X 7, Y 8), device 0, handed over 0 | cancel -3 ms from the answer: X not-sent/cancelled | onChange: not-sent-yet
+ 246.3s PASS late 1: chain +1 (sum +9; X 9, Y 10), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 287.7s PASS proof 2: chain +1 (sum +12; X 11, Y 12), device 1, handed over 1 | X not-sent/cancelled after 11 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 330.4s PASS wallet 2: chain +1 (sum +13; X 13, Y 14), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 371.7s PASS tabs 2: chain +1 (sum +16; X 15, Y 16), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 763 ms | Y ok | onChange: not-sent-yet
+ 393.5s PASS race 2: chain +0 (sum +0; X 17, Y 18), device 0, handed over 0 | cancel -19 ms from the answer: X not-sent/cancelled | onChange: not-sent-yet
+ 431.8s PASS late 2: chain +1 (sum +19; X 19, Y 20), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 473.1s PASS proof 3: chain +1 (sum +22; X 21, Y 22), device 1, handed over 1 | X not-sent/cancelled after 10 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 515.9s PASS wallet 3: chain +1 (sum +23; X 23, Y 24), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet
+ 557.2s PASS tabs 3: chain +1 (sum +26; X 25, Y 26), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 233 ms | Y ok | onChange: not-sent-yet
+ 579.0s PASS race 3: chain +0 (sum +0; X 27, Y 28), device 0, handed over 0 | cancel -18 ms from the answer: X not-sent/cancelled | onChange: not-sent-yet
+ 617.3s PASS late 3: chain +1 (sum +29; X 29, Y 30), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 660.0s PASS proof 4: chain +1 (sum +32; X 31, Y 32), device 1, handed over 1 | X not-sent/cancelled after 11 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 701.3s PASS wallet 4: chain +1 (sum +33; X 33, Y 34), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 744.0s PASS tabs 4: chain +1 (sum +36; X 35, Y 36), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 487 ms | Y ok | onChange: not-sent-yet
+ 765.4s PASS race 4: chain +1 (sum +37; X 37, Y 38), device 1, handed over 1 | cancel 17 ms from the answer: X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 804.0s PASS late 4: chain +1 (sum +39; X 39, Y 40), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 845.4s PASS proof 5: chain +1 (sum +42; X 41, Y 42), device 1, handed over 1 | X not-sent/cancelled after 10 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+ 888.1s PASS wallet 5: chain +1 (sum +43; X 43, Y 44), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet
+ 929.4s PASS tabs 5: chain +1 (sum +46; X 45, Y 46), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 270 ms | Y ok | onChange: not-sent-yet
+ 952.2s PASS race 5: chain +1 (sum +47; X 47, Y 48), device 1, handed over 1 | cancel 23 ms from the answer: X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+ 989.5s PASS late 5: chain +1 (sum +49; X 49, Y 50), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+1032.3s PASS proof 6: chain +1 (sum +52; X 51, Y 52), device 1, handed over 1 | X not-sent/cancelled after 11 ms | Y ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+1073.6s PASS wallet 6: chain +1 (sum +53; X 53, Y 54), device 1, handed over 1 | X not-sent/cancelled after 11 ms | X again ok | onChange: not-sent-yet, not-sent-yet, not-sent-yet
+1116.4s PASS tabs 6: chain +1 (sum +56; X 55, Y 56), device 1, handed over 1 | other tab: cancelled true, freed true | X not-sent/cancelled after 502 ms | Y ok | onChange: not-sent-yet
+1138.2s PASS race 6: chain +0 (sum +0; X 57, Y 58), device 0, handed over 0 | cancel -4 ms from the answer: X not-sent/cancelled | onChange: not-sent-yet
+1176.4s PASS late 6: chain +1 (sum +59; X 59, Y 60), device 1, handed over 1 | X ok | onChange: not-sent-yet, not-sent-yet, cancel-too-late
+1176.4s proof: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s wallet: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s tabs: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s race: chain/device 0/0 0/0 0/0 1/1 1/1 0/0
+1176.4s late: chain/device 1/1 1/1 1/1 1/1 1/1 1/1
+1176.4s 5 scene(s), 6 round(s) each, 0 failed

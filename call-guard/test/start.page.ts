@@ -6,7 +6,7 @@ import { startCallGuard as start, type StartOptions } from '../start/index.ts';
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 document.body.innerHTML = `
-  <p id="say"></p><button id="vote">Vote</button><button id="new">I am new</button>
+  <p id="say"></p><button id="vote">Vote</button><button id="cancel" hidden>Cancel</button><button id="new">I am new</button>
   <p><button id="backup">Make a backup file</button> <span id="notice"></span> <b id="code"></b></p>
   <p><input id="file" type="file"> <input id="typed" autocomplete="off"> <button id="restore">Restore</button></p><p id="done"></p>`;
 
@@ -29,6 +29,7 @@ export const providers = {
 /** The first private data: a secret of this participant and how many of their votes this device knows of. */
 export const freshPrivateState = () => ({ votes: 0n, secret: hex() });
 export const sendButton = $<HTMLButtonElement>('vote');
+export const cancelButton = $<HTMLButtonElement>('cancel');
 const said: string[] = [], notices: (string | undefined)[] = [];
 export const show = (s: string) => { said.push(s); $('say').textContent = s; };
 export const backupNotice = (s?: string) => { notices.push(s); $('notice').textContent = s ?? ''; };

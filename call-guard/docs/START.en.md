@@ -17,12 +17,12 @@ The aim is the **same** protection as a well-written hand-made implementation, w
 import { startCallGuard } from '@proof-kit/call-guard/start';
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text); // what became of a request that had to wait; once for each
+    cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } }) // nothing is being checked any more: the button is back
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text);          // one sentence per request cut off last time
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec);                           // attach with the private data this device holds
-if (!voting.ok) show(voting.advice.text);                   // e.g. "… restore your backup file first; join as new only if …"
+let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text); // with the private data stored here. None: "… restore your backup file first …"
 async function vote(choice: number) {
   if (!voting.ok) return show(voting.advice.text);
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
@@ -36,7 +36,7 @@ async function onRestoreButton(file: File, code: string) { show((await cg.restor
 async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()); } // only when the person pressed "I am new"
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`.
+**What your app already has:** `providers` (the midnight-js providers as they are), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
 
 **What to put on the page:**
 
@@ -60,6 +60,8 @@ function saveFile(file: File) {
 - `ok: true`: done. `ok: false`: there is always exactly one `advice`. Show `advice.text` as it is; there is nothing to choose.
 - The same request may be sent again only when `sendAgain` is true. The app must not send it again by itself.
 - **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
+- **When the proof or the wallet does not answer for a minute**, `onChange` says "Nothing has been sent yet" and `cancelButton` shows. Once it is pressed, that request **is never sent, even if the answer comes later**, and the person can press again at once. Nothing is cut off by itself: a proof can take minutes.
+- **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
 

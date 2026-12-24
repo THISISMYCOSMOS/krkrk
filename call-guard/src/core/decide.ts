@@ -13,7 +13,7 @@
 //  5. An answer read by another ledger era's code is no proof that a tx did NOT land (I37, B8): an entry written for
 //     another era than the guard's is never dropped; a landing it shows is still settled (stored / conflict / undecidable).
 
-import type { SettleReason } from './types.ts';
+import { stateless, type SettleReason } from './types.ts';
 export type { SettleReason } from './types.ts';
 
 export type Outcome =
@@ -64,6 +64,8 @@ export interface EntryFacts {
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
   refused?: string; // I35 (REPORT §1): the wallet said it refused to send it (reason 'refused-until-ttl' while pending)
   passedBy?: string; // I35 (S8): a refused call a later call went past while it was open (reason 'double-landing' once it lands)
+  cancelled?: string; // I54: a person stopped it before anything was handed over: it never will be
+  privateStateId?: string; // '' (I56): a call without private state
   passedRefused?: readonly string[]; // I35 (S8): a call that went past refused calls still open (its "already saved" is no proof)
 }
 
@@ -128,6 +130,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
   if (isPreSubmit(e)) {
     if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');
     if (otherScope(e, o.scope)) return foreignScope(e, o);
+    if (e.cancelled) return { outcome: 'dropped', action: 'delete', detail: 'cancelled before anything was handed over', reason: 'never-sent' };
     return o.ownerAlive
       ? { outcome: 'busy', action: 'none', detail: 'another call on this private state is still being built' }
       : { outcome: 'dropped', action: 'delete', detail: 'never handed to the node', reason: 'never-sent' };
@@ -167,7 +170,9 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
       if (late && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`, reason: 'fail-entirely' };
       return { outcome: 'pending', action: 'none', detail: `landed in ${at} as FailEntirely, which leaves no replay protection: the same bytes could still land until ${e.ttl} (+${marginMs / 1000} s); kept until then (chain time ${time.toISOString()})`, retryAfterMs: deadline - time.getTime(), reason: 'fail-entirely-until-ttl' };
     }
-    if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; decide with resolve()`, reason: 'fail-fallible' };
+    if (found.status === 'FailFallible') return { outcome: 'undecidable', action: 'none', detail: `landed in ${at} as FailFallible: part of the call may be on chain; ${stateless(e) ? "it has no private state: resolve(key, 'drop', seen) once a person has seen it" : 'decide with resolve()'}`, reason: 'fail-fallible' };
+    // I56: no private state: landed is all there is to know, and nothing is saved (a second landing is told, not decided)
+    if (stateless(e)) return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; it has no private state to save` };
     // I35 (S8): a refused call and a later call that went while it was open started from one stored state. When one of
     // them lands, "already saved" (the stored state is its candidate) may be the other's save of an equal candidate, and
     // a save may be followed by the other landing: a double landing that would pass in silence. A person decides.

@@ -43,7 +43,7 @@ const TELL_FIRST = 'on this device a call the wallet said it refused landed afte
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result'] }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -366,7 +366,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     let now: Set<string>;
     try { now = asideOf(await ctx.guard.pending()); } catch { now = new Set([x.slot.key]); }
     if (now.has(x.slot.key)) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
-    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e) }); }
+    try { rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}) }); }
     catch (err) { x.row.outcome = 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; the carried call could not be journaled here (${nameOf(err)}): nothing written`; failed ??= x; return; }
     x.row.carriedEntry = rec.opened ? 'written' : 'resumed';
     if (rec.opened) x.row.changed = true;

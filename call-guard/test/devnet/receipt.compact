@@ -1,0 +1,14 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/devnet/wider.ts: private state (as tally.compact) and a circuit that returns a value of several kinds
+struct Receipt { number: Uint<64>; tag: Bytes<4>; first: Boolean; }
+export ledger total: Counter;
+export ledger calls: Counter;
+// device-side running count: every landed buy() must be matched by exactly one private-state step
+witness bump(): Uint<64>;
+export circuit buy(n: Uint<16>): [Receipt, Uint<64>] {
+  const seen = disclose(bump());
+  total.increment(disclose(n));
+  calls.increment(1);
+  return [Receipt { number: seen, tag: pad(4, "rcpt"), first: seen == 1 }, n * 1000000];
+}

@@ -12,13 +12,15 @@
 //        onBackup: (a) => backupNotice(a?.text)                         shown beside the backup button. It asks for a backup file; WHEN a file is made is the scene's to say
 //                                                                       (exportBackup), so the person never presses the button by themselves here
 //   3  onChange: (rs) => { show each r.advice.text of kind 'show';      see(rs): the person hears what became of the request they were told to wait for
-//   4    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto') }   see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
+//   4    cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick
+//                                                                       nothing here: the simulated person waits for the wallet and never presses "cancel" (a request that was not handed over yet;
+//                                                                       the package the lab pins has no such row)
+//   5    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto') }   see(rs): `last` is dropped (the button is back) once nothing of it is being checked. The watch calls it; look() calls see()
 //                                                                       with the same rows, because in the lab the watch is slowed (below)
-//   5  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
-//   6  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
-//   7  const spec = { contractAddress, privateStateId, compiledContract }   spec
-//   8  let voting = await cg.join(spec)                                 start(): j = await s.join(spec)
-//   9  if (!voting.ok) show(voting.advice.text)                         told: the person hears j.advice (one sentence) and does what it says
+//   6  .catch((e) => { show(e.advice?.text ...); throw e; })            open(): a start that throws is shown; the app is loaded again at the next call / recover
+//   7  for (const r of cg.recovered) show(r.advice.text)                recover(), first time after open: the outcomes of cg.recovered
+//   8  const spec = { contractAddress, privateStateId, compiledContract }   spec
+//   9  let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text)   start(): j = await s.join(spec); told: the person hears j.advice (one sentence) and does what it says
 //  11  if (!voting.ok) return show(voting.advice.text)                  call(): not joined -> ok: false, nothing sent, told again
 //  12  const r = await voting.contract.callTx.vote(choice)              call(): j.contract.callTx[circuit](...args)
 //  13  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'   call(): while last.sendAgain is false (and it is not already-done) the person cannot press; a reopened app starts with it enabled

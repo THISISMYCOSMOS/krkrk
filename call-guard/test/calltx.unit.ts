@@ -357,7 +357,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     ['tx without TTL', { build: 'nottl' }, /no TTL/],
     ['non-hex tx id', { build: 'nonhex' }, /not hex/],
     ['TTL in seconds from the app\'s inspect (REPORT §2)', { build: 'secondsTtl' }, /before 2001-09-09/],
-    ['no privateStateId', { noPs: true }, /needs privateStateId/],
+    ['an empty privateStateId', { noPs: true }, /privateStateId must be a non-empty string/],
   ];
   for (const [name, c, re, cls] of before) {
     const { e, submits } = await attempt(c);
@@ -761,7 +761,7 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   assert.ok(e instanceof NotSentError && wasNotSent(e) && /one transaction/.test(e.message), String(e)); assert.equal(jb.m.size, 0);
   // the contract address from deployTxData when the handle has none at the top; missing pieces refused
   const w2 = gb.wrap({ deployTxData: { public: { contractAddress: 'c1' } }, callTx: { deposit: 1 } } as any, { privateStateId: 'ps' }); await w2.callTx.deposit(1);
-  assert.throws(() => gb.wrap(deployed, {} as any), /privateStateId/); assert.throws(() => gb.wrap({} as any, { privateStateId: 'ps' }), /callTx/);
+  assert.throws(() => gb.wrap(deployed, { privateStateId: '' }), /privateStateId/); assert.throws(() => gb.wrap(deployed, null as any), /privateStateId/); assert.throws(() => gb.wrap({} as any, { privateStateId: 'ps' }), /callTx/);
   assert.throws(() => gb.wrap({ callTx: {} } as any, { privateStateId: 'ps' }), /contractAddress/);
   sdk.createUnprovenCallTx = create0;
   console.log('ok B2 wrap(deployed): same circuit keys, args forwarded (none when none), result / private.result / private.nextPrivateState (a copy) / public; txCtx refused (NotSentError, nothing journaled)');

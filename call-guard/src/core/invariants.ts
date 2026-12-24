@@ -2,7 +2,7 @@
 // guard.ts calls them right before an irreversible step (save, journal remove, handing bytes to the node).
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
-import type { JournalEntry } from './types.ts';
+import { stateless, type JournalEntry } from './types.ts';
 import { otherScope, otherEra, eraOf, short, type Decision, type Observation, type ChainAnswer } from './decide.ts';
 
 export class InvariantError extends Error {
@@ -34,6 +34,8 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
   invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
+  // I56: a call without private state never gets one, nor the other way round
+  invariant(from.privateStateId === to.privateStateId && (!stateless(to) || to.nextPrivateState === undefined), 'I56', 'an entry changed its private-state id, or carries a private state without an id to store it under');
   // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
   // tx bytes never change, and the count of sends again never goes down
   invariant(!from.refused || from.refused === to.refused, 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
@@ -46,7 +48,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   // ACCEPTANCE-RC3 #1 / I50: only a sent call is ever marked landed, and the mark is never taken back. One the wallet did not
   // refuse says so to an older reader (refused: '', written with the mark and never without it)
   invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this call landed was changed or dropped');
-  invariant(!to.landed || (typeof to.refused === 'string' && RANK[to.phase] >= RANK.submitting && !to.passedBy), 'I35', 'marked as landed, but it was never sent, a later call went past it, or an older version would read the mark as an open call');
+  invariant(!to.landed || (typeof to.refused === 'string' && RANK[to.phase] >= RANK.submitting && (!to.passedBy || stateless(to))), 'I35', 'marked as landed, but it was never sent, a later call went past it, or an older version would read the mark as an open call');
   invariant(to.refused !== '' || !!to.landed, 'I50', 'an empty refusal on a call that is not marked as landed');
   // I50: the fingerprint of the request is written when the slot is taken and never changes
   invariant(from.req === to.req, 'I13', 'the request fingerprint of the entry changed');
@@ -55,6 +57,12 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
   // I35 (S8): the marks that a later call went past a refused call (and which ones it went past) are never dropped
   invariant(!from.passedBy || !!to.passedBy, 'I13', 'the mark that a later call went past this refused call was dropped');
+  // I54: only a call that asks before it goes on can be cancelled, only before the hand-over, and it is never taken back
+  invariant(from.mayCancel === to.mayCancel, 'I54', 'whether this call can be cancelled changed');
+  invariant(!to.cancelled || (!!to.mayCancel && RANK[to.phase] < RANK.submitting), 'I54', `a call marked as cancelled went on (${to.phase})`);
+  invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54', 'the mark that this call was cancelled was changed or dropped');
+  // I55: written with the candidate state, before anything is handed over, and the same from then on
+  invariant(from.result === to.result || (!from.result && from.phase === 'reserved' && to.phase === 'built'), 'I55', 'the return value recorded with the call was changed, dropped, or added after it was built');
   invariant(!from.passedRefused || from.passedRefused.every((x) => to.passedRefused?.includes(x)), 'I13', 'a refused call this call went past was dropped from its entry');
 }
 
@@ -92,6 +100,7 @@ export function stuckReason(e: Partial<JournalEntry>): string | null {
 /** I3/I4: right before the bytes leave, the DURABLE entry is this call, phase submitting, with every tx id and the TTL. */
 export function checkSubmittable(durable: JournalEntry | null, id: string, txIds: string[], ttl: string) {
   invariant(durable && durable.id === id, 'I3', 'no durable journal entry for this call before submit');
+  invariant(!durable.cancelled, 'I54', 'a cancelled call is about to be handed over');
   invariant(durable.phase === 'submitting', 'I3', `durable phase is ${durable.phase}, not submitting, before submit`);
   invariant(txIds.length > 0 && txIds.every((t) => durable.txIds?.includes(t)), 'I4', 'tx ids not durably recorded before submit');
   invariant(txIds.every((t) => normTxId(t) === t), 'I21', 'a non-hex tx id would be journaled: the chain could never answer for it');
@@ -114,7 +123,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number) {
   if (d.action === 'none') return;
   invariant(!otherScope(e, o.scope), 'I27', `${d.action} of another account's entry`);
-  if (o.pre) { invariant(d.action === 'delete' && !o.ownerAlive, 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
+  if (o.pre) { invariant(d.action === 'delete' && (!o.ownerAlive || !!e.cancelled), 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
   invariant(o.chain.ok, 'I7', `${d.action} without a chain answer`);
   invariant(!(e.network && o.chain.network && e.network !== o.chain.network), 'I14', `${d.action} of a foreign-network entry`);
   const b1 = o.chain.answer.origin;
@@ -124,6 +133,7 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   invariant(!!e.origin || !b1 || !e.ttl || !((b1.time instanceof Date ? b1.time.getTime() : NaN) > Date.parse(e.ttl) + marginMs), 'I14', `${d.action} of an entry whose TTL ${e.ttl} passed before this chain's block 1 (${b1 ? String(b1.time) : ''})`);
   const found = o.chain.answer.found;
   if (d.action === 'save') {
+    invariant(!stateless(e), 'I56', 'save of a private state for a call that has none');
     invariant(found?.status === 'SucceedEntirely', 'I8', `save while the chain shows ${found?.status ?? 'nothing'}`);
     invariant(o.storedHash !== undefined && o.storedHash === e.prevHash, 'I2', 'save over a stored state that is not the one the call started from');
     invariant(!e.passedBy, 'I35', 'save of a refused call that a later call on this private state went past (a possible double landing)');
@@ -136,8 +146,9 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
     ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
+  // I56: without private state nothing is ever saved, and there is no "already saved" to doubt
   // I35 (S8): "already saved" is no proof for a refused call a later call went past, or for a call that went past one
-  invariant(!(found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash) || !(e.passedBy || e.passedRefused?.length), 'I35', 'delete as "already saved" of a call that may have landed twice with a refused call of this private state');
+  invariant(!(found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash) || stateless(e) || !(e.passedBy || e.passedRefused?.length), 'I35', 'delete as "already saved" of a call that may have landed twice with a refused call of this private state');
   const saved = found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash;
   invariant(saved || !otherEra(e, o), 'I37', `drop of an entry written for ledger era ${eraOf(e)} on an answer read by era ${String(o.era)}`);
 }

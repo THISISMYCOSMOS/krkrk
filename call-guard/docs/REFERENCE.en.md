@@ -51,6 +51,9 @@ else {
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
 | `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
+| `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54) | `show` | no |
+| `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes |
+| `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
 | `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
 | `partly-landed` | may have succeeded only in part (`undecidable`) | `show` | no |
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
@@ -237,6 +240,24 @@ The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [
 - **A locked wallet no longer blocks (I47).** When a resend, or the late answer, is a refusal, the result is `pending` with `reason: 'hand-over-refused'`. Open the wallet and press the same request again: **the same transaction** is sent on (it used to be blocked for about 12 minutes). After a refusal `reconcile()` and `watch()` never send it again by themselves (R10).
 - **Another request after a refusal (R10).** The earlier request's bytes do not go again. It becomes an ordinary refused call (`refused`), is moved aside, and the new request goes once 30 s have passed since the refusal (`refusedSettleMs`). The result's `earlier` is the earlier request (`refused-until-ttl`, `sameRequest: false`). If the earlier one shows up on chain right before the new one is sent, the new one is not sent: `RefusedCallLandedError` with `settled.sameRequest: false`. When the two cannot be compared (an old entry without `req`, `open()` without `args`), neither is sent and `PendingCallError` waits until the earlier one is settled.
 - **The support bundle** carries `origin`, `slot`, `passedBy` and `passedRefused`, never `req`.
+
+## Added after 0.1.1-rc3 (X2): cancel before sending, the circuit's result, calls without private state
+
+The sentences and tests are I54–I56 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
+
+- **No answer before the hand-over is said (I54).** When building, proving or balancing takes longer than `stallMs` (guard option, 60 s by default, 0 turns it off), `onEvent` gets `{ kind: 'stalled', entry, stage, ms }`. `stage` is `'building'`, `'proving'`, `'wallet'` or `'checking'`; it comes again at every change of stage after that, and `{ kind: 'stall-over', entry, ms }` when it is over. **Nothing is cut off by itself:** a proof can take minutes, and the person may be looking at the wallet's window.
+- **`guard.cancel(key, { id })` (I54)** gives up a call that was not handed over yet. With `{ cancelled: true, freed }` that call **is never sent**, even if the proof or the wallet answers later; its `callTx` ends with `CallCancelledError` (`wasNotSent` true). `freed` true: press again at once. False: the tab that ran the call is frozen, and until it wakes up or is closed the next call is `PendingCallError`.
+- **When it cannot be cancelled it says why.** `reason` with `cancelled: false`: `'handed-over'` (the wallet has it: the chain decides, as before), `'gone'` (that call is over), `'not-cancellable'` (an older version, or `open()`, runs it and does not look at the mark), `'busy'` (being decided right now: call it again). When the journal does not answer it throws, and nothing was decided.
+- A call of another tab can be cancelled too, with the same journal. A call of another account is refused.
+- **`guard.circuitResult(r)` (I55)**: what the circuit of a cut-off call returned. `r` is a result this guard gave (a row of `reconcile()` or `watch`, `earlier`, an error's `settled`), and there is a value only when its `outcome` is `stored`. `{ known: true, value }`, or `{ known: false, why, detail }` (`'not-stored'`, `'not-recorded'`, `'not-encodable'`). A copy each time. It does not sit on the result object, so logging or reporting that object never takes it along (and a copy of the object cannot be asked). With `holdUntold` it is there again after every reload until the call is told; without it only on the result that settles the call.
+- When the journal cannot carry the value, **the call goes all the same**, and only its absence is recorded, with the place and the kind (no key names). Unlike the private state (I26), the value decides nothing about what is saved.
+- `open({ result: { value } })` keeps the value of a call the app sends itself.
+- **Calls without private state (I56).** Leave `privateStateId` out of `callTx`, `open()` or `wrap(deployed)`. The private-state store is neither read nor written. There is one slot per request (account, contract, circuit, arguments), so **different requests do not wait for each other.** The same request pressed again after a cut-off is treated as it is with a `privateStateId`: `PendingCallError` while it is not known, and stopped once and told when it landed unheard and the guard has `holdUntold` (I50). Pressed once more after that, it goes.
+- After reopening, `reconcile()`, `pending()` and `watch()` find them in the journal; their `privateStateId` is `''`. One that did not land is removed after its time, one that landed is removed as `stored`, and the mark of an unheard one stays until `acknowledge()` or the next press of the same request.
+- `resolve(key, 'store')` is refused: there is nothing to save. Only a transaction that landed in part is left to a person, and `'drop'` ends it.
+- When the circuit made a private state but there is no `privateStateId`, the call is not sent: `PrivateStateIdMissingError` (`wasNotSent` true). Sending it would lose that state.
+- A `JournalStore` of your own gets a slot per request when it has `tag?(text): Promise<string>` (64 hex digits, the same after reopening, made with a secret key); without it there is one per circuit. The three journals of this package have it.
+- Start path: leave `privateStateId` out, `cg.join({ contractAddress, compiledContract })`. `joinAsNew()` is not needed.
 
 ## The 9 outcomes
 

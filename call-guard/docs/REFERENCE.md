@@ -51,6 +51,9 @@ else {
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
 | `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
+| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
+| `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
+| `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
 | `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
 | `partly-landed` | 일부만 성공했을 수 있음(`undecidable`) | `show` | 아니요 |
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
@@ -359,6 +362,24 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **잠긴 지갑이 거절해도 막히지 않아요(I47).** 다시 보낸 것이나 늦은 답이 거절이면 `pending`, `reason: 'hand-over-refused'`예요. 지갑을 열고 같은 요청을 다시 누르면 **같은 거래**를 이어 보내요(전에는 약 12분 막혔어요). 거절된 뒤에는 `reconcile()`·`watch()`가 스스로 다시 보내지 않아요(R10).
 - **거절된 뒤 다른 요청을 누르면(R10).** 앞 요청의 바이트는 다시 나가지 않아요. 앞 요청은 보통의 거절된 호출(`refused`)이 되어 옆으로 옮겨지고, 이번 요청은 거절부터 30초(`refusedSettleMs`)를 지킨 뒤 가요. 결과의 `earlier`가 앞 요청이에요(`refused-until-ttl`, `sameRequest: false`). 이번 요청을 보내기 직전에 앞 요청이 체인에 보이면 보내지 않고 `RefusedCallLandedError`(`settled.sameRequest: false`)예요. 같은 요청인지 비교할 수 없으면(`req` 없는 옛 항목, `args` 없는 `open()`) 둘 다 보내지 않고 `PendingCallError`로 앞 요청이 정해질 때까지 기다려요.
 - **진단 묶음(`support`)** 에 `origin`·`slot`·`passedBy`·`passedRefused`가 실려요. `req`는 안 실려요.
+
+### 0.1.1-rc3 뒤에 더한 것(X2): 보내기 전에 그만두기, 회로가 돌려준 값, 비공개 상태 없는 호출
+
+문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I54–I56이에요.
+
+- **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'wallet'`·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
+- **`guard.cancel(key, { id })`(I54).** 아직 넘기지 않은 호출을 그만둬요. `{ cancelled: true, freed }`면 그 호출은 **보내지 않아요**, 증명이나 지갑의 답이 나중에 와도요. `callTx`는 `CallCancelledError`(`wasNotSent` 참)로 끝나요. `freed`가 참이면 바로 다시 눌러도 돼요. 거짓이면 그 호출을 돌리던 탭이 얼어 있는 것이라, 깨어나거나 닫힐 때까지 다음 호출은 `PendingCallError`예요.
+- **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(옛 판이나 `open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
+- 다른 탭의 호출도 같은 일지면 그만둘 수 있어요. 다른 계정의 것은 거부해요.
+- **`guard.circuitResult(r)`(I55).** 끊긴 호출의 회로가 돌려준 값이에요. `r`은 이 guard가 준 결과(`reconcile()`·`watch`의 줄, `earlier`, 오류의 `settled`)이고 `outcome`이 `stored`일 때만 값이 있어요. `{ known: true, value }` 또는 `{ known: false, why, detail }`(`'not-stored'`·`'not-recorded'`·`'not-encodable'`). 부를 때마다 사본이에요. 결과 객체에는 붙어 있지 않아서, 그것을 로그·오류 보고에 통째로 넣어도 값은 안 나가요(베낀 객체로는 읽을 수 없어요). `holdUntold`를 켠 guard는 알릴 때까지 다시 열어도 주고, 끈 guard는 그 호출을 정리한 결과에서 한 번만 줘요.
+- 값이 일지가 못 담는 것이어도 **호출은 그대로 가요.** 없다는 것과 까닭(자리와 종류, 열쇠 이름은 없음)만 적어요. 비공개 상태와 달리(I26) 결과값은 저장을 정하는 데 쓰이지 않기 때문이에요.
+- `open({ result: { value } })`로 앱이 직접 보내는 호출의 값도 맡길 수 있어요.
+- **비공개 상태가 없는 호출(I56).** `callTx`·`open()`·`wrap(deployed)`에서 `privateStateId`를 빼면 돼요. 비공개 상태 저장소는 읽지도 쓰지도 않아요. 자리는 요청마다(계정·계약·회로·인자) 하나라서, **다른 요청은 서로 기다리지 않고 나란히 가요.** 끊긴 같은 요청을 다시 누르면 `privateStateId`가 있을 때와 같아요: 아직 모르면 `PendingCallError`, 들어갔는데 아무도 못 들었으면 `holdUntold`를 켠 guard가 한 번 멈추고 알려요(I50). 알고 나서 한 번 더 누르면 가요.
+- 다시 열면 `reconcile()`·`pending()`·`watch()`가 일지에서 찾아요. 줄의 `privateStateId`는 `''`예요. 안 들어간 것은 기한 뒤 지워지고, 들어간 것은 `stored`로 지워지며, 못 들은 표시는 `acknowledge()`나 같은 요청의 다음 누름까지 남아요.
+- `resolve(key, 'store')`는 저장할 것이 없어서 거부해요. 정할 것이 남는 건 일부만 반영된 거래뿐이고 `'drop'`으로 끝내요.
+- 회로가 비공개 상태를 만들었는데 `privateStateId`가 없으면 보내지 않고 `PrivateStateIdMissingError`(`wasNotSent` 참)예요. 보냈으면 그 상태를 잃어요.
+- 직접 만든 `JournalStore`는 `tag?(text): Promise<string>`(64자리 16진수, 다시 열어도 같음, 비밀 열쇠로 만듦)을 주면 요청마다 자리가 생겨요. 없으면 회로마다 하나예요. 딸려 오는 일지 셋에는 있어요.
+- 시작 길: `cg.join({ contractAddress, compiledContract })`처럼 `privateStateId`를 빼요. `joinAsNew()`를 부를 필요가 없어요.
 
 ### doctor
 

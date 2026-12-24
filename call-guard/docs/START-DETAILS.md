@@ -11,7 +11,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 - `providers`는 DApp이 이미 만드는 midnight-js providers 그대로예요(`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). `privateStateProvider`는 call-guard의 저장소(vault)로 바뀌어요. 다른 일(배포 등)에는 `cg.providers`를 써요.
 - `INDEXER_GRAPHQL_URL`은 `indexerPublicDataProvider`에 주는 http 주소(인덱서 GraphQL v4)예요.
-- `show`, `backupNotice`, `showCode`, `saveFile`, `freshPrivateState`, `sendButton`은 앱 코드예요.
+- `show`, `backupNotice`, `showCode`, `saveFile`, `freshPrivateState`, `sendButton`, `cancelButton`은 앱 코드예요.
 - 결과는 둘 중 하나예요. `ok: true`면 끝. `ok: false`면 `advice`가 꼭 하나 있어요.
   - `advice.kind === 'show'`: 사람에게 보일 문장 하나(`advice.text`).
   - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
@@ -22,11 +22,20 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 ### `advice.code`
 
-`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
+`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `not-sent`, `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 지갑 거절(S8) 넷: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
+`not-sent-yet`인 `Recovery`에는 `cancel()`이 있어요: 버튼에 달면 돼요. 던지지 않아요. 그만두면 그 요청의 누름이 `cancelled`(`sendAgain: true`)로 끝나고, 이미 넘긴 뒤면 `onChange`가 `cancel-too-late`를 말해요.
+
 `Recovery`에는 guard의 이유(`reason`)도 실려요. 아무도 결과를 못 들은 착지(`reason`이 `landed-untold`: 끊긴 요청이 들어감, 또는 `refused-landed`)의 `Recovery`에는 `acknowledge()`가 있어요: 그 문장을 **사람이 본 것이 확실할 때**(알림을 닫음 등) 불러요. `onChange` 안에서 바로 부르지는 마세요. 안 불러도 안전해요: 같은 요청의 다음 누름이 `already-done`으로 한 번 멈출 뿐이에요.
+
+#### 회로가 돌려준 값
+
+회로가 값을 돌려주면(영수증 번호, 순번 등) 보통은 `r.result.result`로 받아요. **누름이 끝나기 전에 끊겼으면** 그 값은 저장된 요청의 `Recovery.result`에 있어요: `cg.recovered`, `onChange`, `earlier`, 그리고 `already-done`으로 멈춘 누름의 `r.earlier.result`. `bigint`·바이트·겹친 객체가 그대로 돌아오고, 사람에게 알릴 때(`acknowledge()` 또는 그 누름)까지 남아요.
+
+- 줄 수 없으면 `resultMissing`이 이유를 말해요: `'not-recorded'`(0.1.1-rc3 이하가 적은 요청), `'not-encodable'`(`Map`이나 클래스 객체처럼 일지가 그대로 못 담는 값). 그래도 요청은 나가고 저장돼요.
+- **비공개 데이터예요.** 일지와 백업 파일에 암호화해서만 있고, 문장·오류·진단 파일에는 없어요. `result`는 열거되지 않는 칸이라 줄을 통째로 로그에 남기거나 `{ ...r }`로 베끼면 따라가지 않아요: 그 줄에서 바로 읽으세요.
 
 문장은 `navigator.language`가 `ko`로 시작하면 한국어, 아니면 영어예요(`lang`으로 바꿀 수 있음).
 
@@ -42,7 +51,9 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요 |
 | 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요. 결과가 정해지지 않은 채 끝난 누름(`checking`·`unknown` 등) 뒤에는 정해졌을 때 불려요. `cg.recovered`를 읽었으면 같은 말을 `onChange`로 되풀이하지 않아요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
 | 계약 주소 | `join()`·`joinAsNew()`는 그 주소에 계약이 있는지 먼저 물어요(`publicDataProvider.queryContractState`). 없으면 30초까지 다시 묻고(방금 배포한 계약) `wrong-contract`. midnight-js는 없는 주소를 끝없이 기다려요 |
-| 지갑이 답하지 않을 때 | 체인을 함께 봐요. 거래가 보이면 지갑의 답 없이 저장하고 끝나요. 안 보이면 2분(`waitMs`) 뒤 `checking`(`sendAgain: false`)으로 끝나고 문장이 지갑을 확인해 달라고 해요. 그 뒤는 감시가 이어서 확인해요. 새로 고칠 필요가 없어요 |
+| 증명이나 지갑의 균형 맞추기가 답하지 않을 때(보내기 전) | 1분(`stallMs`)이 지나면 `onChange`가 `not-sent-yet`과 `cancel()`을 줘요. 끝날 때까지 매번 들어 있어요. 저절로 끊지 않아요. 그만두기와 지갑에 넘기기는 일지에서 하나만 이겨요([INVARIANTS](INVARIANTS.md) I54): 그만둔 요청은 답이 늦게 와도 보내지 않고, 이미 넘긴 요청은 그만둘 수 없어요 |
+| 비공개 상태가 없는 계약 | `join()`에서 `privateStateId`를 빼요. `joinAsNew()`는 필요 없어요. 다른 요청끼리는 서로 기다리지 않아요. 결과를 못 들은 같은 요청은 아래처럼 한 번 멈추고 말해요. 백업 파일에는 이 요청들의 기록이 없고, 있으면 파일을 만들 때 문장이 말해요([INVARIANTS](INVARIANTS.md) I56) |
+| 지갑이 답하지 않을 때(넘긴 뒤) | 체인을 함께 봐요. 거래가 보이면 지갑의 답 없이 저장하고 끝나요. 안 보이면 2분(`waitMs`) 뒤 `checking`(`sendAgain: false`)으로 끝나고 문장이 지갑을 확인해 달라고 해요. 그 뒤는 감시가 이어서 확인해요. 새로 고칠 필요가 없어요 |
 | 결과를 못 들은 요청을 또 눌렀을 때(새로 고친 뒤에도) | **같은 요청**(회로와 인자가 같음)이 이미 들어갔는데 그 누름이 결과를 못 돌려받았으면, 다음 누름을 한 번 멈추고 말해요(`already-done`, "앞서 누른 요청이 이미 반영됐어요 …"). 한 번 더 누르면 보내요. 아직 안 들어갔으면 새로 보내지 않고 앞 거래의 결과를 기다려요(`checking`·`previous-call-open`). 다른 요청(회로나 인자가 다름)은 이 때문에 멈추지 않아요(결과에 `earlier`). "들었다"로 치는 것은 둘뿐이에요: 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `acknowledge()`를 불렀을 때. `cg.recovered`와 `onChange`로 넘긴 것은 치지 않아요(사람이 봤는지 알 수 없어서요) |
 | 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 이어 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(0.1.1-rc3 이하가 적은 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
 | 사람이 정할 결과 | `conflict`·`undecidable`·`foreign`·`unreadable`에는 고를 것을 주지 않고 문장 하나만 줘요. 아무것도 덮어쓰거나 지우지 않아요 |
@@ -122,14 +133,14 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
    - 시작 길을 쓰지 않는 앱(`createCallGuard`만 쓰면 기본은 보내고 `earlier.sameRequest`로 말해요. `holdUntold: true`가 같은 보호예요), 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청.
    - 결과를 돌려주는 바로 그 순간(일지에서 지운 뒤 앱이 화면에 보이기 전, 몇 ms)에 페이지가 죽은 경우.
    - 거꾸로, **일부러 똑같은 요청을 하나 더 하려는 사람**은 앞 요청의 결과를 못 들었을 때 한 번 더 눌러야 해요. 인자가 아니라 비공개 상태나 witness로만 달라지는 요청도 같아 보여서 한 번 멈춰요.
-9. **증명·균형 맞추기 단계에서 지갑이 답하지 않으면** 그 호출은 끝나지 않아요. 아직 보내지 않은 것이라 잃는 것은 없고, 페이지를 새로 고치면 `did-not-land`로 정리돼요.
+9. **그만둔 요청의 뒷정리는 지갑 몫이에요.** 그만두면 보내지 않지만, 증명 서버는 하던 증명을 끝까지 하고, 지갑 창은 저절로 닫히지 않아요. 지갑이 그 거래에 쓰려고 잡아 둔 코인을 바로 놓지 않으면 다음 요청이 잔액 부족으로 멈출 수 있어요(midnight-wallet#705). 얼어 있는 다른 탭의 요청은 그만둘 수는 있어도, 그 탭이 깨어나거나 닫힐 때까지 다음 요청을 누를 수 없어요.
 10. **백업이 되찾지 못하는 것.**
    - 마지막 백업 파일 뒤에 바뀐 데이터와 그 뒤에 보낸 요청, 백업한 적 없는 데이터. 그 뒤에 보낸 요청은 새 기기가 모르니 또 누르면 두 번 갈 수 있어요(8번과 같이 계약이 막아야 해요).
    - 새 기기는 받은 파일이 가장 새것인지 늘 알지 못해요. 옛 파일을 복구해도 그 뒤의 일은 `restored`가 말해 주지 못해요. 체인과 안 맞으면 붙을 때나 호출할 때 드러날 수도 있지만, 늘 그렇지는 않아요.
    - 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라져요. 합치는 길은 없고, 그 뒤 서로의 파일은 `backup-parted`예요. 요청 도중에 만든 파일은 두 기기가 그 요청을 따로 끝낸 것만으로도 그렇게 돼요.
    - **요청 도중에 만든 파일로 새 기기에서 쓰다가 옛 기기로 돌아오면, 새 기기의 파일은 옛 기기에서 `backup-parted`가 돼요.** 어느 쪽도 고장 난 것이 아니에요. 한 기기를 골라 거기서만 이어 쓰세요: 보통은 새 기기예요. 옛 기기로는 돌아가지 말고, 새 기기에서 백업 파일을 새로 만드세요. 꼭 기기를 오가야 하면 요청이 다 끝난 뒤에(`checking`이 없을 때) 파일을 만드세요
    - 전에 참여한 사람이 `joinAsNew()`를 먼저 누르고 나서 복구하면 `backup-parted`예요. 앱 운영자가 도와야 해요.
-   - "결과를 아무도 못 들은 요청"이라는 표시(I50)와 지갑이 거절한 요청(I35)은 파일에 싣지 않아요. 표시만 있으면 데이터는 싣고, 어느 데이터에 그런 요청이 있었는지만 적어서(`untold`) 만든 기기와 복구한 기기의 문장이 둘 다 말해요. **그래도 복구한 기기는 그 요청을 모르니, 같은 요청을 누르면 멈추지 않고 한 번 더 가요.** 거절한 요청이 열려 있으면 그 데이터는 요청이 정해질 때까지(TTL 600초 + 2분) 싣지 못하고, 그렇게 말해요(`previous-call-open`·`backup-partial`).
+   - "결과를 아무도 못 들은 요청"이라는 표시(I50)와 지갑이 거절한 요청(I35)은 파일에 싣지 않아요. 표시만 있으면 데이터는 싣고(그 요청이 돌려준 값은 안 실려요), 어느 데이터에 그런 요청이 있었는지만 적어서(`untold`) 만든 기기와 복구한 기기의 문장이 둘 다 말해요. **그래도 복구한 기기는 그 요청을 모르니, 같은 요청을 누르면 멈추지 않고 한 번 더 가요.** 거절한 요청이 열려 있으면 그 데이터는 요청이 정해질 때까지(TTL 600초 + 2분) 싣지 못하고, 그렇게 말해요(`previous-call-open`·`backup-partial`).
    - 실린 요청은 새 기기가 다시 보내지 않아요. 체인에 보이면 저장하고, 기한이 지나면 버려요.
 11. **복구 코드를 바꾸는 길이 없어요.** 코드가 새면 그 코드로 만든 파일을 지우게 하세요. 잃은 기기를 주운 사람은 그 기기의 코드를 알 수 있지만, 데이터를 보려면 그 기기나 파일이 있어야 해요. 코드를 잊었어도 파일을 만든 기기가 있으면 백업 버튼을 눌러 다시 볼 수 있어요. 파일만 남고 코드가 없으면 아무도 못 열어요.
 12. 백업과 복구는 네트워크가 있어야 해요(파일이 어느 망의 것인지 인덱서에 물어요). `@proof-kit/call-guard/portable`로 앱이 정한 비밀번호를 써서 만든 파일은 `restoreBackup()`이 열지 않아요. 256MB가 넘는 파일도 열지 않아요.

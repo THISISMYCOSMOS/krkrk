@@ -27,7 +27,7 @@ const [code, save] = [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1])
 assert.ok(code.includes('@proof-kit/call-guard/start') && save.includes('function saveFile'), 'the two code blocks of START.en.md');
 const app = JSON.stringify(path.join(here, 'start.page.ts'));
 fs.writeFileSync(path.join(root, 'page.ts'), [
-  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, showCode, freshPrivateState, sendButton, wire } from ${app};`,
+  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, showCode, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
   save, code.replace("'@proof-kit/call-guard/start'", app), 'wire(cg, { vote, onBackupButton, onRestoreButton, onNewParticipantButton });',
 ].join('\n'));
 const b = await bundle(path.join(root, 'page.ts'));

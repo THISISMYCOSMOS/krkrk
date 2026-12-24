@@ -1,0 +1,14 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/devnet/wider.ts: a contract without any private state or witness. Pressed twice, both land.
+export ledger total: Counter;
+export ledger posts: Counter;
+export ledger likes: Counter;
+export circuit post(n: Uint<16>): Uint<16> {
+  total.increment(disclose(n));
+  posts.increment(1);
+  return n;
+}
+export circuit like(): [] {
+  likes.increment(1);
+}

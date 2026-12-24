@@ -67,16 +67,17 @@ export async function metaRowNames(e: Env): Promise<string[]> {
   return [...(await rawRows(e)).keys()].map((k) => /!0{64}:(cg~.*)$/.exec(k)?.[1]).filter((x): x is string => !!x);
 }
 
-/** V-I17: records every lock request with what the same async chain already holds. callTx holds its call lock (callLockOf, I49) around its key's. */
+/** V-I17: records every lock request with what the same async chain already holds. callTx holds its call lock (callLockOf, I49) around its key's.
+ * The decision lock (goLockOf, I54) is waited for, so nothing at all may be requested under it, and it never under a lock of the vault. */
 export function orderedLocks() {
   const inner = memoryLocks(); const als = new AsyncLocalStorage<string[]>();
   const violations: string[] = []; const names = new Set<string>(); let requests = 0;
-  const rank = (n: string) => n.startsWith('call-guard:') ? (n.endsWith('.call') ? -1 : 0) : n.endsWith(':all') ? 1 : n.endsWith(':index') ? 3 : 2;
+  const rank = (n: string) => n.startsWith('call-guard:') ? (n.endsWith('.call') ? -1 : n.endsWith('.go') ? 9 : 0) : n.endsWith(':all') ? 1 : n.endsWith(':index') ? 3 : 2;
   const locks: LockManagerLike = {
     request(name, o, cb) {
       requests++; names.add(name);
       const held = als.getStore() ?? [];
-      for (const h of held) if (rank(h) >= rank(name)) violations.push(`${name} requested while holding ${h}`);
+      for (const h of held) if (rank(h) >= rank(name) || (name.startsWith('call-guard:') && !h.startsWith('call-guard:'))) violations.push(`${name} requested while holding ${h}`);
       return inner.request(name, o, (l) => als.run([...held, name], () => cb(l)));
     },
   };

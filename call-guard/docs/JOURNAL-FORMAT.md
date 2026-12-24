@@ -1,8 +1,8 @@
-# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 옆 항목 키, R5에서 `noResend`, R7에서 `req`)
+# 일지 형식 (call-guard 0.1.0, 0.1.0-rc2에서 값 범위·해시 정렬 명시, 0.1.0-rc4에서 `scope` 필드, B 묶음에서 `era` 필드, S8에서 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 옆 항목 키, R5에서 `noResend`, R7에서 `req`, X2에서 `mayCancel`·`cancelled`·`result`)
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 27필드예요(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 30필드예요(X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -12,14 +12,14 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 27개예요(rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 30개예요(X2에서 선택 필드 `mayCancel`·`cancelled`·`result`를 더함; 그 앞은 rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
-| `key` | `string` | reserved | `sha256(contractAddress + "\u0000" + privateStateId)`의 16진수(`keyOf`, `src/core/hash.ts`). `scope`가 있으면 `sha256(scope + "\u0000" + contractAddress + "\u0000" + privateStateId)`. 파일 이름이자 IndexedDB 키라서, 한 쌍(계정마다)에 열린 호출은 하나뿐이에요. |
+| `key` | `string` | reserved | `sha256(contractAddress + "\u0000" + privateStateId)`의 16진수(`keyOf`, `src/core/hash.ts`). `scope`가 있으면 `sha256(scope + "\u0000" + contractAddress + "\u0000" + privateStateId)`. 파일 이름이자 IndexedDB 키라서, 한 쌍(계정마다)에 열린 호출은 하나뿐이에요. 비공개 상태가 없는 호출(I56)은 쌍이 아니라 **요청마다** 한 자리예요: 계정·계약·회로·인자로 만든 글을 `JournalStore.tag()`(일지 비밀번호에서 뽑은 열쇠의 HMAC-SHA-256)에 넣은 64자리 16진수. 비밀번호 없이는 이름에서 인자를 맞혀 볼 수 없어요. `tag()`가 없거나 인자를 비교할 수 없으면 회로마다 한 자리예요. |
 | `id` | `string` | reserved | 이 호출 하나의 난수 UUID(`crypto.randomUUID()`). 덮어쓰기·지우기는 저장된 항목의 `id`가 같을 때만 해요. |
 | `contractAddress` | `string` | reserved | 호출한 계약 주소. 정리할 때 이 주소의 비공개 상태 저장소를 열어요. |
-| `privateStateId` | `string` | reserved | 비공개 상태 id. 이게 없는 호출은 `callTx`가 받지 않아요. |
+| `privateStateId` | `string` | reserved | 비공개 상태 id. **빈 문자열이면 비공개 상태가 없는 호출이에요(I56, X2).** 그때 `prevHash`와 `nextHash`는 둘 다 `stateHash(undefined)`이고 `nextPrivateState`는 없어요. 그래서 이 형식을 모르는 옛 판이 정리해도 "이미 저장됨"으로 보고 저장소에 아무것도 쓰지 않아요. |
 | `circuitId` | `string` | reserved | 호출한 회로 이름. 오류 문구와 로그에만 써요. |
 | `phase` | `Phase` | reserved부터 단계마다 | `reserved`·`built`·`submitting`·`submitted` 중 하나. 뒤로 가지 않아요(3절). |
 | `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run }`. 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
@@ -41,6 +41,9 @@
 | `passedRefused` | `string[]?` | submitting (`open()`은 그 뒤 한 번 더) | 이 호출의 바이트가 나갈 때 아직 열려 있던 옆의 거절된 호출들의 `id`(S8 I35 8). `callTx`는 `submitting` 쓰기에 같이 적어요. 있으면 이 호출의 "이미 저장됨"은 `conflict`(`double-landing`)예요(같은 후보를 거절된 쪽이 저장했을 수 있어서). 빠지지 않아요(I13). |
 | `landed` | `string?` | 착지해 저장됐는데 아직 아무도 결과를 못 들었을 때 | 착지를 보고 비공개 상태를 저장한 시각(ISO). 이때부터 항목은 "들어갔고 아직 사람에게 알리지 않음"이라는 **표시**예요. 체인에 다시 묻지 않고, 다시 보내지 않아요. 두 가지예요: ① 거절됐다던 호출(I35, ACCEPTANCE-RC3 #1, `refused`에 시각): 다음 `callTx`·`open()`이 `RefusedCallLandedError`를 던지며 지워요. ② 끊긴 호출(I50, R7, `holdUntold`를 켠 guard, 시작 길; `refused`는 `''`): **같은 요청**의 다음 누름이 한 번 멈추며 지워요. 둘 다 앱이 `guard.acknowledge(key, { id })`로 지울 수 있어요. `passedBy`와 함께 있지 않고, 한 번 적으면 바뀌지 않아요(I13). ②의 표시에는 `nextPrivateState`와 `tx`가 없어요(저장됐으니 필요 없음). |
 | `req` | `string?` | reserved | 이 호출이 **어떤 요청이었는지**(I50, R7): `<난수 32바이트>.<그 난수를 열쇠로 한 SHA-256>`, 둘 다 16진수(`src/core/request.ts`). 해시하는 글은 회로 이름과 인자예요. **인자 자체는 어디에도 적지 않아요.** 열쇠가 항목마다 새 난수라 두 항목(두 기기)을 나란히 놓아도 같은 요청이었는지 보이지 않아요. 가리지 못하는 것: 이 항목을 **열 수 있는** 사람은 짐작한 인자(예/아니요)를 맞춰 볼 수 있어요. 그 사람은 같은 상자에서 새 비공개 상태와 거래도 읽어요. 항목 밖으로는 안 나가요: `EntryInfo`·사건·오류·결과·백업·지원 묶음에 없어요(4절). 없는 경우: 0.1.1-rc3 이하가 쓴 항목, `args` 없이 부른 `open()`, 비교할 수 없는 인자(함수, 클래스 인스턴스, 순환). 그때는 "모름"이라 같은 회로의 누름을 한 번 멈춰요. 한 번 적으면 바뀌지 않아요(I13). |
+| `mayCancel` | `true?` | reserved | 이 호출을 돌리는 쪽이 지갑에 넘기기 전 단계마다 `<자리>.go` 잠금 아래에서 일지를 다시 읽는다는 표시(I54, X2). 이것이 있는 호출만 `cancel()`로 그만둘 수 있어요. 옛 판과 `open()`의 항목에는 없어요. 바뀌지 않아요(I13). |
+| `cancelled` | `string?` | 넘기기 전에 사람이 그만뒀을 때 | 그만둔 시각(ISO, I54, X2). `reserved`·`built`에만 있고, 지워지지 않고, 있으면 `submitting`으로 갈 수 없어요. 정리는 주인이 살아 있어도 `dropped`(보낸 적 없음)예요. |
+| `result` | `{ value? } \| { lost }`? | built | 회로가 돌려준 값(I55, X2). `{}`는 아무것도 안 돌려줌, `{ value }`는 그 값(`encode()`), `{ lost }`는 일지가 그대로 담지 못하는 값이었다는 것과 그 자리·종류(값과 열쇠 이름은 없음). 새 상태와 함께 한 번 적고 바뀌지 않아요. **비공개**: 봉투 안에만 있어요. `landed` 표시에도 남아요. 없으면 0.1.1-rc3 이하나 `result` 없는 `open()`이 적은 것이에요. 옛 판은 이 칸을 모른 채 지키고, 항목을 지울 때 함께 지워요(`test/upgrade.rc3.ts` 5). |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
@@ -86,8 +89,8 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
-- 빠지는 필드: `nextPrivateState`, `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
-- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`(있으면), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
+- 빠지는 필드: `nextPrivateState`, `result`(I55, X2: 회로가 돌려준 값), `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
+- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 
 ## 5. 암호화 봉투 (버전 3)
@@ -127,6 +130,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `<dir>/<key>.lock` | `put()`·`remove()`가 몇 밀리초 잡는 키별 작업 잠금. 내용은 `{pid, host, run, at, n}` JSON이고, 역시 임시 파일 + `link()`로 만들어요. |
 | `<dir>/<key>.hold` | guard가 그 비공개 상태를 읽고 짓고 넘기고 정리하고 쓰는 동안 잡는 키별 프로세스 간 잠금(I18). 지갑의 답과 블록을 기다리는 동안은 놓아요(R5, I49). 내용 형식은 `.lock`과 같아요. |
 | `<dir>/<key>.call.hold` | 호출 잠금(`callLockOf(key)`, R5): `callTx`·`open()`이 시작부터 끝까지 잡아요. 항목이 아니에요. |
+| `<dir>/<key>.go.hold` | 결정 잠금(`goLockOf(key)`, I54, X2): 지갑에 넘기기 전의 단계 쓰기와 `cancel()`이 아주 잠깐 잡아요. 항목이 아니에요. |
 
 - `create()`: 봉투를 임시 파일에 쓰고 fsync → `link(tmp, <key>.entry)` → 임시 파일 지움 → 폴더 fsync. `link()`는 이름이 있으면 `EEXIST`로 실패하니 자리 잡기가 원자적이고, **빈 파일이 보이는 순간이 없어요**(0.1.0-rc1은 `wx` 열기 뒤 쓰기라 그 사이 다른 프로세스가 빈 파일을 봤어요: T3 버그 1). 이름이 있으면 `false`. 단 그 파일이 **비어 있고 1분(`EMPTY_DEBRIS_MS`)보다 오래됐으면** 옛 판의 `create()` 충돌 잔해로 보고 작업 잠금 아래에서 다시 확인한 뒤 지우고 한 번 더 시도해요. 1분보다 새 빈 파일은 옛 판 프로세스가 아직 쓰는 중일 수 있어서 건드리지 않아요.
 - `put()`: 작업 잠금 아래에서 저장된 항목을 읽어 `id`가 다르면 `JournalOwnershipError`. **빈 파일**은 다른 프로세스의 `create()`가 아직 쓰는 중일 수 있어 남의 것으로 보고 `JournalOwnershipError`예요. 저장된 항목의 `id`를 **읽지 못하면**(풀 수 없음, `EIO` 같은 읽기 오류) 아무것도 바꾸지 않고 그 오류를 던져요(0.1.1, I33 나). 이름이 있으면 임시 파일 fsync → 이름 바꾸기, **이름이 없으면**(그 사이 정리됨) `link()`로만 다시 만들어요: 그 사이 다른 호출이 `create()`로 자리를 잡았으면 `EEXIST` → `JournalOwnershipError`. 그다음 폴더 fsync(I3). 폴더 fsync를 못 하는 플랫폼(EISDIR, EPERM, EINVAL, ENOTSUP, EBADF)은 건너뛰고, 다른 오류는 그대로 올려요.
@@ -164,7 +168,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `key` | 있음 | 예 |
 | `id` | 있음 | 예 |
 | `contractAddress` | 있음 | 예 |
-| `privateStateId` | 있음 | 예 |
+| `privateStateId` | 있음(비공개 상태가 없는 호출은 빈 문자열) | 예 |
 | `circuitId` | 있음 | 예 |
 | `phase` | 있음 | 예 |
 | `owner` (`pid`, `host`, `run`) | 있음 | 예(얼린 복사본) |

@@ -1,5 +1,6 @@
 // Journal types shared by every store and by the guard. No node: or browser APIs.
 import { NotSentError } from './errors.ts';
+import type { RecordedResult } from './result.ts';
 export type Phase =
   | 'reserved'    // slot taken, nothing built yet: safe to drop once the owner is gone
   | 'built'       // unproven tx built, nothing sent: safe to drop once the owner is gone
@@ -70,7 +71,7 @@ export interface JournalEntry {
   key: string;             // hash([scope,] contractAddress, privateStateId): the file name, one open call per pair (per account with scope)
   id: string;              // this call, for logs
   contractAddress: string;
-  privateStateId: string;
+  privateStateId: string;  // '' (I56): the call has no private state (stateless()): nothing is read from or written to that store for it, and its key is one per request
   circuitId: string;
   phase: Phase;
   owner: Owner;            // who is running the call; only matters before submit
@@ -92,6 +93,9 @@ export interface JournalEntry {
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (so that an older version takes it for a settled call to be told, not for one to decide) and without tx and nextPrivateState, which nothing needs any more
   req?: string;            // I50: which request this was: <random 32-byte key>.<keyed SHA-256 of the circuit and its arguments>, hex (core/request.ts). Never the arguments. A new key per entry, so two entries never show that their requests were equal. Never in EntryInfo, events, errors, backups or the support bundle. Absent: journaled by 0.1.1-rc3 or earlier, by open() without args, or arguments that cannot be told apart
+  mayCancel?: true;        // I54: whoever runs this call asks the journal under the decision lock (goLockOf) before every step on, so cancel() can stop it for sure until its bytes go. Absent: written by 0.1.1-rc3 or earlier (which would write over the mark and send), or by open(): cancel() refuses
+  cancelled?: string;      // I54: ISO time a person stopped this call before anything was handed over (only ever on 'reserved' / 'built'). From then on it can never be handed over; whoever runs it lets go, and the entry goes
+  result?: RecordedResult; // I55: what the circuit returned, journaled with the candidate state ('built') and kept on the marker of a landed call until it is told. PRIVATE like nextPrivateState: never in EntryInfo, events, errors or the support bundle; only guard.circuitResult() gives it. Absent: 0.1.1-rc3 or earlier, or open() without it
   createdAt: string;
   updatedAt: string;
 }
@@ -99,14 +103,14 @@ export interface JournalEntry {
 /**
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
- * Nor `tx`, nor `req` (I50). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
+ * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
@@ -155,6 +159,13 @@ export interface JournalStore {
    */
   hold?(key: string): Promise<HoldRelease | null>;
   /**
+   * Optional (I56): a name for `text` that only this journal's password gives: 64 lower-case hex, the same for the same text
+   * every time the journal is opened, telling nothing about the text to who cannot open the journal. The guard names the
+   * slot of a call without private state with it (contract, circuit and arguments, which can be private). Without it such
+   * calls get one slot per circuit: just as safe, but two different requests of one circuit wait for each other.
+   */
+  tag?(text: string): Promise<string>;
+  /**
    * Optional (I31, REPORT §2 마): why an entry this store object reads now could NOT be read by the same store opened
    * again (after a restart), or null when it could. FileJournalStore: the salt file on disk is gone or is not the one this
    * object derived its key from (an age-based cleaner removed it; the folder was deleted and another process made it
@@ -179,6 +190,11 @@ export const lockKeyOf = (key: string) => SIDE.exec(key)?.[1] ?? key;
  * waits for the wallet and the chain: a second press is refused at once, and nobody sends this call's bytes again meanwhile.
  */
 export const callLockOf = (key: string) => `${lockKeyOf(key)}.call`;
+/**
+ * I54: the decision lock, held only for moments: by a call for each step on until its bytes go (the journal is asked first,
+ * then written), and by cancel() (asked first, then marked). So a cancel and a hand-over never both win, also across tabs.
+ */
+export const goLockOf = (key: string) => `${lockKeyOf(key)}.go`;
 /** Is `key` the key of an entry moved aside (sideKey)? */
 export const isSideKey = (key: string) => SIDE.test(key);
 
@@ -190,6 +206,9 @@ export const isSideKey = (key: string) => SIDE.test(key);
 export const isLandedMark = (e: { landed?: unknown }): boolean => typeof e.landed === 'string' && e.landed !== '';
 /** I50: the marker of a call that nobody refused: it was cut off, landed, and its outcome was never told. */
 export const isUntoldMark = (e: { refused?: unknown; landed?: unknown }): boolean => isLandedMark(e) && !e.refused;
+
+/** I56: a call without private state (callTx without privateStateId): only the chain is concerned, nothing is stored for it. */
+export const stateless = (e: { privateStateId?: unknown }): boolean => e.privateStateId === '';
 
 /** What hold() returns: release the lock; lost() (optional) is true once the lock was seen taken over by someone else. */
 export type HoldRelease = (() => Promise<void>) & { lost?: () => boolean };

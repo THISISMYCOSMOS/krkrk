@@ -39,6 +39,12 @@ export function requestOf(circuitId: string, args: unknown): Request {
   if (args !== undefined && !Array.isArray(args)) return { circuitId, text: null };
   try { return { circuitId, text: text([circuitId, ...(args ?? [])], new Set()) }; } catch { return { circuitId, text: null }; }
 }
+/**
+ * I56: what names the slot of a call without private state: account, contract, circuit and arguments. null arguments (they
+ * cannot be told apart): one slot for the circuit. For JournalStore.tag(), never journaled or shown.
+ */
+export const slotText = (scope: string | undefined, contractAddress: string, r: Request, perRequest: boolean): string =>
+  `call-guard request ${JSON.stringify([scope ?? null, contractAddress.toLowerCase(), r.circuitId, perRequest ? r.text : null])}`;
 const mac = (key: string, t: string) => sha256hex(`${key}${sha256hex(`${key}${t}`)}`);
 /** JournalEntry.req for a new entry; undefined when there is no text. */
 export function fingerprint(r: Request): string | undefined {

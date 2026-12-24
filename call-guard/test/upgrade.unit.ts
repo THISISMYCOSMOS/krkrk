@@ -44,7 +44,7 @@ function fakes(dir: string, hooks: { onSet?: (id: string, v: St) => void; onSubm
   mkdirSync(psDir, { recursive: true }); mkdirSync(chainDir, { recursive: true });
   const n = { sets: 0, submits: 0 };
   const store = {
-    get: async (id: string) => readJson<St>(path.join(psDir, id)),
+    get: async (id: string) => (id === '' ? null : readJson<St>(path.join(psDir, id))), // ('' (I56): the official store and the vault give null)
     set: async (id: string, v: St) => { n.sets++; writeAtomic(path.join(psDir, id), v); hooks.onSet?.(id, v); },
   };
   const providers: any = {
@@ -480,6 +480,16 @@ async function main() {
     assert.equal(nf.n.sets, 1, 'one save (the unsaved one); the saved one was already there');
     assert.equal(val(readJson<St>(path.join(dir, 'ps', 'ps-idb-u'))), 'v1 4'); assert.equal(val(readJson<St>(path.join(dir, 'ps', 'ps-idb-s'))), 'v1 4');
     row('A16-IDB', '미저장 + 저장 후 미삭제 (IndexedDB, 0.1.0 browser 진입점의 저장소)', '이 판의 IndexedDbJournalStore + guard', '읽기 실패 0(#id 기록 그대로), stored 둘, 추가 저장 1·0회', `unreadable 0, ${rs.map((r) => r.outcome).join('+')}, 저장 ${nf.n.sets}회`, 'I33 나(IndexedDB #id), A16');
+  }
+
+  { // I56: the other way round: a call of this version without private state, still open, settled by a 0.1.0 tab: nothing is written
+    const dir = mkdtempSync(path.join(tmpdir(), 'cg-up-plain-')); roots.push(dir); const f = fakes(dir); const j = new FileJournalStore(path.join(dir, 'journal'), PW);
+    const e0 = { contractAddress: CONTRACT, circuitId: 'inc', args: [1n], txIds: ['ab01'], ttl: Date.now() + 600_000 };
+    await createCallGuard(f.providers, { journal: j, sdk: f.sdk, chain: f.chain }).open(e0); const oldIdx10 = await import(pathToFileURL(path.join(oldRoot, 'src/index.ts')).href);
+    const og = oldIdx10.createCallGuard(f.providers, { journal: new oldIdx10.FileJournalStore(path.join(dir, 'journal'), PW), sdk: f.sdk, chain: f.chain });
+    const [a] = await og.reconcile(); assert.equal(a.outcome, 'pending'); writeAtomic(path.join(dir, 'chain', 'ab01'), { status: 'SucceedEntirely', at: Date.now() });
+    const [b] = await og.reconcile(); assert.equal(b.outcome, 'stored'); assert.equal(f.n.sets, 0); assert.equal((await j.list()).entries.length, 0);
+    console.log('ok I56 an open call without private state, settled by 0.1.0: pending, then stored, nothing written to the private-state store');
   }
 
   console.log('\n| 줄 | 0.1.0이 남긴 항목 | 새 판(0.1.1-rc1) | 기대(근거) | 결과 | 근거 |\n|---|---|---|---|---|---|');
