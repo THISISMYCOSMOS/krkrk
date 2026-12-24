@@ -57,8 +57,9 @@ export class Device {
   }
   async died(): Promise<Device> {
     const d = new Device(this.io, this.made, this); this.life.dead = true;
-    if (this.level.status !== 'open') await this.level.open();
-    const rows: { type: 'put'; key: string; value: string }[] = []; for await (const [key, value] of this.level.iterator()) rows.push({ type: 'put', key, value });
+    let rows: { type: 'put'; key: string; value: string }[] = [];
+    // nothing writes any more, but what the page had begun may still close the store under this
+    for (let i = 0; ; i++) { try { rows = []; if (this.level.status !== 'open') await this.level.open(); for await (const [key, value] of this.level.iterator()) rows.push({ type: 'put', key, value }); break; } catch (e) { if (i > 20) throw e; await new Promise((r) => setTimeout(r, 2)); } }
     if (rows.length) await d.level.batch(rows); d.life.steps = [];
     return d;
   }
