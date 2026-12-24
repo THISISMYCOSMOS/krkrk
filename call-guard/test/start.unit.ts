@@ -68,6 +68,24 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('wiring: privateStateProvider = vault, signingKeys include, scope = coin public key, ttlSeconds 600 when absent (3600 kept), recovered [] on an empty device');
 }
 
+// ---- 2b. callTxWith: the recipient's encryption key reaches midnight-js; it is no part of "the same request"
+{
+  const io = memoryWorld(), d = device(io), seen: unknown[] = [], hooks: Hooks = {};
+  const real = fakeSdk(io, hooks), sdk = { ...real, createUnprovenCallTx: async (p: any, o: any) => {
+    seen.push(o.additionalCoinEncPublicKeyMappings);
+    if (!o.additionalCoinEncPublicKeyMappings?.has('bob')) throw Object.assign(new Error('Unable to resolve encryption public key for recipient bob. Provide a mapping via the encryptionPublicKeyResolver.'), { name: 'ZswapOutputResolutionError' }); // as midnight-js 6.0.0
+    return real.createUnprovenCallTx(p, o);
+  } };
+  const s = await d.start(hooks, undefined, { sdk }); const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok);
+  const none = notOk(await j.contract.callTx.vote('bob', 5n)); assert.deepEqual([none.status, none.advice.code, none.sendAgain, (await s.guard.pending()).entries.length], ['not-sent', 'recipient-key-missing', false, 0]);
+  const keys = new Map([['bob', 'key']]), withKey = j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }); keys.clear(); // what was given counts, not what the app does with its Map later
+  assert.ok((await withKey.vote('bob', 5n)).ok); assert.deepEqual(seen, [undefined, new Map([['bob', 'key']])]);
+  assert.throws(() => j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: { bob: 'key' } as any }), /must be a Map/);
+  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), undefined);
+  s.stop();
+  ok('callTxWith: the recipient key is passed on, guarded as callTx; without it recipient-key-missing, nothing kept');
+}
+
 // ---- 3. N1: join on a device that holds nothing -> refused, nothing written; joinAsNew creates; joinAsNew never overwrites
 {
   const io = memoryWorld(); const d = device(io);

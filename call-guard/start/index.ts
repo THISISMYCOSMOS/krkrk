@@ -150,10 +150,19 @@ export type CallOutcome =
 export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[];
   /** For circuits that call once() of compact/once.compact (I70-I72): the ledger is looked at before anything is proved. */
   once?: OnceSpec }
+/** What midnight-js takes for one call beside its arguments. Keys: hex or the wallet's own (bech32m) form. */
+export interface CallTxOptions { additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string> }
 export interface Joined {
   contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
   callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  /**
+   * callTx for a circuit that pays a shielded coin to somebody else: midnight-js needs the recipient's encryption key beside
+   * the coin public key in the arguments, and sends nothing without it ('recipient-key-missing').
+   *   contract.callTxWith({ additionalCoinEncPublicKeyMappings: new Map([[coinPublicKey, encryptionPublicKey]]) }).pay(to, amount)
+   * Guarded as callTx is. The keys are no part of "the same request" (circuit and arguments). Throws only for options that are not a Map.
+   */
+  callTxWith(options: CallTxOptions): Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
   deployed: any;
 }
@@ -444,23 +453,24 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const noNewKey = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
   async function attach(spec: JoinSpec): Promise<JoinResult> {
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
-    let deployed: any; let wrapped: ReturnType<typeof guard.wrap>;
+    let deployed: any; let callTx: Joined['callTx'];
+    const of = (options: CallTxOptions = {}): Joined['callTx'] => {
+      const wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(options.additionalCoinEncPublicKeyMappings === undefined ? {} : { additionalCoinEncPublicKeyMappings: options.additionalCoinEncPublicKeyMappings }) });
+      return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
+        (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args })])));
+    };
     try {
       await contractThere(spec.contractAddress);
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
       deployed = await find(psid.privateStateId === undefined ? { ...providers, privateStateProvider: noNewKey } : providers, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
-      wrapped = guard.wrap(deployed, { ...psid, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+      callTx = of();
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-    const callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>> = {};
-    for (const [circuit, f] of Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>)) {
-      callTx[circuit] = (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args });
-    }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx: Object.freeze(callTx), deployed } };
+    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, deployed } };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');

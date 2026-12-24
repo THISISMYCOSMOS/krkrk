@@ -2681,8 +2681,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * circuitIds given to findDeployedContract. The handle's own callTx refuses the circuits it did not check, but wrap()
    * never calls the handle's functions, so that refusal is not seen here: pass the same circuitIds and the other circuits
    * are refused (NotSentError, nothing journaled). Without it every circuit on the handle is guarded.
+   * additionalCoinEncPublicKeyMappings: as in midnight-js's call options, for circuits that pay a shielded coin to somebody
+   * else. It is no part of "the same request" (circuit and arguments): the same payment with another key is still one payment.
    */
-  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[] } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
+  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[]; additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string> } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
     if (!deployed || typeof deployed !== 'object' || !deployed.callTx || typeof deployed.callTx !== 'object') throw new Error('call-guard: wrap(deployed) needs the handle findDeployedContract / deployContract returned (with callTx)');
     if (!o || typeof o !== 'object') throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract ({} when none was: a contract without private state, I56)');
     const psid = idOf(o, 'wrap');
@@ -2696,7 +2698,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!Array.isArray(o.circuitIds) || !o.circuitIds.length || o.circuitIds.some((c) => typeof c !== 'string' || !declared.includes(c))) throw new Error(`call-guard: wrap(deployed, { circuitIds }) must name at least one circuit of the handle (${declared.slice(0, 8).join(', ')}), as given to findDeployedContract`);
       checked = new Set(o.circuitIds);
     }
-    const compiledContract = deployed.compiledContract;
+    const compiledContract = deployed.compiledContract, keys = o.additionalCoinEncPublicKeyMappings;
+    if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard: wrap(deployed, { additionalCoinEncPublicKeyMappings }) must be a Map (coin public key -> encryption public key)');
+    const given = keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) };
     const callTxs: Record<string, (...args: any[]) => Promise<CallResult>> = {};
     for (const circuitId of declared) {
       callTxs[circuitId] = async (...args: any[]) => {
@@ -2705,7 +2709,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (a0 && typeof a0 === 'object' && (typeof a0.getAdditionalMappings === 'function' || typeof a0.getLastUnsubmittedCallTxDataToTransact === 'function')) {
           throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Call the circuits one at a time`);
         }
-        return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...(args.length ? { args } : {}) });
+        return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...given, ...(args.length ? { args } : {}) });
       };
     }
     return { ...deployed, callTx: Object.freeze(callTxs) } as any;

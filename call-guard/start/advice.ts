@@ -13,7 +13,7 @@ export type Lang = 'ko' | 'en';
 export type AdviceCode =
   | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
-  | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
+  | 'app-bug' | 'recipient-key-missing' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
   | 'wallet-refused' | 'node-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
   // I54: a request that has handed nothing over yet after a while (onChange, with cancel()), and what became of cancel()
   | 'not-sent-yet' | 'cancelled' | 'cancel-too-late'
@@ -88,6 +88,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'app-bug': {
     ko: '앱 오류로 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 앱 운영자에게 알려 주세요.',
     en: 'An app error stopped this request before it was sent. Nothing changed. Please tell the app\'s team.',
+  },
+  'recipient-key-missing': {
+    ko: '받는 사람에게 코인을 보내는 데 필요한 키가 없어서 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 받는 사람의 주소를 확인하고, 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A key needed to send the coin to the recipient is missing, so this request was not sent. Nothing changed. Please check the recipient\'s address; if it says the same again, tell the app\'s team.',
   },
   'stopped': {
     ko: '예상 밖의 상태를 보고 멈췄어요. 기록은 지우지 않고 남겨 두었어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
@@ -537,6 +541,8 @@ export function codeOfCause(err: unknown): AdviceCode | undefined {
   let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined;
   for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];
+    // the recipient of a shielded coin has no encryption key here (additionalCoinEncPublicKeyMappings); the same class also says other things
+    if (x.name === 'ZswapOutputResolutionError' && typeof x.message === 'string' && /encryption public key for recipient/.test(x.message)) return 'recipient-key-missing';
     if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return 'wallet-locked';
     if ([x.name, (x as any)._tag, x.code].some((n) => typeof n === 'string' && /\bInsufficientFunds(Error)?$/.test(n)) || (typeof x.message === 'string' && /\binsufficient (funds|dust|balance)\b/i.test(x.message))) return 'not-enough-funds'; // the wallet SDK's tag, a connector's words
     if (typeof x.message === 'string' && NO_CONNECTION.test(x.message)) return 'network-down';
@@ -634,7 +640,7 @@ export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | '
 export const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' || code === 'node-refused' || code === 'authority-refused' ? 'refused'
   : code === 'refused-landed' || code === 'deployed' || code === 'authority-replaced' || code === 'done-elsewhere' ? 'already-done'
-  : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
+  : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' || code === 'recipient-key-missing' ? 'not-sent'
     : code === 'checking' || code === 'authority-checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' || code === 'authority-not-replaced' ? 'did-not-land'
         : code === 'stopped' ? 'stopped'

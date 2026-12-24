@@ -77,6 +77,7 @@ else {
 | `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버에 못 닿음 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
+| `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
 | `signing-keys-off` | 저장소의 서명 키가 꺼져 있음(`VaultSigningKeysOffError`) | `show` | 아니요 |
 | `wallet-locked` | 지갑이 잠겼거나 연결이 끊김(`startCallGuard`의 `StartError` 포함) | `show` | 예 |
 | `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |

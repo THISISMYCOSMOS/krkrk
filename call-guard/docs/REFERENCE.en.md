@@ -77,6 +77,7 @@ else {
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
+| `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
 | `wallet-locked` | the wallet is locked or disconnected (also as `StartError` from `startCallGuard`) | `show` | yes |
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
