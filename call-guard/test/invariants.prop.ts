@@ -1566,10 +1566,11 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const call = op(() => A.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: s.call }));
       const waits = await Promise.race([there, call.then(() => false)]); const e = waits ? await rawGet(key) : null; let c: any;
       if (e && e.owner.run === A.run) {
-        const inLock = s.point.startsWith('put:'); // (the call holds the decision lock there: cancel() waits for it, GO_MS at most)
+        let freeing: Promise<void> | undefined; const inLock = s.point.startsWith('put:'); // (the call holds the decision lock there: cancel() waits for it, GO_MS at most)
         const asked = C.guard.cancel(key, { id: e.id }).then((v: any) => ({ v }), (x: any) => ({ x })); const free = async () => { for (let i = s.ticks ?? 0; i > 0; i--) await new Promise((res) => setImmediate(res)); release(); };
-        if (s.ticks !== null || inLock || s.point.startsWith('submit')) void free(); else { let over = false; void asked.then(() => { over = true; }); for (let i = 0; !over && i < 200; i++) await new Promise((res) => setImmediate(res)); if (!over) bad('I54 cancel() waits for something the cancelled call waits for'); release(); }
+        if (s.ticks !== null || inLock || s.point.startsWith('submit')) freeing = free(); else { let over = false; void asked.then(() => { over = true; }); for (let i = 0; !over && i < 200; i++) await new Promise((res) => setImmediate(res)); if (!over) bad('I54 cancel() waits for something the cancelled call waits for'); release(); }
         const q = await asked; c = (q as any).v;
+        await freeing; // (the wallet held at 'submit:before' looks at the journal now, not in a later step: the next call sends the same bytes again (I47) and may have the slot by then; seed 101)
         if ((q as any).x !== undefined) { count(`I54 cancel() rejected`); if (!eioOn(key) && !corruptNow(key) && !/account/.test(String((q as any).x.message))) bad(`I54 cancel() rejected: ${(q as any).x.message}`); }
         if (c?.cancelled) { W.cancelled.add(e.id); if (W.handedIds.has(e.id)) bad(`I54 cancel() said it stopped ${e.id}, but its bytes had gone`); }
       } else release();
