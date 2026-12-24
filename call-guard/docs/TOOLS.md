@@ -88,6 +88,7 @@ async function restore(file: string, password: string) {
 }
 ```
 
+- 끊긴 복구의 비밀번호를 끝내 모르면 `restore-unfinished`를 지워야 붙기와 다른 파일 복구가 풀려요. 이 기기는 반만 복구된 상태이니, **다른 백업 파일이 손에 있을 때만** 지우고 바로 그 파일로 복구해요.
 - **빈 파일과 일부만 든 파일은 만들지 않아요.** 담을 것이 하나도 없거나, 진행 중인 호출 때문에 빠지는 키가 있으면 `BackupIncompleteError`(`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`)예요. 빠진 것을 사람에게 말하고 그래도 만들려면 `partial: true`를 주세요. 시작 길의 `makeBackup()`은 문장으로 말해요.
 - `skipped`의 까닭: `busy`(확인 중인 요청. `reconcile()` 뒤 다시), `no-scope`(`scope` 없이 만든 guard의 요청이 열려 있음. 전과 같은 guard로 `reconcile()`을 한 번 한 뒤 다시), `unreadable`(풀 수 없는 값. 기다려도 안 풀려요), `outside-range`(실을 수 없는 값). 풀 수 없는 값 하나는 저만 빠지고 나머지는 `partial: true`로 담겨요.
 - **이미 `scope` 없이 쓰던 앱**이 위 예시로 바꿀 때는 먼저 [계정 이전 절차](REFERENCE.md#계정-이전-절차)를 따라요. 열린 요청이 남은 채 바꾸면 그 요청은 `foreign`이 되어 같은 상태의 호출과 백업이 막혀요.

@@ -88,6 +88,7 @@ async function restore(file: string, password: string) {
 }
 ```
 
+- If the password of a cut-off restore is lost for good, joining and other restores stay blocked until `restore-unfinished` is deleted. The device is only half restored, so delete it **only with another backup file at hand**, and restore that one right away.
 - **An empty file, or one that holds only part, is not made.** With nothing to put in, or a key left out because its call is under way, it throws `BackupIncompleteError` (`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`). To make it all the same, tell the person what is missing and give `partial: true`. `makeBackup()` of the start path says it in its sentence.
 - The reasons in `skipped`: `busy` (a request is being checked; `reconcile()`, then again), `no-scope` (a request of a guard made without `scope` is open; `reconcile()` once with the guard as it was, then again), `unreadable` (it cannot be decrypted; waiting does not help), `outside-range` (a value that cannot be carried). A value that cannot be decrypted is left out alone; `partial: true` saves the rest.
 - **An app already in use without `scope`** follows [Switching to `scope`](REFERENCE.en.md#switching-to-scope-account-migration) before it changes to the example above. Changed with a request still open, that request is `foreign` and holds up calls and backups of the same state.
