@@ -35,7 +35,7 @@ else {
 - **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is limit 8 in [docs/START.en.md](START.en.md).
 - Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
 - Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0 (the vault uses it).
-- The full example (20 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
+- The full example (29 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
 
 - Its evidence, and what is not measured yet: [EVIDENCE.en.md](EVIDENCE.en.md#evidence-of-the-start-path).
 
@@ -47,6 +47,8 @@ else {
 |---|---|---|---|
 | `saved` | an interrupted request was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
 | `not-sent` | an error before the hand-over to the node (`wasNotSent`) | `show` | yes |
+| `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
+| `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141) | `show` | yes |
 | `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
@@ -139,7 +141,8 @@ const guard = createCallGuard(providers, {
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql',
 });
 
-await guard.reconcile(); // once at start-up: settle calls interrupted last time
+const results = await guard.reconcile(); // once at start-up: settle calls interrupted last time
+for (const r of results) if (r.reason === 'landed-untold') { showDone(r); await guard.acknowledge(r.key, { id: r.entry!.id }); } // one cut off last time has landed. Call it once the person has seen it; without it the next call of the same request is stopped once
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // instead of submitCallTx
@@ -147,6 +150,7 @@ try {
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // saved; only the journal clean-up is unfinished: the next reconcile() does it
 } catch (e) {
   if (e instanceof RefusedCallLandedError) showDone(e.settled);                   // not sent: an earlier call the wallet said it refused landed after all (done; do not repeat)
+  else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // not sent: the same request landed and nobody had heard. Whoever wants one more calls again
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // not sent: another call on the same state is open (e.settled: what settling it once gave)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // handed to the Midnight node, not saved yet; the journal keeps it
   else if (e instanceof InvariantError) throw e;                                    // call-guard bug: stops, deletes nothing
@@ -249,7 +253,7 @@ Fixes N1 of [ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/cla
 
 The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
 
-- **`holdUntold` (guard option, off by default, on in the start path; I50).** When a cut-off call landed and the press that made it never got its result, its entry stays as a marker (`reason: 'landed-untold'`, `journal: 'kept'`). The next `callTx` / `open({ args })` of the **same request** (circuit and arguments) is stopped once: `PendingCallError` with `settled.reason` `'landed-untold'`, `wasNotSent` true. The one after it goes. Another request is never stopped for this, and one that never landed (`dropped`) can be sent again at once.
+- **`holdUntold` (guard option, on by default; I50).** Turn it off (`false`) only for a program that repeats calls with the same arguments and has no person to tell (a bot, a scheduled job). When a cut-off call landed and the press that made it never got its result, its entry stays as a marker (`reason: 'landed-untold'`, `journal: 'kept'`). The next `callTx` / `open({ args })` of the **same request** (circuit and arguments) is stopped once: `PendingCallError` with `settled.reason` `'landed-untold'`, `wasNotSent` true. The one after it goes. Another request is never stopped for this, and one that never landed (`dropped`) can be sent again at once.
 - **Only two things count as "told":** the request's own `callTx` returned its result, or the app called `guard.acknowledge(key, { id })`. A `reconcile()` result, `watch`'s `onChange` and events do not count: the guard cannot know whether a person saw them.
 - **With it off, the guard still says so.** `earlier.sameRequest` tells whether the earlier call was the same request (`true`, `false`, absent when not known: older entries, arguments that cannot be compared). `earlier.outcome === 'stored' && earlier.sameRequest` means the same thing landed twice.
 - **The arguments are not written down.** The journal holds a fingerprint (`req`) made with a new random key per entry. Events, errors, backups and the support bundle do not carry even that. Whoever can open the journal can still check a guess against it.
@@ -300,7 +304,7 @@ Recovery calls for the entries `reconcile()` keeps (the key is the entry's journ
 
 ## Same request twice = applied twice
 
-A `callTx` with the same arguments, made **after the earlier result was heard**, is a new piece of work; call-guard does not block it. The same request whose result **nobody heard** is stopped once and told on the start path (`holdUntold`, I50, R7 above); a guard attached by hand sends it by default and says so in `earlier.sameRequest`. On an accumulating contract (balances, counters) a request sent again after the first one landed is applied twice. Offer a new request only after `wasNotSent(e)`, `dropped`, or a wallet refusal (`wasRefused(e)`) with the same guard. The exception is `RefusedCallLandedError`: `wasNotSent` is true, but the earlier transaction landed, so sending again applies it twice. After `CallNotStoredError` or an unknown error, run `reconcile()` only: the first transaction can still land. `holdUntold` recognises "the same work" after a lost response on the same device, in the same journal, with the same arguments. For another device, cleared storage or arguments made anew each time, keep a work id and its result in the app, or make the contract refuse duplicates.
+A `callTx` with the same arguments, made **after the earlier result was heard**, is a new piece of work; call-guard does not block it. The same request whose result **nobody heard** is stopped once and told (`holdUntold`, on by default, I50, R7 above); with `holdUntold: false` it is sent and `earlier.sameRequest` says so. On an accumulating contract (balances, counters) a request sent again after the first one landed is applied twice. Offer a new request only after `wasNotSent(e)`, `dropped`, or a wallet refusal (`wasRefused(e)`) with the same guard. The exception is `RefusedCallLandedError`: `wasNotSent` is true, but the earlier transaction landed, so sending again applies it twice. After `CallNotStoredError` or an unknown error, run `reconcile()` only: the first transaction can still land. `holdUntold` recognises "the same work" after a lost response on the same device, in the same journal, with the same arguments. For another device, cleared storage or arguments made anew each time, keep a work id and its result in the app, or make the contract refuse duplicates.
 
 ## Upgrading the app
 

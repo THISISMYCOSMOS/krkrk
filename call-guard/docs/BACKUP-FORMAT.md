@@ -48,6 +48,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 내보내기는 봉인 전에 같은 검사를 스스로 돌려요. 그래서 이 코드가 쓴 파일이 이 검사에 걸리면 내보내기가 먼저 실패해요.
 
+**빈 파일과 일부만 든 파일(I140).** `exportBackup()`은 담은 것이 0이거나 `skipped`가 있으면 파일을 만들지 않고 `BackupIncompleteError`를 던져요. `partial: true`면 만들어요(시작 길이 이렇게 쓰고, 빠진 것을 문장으로 말해요). 그렇게 만든 빈 파일을 가져오면 `applied`는 `'none'`이에요. 형식은 바뀌지 않았어요.
+
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
 `unreadable` → `foreign`(제네시스·`networkId`·블록 1·계정이 다름, 파일 전체. `origin`이 없는 `backup` 파일은 `anchor.chainTime`이 지금 체인의 블록 1보다 앞서면 다시 만들기 전 망의 것으로 봐요) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.

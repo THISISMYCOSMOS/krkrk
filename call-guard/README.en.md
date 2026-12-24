@@ -15,7 +15,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
-**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (20 lines of code)
+**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (29 lines of code)
 
 ## Install
 
@@ -43,20 +43,23 @@ For a browser app, use the start path (`@proof-kit/call-guard/start`). There is 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
+let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
-    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait
+    sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // news of what was cut off last time
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
 if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
 else {
+  sending = sendButton.disabled = true; show('Sending.');
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
-  if (!r.ok) show(r.advice.text);                       // one sentence for the person
-  else if (r.earlier) show(r.earlier.advice.text);      // what became of the request pressed before
+  sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // while it is checked; onChange turns it on again
+  show(r.ok ? 'Done.' : r.advice.text);                 // one sentence per failure
+  if (r.ok && r.earlier) show(r.earlier.advice.text);   // what became of the request pressed before
 }
 ```
 
-- `providers` are the midnight-js providers your app already makes. `show` and `sendButton` are your code.
+- `providers` are the midnight-js providers your app already makes. `show` and `sendButton` are your code. When `show` gets a second value, put an "OK" button beside the sentence that calls it: the same news then does not come back at the next start.
 - A failed result has one `advice`: a sentence to show, or something the app can do by itself (look at the chain again). It never asks the person to choose.
 - Sending the same request again is safe only when `sendAgain` is true.
 - `already-done` means the earlier request already landed. This one was not sent. Whoever wants one more presses once more.

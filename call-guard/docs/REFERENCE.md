@@ -35,7 +35,7 @@ else {
 - **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
-- 전체 예시(20줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
+- 전체 예시(29줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
 
 - 이 길의 근거와 아직 재지 않은 것: [EVIDENCE.md](EVIDENCE.md#시작-길의-근거).
 
@@ -47,6 +47,8 @@ else {
 |---|---|---|---|
 | `saved` | 앞서 끊긴 요청을 지금 정리해 저장함. 그 요청을 다시 눌러 한 번 멈춘 때도 이것이에요(`status: 'already-done'`: 이번 것은 안 보냄) | `show` | 아니요 |
 | `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`) | `show` | 예 |
+| `contract-refused` | 회로의 `assert`가 막음(`failed assert`). 보내지 않았고, 그대로 다시 눌러도 같음(I142) | `show` | 아니요 |
+| `previous-done` | 먼저 눌러 둔 다른 탭의 요청이 끝남. 이 탭의 누름은 보내지 않았음(`onChange`로만, I141) | `show` | 예 |
 | `did-not-land` | 체인이 못 들어갔음을 증명함(`dropped`) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
@@ -162,6 +164,7 @@ const guard = createCallGuard(providers, {
 
 const results = await guard.reconcile(); // 앱 시작 때 한 번: 지난번에 끊긴 호출 정리
 // results: [{ key, entry?, outcome, detail, ms, retryAfterMs?, journal, storedHash? }, ...]. 정리할 게 없으면 [].
+for (const r of results) if (r.reason === 'landed-untold') { showDone(r); await guard.acknowledge(r.key, { id: r.entry!.id }); } // 지난번에 끊긴 요청이 이미 들어감. 사람이 본 뒤에 불러요. 안 부르면 같은 요청의 다음 호출이 한 번 멈춰요
 
 try {
   const found = await guard.callTx({ compiledContract, contractAddress, circuitId, privateStateId, args }); // submitCallTx 대신
@@ -169,6 +172,7 @@ try {
   if (found.journal !== 'removed' || found.cleanup.length) log(found.journal, found.cleanup); // 저장은 끝남. 일지 정리만 덜 됨: 다음 reconcile()이 마저 함
 } catch (e) {
   if (e instanceof RefusedCallLandedError) showDone(e.settled);                   // 보내지 않음: 지갑이 거절했다던 앞 호출이 결국 착지함(이미 됨, 다시 하지 않음)
+  else if (e instanceof PendingCallError && e.settled?.reason === 'landed-untold') showDone(e.settled); // 보내지 않음: 결과를 못 들은 같은 요청이 이미 들어가 있음. 하나 더 원하면 다시 불러요
   else if (e instanceof PendingCallError) showBusy(e.message, e.settled);          // 보내지 않음: 같은 상태에 진행 중이거나 정리 안 된 호출 있음(e.settled: 앞 호출을 정리해 본 결과)
   else if (e instanceof CallNotStoredError) showPending(e.outcome, e.retryAfterMs); // 노드에 넘겼지만 아직 저장 전. 일지가 지킴(dropped 제외)
   else if (e instanceof InvariantError) throw e;                                    // call-guard 버그: 아무것도 지우지 않고 멈춤. 일지는 남음
@@ -313,7 +317,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 |---|---|---|
 | `refused-until-ttl` | `pending` | 지갑이 거절했다고 답한 항목(`entry.refused`)이고 아직 체인에 안 보여요. TTL + 여유까지 남지만 다음 호출을 막지 않아요(다음 호출이 옆으로 옮기고 먼저 물어요). 그 사이 `stored`가 되면 "결국 됐어요"예요(`entry.refused`가 있는 `stored`) |
 | `refused-landed` | `stored` | 지갑이 거절했다던 호출이 착지해서 저장했어요. 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, 위 `acknowledge()`) |
-| `landed-untold` | `stored` | `holdUntold`를 켠 guard(시작 길)에서만. 끊긴 호출이 들어가 저장됐는데 그 누름이 결과를 못 들었어요(I50). 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, `acknowledge()`). 같은 요청의 다음 누름은 한 번 멈춰요 |
+| `landed-untold` | `stored` | `holdUntold`를 끄지 않은 guard에서. 끊긴 호출이 들어가 저장됐는데 그 누름이 결과를 못 들었어요(I50). 사용자에게 알릴 때까지 표식으로 남아요(`journal: 'kept'`, `acknowledge()`). 같은 요청의 다음 누름은 한 번 멈춰요 |
 | `resent` | `pending` | 번호가 TTL 전에 체인에 없어서, 일지에 적은 **같은 바이트**를 다시 넘겼어요(I47: 다시 만들거나 다시 증명하지 않음, 스스로는 최대 3번, `refused`가 있는 항목은 안 함). 아직 안 보여요 |
 | `hand-over-refused` | `pending` | 마지막으로 넘긴 것을 지갑이 거절했어요(대개 지갑이 잠겨 있음, I47). 끝이 아니에요: "지갑을 열고 같은 요청을 다시 눌러 주세요"를 보여요. **같은 요청**의 다음 `callTx`가 **같은 바이트**를 바로 이어 보내요(두 번 들어갈 수 없음). 다른 요청은 그것을 거절된 호출로 지나가고, 스스로는 다시 보내지 않아요(R10) |
 | `no-wallet-answer` | `pending` | `callTx`에서만. 지갑에 바이트를 넘겼는데 `waitMs` 안에 답이 없고 체인에도 안 보여요(I49). 보냈는지 모르고, 지갑이 아직 사람에게 묻는 중일 수도 있어요: "지갑을 확인해 주세요"를 보여요. 그 뒤 `reconcile()`은 `not-on-chain`이라고 말해요 |
@@ -371,7 +375,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I50·I47과 I13·I18·I35의 "R7" 줄이에요.
 
-- **`holdUntold`(guard 옵션, 기본 끔, 시작 길은 켬, I50).** 끊긴 호출이 들어갔는데 그 누름이 결과를 못 들었으면 항목이 표식으로 남아요(`reason: 'landed-untold'`, `journal: 'kept'`). **같은 요청**(회로와 인자)의 다음 `callTx`·`open({ args })`는 한 번 멈춰요: `PendingCallError`, `settled.reason`이 `'landed-untold'`, `wasNotSent` 참. 그다음은 보내요. 다른 요청은 멈추지 않아요. 요청이 안 들어갔으면(`dropped`) 바로 보내요.
+- **`holdUntold`(guard 옵션, 기본 켬, I50).** 사람 없이 같은 인자로 되풀이해 부르는 프로그램(봇, 주기 작업)만 `false`로 꺼요. 끊긴 호출이 들어갔는데 그 누름이 결과를 못 들었으면 항목이 표식으로 남아요(`reason: 'landed-untold'`, `journal: 'kept'`). **같은 요청**(회로와 인자)의 다음 `callTx`·`open({ args })`는 한 번 멈춰요: `PendingCallError`, `settled.reason`이 `'landed-untold'`, `wasNotSent` 참. 그다음은 보내요. 다른 요청은 멈추지 않아요. 요청이 안 들어갔으면(`dropped`) 바로 보내요.
 - **"알렸다"는 둘뿐이에요.** 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `guard.acknowledge(key, { id })`를 불렀을 때예요. `reconcile()`의 결과, `watch`의 `onChange`, 사건으로 나간 것은 치지 않아요: 사람이 봤는지 guard는 몰라요.
 - **끈 guard도 말은 해요.** `earlier.sameRequest`가 앞 호출과 이번 호출이 같은 요청이었는지 알려요(`true`·`false`, 모르면 없음: 옛 항목, 비교할 수 없는 인자). `earlier.outcome === 'stored' && earlier.sameRequest`면 같은 일이 두 번 들어간 것이에요.
 - **인자는 적지 않아요.** 일지에는 항목마다 새 난수로 만든 지문(`req`)만 있어요. 사건·오류·백업·진단 묶음에는 지문도 없어요. 다만 일지를 열 수 있는 사람은 짐작한 인자를 맞춰 볼 수 있어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md) 2절).
@@ -429,7 +433,7 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 
 ## 같은 요청을 두 번 보내면 두 번 쌓이는 계약
 
-앞 호출의 결과를 **들은 뒤** 같은 인자로 또 부른 `callTx`는 새 작업이에요. 막지 않아요. 결과를 **못 들은** 같은 요청은 시작 길(`holdUntold`)이 한 번 멈추고 알려요(I50, 위 R7). 직접 붙인 guard는 기본으로는 보내고 `earlier.sameRequest`로 말해요. 앞 호출이 끝난 뒤(`stored`·`dropped`) 같은 요청을 또 보내면, 누적형 계약(잔액 더하기, 카운터, 같은 사람의 여러 표를 받는 계약)에서는 두 번 반영돼요.
+앞 호출의 결과를 **들은 뒤** 같은 인자로 또 부른 `callTx`는 새 작업이에요. 막지 않아요. 결과를 **못 들은** 같은 요청은 한 번 멈추고 알려요(`holdUntold`, 기본 켬, I50, 위 R7). `holdUntold: false`면 보내고 `earlier.sameRequest`로 말해요. 앞 호출이 끝난 뒤(`stored`·`dropped`) 같은 요청을 또 보내면, 누적형 계약(잔액 더하기, 카운터, 같은 사람의 여러 표를 받는 계약)에서는 두 번 반영돼요.
 
 - 새 요청을 권해도 되는 것은 `wasNotSent(e)`가 참일 때와 결과가 `dropped`일 때뿐이에요(지갑 거절 `wasRefused(e)`는 같은 guard로 다시 할 때만). 예외는 `RefusedCallLandedError`예요: `wasNotSent`가 참이어도 앞 거래가 이미 들어갔으니, 또 보내면 두 번 반영돼요.
 - `CallNotStoredError`(`pending`·`offline`·`busy` 등)나 넘겼는지 모르는 오류 뒤에는 새 요청을 권하지 말고 `reconcile()`만 다시 해요. 앞 거래가 아직 들어갈 수 있어요.

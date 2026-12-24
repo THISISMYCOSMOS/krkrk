@@ -15,7 +15,7 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 
 **무엇을 지키지 않나요.** 다른 기기, 지운 브라우저 데이터, 앱이 저장된 상태를 스스로 덮어쓰는 것은 못 막아요. 자세히: [지키지 않는 것](#지키지-않는-것)
 
-**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 20줄)
+**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 29줄)
 
 ## 설치
 
@@ -43,20 +43,23 @@ npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-l
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
+let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // 기다리던 요청의 결과
-    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과
+    sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // 지난번에 끊긴 요청의 소식
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요
 if (!voting.ok) show(voting.advice.text);               // 예: 이 기기에 비공개 데이터가 없어요
 else {
+  sending = sendButton.disabled = true; show('보내는 중이에요.');
   const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 오류를 던지지 않아요
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
-  if (!r.ok) show(r.advice.text);                       // 사람에게 보일 문장 하나
-  else if (r.earlier) show(r.earlier.advice.text);      // 앞서 누른 요청이 어떻게 됐는지
+  sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // 확인 중이면 onChange가 다시 켜요
+  show(r.ok ? '반영됐어요.' : r.advice.text);           // 실패마다 사람에게 보일 문장 하나
+  if (r.ok && r.earlier) show(r.earlier.advice.text);   // 앞서 누른 요청이 어떻게 됐는지
 }
 ```
 
-- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`와 `sendButton`은 앱 코드예요.
+- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`와 `sendButton`은 앱 코드예요. `show`에 둘째 값이 오면 문장 옆에 "확인" 버튼을 두고 누를 때 불러 주세요. 그래야 다음에 열 때 같은 소식이 또 나오지 않아요.
 - 실패하면 `advice`가 하나 있어요. 사람에게 보일 문장이거나, 앱이 알아서 체인을 다시 보면 되는 일이에요. 사람에게 무엇을 고르라고 하지 않아요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 안전해요.
 - `already-done`은 앞서 누른 요청이 이미 들어갔다는 뜻이에요. 이번 것은 보내지 않았어요. 하나 더 원하면 한 번 더 눌러요.

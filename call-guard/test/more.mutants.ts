@@ -1,5 +1,5 @@
 // Mutants of what was added last: replacing a contract's signing key (start/authority.ts, I100-I103), a refusal by the node (I110),
-// releaseUnsent (I120) and batch (I130). Same harness and rules as test/deploy.mutants.ts: each one is applied to a TEMPORARY COPY
+// releaseUnsent (I120), batch (I130), and what the acceptance round of 2026-12-24 found (I50 default, I140-I142, V-I19). Same harness and rules as test/deploy.mutants.ts: each one is applied to a TEMPORARY COPY
 // and is caught when a test fails there.
 //
 //   node test/more.mutants.ts                          # copy the working tree
@@ -23,11 +23,12 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/authority.unit.ts'];
+const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
+const S = 'start/index.ts', V = 'start/advice.ts', E = 'portable/export.ts', I = 'portable/import.ts', D = 'start/deploy.ts', W = 'vault/vault.ts';
 const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
@@ -80,6 +81,17 @@ const MUTATIONS: Mutation[] = [
     "calls.map((c) => [c.circuitId, ...(c.args ?? [])])", "calls.map(() => 0)"),
   one("B6", "I130", "호출 하나짜리 묶음을 받음", B,
     "calls.length < 2", "calls.length < 1"),
+  one("T1", "I50", "createCallGuard가 기본으로는 결과를 못 들은 같은 요청을 보냄", G, "opts.holdUntold ?? true", "opts.holdUntold ?? false"),
+  one("T2", "I140", "담을 것이 없어도 조용히 빈 파일을 만듦", E, "if (!taken.length && !signing.length && !deployments.length) throw", "if (false) throw"),
+  one("T3", "I140", "빠진 값이 있어도 말하지 않고 파일을 만듦", E, "if (skipped.length) throw", "if (false) throw"),
+  one("T4", "I140", "빈 파일을 복구하고 다 됐다고 함", I, "!report.rows.length ? 'none'", "!report.rows.length ? 'all'"),
+  one("T5", "V-I19", "vault를 쓰기 전부터 있던 값을 색인에 올리지 않음", W, "if (slot) await withKey(slot,", "if (false && slot) await withKey(slot,"),
+  one("T6", "I141", "끊긴 요청의 소식을 누른 순서로 주지 않음 (새것이 먼저)", S, "Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '')", "Date.parse(b.entry?.createdAt ?? '') - Date.parse(a.entry?.createdAt ?? '')"),
+  one("T7", "I141", "다른 탭의 요청이 끝난 것을 말하지 않음", S, "error.settled === undefined && said.advice.code === 'previous-call-open'", "false && said.advice.code === 'previous-call-open'"),
+  one("T8", "I142", "회로가 막은 요청을 다시 보내도 된다고 함", V, "/\\bfailed assert\\b/i.test(x.message)", "false"),
+  { id: 'T9', rule: 'I63', name: '둘째 배포 누름에 주소를 안 줌 (midnight-js가 감싼 오류를 못 알아봄)', patches: [
+    { file: D, from: "if (ended instanceof Stopped)", to: "if (error instanceof Stopped)" }, { file: D, from: "if (ended instanceof LandedAfterAll)", to: "if (error instanceof LandedAfterAll)" }] },
+  one("T10", "I141", "소식이 어느 누름인지 말하지 않음", V, "a.kind !== 'show' || Number.isNaN(d.getTime())", "true"),
 ];
 
 

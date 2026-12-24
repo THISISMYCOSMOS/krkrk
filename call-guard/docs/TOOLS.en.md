@@ -44,6 +44,37 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 ### portable: backup export and import
 
 - From `@proof-kit/call-guard/portable`: `exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri })` makes a `.cgbackup` file (text); `inspectBackup(file, ctx)` gives a verdict per key; `importBackup(file, ctx, choices?)` also writes. Inside is the official `PrivateStateExport`, outside the `call-guard/seal` envelope: no new crypto. Pending calls' journal entries travel too, and the importing device settles them from the chain.
+- **Backup in a Node app.** The start path is for browsers. In Node, wrap the store in the vault and call these two. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword` and `say` are your app's.
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises';
+import { Level } from 'level';
+import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
+import { createVault, memoryLocks } from '@proof-kit/call-guard/vault';
+import { BackupIncompleteError, exportBackup, fromVault, importBackup } from '@proof-kit/call-guard/portable';
+
+const vault = await createVault({ // give it the Level folder you already use: the states in it are backed up too
+  name: 'my-dapp', accountId: providers.walletProvider.getCoinPublicKey(), password: () => storePassword, networkId, indexerUri,
+  levelFactory: () => new Level(storeFolder), locks: memoryLocks(), signingKeys: 'include', // signingKeys: keep the contract maintenance keys in the vault and in the backup
+});
+const journal = new FileJournalStore('./call-guard-journal', storePassword);
+const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
+await guard.reconcile();
+
+async function backup(file: string, password: string) { // password: opens the file; not the store's password
+  try { await writeFile(file, (await exportBackup({ password, vault: fromVault(vault), journal, networkId, indexerUri, includeSigningKeys: true })).file); }
+  catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // nothing to put in, or not everything: no file is made. e.skipped says what is missing
+}
+async function restore(file: string, password: string) {
+  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri });
+  say(`${report.applied}: ${report.rows.map((r) => `${r.verdict} ${r.outcome}`).join(', ')}`); // applied 'none': nothing was written
+  await guard.reconcile(); // a file made in the middle of a request: ask the chain and finish it
+}
+```
+
+- **An empty file, or one that holds only part, is not made.** With nothing to put in, or a key left out because its call is under way, it throws `BackupIncompleteError` (`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`). To make it all the same, tell the person what is missing and give `partial: true`. `makeBackup()` of the start path says it in its sentence.
+- `applied: 'none'` in a restore's report means that nothing was written.
+- On a device that joined before, the maintenance key is not replaced by itself: choose `{ take: 'backup', seen }` with the row's `seen`.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
 - Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
 - **Wallet refusals (S8) and moving:** a refused call, one moved aside (`<slot>.r.<id>`) or one that went past refused calls (`passedBy`, `passedRefused`) is never carried; what guards a double landing is the aside entry in the source device's journal, so the key is refused clearly instead of carried half: export skips it as `busy`, a file holding such marks is `unreadable`, and an import onto a device with an aside entry on that key is `busy` until it settled (BACKUP-FORMAT section 5).

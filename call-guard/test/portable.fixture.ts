@@ -291,7 +291,7 @@ export async function finish(title: string) {
 import { exportBackup, importBackup, inspectBackup, type ImportContext, type ImportChoice, type ImportReport } from '../portable/index.ts';
 import { decode as decodeJ, encode as encodeJ, seal as sealJ, unseal as unsealJ, deriveKey as deriveJ, newSalt as saltJ } from './portable.src.ts';
 
-export const ctxOf = (dev: Device, extra: Partial<ImportContext> = {}): ImportContext => ({ password: BPW, vault: dev.port, guard: dev.guard, networkId: NETWORK_ID, anchor: dev.net, partial: true, ...extra });
+export const ctxOf = (dev: Device, extra: Partial<ImportContext> = {}): ImportContext => ({ password: BPW, vault: dev.port, guard: dev.guard, networkId: NETWORK_ID, anchor: dev.net, ...extra });
 export async function backupOf(dev: Device, extra: Partial<Parameters<typeof exportBackup>[0]> = {}) {
   return exportBackup({ password: BPW, vault: dev.port, journal: dev.journal, networkId: NETWORK_ID, anchor: dev.net, partial: true, ...extra });
 }

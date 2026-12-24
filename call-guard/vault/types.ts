@@ -80,7 +80,8 @@ export interface VaultOptions {
   /** 'off' (default): the six signing-key members go to `signingKeyDelegate` (required; `null` = this DApp never deploys). */
   signingKeys?: 'off' | 'include';
   signingKeyDelegate?: SigningKeyMembers | null;
-  levelFactory?: LevelFactory;
+  /** Outside a browser: `() => new Level(folder)`. Any abstract-level store; a fresh object for each call may open the same folder, one after another. */
+  levelFactory?: LevelFactory | ((name: string) => any);
   /** Web Locks to use. Default navigator.locks. Node has none: pass memoryLocks() (one table per process: every vault of the process that uses it serializes with the others on the same store). A LockManager of your own must be the same object for every vault on one store. */
   locks?: LockManagerLike;
   /** Where the password comes from, shown by environment() (ui 5.4). deviceSecret() providers are recognised. */

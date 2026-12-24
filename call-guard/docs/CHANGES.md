@@ -2,6 +2,7 @@
 
 > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
 
+- **독립 인수 검증에서 나온 문제 고치기 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I140–I143, V-I19. **바뀐 동작:** ① `createCallGuard`의 `holdUntold`가 기본 켬이에요: 결과를 못 들은 같은 요청은 한 번 멈춰요. 사람 없이 되풀이해 부르는 프로그램은 `holdUntold: false`를 주세요. ② `exportBackup()`은 담을 것이 없거나 일부만 담기면 `BackupIncompleteError`를 던져요(`partial: true`면 전처럼). ③ `levelFactory`로 연 vault는 전부터 있던 상태도 백업에 넣어요. ④ 회로의 `assert`에 막힌 요청은 `not-sent` 대신 `contract-refused`(`sendAgain: false`)예요. ⑤ 끊긴 요청의 소식은 새것이 마지막이고 누른 시각이 붙어요. ⑥ "처음 참여"를 잘못 누른 뒤 아무것도 안 했으면 백업으로 되돌아와요. ⑦ 배포의 둘째 누름에도 주소가 와요. ⑧ 다른 탭을 기다리라고 한 뒤 그 요청이 끝나면 `previous-done`이 와요. 시작 코드에 보내는 중·성공 문장과 "확인"이 들어가 29줄이 됐어요.
 - **여러 호출을 한 거래로 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I130. `contract.batch([...])`(시작 길), `guard.batch({ calls })`. midnight-js가 무작위로 섞는 호출 순서(midnight-js#1772)를 증명 전에 바로잡아요. `Sdk`를 직접 주는 앱은 `createUnprovenCallTx`가 `options.calls`를 다뤄야 묶음을 쓸 수 있어요.
 - **안 보낸 거래의 코인 풀기 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 새 조건 I120, 새 옵션 `releaseUnsent`(`createCallGuard`, `startCallGuard`), 새 경고 `release-unsent-failed`. 안 주면 전과 같아요.
 - **다른 사람에게 비공개 코인 보내기 (2026-12-24, 판 번호는 아직 0.1.1-rc3):** 시작 길에 `contract.callTxWith({ additionalCoinEncPublicKeyMappings })`, `guard.wrap()`에 같은 옵션. 키가 없으면 `recipient-key-missing`(전에는 `not-sent`, `sendAgain: true`라서 눌러도 끝없이 같았어요).

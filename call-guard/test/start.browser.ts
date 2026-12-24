@@ -105,8 +105,8 @@ try {
   // 1. a new participant; the notice; one code
   const A = await boot('A');
   assert.match(await text(A.page, 'say'), MISSING); assert.equal(await text(A.page, 'notice'), '');
-  await press(A.page, 'vote'); assert.match(await text(A.page, 'say'), MISSING, 'a press without a joined contract says why'); assert.equal(submits, 0);
-  await press(A.page, 'new'); await notice(A.page, NONE_YET);
+  assert.equal(await A.page.locator('#vote').isDisabled(), true, 'not joined: the button is off, and the sentence says why'); assert.equal(submits, 0);
+  await press(A.page, 'new'); assert.match(await text(A.page, 'say'), /^You have joined/); await notice(A.page, NONE_YET);
   await press(A.page, 'vote'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, NONE_YET);
   const f1 = await backup(A); await notice(A.page, null);
   assert.match(f1.said, /^A backup file for the wallet account connected now was made\. Save the file, and write the recovery code down/); assert.match(f1.code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/); assert.match(path.basename(f1.file), /^0-my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);

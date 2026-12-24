@@ -11,29 +11,38 @@
 
 노리는 것은 직접 짜지 않고도 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘"이 아니고, "같은 만큼"도 **아직 재지 않았어요**. 지금 근거는 [우리 시험](START-DETAILS.md#시험)뿐이에요.
 
-## 코드 (20줄)
+## 코드 (29줄)
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
+let joined = false, sending = false, checking = false;
+const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text); // 기다리라던 요청의 결과. 하나에 한 번만 와요
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
-    sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } }) // 아직 확인 중인 것이 없으면 버튼이 돌아와요
+    checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
-for (const r of cg.recovered) show(r.advice.text);          // 지난번에 끊긴 요청이 있었으면 문장 하나씩
+for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 새것이 마지막이에요
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
+let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
 async function vote(choice: number) {
-  if (!voting.ok) return show(voting.advice.text);
+  if (!voting.ok) return;
+  sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done'; // 다시 눌러도 될 때만 켬
-  if (!r.ok) return show(r.advice.text);                    // 결과마다 기본 권고 하나
-  if (r.earlier) show(r.earlier.advice.text);               // 이번 것은 끝났고, 앞서 누른 요청은 어떻게 됐는지
+  sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // 다른 것을 눌러도 될 때는 켜져 있어요
+  if (!r.ok) return show(r.advice.text);                    // 결과마다 문장 하나
+  show(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result;                                          // 체인에 들어갔고 저장까지 끝남
 }
 async function onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
-async function onRestoreButton(file: File, code: string) { show((await cg.restoreBackup(file, code)).advice.text); voting = await cg.join(spec); }
-async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()); } // 사람이 "처음 참여"를 눌렀을 때만
+async function onRestoreButton(file: File, code: string) {
+  const b = await cg.restoreBackup(file, code); show(b.advice.text);
+  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text);
+}
+async function onNewParticipantButton() {                   // 사람이 "처음 참여"를 눌렀을 때만
+  voting = await cg.joinAsNew(spec, freshPrivateState()); joined = voting.ok; button();
+  show(voting.ok ? '참여했어요. 백업 파일을 만들어 두세요.' : voting.advice.text);
+}
 ```
 
 **앱에 이미 있는 것:** `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
@@ -42,7 +51,7 @@ async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, fres
 
 | 이름 | 무엇 |
 |---|---|
-| `show(문장)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요 |
+| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 그것을 불러요. 지난번에 끊긴 요청이 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
 | `showCode(코드)` | 복구 코드. **화면에만** 보이고, 로그나 서버로 보내지 마세요. 파일 이름과 함께 적어 두게 하세요 |
 | 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요 |
@@ -59,6 +68,8 @@ function saveFile(file: File) {
 
 - `ok: true`면 끝이에요. `ok: false`면 `advice`가 꼭 하나 있어요. `advice.text`를 그대로 보이면 돼요. 고를 것은 없어요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 돼요. 앱이 스스로 다시 보내지는 마세요.
+- **끊긴 요청의 소식에는 누른 시각이 붙어요.** 예: "… (15:12에 누른 요청)". 여러 개면 오래된 것부터 오고 새것이 마지막이에요.
+- **회로가 막은 요청은 다시 보내지 말라고 해요**(`contract-refused`). 계약의 `assert`에 걸린 것이라 그대로 다시 눌러도 같아요. 버튼은 켜 두니 다른 것을 고를 수 있어요.
 - **"확인하고 있어요"로 끝난 요청의 결과는 `onChange`로 와요.** 들어갔는지, 못 들어갔는지, 지갑이 뒤늦게 거절했는지 한 번 말하고, 확인 중인 것이 없으면 버튼을 다시 켜요. 새로 고칠 필요가 없어요.
 - **증명이나 지갑이 1분 넘게 답하지 않으면** `onChange`가 "아직 아무것도 보내지 않았어요"라고 말하고 `cancelButton`이 보여요. 누르면 그 요청은 **나중에 답이 와도 보내지 않아요.** 바로 다시 눌러도 돼요. 저절로 끊지는 않아요: 증명은 몇 분 걸릴 수 있어요.
 - **끊긴 요청의 결과값도 남아 있어요.** 회로가 돌려준 값이 필요하면 `cg.recovered`·`onChange`의 줄이나 `earlier`에서 `result`를 읽어요([자세히](START-DETAILS.md#회로가-돌려준-값)).
@@ -99,7 +110,7 @@ async function onCreateButton() {
 2. **한 번에 한 기기에서만 써야 해요.** 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라지고, 다시 합치지 못해요.
 3. **이 기기를 쓸 수 있는 사람과 이 사이트의 코드는 데이터와 복구 코드를 읽을 수 있어요.** 브라우저 데이터를 지우면 백업 파일 말고는 남지 않아요.
 4. **다른 기기에서 보낸 요청은 몰라요.** 두 번 하면 안 되는 일은 계약이 막아야 해요. 회로에 `once()` 한 줄을 넣으면 어느 기기에서 눌러도 한 번만 들어가요([방법](START-DETAILS.md#once-어느-기기에서든-한-번)).
-5. `joinAsNew()`는 사람이 "처음 참여"를 눌렀을 때만 불러요. 전에 참여한 사람이 누르면 새 비밀로 시작해 예전 것과 갈라져요.
+5. `joinAsNew()`는 사람이 "처음 참여"를 눌렀을 때만 불러요. 전에 참여한 사람이 잘못 눌렀으면 **아무 요청도 보내기 전에** 백업 파일로 복구하세요. 그러면 파일의 데이터로 돌아와요. 요청을 하나라도 보낸 뒤에는 예전 것과 갈라져서 되돌리지 못해요.
 6. `cg.deploy`를 거치지 않은 배포(`deployContract`)의 끊김은 지키지 않아요. 다른 저장소에 있던 예전 데이터도 옮기지 않아요.
 
 나머지 한계, 정해 둔 값, 시험 결과는 [START-DETAILS.md](START-DETAILS.md)에 있어요.
