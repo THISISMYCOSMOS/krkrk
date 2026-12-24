@@ -1,0 +1,74 @@
+call-guard copies, app view and automatic backup mutation check (I80-I84, I90-I93), 2026-12-24T09:53:19.674Z
+source: git HEAD (e0193cf); node v22.23.5; copies: 1; stop at the first failing file
+tests (in this order): copies.unit.ts, autofile.unit.ts, vault.h13.ts
+copies: /tmp/call-guard-copies-mutants-Dynahs (the real sources untouched)
+
+baseline (unmutated copy): copies.unit.ts ok 14s, autofile.unit.ts ok 10s, vault.h13.ts ok 2s
+
+C1 [I80] 사본을 쓰지 않음: caught by copies.unit.ts
+    copies.unit.ts (18s): FAIL I81: the last writes of the store are gone after a power cut: the newest accepted value is put back, once, and the history goes on from it: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C2 [I80] 거부된 쓰기의 사본을 되돌리지 않음: caught by copies.unit.ts
+    copies.unit.ts (12s): FAIL I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C3 [I80] 사본을 못 쓰면 쓰기도 실패함: caught by copies.unit.ts
+    copies.unit.ts (13s): FAIL I80: a write the store refused leaves no copy; a copy that cannot be written does not stop the write; an unreadable one is ignored: QuotaExceededError: x :: at Object.put (file:///tmp/call-guard-copies-mutants-Dynahs/test/copies.unit.ts:52:115)
+C4 [I81] 뒤로 간 저장소를 되돌리지 않음: caught by copies.unit.ts
+    copies.unit.ts (20s): FAIL I81: the last writes of the store are gone after a power cut: the newest accepted value is put back, once, and the history goes on from it: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C5 [I81] 해시가 다르기만 하면 사본으로 덮음 (옛 판의 탭이 쓴 값을 잃음): caught by copies.unit.ts
+    copies.unit.ts (9s): FAIL I80-I82: random histories of writes, pages without copies, refused writes and power cuts: Error: Property failed after 3 tests :: at throwError (file:///home/user/krkrk/call-guard/node_modules/fast-check/lib/fast-check.js:1055:9)
+C6 [I81] 다른 망의 사본을 가져옴: caught by copies.unit.ts
+    copies.unit.ts (14s): FAIL I81: never across networks; offline, a lost store is looked at again once the chain answers: AssertionError [ERR_ASSERTION]: another chain :: + actual - expected
+C7 [I81] 망을 모르는 동안 본 것을 다시 보지 않음: caught by copies.unit.ts
+    copies.unit.ts (13s): FAIL I81: never across networks; offline, a lost store is looked at again once the chain answers: VaultStateMissingError: call-guard vault: nothing is stored for this contract and private state id on this device; nothing was written. Bring the state from the original device or a backup; call create() only for a new participant. :: at Object.open (file:///tmp/call-guard-copies-mutants-Dynahs/vault/vault.ts:579:56)
+C8 [I82] 판정 못 한 사본을 첫 값이 지움: caught by copies.unit.ts
+    copies.unit.ts (14s): FAIL I82: a first state written while the lost one cannot be judged yet (offline) keeps the lost one: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C9 [I83] 앱이 안 읽은 상태를 덮어씀: caught by copies.unit.ts
+    copies.unit.ts (15s): FAIL I83: a value without a hash (a Map) is told by its point in the history: unread is refused, read or written by this view is not: AssertionError [ERR_ASSERTION]: Missing expected rejection (VaultUnreadOverwriteError). :: at async file:///tmp/call-guard-copies-mutants-Dynahs/test/copies.unit.ts:60:3
+C10 [I83] 해시 없는 값은 안 읽었어도 덮어씀: caught by copies.unit.ts
+    copies.unit.ts (16s): FAIL I83: a value without a hash (a Map) is told by its point in the history: unread is refused, read or written by this view is not: AssertionError [ERR_ASSERTION]: Missing expected rejection (VaultUnreadOverwriteError). :: at async file:///tmp/call-guard-copies-mutants-Dynahs/test/copies.unit.ts:60:3
+C11 [I84] 앱이 바꾼 앞 값을 남기지 않음: caught by copies.unit.ts
+    copies.unit.ts (15s): FAIL I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C12 [I84] 거부된 쓰기가 남긴 값을 바꿈: caught by copies.unit.ts
+    copies.unit.ts (14s): FAIL I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+C13 [I84] 착지한 호출 아래로 되돌림: caught by copies.unit.ts
+    copies.unit.ts (16s): FAIL I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: :: true !== false
+C14 [I90] 저장된 것이 바뀌어도 파일을 다시 쓰지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C15 [I90] 빠진 요청이 있어도 말하지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (6s): AssertionError [ERR_ASSERTION]: the stored state did not change, the open request is what the file lacks
+C16 [I90] 답 없는 파일을 끝없이 기다림: caught by autofile.unit.ts
+    autofile.unit.ts (12s): const until = async (f                                  , what        ) => { for (let i = 0; i < 300; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error(what); };
+C17 [I90] 읽을 수 없는 자동 백업 기록이 보통 알림을 끔: caught by autofile.unit.ts
+    autofile.unit.ts (10s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C18 [I91] 넘기기 전에 파일을 쓰지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+C19 [I91] 느린 파일을 끝까지 기다림: caught by autofile.unit.ts
+    autofile.unit.ts (2s): AssertionError [ERR_ASSERTION]: 459.842079 ms
+C20 [I91] 다른 요청이 증명 중이면 파일을 못 씀: caught by autofile.unit.ts
+    autofile.unit.ts (6s): AssertionError [ERR_ASSERTION]: in the file at the hand-over
+C21 [I92] 다른 기기가 쓴 파일을 덮어씀: caught by autofile.unit.ts
+    autofile.unit.ts (9s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C22 [I92] 쓰다 죽으면 제 파일을 남의 것으로 봄: caught by autofile.unit.ts
+    autofile.unit.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C23 [I92] 끈 뒤에 끝난 쓰기가 다시 켬: caught by autofile.unit.ts
+    autofile.unit.ts (9s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C24 [I92] 탭 둘이 서로를 다른 기기로 봄: caught by autofile.unit.ts
+    autofile.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C25 [I93] 누르지 않았는데 허락을 물음: caught by autofile.unit.ts
+    autofile.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C26 [I93] 허락 없이 씀: caught by autofile.unit.ts
+    autofile.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C27 [I90] 없앤 파일을 다시 쓰지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C28 [S5] 잔액 부족을 그냥 못 보냄으로 말함: caught by autofile.unit.ts
+    autofile.unit.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+C29 [S5] 공간 부족으로 못 보낸 것을 보내지 않았다고 말하지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (5s): AssertionError [ERR_ASSERTION]: The input did not match the regular expression /not sent/. Input:
+C30 [I90] 돌아온 값을 파일에 든 것으로 봄 (A → B → A): caught by autofile.unit.ts
+    autofile.unit.ts (10s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C31 [I90] 못 쓴 파일을 스스로 다시 쓰지 않음: caught by autofile.unit.ts
+    autofile.unit.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+C32 [I84] 같은 값을 또 쓰면 앞 값을 잃음: caught by copies.unit.ts
+    copies.unit.ts (14s): FAIL I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: :: false !== true
+
+after restoring the copies: 5 patched files equal the source in every copy
+RESULT copies mutants: 32/32 caught
