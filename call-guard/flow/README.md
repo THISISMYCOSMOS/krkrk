@@ -78,6 +78,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `not-sent.insufficient-funds` | human | DAppConnectorAPIError `InsufficientFunds`(4.1.0), wasNotSent일 때만 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 잔액 채우기 |
 | `not-sent.wallet-refused` | human | WalletRefusedError(지갑이 submitTx에서 거절했다고 답함, 항목은 `refusedEntry`로 TTL+여유까지 남음, I35 S8) | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 사람이 거절함. retry(key)·새 call()은 guard.callTx로만 보냄(같은 guard가 그 항목을 먼저 체인에 묻고, 착지했으면 보내지 않음). 의도는 `sent: 'maybe'` 그대로 |
 | `not-sent.refused-until-ttl` | retry | 이 의도 항목의 `pending`, reason `refused-until-ttl`(거절된 항목이 아직 체인에 없음, 다음 호출을 막지 않음) | guard.callTx로 다시 보냄(드라이브당 최대 maxRetries회). guard가 그 항목을 먼저 체인에 묻고 옆으로 옮김(착지했으면 RefusedCallLandedError). 사람 판정 뒤의 resume()은 보내지 않음 |
+| `not-sent.node-refused` | human | CallNotStoredError 또는 이 의도 항목의 `pending`, reason `node-refused`(노드가 받지 않음, 체인에도 없음, I110) | 멈춤: 그사이 값이 바뀌었을 수 있어 사람이 정함. retry(key)는 guard가 앞 항목을 먼저 체인에 묻고 옆으로 옮긴 뒤 새로 보냄(착지했으면 보내지 않음) |
 | `not-sent.wallet-rejected` | human | DAppConnectorAPIError `Rejected`·`PermissionRejected`, wasNotSent일 때만 | 멈춤. 의도를 남기고 사람에게 넘김(자동 resume은 보내지 않음): 사람이 거절함 |
 | `checking.stale` | wait | StaleDecisionError | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `checking.pending-call` | wait | PendingCallError(settled 없음 또는 stored·dropped) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |

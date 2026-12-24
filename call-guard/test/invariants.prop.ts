@@ -678,7 +678,7 @@ const expand = (s: Step): Step[] => (s.t !== 'refusedThen' ? [s] : [
 /** ACCEPTANCE-RC3 #2: the settling window of a refused call in the scenarios that use it (virtual time). */
 const WINDOW = 30_000;
 const MARGIN = 120_000;
-const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'refused-landed': 'stored', 'landed-untold': 'stored', resent: 'pending', 'hand-over-refused': 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
+const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pending', 'not-on-chain': 'pending', 'refused-until-ttl': 'pending', 'node-refused': 'pending', 'refused-landed': 'stored', 'landed-untold': 'stored', resent: 'pending', 'hand-over-refused': 'pending', 'no-wallet-answer': 'pending', 'double-landing': 'conflict', 'fail-entirely': 'dropped', expired: 'dropped', 'never-sent': 'dropped',
   'fail-fallible': 'undecidable', 'cross-era': 'undecidable', 'no-tx-ids-or-ttl': 'undecidable', 'not-looked-at': 'offline', invariant: 'offline' };
 
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
@@ -821,7 +821,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         W.newRefused.add(e.id);
         // I47 (independent review 2026-12-23): or it is passed over: the wallet refused its last hand-over late (nobody was told "refused"),
         // and a clearly different request is pressed now. Then its time is that refusal's
-        if (its?.lastNo && e.refused === e.noResend && W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its.req!) === false)) {
+        // I110: a press of anything on this private state goes past one the NODE refused after its caller had been answered
+        if (e.refusedBy === 'node' && (its as any)?.nodeNo && e.refused === e.noResend && W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope)) { W.toldRefused.add(e.id); (its as any).passedOver = true; count('I110 refused by the node late: passed over'); }
+        else if (its?.lastNo && e.refused === e.noResend && W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its.req!) === false)) {
           W.toldRefused.add(e.id); (its as any).passedOver = true; count(`I47 refused late, another request pressed: passed over${e.resent ? ' (a send again was refused)' : ''}`);
           if (e.refused !== new Date((its as any).refusedAt).toISOString() && (cur as any)?.noResend) bad(`I47 ${its.tag} passed over with ${e.refused} as the time of its last refusal (${new Date((its as any).refusedAt).toISOString()})`);
         }
@@ -915,6 +917,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (f.resent) {
         count('I47 sent again');
         const e = [...(await inner.list()).entries].find((x) => x.txIds?.some((i) => tx.ids.includes(i)));
+        if (e?.refusedBy === 'node') bad(`I110 ${tx.tag} sent again although the node had refused these bytes`);
         if (!e || e.refused || e.landed || e.noResend) bad(`I47 ${tx.tag} sent again although ${!e ? 'no entry journals it' : e.landed ? 'it is a marker' : 'its entry says the wallet refused it (the refusal of the last hand-over goes with the count, before the next one)'}`);
         // a refusal of a hand-over is not final (a locked wallet says the same): a press sends the same bytes on at once, also after
         // RESEND_MAX; by itself the guard does so only after a refused send again, and at most RESEND_MAX times
@@ -945,9 +948,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return said(); }
         // the same bytes meet the same refusal: the node's 1010 is final for these bytes, and a wallet
         // that refused them asks again (here: refuses again)
-        if (tx.node === 'reject') { count('I47 sent again: the node refuses it again'); throw new Error('1010: Invalid Transaction: Custom error'); }
+        if (tx.node === 'reject') { (tx as any).nodeNo = true; count('I110 sent again: the node refuses it'); throw new Error('1010: Invalid Transaction: Custom error'); }
         if (tx.node === 'refused') { refusedNow(); count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
-        if (W.now > tx.ttl) { count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
+        if (W.now > tx.ttl) { (tx as any).nodeNo = true; count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
         tx.arrived = true; tx.entryId = e?.id; (tx as any).viaResend = true; count('I47 sent again: arrived'); // (not this call's own hand-over)
         const at = W.now + Math.max(0, tx.landSec) * 1000;
         tx.lands = ({ land: [{ at, status: 'SucceedEntirely' }], never: [], fail: [{ at, status: 'FailEntirely' }], partial: [{ at, status: 'FailFallible' }],
@@ -996,11 +999,11 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (gone && x.slot !== undefined && x.passedBy !== e?.id) count('I35/S8 a call went out beside a refused call that can no longer land (not marked)');
         if (x.slot !== undefined && e && !gone) {
           if (x.passedBy !== e.id) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag}, which is not marked passed by it (passedBy ${x.passedBy})`);
-          if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
+          if (x.refusedBy === 'node') count('I110 went past one the node refused'); else if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
           count('I35/S8 a call went out beside a refused call (both marked)');
         }
       }
-      if (tx.node === 'reject') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error'); }
+      if (tx.node === 'reject') { W.nodeRejected = true; (tx as any).nodeNo = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; refusedNow(); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       if (tx.node === 'silentLost') { count('I49 no answer, nothing left the wallet'); return silent(e?.id); }
@@ -1013,7 +1016,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (tx.node === 'arrivedErr') throw new Error('ECONNRESET after send');
       if (tx.node === 'disconnected') throw Object.assign(new Error('The connection to the wallet was lost'), { type: 'DAppConnectorAPIError', code: 'Disconnected', reason: 'Disconnected' });
       if (tx.node === 'relayRefused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; refusedNow(); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
-      if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error (retry of a tx that already arrived)'); }
+      // 244: the node's answer for a copy of what is in a block, also when that made it stale (devnet, test/devnet/node-refused.ts)
+      if (tx.node === 'retry1010') { W.nodeRejected = true; throw new Error('1010: Invalid Transaction: Custom error: 244'); }
       return tx.ids[0];
     },
   });
@@ -1257,7 +1261,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   async function told(r: { v?: any; e?: any; crashed?: true }, req: string | undefined) {
     if (r.v?.earlier || r.e?.earlier) { const x = r.v?.earlier ?? r.e.earlier; count(`I50 earlier: ${x.outcome}, sameRequest ${x.sameRequest}`); const t = W.byId.get(x.entry?.txIds?.[0] ?? ''); if (t?.req && !t.markedRefused && x.sameRequest !== (req === undefined ? undefined : sameReq(req, t.req))) bad(`I50 earlier.sameRequest ${x.sameRequest}: this request ${req}, the earlier one ${t.req}`); if (t && x.outcome === 'dropped' && visible(t)) bad(`I1 earlier says dropped, but ${t.tag} landed`); }
     // I35 (CE1): the caller hears "refused" from WalletRefusedError, or from the detail of an error whose refusal could not be journaled for sure
-    if (r.e instanceof WalletRefusedError) W.toldRefused.add(r.e.refusedEntry.id); if (r.e instanceof CallNotStoredError && /said it refused to send it/.test(r.e.detail)) W.toldRefused.add(r.e.entry.id);
+    if (r.e instanceof WalletRefusedError) W.toldRefused.add(r.e.refusedEntry.id); if (r.e instanceof CallNotStoredError && r.e.reason === 'node-refused') { W.toldRefused.add(r.e.entry.id); count('I110 the node refused it: marked, and the caller told'); } if (r.e instanceof CallNotStoredError && /said it refused to send it/.test(r.e.detail)) W.toldRefused.add(r.e.entry.id);
     if (r.crashed) for (const id of W.newRefused) W.toldRefused.add(id); // the process died in the call that was about to say so
     if (r.e instanceof RefusedCallLandedError) for (const i of (r.e.entry.txIds ?? []).slice(0, 1)) { const t = W.byId.get(i); if (t) { if (W.told.has(t.tag)) count('RC3#1 told again (its entry could not be removed)'); W.told.add(t.tag); } }
     if (r.v?.txId) { const t = W.byId.get(r.v.txId); if (t) W.told.add(t.tag); }
@@ -1394,7 +1398,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // landed, cannot be judged here (another era or network, damaged, unreadable) or the indexer cannot say
       if (slot0?.noResend && !slot0.refused && !slot0.landed && r.e instanceof PendingCallError && !(r.e instanceof RefusedCallLandedError) && r.e.settled?.entry?.id === slot0.id && r.e.settled.outcome === 'pending') {
         const x = W.byId.get(slot0.txIds?.[0] ?? ''); const same = x?.req === undefined ? undefined : sameReq(reqName(reqOf(s)), x.req);
-        if (same === false && !s.cut && !s.sw && !W.down && eraOf(slot0) === W.era) bad(`I47 ${reqName(reqOf(s))} was held up by ${x!.tag} (${x!.req}), whose last hand-over the wallet refused: ${r.e.settled.reason}`);
+        if ((same === false || slot0.refusedBy === 'node') && !s.cut && !s.sw && !W.down && eraOf(slot0) === W.era) bad(`I47 ${reqName(reqOf(s))} was held up by ${x!.tag} (${x!.req}), whose last hand-over the wallet refused: ${r.e.settled.reason}`);
         count(`I47 refused late, held: ${same === undefined ? 'cannot be compared' : same ? 'the same request' : 'another one (cut, down or another era)'}`);
       }
       if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived && !(t as any).viaResend).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }

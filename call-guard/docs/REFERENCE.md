@@ -63,6 +63,7 @@ else {
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
 | `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`), 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
+| `node-refused` | 노드가 받지 않음(그사이 다른 사람이 먼저 바꿈 등, I110). 다시 누르면 앞 요청을 체인에 먼저 묻고(거절부터 30초) 새 거래로 보냄 | `show` | 예 |
 | `deployed` | 끊겼던 계약 배포(`cg.deploy`)가 체인에 있고, 서명 키와 첫 비공개 데이터를 저장함. 앞서 누른 배포가 이미 끝나 있어 이번 것을 안 보낸 때도 이것(주소는 `contractAddress`) | `show` | 아니요 |
 | `done-elsewhere` | `once()`를 쓰는 요청이 이미 원장에 있음(I71). 이 기기에는 그것을 한 기록이 없음: 다른 기기에서 했거나, 여기서 했고 결과를 이미 들음 | `show` | 아니요 |
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
@@ -337,7 +338,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **앞을 잘라 낸 인덱서(I14).** 머리는 있는데 block 1이 없는 인덱서로는 보내지 않아요(`NotSentError`: "Point indexerUri at an indexer with the whole chain"). 그 전에 보낸 항목은 그런 답의 "없음"으로 지우지 않고(`offline`), 체인 시간이 TTL + 여유를 넘으면 `discard(key, { id, force: true, reason })`가 나갈 길이에요.
 - **초 단위 TTL을 거부해요(I42).** `sdk.inspect`가 준 TTL이 `< 1e12`면 `submitting`을 적기 전에 `NotSentError`예요.
 - **노드 거절 판정을 좁혔어요(I35 7).** 노드 거절이라는 말(오류 문장에만 써요)은 "Invalid Transaction" 또는 `1010:` 꼴이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요.
-- **일지 항목은 27칸이에요.** `refused`·`landed`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 R5의 `noResend`, R7의 `req`가 더해졌어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)). 예전 항목은 그대로 읽어요.
+- **일지 항목은 31칸이에요.** `refused`·`landed`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`와 R5의 `noResend`, R7의 `req`, X2의 `mayCancel`·`cancelled`·`result`, I110의 `refusedBy`가 더해졌어요([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)). 예전 항목은 그대로 읽어요.
 - **옆 도구도 따라왔어요(FIX12).** ui는 `WalletRefusedError`(`not-sent.wallet-refused`, 보낼 수 있지만 "앞 요청을 먼저 확인해요")와 `RefusedCallLandedError`(`done.refused-landed`)를 따로 보이고, `entry.refused`가 붙은 `stored`는 "결국 반영됐어요"로 바꿔요. 시작 길(`start`)은 `wallet-refused`·`refused-landed`·`refused-gone`·`double-landing` 권고를 줘요([docs/START.md](START.md)). flow는 지갑 거절을 "안 보냄" 증거로 받지 않고 사람에게 넘기며, 다시 보내기는 `guard.callTx`로만 해요. portable은 S8 표시가 있는 항목과 옆 항목이 있는 키를 옮기지 않아요(분명한 거부, [docs/BACKUP-FORMAT.md](BACKUP-FORMAT.md) 5절).
 
 ### 0.1.1-rc3 고침(독립 인수): 다시 누름, 표식, 다른 망의 저장소

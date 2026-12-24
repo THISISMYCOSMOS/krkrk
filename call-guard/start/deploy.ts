@@ -13,7 +13,7 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
-import { createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
@@ -162,7 +162,7 @@ export function createDeploys(d: DeployDeps) {
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
+      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -322,6 +322,7 @@ export function createDeploys(d: DeployDeps) {
         if (x instanceof LandedAfterAll) { const way = await inTheWay(await settle(), id).catch(() => null); if (way) return way; }
       }
       if (!address) return notSent(error);
+      if (error instanceof CallNotStoredError && error.reason === 'node-refused' && error.entry?.id) refusedAt.set(error.entry.id, performance.now()); // I110
       if (wasRefused(error)) { const e = (error as { refusedEntry?: { id?: string } }).refusedEntry; if (e?.id) refusedAt.set(e.id, performance.now()); }
       return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}) };
     }

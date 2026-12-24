@@ -14,7 +14,7 @@ export type AdviceCode =
   | 'saved' | 'not-sent' | 'did-not-land' | 'checking' | 'offline' | 'previous-call-open'
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
   | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
-  | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
+  | 'wallet-refused' | 'node-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
   // I54: a request that has handed nothing over yet after a while (onChange, with cancel()), and what became of cancel()
   | 'not-sent-yet' | 'cancelled' | 'cancel-too-late'
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
@@ -109,17 +109,21 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 보내면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
     en: 'The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.',
   },
+  'node-refused': {
+    ko: '네트워크가 이 요청을 받지 않았어요. 그사이 다른 사람이 먼저 바꿨을 수 있으니, 지금 값을 확인하고 원하면 다시 해 주세요. 이 기기에서 다시 하면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
+    en: 'The network did not accept this request. Somebody else may have changed something first, so please check what you see now and make it again if you still want to. On this device it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.',
+  },
   'refused-landed': {
-    ko: '지갑이 거절했다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요.',
-    en: 'The request the wallet said it refused got onto the chain after all and is now saved on this device. There is no need to send it again.',
+    ko: '거절됐다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요.',
+    en: 'The request that was said to be refused got onto the chain after all and is now saved on this device. There is no need to send it again.',
   },
   'refused-gone': {
-    ko: '지갑이 거절했던 앞 요청은 끝내 체인에 들어가지 않았어요. 그 뒤에 한 요청은 그대로예요.',
-    en: 'The earlier request the wallet refused never got onto the chain. The request made after it is not affected.',
+    ko: '거절된 앞 요청은 끝내 체인에 들어가지 않았어요. 그 뒤에 한 요청은 그대로예요.',
+    en: 'The earlier request that was refused never got onto the chain. The request made after it is not affected.',
   },
   'double-landing': {
-    ko: '지갑이 거절했다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Both the request the wallet said it refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
   },
   'done-elsewhere': {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
@@ -345,18 +349,18 @@ export const SAY = {
   },
   /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
   earlierGivenUp: {
-    ko: '앞서 누른 요청은 지갑이 승인하지 않아서 더 보내지 않아요. 아직 원하면 그 요청을 다시 눌러 주세요.',
-    en: 'The wallet did not approve the request you made before this one, so it is not sent any more. If you still want it, please make that request again.',
+    ko: '앞서 누른 요청은 거절돼서 더 보내지 않아요. 아직 원하면 그 요청을 다시 눌러 주세요.',
+    en: 'The request you made before this one was refused, so it is not sent any more. If you still want it, please make that request again.',
   },
   /** A refused request moved aside for a later one, not on the chain (recover(), `recovered`; onChange leaves it out: nothing waits for it). */
   refusedAside: {
-    ko: '지갑이 거절했던 앞 요청이 혹시 늦게 체인에 들어가는지 확인하고 있어요. 지금 할 일은 없고, 다른 요청은 그대로 해도 돼요.',
-    en: 'An earlier request the wallet refused is being watched in case it still gets onto the chain. There is nothing to do now, and you can go on with other requests.',
+    ko: '거절된 앞 요청이 혹시 늦게 체인에 들어가는지 확인하고 있어요. 지금 할 일은 없고, 다른 요청은 그대로 해도 돼요.',
+    en: 'An earlier request that was refused is being watched in case it still gets onto the chain. There is nothing to do now, and you can go on with other requests.',
   },
   /** 'refused-landed' on the press of a different request: that one was not sent (it was built on the state before the refused one landed). */
   refusedLandedOther: {
-    ko: '지갑이 거절했다던 앞 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 방금 누른 요청은 보내지 않았으니 다시 눌러 주세요.',
-    en: 'An earlier request the wallet said it refused got onto the chain after all and is now saved on this device. The request you just made was not sent, so please make it again.',
+    ko: '거절됐다던 앞 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 방금 누른 요청은 보내지 않았으니 다시 눌러 주세요.',
+    en: 'An earlier request that was said to be refused got onto the chain after all and is now saved on this device. The request you just made was not sent, so please make it again.',
   },
   // deploy() (I60-I65). 'deployed' three times, 'checking', 'previous-call-open', 'did-not-land', 'wallet-refused', 'landed-but-changed', 'other-account'
   /** The press that is held, once: the one before it landed and nobody had been told. */
@@ -369,8 +373,8 @@ export const SAY = {
     en: 'The contract is deployed and what you need for it (its signing key and so on) is saved on this device, but this page could not connect to it just now. Please do not deploy again; reload this page. Contract address: {address}',
   },
   deployRefusedLanded: {
-    ko: '지갑이 거절했다던 배포가 결국 체인에 들어갔고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
-    en: 'The deployment the wallet said it refused got onto the chain after all, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
+    ko: '거절됐다던 배포가 결국 체인에 들어갔고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'The deployment that was said to be refused got onto the chain after all, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
   },
   deployChecking: {
     ko: '배포가 체인에 들어갔는지 확인하고 있어요. 다시 배포하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인하고 계약 주소를 알려 드려요.',
@@ -383,6 +387,10 @@ export const SAY = {
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
+  },
+  deployNodeRefused: {
+    ko: '네트워크가 배포를 받지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The network did not accept the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
   },
   deployRefused: {
     ko: '지갑에서 배포를 승인하지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
@@ -403,16 +411,16 @@ export const SAY = {
   },
   /** The request in the way is one the wallet refused: it is watched until it can no longer land, whatever else happens. */
   backupHeldRefused: {
-    ko: '지갑이 거절한 앞 요청이 늦게라도 체인에 들어가는지 지켜보고 있어서 백업 파일을 만들지 않았어요. {min}분쯤 뒤에 다시 해 주세요.',
-    en: 'An earlier request the wallet refused is still being watched in case it gets onto the chain after all, so no backup file was made. Please try again in about {min} minutes.',
+    ko: '거절된 앞 요청이 늦게라도 체인에 들어가는지 지켜보고 있어서 백업 파일을 만들지 않았어요. {min}분쯤 뒤에 다시 해 주세요.',
+    en: 'An earlier request that was refused is still being watched in case it gets onto the chain after all, so no backup file was made. Please try again in about {min} minutes.',
   },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
   },
   refusedLandedFirst: {
-    ko: '지갑이 거절했다던 앞 요청이 결국 체인에 들어가 이 기기에 저장돼 있어서 복구를 멈췄어요. 그래도 복구하려면 다시 해 주세요.',
-    en: 'An earlier request the wallet said it refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
+    ko: '거절됐다던 앞 요청이 결국 체인에 들어가 이 기기에 저장돼 있어서 복구를 멈췄어요. 그래도 복구하려면 다시 해 주세요.',
+    en: 'An earlier request that was said to be refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
   },
   nothingToBackUp: {
     ko: '이 기기에는 아직 비공개 데이터가 없어서 백업 파일을 만들지 않았어요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
@@ -442,13 +450,13 @@ export const SAY = {
     en: 'An interrupted request reached the chain. There is no need to make it again.',
   },
   refusedLandedPlain: {
-    ko: '지갑이 거절했다던 요청이 결국 체인에 들어갔어요. 다시 보내지 않아도 돼요.',
-    en: 'The request the wallet said it refused got onto the chain after all. There is no need to send it again.',
+    ko: '거절됐다던 요청이 결국 체인에 들어갔어요. 다시 보내지 않아도 돼요.',
+    en: 'The request that was said to be refused got onto the chain after all. There is no need to send it again.',
   },
   /** 'double-landing': the refused one landed after the person had pressed the same request again. */
   twicePlain: {
-    ko: '지갑이 거절했다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
-    en: 'The request the wallet said it refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
+    ko: '거절됐다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
+    en: 'The request that was said to be refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
   },
   partlyPlain: {
     ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
@@ -571,12 +579,13 @@ export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: A
  * it was moved aside (a later call stepped past it: key <slot>.r.<id>, entry.slot).
  */
 /** plain (I56): a call without private state; passed: a later press of the same request went past it. */
-export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string; plain?: boolean; passed?: boolean }
+export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string; plain?: boolean; passed?: boolean; /** I110: the node refused it, not the wallet. */ node?: boolean }
 /** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
-export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
+export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; refusedBy?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
   ...(r.reason !== undefined ? { reason: r.reason } : {}),
   ...(r.fault !== undefined ? { fault: r.fault } : {}),
   ...(r.entry?.refused ? { refused: true } : {}),
+  ...(r.entry?.refusedBy === 'node' ? { node: true } : {}),
   ...(r.entry?.privateStateId === '' ? { plain: true } : {}),
   ...(r.entry?.passedBy ? { passed: true } : {}),
   ...(isSideKey(r.key) || (typeof r.entry?.slot === 'string' && r.entry.slot !== '') ? { aside: true } : {}),
@@ -593,9 +602,11 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // moved aside and gone: the later call stands; sending "the same request" again would be a second one
     if (outcome === 'dropped' && d.aside) return { advice: show('refused-gone', c), sendAgain: false };
     // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
-    if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show('wallet-refused', c), sendAgain: true };
+    if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show(d.node ? 'node-refused' : 'wallet-refused', c), sendAgain: true };
     if (outcome === 'pending' && d.aside) return { advice: saying(auto('checking', c), 'refusedAside', c), sendAgain: false };
   }
+  // I110: the node refused it: pressing it again makes a new transaction, after the chain was asked about this one
+  if (outcome === 'pending' && d.reason === 'node-refused') return { advice: show('node-refused', c), sendAgain: true };
   // I47: the wallet (locked, or the person said no) refused the last hand-over: pressing that same request again sends the same transaction
   if (outcome === 'pending' && d.reason === 'hand-over-refused') return { advice: saying(show('wallet-refused', c), 'handOverRefused', c), sendAgain: true };
   // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
@@ -621,7 +632,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
 /** 'refused': the wallet refused (S8: it may still land; sending again here checks first). 'already-done': an earlier request (refused, or not to be sent again) landed; this one was not sent. */
 export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | 'did-not-land' | 'needs-person' | 'stopped' | 'unknown';
 export const statusOf = (code: AdviceCode): CallStatus =>
-  code === 'wallet-refused' || code === 'authority-refused' ? 'refused'
+  code === 'wallet-refused' || code === 'node-refused' || code === 'authority-refused' ? 'refused'
   : code === 'refused-landed' || code === 'deployed' || code === 'authority-replaced' || code === 'done-elsewhere' ? 'already-done'
   : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
     : code === 'checking' || code === 'authority-checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
@@ -693,6 +704,7 @@ export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { adv
   if (d.outcome === 'conflict') return say('landed-but-changed', 'deployChanged');
   if (d.outcome === 'pending' || d.outcome === 'busy') {
     if (d.passed) return say('checking', 'refusedAside');
+    if (d.node || d.reason === 'node-refused') return say('node-refused', 'deployNodeRefused', true);
     if (d.refused) return say('wallet-refused', 'deployRefused', true); // (not 'hand-over-refused': it was taken before, and can land)
     return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');
   }

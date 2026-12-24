@@ -117,8 +117,8 @@ for (const whose of ['another device', 'this one', 'nobody']) { // the node refu
   if (whose === 'another device') {
     elsewhere(r, false); let n = 0; a.hooks.afterSubmit = () => { n++; }; elsewhere(await a.claim('claim'), false); delete a.hooks.afterSubmit; assert.equal(n, 0, 'pressed again: its own open transaction is not handed over once more'); const row = (await a.cg.recover())[0]; assert.deepEqual([row.outcome, row.advice.code, row.sendAgain], ['pending', 'done-elsewhere', false], 'never "wait" after it');
     expire(w.io); const end = (await a.cg.recover())[0]; assert.deepEqual([end.outcome, end.advice.code, end.sendAgain], ['dropped', 'done-elsewhere', false], 'never "again" after it'); assert.ok(!a.told.some((x) => x === 'checking' || x === 'did-not-land'), a.told.join());
-  } else assert.deepEqual([r.status, r.advice.code], ['waiting', 'checking']);
-  if (whose === 'this one') { assert.equal(a.told.at(-1), 'saved', 'onChange has the last word'); assert.equal((await a.held()).votes, 1); }
+  } else assert.deepEqual([r.status, r.advice.code], ['refused', 'node-refused']);
+  if (whose === 'this one') { assert.equal(a.told.at(-1), 'refused-landed', 'onChange has the last word'); assert.equal((await a.held()).votes, 1); }
   a.cg.stop();
 }
 ok('the node refused it before the other one is to be seen: the ledger is asked for a while, then done elsewhere, and nothing says "wait" or "again" after it; when it was this very transaction it is saved and told');

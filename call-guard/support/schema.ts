@@ -12,7 +12,7 @@ const entryInfoSchema = {
     key: str, id: str, contractAddress: str, privateStateId: str, circuitId: str, phase: str, prevHash: str, nextHash: str, ttl: str, network: str, origin: str, scope: str, era: str,
     // I35: when the wallet said it refused this call (ISO time) / that call was seen landed and its state is saved: the app
     // has not told the user yet. Without them a marker reads as a call still waiting for the chain.
-    refused: str, landed: str,
+    refused: str, refusedBy: str, landed: str,
     // I47: how often its journaled bytes were sent again / when the wallet refused the last hand-over after the call had ended (ISO time):
     // why an entry still open waits for a press. A count and a time: no wallet text, no tx bytes (`tx` stays out).
     resent: { type: 'integer', minimum: 0 }, noResend: str,

@@ -9,3 +9,4 @@ test/voting/witnesses.ts
 dist/
 node_modules/
 *.tgz
+/logs/

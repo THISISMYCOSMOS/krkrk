@@ -52,6 +52,9 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(to.refused !== '' || !!to.landed, 'I50', 'an empty refusal on a call that is not marked as landed');
   // I50: the fingerprint of the request is written when the slot is taken and never changes
   invariant(from.req === to.req, 'I13', 'the request fingerprint of the entry changed');
+  // I110: who refused is written with the refusal and stays; the bytes the node refused are never sent again
+  invariant(from.refusedBy === to.refusedBy || (from.refusedBy === undefined && !!(to.refused || to.noResend)), 'I110', 'who refused this call was changed, or is recorded without a refusal');
+  invariant(from.refusedBy !== 'node' || (to.resent ?? 0) === (from.resent ?? 0), 'I110', 'bytes the node refused are sent again');
   invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
   invariant(!from.tx || from.tx === to.tx || (to.tx === undefined && !!to.landed && !to.refused), 'I13', 'the journaled tx bytes changed'); // (I50: a marker needs them no more)
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');

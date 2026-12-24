@@ -147,11 +147,11 @@ export function stepCall(m: CallModel, input: CallInput): Step<CallModel, CallEf
     case 'callSettled': return same(go({ ...m, closed: close(m.closed, m.entryId) }, { state: 'done', entryId: m.entryId, terminal: true }, RANK.settled));
     case 'callFailed': {
       const t = fromError(input.error);
-      // not sent: this call's entry is gone (I35), so its late events must not move the screen. Two S8 exceptions:
+      // not sent: this call's entry is gone (I35), so its late events must not move the screen. S8 exceptions (and I110's: a call the node refused keeps its entry too):
       // WalletRefusedError keeps its entry (refusedEntry, the screen's entryId): its late landing must still move the
       // screen to "it went through after all"; RefusedCallLandedError ends both this call's entry (not sent) and the
       // refused one (stored).
-      const ends = (t.state === 'not-sent' && t.reason !== 'wallet-refused') || (t.state === 'done' && (t.reason === 'refused-landed' || t.reason === 'landed-untold'));
+      const ends = (t.state === 'not-sent' && t.reason !== 'wallet-refused' && t.reason !== 'node-refused') || (t.state === 'done' && (t.reason === 'refused-landed' || t.reason === 'landed-untold'));
       const base = ends ? { ...m, closed: close(m.closed, m.entryId) } : m;
       return apply(base, t, t.state === 'checking' ? 0 : RANK.settled, input.at);
     }

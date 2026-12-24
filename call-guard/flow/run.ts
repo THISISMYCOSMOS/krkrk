@@ -198,6 +198,8 @@ const walletRefusal = (e: unknown): e is { refusedEntry: { id: string; txIds?: r
  * The entry a callTx error names as its own: CallNotStoredError (handed over, not stored), or WalletRefusedError's kept
  * entry (S8: the wallet may have relayed it). Never a PendingCallError's.
  */
+/** I110: the node refused it, and its entry is marked refused, as a wallet refusal is. */
+const nodeRefusal = (e: unknown): boolean => isObj(e) && e.reason === 'node-refused' && isObj(e.entry) && !!e.entry.refused;
 function ownEntry(e: unknown): { id: string; txIds?: string[] } | undefined {
   if (walletRefusal(e)) return { id: e.refusedEntry.id, ...(Array.isArray(e.refusedEntry.txIds) ? { txIds: e.refusedEntry.txIds.map(String) } : {}) };
   if (!isObj(e) || wasNotSent(e) || typeof e.outcome !== 'string' || typeof e.journal !== 'string' || !isObj(e.entry) || typeof e.entry.id !== 'string') return undefined;
@@ -412,7 +414,7 @@ export function createFlow(o: FlowOptions) {
         if ((wasNotSent(err) && !refusedLate) || own) {
           // not sent: no entry of this send is on the chain (a PendingCallError names another call's entry); handed
           // over: the error names this send's entry, whatever the events said
-          const refused = walletRefusal(err);
+          const refused = walletRefusal(err) || nodeRefusal(err);
           const ok = await put(h, (c) => {
             const n: Intent = { ...c }; delete n.entryId; delete n.txIds;
             if (own) { n.entryId = own.id; if (own.txIds?.length) n.txIds = own.txIds; }

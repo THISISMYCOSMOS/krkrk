@@ -63,6 +63,7 @@ else {
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
 | `wallet-refused` | the wallet said it refused (`WalletRefusedError`), or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
+| `node-refused` | the node did not accept it (somebody else changed it first, for example; I110). Pressed again, it asks the chain about the earlier one first (30 s from the refusal) and sends a new transaction | `show` | yes |
 | `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `done-elsewhere` | a request with `once()` is on the ledger already (I71), and this device has no record of having done it: it was done on another device, or here and its result was told | `show` | no |
 | `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
@@ -215,7 +216,7 @@ Fixes from the adversarial review (2026-12-22) and the T3 result; the sentences 
 - **A pruned indexer (I14).** An indexer with a head but no block 1 gets nothing sent (`NotSentError`: "Point indexerUri at an indexer with the whole chain"). Entries sent before are never dropped on its "absent" (`offline`); past TTL + margin, `discard(key, { id, force: true, reason })` is the way out.
 - **A TTL in seconds is refused (I42)** in `callTx` too: `< 1e12` from `sdk.inspect` is a `NotSentError` before `submitting` is written.
 - **Node refusal narrowed (I35 7).** What the error text calls a node refusal is "Invalid Transaction" or a `1010:` code, only without transport words (timeout, ECONN, ETIMEDOUT, socket, network, disconnect).
-- **Journal entries have 27 fields**: `refused`, `landed`, `slot`, `tx`, `resent`, `passedBy`, `passedRefused`, in R5 `noResend` and in R7 `req` were added ([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)); older entries read as before.
+- **Journal entries have 31 fields**: `refused`, `landed`, `slot`, `tx`, `resent`, `passedBy`, `passedRefused`, in R5 `noResend`, in R7 `req`, in X2 `mayCancel`, `cancelled` and `result`, and for I110 `refusedBy` were added ([docs/JOURNAL-FORMAT.md](JOURNAL-FORMAT.md)); older entries read as before.
 - **The tools next to it followed (FIX12).** ui shows `WalletRefusedError` (`not-sent.wallet-refused`: may send, "the earlier request is checked first") apart from `RefusedCallLandedError` (`done.refused-landed`) and turns a `stored` with `entry.refused` into "it went through after all". The start path gives `wallet-refused`, `refused-landed`, `refused-gone` and `double-landing` advice ([docs/START.en.md](START.en.md)). flow never takes a wallet refusal as "not sent" evidence, hands it to a person and resends only through `guard.callTx`. portable does not move entries with S8 marks or keys with an aside entry (a clear refusal, [docs/BACKUP-FORMAT.md](BACKUP-FORMAT.md) section 5, Korean).
 
 ## Fixes after the independent acceptance (0.1.1-rc3): pressing again, the marker, a store of another network
