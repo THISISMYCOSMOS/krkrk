@@ -23,7 +23,7 @@ import { createCallGuard, IndexedDbJournalStore, InvariantError, loadSdk, Pendin
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { createBackups, type BackupResult, type RestoreResult } from './backup.ts';
-import { checkOnce, createOnce, type OnceSpec } from './once.ts';
+import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
@@ -272,7 +272,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       last = last.filter(open); now.calls = now.calls.filter(open); now.deploys = now.deploys.filter(open);
     }
   };
-  const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard });
+  const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -328,7 +328,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
   const view = (r: SettleResult): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
-    const { advice, sendAgain } = r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
+    const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
+    const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };
@@ -372,6 +373,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
     try {
+      if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const result = await backups.during(fn); return { ok: true, result, ...beside(result.earlier, true) };
     } catch (error) {
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };

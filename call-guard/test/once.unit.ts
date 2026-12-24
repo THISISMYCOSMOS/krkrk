@@ -38,7 +38,7 @@ function world() {
   const queryContractState = async (_address: string) => { set.reads++; if (set.down) throw new Error('fetch failed'); return { contractState: { deserialize: () => ({ data: { ids: ids() } }) } }; };
   const once: OnceSpec = { ledger: (state) => ({ onceUsed: { member: (id) => state.ids.has(hex(id)) } }), circuits: { claim: byName } };
   /** A page on a device. late: runs while the circuit is built, after the ledger was looked at. wrong: the circuit writes another id than the page names. */
-  async function page(d: Device, spec: Partial<JoinSpec> & { state?: any } = {}, hooks: Hooks & { late?: () => void; wrong?: boolean } = {}, lang: 'ko' | 'en' = 'en') {
+  async function page(d: Device, spec: Partial<JoinSpec> & { state?: any } = {}, hooks: Hooks & { late?: () => void; wrong?: boolean; settleMs?: number } = {}, lang: 'ko' | 'en' = 'en') {
     const sdk = sdkOf(io, hooks), n = { built: 0, proved: 0 }, told: string[] = [];
     const own = { ...sdk,
       async createUnprovenCallTx(p: any, o: any) {
@@ -52,7 +52,7 @@ function world() {
       async submitTxAsync(p: any, o: any) { n.proved++; return sdk.submitTxAsync(p, o); } };
     const find = async (_p: any, o: any) => ({ era: 'v9', contractAddress: o.contractAddress, callTx: { claim: async () => {}, other: async () => {} }, deployTxData: { public: { contractAddress: o.contractAddress } } });
     const cg = await startCallGuard({ providers: { ...fakeProviders(io, hooks), publicDataProvider: { queryContractState } }, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang, onChange: (rs) => { for (const r of rs) told.push(r.advice.code); } },
-      { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain, sdk: own as any, find, timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, contractWaitMs: 0 } });
+      { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain, sdk: own as any, find, timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: hooks.settleMs ?? 5, contractWaitMs: 0 } });
     const { state, ...more } = spec, js: JoinSpec = { contractAddress: ADDR, compiledContract, once, ...(state === undefined ? {} : { privateStateId: PSID }), ...more };
     if (js.once === undefined) delete js.once;
     const j = await cg.joinAsNew(js, state); assert.ok(j.ok, j.ok ? '' : String((j.error as any)?.stack));
@@ -110,6 +110,18 @@ ok('another device pressed it before: nothing is built, proved or sent, and it s
   expire(w.io); assert.equal((await a.cg.recover())[0].outcome, 'dropped'); assert.equal((await a.held()).votes, 0); a.cg.stop();
   ok('sent, not in a block, and done by another device meanwhile: done elsewhere at once, its record goes after its TTL');
 }
+for (const whose of ['another device', 'this one', 'nobody']) { // the node refuses the second of two at its door, before the first is in a block (devnet: 1010, 13 s early)
+  const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: whose === 'nobody' ? 20 : 2_000 }); edit(w.io, (q) => { q.landOnSubmit = false; });
+  a.hooks.afterSubmit = (tx) => { setTimeout(() => { if (whose === 'another device') w.wrote.set('ee'.repeat(32), w.wrote.get(tx)!); if (whose !== 'nobody') edit(w.io, (q) => { q.landed[whose === 'this one' ? tx : 'ee'.repeat(32)] = 1; }); }, 60); throw new Error('1010: Invalid Transaction: Custom error: 104'); };
+  const r = await a.claim('claim'); delete a.hooks.afterSubmit; await new Promise((x) => setTimeout(x, 100));
+  if (whose === 'another device') {
+    elsewhere(r, false); let n = 0; a.hooks.afterSubmit = () => { n++; }; elsewhere(await a.claim('claim'), false); delete a.hooks.afterSubmit; assert.equal(n, 0, 'pressed again: its own open transaction is not handed over once more'); const row = (await a.cg.recover())[0]; assert.deepEqual([row.outcome, row.advice.code, row.sendAgain], ['pending', 'done-elsewhere', false], 'never "wait" after it');
+    expire(w.io); const end = (await a.cg.recover())[0]; assert.deepEqual([end.outcome, end.advice.code, end.sendAgain], ['dropped', 'done-elsewhere', false], 'never "again" after it'); assert.ok(!a.told.some((x) => x === 'checking' || x === 'did-not-land'), a.told.join());
+  } else assert.deepEqual([r.status, r.advice.code], ['waiting', 'checking']);
+  if (whose === 'this one') { assert.equal(a.told.at(-1), 'saved', 'onChange has the last word'); assert.equal((await a.held()).votes, 1); }
+  a.cg.stop();
+}
+ok('the node refused it before the other one is to be seen: the ledger is asked for a while, then done elsewhere, and nothing says "wait" or "again" after it; when it was this very transaction it is saved and told');
 { // only the ledger says "done"
   const w = world(), d = new Device(w.io), a = await w.page(d, { state: STATE }, { nextState: NEXT }); w.set.down = true;
   const r = await a.claim('claim'); assert.ok(r.ok, 'an unreadable ledger holds nothing back'); assert.equal(a.n.proved, 1);

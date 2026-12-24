@@ -6,10 +6,11 @@
 //
 // Every round two new devices (own store, journal, locks) with the same secret, as after a restore; both transactions are balanced before
 // either goes to the node. Counted on the chain, by the contract's own counters.
-//   both     claim (once() with the secret in the private state) on both at once: one lands
+//   both     claim (once() with the secret in the private state) on both at once: one lands. The node refuses the other one at its door,
+//            so its record stays open until its TTL (it is handed over once more by itself, I47: more than 2 hand-overs)
 //   wiped    then a third, empty device with the same secret presses it: nothing is handed over, 'done-elsewhere'
 //   plain    claimWith (no private state, the secret comes with the press), both at once: one lands; pressed again: nothing handed over
-//   control  the same two devices press a circuit without once() at once: two land
+//   control  first: two other devices press a circuit without once() at once: two land
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,8 +18,8 @@ import { MemoryLevel } from 'memory-level';
 import WebSocket from 'ws';
 import { startCallGuard, newOnceSecret, type OnceSpec } from '../../start/index.ts';
 import { MemoryJournalStore } from '../../src/browser.ts';
-import { nodeLiveness } from '../../src/index.ts';
-import { memoryLocks } from '../../vault/index.ts';
+import { isolatedLocks } from '../../vault/locks.ts';
+import { pageLiveness } from '../deploy.fixture.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'once'), PSID = 'me';
@@ -41,13 +42,15 @@ let handed = 0, proved = 0, gate: { n: number; open: () => void; wait: Promise<v
 /** The next n transactions are given to the node together. */
 const together = (n: number) => { let open = () => {}; const wait = new Promise<void>((r) => { open = r; }); gate = { n, open, wait }; };
 const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl),
-  submitTx: async (tx: any) => { handed++; const g = gate; if (g) { if (--g.n === 0) { gate = undefined; g.open(); } await g.wait; } return real.submitTx(tx); } };
+  submitTx: async (tx: any) => { handed++; const g = gate, n = handed; if (g) { if (--g.n === 0) { gate = undefined; g.open(); } await g.wait; } try { const id = await real.submitTx(tx); log(`  hand-over ${n}: accepted`); return id; } catch (e: any) { log(`  hand-over ${n}: refused by the node: ${[e, e?.cause, e?.cause?.cause].filter(Boolean).map((x: any) => String(x.message ?? x).replace(/\s+/g, ' ').slice(0, 120)).join(' <- ')}`); throw e; } } };
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: Object.assign(Object.create(prover), { proveTx: (...a: any[]) => { proved++; return prover.proveTx(...a); } }), walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 async function device() {
-  const db = new MemoryLevel<string, string>();
-  return startCallGuard({ providers, name: 'once-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
+  const db = new MemoryLevel<string, string>(), locks = isolatedLocks(); // its own: memoryLocks() and nodeLiveness() are one per process, and here several devices are in one
+  return startCallGuard({ providers, name: 'once-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
 }
 const says = (r: any) => (r.ok ? 'ok' : `${r.status}/${r.advice.code}`);
+/** What the node said about the one that lost, down the causes. */
+const why = (rs: any[]) => rs.filter((x) => !x.ok).map((x) => { const m: string[] = []; for (let e = x.error, i = 0; e && i < 8; e = e.cause, i++) m.push(String(e.message ?? e).replace(/\s+/g, ' ').slice(0, 150)); return ` | lost: ${x.error?.outcome ?? ''} ${x.error?.reason ?? ''} ${m.join(' <- ')}`; }).join('');
 let bad = 0; const tally: Record<string, string[]> = {};
 const report = (what: string, i: number, ok: boolean, cell: string, line: string) => { if (!ok) bad++; (tally[what] ??= []).push(cell); log(`${ok ? 'PASS' : 'FAIL'} ${what} ${i}: ${line}`); };
 
@@ -62,18 +65,22 @@ for (let i = 1; i <= Number(opt('--rounds') ?? 3); i++) {
   const key = newOnceSecret(), a = await device(), b = await device(), state = { key, steps: 0 }, A = await joined(a, spec, state), B = await joined(b, spec, state);
   const two = async (press: (c: typeof A) => Promise<any>, x = A, y = B) => { const c0 = await chain(); handed = 0; together(2); const rs = await Promise.all([press(x), press(y)]); gate = undefined; await sleep(20_000); const c1 = await chain(); return { rs, claims: c1.claims - c0.claims, controls: c1.controls - c0.controls, used: c1.used - c0.used, handed }; };
 
-  let r = await two((c) => c.claim(pad('claim'))); const lost = r.rs.find((x) => !x.ok), s = [await steps(a), await steps(b)];
-  report('both', i, r.claims === 1 && r.used === 1 && r.handed === 2 && r.rs.filter((x) => x.ok).length === 1 && lost?.advice.code === 'done-elsewhere' && s.sort().join() === '0,1' && await left(a) + await left(b) === 0, `${r.claims}/2`,
-    `handed over ${r.handed}, chain +${r.claims}, ids +${r.used} | ${r.rs.map(says).join(', ')} | states ${s.join(', ')}, left open ${await left(a)} and ${await left(b)}${lost ? ` | ${String(lost.error?.message).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`);
+  // first the control, on two devices of its own: with nothing in the contract both land, so what stops the second one below is once()
+  const q = [await device(), await device()], Q = await Promise.all(q.map((x) => joined(x, spec, { key, steps: 0 })));
+  let r = await two((c) => c.control(), Q[0], Q[1]); report('control', i, r.controls === 2 && r.rs.every((x) => x.ok), `${r.controls}/2`, `handed over ${r.handed}, chain +${r.controls} | ${r.rs.map(says).join(', ')}${why(r.rs)}`);
+  for (const x of q) x.stop();
+
+  r = await two((c) => c.claim(pad('claim'))); const lost = r.rs.find((x) => !x.ok), s = [await steps(a), await steps(b)];
+  report('both', i, r.claims === 1 && r.used === 1 && r.handed >= 2 && r.rs.filter((x) => x.ok).length === 1 && lost?.advice.code === 'done-elsewhere' && s.sort().join() === '0,1' && await left(a) + await left(b) <= 1, `${r.claims}/2`,
+    `handed over ${r.handed}, chain +${r.claims}, ids +${r.used} | ${r.rs.map(says).join(', ')} | states ${s.join(', ')}, left open ${await left(a)} and ${await left(b)}${why(r.rs)}`);
 
   const w = await device(), W = await joined(w, spec, state), c0 = await chain(); handed = 0; proved = 0; const t = performance.now(), again = await W.claim(pad('claim')), ms = Math.round(performance.now() - t); await sleep(1_000);
   report('wiped', i, says(again) === 'already-done/done-elsewhere' && handed === 0 && proved === 0 && (await chain()).claims === c0.claims, `${handed}`, `${says(again)} in ${ms} ms, proved ${proved}, handed over ${handed}, chain +${(await chain()).claims - c0.claims}`);
 
   const p = [await device(), await device()], P = await Promise.all(p.map((x) => joined(x, plain))), bill = newOnceSecret();
-  r = await two((c) => c.claimWith(bill, pad('bill')), P[0], P[1]); handed = 0; const more = await P[0].claimWith(bill, pad('bill'));
-  report('plain', i, r.claims === 1 && r.rs.filter((x) => x.ok).length === 1 && r.rs.some((x) => x.advice?.code === 'done-elsewhere') && handed === 0 && says(more) === 'already-done/done-elsewhere', `${r.claims}/2`, `handed over ${r.handed}, chain +${r.claims} | ${r.rs.map(says).join(', ')} | pressed again: ${says(more)}, handed over ${handed}`);
+  r = await two((c) => c.claimWith(bill, pad('bill')), P[0], P[1]); handed = 0; const more = await P[r.rs[0].ok ? 1 : 0].claimWith(bill, pad('bill')); // on the one that lost
+  report('plain', i, r.claims === 1 && r.rs.filter((x) => x.ok).length === 1 && r.rs.some((x) => x.advice?.code === 'done-elsewhere') && handed === 0 && says(more) === 'already-done/done-elsewhere', `${r.claims}/2`, `handed over ${r.handed}, chain +${r.claims} | ${r.rs.map(says).join(', ')}${why(r.rs)} | pressed again: ${says(more)}, handed over ${handed}`);
 
-  r = await two((c) => c.control()); report('control', i, r.controls === 2 && r.rs.every((x) => x.ok), `${r.controls}/2`, `handed over ${r.handed}, chain +${r.controls} | ${r.rs.map(says).join(', ')}`);
   for (const x of [a, b, w, ...p]) x.stop();
 }
 for (const [k, v] of Object.entries(tally)) log(`${k}: ${v.join(' ')}`);

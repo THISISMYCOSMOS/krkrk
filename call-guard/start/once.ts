@@ -54,10 +54,16 @@ interface Deps {
   state: (address: string, privateStateId: string) => Promise<unknown>;
   guard: () => { reconcile(o: { deadlineMs: number }): Promise<SettleResult[]>; resolve(key: string, action: 'drop', seen: { id: string; storedHash?: string }): Promise<unknown> };
   readMs?: number;
+  /** How long after a failed hand-over the ledger is asked again, and how often. */
+  settleMs?: number; pollMs?: number;
+  /** What was settled here meanwhile, for a press whose answer is not "done elsewhere": it is told after that answer. */
+  told?: (rs: SettleResult[]) => void;
 }
 
 export function createOnce(d: Deps) {
   const specs = new Map<string, OnceSpec>();
+  /** Presses that were told 'done-elsewhere' while their transaction is still open (it can only fail now): entry id -> has no private state. */
+  const lost = new Map<string, boolean>(), lostIds = new Set<string>(); // and the ids on the ledger they stand for
   const nameOf = (c: { contractAddress: string; privateStateId?: string }) => JSON.stringify([c.contractAddress.toLowerCase(), c.privateStateId ?? null]);
   const requestOf = (c: Call) => { const s = specs.get(nameOf(c)); return s && Object.hasOwn(s.circuits, c.circuitId) ? { s, of: s.circuits[c.circuitId] } : undefined; };
 
@@ -87,6 +93,12 @@ export function createOnce(d: Deps) {
   }
 
   return {
+    /** The same press once more, after this page saw it lost: its open record would be handed over again first, for nothing. */
+    async again(c: Call): Promise<boolean> {
+      const w = lostIds.size ? requestOf(c) : undefined;
+      return w !== undefined && lostIds.has(String(await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId))));
+    },
+    lost: (id: string | undefined) => (id === undefined ? undefined : lost.get(id)),
     add(c: { contractAddress: string; privateStateId?: string }, s: OnceSpec | undefined) { if (s) specs.set(nameOf(c), s); else specs.delete(nameOf(c)); },
     /** The SDK as the guard of the calls gets it: a circuit with once() is looked up on the ledger before it is built, so before it is proved. */
     sdk: (sdk: Sdk): Sdk => ({
@@ -115,12 +127,18 @@ export function createOnce(d: Deps) {
       else if (error instanceof CallNotStoredError) { if (!['pending', 'undecidable', 'dropped'].includes(error.outcome)) return false; if (error.outcome !== 'dropped') own = error.entry.id; }
       else if (wasRefused(error)) own = (error as { refusedEntry?: { id?: string } }).refusedEntry?.id;
       const id = await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId));
-      if (await used(w.s, c.contractAddress, id) !== true) return false;
+      let done = await used(w.s, c.contractAddress, id);
+      // Of two devices at once the node refuses the second at its door, long before the first one's block is to be seen
+      // (devnet: 13 s): so after a failed hand-over the ledger is asked for a while
+      if (error instanceof CallNotStoredError && error.outcome === 'pending' && error.cause !== undefined) {
+        for (const end = performance.now() + (d.settleMs ?? 30_000); done !== true && performance.now() < end;) { await new Promise((r) => setTimeout(r, d.pollMs ?? 1_000)); done = await used(w.s, c.contractAddress, id); }
+      }
+      if (done !== true) return false;
       if (own === undefined) return true;
       // Is it this device's own transaction that wrote it? Asked after the ledger was: one that wrote it shows by now
-      const r = (await d.guard().reconcile({ deadlineMs: 20_000 })).find((x) => x.entry?.id === own);
-      if (r?.outcome === 'pending' || r?.outcome === 'dropped') return true;
-      if (r?.outcome !== 'undecidable' || r.reason !== 'fail-fallible') return false;
+      const rs = await d.guard().reconcile({ deadlineMs: 20_000 }), r = rs.find((x) => x.entry?.id === own);
+      if (r?.outcome === 'pending' || r?.outcome === 'dropped') { lost.set(own, c.privateStateId === undefined); lostIds.add(String(id)); return true; }
+      if (r?.outcome !== 'undecidable' || r.reason !== 'fail-fallible') { setTimeout(() => d.told?.(rs), 0); return false; }
       // in a block, and refused by the contract: nothing of it is on the ledger, so its record goes and the stored state stays
       await d.guard().resolve(r.key, 'drop', { id: own, storedHash: r.storedHash });
       return true;
