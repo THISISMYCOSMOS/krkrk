@@ -92,6 +92,8 @@ export interface JournalEntry {
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (so that an older version takes it for a settled call to be told, not for one to decide) and without tx and nextPrivateState, which nothing needs any more
   req?: string;            // I50: which request this was: <random 32-byte key>.<keyed SHA-256 of the circuit and its arguments>, hex (core/request.ts). Never the arguments. A new key per entry, so two entries never show that their requests were equal. Never in EntryInfo, events, errors, backups or the support bundle. Absent: journaled by 0.1.1-rc3 or earlier, by open() without args, or arguments that cannot be told apart
+  mayCancel?: true;        // I54: whoever runs this call asks the journal under the decision lock (goLockOf) before every step on, so cancel() can stop it for sure until its bytes go. Absent: written by 0.1.1-rc3 or earlier (which would write over the mark and send), or by open(): cancel() refuses
+  cancelled?: string;      // I54: ISO time a person stopped this call before anything was handed over (only ever on 'reserved' / 'built'). From then on it can never be handed over; whoever runs it lets go, and the entry goes
   createdAt: string;
   updatedAt: string;
 }
@@ -106,7 +108,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
@@ -179,6 +181,11 @@ export const lockKeyOf = (key: string) => SIDE.exec(key)?.[1] ?? key;
  * waits for the wallet and the chain: a second press is refused at once, and nobody sends this call's bytes again meanwhile.
  */
 export const callLockOf = (key: string) => `${lockKeyOf(key)}.call`;
+/**
+ * I54: the decision lock, held only for moments: by a call for each step on until its bytes go (the journal is asked first,
+ * then written), and by cancel() (asked first, then marked). So a cancel and a hand-over never both win, also across tabs.
+ */
+export const goLockOf = (key: string) => `${lockKeyOf(key)}.go`;
 /** Is `key` the key of an entry moved aside (sideKey)? */
 export const isSideKey = (key: string) => SIDE.test(key);
 

@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { decide, eraOf, type EntryFacts, type Observation, type Decision } from '../src/core/decide.ts';
 import { checkDecision, InvariantError, stuckReason } from '../src/core/invariants.ts';
-import { createGuardCore, CallNotStoredError, PendingCallError, StaleDecisionError, WalletRefusedError, RefusedCallLandedError, wasNotSent, wasRefused, type GuardEvent, type Seen } from '../src/guard.ts';
+import { createGuardCore, CallCancelledError, CallNotStoredError, PendingCallError, StaleDecisionError, WalletRefusedError, RefusedCallLandedError, wasNotSent, wasRefused, type GuardEvent, type Seen } from '../src/guard.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { createCallGuard } from '../src/index.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -586,6 +586,10 @@ const callA = fc.record({
 const lateA = fc.constantFrom('ok', 'refused', 'refused', 'err', 'otherId');
 // B1: where reconcileA's settle is paused while the signal aborts
 const PAUSE_POINTS = ['observe', 'psget', 'set:before', 'set:after', 'get', 'remove:before', 'remove:after'];
+// I54: where a call stands when a person cancels it (from its own tab, or another one). wait: what it waits for there (the SDK's
+// build, the proof, a journal write, the wallet) is over only once cancel() has answered; else after that many ticks: a race
+const CANCEL_POINTS = ['build', 'build', 'prove', 'prove', 'inspect', 'put:built:before', 'put:built:after', 'put:submitting:before', 'put:submitting:after', 'submit:before', 'submit:after'];
+const cancelA = fc.record({ t: fc.constant('cancel' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null, noTtl: false })), point: fc.constantFrom(...CANCEL_POINTS), tab: fc.boolean(), ticks: fc.option(fc.integer({ min: 0, max: 12 }), { nil: null, freq: 2 }), again: fc.boolean() });
 const openA = fc.record({
   t: fc.constant('open' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }),
   fate: fc.constantFrom<Fate>('land', 'land', 'land', 'never', 'fail', 'partial'), landSec: fc.oneof({ weight: 4, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 900 })),
@@ -619,6 +623,7 @@ const stepA = fc.oneof(
   // second call starts; then the wallet answers, or never does
   { weight: 2, arbitrary: fc.record({ t: fc.constant('tabs' as const), call: callA.map((c) => ({ ...c, cut: null, sw: null, node: c.node === 'ok' ? 'silent' : c.node })), press: fc.boolean(), how: fc.option(lateA, { nil: null }) }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('restart' as const) }) },
+  { weight: 4, arbitrary: cancelA },
   // I47 (independent review 2026-12-23): the wallet refuses a call late (its callTx had answered 'pending'), or refuses its send again by
   // reconcile(); time passes, the page may be another one by then; the person presses something: another request, that one again, or
   // one that cannot be compared (y.arg / y.circ). Expanded into the plain steps (expand)
@@ -716,6 +721,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     bs: new Set<string>(), // B3: entry ids a 'beforeSubmit' event was sent for
     bsCall: new Set<string>(), // I45: (entry id, tx ids) a 'beforeSubmit' event was sent for: once per call
     openEra: undefined as string | undefined, // the era an open() in progress was given (a carried entry), else the guard's
+    cancelled: new Set<string>(), handedIds: new Set<string>(), // I54: entry ids cancel() said it stopped / whose bytes reached the wallet
     told: new Set<string>(), // ACCEPTANCE-RC3 #1: entry ids of refused calls that landed and the app was told about (or acknowledged)
     waiting: [] as { tx: Tx; run: string; entryId?: string; again: boolean; last: () => boolean; answer: (how: string) => void }[], onSilent: null as null | (() => void), handed: 0, asleep: 0, // I49: submitTx promises not answered yet; hand-overs so far
     beside: false, // two operations at once in this step: a result of one may be from before the other's send again
@@ -940,6 +946,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // after the guard's last look right before submitting (the documented window between that look and the wallet)
       const by = bound ?? W.acct; const owner = tx.scope ?? tx.acct;
       if (by !== owner) { if (W.swAt && SUBMIT_GAP.has(W.swAt)) count('I28-1b gap: sent by the other account (switch after the look)'); else bad(`I28-1b ${tx.tag}, made for account ${owner}, was submitted by account ${by} (switch at ${W.swAt ?? 'none'})`); }
+      { const mine = await rawGet(keyOf('c', tx.ps, tx.scope)); if (mine) { W.handedIds.add(mine.id); if (W.cancelled.has(mine.id)) bad(`I54 ${tx.tag} was handed over although cancel() had stopped it`); } }
       await hook('submit:before');
       // I45: one hand-over per call (the guard refuses an SDK's second submitTx; the app submits an opened call once)
       tx.sends = (tx.sends ?? 0) + 1; if (tx.sends > 1) bad(`I45 ${tx.tag} handed to the node ${tx.sends} times`);
@@ -1008,7 +1015,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
       return { private: { nextPrivateState: v(cur.total + s.delta, tag, cur.tag), unprovenTx: { tx, ttl: s.noTtl ? undefined : tx.ttl } } };
     },
-    async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(o.unprovenTx); },
+    async submitTxAsync(p: any, o: any) { await hook('inspect'); return p.midnightProvider.submitTx(o.unprovenTx); },
     inspect(f: any) { return { txIds: f.tx.ids, ttl: f.ttl, zswap: [], dust: [] }; },
     // I47: the bytes as handed over (the call's tag and TTL) and the same tx made again from them (marked: sent again)
     txBytes(f: any) { return new TextEncoder().encode(`${f.tx.tag}|${f.ttl}`); },
@@ -1528,6 +1535,41 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const r = await call; if (r.e instanceof WalletRefusedError && s.how === 'refused' && x) { W.walletRefused = true; W.refusedEntry = x.entryId; } else if (r.e instanceof CallNotStoredError && /said it refused to send it, but/.test(r.e.detail)) { W.walletRefused = true; W.refusedEntry = r.e.entry.id; }
       count(`tabs: ${r.v ? 'stored' : r.e?.constructor?.name}${r.e?.reason ? ` ${r.e.reason}` : ''}`);
       await afterCall(r, s.call); liveRuns.delete(C.run); W.waiting = W.waiting.filter((z) => liveRuns.has(z.run));
+    } else if (s.t === 'cancel') {
+      // I54: cancel and hand-over never both win; what was cancelled leaves no trace and blocks nothing; what was handed over goes on as if nobody had asked
+      const key = keyOf('c', s.call.ps, sc()); const A = P; const C = s.tab ? proc({ origin: A.origin }) : A; const sent0 = W.handedIds.size;
+      let release!: () => void; const gate = new Promise<void>((res) => { release = res; }); const pause = { point: s.point, nth: 1, n: 0, hit: false, ac: new AbortController(), gate }; W.pause = pause;
+      const there = new Promise<boolean>((res) => pause.ac.signal.addEventListener('abort', () => res(true)));
+      const call = op(() => A.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: s.call }));
+      const waits = await Promise.race([there, call.then(() => false)]); const e = waits ? await rawGet(key) : null; let c: any;
+      if (e && e.owner.run === A.run) {
+        const inLock = s.point.startsWith('put:'); // (the call holds the decision lock there: cancel() waits for it, GO_MS at most)
+        const asked = C.guard.cancel(key, { id: e.id }).then((v: any) => ({ v }), (x: any) => ({ x })); const free = async () => { for (let i = s.ticks ?? 0; i > 0; i--) await new Promise((res) => setImmediate(res)); release(); };
+        if (s.ticks !== null || inLock || s.point.startsWith('submit')) void free(); else { let over = false; void asked.then(() => { over = true; }); for (let i = 0; !over && i < 200; i++) await new Promise((res) => setImmediate(res)); if (!over) bad('I54 cancel() waits for something the cancelled call waits for'); release(); }
+        const q = await asked; c = (q as any).v;
+        if ((q as any).x !== undefined) { count(`I54 cancel() rejected`); if (!eioOn(key) && !corruptNow(key) && !/account/.test(String((q as any).x.message))) bad(`I54 cancel() rejected: ${(q as any).x.message}`); }
+        if (c?.cancelled) { W.cancelled.add(e.id); if (W.handedIds.has(e.id)) bad(`I54 cancel() said it stopped ${e.id}, but its bytes had gone`); }
+      } else release();
+      const r = await call; W.pause = null; await quiet();
+      if (c) {
+        count(`I54 cancel at ${s.point}${s.tab ? ' (another tab)' : ''}: ${c.cancelled ? `cancelled${c.freed ? '' : ', not let go yet'}` : c.reason}`);
+        const now = await rawGet(key);
+        if (c.cancelled) {
+          // (another tab's cancel is seen at the next step on: the call may have stopped by itself before it, e.g. a refused call before it landed)
+          if (!(r.e instanceof CallCancelledError) && !(s.tab && r.e !== undefined && wasNotSent(r.e))) bad(`I54 cancelled, but its callTx ended as ${r.v ? 'stored' : `${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`}`);
+          if (now?.id === e!.id && !eioOn(key)) bad(`I54 cancelled, but its entry is still there (${now.phase})`);
+          if (!s.tab && !c.freed) bad('I54 cancelled in its own tab, but the private state is not free');
+        } else if (c.reason === 'handed-over') { if (!W.handedIds.has(e!.id)) bad('I54 "handed over", but nothing was'); }
+        else if (c.reason === 'gone') { if (now?.id === e!.id) bad('I54 "gone", but the entry is there'); }
+        else if (c.reason !== 'busy') bad(`I54 cancel() refused with '${c.reason}'`);
+        if (!c.cancelled && r.e instanceof CallCancelledError) bad(`I54 callTx said cancelled, cancel() said ${c.reason}`);
+      } else count(`I54 the call never got to ${s.point}`);
+      if (r.e instanceof CallCancelledError && W.handedIds.size !== sent0) bad('I54 a cancelled call handed something over');
+      await afterCall(r, s.call); if (s.tab) { liveRuns.delete(C.run); }
+      if (c?.cancelled && s.again) { // the same request again, at once: not held up by the cancelled one
+        const r2 = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: s.call.ps, ...reqOf(s.call), step: { ...s.call, node: 'ok' } }));
+        if (r2.e instanceof PendingCallError && r2.e.entry?.id === e!.id) bad('I54 the next press was held up by the cancelled call'); count(`I54 pressed again after a cancel: ${r2.v ? 'stored' : r2.e?.constructor?.name}`); await afterCall(r2, { ...s.call, node: 'ok' });
+      }
     } else if (s.t === 'resolve') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
       const tx = e?.txIds?.length ? W.byId.get(e.txIds[0]) : undefined;
@@ -1916,6 +1958,10 @@ const A9_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 const openStep = { t: 'open', ps: 'a', delta: 3, fate: 'land', landSec: 0, lagSec: 0, ttlSec: 300, node: 'ok', cut: null };
 const silentCall = { ...landedCall, landSec: 0, node: 'silent', again: 'ok' };
 const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
+  // I54: cancelled while it is built, proved, balanced and right before the 'submitting' write, from its own tab and another one; too late right after it;
+  // beside a refused call that is still open; the same request pressed at once after it
+  ...CANCEL_POINTS.flatMap((point) => [true, false].flatMap((tab) => [null, 0, 3].map((ticks): [boolean, Step[], boolean, boolean] => [false, [{ t: 'cancel', call: { ...landedCall, landSec: 0 }, point, tab, ticks, again: true }, { t: 'reconcile', cut: null }], false, false]))),
+  [true, [{ ...landedCall, node: 'refused' }, { t: 'cancel', call: { ...landedCall, arg: 'no', landSec: 0 }, point: 'inspect', tab: true, ticks: null, again: true }, { t: 'reconcile', cut: null }], false, false],
   // I49 (ACCEPTANCE-RC3-R2 N1): the wallet never answers: landed at once (stored without it), in 20 s (pending, then stored by the
   // next pass), or never sent; it answers in the end, before and after the entry was settled; two tabs, and a second press
   [false, [silentCall, { ...silentCall, landSec: 20 }, { t: 'answer', how: 'refused', during: false }, { t: 'answer', how: 'refused', during: false }, { t: 'advance', sec: 30 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false, false],

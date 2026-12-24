@@ -55,6 +55,10 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
   // I35 (S8): the marks that a later call went past a refused call (and which ones it went past) are never dropped
   invariant(!from.passedBy || !!to.passedBy, 'I13', 'the mark that a later call went past this refused call was dropped');
+  // I54: only a call that asks before it goes on can be cancelled, only before the hand-over, and it is never taken back
+  invariant(from.mayCancel === to.mayCancel, 'I54', 'whether this call can be cancelled changed');
+  invariant(!to.cancelled || (!!to.mayCancel && RANK[to.phase] < RANK.submitting), 'I54', `a call marked as cancelled went on (${to.phase})`);
+  invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54', 'the mark that this call was cancelled was changed or dropped');
   invariant(!from.passedRefused || from.passedRefused.every((x) => to.passedRefused?.includes(x)), 'I13', 'a refused call this call went past was dropped from its entry');
 }
 
@@ -92,6 +96,7 @@ export function stuckReason(e: Partial<JournalEntry>): string | null {
 /** I3/I4: right before the bytes leave, the DURABLE entry is this call, phase submitting, with every tx id and the TTL. */
 export function checkSubmittable(durable: JournalEntry | null, id: string, txIds: string[], ttl: string) {
   invariant(durable && durable.id === id, 'I3', 'no durable journal entry for this call before submit');
+  invariant(!durable.cancelled, 'I54', 'a cancelled call is about to be handed over');
   invariant(durable.phase === 'submitting', 'I3', `durable phase is ${durable.phase}, not submitting, before submit`);
   invariant(txIds.length > 0 && txIds.every((t) => durable.txIds?.includes(t)), 'I4', 'tx ids not durably recorded before submit');
   invariant(txIds.every((t) => normTxId(t) === t), 'I21', 'a non-hex tx id would be journaled: the chain could never answer for it');
@@ -114,7 +119,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number) {
   if (d.action === 'none') return;
   invariant(!otherScope(e, o.scope), 'I27', `${d.action} of another account's entry`);
-  if (o.pre) { invariant(d.action === 'delete' && !o.ownerAlive, 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
+  if (o.pre) { invariant(d.action === 'delete' && (!o.ownerAlive || !!e.cancelled), 'I1', `pre-submit entry ${d.action} with a live owner`); return; }
   invariant(o.chain.ok, 'I7', `${d.action} without a chain answer`);
   invariant(!(e.network && o.chain.network && e.network !== o.chain.network), 'I14', `${d.action} of a foreign-network entry`);
   const b1 = o.chain.answer.origin;

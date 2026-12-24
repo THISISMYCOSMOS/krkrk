@@ -289,11 +289,11 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
 // ---- 4d. I49 (ACCEPTANCE-RC3-R2 N1): the wallet never answers submitTx (Lace after its node connection broke; start path 5/5
 // hung for good, the request on chain)
 const te = new TextEncoder(), td = new TextDecoder();
-const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: number; resend?: boolean; waitMs?: number } = {}) => {
+const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: number; resend?: boolean; waitMs?: number; stallMs?: number } = {}) => {
   const io = memoryWorld(); const d = device(io); const hooks: Hooks = {}; let handed = 0; hooks.beforeSubmit = () => { handed++; };
   const sdk = { ...fakeSdk(io, hooks), ...(extra.resend ? { txBytes: (tx: any) => te.encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(td.decode(b)) } : {}) };
   const start = () => startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', ...(extra.onChange ? { onChange: extra.onChange } : {}) },
-    { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk, find: fakeFind(), timing: { waitMs: extra.waitMs ?? 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: extra.watchMinMs ?? 60_000, refusedSettleMs: 5 } });
+    { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk, find: fakeFind(), timing: { waitMs: extra.waitMs ?? 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: extra.watchMinMs ?? 60_000, refusedSettleMs: 5, ...(extra.stallMs !== undefined ? { stallMs: extra.stallMs } : {}) } });
   /** The page (again): a session of its own over the same storage. */
   const open = async () => { const s = await start(); const j = await s.join(SPEC); if (!j.ok) throw new Error('join'); return { s, c: j.contract.callTx }; };
   const s0 = await start(); await s0.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); s0.stop(); const { s, c } = await open();
@@ -478,6 +478,36 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   ok("onChange as START.md wires it: after checking, landed / did not land / refused late -> the outcome is said once and the button is back; a refused one set aside does not hold it; an old outcome is not the last word on a newer request; what `recovered` said is not said twice; an unknown error does not keep the button off");
 }
 
+// ---- 5a'. I54: nothing was handed over yet after a while: said so, with cancel(); what was cancelled never goes
+{
+  const text = (c: AdviceCode) => textOf(c, 'ko'); const never = () => new Promise(() => {});
+  const page = async (extra: Parameters<typeof setup>[0] = {}) => {
+    const ui = { said: [] as string[], rows: [] as any[][], cancel: null as null | (() => Promise<void>), off: false };
+    const x = await setup({ stallMs: 20, resend: true, ...extra, onChange: (rs) => { ui.rows.push(rs); for (const r of rs) if (r.advice.kind === 'show') ui.said.push(r.advice.text); ui.cancel = rs.find((r) => r.cancel)?.cancel ?? null; ui.off = rs.some((r) => r.advice.kind === 'auto'); } });
+    const shown = async (is: () => boolean, why: string) => { for (let i = 0; i < 400; i++) { if (is()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`${why}: ${JSON.stringify(ui.said)}`); };
+    return { ...x, ui, shown };
+  };
+  for (const [step, sentence] of [['prove', text('not-sent-yet')], ['balance', SAY.walletWaiting.ko]] as const) {
+    const x = await page(); let answer!: (v?: unknown) => void; x.hooks[step] = new Promise((r) => { answer = r; });
+    const press = x.c.vote('yes'); await x.shown(() => !!x.ui.cancel, step); assert.deepEqual([x.ui.said, x.ui.off], [[sentence], false]);
+    const row = x.ui.rows.at(-1)![0]; assert.deepEqual([row.circuitId, row.outcome, row.sendAgain, row.advice.code, row.advice.kind], ['vote', 'busy', false, 'not-sent-yet', 'show']); oneSentence(row.advice);
+    const second = notOk(await x.c.vote('no')); assert.deepEqual([second.status, second.advice.code], ['waiting', 'previous-call-open']);
+    await x.ui.cancel!(); const r = notOk(await press); assert.deepEqual([r.status, r.advice.code, r.sendAgain, r.advice.kind], ['not-sent', 'cancelled', true, 'show']); oneSentence(r.advice);
+    assert.deepEqual([x.ui.cancel, x.ui.rows.at(-1), await x.books()], [null, [], [0, 0]], 'the cancel button goes, nothing was sent');
+    delete x.hooks[step]; assert.equal((await x.c.vote('yes')).ok, true, 'the same request at once'); answer(); await new Promise((r) => setTimeout(r, 20)); assert.deepEqual(await x.books(), [1, 1], 'the late answer sends nothing'); x.s.stop();
+  }
+  { // it answers after all, before anybody cancelled: the button goes and the request goes; a cancel that comes then says "too late"
+    const x = await page(); let answer!: (v?: unknown) => void; x.hooks.balance = new Promise((r) => { answer = r; }); edit(x.io, (w) => { w.landOnSubmit = false; });
+    const press = x.c.vote('yes'); await x.shown(() => !!x.ui.cancel, 'told'); const cancel = x.ui.cancel!; answer(); await x.shown(() => !x.ui.cancel, 'handed over'); const n = x.ui.said.length;
+    await cancel(); assert.deepEqual([x.ui.said.slice(n), x.ui.rows.at(-1)![0].cancel], [[text('cancel-too-late')], undefined]); oneSentence(x.ui.rows.at(-1)![0].advice);
+    x.block(); const r = await press; assert.equal(r.ok, true, 'and it lands'); assert.deepEqual(await x.books(), [1, 1]); const m = x.ui.rows.length; await cancel(); assert.equal(x.ui.rows.length, m, 'over: its own press has said how it ended'); x.s.stop(); }
+  { // the journal does not answer: said, still there, and the next try goes; the page goes: never sent, nothing left after a reload
+    const x = await page(); x.hooks.prove = never(); void x.c.vote('yes'); await x.shown(() => !!x.ui.cancel, 'told'); const put = x.d.journal.put.bind(x.d.journal); (x.d.journal as any).put = async () => { throw new Error('EIO'); };
+    await x.ui.cancel!(); assert.equal(x.ui.said.at(-1), SAY.cancelAgain.ko); assert.ok(x.ui.cancel); (x.d.journal as any).put = put; await x.ui.cancel!(); assert.equal(x.ui.cancel, null); assert.equal((await x.d.journal.list()).entries.length, 0); x.s.stop(); }
+  { const x = await page({ stallMs: 0 }); x.hooks.prove = new Promise((r) => { setTimeout(r, 60); }); assert.equal((await x.c.vote('yes')).ok, true); assert.deepEqual(x.ui.said, [], 'not told when it is off'); x.s.stop(); }
+  ok('I54 the proof or the wallet does not answer: "not sent yet" with cancel(); cancelled: not sent, the late answer changes nothing, the same request can be pressed at once; handed over: "too late", and it goes on');
+}
+
 // ---- 5b. ACCEPTANCE-RC3: startCallGuard() that cannot start says one thing to do (was: a bare throw)
 {
   const cannot = async (what: string, run: () => Promise<unknown>, code: AdviceCode) => {
@@ -630,7 +660,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: { disabled: boolean };',
+      'declare function show(s: string): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))),
       'export { vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));

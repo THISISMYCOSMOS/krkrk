@@ -7,7 +7,7 @@
 // bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
-import { CallNotStoredError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, wasNotSent, wasRefused, isSideKey, type SettleResult, type Outcome } from '../src/browser.ts';
+import { CallNotStoredError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 
 export type Lang = 'ko' | 'en';
 export type AdviceCode =
@@ -15,6 +15,8 @@ export type AdviceCode =
   | 'landed-but-changed' | 'partly-landed' | 'other-account' | 'other-network' | 'unreadable'
   | 'app-bug' | 'stopped' | 'unknown' | 'state-missing' | 'store-other-network' | 'join-failed'
   | 'wallet-refused' | 'refused-landed' | 'refused-gone' | 'double-landing'
+  // I54: a request that has handed nothing over yet after a while (onChange, with cancel()), and what became of cancel()
+  | 'not-sent-yet' | 'cancelled' | 'cancel-too-late'
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
   | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
   | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract'
@@ -108,6 +110,18 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'double-landing': {
     ko: '지갑이 거절했다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'Both the request the wallet said it refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'not-sent-yet': {
+    ko: '요청을 준비하는 데 오래 걸리고 있어요. 아직 아무것도 보내지 않았으니 조금 더 기다려 주세요. 그만두면 이 요청은 보내지 않아요.',
+    en: 'Preparing your request is taking a while. Nothing has been sent yet, so please wait a little longer. If you cancel, this request will not be sent.',
+  },
+  'cancelled': {
+    ko: '요청을 그만뒀어요. 체인에 보내지 않았고, 나중에 지갑에서 승인해도 보내지 않아요. 아직 원하면 다시 해 주세요.',
+    en: 'The request was cancelled. It was not sent, and it will not be, even if you approve it in your wallet later. If you still want it, please make it again.',
+  },
+  'cancel-too-late': {
+    ko: '이미 지갑에 넘긴 뒤라 그만두지 못했어요. 체인에 들어갈 수 있으니 같은 요청을 다시 하지 말고 결과를 기다려 주세요.',
+    en: 'It was too late to cancel: your wallet already has the request. It may get onto the chain, so please do not send it again and wait for the result.',
   },
   'join-failed': {
     ko: '계약에 연결하지 못했어요. 비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요.',
@@ -226,6 +240,16 @@ export const SAY = {
   walletSilent: {
     ko: '지갑이 아직 답하지 않아서, 요청이 들어갔는지 체인에서 직접 확인하고 있어요. 같은 요청을 다시 하지 말고, 지갑을 열어 잠겨 있거나 기다리는 창이 있는지 봐 주세요.',
     en: 'The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.',
+  },
+  /** 'not-sent-yet' while the wallet has the request and has not answered: it may be locked, or asking the person. */
+  walletWaiting: {
+    ko: '아직 아무것도 보내지 않았어요. 지갑을 열어 잠겨 있거나 확인을 기다리는 창이 있는지 봐 주세요. 그만두면 이 요청은 보내지 않아요.',
+    en: 'Nothing has been sent yet. Please open your wallet and see whether it is locked or waiting for you. If you cancel, this request will not be sent.',
+  },
+  /** 'not-sent-yet' after a cancel() that could not be decided (the journal did not answer): the request is as it was. */
+  cancelAgain: {
+    ko: '지금은 그만두지 못했어요. 요청은 아직 준비하고 있으니 다시 한번 그만두기를 눌러 주세요.',
+    en: 'It could not be cancelled just now. The request is still being prepared, so please press cancel once more.',
   },
   earlierLanded: {
     ko: '앞서 보낸 요청도 체인에 들어가 이 기기에 저장했어요. 이번 요청과 따로 반영됐어요.',
@@ -370,6 +394,11 @@ const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', co
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
 /** The same advice with a sentence of its own (SAY). */
 const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => ({ ...a, text: SAY[what][c.lang] });
+/** I54: a request that has handed nothing over yet (GuardEvent 'stalled'): what to do while it waits for that stage. */
+export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = false): Advice => {
+  const a = show('not-sent-yet', c);
+  return failed ? saying(a, 'cancelAgain', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
+};
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = []): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
@@ -437,7 +466,7 @@ export type CallStatus = 'not-sent' | 'refused' | 'already-done' | 'waiting' | '
 const statusOf = (code: AdviceCode): CallStatus =>
   code === 'wallet-refused' ? 'refused'
   : code === 'refused-landed' ? 'already-done'
-  : code === 'not-sent' || code === 'app-bug' ? 'not-sent'
+  : code === 'not-sent' || code === 'cancelled' || code === 'app-bug' ? 'not-sent'
     : code === 'checking' || code === 'offline' || code === 'previous-call-open' ? 'waiting'
       : code === 'did-not-land' ? 'did-not-land'
         : code === 'stopped' ? 'stopped'
@@ -471,6 +500,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     }
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
+  if (e instanceof CallCancelledError) return pick({ advice: show('cancelled', c), sendAgain: true }); // I54: the person stopped it
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
   // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked

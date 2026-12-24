@@ -17,12 +17,12 @@
 import { startCallGuard } from '@proof-kit/call-guard/start';
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text); // 기다리라던 요청의 결과. 하나에 한 번만 와요
+    cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } }) // 아직 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text);          // 지난번에 끊긴 요청이 있었으면 문장 하나씩
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec);                           // 이 기기에 저장된 비공개 데이터로 붙음
-if (!voting.ok) show(voting.advice.text);                   // 예: "… 백업 파일로 먼저 복구하고, 정말 처음일 때만 …"
+let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
 async function vote(choice: number) {
   if (!voting.ok) return show(voting.advice.text);
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
@@ -36,7 +36,7 @@ async function onRestoreButton(file: File, code: string) { show((await cg.restor
 async function onNewParticipantButton() { voting = await cg.joinAsNew(spec, freshPrivateState()); } // 사람이 "처음 참여"를 눌렀을 때만
 ```
 
-**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`.
+**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
 
 **화면에 둘 것:**
 
@@ -60,6 +60,7 @@ function saveFile(file: File) {
 - `ok: true`면 끝이에요. `ok: false`면 `advice`가 꼭 하나 있어요. `advice.text`를 그대로 보이면 돼요. 고를 것은 없어요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 돼요. 앱이 스스로 다시 보내지는 마세요.
 - **"확인하고 있어요"로 끝난 요청의 결과는 `onChange`로 와요.** 들어갔는지, 못 들어갔는지, 지갑이 뒤늦게 거절했는지 한 번 말하고, 확인 중인 것이 없으면 버튼을 다시 켜요. 새로 고칠 필요가 없어요.
+- **증명이나 지갑이 1분 넘게 답하지 않으면** `onChange`가 "아직 아무것도 보내지 않았어요"라고 말하고 `cancelButton`이 보여요. 누르면 그 요청은 **나중에 답이 와도 보내지 않아요.** 바로 다시 눌러도 돼요. 저절로 끊지는 않아요: 증명은 몇 분 걸릴 수 있어요.
 - **`earlier`는 앞서 누른 요청의 소식이에요.** 예: 지갑이 뒤늦게 거절한 요청을 두고 다른 것을 누르면, 거절된 요청은 **보내지 않고** 이번 것만 보내며 그렇게 말해요. 거절된 요청은 같은 것을 다시 눌러야만 이어서 보내요.
 - `advice.code`로 갈라 앱의 말로 바꿔도 돼요([코드 목록](START-DETAILS.md#advicecode)).
 

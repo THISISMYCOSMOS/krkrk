@@ -64,6 +64,7 @@ export interface EntryFacts {
   era?: string;   // B8/I37: the ledger era the call was built for (absent: UNMARKED_ERA)
   refused?: string; // I35 (REPORT §1): the wallet said it refused to send it (reason 'refused-until-ttl' while pending)
   passedBy?: string; // I35 (S8): a refused call a later call went past while it was open (reason 'double-landing' once it lands)
+  cancelled?: string; // I54: a person stopped it before anything was handed over: it never will be
   passedRefused?: readonly string[]; // I35 (S8): a call that went past refused calls still open (its "already saved" is no proof)
 }
 
@@ -128,6 +129,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
   if (isPreSubmit(e)) {
     if (o.pre !== true) throw new Error('decide: pre-submit entry needs an owner observation');
     if (otherScope(e, o.scope)) return foreignScope(e, o);
+    if (e.cancelled) return { outcome: 'dropped', action: 'delete', detail: 'cancelled before anything was handed over', reason: 'never-sent' };
     return o.ownerAlive
       ? { outcome: 'busy', action: 'none', detail: 'another call on this private state is still being built' }
       : { outcome: 'dropped', action: 'delete', detail: 'never handed to the node', reason: 'never-sent' };

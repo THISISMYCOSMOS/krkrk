@@ -29,7 +29,7 @@ export const fileWorld = (file: string): WorldIo => ({
 export const edit = (io: WorldIo, f: (w: World) => void) => { const w = io.read(); f(w); io.write(w); };
 
 /** refuse (S8): the wallet answers DAppConnectorAPIError Rejected, 'before' relaying anything or 'after-relay' (the node has the bytes); 'untyped': { code: 'Rejected' } with no type, before relaying. */
-export interface Hooks { afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
+export interface Hooks { /** I54: the proof / the wallet's balancing answers when this resolves (never, for new Promise(() => {})) */ prove?: Promise<unknown>; balance?: Promise<unknown>; afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
 const rejected = () => Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' });
 
 export function fakeChain(io: WorldIo) {
@@ -49,7 +49,7 @@ export function fakeChain(io: WorldIo) {
 export function fakeProviders(io: WorldIo, hooks: Hooks = {}, config: Record<string, unknown> = { networkId: 'undeployed' }) {
   return {
     config,
-    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32) },
+    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), async balanceTx(tx: { id: string }) { if (hooks.balance) await hooks.balance; return tx; } },
     midnightProvider: {
       async submitTx(tx: { id: string }) {
         hooks.beforeSubmit?.();
@@ -75,7 +75,7 @@ export function fakeSdk(io: WorldIo, hooks: Hooks = {}) {
       const next = hooks.nextState ? hooks.nextState(cur) : { votes: (cur?.votes ?? 0) + 1, secret: cur?.secret ?? 's' };
       return { private: { nextPrivateState: next, result: [o.circuitId], unprovenTx: { id: randomBytes(32).toString('hex'), ttl: io.read().chainTime + 600_000 } }, public: { nextContractState: 'cs' } };
     },
-    async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(o.unprovenTx); },
+    async submitTxAsync(p: any, o: any) { if (hooks.prove) await hooks.prove; return p.midnightProvider.submitTx(await (p.walletProvider?.balanceTx?.(o.unprovenTx) ?? o.unprovenTx)); },
     inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }),
   };
 }
