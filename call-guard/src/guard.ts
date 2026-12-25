@@ -384,6 +384,11 @@ export interface OpenSpec {
   aside?: { passedBy?: string };
   /** I151: the carried call went past refused calls that were still open (JournalEntry.passedRefused). */
   passedRefused?: readonly string[];
+  /**
+   * I152, only with phase 'submitted' and an id, and not for a refused call: the carried call's own bytes (JournalEntry.tx, hex). They are
+   * not sent by this, nor by reconcile() or watch(): only a press of the same request (req) here hands them over, exactly as they are.
+   */
+  tx?: string;
 }
 export interface OpenRecord { key: string; entry: EntryInfo; opened: boolean; /** As CallResult.earlier: the earlier call this open() settled out of the slot. */ earlier?: SettleResult }
 /**
@@ -1135,7 +1140,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
     const reason = after ? 'refused-landed' as const : mark && isUntoldMark(e) ? 'landed-untold' as const : reasonNow(e, d); // (not marked: the write failed, the next pass does it)
-    const retryAfterMs = !mayResend && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
+    const retryAfterMs = (!mayResend || e.carried) && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
     return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs, found,
       ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(reason !== undefined ? { reason } : {}) };
   }
@@ -1144,7 +1149,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** 'hand-over-refused' only while a press of the same request can hand it over again: its bytes are journaled, and so is which request it was (req). */
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
     d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? 'node-refused'
-    : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused' : d.reason;
+    : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused'
+    : d.outcome === 'pending' && d.reason === 'not-on-chain' && e.carried && e.tx && eraOf(e) === ERA && e.req ? 'carried-unsent' : d.reason; // I152
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
   const afterResend = (r: Settled, note: string): Settled => ({ ...r, detail: `${note}; ${r.detail}`, ...(r.outcome === 'pending' && r.reason === 'not-on-chain' ? { reason: 'resent' as const, retryAfterMs: Math.min(r.retryAfterMs ?? waitMs, waitMs) } : {}) });
@@ -1330,8 +1336,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function resend(e: JournalEntry, held: () => boolean, time: Date, by: By): Promise<{ sent: boolean; note: () => string; left: number; fault?: true } | null> {
     if (typeof e.tx !== 'string' || !e.tx || e.refused || eraOf(e) !== ERA || !validTtl(e.ttl)) return null;
     if (!(time instanceof Date && time.getTime() < Date.parse(e.ttl!)) || !held()) return null;
-    const no = refusedLast(e), asked = no && by === 'press' && !byNode(e); // (I110: the node would only refuse them again)
-    if (no && !asked) return null;
+    const no = refusedLast(e), waits = no || !!e.carried; // I152: one that came with a backup waits for a press here too
+    const asked = waits && by === 'press' && !byNode(e); // (I110: the node would only refuse them again)
+    if (waits && !asked) return null;
     const not = (note: string, x: { left?: number; fault?: true } = {}) => ({ sent: false, left: 0, note: () => note, ...x });
     if (e.resent && !asked) {
       const mine = sentAgainAt.get(e.id); const ago = mine !== undefined ? performance.now() - mine : Date.now() - Date.parse(e.updatedAt);
@@ -1353,9 +1360,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     catch (err) { return not(`its journaled transaction could not be read back (${why(err)}), so it was not sent again`); }
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX });
-    try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined }); sentAgainAt.set(e.id, performance.now()); }
+    try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, carried: undefined }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
-    const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press after the wallet had refused it` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
+    const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
     let heard = '';
     const me = { key: e.key, id: e.id, txIds: e.txIds, resent: e.resent };
     const noted = handOver(() => providers.midnightProvider.submitTx(f)).then((a) => { if (!a.ok) heard = `; the submit reported: ${why(a.err)}`; return lateAnswer(me, a); });
@@ -2279,7 +2286,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null; let due = Infinity; let stopped = false;
     let running: Promise<SettleResult[]> | null = null; let again = false; let told: string | undefined;
-    const signOf = (rs: SettleResult[]) => JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal, r.reason === 'hand-over-refused']).sort());
+    const signOf = (rs: SettleResult[]) => JSON.stringify(rs.map((r) => [r.key, r.entry?.id ?? null, r.outcome, r.journal, r.reason === 'hand-over-refused' || r.reason === 'carried-unsent']).sort());
     const schedule = (ms: number) => {
       if (stopped) return;
       const wait = Math.max(0, ms); const at = performance.now() + wait;
@@ -2653,6 +2660,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (refused !== undefined && !validTtl(refused)) throw new Error('call-guard: open({ refused }) must be the ISO time of the refusal; nothing journaled');
       if ((refusedBy !== undefined && (refusedBy !== 'node' || refused === undefined)) || (beside !== undefined && (refused === undefined || typeof beside !== 'object' || beside === null || (beside.passedBy !== undefined && (typeof beside.passedBy !== 'string' || !beside.passedBy))))) throw new Error('call-guard: open({ refusedBy, aside }) are only for a refused call; nothing journaled');
       if (wentPast !== undefined && (!Array.isArray(wentPast) || wentPast.some((x) => typeof x !== 'string' || !x))) throw new Error('call-guard: open({ passedRefused }) must be a list of entry ids; nothing journaled');
+      if (spec.tx !== undefined && (phase !== 'submitted' || spec.id === undefined || refused !== undefined || typeof spec.tx !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(spec.tx))) throw new Error("call-guard: open({ tx }) is the hex of a carried call's bytes (phase: 'submitted', with its id, not refused); nothing journaled"); // I152
       if (spec.fallibleIn !== undefined && (!Array.isArray(spec.fallibleIn) || spec.fallibleIn.some((x) => !Number.isSafeInteger(x) || x < 1))) throw new Error('call-guard: open({ fallibleIn }) must be a list of segment ids; nothing journaled');
       const past: Past = {};
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
@@ -2674,7 +2682,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
           ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
-          ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}),
+          ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { tx: spec.tx, carried: iso() } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
         };
         await legacyBlocks(contractAddress, privateStateId, next, known);

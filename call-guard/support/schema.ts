@@ -15,7 +15,7 @@ const entryInfoSchema = {
     refused: str, refusedBy: str, landed: str,
     // I47: how often its journaled bytes were sent again / when the wallet refused the last hand-over after the call had ended (ISO time):
     // why an entry still open waits for a press. A count and a time: no wallet text, no tx bytes (`tx` stays out).
-    resent: { type: 'integer', minimum: 0 }, noResend: str,
+    resent: { type: 'integer', minimum: 0 }, noResend: str, carried: str,
     // I35 (S8): a refused call that a later one went past: the slot it was moved out of, the later call's id, and (on the later
     // call) the ids it went past. Without them a 'double-landing' cannot be explained from a bundle. (`req`, I50, never goes in.)
     slot: str, passedBy: str, passedRefused: { type: 'array', items: str },

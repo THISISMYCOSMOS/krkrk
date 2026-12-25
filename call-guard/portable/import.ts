@@ -48,11 +48,12 @@ const besideOn = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: Reado
   list.unreadable.some((u) => isSideKey(u.key) && lockKeyOf(u.key) === key) ? null : list.entries.filter((e) => !untold(e) && isSideKey(e.key) && lockKeyOf(e.key) === key);
 /** I151: every one of them is a call the backup carries too (an import of this file that was cut off left them, or it is the same device). */
 const allCarried = (dev: DeviceEntry[] | null, asides: readonly JournalEntry[]) => !!dev && dev.every((e) => { const x = asides.find((a) => a.id === e.id); return !!x && sameCall(e, x); });
+const HEX_BYTES = /^(?:[0-9a-f]{2})+$/;
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; aside?: { passedBy?: string }; passedRefused?: readonly string[] }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -422,6 +423,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       try {
         const rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
           ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
+          ...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx ?? '') ? { tx: e.tx } : {}), // I152: sent from here only on a press of that request
           ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); // I144
         wrote ||= rec.opened;
       } catch (err) {

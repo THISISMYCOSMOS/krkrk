@@ -152,6 +152,9 @@
           "noResend": {
             "type": "string"
           },
+          "carried": {
+            "type": "string"
+          },
           "slot": {
             "type": "string"
           },

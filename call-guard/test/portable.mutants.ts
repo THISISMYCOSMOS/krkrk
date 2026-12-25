@@ -147,6 +147,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8, I151', patches: [
     { file: F, from: '  if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof', to: '  if (false) return \'\'; if (x.refused === undefined ? false : false && typeof' },
     { file: F, from: "  if ((x.refusedBy !== undefined && x.refusedBy !== 'node') ||", to: "  if (false && (x.refusedBy !== undefined && x.refusedBy !== 'node') || false &&" }] },
+  { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx ?? '') ? { tx: e.tx } : {}),", to: '' }] },
   { id: 'X57', name: '거절된 호출을 옮길 때 거절 표시를 안 실음', rule: 'I151', patches: [
     { file: I, from: '...(e.refused !== undefined ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
   { id: 'X58', name: '자리 옆으로 비킨 거절 호출을 백업에 안 넣고 말도 안 함', rule: 'I151', patches: [{ file: E, from: '    journal.push(...beside);\n', to: '' }] },

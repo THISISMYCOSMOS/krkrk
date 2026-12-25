@@ -371,6 +371,16 @@ const refuseAside = async (d: Dev, id: string) => {
   return side;
 };
 
+test('real vault (I152): the bytes of an open call come along, marked as carried; those of a refused one do not', async () => {
+  const net = new FakeNet(), a = await device(net, 'A'), b = await device(net, 'B');
+  for (const [id, tx] of [['s1', 'cafe0701'], ['s2', 'cafe0702']]) {
+    await a.vault.forContract(A1).set(id, v(1)); await a.guard.open({ contractAddress: A1, privateStateId: id, circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(2) });
+    const e = (await a.journal.get(k(id)))!; await a.journal.remove(k(id), e.id); await a.journal.create({ ...e, tx: 'ab01', ...(id === 's2' ? { refused: new Date(net.time).toISOString() } : {}) } as any);
+  }
+  const { file } = await backup(a); await imp(b, file, k('s1'), 'carried');
+  const [x, y] = [(await b.journal.get(k('s1')))!, (await b.journal.get(k('s2')))!];
+  assert.deepEqual([x.tx, typeof x.carried, x.resent, y.tx, y.carried, !!y.refused], ['ab01', 'string', undefined, undefined, undefined, true]);
+});
 test('real vault (I151): refused calls travel with their key: in the slot, moved aside, and beside a later call that went past them', async () => {
   const net = new FakeNet();
   const a = await device(net, 'A');

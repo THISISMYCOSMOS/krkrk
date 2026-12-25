@@ -2,7 +2,7 @@
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 31필드예요(I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 32필드예요(I152에서 `carried`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -12,7 +12,7 @@
 
 ## 2. 항목 필드 (`JournalEntry`)
 
-필드 31개예요(I110에서 선택 필드 `refusedBy`를 더함; 그 앞은 X2에서 선택 필드 `mayCancel`·`cancelled`·`result`를 더함; 그 앞은 rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
+필드 32개예요(I152에서 선택 필드 `carried`를 더함; 그 앞은 I110에서 선택 필드 `refusedBy`를 더함; 그 앞은 X2에서 선택 필드 `mayCancel`·`cancelled`·`result`를 더함; 그 앞은 rc4에서 `scope`, B 묶음에서 `era`, 적대적 E2E 고침 S7에서 선택 필드 `origin`, 적대적 검토 고침 S8에서 선택 필드 `refused`·`slot`·`tx`·`resent`·`passedBy`·`passedRefused`를, 0.1.1-rc3에서 선택 필드 `landed`를, R5에서 선택 필드 `noResend`를, R7에서 선택 필드 `req`를 더함). 새 필드는 모두 선택이라 옛 항목도 그대로 읽혀요(없으면 거절 안 됨·자리의 항목·바이트 없음(다시 안 보냄)·0번·다시 보내도 됨·지나간 표시 없음·어떤 요청이었는지 모름). "언제 채워짐"은 `src/guard.ts`의 `callTxLocked`가 그 필드를 처음 쓰는 단계예요.
 
 | 필드 | 타입 | 언제 채워짐 | 설명 |
 |---|---|---|---|
@@ -39,6 +39,7 @@
 | `resent` | `number?` | 다시 보낼 때 | 이 바이트를 다시 넘긴 횟수(S8 I47). 넘기기 **전에** 하나 올려 적어요. 많아야 3(`RESEND_MAX`). 늘기만 해요(I13). |
 | `noResend` | `string?` | 다시 보내기를 거절당했거나, 호출이 끝난 뒤 거절이 왔을 때 | **마지막으로 넘긴 것**을 지갑이 거절했다는 말을 들은 시각(ISO, R5, I35·I47·I49). 사람에게 알린 거절이 아니라서 보통의 보낸 항목으로 남아요: 다음 호출이 옆으로 옮기지 않고, 안 보이면 TTL + 여유 뒤 `dropped`예요. **R7부터 끝이 아니에요:** **같은 요청**의 다음 누름(`callTx`·`open()`)이 **같은 바이트**를 바로 이어 보내면서 이 필드를 지우고 `resent`를 하나 올려요(한 번의 쓰기). `reconcile()`·`watch()`는 이 필드가 있는 항목을 스스로 보내지 않아요(R10). **분명히 다른 요청**이 지나갈 때는 이 시각을 그대로 `refused`에도 적어(한 번의 쓰기) 보통의 거절된 호출로 만들고 옆으로 옮겨요(R10, I35·I47). 그 밖에는 바뀌지 않고(I13), 이 필드나 `resent`가 있는 항목에 다른 까닭으로 `refused`를 새로 적지 않아요(I35). 비밀이 아니라 밖으로 나가는 사본에도 있어요. (0.1.1-rc3은 이 필드를 "다시는 안 보냄"으로 읽어요.) |
 | `refusedBy` | `'node'?` | 지갑이 아니라 노드가 거절했을 때, `refused`나 `noResend`와 같은 쓰기에서 | 노드가 받지 않은 바이트라는 표시(I110). 없으면 지갑의 거절이에요. 한 번 적으면 바뀌지 않고, 이 표시가 있는 항목은 같은 요청을 눌러도 다시 보내지 않아요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. (0.1.1-rc3은 이 필드를 몰라서 `noResend`면 TTL + 여유까지 기다려요.) |
+| `carried` | `string?` | 백업에 실려 온 열린 호출을 바이트(`tx`)와 함께 적을 때 | 가져온 시각(ISO, I152). 이 기기에서는 아직 아무도 누르지 않았다는 표시예요. 같은 요청의 누름이 그 바이트를 보내면서 지우고 `resent`를 하나 올려요(한 번의 쓰기). `reconcile()`·`watch()`는 이 필드가 있는 항목을 보내지 않아요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. (0.1.1-rc4까지의 판은 이 필드를 몰라요: 같은 저장소를 옛 판과 섞어 쓰면 옛 판이 스스로 보낼 수 있어요.) |
 | `passedBy` | `string?` | 다음 호출이 지나갈 때 | 옆 항목(거절된 호출)에만 있어요: 이 항목이 아직 열린 채로 바이트가 나간 다음 호출의 `id`(S8 I35 8). 그 호출의 바이트가 나가기 **전에**(`callTx`는 `recheckAside` 뒤, `open()`은 돌려주기 전) 적어요. 있으면 이 호출의 착지는 혼자 저장하거나 "이미 저장됨"으로 지우지 않고 `conflict`(`reason: 'double-landing'`)예요. 지워지지 않아요(I13). |
 | `passedRefused` | `string[]?` | submitting (`open()`은 그 뒤 한 번 더) | 이 호출의 바이트가 나갈 때 아직 열려 있던 옆의 거절된 호출들의 `id`(S8 I35 8). `callTx`는 `submitting` 쓰기에 같이 적어요. 있으면 이 호출의 "이미 저장됨"은 `conflict`(`double-landing`)예요(같은 후보를 거절된 쪽이 저장했을 수 있어서). 빠지지 않아요(I13). |
 | `landed` | `string?` | 착지해 저장됐는데 아직 아무도 결과를 못 들었을 때 | 착지를 보고 비공개 상태를 저장한 시각(ISO). 이때부터 항목은 "들어갔고 아직 사람에게 알리지 않음"이라는 **표시**예요. 체인에 다시 묻지 않고, 다시 보내지 않아요. 두 가지예요: ① 거절됐다던 호출(I35, ACCEPTANCE-RC3 #1, `refused`에 시각): 다음 `callTx`·`open()`이 `RefusedCallLandedError`를 던지며 지워요. ② 끊긴 호출(I50, R7, `holdUntold`를 켠 guard, 시작 길; `refused`는 `''`): **같은 요청**의 다음 누름이 한 번 멈추며 지워요. 둘 다 앱이 `guard.acknowledge(key, { id })`로 지울 수 있어요. `passedBy`와 함께 있지 않고, 한 번 적으면 바뀌지 않아요(I13). ②의 표시에는 `nextPrivateState`와 `tx`가 없어요(저장됐으니 필요 없음). |
@@ -85,14 +86,14 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 `open(spec)`(B7)으로 만든 항목은 `reserved`·`built`를 거치지 않고 `submitting`(기본) 또는 `submitted`로 바로 적혀요. 그때 `prevHash`·`nextHash`·`nextPrivateState`·`txIds`·`ttl`이 한 번에 채워져요. 자리 규칙(I6)과 제출 전 확인(I3, I4, I21)은 `callTx`와 같아요. G 고침(I42): `ttl`은 2001-09-09 뒤 밀리초 시각이어야 해요(그 전이면 아무것도 적지 않음). `submitted`로 적을 때 `prevHash`는 호출자가 준 값(`prevHash` 또는 `prevPrivateState`의 해시)이고, 지금 저장값으로 채우지 않아요. 같은 `id`의 항목이 이미 있으면 단계·모든 `txIds`·`ttl`·`nextHash`·`era`·`network`·(준) `prevHash`가 같을 때만 다시 쓰지 않아요. 돌려주기 직전 다시 읽은 항목을 `checkOpened`가 봐요.
 
-다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음, S8: `refused`·`slot`·`tx`는 한 번 적으면 바뀌지 않고(R7: 거절되지 않은 호출이 `landed` 표시가 될 때 `tx`만 지움) `resent`는 늘기만 하고, `passedBy`는 지워지지 않고 `passedRefused`의 id는 빠지지 않음, `landed`·`req`는 한 번 적으면 바뀌지 않음, `noResend`는 `resent`를 올리는 쓰기에서만 지워짐(I12, I13), `resent`나 `noResend`가 있으면 `refused`를 새로 적지 않음(R10: `noResend`와 같은 시각일 때만 됨, I35). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
+다시 쓸 때마다 `checkTransition`(`src/core/invariants.ts`)이 확인해요: `key`·`id`는 그대로, 단계는 뒤로 가지 않음, 한 번 적은 `txIds`는 빠지지 않음, 한 번 적은 `ttl`·`prevHash`·`nextHash`는 바뀌지 않음, `era`(없으면 `'v9'`로 읽음)는 바뀌지 않음, S8: `refused`·`slot`·`tx`는 한 번 적으면 바뀌지 않고(R7: 거절되지 않은 호출이 `landed` 표시가 될 때 `tx`만 지움) `resent`는 늘기만 하고, `passedBy`는 지워지지 않고 `passedRefused`의 id는 빠지지 않음, `landed`·`req`는 한 번 적으면 바뀌지 않음, `noResend`와 `carried`는 `resent`를 올리는 쓰기에서만 지워짐(I12, I13, I152), `resent`나 `noResend`가 있으면 `refused`를 새로 적지 않음(R10: `noResend`와 같은 시각일 때만 됨, I35). 노드에 넘기기 직전에는 `checkSubmittable`이 저장소에서 다시 읽은 항목이 이 호출이고, 단계가 `submitting`이고, 번호와 TTL이 다 적혀 있는지 봐요(I3, I4, I21).
 
 ## 4. 밖으로 나가는 사본 (`EntryInfo`)
 
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
 - 빠지는 필드: `nextPrivateState`, `result`(I55, X2: 회로가 돌려준 값), `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
-- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`·`refusedBy`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
+- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`·`refusedBy`·`carried`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 
 ## 5. 암호화 봉투 (버전 3)
@@ -198,6 +199,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `resent` | 있음 | 예 |
 | `noResend` | 있음 | 예 |
 | `refusedBy` | 있음 | 예 |
+| `carried` | 있음 | 예 |
 | `passedBy` | 있음 | 예 |
 | `passedRefused` | 있음 | 예(얼린 복사본) |
 | `landed` | 있음 | 예 |

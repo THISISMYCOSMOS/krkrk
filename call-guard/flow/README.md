@@ -63,6 +63,7 @@ flow는 인덱서 id·커서를 저장하지 않아요(CONTRACTS 0.9). 의도에
 | `pending` | wait | `pending` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.no-wallet-answer` | wait | `pending`, reason `no-wallet-answer`(지갑이 바이트를 받고 아직 답하지 않음, 체인에도 아직 없음, I49) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.resent` | wait | `pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
+| `pending.carried-unsent` | wait | `pending`, reason `carried-unsent`(백업에 실려 온 호출, 이 기기는 아직 안 보냄: 같은 요청을 다시 누르면 같은 바이트를 넘김, I152) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.hand-over-refused` | wait | `pending`, reason `hand-over-refused`(같은 바이트를 다시 넘겼는데 지갑이 거절함, 잠긴 지갑도 이렇게 답함, I47) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `pending.failed-until-ttl` | wait | `pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능) | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |
 | `offline` | wait | `offline` | 보내지 않음. retryAfterMs(없으면 기본값) 뒤 reconcile()을 묻고 그 줄로 다시 판정 |

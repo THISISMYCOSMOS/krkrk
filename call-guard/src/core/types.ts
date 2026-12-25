@@ -44,6 +44,8 @@ export interface Owner { pid: number; host: string; run: string }
  *    and press the same thing again" is true advice. Nothing else sends them: not reconcile(), not watch(), not another
  *    request. A clearly different one passes it over as a refused call (then 'refused-until-ttl', at its side key); one
  *    that cannot be compared (no JournalEntry.req, or arguments that cannot be told apart) waits until it has settled.
+ *  - 'carried-unsent' (pending, I152): it came here with a backup, none of its ids is on chain yet, and this device has not
+ *    handed its bytes over. Pressing that SAME request sends the SAME bytes (they can never land twice); nothing else does.
  *  - 'no-wallet-answer' (pending, I49; only from callTx): the wallet was handed the bytes and has not answered within
  *    waitMs, and none of its ids is on chain yet. Nothing is known about the bytes: they may be on their way, or the wallet
  *    may still be asking the person. Settled from the chain like any sent call; reconcile() then says 'not-on-chain'.
@@ -66,7 +68,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
  */
 export type SettleReason =
-  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'node-refused' | 'resent' | 'hand-over-refused' | 'no-wallet-answer'
+  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'node-refused' | 'resent' | 'hand-over-refused' | 'carried-unsent' | 'no-wallet-answer'
   | 'refused-landed' | 'landed-untold'
   | 'double-landing'
   | 'fail-entirely' | 'no-effect' | 'expired' | 'never-sent'
@@ -97,6 +99,7 @@ export interface JournalEntry {
   fallibleIn?: number[];   // I150: the segments of its contract calls, when all they do is in the fallible part (Sdk.inspect): the chain saying these failed means that nothing of the call is on it. Absent: part of it may be
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. (0.1.1-rc3 and earlier: never sent again)
+  carried?: string;        // I152: ISO time this entry came here with a backup, still open, together with its bytes (`tx`). Nobody pressed it on this device: only a press (callTx / open()) of the same request hands the bytes over here, and that clears it. Never by itself: the person may have refused it, and made it anew, on the device it comes from
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (so that an older version takes it for a settled call to be told, not for one to decide) and without tx and nextPrivateState, which nothing needs any more
@@ -118,7 +121,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'carried', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));

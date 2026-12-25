@@ -152,6 +152,7 @@
 | I146 | 복구가 정한 요청의 결과는 그 화면에서 말해요 **(새로, 인수 재확인, 시작 길)** |
 | I150 | 체인이 통째로 실패했다고 적은 호출은 스스로 놓아줘요. 일부라도 남았을 수 있으면 사람 몫이에요 **(새로, T3 rc3 미통과)** |
 | I151 | 지갑이 거절한 호출은 표시와 함께 그 상태의 백업에 실려요. 다 못 실으면 그 상태를 안 실어요 **(새로, T3 rc3 미통과)** |
+| I152 | 백업에 실려 온 열린 호출의 바이트는 이 기기에서 **같은 요청을 다시 누를 때만**, 적힌 그대로 나가요 **(새로, T3 rc4 뒤)** |
 
 ---
 
@@ -1070,6 +1071,16 @@
 - **지키는 곳:** `portable/export.ts`(`besideNow`를 앞뒤로 두 번), `portable/format.ts` `entryFault`, `portable/inner.ts` `asides`, `portable/import.ts` `allCarried`·`carry`, `src/guard.ts` `open()`.
 - **검사:** `portable.realvault.ts` I151, `portable.verdicts.ts` 조작된 표시, `start.backup.ts` 6절, `accept.unit.ts` V-I19; 변이 X46, X57–X62.
 - **남은 틈:** 거절된 거래의 바이트는 안 실려요. 새 기기에서 같은 요청을 다시 누르면 새 거래가 나가고, 앞의 것까지 들어가면 `double-landing`이나 `conflict`로 사람에게 말해요. 0.1.1-rc3까지의 판은 이 표시가 든 파일을 읽지 못해요(거부).
+
+### I152. 실려 온 호출의 바이트는 같은 요청을 다시 누를 때만 나가요 (새로, T3 rc4 뒤)
+
+- **형식:** `open({ phase: 'submitted', id, tx })`로 적은 항목은 `carried`(가져온 시각)를 가짐. `carried ≠ ⊥ ∧ 다시 보냄 ⇒ 누름 y ∧ sameRequest(e, y) ∧ bytes = e.tx`. `reconcile()`·`watch()`·다른 요청은 보내지 않음. `carried`는 `resent`를 올리는 그 쓰기에서만 지워지고, 다시 붙지 않음. 거절된 호출의 바이트는 받지 않음(I151 그대로).
+- **결과:** 안 보이는 동안 `pending`, `reason: 'carried-unsent'`. 시작 길은 `checking`과 `sendAgain: true`로 "같은 요청을 다시 눌러 주세요"를 말해요. 다른 요청은 `previous-call-open`이고 안 보내요.
+- **왜:** 보내는 도중 기기를 바꾸면 새 기기에는 거래 번호만 있어서, 그 거래가 체인에 안 닿았으면 유효 시간이 끝날 때까지(약 14분) 아무것도 못 했어요. 바이트는 파일에 이미 있었는데 가져오면서 버렸어요. 같은 바이트는 두 번 들어갈 수 없어요(재사용 막기).
+- **왜 스스로는 안 보내나:** 옛 기기에서 백업 뒤에 그 요청을 거절하고 새로 했을 수 있어요. 새 기기는 그것을 몰라요. 그래서 사람이 그 요청을 다시 원할 때만 보내요.
+- **지키는 곳:** `src/guard.ts` `open()`·`resend()`·`reasonNow`, `src/core/invariants.ts` `checkResend`·`checkTransition`, `portable/import.ts` `carry`, `start/advice.ts`.
+- **검사:** `pressed.unit.ts` I152 다섯, `start.backup.ts` 4절, `flow.table.ts`; 변이 X219–X221, X63.
+- **남은 틈:** 백업 뒤에 옛 기기에서 그 요청을 거절하고 **새로 보낸 것이 들어갔는데**, 새 기기에서 같은 요청을 또 누르면 두 번이 돼요. 새 기기에서 같은 일을 다시 하는 것과 같은 틈이고([LIMITS](LIMITS.md) 24·33), 계약의 `once()`가 막아요. 다른 요청을 원하는 사람은 전처럼 유효 시간 끝까지 기다려요.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

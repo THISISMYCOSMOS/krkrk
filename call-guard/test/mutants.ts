@@ -706,7 +706,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X193', name: 'I47: 앞 전달에 온 늦은 거절을 마지막 전달의 답으로 봄', inv: 'I47', patches: [
     { file: G, from: 'HAND_OVER_REFUSED.get(e.id) === (e.resent ?? 0);', to: 'HAND_OVER_REFUSED.has(e.id);' }, { file: G, from: '!cur.noResend && (cur.resent ?? 0) === nth', to: '!cur.noResend' }] },
   { id: 'X194', name: "I47: 지갑이 거절한 다시 보내기를 말하지 않음 ('hand-over-refused' 없음: 지갑을 열라는 말이 안 나옴)", inv: 'I47', patches: [
-    { file: G, from: "eraOf(e) === ERA && !!e.req ? 'hand-over-refused' : d.reason;", to: 'eraOf(e) === ERA && !!e.req ? d.reason : d.reason;' }] },
+    { file: G, from: "eraOf(e) === ERA && !!e.req ? 'hand-over-refused'", to: 'eraOf(e) === ERA && !!e.req ? d.reason' }] },
   { id: 'X195', name: 'I18 R5: 옛 판 탭이 옆으로 옮긴 자기 항목이 있는데 자리에 하나 더 만듦', inv: 'I18/I35', patches: [
     { file: G, from: 'mine = await movedAside(entry) ?? entry;', to: 'mine = entry;' }] },
   { id: 'X196', name: "기다리는 사이 사라졌고 아직 안 보이는 앞 호출을 '버려짐'이라 하고 새 호출을 보냄", inv: 'I1/I22', patches: [
@@ -738,7 +738,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X209', name: 'watch(): 기다리라고 한 누름 뒤에도 달라진 것이 없으면 onChange를 부르지 않음 (꺼진 버튼이 돌아오지 않음)', inv: 'I47', patches: [
     { file: G, from: "poke: (ms) => { told = undefined; schedule(", to: "poke: (ms) => { schedule(" }] },
   { id: 'X210', name: "watch(): 늦은 거절을 onChange가 말하지 않음 ('다시 눌러 주세요'가 안 보임)", inv: 'I47', patches: [
-    { file: G, from: "r.journal, r.reason === 'hand-over-refused']).sort()", to: "r.journal]).sort()" }] },
+    { file: G, from: "r.journal, r.reason === 'hand-over-refused' || r.reason === 'carried-unsent']).sort()", to: "r.journal]).sort()" }] },
   { id: 'X211', name: "'hand-over-refused'(같은 것을 다시 누르세요)를 누름으로 이어 보낼 수 없는 옛 항목에도 말함", inv: 'I47', patches: [
     { file: G, from: "eraOf(e) === ERA && !!e.req ? 'hand-over-refused'", to: "eraOf(e) === ERA ? 'hand-over-refused'" }] },
   // start/: what START.md's 20 lines show of it
@@ -756,6 +756,12 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: "first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); ", to: "" }] },
   { id: 'X218', name: 'reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음)', inv: 'I18', patches: [
     { file: G, from: 'await Promise.race([took, stop.at.then(() => null)]);', to: 'await took as Awaited<typeof took> | null;' }] },
+  { id: 'X219', name: '백업에 실려 온 호출을 누르지 않아도 스스로 보냄', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
+    { file: G, from: 'const no = refusedLast(e), waits = no || !!e.carried;', to: 'const no = refusedLast(e), waits = no;' }, { file: 'src/core/invariants.ts', from: "invariant(by.press || !e.carried, 'I152'", to: "invariant(true, 'I152'" }] },
+  { id: 'X220', name: '실려 온 호출을 보내고도 표시를 남김', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
+    { file: G, from: 'noResend: undefined, carried: undefined }', to: 'noResend: undefined }' }] },
+  { id: 'X221', name: "실려 온 호출이 누르기를 기다린다고 말하지 않음 ('carried-unsent' 없음)", inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
+    { file: G, from: "e.req ? 'carried-unsent' : d.reason;", to: 'e.req ? d.reason : d.reason;' }] },
   // X2 (2026-12-24): I54 a call that has handed nothing over yet can be cancelled; X300-X339 are this lane's
   { id: 'X300', name: 'I54: 단계를 넘어가기 직전에 그만둠 표시를 안 봄 (그만뒀다고 한 요청이 나감)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
     { file: G, from: "      if (s?.id === e.id && s.cancelled) throw new CallCancelledError(s);\n      if (s?.id !== e.id)", to: "      if (s?.id !== e.id)" }, ...NO_CHECK_CANCELLED] },

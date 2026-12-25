@@ -29,7 +29,7 @@ export const fileWorld = (file: string): WorldIo => ({
 export const edit = (io: WorldIo, f: (w: World) => void) => { const w = io.read(); f(w); io.write(w); };
 
 /** refuse (S8): the wallet answers DAppConnectorAPIError Rejected, 'before' relaying anything or 'after-relay' (the node has the bytes); 'untyped': { code: 'Rejected' } with no type, before relaying. */
-export interface Hooks { /** I55: what the circuit returns (default: [its name]) */ returns?: { value: unknown }; /** I54: the proof / the wallet's balancing answers when this resolves (never, for new Promise(() => {})) */ prove?: Promise<unknown>; balance?: Promise<unknown>; /** The wallet is asked to balance. */ asked?: () => void; afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
+export interface Hooks { /** The sdk can write a transaction down and read it back (I47, I152); without it nothing is ever sent again. */ bytes?: true; /** I55: what the circuit returns (default: [its name]) */ returns?: { value: unknown }; /** I54: the proof / the wallet's balancing answers when this resolves (never, for new Promise(() => {})) */ prove?: Promise<unknown>; balance?: Promise<unknown>; /** The wallet is asked to balance. */ asked?: () => void; afterSubmit?: (txId: string) => void; beforeSubmit?: () => void; buildThrows?: Error; nextState?: (cur: any) => any; refuse?: 'before' | 'after-relay' | 'untyped'; /** I49: the wallet has the bytes and answers when this resolves (never, for new Promise(() => {})) */ answer?: Promise<unknown> }
 const rejected = () => Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' });
 
 export function fakeChain(io: WorldIo) {
@@ -78,6 +78,7 @@ export function fakeSdk(io: WorldIo, hooks: Hooks = {}) {
     },
     async submitTxAsync(p: any, o: any) { if (hooks.prove) await hooks.prove; return p.midnightProvider.submitTx(await (p.walletProvider?.balanceTx?.(o.unprovenTx) ?? o.unprovenTx)); },
     inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }),
+    ...(hooks.bytes ? { txBytes: (tx: any) => new TextEncoder().encode(JSON.stringify(tx)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) } : {}),
   };
 }
 
