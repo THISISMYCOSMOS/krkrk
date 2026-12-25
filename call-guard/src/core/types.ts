@@ -99,7 +99,7 @@ export interface JournalEntry {
   fallibleIn?: number[];   // I150: the segments of its contract calls, when all they do is in the fallible part (Sdk.inspect): the chain saying these failed means that nothing of the call is on it. Absent: part of it may be
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. (0.1.1-rc3 and earlier: never sent again)
-  carried?: string;        // I152: ISO time this entry came here with a backup, still open, together with its bytes (`tx`). Nobody pressed it on this device: only a press (callTx / open()) of the same request hands the bytes over here, and that clears it. Never by itself: the person may have refused it, and made it anew, on the device it comes from
+  carriedTx?: string;      // I152: the bytes (hex, as `tx`) of a call that came here with a backup, still open, and that nobody pressed on this device: only a press (callTx / open()) of the same request hands them over here, and moves them to `tx` in the write that counts it in `resent`. Never by itself: the person may have refused the call, and made it anew, on the device it comes from. Not in `tx`, so that a version that does not know this field (0.1.1-rc4 and earlier) sends nothing
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (so that an older version takes it for a settled call to be told, not for one to decide) and without tx and nextPrivateState, which nothing needs any more
@@ -116,12 +116,12 @@ export interface JournalEntry {
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'carried', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));

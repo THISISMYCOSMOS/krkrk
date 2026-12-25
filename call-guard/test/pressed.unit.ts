@@ -9,6 +9,7 @@ import { createGuardCore as createGuardCore0, CallNotStoredError, PendingCallErr
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
 import { sideKey, type JournalEntry, type JournalStore } from '../src/core/types.ts';
+import { checkResend, checkTransition } from '../src/core/invariants.ts';
 const createGuardCore: typeof createGuardCore0 = (p, o) => createGuardCore0(p, { holdUntold: false, ...o }); // what this file tests is not I50 (told.unit.ts, invariants.prop.ts)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -165,33 +166,50 @@ for (const how of ['an entry without req (0.1.1-rc3)', 'open() without args', 'a
 }
 // ---- I152: X was under way on another device and came here with a backup, its bytes with it
 const carry = async (left = 'gone' as 'gone' | 'ok') => {
-  const w = world(); w.wallet = left; const r = await w.guard().press(['yes']); if (left === 'gone') assert.ok(r.e instanceof CallNotStoredError);
-  const x = (await w.j.get(K))!; assert.ok(x.tx && x.req && !x.carried); w.j = new MemoryJournalStore(); w.sent.length = 0; w.wallet = 'ok'; // the new device: nothing but the file
+  const w = world(); w.wallet = left; const r = await w.guard({ holdUntold: true }).press(['yes']); if (left === 'gone') assert.ok(r.e instanceof CallNotStoredError);
+  const x = (await w.j.get(K))!; assert.ok(x.tx && x.req && !x.carriedTx); w.j = new MemoryJournalStore(); w.sent.length = 0; w.wallet = 'ok'; // the new device: nothing but the file
   const spec = { contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', phase: 'submitted' as const, id: x.id, txIds: x.txIds!, ttl: x.ttl!, nextPrivateState: x.nextPrivateState, prevHash: x.prevHash!, era: x.era!, req: x.req!, createdAt: x.createdAt, tx: x.tx };
   return { w, x, spec };
 };
-{ const { w, x, spec } = await carry(); const g = w.guard(); await g.open(spec);
+{ const { w, x, spec } = await carry(); const g = w.guard({ holdUntold: true }); await g.open(spec);
   // nothing here sends it by itself, however often it is looked at
-  for (const y of [g, w.guard({ reload: true })]) assert.deepEqual((await y.reconcile()).map((z) => [z.outcome, z.reason, z.journal, (z.retryAfterMs ?? 0) <= 30_000]), [['pending', 'carried-unsent', 'kept', true]]);
-  const stop = g.watch({ onSettled: () => {} } as any); await sleep(60); (typeof stop === 'function' ? stop : (stop as any).stop)(); assert.deepEqual(w.ids(), []);
+  for (const y of [g, w.guard({ reload: true, holdUntold: true })]) assert.deepEqual((await y.reconcile()).map((z) => [z.outcome, z.reason, z.journal, (z.retryAfterMs ?? 0) <= 30_000]), [['pending', 'carried-unsent', 'kept', true]]);
+  const stop = g.watch({ minMs: 1, offlineMs: 5, maxMs: 5 }); await sleep(60); await stop.stop(); assert.deepEqual(w.ids(), []);
   // another request does not either, and is not sent past it
-  for (const [args, circuit] of [[['no'], 'vote'], [['yes'], 'reveal']] as const) { const { e } = await w.guard().press(args as unknown as unknown[], circuit); assert.ok(e instanceof PendingCallError, String(e)); assert.deepEqual([e.settled?.outcome, e.settled?.reason], ['pending', 'carried-unsent']); }
-  assert.deepEqual([w.ids(), (await w.j.get(K))!.id, typeof (await w.j.get(K))!.carried], [[], x.id, 'string']);
+  for (const [args, circuit] of [[['no'], 'vote'], [['yes'], 'reveal']] as const) { const { e } = await w.guard({ holdUntold: true }).press(args as unknown as unknown[], circuit); assert.ok(e instanceof PendingCallError, String(e)); assert.deepEqual([e.settled?.outcome, e.settled?.reason], ['pending', 'carried-unsent']); }
+  assert.deepEqual([w.ids(), (await w.j.get(K))!.id, (await w.j.get(K))!.carriedTx, (await w.j.get(K))!.tx], [[], x.id, x.tx, undefined]);
   // the same request sends exactly those bytes, once
   const builds = w.builds; { const { e } = await w.guard({ reload: true, holdUntold: true }).press(['yes']); assert.ok(e instanceof PendingCallError && e.settled?.outcome === 'stored', String(e)); } assert.deepEqual([w.ids(), w.books(), w.sent[0].f], [x.txIds, [1, 1], JSON.parse(new TextDecoder().decode(Buffer.from(x.tx!, 'hex')))]); assert.equal(w.builds, builds, 'nothing new was made');
   ok('I152: a call that came with a backup: reconcile(), watch() and other requests send nothing; the same request sends the same bytes, one landing, state once'); }
+{ // without holdUntold the press would send its own new transaction as well: the carried bytes wait for their TTL there (one landing, as before)
+  const { w, spec } = await carry(); const g = w.guard({ holdUntold: false }); await g.open(spec); assert.deepEqual((await g.reconcile()).map((z) => [z.outcome, z.reason]), [['pending', 'not-on-chain']]);
+  assert.ok((await g.press(['yes'])).e instanceof PendingCallError); assert.deepEqual(w.ids(), []); await pass(w, HOUR); assert.ok((await g.press(['yes'])).v); assert.deepEqual([w.sent.length, w.books()], [1, [1, 1]]);
+  ok('I152: holdUntold off: nothing is sent on, and one press never lands twice'); }
+{ // two presses at once: one hand-over
+  const { w, x, spec } = await carry(); const g = w.guard({ holdUntold: true }); await g.open(spec); await Promise.all([g.press(['yes']), w.guard({ holdUntold: true }).press(['yes'])]); assert.deepEqual([w.ids(), w.books()], [x.txIds, [1, 1]]);
+  ok('I152: pressed in two tabs at once: one hand-over'); }
+{ // the watch of another tab says so once it went on: the outcome stays 'pending', what to do does not
+  const { w, spec } = await carry(); await w.guard({ holdUntold: true }).open(spec); const seen: string[] = [];
+  const h = w.guard({ reload: true, holdUntold: true }).watch({ minMs: 1, offlineMs: 5, maxMs: 5, onChange: (rs) => { seen.push(rs.map((r) => r.reason ?? r.outcome).join()); } }); await until(() => seen.length > 0); await sleep(20); assert.deepEqual(seen, ['carried-unsent']);
+  w.wallet = 'silent'; await w.guard({ holdUntold: true }).press(['yes']); await until(() => seen.length > 1); await h.stop(); assert.ok(seen.length > 1 && seen.at(-1) !== 'carried-unsent', seen.join());
+  ok('I152: another tab is told when the carried call has gone on'); }
+{ // the runtime checks alone
+  const { w, x, spec } = await carry(); await w.guard({ holdUntold: true }).open(spec); const e = (await w.j.get(K))!; const info = { txIds: x.txIds, ttl: Date.parse(x.ttl!) };
+  assert.throws(() => checkResend(e, info, x.tx!, { press: false, refusedLast: false, max: 3 }), /I152/); checkResend(e, info, x.tx!, { press: true, refusedLast: false, max: 3 });
+  for (const to of [{ carriedTx: undefined }, { carriedTx: undefined, tx: x.tx }, { carriedTx: 'ab', }, { tx: x.tx, resent: 1 }, { carriedTx: undefined, tx: 'ab', resent: 1 }]) assert.throws(() => checkTransition(e, { ...e, ...to } as JournalEntry), /I152/, JSON.stringify(Object.keys(to)));
+  checkTransition(e, { ...e, carriedTx: undefined, tx: x.tx, resent: 1 }); ok('I152: the runtime checks alone stop a send without a press and a lost mark'); }
 { // it did land on the way: a press finds it on chain and hands nothing over
-  const { w, x, spec } = await carry(); w.chain.add(x.txIds![0]); const g = w.guard(); await g.open(spec); await g.press(['yes']);
+  const { w, x, spec } = await carry(); w.chain.add(x.txIds![0]); const g = w.guard({ holdUntold: true }); await g.open(spec); await g.press(['yes']);
   assert.ok(!w.ids().includes(x.txIds![0])); ok('I152: one that had landed is never handed over again'); }
 { // the wallet here refuses it: the mark is gone, the refusal's own rule (I47) takes over; the next press sends the same bytes
-  const { w, x, spec } = await carry(); await w.guard().open(spec); w.wallet = 'locked'; await w.guard().press(['yes']); const e = (await w.j.get(K))!; assert.deepEqual([e.carried, e.resent, typeof e.noResend], [undefined, 1, 'string']);
-  await w.guard().reconcile(); assert.equal(w.sent.length, 1); w.wallet = 'ok'; await w.guard({ holdUntold: true }).press(['yes']); assert.deepEqual([w.ids(), w.books()], [[x.txIds![0], x.txIds![0]], [1, 1]]);
+  const { w, x, spec } = await carry(); await w.guard({ holdUntold: true }).open(spec); w.wallet = 'locked'; await w.guard({ holdUntold: true }).press(['yes']); const e = (await w.j.get(K))!; assert.deepEqual([e.carriedTx, e.tx, e.resent, typeof e.noResend], [undefined, x.tx, 1, 'string']);
+  await w.guard({ holdUntold: true }).reconcile(); assert.equal(w.sent.length, 1); w.wallet = 'ok'; await w.guard({ holdUntold: true }).press(['yes']); assert.deepEqual([w.ids(), w.books()], [[x.txIds![0], x.txIds![0]], [1, 1]]);
   ok('I152: refused by the wallet here -> the rule of a refused hand-over (I47): only the same request, the same bytes'); }
 { // its time is over: let go, nothing sent
-  const { w, x, spec } = await carry(); await w.guard().open(spec); await pass(w, HOUR); assert.deepEqual((await w.guard().reconcile()).map((z) => z.outcome), ['dropped']); assert.deepEqual([w.ids(), await w.entries()], [[], []]); void x;
+  const { w, x, spec } = await carry(); await w.guard({ holdUntold: true }).open(spec); await pass(w, HOUR); assert.deepEqual((await w.guard({ holdUntold: true }).reconcile()).map((z) => z.outcome), ['dropped']); assert.deepEqual([w.ids(), await w.entries()], [[], []]); void x;
   ok('I152: expired -> dropped, never sent'); }
 { const { w, spec } = await carry(); const bad = [{ tx: 'XYZ' }, { tx: '' }, { tx: 'abc' }, { id: undefined }, { phase: 'submitting' }, { refused: new Date().toISOString() }];
-  for (const b of bad) await assert.rejects(w.guard().open({ ...spec, ...b } as any), /nothing journaled/, JSON.stringify(b)); assert.deepEqual(await w.entries(), []);
+  for (const b of bad) await assert.rejects(w.guard({ holdUntold: true }).open({ ...spec, ...b } as any), /nothing journaled/, JSON.stringify(b)); assert.deepEqual(await w.entries(), []);
   ok('I152: open({ tx }) takes only the bytes of a carried, unrefused call'); }
 
 console.log(`\npressed: ${n}/${n} pass (I47, I35/S8)`);

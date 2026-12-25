@@ -757,11 +757,15 @@ const MUTATIONS: Mutation[] = [
   { id: 'X218', name: 'reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음)', inv: 'I18', patches: [
     { file: G, from: 'await Promise.race([took, stop.at.then(() => null)]);', to: 'await took as Awaited<typeof took> | null;' }] },
   { id: 'X219', name: '백업에 실려 온 호출을 누르지 않아도 스스로 보냄', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
-    { file: G, from: 'const no = refusedLast(e), waits = no || !!e.carried;', to: 'const no = refusedLast(e), waits = no;' }, { file: 'src/core/invariants.ts', from: "invariant(by.press || !e.carried, 'I152'", to: "invariant(true, 'I152'" }] },
+    { file: G, from: 'const no = refusedLast(e), waits = no || !e.tx;', to: 'const no = refusedLast(e), waits = no;' }, { file: 'src/core/invariants.ts', from: "invariant(by.press || !e.carriedTx, 'I152'", to: "invariant(true, 'I152'" }] },
   { id: 'X220', name: '실려 온 호출을 보내고도 표시를 남김', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
-    { file: G, from: 'noResend: undefined, carried: undefined }', to: 'noResend: undefined }' }] },
+    { file: G, from: 'noResend: undefined, tx: bytes, carriedTx: undefined }', to: 'noResend: undefined }' }] },
   { id: 'X221', name: "실려 온 호출이 누르기를 기다린다고 말하지 않음 ('carried-unsent' 없음)", inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
-    { file: G, from: "e.req ? 'carried-unsent' : d.reason;", to: 'e.req ? d.reason : d.reason;' }] },
+    { file: G, from: "canCarryOn(e) ? 'carried-unsent' : d.reason;", to: 'canCarryOn(e) ? d.reason : d.reason;' }] },
+  { id: 'X222', name: 'holdUntold을 끈 guard도 실려 온 호출을 보냄: 한 번 눌러 두 번 들어감', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
+    { file: G, from: 'holdUntold && !!e.carriedTx', to: '!!e.carriedTx' }] },
+  { id: 'X223', name: '다른 탭의 감시가 실려 온 호출이 이어서 나간 것을 말하지 않음', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
+    { file: G, from: " || r.reason === 'carried-unsent']).sort()", to: ']).sort()' }] },
   // X2 (2026-12-24): I54 a call that has handed nothing over yet can be cancelled; X300-X339 are this lane's
   { id: 'X300', name: 'I54: 단계를 넘어가기 직전에 그만둠 표시를 안 봄 (그만뒀다고 한 요청이 나감)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
     { file: G, from: "      if (s?.id === e.id && s.cancelled) throw new CallCancelledError(s);\n      if (s?.id !== e.id)", to: "      if (s?.id !== e.id)" }, ...NO_CHECK_CANCELLED] },

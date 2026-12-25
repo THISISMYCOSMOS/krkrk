@@ -650,6 +650,9 @@ const stepA = fc.oneof(
   { weight: 3, arbitrary: fc.record({ t: fc.constant('discard' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh', 'none') }) }, // none: discard(key) without id
   // a damaged entry (file damage, another writer; the guard never writes these): no tx ids, no TTL, broken TTL, no hex id (I21)
   { weight: 2, arbitrary: fc.record({ t: fc.constant('damage' as const), ps: fc.constantFrom('a', 'b'), how: fc.constantFrom('noIds', 'noTtl', 'badTtl', 'nonHex', 'noOrigin', 'noOrigin', 'noReq', 'noReq') }) }, // noReq: as 0.1.1-rc3 wrote it (I50) // noOrigin: as an app of before I14 wrote it
+  // I152: from here on this is another device, which has the open call from a backup: its bytes came along, nobody pressed it here
+  { weight: 3, arbitrary: fc.record({ t: fc.constant('carry' as const), ps: fc.constantFrom('a', 'b') }) },
+  { weight: 4, arbitrary: fc.record({ t: fc.constant('carryThen' as const), x: callA, sec: fc.constantFrom(0, 0, 5, 45, 200), rec: fc.boolean(), y: callA }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('force' as const), ps: fc.constantFrom('a', 'b'), seen: fc.constantFrom('shown', 'fresh') }) }, // discard(key, { id, force: true, reason })
   { weight: 3, arbitrary: fc.record({ t: fc.constant('external' as const), ps: fc.constantFrom('a', 'b'), delta: fc.integer({ min: 1, max: 9 }) }) }, // the app (or another device) writes the private state itself
   // the app restores the private state to the one before its current value (a backup, the app's repair): with a dialog
@@ -676,7 +679,9 @@ const stepA = fc.oneof(
   { weight: 2, arbitrary: fc.record({ t: fc.constant('era' as const), blind: fc.boolean() }) },
 );
 type Step = any;
-const expand = (s: Step): Step[] => (s.t !== 'refusedThen' ? [s] : [
+const expand = (s: Step): Step[] => (s.t === 'carryThen' ? [
+  { ...s.x, cut: null, sw: null, noTtl: false, node: s.x.node === 'refused' ? 'lost' : s.x.node }, { t: 'carry', ps: s.x.ps }, ...(s.sec ? [{ t: 'advance', sec: s.sec }] : []), ...(s.rec ? [{ t: 'reconcile', cut: null, sw: null }] : []), { ...s.y, ps: s.x.ps },
+] : s.t !== 'refusedThen' ? [s] : [
   { ...s.x, cut: null, sw: null, noTtl: false, node: s.late ? (s.x.node === 'silentLost' ? 'silentLost' : 'silent') : 'lost', again: 'refused', landSec: s.late && s.x.node !== 'silentLost' ? Math.max(1, s.x.landSec) : s.x.landSec },
   s.late ? { t: 'answer', how: 'refused', during: false, newest: true } : { t: 'reconcile', cut: null, sw: null },
   ...(s.sec ? [{ t: 'advance', sec: s.sec }] : []), ...(s.restart ? [{ t: 'restart' }] : []), ...(s.rec ? [{ t: 'reconcile', cut: null, sw: null }] : []),
@@ -838,6 +843,11 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           W.toldRefused.add(e.id); (its as any).passedOver = true; count(`I47 refused late, another request pressed: passed over${e.resent ? ' (a send again was refused)' : ''}`);
           if (e.refused !== new Date((its as any).refusedAt).toISOString() && (cur as any)?.noResend) bad(`I47 ${its.tag} passed over with ${e.refused} as the time of its last refusal (${new Date((its as any).refusedAt).toISOString()})`);
         }
+      }
+      // I152: the bytes a call came here with are taken up (they go next) only by a press of that very request, and only where a landing is told before a new send
+      if (cur?.carriedTx && e.tx) {
+        if (!hold || e.tx !== cur.carriedTx || !W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its?.req!) === true)) bad(`I152 the carried call ${its?.tag} (${its?.req}) is sent from here without a press of that request`);
+        count('I152 a carried call goes on by a press of the same request');
       }
       if ((e.resent ?? 0) > ((cur as any)?.resent ?? 0)) W.lastHand.set(e.id, { known: !!(cur as any)?.noResend || (!!its?.lastNo && its.noRun === by[0]), more: e.resent! > 3 && !its?.lastNo });
       if (cur && cur.id === e.id && e.req !== cur.req) bad(`I50 the request fingerprint of entry ${e.id} changed`);
@@ -1799,6 +1809,11 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         // without a hex id the chain can never be asked: the model no longer holds the guard to I1 for this tx
         if (s.how === 'noIds' || s.how === 'nonHex') for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.human.add(tx.tag); }
       }
+    } else if (s.t === 'carry') {
+      const key = keyOf('c', s.ps, sc()), e = await rawGet(key);
+      if (e && (e.phase === 'submitting' || e.phase === 'submitted') && e.tx && !e.refused && !e.noResend && !e.landed) {
+        kill(); const { tx, resent: _, ...rest } = e; await inner.put({ ...rest, phase: 'submitted', carriedTx: tx }); count('I152 carried to another device');
+      }
     } else if (s.t === 'force') {
       const key = keyOf('c', s.ps, sc()); const e = await rawGet(key);
       const { id } = await seenFor(key, s.ps, s.seen ?? 'fresh');
@@ -2020,6 +2035,8 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // I35 (CE1): the wallet's service worker died after it relayed, then it is locked: the send again is refused. Only "do not
   // send again": the call lands, is stored, and the next wanted call is not stopped as "refused, but landed"
   [false, [{ ...landedCall, landSec: 60, node: 'arrivedErr', again: 'refused' }, { t: 'reconcile', cut: null }, { t: 'advance', sec: 90 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0 }], false, false],
+  // I152: never left the device it was made on, carried to another one: not by itself, not by another request; the same request sends it on
+  ...[true, false].map((hold) => [false, [{ ...landedCall, landSec: 5, ttlSec: 600, arg: 'yes', circ: 'x', node: 'lost' }, { t: 'carry', ps: 'a' }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0, arg: 'no', circ: 'x' }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'reconcile', cut: null }], false, false, hold] as any),
   // I47 (independent review 2026-12-23): refused late, or on its send again, and then something else is pressed: passed over, its bytes do
   // not go; it was relayed after all and lands later (double-landing); the same request pressed: its own bytes go on; not comparable: held
   ...([['no', 'x'], ['yes', 'y'], ['yes', 'x'], ['?', 'x']] as const).flatMap(([arg, circ]) => [true, false].map((late): [boolean, Step[], boolean, boolean] => [late,

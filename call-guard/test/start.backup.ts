@@ -134,7 +134,7 @@ let fileMid: File; const B = device(io, 'B');
   const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) assert.equal((await f.restoreBackup(mid.file, mid.code)).advice.text, `${textOf('restored', 'en')} ${NOTE.underWay.en}`, what);
   { const [r0] = await f.recover(); assert.deepEqual([r0.advice.code, r0.sendAgain, r0.advice.text.startsWith(SAY.carriedUnsent.en)], ['checking', true, true], 'I152: which request, and that pressing it goes on with it'); }
   const fcall = await joined(f); { const other = await fcall.vote('no'); assert.deepEqual([other.ok, other.advice.code, other.sendAgain, other.advice.text], [false, 'previous-call-open', false, SAY.carriedUnsentOther.en]); }
-  const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status], [false, 'waiting'], 'I152: pressed again there: the same transaction goes on, no new one');
+  const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status, held.sendAgain, held.advice.text], [false, 'waiting', false, SAY.sentOn.en], 'I152: pressed again there: the same transaction goes on, no new one, and that is what it says');
   assert.equal(Object.keys(w.read().mempool).length, 1, 'one transaction');
   edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
   { const d2 = await D.open(); assert.equal((await state(d2)).votes, 1); assert.deepEqual(await settled(d2), [], 'the device itself: the state this call stored is in reach of that file, no reminder'); d2.stop(); }

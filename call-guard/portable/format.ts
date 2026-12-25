@@ -190,6 +190,7 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   if (x.fallibleIn !== undefined && !(Array.isArray(x.fallibleIn) && x.fallibleIn.every((n) => Number.isSafeInteger(n) && n > 0))) return 'an entry has bad segments (I150)';
   if (!Array.isArray(x.txIds) || !x.txIds.length || x.txIds.some((t) => typeof t !== 'string' || !/^[0-9a-fA-F]+$/.test(t))) return 'an entry has no tx ids';
   if (typeof x.ttl !== 'string' || !Number.isFinite(Date.parse(x.ttl))) return 'an entry has no TTL';
+  if (x.carriedTx !== undefined && (typeof x.carriedTx !== 'string' || x.tx !== undefined)) return 'an entry has bad carried bytes (I152)';
   if (!isStr(x.prevHash)) return 'an entry has no prevHash';
   if (x.era !== undefined && !isStr(x.era)) return 'an entry era is not a string';
   try { assertJournalable(x.nextPrivateState, 'entry'); } catch { return 'an entry next state is outside the journal range (I26)'; }

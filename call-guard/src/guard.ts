@@ -1140,17 +1140,22 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
     const reason = after ? 'refused-landed' as const : mark && isUntoldMark(e) ? 'landed-untold' as const : reasonNow(e, d); // (not marked: the write failed, the next pass does it)
-    const retryAfterMs = (!mayResend || e.carried) && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
+    const retryAfterMs = (!mayResend || e.carriedTx) && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
     return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs, found,
       ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(reason !== undefined ? { reason } : {}) };
   }
   /** I47: a call whose last hand-over the wallet refused after callTx had answered. */
   const refusedLast = (e: JournalEntry) => !!e.noResend || refusedHere(e);
   /** 'hand-over-refused' only while a press of the same request can hand it over again: its bytes are journaled, and so is which request it was (req). */
+  /**
+   * I152: can a press of the same request hand over the bytes this entry came with? Not without holdUntold: that press would not be
+   * stopped once they landed, and would send its own new transaction too. Then it waits for its TTL, as an entry without bytes does.
+   */
+  const canCarryOn = (e: JournalEntry) => holdUntold && !!e.carriedTx && !!e.req && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
     d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? 'node-refused'
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused'
-    : d.outcome === 'pending' && d.reason === 'not-on-chain' && e.carried && e.tx && eraOf(e) === ERA && e.req ? 'carried-unsent' : d.reason; // I152
+    : d.outcome === 'pending' && d.reason === 'not-on-chain' && canCarryOn(e) ? 'carried-unsent' : d.reason;
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
   const afterResend = (r: Settled, note: string): Settled => ({ ...r, detail: `${note}; ${r.detail}`, ...(r.outcome === 'pending' && r.reason === 'not-on-chain' ? { reason: 'resent' as const, retryAfterMs: Math.min(r.retryAfterMs ?? waitMs, waitMs) } : {}) });
@@ -1168,7 +1173,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function markLanded(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
     let fault = '';
-    try { await update(e, { landed: iso(), ...(e.refused ? {} : { refused: '', tx: undefined, nextPrivateState: undefined }) }); }
+    try { await update(e, { landed: iso(), ...(e.refused ? {} : { refused: '', tx: undefined, carriedTx: undefined, nextPrivateState: undefined }) }); }
     catch (err) { if (err instanceof InvariantError) throw err; fault = `; marking it as landed failed (${why(err)}): the next reconcile() does it`; }
     const k = await landedKept(e);
     return { journal: k.journal, note: `; ${e.refused ? 'the wallet had said it refused this call: ' : ''}${tell(e)}${fault}${k.note}` };
@@ -1199,7 +1204,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * settlesAfter still says how long it can last. Not for one that cannot be sent again: only the chain time ends it.
    */
   const askSoon = (e: JournalEntry, time: Date, ms: number | undefined) =>
-    ms !== undefined && typeof e.tx === 'string' && e.tx !== '' && !e.refused && !e.noResend && !e.resent && eraOf(e) === ERA && validTtl(e.ttl) && time.getTime() < Date.parse(e.ttl) ? Math.min(ms, SHOWN_BY_MS) : ms;
+    ms !== undefined && !!(e.tx || e.carriedTx) && !e.refused && !e.noResend && !e.resent && eraOf(e) === ERA && validTtl(e.ttl) && time.getTime() < Date.parse(e.ttl) ? Math.min(ms, SHOWN_BY_MS) : ms;
 
   /** Ask the chain every pollMs until the tx shows up, forMs passes (the SDK waits forever) or halt() says so; the last answer. */
   async function waitFor(e: JournalEntry, forMs = waitMs, halt: () => boolean = () => false) {
@@ -1334,9 +1339,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return c;
   }
   async function resend(e: JournalEntry, held: () => boolean, time: Date, by: By): Promise<{ sent: boolean; note: () => string; left: number; fault?: true } | null> {
-    if (typeof e.tx !== 'string' || !e.tx || e.refused || eraOf(e) !== ERA || !validTtl(e.ttl)) return null;
+    const bytes = e.tx || e.carriedTx;
+    if (typeof bytes !== 'string' || !bytes || e.refused || eraOf(e) !== ERA || !validTtl(e.ttl)) return null;
     if (!(time instanceof Date && time.getTime() < Date.parse(e.ttl!)) || !held()) return null;
-    const no = refusedLast(e), waits = no || !!e.carried; // I152: one that came with a backup waits for a press here too
+    const no = refusedLast(e), waits = no || !e.tx; // I152: one that came with a backup waits for a press here too
+    if (!e.tx && !canCarryOn(e)) return null;
     const asked = waits && by === 'press' && !byNode(e); // (I110: the node would only refuse them again)
     if (waits && !asked) return null;
     const not = (note: string, x: { left?: number; fault?: true } = {}) => ({ sent: false, left: 0, note: () => note, ...x });
@@ -1356,11 +1363,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { if (!stateless(e)) await storeNetwork(); } // the store cannot save it if it lands: not sent again
     catch (err) { return not(`the private-state store refused (${why(err)}), so its journaled transaction was not sent again`); }
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
-    try { f = await s.fromBytes(fromHex(e.tx), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
+    try { f = await s.fromBytes(fromHex(bytes), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
     catch (err) { return not(`its journaled transaction could not be read back (${why(err)}), so it was not sent again`); }
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX });
-    try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, carried: undefined }); sentAgainAt.set(e.id, performance.now()); }
+    try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
     let heard = '';
@@ -2682,7 +2689,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           key, id: spec.id ?? globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase, network, ...(origin !== undefined ? { origin } : {}),
           ...(scope !== undefined ? { scope } : {}), era, owner: live.me(), prevHash, nextHash: stateHash(spec.nextPrivateState),
           ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
-          ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { tx: spec.tx, carried: iso() } : {}),
+          ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { carriedTx: spec.tx } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
         };
         await legacyBlocks(contractAddress, privateStateId, next, known);

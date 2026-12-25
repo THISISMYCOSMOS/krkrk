@@ -423,7 +423,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
       try {
         const rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
           ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
-          ...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx ?? '') ? { tx: e.tx } : {}), // I152: sent from here only on a press of that request
+          ...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
           ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); // I144
         wrote ||= rec.opened;
       } catch (err) {

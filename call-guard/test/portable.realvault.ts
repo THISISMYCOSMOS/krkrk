@@ -379,7 +379,9 @@ test('real vault (I152): the bytes of an open call come along, marked as carried
   }
   const { file } = await backup(a); await imp(b, file, k('s1'), 'carried');
   const [x, y] = [(await b.journal.get(k('s1')))!, (await b.journal.get(k('s2')))!];
-  assert.deepEqual([x.tx, typeof x.carried, x.resent, y.tx, y.carried, !!y.refused], ['ab01', 'string', undefined, undefined, undefined, true]);
+  assert.deepEqual([x.tx, x.carriedTx, x.resent, y.tx, y.carriedTx, !!y.refused], [undefined, 'ab01', undefined, undefined, undefined, true]);
+  // from there to a third device: still carried, still the same bytes
+  const c = await device(net, 'C'); await imp(c, (await backup(b)).file, k('s1'), 'carried'); const z = (await c.journal.get(k('s1')))!; assert.deepEqual([z.tx, z.carriedTx], [undefined, 'ab01']);
 });
 test('real vault (I151): refused calls travel with their key: in the slot, moved aside, and beside a later call that went past them', async () => {
   const net = new FakeNet();

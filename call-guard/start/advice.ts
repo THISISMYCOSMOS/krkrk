@@ -368,6 +368,11 @@ export const SAY = {
     ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
   },
+  /** I47 / I152: the press of a request whose own transaction was cut off: that transaction was sent again. */
+  sentOn: {
+    ko: '앞서 누른 같은 요청의 거래를 이어서 보냈어요. 체인에 들어갔는지 확인하는 중이니 다시 누르지 말고 기다려 주세요.',
+    en: 'The transaction of this same request, made before, was sent on. Checking whether it got onto the chain; please wait and do not press again.',
+  },
   /** I152: a request that was under way on the device this backup was made on, not on the chain: this device has not sent it. */
   carriedUnsent: {
     ko: '백업 파일에 있던 보내던 요청이 아직 체인에 보이지 않아요. 계속하려면 같은 요청을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
@@ -532,8 +537,8 @@ export const NOTE = {
   },
   /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
   underWay: {
-    ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요.',
-    en: 'A request was under way, and this device goes on checking it.',
+    ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요. 체인에 아직 없으면 어떻게 할지 알려 드려요.',
+    en: 'A request was under way, and this device goes on checking it. If it is not on the chain yet, you will be told what to do.',
   },
   /** restoreBackup() on a device that made files with a code of its own: that code stays. */
   ownCode: {
@@ -698,7 +703,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other
     if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
-    if (s?.outcome === 'pending' && s.reason === 'carried-unsent') return pick({ advice: saying(show('previous-call-open', c), 'carriedUnsentOther', c), sendAgain: false }); // I152
+    // I47 / I152: this very press sent its own earlier transaction on, or found it sent on: not "this one was not sent"
+    if (s?.outcome === 'pending' && s.reason === 'resent' && s.sameRequest === true) return pick({ advice: saying(auto('checking', c), 'sentOn', c), sendAgain: false });
+    if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) return pick({ advice: saying(show('previous-call-open', c), 'carriedUnsentOther', c), sendAgain: false }); // I152
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));

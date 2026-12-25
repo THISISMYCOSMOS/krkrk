@@ -1074,13 +1074,15 @@
 
 ### I152. 실려 온 호출의 바이트는 같은 요청을 다시 누를 때만 나가요 (새로, T3 rc4 뒤)
 
-- **형식:** `open({ phase: 'submitted', id, tx })`로 적은 항목은 `carried`(가져온 시각)를 가짐. `carried ≠ ⊥ ∧ 다시 보냄 ⇒ 누름 y ∧ sameRequest(e, y) ∧ bytes = e.tx`. `reconcile()`·`watch()`·다른 요청은 보내지 않음. `carried`는 `resent`를 올리는 그 쓰기에서만 지워지고, 다시 붙지 않음. 거절된 호출의 바이트는 받지 않음(I151 그대로).
+- **형식:** `open({ phase: 'submitted', id, tx })`로 적은 항목은 바이트를 `tx`가 아니라 `carriedTx`에 가짐. `carriedTx ≠ ⊥ ∧ 다시 보냄 ⇒ holdUntold ∧ 누름 y ∧ sameRequest(e, y) ∧ bytes = e.carriedTx`. `reconcile()`·`watch()`·다른 요청은 보내지 않음. `carriedTx`는 `resent`를 올리는 그 쓰기에서만 `tx`로 옮겨지고, 둘이 함께 있지 않음. 거절된 호출의 바이트는 받지 않음(I151 그대로).
 - **결과:** 안 보이는 동안 `pending`, `reason: 'carried-unsent'`. 시작 길은 `checking`과 `sendAgain: true`로 "같은 요청을 다시 눌러 주세요"를 말해요. 다른 요청은 `previous-call-open`이고 안 보내요.
 - **왜:** 보내는 도중 기기를 바꾸면 새 기기에는 거래 번호만 있어서, 그 거래가 체인에 안 닿았으면 유효 시간이 끝날 때까지(약 14분) 아무것도 못 했어요. 바이트는 파일에 이미 있었는데 가져오면서 버렸어요. 같은 바이트는 두 번 들어갈 수 없어요(재사용 막기).
 - **왜 스스로는 안 보내나:** 옛 기기에서 백업 뒤에 그 요청을 거절하고 새로 했을 수 있어요. 새 기기는 그것을 몰라요. 그래서 사람이 그 요청을 다시 원할 때만 보내요.
-- **지키는 곳:** `src/guard.ts` `open()`·`resend()`·`reasonNow`, `src/core/invariants.ts` `checkResend`·`checkTransition`, `portable/import.ts` `carry`, `start/advice.ts`.
-- **검사:** `pressed.unit.ts` I152 다섯, `start.backup.ts` 4절, `flow.table.ts`; 변이 X219–X221, X63.
-- **남은 틈:** 백업 뒤에 옛 기기에서 그 요청을 거절하고 **새로 보낸 것이 들어갔는데**, 새 기기에서 같은 요청을 또 누르면 두 번이 돼요. 새 기기에서 같은 일을 다시 하는 것과 같은 틈이고([LIMITS](LIMITS.md) 24·33), 계약의 `once()`가 막아요. 다른 요청을 원하는 사람은 전처럼 유효 시간 끝까지 기다려요.
+- **왜 따로 적나:** 0.1.1-rc4까지의 판은 `tx`가 있는 항목을 스스로 다시 보내요. 같은 저장소를 옛 판과 섞어 써도 저절로 나가지 않게, 옛 판이 모르는 칸에 적어요(옛 판은 전처럼 유효 시간 끝까지 기다림).
+- **왜 `holdUntold`가 켜져 있을 때만:** 꺼져 있으면 앞 거래가 들어간 뒤 같은 누름이 새 거래까지 보내서, 한 번 눌러 두 번이 돼요. 꺼진 guard에서는 전처럼 기다려요.
+- **지키는 곳:** `src/guard.ts` `canCarryOn`·`open()`·`resend()`·`reasonNow`, `src/core/invariants.ts` `checkResend`·`checkTransition`, `portable/import.ts` `carry`, `start/advice.ts`.
+- **검사:** `pressed.unit.ts` I152, `portable.realvault.ts` I152, `start.backup.ts` 4절, `flow.table.ts`, `invariants.prop.ts`의 `carry`·`carryThen` 단계; 변이 X219–X223, X63. (위의 "따로 적기"와 `holdUntold` 조건은 Fable 검토가 재현해 찾았어요.)
+- **남은 틈:** 백업 뒤에 옛 기기에서 그 요청을 거절하고 **새로 보낸 것이 들어갔는데**, 새 기기에서 같은 요청을 또 누르면 두 번이 돼요. 새 기기에서 같은 일을 다시 하는 것과 같은 틈이고([LIMITS](LIMITS.md) 24·33), 계약의 `once()`가 막아요. 이어서 보내는 거래는 이미 서명된 것이라 지갑이 다시 묻지 않을 수 있어요. 다른 요청을 원하는 사람은 전처럼 유효 시간 끝까지 기다려요.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

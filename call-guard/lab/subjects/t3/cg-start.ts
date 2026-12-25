@@ -133,7 +133,7 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
       };
       /**
        * What recover() came to, as START.md's app takes it (lines 7 and 9): the button is off only while a row's advice is 'auto'. An open
-       * request the person may press again ('show' with sendAgain: the wallet refused it) is not waited for, so it is not said as 'pending'.
+       * request the person may press again ('show' with sendAgain: the wallet refused it, or it came with a backup and is not on the chain, I152) is not waited for, so it is not said as 'pending'.
        */
       const word = (r: any) => (r.outcome === 'pending' && r.advice.kind === 'show' && r.sendAgain ? 'press-again' : String(r.outcome));
       const look = async () => { const x = await start(); const rs = await x.recover(); see(rs); await heard(rs); return rs; };

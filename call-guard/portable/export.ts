@@ -148,7 +148,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     for (const { req: _req, ...e } of jl.entries) {
       if (e.scope !== scope) continue; // another account's: in that account's backups
       const x: JournalEntry = { ...e, contractAddress: e.contractAddress.toLowerCase() };
-      if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; }
+      if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; delete x.carriedTx; }
       if (!deploymentFault(x, scope, network.genesis)) deployments.push(x);
       else skipped.push({ key: e.key, reason: 'busy', deployment: normGenesis(e.network) !== network.genesis ? 'other-network' : 'open' });
     }
