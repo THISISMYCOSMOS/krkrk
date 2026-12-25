@@ -34,7 +34,7 @@ import { CompiledContract } from '@midnightntwrk/midnight-js-protocol/v9/compact
 import { ContractState } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
 import { Transaction } from '@midnightntwrk/ledger-v9';
 import { indexerChain } from '../subjects/t3/node_modules/@proof-kit/call-guard/dist/src/chain/indexer.js';
-import { nullifiersOf } from '../subjects/t3/node_modules/@proof-kit/call-guard/dist/src/core/nullifiers.js';
+import { fallibleOnly, nullifiersOf } from '../subjects/t3/node_modules/@proof-kit/call-guard/dist/src/core/nullifiers.js';
 import { stateHash } from '../../src/index.ts';
 import { nodeStorage } from '../engine/kv-node.ts';
 import { stateKv, type Dev, type DeviceSpec, type Host, type LabRun } from '../engine/host.ts';
@@ -128,11 +128,11 @@ export function devnetSdk(): LabSdk {
     createUnprovenCallTx: (p, o) => MJC.createUnprovenCallTx(fix(p), withC(o)),
     submitTxAsync: (p, o) => MJC.submitTxAsync(fix(p), o),
     submitCallTx: (p, o) => MJC.submitCallTx(fix(p), withC(o)),
-    // call-guard 0.1.1-rc2's own inspect (dist/src/guard.js loadSdk), the same code
+    // call-guard 0.1.1-rc4's own inspect (dist/src/guard.js loadSdk), the same code
     inspect(finalized: any) {
       const tx: any = finalized.deserialize({ v9: Transaction });
       const ttls = [...tx.intents.values()].map((i: any) => i.ttl.getTime());
-      return { txIds: [...tx.identifiers()].map(String), ttl: ttls.length ? Math.min(...ttls) : undefined, ...nullifiersOf(tx) };
+      return { txIds: [...tx.identifiers()].map(String), ttl: ttls.length ? Math.min(...ttls) : undefined, ...nullifiersOf(tx), fallibleIn: fallibleOnly(tx) };
     },
     findDeployedContract: (p, o) => MJC.findDeployedContract(fix(p), withC(o)) as any,
   };

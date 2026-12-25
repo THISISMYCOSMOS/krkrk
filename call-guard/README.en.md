@@ -1,4 +1,4 @@
-# call-guard (0.1.1-rc3)
+# call-guard (0.1.1-rc5)
 
 > 한국어: [README.md](README.md)
 
@@ -11,7 +11,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. When someone is about to send the same request again without knowing, it stops once and says so.
 
-**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". **This claim is not measured yet.** An earlier test, "does it protect better", **failed**. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. It has never run with the real Lace wallet. More: [What was checked](#what-was-checked-and-what-was-not)
+**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. It has never run with the real Lace wallet. More: [What was checked](#what-was-checked-and-what-was-not)
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
@@ -25,9 +25,9 @@ It is not on npm yet. Build a package file (tgz) from the repository and install
 cp -r krkrk/call-guard /tmp/call-guard-build   # copy this folder of the repository (keeps your clone clean)
 cd /tmp/call-guard-build
 npm install                                    # build tools
-npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.1.1-rc3.tgz
+npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.1.1-rc5.tgz
 cd <your DApp folder>
-npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
+npm install /tmp/proof-kit-call-guard-0.1.1-rc5.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
 ```
 
 - Needs Node 22.18 or later.

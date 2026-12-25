@@ -368,6 +368,21 @@ export const SAY = {
     ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
   },
+  /** I47 / I152: the press of a request whose own transaction was cut off: that transaction was sent again. */
+  sentOn: {
+    ko: '앞서 누른 같은 요청의 거래를 이어서 보내고 있어요. 체인에 들어갔는지 확인하는 중이니 다시 누르지 말고 기다려 주세요.',
+    en: 'The transaction of this same request, made before, is being sent on. Checking whether it got onto the chain; please wait and do not press again.',
+  },
+  /** I152: a request that was under way on the device this backup was made on, not on the chain: this device has not sent it. */
+  carriedUnsent: {
+    ko: '백업 파일에 있던 보내던 요청이 아직 체인에 보이지 않아요. 계속하려면 같은 요청을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
+    en: 'A request that was under way in the backup file is not on the chain yet. To go on with it, press the same request again; the same transaction is sent on, so it is not done twice.',
+  },
+  /** I152: something else was pressed meanwhile. */
+  carriedUnsentOther: {
+    ko: '백업 파일에 있던 보내던 요청이 아직 끝나지 않아서 이번 요청은 보내지 않았어요. 그 요청을 다시 눌러 이어서 보내거나, 확인이 끝날 때까지 기다려 주세요(길면 15분쯤).',
+    en: 'A request that was under way in the backup file is not finished, so this one was not sent. Press that earlier request again to go on with it, or wait until it is settled (up to about 15 minutes).',
+  },
   /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
   earlierGivenUp: {
     ko: '앞서 누른 요청은 거절돼서 더 보내지 않아요. 아직 원하면 그 요청을 다시 눌러 주세요.',
@@ -429,11 +444,6 @@ export const SAY = {
   backupHeld: {
     ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤) 다시 해 주세요.',
     en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most).',
-  },
-  /** The request in the way is one the wallet refused: it is watched until it can no longer land, whatever else happens. */
-  backupHeldRefused: {
-    ko: '거절된 앞 요청이 늦게라도 체인에 들어가는지 지켜보고 있어서 백업 파일을 만들지 않았어요. {min}분쯤 뒤에 다시 해 주세요.',
-    en: 'An earlier request that was refused is still being watched in case it gets onto the chain after all, so no backup file was made. Please try again in about {min} minutes.',
   },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
@@ -527,8 +537,8 @@ export const NOTE = {
   },
   /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
   underWay: {
-    ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요.',
-    en: 'A request was under way, and this device goes on checking it.',
+    ko: '보내던 요청이 있었고, 그 결과는 이 기기가 이어서 확인해요. 체인에 아직 없으면 어떻게 할지 알려 드려요.',
+    en: 'A request was under way, and this device goes on checking it. If it is not on the chain yet, you will be told what to do.',
   },
   /** restoreBackup() on a device that made files with a code of its own: that code stays. */
   ownCode: {
@@ -638,6 +648,8 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   if (outcome === 'pending' && d.reason === 'node-refused') return { advice: show('node-refused', c), sendAgain: true };
   // I47: the wallet (locked, or the person said no) refused the last hand-over: pressing that same request again sends the same transaction
   if (outcome === 'pending' && d.reason === 'hand-over-refused') return { advice: saying(show('wallet-refused', c), 'handOverRefused', c), sendAgain: true };
+  // I152: it came with a backup and this device has not sent it: pressing that same request sends the same transaction
+  if (outcome === 'pending' && d.reason === 'carried-unsent') return { advice: saying(show('checking', c), 'carriedUnsent', c), sendAgain: true };
   // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
   if (d.reason === 'invariant') return { advice: show('stopped', c), sendAgain: false };
   // ACCEPTANCE-RC3 #9: not the chain but the store (or the app) stopped it: "it goes on by itself" would be untrue
@@ -691,6 +703,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other
     if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
+    // I47 / I152: this very press sent its own earlier transaction on, or found it sent on: not "this one was not sent"
+    if (s?.outcome === 'pending' && s.reason === 'resent' && s.sameRequest === true) return pick({ advice: saying(auto('checking', c), 'sentOn', c), sendAgain: false });
+    if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) return pick({ advice: saying(show('previous-call-open', c), 'carriedUnsentOther', c), sendAgain: false }); // I152
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));

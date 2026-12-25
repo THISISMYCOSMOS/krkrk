@@ -715,7 +715,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         // 2.2.2: the same rule portable's import opens the file with (entryFault), one entry per key; the rest is not carried
         const journal: JournalEntry[] = []; const carriedKeys = new Set<string>(); let dropped = 0;
         for (const e of o.journal ?? []) {
-          if (!archivedKeys.has(e?.key) || entryFault(e, scope, network.genesis) !== null || carriedKeys.has(e.key)) { dropped++; continue; }
+          if (!archivedKeys.has(e?.slot ?? e?.key) || entryFault(e, scope, network.genesis) !== null || carriedKeys.has(e.key)) { dropped++; continue; }
           carriedKeys.add(e.key); journal.push(e);
         }
         const backupId = globalThis.crypto.randomUUID(); const createdAt = now();

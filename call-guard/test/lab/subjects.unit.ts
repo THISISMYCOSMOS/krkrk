@@ -52,9 +52,9 @@ const of = (lost: (w: string) => boolean, more: Record<string, R> = {}) => (w: s
 const JC_LOST = ['device-store-wiped', 'device-two-tabs', 'move-pending-export', 'network-detour@block', 'two-processes@kill', ...BEYOND];
 const JC = (w: string) => PAST_MARGIN(w) || w.endsWith('#fail-entirely-relands') || JC_LOST.includes(w);
 const JC_MORE: Record<string, R> = { 'account-switch@block#first': 'wrong-verdict', 'account-switch@block#later': 'stuck' };
-const FALLIBLE: Record<string, R> = { 'cut-after-submit@block#fail-fallible': 'stuck', 'cut-after-submit@kill#fail-fallible': 'stuck', 'ledger-era-mismatch#unlanded': 'stuck', 'fail-fallible@block': 'stuck' };
+const FALLIBLE: Record<string, R> = { 'ledger-era-mismatch#unlanded': 'stuck' };
 const EXPECT: Record<string, (where: string) => R> = {
-  // LAB3: undecidable (a FailFallible the chain will not settle; an era change on an unlanded call) blocks the next
+  // LAB3: undecidable (an era change on an unlanded call) blocks the next
   // call until a person resolves (drop / force discard) -> stuck, cleared in one round, not red. 17: the guard's
   // foreign entry blocks, discard clears it, then the vault refuses the store of the old network (VaultForeignNetwork-
   // Error); its own way out, archive() + rebaseNetwork(), empties the store: device 1 call, the lab's chain count 2

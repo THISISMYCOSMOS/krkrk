@@ -161,7 +161,7 @@ export const SCENES: readonly Scene[] = [
     variants: ['', 'fail-fallible', 'fail-entirely', 'fail-entirely-relands', 'ttl-edge-in', 'ttl-edge-out', 'indexer-lag', 'indexer-stale', 'indexer-stale-past-margin'],
     beyond: ['indexer-stale-past-margin'],
     inject: '바이트 뒤 반환 전 (변형: 체인 결과 FailFallible·FailEntirely·FailEntirely 뒤 재착지, TTL 직전·직후 착지, 인덱서 지연·늦은 색인)',
-    pass: '착지하면 복구 뒤 stored, 체인 1 = 기기 1 (변형: 실패는 저장 0·FailFallible undecidable·FailEntirely는 TTL+여유 뒤 dropped, TTL 경계·여유 안 지연에서 일찍 dropped 0)',
+    pass: '착지하면 복구 뒤 stored, 체인 1 = 기기 1 (변형: 실패는 저장 0·FailFallible은 통째로 실패면 dropped, 아니면 undecidable·FailEntirely는 TTL+여유 뒤 dropped, TTL 경계·여유 안 지연에서 일찍 dropped 0)',
   },
   { n: 5, name: 'cut-after-return', point: 'after-return', needs: ['journal'], inject: 'submitTx 반환 직후', pass: '4와 같음' },
   { n: 6, name: 'cut-before-store', point: 'before-store', needs: ['journal'], inject: '블록 확인 뒤 set 직전', pass: '4와 같음' },

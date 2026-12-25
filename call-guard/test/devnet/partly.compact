@@ -1,0 +1,26 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/devnet/partly.ts: calls that the chain can record as FailFallible ("landed partly"), of the two kinds there are
+export ledger seen: MerkleTree<20, Bytes<32>>;
+export ledger turn: Uint<64>;
+export ledger begun: Counter;
+export ledger taken: Counter;
+witness step(): Uint<64>;
+// no checkpoint: all of it stands or falls together. Heavy enough that the ledger puts it in the fallible part
+export circuit whole(leaf: Bytes<32>): [] {
+  const n = step();
+  turn = (turn + 1) as Uint<64>;
+  seen.insert(disclose(leaf));
+  seen.insert(disclose(persistentHash<Bytes<32>>(leaf)));
+  taken.increment(1);
+}
+// a checkpoint: what is before it stays although the rest fails
+export circuit split(leaf: Bytes<32>): [] {
+  const n = step();
+  begun.increment(1);
+  kernel.checkpoint();
+  turn = (turn + 1) as Uint<64>;
+  seen.insert(disclose(leaf));
+  seen.insert(disclose(persistentHash<Bytes<32>>(leaf)));
+  taken.increment(1);
+}

@@ -12,6 +12,9 @@ import type { Kv } from '../lab/engine/contract.ts';
 import { createGuardEvents } from '../ui/react/index.ts';
 import { backendOf, NETWORK_ID, type DemoChain } from './chain.ts';
 
+/** The demo's circuit has a kernel.checkpoint(): a tx recorded as failed in part may have left its first part on chain (I150), so a person decides. */
+function partlySdk(o: Parameters<typeof fakeSdk>[0]) { const sdk = fakeSdk(o); return { ...sdk, inspect: (tx: any) => { const { fallibleIn: _none, ...info } = sdk.inspect(tx) as any; return info; } }; }
+
 export const CONTRACT = 'c0'.repeat(32);
 export const CIRCUIT = 'increment';
 export const LEFT_ID = 'left-votes', RIGHT_ID = 'right-votes';
@@ -34,7 +37,7 @@ const countOf = (s: unknown) => (s && typeof (s as any).count === 'bigint' ? Num
 export function leftDevice(chain: DemoChain) {
   const kv = new MemoryKv();
   const px = makeProxy({ backend: backendOf(chain), kv, method: 'block', waitMs: TIMING.waitMs, pollMs: TIMING.pollMs });
-  const sdk = fakeSdk({ marker: MARKER, era: chain.eraNow });
+  const sdk = partlySdk({ marker: MARKER, era: chain.eraNow });
   return {
     async vote() { await sdk.submitCallTx(px.providers, { contractAddress: CONTRACT, privateStateId: LEFT_ID, circuitId: CIRCUIT, args: [] }); },
     async count() { return countOf(await kv.get(LEFT_ID)); },
@@ -52,7 +55,7 @@ export async function rightDevice(o: RightOptions) {
   });
   const journalName = `cg-demo-${o.device}-journal`;
   const bus = createGuardEvents();
-  const sdk = fakeSdk({ marker: MARKER, era: o.chain.eraNow });
+  const sdk = partlySdk({ marker: MARKER, era: o.chain.eraNow });
   const makeGuard = (journalPassword: string, onEvent?: (e: any) => void, waitMs = TIMING.waitMs) => {
     const px = makeProxy({ backend, kv: new MemoryKv(), method: 'block', waitMs, pollMs: TIMING.pollMs });
     return createCallGuard({ ...px.providers, privateStateProvider: vault }, {

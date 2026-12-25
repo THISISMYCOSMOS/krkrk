@@ -1,9 +1,9 @@
- 263.0s === V2: two tabs, same profile, update() 50 times each at once -> 100 applied, generation +100; control: bare Level get-then-set in two tabs (PROBE L4)
- 268.3s   round 1: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 2224 ms; the two tabs' update loops overlapped 2160 ms
- 271.6s   round 2: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 2987 ms; the two tabs' update loops overlapped 2932 ms
- 275.2s   round 3: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 3044 ms; the two tabs' update loops overlapped 2976 ms
- 275.2s PASS V2: 3/3 rounds with 100 of 100 updates applied and generation exactly +100
- 276.3s   control round 1: errors 0/0; final 100 (lost 0)
- 277.2s   control round 2: errors 0/0; final 68 (lost 32)
- 278.0s   control round 3: errors 0/0; final 100 (lost 0)
- 278.0s PASS V2 control: the bare provider lost updates in 1/3 rounds (it must lose, else the comparison shows nothing)
+ 141.5s === V2: two tabs, same profile, update() 50 times each at once -> 100 applied, generation +100; control: bare Level get-then-set in two tabs (PROBE L4)
+ 145.0s   round 1: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1600 ms; the two tabs' update loops overlapped 1572 ms
+ 147.1s   round 2: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1813 ms; the two tabs' update loops overlapped 1776 ms
+ 149.4s   round 3: tab1 ok tab2 ok; value {"n":"100n","tag":""}; generation +100; 1927 ms; the two tabs' update loops overlapped 1895 ms
+ 149.4s PASS V2: 3/3 rounds with 100 of 100 updates applied and generation exactly +100
+ 150.0s   control round 1: errors 0/0; final 75 (lost 25)
+ 150.6s   control round 2: errors 0/0; final 63 (lost 37)
+ 151.2s   control round 3: errors 0/0; final 71 (lost 29)
+ 151.2s PASS V2 control: the bare provider lost updates in 3/3 rounds (it must lose, else the comparison shows nothing)

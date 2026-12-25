@@ -131,6 +131,11 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         if (rs.some((r) => r.advice.code === 'saved' || r.advice.code === 'refused-landed')) { ownDone = true; last = undefined; }
         else if (rs.some((r) => r.sendAgain) || !rs.length) last = undefined;
       };
+      /**
+       * What recover() came to, as START.md's app takes it (lines 7 and 9): the button is off only while a row's advice is 'auto'. An open
+       * request the person may press again ('show' with sendAgain: the wallet refused it, or it came with a backup and is not on the chain, I152) is not waited for, so it is not said as 'pending'.
+       */
+      const word = (r: any) => (r.outcome === 'pending' && r.advice.kind === 'show' && r.sendAgain ? 'press-again' : String(r.outcome));
       const look = async () => { const x = await start(); const rs = await x.recover(); see(rs); await heard(rs); return rs; };
       return {
         async call(circuit, args) {
@@ -148,8 +153,8 @@ export function cgStartSubject(env: CgStartEnv): LabSubject & { ownJoin: true } 
         },
         async recover() {
           const x = await start();
-          if (!shownFirst) { shownFirst = true; if (x.recovered.length) { await heard(x.recovered); return { outcomes: x.recovered.map((r: any) => String(r.outcome)) }; } }
-          return { outcomes: (await look()).map((r: any) => String(r.outcome)) };
+          if (!shownFirst) { shownFirst = true; if (x.recovered.length) { await heard(x.recovered); return { outcomes: x.recovered.map(word) }; } }
+          return { outcomes: (await look()).map(word) };
         },
         // E9: the default recommendation never decides for the person; all they get is the sentence (counted as a person step)
         async resolve() { const rs = s ? await s.recover().catch(() => []) : []; return { actions: [...rs.map((r: any) => `told-${r.advice.code}`), ...(j && !j.ok ? [`told-${j.advice.code}`] : [])] }; },

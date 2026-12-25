@@ -1,0 +1,41 @@
+# mutation runs for 0.1.1-rc4 (product code 849bdd2)
+## core: repository CI run 51675182098 (npm run test:mutants, all 12 named and 270 extra required): success
+## mut-start
+source: git HEAD (849bdd2); node v22.23.5; copies: 1; stop at the first failing file
+RESULT start backup mutants: 62/62 caught
+## mut-more
+source: git HEAD (849bdd2); node v22.23.5; copies: 1; stop at the first failing file
+RESULT more mutants: 45/45 caught
+## mut-deploy
+source: git HEAD (849bdd2); node v22.23.5; copies: 1; stop at the first failing file
+RESULT deployment mutants: 58/58 caught
+## mut-once
+source: git HEAD (849bdd2); node v22.23.5; copies: 1; stop at the first failing file
+RESULT once mutants: 21/21 caught
+## mut-portable, first part (stopped on purpose after 14 of 67, to go on in two processes)
+  … P1 caught by portable.stale.ts
+  … P3 caught by portable.export.ts
+  … P2 caught by portable.verdicts.ts
+  … P5 caught by portable.verdicts.ts
+  … P4 caught by portable.kill.ts
+  … X1 caught by portable.verdicts.ts
+  … X3 caught by portable.plaintext.ts
+  … X2 caught by portable.verdicts.ts
+  … X5 caught by portable.export.ts
+  … X4 caught by portable.verdicts.ts
+  … X6 caught by portable.verdicts.ts
+  … X7 caught by portable.verdicts.ts
+  … X9 caught by portable.stale.ts
+  … X8 caught by portable.verdicts.ts
+  … X11 caught by portable.stale.ts
+## mut-portable A
+source: git HEAD (849bdd2); node v22.23.5; copies: 2; stop at the first failing file
+RESULT extra probes: 27/27 caught
+## mut-portable B
+source: git HEAD (849bdd2); node v22.23.5; copies: 2; stop at the first failing file
+RESULT extra probes: 25/26 caught (not caught: X51 SURVIVED)
+## mut-portable X51 again (I151 reads the calls beside a slot in a second place, so the old patch alone was no fault; now both are patched)
+source: git HEAD (3e5dc99); node v22.23.5; copies: 1; stop at the first failing file
+  … X51 caught by portable.export.ts
+X51 [I50] 옆에 있는 "안 알림" 표식을 아직 안 정해진 거절로 봐 가져오기를 막음: caught by portable.export.ts
+RESULT extra probes: 1/1 caught

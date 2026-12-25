@@ -40,6 +40,8 @@ export interface Contents {
   signing: Map<string, unknown>;
   /** Carried entries by key, each passed entryFault. */
   carried: Map<string, JournalEntry>;
+  /** I151: refused calls beside a slot, by the key of that slot. */
+  asides: Map<string, JournalEntry[]>;
   /** I64: deployments, each passed deploymentFault. */
   deployments: JournalEntry[];
 }
@@ -94,6 +96,13 @@ export async function verifyContents(p: BackupPayload, password: string): Promis
     if (carried.has(e.key)) throw new Unreadable('two carried entries for one key');
     carried.set(e.key, e);
   }
+  // I151: an entry beside a slot comes under its slot, and never twice for one call
+  const asides = new Map<string, JournalEntry[]>();
+  for (const [key, e] of [...carried]) {
+    if (e.slot === undefined) continue;
+    carried.delete(key); asides.set(e.slot, [...(asides.get(e.slot) ?? []), e]);
+    if (carried.get(e.slot)?.id === e.id) throw new Unreadable('one call is carried in its slot and beside it');
+  }
   const deployments = p.deployments ?? [], keys = new Set<string>();
   for (const e of deployments) {
     const fault = deploymentFault(e, p.source.scope, p.network.genesis);
@@ -101,5 +110,5 @@ export async function verifyContents(p: BackupPayload, password: string): Promis
     if (keys.has(e.key) || carried.has(e.key)) throw new Unreadable('two carried entries for one key');
     keys.add(e.key);
   }
-  return { states, signing, carried, deployments };
+  return { states, signing, carried, asides, deployments };
 }

@@ -1,0 +1,14 @@
+  33.0s wallet: ready, seed 3
+  93.6s      whole 1: transcripts 1[] 56259[F]; block 31992 SUCCESS segments null
+  93.6s      whole 1: transcripts 1[] 8830[F]; block 31992 PARTIAL_SUCCESS segments [{id:0,success:true},{id:1,success:true},{id:8830,success:false}]
+ 121.5s PASS whole 1: first ok and did-not-land/did-not-land; chain {"taken":1,"begun":0}, device of the lost one 0; next press ok, chain {"taken":2,"begun":0}, device 1
+ 183.6s      split 1: transcripts 1[] 13802[GF]; block 32007 SUCCESS segments null
+ 183.7s      split 1: transcripts 47561[GF] 1[]; block 32007 PARTIAL_SUCCESS segments [{id:0,success:true},{id:1,success:true},{id:47561,success:false}]
+ 183.8s PASS split 1: first needs-person/partly-landed and ok; chain {"taken":1,"begun":2}, device of the lost one 0; next press needs-person/partly-landed, chain {"taken":1,"begun":2}, device 0
+ 243.1s      whole 2: transcripts 1[] 23213[F]; block 32017 PARTIAL_SUCCESS segments [{id:0,success:true},{id:1,success:true},{id:23213,success:false}]
+ 243.1s      whole 2: transcripts 32658[F] 1[]; block 32017 SUCCESS segments null
+ 264.6s PASS whole 2: first did-not-land/did-not-land and ok; chain {"taken":1,"begun":0}, device of the lost one 0; next press ok, chain {"taken":2,"begun":0}, device 1
+ 321.2s      split 2: transcripts 19394[GF] 1[]; block 32030 SUCCESS segments null
+ 321.2s      split 2: transcripts 1[] 35794[GF]; block 32030 PARTIAL_SUCCESS segments [{id:0,success:true},{id:1,success:true},{id:35794,success:false}]
+ 321.3s PASS split 2: first needs-person/partly-landed and ok; chain {"taken":1,"begun":2}, device of the lost one 0; next press needs-person/partly-landed, chain {"taken":1,"begun":2}, device 0
+ 321.3s all passed

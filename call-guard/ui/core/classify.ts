@@ -40,7 +40,7 @@ type EntryLike = { id?: string; refused?: string; slot?: string } | { key: strin
  * journaled bytes were sent again, same tx ids), 'no-wallet-answer' (I49, callTx only: the wallet was handed the bytes and
  * has not answered; the chain decides), 'double-landing' (a refused call and a later one may both have landed:
  * a person decides), 'hand-over-refused' (I47: a locked wallet refused the last hand-over of the same bytes; still open, so no
- * new request from here). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
+ * new request from here), 'carried-unsent' (I152: it came with a backup and this device has not sent it; pressing that same request does). A stored entry the wallet had refused went through after all ('done.refused-landed', never "try
  * again"); 'landed-untold' (I50, a guard with holdUntold): done, and its entry stays until the person confirms (acknowledge).
  * An entry moved aside (slot set: a later call already went past it) has nothing to say while it waits or
  * once it is gone (idle): only its landing (a person's, double-landing) is shown.
@@ -60,7 +60,7 @@ export function fromOutcome(r: { outcome: Outcome; detail?: string; reason?: str
     case 'pending':
       if (r.reason === 'refused-until-ttl') return aside ? { state: 'idle', entryId } : { state: 'not-sent', reason: 'refused-until-ttl', entryId, ...times };
       if (r.reason === 'node-refused') return { state: 'not-sent', reason: 'node-refused', entryId, ...times }; // I110: the node refused it; pressing again asks the chain about it first
-      if (r.reason === 'resent' || r.reason === 'no-wallet-answer' || r.reason === 'hand-over-refused') return { state: 'pending', reason: r.reason, entryId, ...times };
+      if (r.reason === 'resent' || r.reason === 'no-wallet-answer' || r.reason === 'hand-over-refused' || r.reason === 'carried-unsent') return { state: 'pending', reason: r.reason, entryId, ...times };
       return { state: 'pending', reason: failed ? 'failed-until-ttl' : undefined, entryId, ...times };
     case 'offline': return { state: 'offline', entryId, ...times };
     case 'busy': return { state: 'busy', entryId, ...times };

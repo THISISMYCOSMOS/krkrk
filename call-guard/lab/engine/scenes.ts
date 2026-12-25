@@ -200,7 +200,8 @@ const noDrop = (early: string[]) => (early.includes('dropped') ? `dropped before
 export const CHAIN_VARIANTS: Record<string, ChainVariant> = {
   // partial success: guaranteed segment applied, the fallible (checkpoint) segment with the circuit's effect failed
   'fail-fallible': { arm: (ch) => { ch.landingRule = at('FailFallible', ch.blockMs); },
-    expect: (_e, l) => (l.includes('undecidable') && !l.includes('stored') && !l.includes('dropped') ? undefined : `expected undecidable (landed partly: resolve() decides), got [${l}]`) },
+    // 'dropped' since I150: the indexer names the circuit's only segment as failed, so nothing of the call is on chain
+    expect: (_e, l) => ((!l.length || l.includes('dropped')) && !l.includes('stored') && !l.includes('undecidable') ? undefined : `expected dropped (failed whole), got [${l}]`) },
   // recorded as failed, nothing applied; not proof before TTL + margin (the same bytes can still land)
   'fail-entirely': { arm: (ch) => { ch.landingRule = at('FailEntirely', ch.blockMs); }, steps: (tx) => [tx.acceptedAt + 30_000],
     expect: (e, l) => noDrop(e) ?? (l.includes('dropped') && !l.includes('stored') ? undefined : `expected dropped past TTL + margin, got [${l}]`) },
@@ -489,7 +490,7 @@ async function otherScene(c: Cell, s: Scene, variant?: string): Promise<Facts> {
       const { next, D, C } = await finish(c, d, landed); await d.close();
       const failed = lab.chain.failed(lab.contract.address, lab.contract.privateStateId);
       if (failed !== 1) c.notes.push(`${failed} call(s) recorded failed on chain, expected 1`);
-      return { reached: null, C, D, next, verdictOk: has(outcomes, 'undecidable') && !has(outcomes, 'stored') && !has(outcomes, 'dropped'), verdictWhy: `expected undecidable (resolve() decides), got [${outcomes}]`, outcomes, verdicts: [] };
+      return { reached: null, C, D, next, verdictOk: (has(outcomes, 'dropped') || (!outcomes.length && !r.ok /* let go by the call itself */)) && !has(outcomes, 'stored') && !has(outcomes, 'undecidable'), verdictWhy: `expected dropped (failed whole, I150; a call that stays in part is test/empty.unit.ts, the model and test/devnet/partly.ts), got [${outcomes}]`, outcomes, verdicts: [] };
     }
     case 'ttl-boundary-lag': {
       const w = await warmUp(c, st); await w.d.close(); if (!w.ok) return fail(`warm-up failed: ${short(w.error)}`);

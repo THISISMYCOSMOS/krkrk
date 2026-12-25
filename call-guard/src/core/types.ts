@@ -44,6 +44,8 @@ export interface Owner { pid: number; host: string; run: string }
  *    and press the same thing again" is true advice. Nothing else sends them: not reconcile(), not watch(), not another
  *    request. A clearly different one passes it over as a refused call (then 'refused-until-ttl', at its side key); one
  *    that cannot be compared (no JournalEntry.req, or arguments that cannot be told apart) waits until it has settled.
+ *  - 'carried-unsent' (pending, I152): it came here with a backup, none of its ids is on chain yet, and this device has not
+ *    handed its bytes over. Pressing that SAME request sends the SAME bytes (they can never land twice); nothing else does.
  *  - 'no-wallet-answer' (pending, I49; only from callTx): the wallet was handed the bytes and has not answered within
  *    waitMs, and none of its ids is on chain yet. Nothing is known about the bytes: they may be on their way, or the wallet
  *    may still be asking the person. Settled from the chain like any sent call; reconcile() then says 'not-on-chain'.
@@ -52,6 +54,8 @@ export interface Owner { pid: number; host: string; run: string }
  *    and the stored state may already hold the other's change (even when the two candidates are equal), or the other may
  *    still land. Never saved or "already saved" by itself: a person decides (resolve) which one the device keeps.
  *  - 'fail-entirely' (dropped): FailEntirely and chain time past TTL + margin: final, nothing changed.
+ *  - 'no-effect' (dropped, I150): recorded as FailFallible, and the chain says that the only part this call had anything in failed
+ *    (two people pressed at once and the other one was first, say): nothing of it is on chain, and the same bytes cannot land again.
  *  - 'expired' (dropped): none of its ids on chain and chain time past TTL + margin: it can no longer land.
  *  - 'never-sent' (dropped): a pre-submit entry whose call is gone: nothing was handed to the node.
  *  - 'fail-fallible' (undecidable): landed partly (FailFallible): resolve() decides.
@@ -64,10 +68,10 @@ export interface Owner { pid: number; host: string; run: string }
  *    changed; also sent as a 'warning' event with code 'invariant'. Report it.
  */
 export type SettleReason =
-  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'node-refused' | 'resent' | 'hand-over-refused' | 'no-wallet-answer'
+  | 'fail-entirely-until-ttl' | 'not-on-chain' | 'refused-until-ttl' | 'node-refused' | 'resent' | 'hand-over-refused' | 'carried-unsent' | 'no-wallet-answer'
   | 'refused-landed' | 'landed-untold'
   | 'double-landing'
-  | 'fail-entirely' | 'expired' | 'never-sent'
+  | 'fail-entirely' | 'no-effect' | 'expired' | 'never-sent'
   | 'fail-fallible' | 'cross-era' | 'no-tx-ids-or-ttl'
   | 'not-looked-at' | 'invariant';
 
@@ -92,8 +96,10 @@ export interface JournalEntry {
   refusedBy?: 'node';      // I110: with `refused` or `noResend`: not the wallet but the node said no (its pool turned these bytes away, or dropped them as invalid). Absent: the wallet, or the app
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
+  fallibleIn?: number[];   // I150: the segments of its contract calls, when all they do is in the fallible part (Sdk.inspect): the chain saying these failed means that nothing of the call is on it. Absent: part of it may be
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. (0.1.1-rc3 and earlier: never sent again)
+  carriedTx?: string;      // I152: the bytes (hex, as `tx`) of a call that came here with a backup, still open, and that nobody pressed on this device: only a press (callTx / open()) of the same request hands them over here, and moves them to `tx` in the write that counts it in `resent`. Never by itself: the person may have refused the call, and made it anew, on the device it comes from. Not in `tx`, so that a version that does not know this field (0.1.1-rc4 and earlier) sends nothing
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (so that an older version takes it for a settled call to be told, not for one to decide) and without tx and nextPrivateState, which nothing needs any more
@@ -110,7 +116,7 @@ export interface JournalEntry {
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {

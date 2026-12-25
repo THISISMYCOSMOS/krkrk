@@ -81,6 +81,8 @@ async function contentOf(file: unknown): Promise<string | null> {
 }
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const isKey = (r: ImportRow) => r.target?.signingKey === true;
+/** The next-state hash of every call the backup carries on this key, in the slot and beside it. */
+const hashesOf = (r: ImportRow) => [...(r.carriedHash ? [r.carriedHash] : []), ...(r.asideHashes ?? [])];
 const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash ? [r.carriedHash] : [])]])) });
 
 /**
@@ -108,7 +110,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   // what was brought in stays, whatever is said about the rest
   const brought = rows.some((r) => r.changed);
   const about: (keyof typeof NOTE)[] = [
-    ...(states.some((r) => r.verdict === 'carried' && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
+    ...(states.some((r) => r.verdict === 'carried' && !r.refusedOnly && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
     ...(rows.some((r) => r.changed && r.untold) ? ['untoldThere' as const] : []),
     ...(report.missing && rows.some((r) => r.changed) ? ['notAllThere' as const] : []),
     ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
@@ -124,7 +126,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   // the device went on from the state in the file, but the file also carries a call that was open then. This device knows what became
   // of it when it is that file's own device, holds just that result, or journaled the call at an earlier restore; else it may
   // have landed without this device ever holding its result: "newer, just go on" would be a guess
-  if (judged.some((r) => r.verdict === 'older' && r.carriedHash !== undefined && !report.ownFile && r.carriedHash !== r.device?.stateHash && !took(r.carriedHash))) return no('backup-older', 'olderCall', 'none');
+  if (!report.ownFile && judged.some((r) => r.verdict === 'older' && hashesOf(r).some((h) => h !== r.device?.stateHash && !took(h)))) return no('backup-older', 'olderCall', 'none');
   const code = judged.some((r) => r.verdict === 'fresh' || r.verdict === 'newer' || r.verdict === 'carried') ? 'restored' : judged.some((r) => r.verdict === 'older') ? 'backup-older' : 'backup-same';
   return { ok: true, mark: 'none', code, notes: about };
 }
@@ -267,7 +269,7 @@ export function createBackups(d: BackupDeps) {
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
     const here = (await vault.network()).current?.genesis;
     if (here && p.entries.some((e) => left.has(e.key) && typeof e.network === 'string' && e.network.toLowerCase().replace(/^0x/, '') !== here)) return { code: 'other-network', forGood: true };
-    return { code: 'previous-call-open', what: p.entries.some((e) => left.has(lockKeyOf(e.key)) && e.refused && e.landed === undefined) ? 'backupHeldRefused' : 'backupHeld', forGood: false };
+    return { code: 'previous-call-open', what: 'backupHeld', forGood: false };
   }
 
   /**
@@ -356,7 +358,7 @@ export function createBackups(d: BackupDeps) {
           const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
           if (!s.ok && !brought) return { ok: false, advice: say(s), report };
           // also when only a part of the file could be brought in: that part goes on under this code
-          const holds = holdsOf(report.rows), now = await stored(), took = report.rows.filter((r) => r.carriedEntry === 'written' && r.carriedHash).map((r) => r.carriedHash!);
+          const holds = holdsOf(report.rows), now = await stored(), took = report.rows.filter((r) => r.carriedEntry === 'written').flatMap(hashesOf);
           const k = (await keep((c) => ({ ...(s.ok ? without(c) : c), code: c.code ?? code, holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(took.length ? { took: [...took, ...(c.took ?? [])].slice(0, 64) } : {}) })))!;
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here

@@ -53,16 +53,19 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 5. 판정 (CONTRACTS 3.3, 키마다 하나)
 
-`unreadable` → `foreign`(제네시스·`networkId`·블록 1·계정이 다름, 파일 전체. `origin`이 없는 `backup` 파일은 `anchor.chainTime`이 지금 체인의 블록 1보다 앞서면 다시 만들기 전 망의 것으로 봐요) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
+`unreadable` → `foreign`(제네시스·`networkId`·블록 1·계정이 다름, 파일 전체. `origin`이 없는 `backup` 파일은 `anchor.chainTime`이 지금 체인의 블록 1보다 앞서면 다시 만들기 전 망의 것으로 봐요) → `busy`(기기에 그 키의 미정 호출, 그 키에서 옆으로 옮긴 거절된 호출(`<키>.r.<id>`, 읽을 수 없는 것 포함. 파일에 실린 바로 그 호출은 빼고, I151), vault가 다른 망, 실린 호출의 시대가 다름, 같은 id의 다른 호출) → 상태 관계 R(`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`) → 실린 항목 + R ∈ {same, fresh, newer}이면 `carried`. 단 R = same이면 백업 점이 기기 점 그 자체이거나 기기 이력의 뒤 점(3.5 표에서 해시 줄을 뺀 위치가 `newer`)일 때만 `carried`예요. 위치가 `older`(상태가 A→B→A로 돌아온 경우)면 `older`(`allowRollback`이 있어야 쓰고, 그때도 실린 호출은 일지에 안 씀), `diverged`·`unknown`(자기 이력이 있는 기기: 저장소가 지워져 기본 상태를 다시 만들었거나, 한 백업에서 두 기기가 갈라져 각자 쓰다 같은 값으로 돌아온 경우, REPORT 2026-12-22 §2 라)이면 그 판정이고 `take`가 있어야 써요. 해시가 같아도 그 호출은 이미 정해졌거나 다른 이력의 것이라, 다시 열면 선택 없이 기기의 이력이 바뀌어요. 쓰기는 `vault.importRecord(…, expect)`(비교 후 쓰기)뿐이고, `carried`는 `guard.open` → `importRecord` → `guard.reconcile()` 순서예요. 사람 선택(`allowRollback`·`take`·`allowDelete`)은 그때 본 `{ generation, stateHash }`가 지금과 같을 때만 써요.
 
-**지갑이 거절한 호출 (I35 S8, FIX12).** 지갑이 거절했다고 답한 호출은 일지에 남아 TTL+여유까지 체인에서 정해지고, 다음 호출이 그 옆을 지나가면 `<키>.r.<id>`로 옮겨져요. 그 호출과 뒤 호출이 둘 다 착지하는지를 지키는 것은 원래 기기 일지의 옆 항목과 `passedBy`·`passedRefused` 표시예요. 그래서 이런 키는 옮기지 않아요(되돌려 받기 시험 대신 분명한 거부):
+**실려 온 호출의 바이트 (I152).** 거절되지 않은 열린 호출은 바이트(`tx`)까지 실려요. 가져온 기기는 그것을 일지의 `carriedTx`에 적고, 그 기기에서 **같은 요청을 다시 누를 때만** 그대로 보내요. 가져오기 자체와 `reconcile()`은 아무것도 보내지 않아요.
+
+**지갑이 거절한 호출 (I35 S8, I151).** 지갑이 거절했다고 답한 호출은 일지에 남아 TTL+여유까지 체인에서 정해지고, 다음 호출이 그 옆을 지나가면 `<키>.r.<id>`로 옮겨져요. 두 번 착지를 지키는 것은 그 항목들과 `refused`·`refusedBy`·`passedBy`·`passedRefused` 표시예요. 그래서 한 키의 것을 **모두 표시까지** 싣거나, 그 키를 통째로 안 실어요. 반만 싣는 일은 없어요(`exportBackup`. `vault.archive()`는 받은 일지에서 항목마다 거르고, 뺀 수를 경고로 말해요). (0.1.1-rc3까지는 이런 키를 늘 뺐어요. 거절된 직후에 기기를 잃으면 새 기기에 가져올 파일이 없었어요: `docs/gate3/T3-RESULT-R2-LAB.md` 1번.)
 
 | 경우 | 결과 | 시험 |
 |---|---|---|
-| 내보낼 키의 항목이 거절된 것(`refused`), 옆으로 옮긴 것(`slot`), 거절된 호출을 지나간 것(`passedRefused`·`passedBy`) | 그 키 `skipped: 'busy'`, 항목도 상태도 안 실음 | `test/portable.realvault.ts` "export skips a key with a refused call moved aside…" |
-| 내보낼 키에 옆 항목(`<키>.r.<id>`)이 있음, 일지 목록을 못 읽음 | 그 키(목록을 못 읽으면 모든 키) `skipped: 'busy'` | 같은 시험 |
-| 파일에 S8 표시가 있는 항목(조작된 파일) | 파일 전체 `unreadable`. `vault.archive()`는 같은 규칙으로 그 항목을 버림 | `test/portable.verdicts.ts` "forged carried entries", `portable.realvault.ts` archive 시험 |
-| 가져올 기기에 그 키의 옆 항목이 있음 | 그 키 `busy`, 아무것도 안 씀. 옆 항목이 정해진 뒤(`reconcile()`)에는 평소 판정 | `portable.realvault.ts` "import onto a device with a refused call moved aside…" |
+| 내보낼 키에 거절된 것, 옆으로 옮긴 것, 거절된 호출을 지나간 것이 있음 | 상태와 함께 모두 실음. 가져온 기기의 일지가 같은 항목·같은 표시를 가짐. 보고 줄은 `carried`, 거절된 것뿐이면 `refusedOnly` | `test/portable.realvault.ts` "real vault (I151): refused calls travel…" |
+| 옆 항목을 못 읽거나 실을 수 없음(망 기록이 없는 것 등), 일지 목록을 못 읽음, 읽는 사이에 옆 항목이 바뀌거나 착지함 | 그 키(목록을 못 읽으면 모든 키) `skipped: 'busy'` | `portable.export.ts` |
+| 파일의 표시가 guard가 쓰는 꼴이 아님(조작된 파일) | 파일 전체 `unreadable`. `vault.archive()`는 같은 규칙으로 그 항목을 버림 | `test/portable.verdicts.ts` "forged carried entries", `portable.realvault.ts` archive 시험 |
+| 가져오는 사이에 그 기기의 다른 호출이 자리를 잡음 | 그 키 `error`, 거절된 호출을 옆에 두지 않음(서로 모르면 두 번 착지가 조용히 지나감) | `portable.realvault.ts` "never comes beside a call…" |
+| 가져올 기기에 파일이 모르는 옆 항목이 있음 | 그 키 `busy`, 아무것도 안 씀. 정해진 뒤(`reconcile()`)에는 평소 판정. 파일에 있는 바로 그 호출이면(끊긴 가져오기를 다시 함) 이어서 함 | `portable.realvault.ts` "import onto a device with a refused call moved aside…", I151 시험 |
 | 내보낼 키에 "들어갔다" 표시(`landed`: 거절됐다던 호출이 착지해 저장됨, 사람에게 아직 안 알림)만 있음 | 상태를 평소대로 실음. 표시는 안 실음(알릴 사람은 이 기기에 있음) | `portable.export.ts` "I35: a landed marker …", `portable.realvault.ts` "real vault (I35, ACCEPT-R3A) …" |
 | 가져올 기기의 그 키에 `landed` 표시가 있음(자리나 옆) | 그 키 `busy`. 사유는 "사람에게 알리고 `guard.acknowledge()`, 또는 한 번 더 호출". 그 뒤에는 평소 판정 | `portable.export.ts` "I35: importing onto a key with a landed marker …" |
 | 판정 뒤 `guard.open` 직전에 옆 항목이 생김 | `open` 전에 다시 물어 그 키 `race`, 실린 호출은 안 씀 | `portable.realvault.ts` "between the verdict and open()" |
@@ -104,7 +107,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | P4 가져오기 도중 끊기 | 같은 프로세스 87곳(가져오기 7종), 실제 SIGKILL 15/15, 잃은 상태 0. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 다시 가져오면 14/14 끝남 | `test/logs/portable-P4-crash.txt`, `test/logs/portable-P4-kill.txt` |
 | P5 평문 | 3/3 통과 | `test/logs/portable-P5-plaintext.txt` |
 | REPORT 2026-12-22 §2 라·사 | 고치기 전 0/2(재현), 고친 뒤 2/2(판정표), 실제 vault 2/2. 쓰기 실패 뒤 SIGKILL 12곳 + 끊김 없음 2: 그대로 다시 가져오면 14/14 끝남(`applied: 'all'`, `older` 0) | `test/logs/portable-R22-before.txt`, `test/logs/portable-P1-verdicts.txt`, `test/logs/portable-realvault.txt`, `test/logs/portable-P4-kill.txt` |
-| I35 S8 (FIX12) 지갑이 거절한 호출 | 내보내기 `busy` 1/1(옆 항목·거절·지나감 세 키), 조작된 S8 표시 4/4 `unreadable`, archive가 3/3 버림, 옆 항목 있는 기기로 가져오기 `busy` 뒤 정해지면 `carried` 1/1, `open` 직전 생긴 옆 항목 `race` 1/1, 한계(`open({ phase: 'submitted' })`) 확인 1/1 | `test/logs/portable-realvault.txt`, `test/logs/portable-P1-verdicts.txt` |
+| I35 S8, I151 지갑이 거절한 호출 | 거절·옆 항목·지나간 호출 세 키를 상태와 함께 싣고, 새 기기의 일지가 같은 항목·표시 4/4. 다시 가져오면 `resumed`, 옆 항목만 쓰고 끊긴 뒤 다시 하면 끝남, 둘 다 착지하면 두 기기가 같은 `conflict`. 조작된 표시 7/7 `unreadable`, 파일이 모르는 옆 항목이 있는 기기는 `busy` | `test/portable.realvault.ts`, `test/portable.verdicts.ts` |
 | 시작 길의 백업·복구(R8) | 이 형식을 시작 길에서 쓴 것: 한 프로세스 10장면, 모형, SIGKILL, 실제 Chromium 두 프로필에서 내려받고 고름 | `test/start.backup*.ts`, `test/logs/start-browser.txt`, `test/logs/start-backup-kill.txt` |
 | P6 변이 | 이름 붙은 5/5, 덤 51/51(N3 X33–X39, REPORT §2 라·사 X40–X45, S8 표시 X46, "들어갔다" 표시 X47·X48, "안 알림" 표시 X49–X51 포함, `--ref HEAD`, 커밋은 로그 머리)를 시험이 잡음 | `test/logs/portable-P6-mutants.txt` |
 
@@ -117,3 +120,5 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 - 대상 칸 검사(N3)는 비밀번호를 아는 사람이 봉인 안의 계약 주소를 바꿔 다시 봉인한 파일을 가려내지 못해요. 공식 내보내기에 주소가 없어서예요. 한 계약에 묶인 port가 **빈** 칸을 읽으면(메타 `null`) 볼 `key`가 없어 막지 못해요. 그래서 앱은 `ctx.contracts`를 주는 편이 안전해요.
 - 전부 아니면 전무는 한 프로세스 안의 실패까지예요. 쓰는 도중 프로세스가 죽으면 되돌리기도 못 하고 P4 보장(잃는 상태 0, 다시 가져오면 끝남)만 남아요. 되돌리기 도중에 죽어도 같아요: 되돌린 새 키는 `undone` 지움 표시라 `fresh`, 못 되돌린 키는 `same`이라 그대로 다시 가져오면 끝나요(`test/portable.kill.ts` §2 사). 여러 키를 한 번에 묶는 vault 트랜잭션은 없어요.
 - `undone` 표시는 이 판의 vault가 받아 줘야 남아요. `importRecord`가 `point.undone`을 모르는 옛 vault 사본이면 보통 지움 표시가 남고 다음 판정은 예전처럼 `older`예요(`allowRollback`으로 끝냄).
+
+**옛 판과의 관계(I151).** 봉투와 `v`는 그대로예요. 0.1.1-rc3까지의 판은 거절 표시가 든 파일을 `unreadable`로 봐요(잘못 풀지 않고 거부). 새 판은 옛 파일을 그대로 읽어요.

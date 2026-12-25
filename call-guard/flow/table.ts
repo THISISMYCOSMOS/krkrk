@@ -27,6 +27,7 @@ export const ROWS: readonly Row[] = [
   { row: 'pending', verdict: 'wait', input: '`pending`', action: WAIT },
   { row: 'pending.no-wallet-answer', verdict: 'wait', input: '`pending`, reason `no-wallet-answer`(지갑이 바이트를 받고 아직 답하지 않음, 체인에도 아직 없음, I49)', action: WAIT },
   { row: 'pending.resent', verdict: 'wait', input: '`pending`, reason `resent`(일지에 적은 같은 바이트를 TTL 전에 다시 넘김, I47)', action: WAIT },
+  { row: 'pending.carried-unsent', verdict: 'wait', input: '`pending`, reason `carried-unsent`(백업에 실려 온 호출, 이 기기는 아직 안 보냄: 같은 요청을 다시 누르면 같은 바이트를 넘김, I152)', action: WAIT },
   { row: 'pending.hand-over-refused', verdict: 'wait', input: '`pending`, reason `hand-over-refused`(같은 바이트를 다시 넘겼는데 지갑이 거절함, 잠긴 지갑도 이렇게 답함, I47)', action: WAIT },
   { row: 'pending.failed-until-ttl', verdict: 'wait', input: '`pending`, detail FailEntirely(TTL+여유 전: 같은 바이트가 아직 착지 가능)', action: WAIT },
   { row: 'offline', verdict: 'wait', input: '`offline`', action: WAIT },

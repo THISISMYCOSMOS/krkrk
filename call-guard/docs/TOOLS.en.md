@@ -47,7 +47,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 - **Backup in a Node app.** The start path is for browsers. In Node, wrap the store in the vault and call these two. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract` and `say` are your app's.
 
 ```ts
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { Level } from 'level';
 import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -61,11 +61,12 @@ const vault = await createVault({ // give it the Level folder you already use: t
 const journal = new FileJournalStore('./call-guard-journal', storePassword);
 const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
 await guard.reconcile();
-const UNFINISHED = './restore-unfinished'; // stays when a restore is cut off while it writes
-const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
-if (cutOff !== null) say(`The last restore did not finish. Please restore the same file once more: ${cutOff}`);
+const UNFINISHED = './restore-unfinished'; // a copy of the backup file (still sealed) of a restore that was cut off while it wrote. Removed once all is written
+const unfinished = () => readFile(UNFINISHED, 'utf8').catch(() => null), tellUnfinished = () => { say('The last restore did not finish. Please finish it with the password of that backup file.'); return null; };
+if (await unfinished() !== null) tellUnfinished(); // show a password field and a button that calls restore(UNFINISHED, password)
 
 async function join(contractAddress: string, privateStateId: string) { // join with this, not with findDeployedContract alone: on a device without the state that one makes a new maintenance key, and a later restore does not bring the real one back
+  if (await unfinished() !== null) return tellUnfinished(); // joining a half-restored device would make a new maintenance key
   try { await vault.open(contractAddress, privateStateId); }
   catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('This device has no private state. If you have a backup file, restore it first.'); return null; }
   return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
@@ -75,15 +76,19 @@ async function backup(file: string, password: string) { // password: opens the f
   catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // nothing to put in, or not everything: no file is made. e.skipped says what is missing
 }
 async function restore(file: string, password: string) {
-  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
-  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  const text = await readFile(file, 'utf8'), left = await unfinished();
+  if (left !== null && left !== text) return tellUnfinished(); // do not mix in another file
+  const keep = async () => { await writeFile(`${UNFINISHED}.tmp`, text, { flush: true }); await rename(`${UNFINISHED}.tmp`, UNFINISHED); };
+  const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
+  if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 'none': nothing changed, so only a mark of this very run goes
   say(`${report.rows.filter((r) => r.changed).length} written (${report.applied}).`); // 0: nothing changed. 'partial': the same file once more
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`Not changed: ${r.key ?? file} (${r.verdict}). ${r.detail}`); // signing-key:... is a maintenance key
   if (report.missing) say(`This file was made without ${report.missing} of the values.`); // made with partial: true
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // a file made in the middle of a request: what became of it. 'pending': ask again later
 }
 ```
 
+- If the password of a cut-off restore is lost for good, joining and other restores stay blocked until `restore-unfinished` is deleted. The device is only half restored, so delete it **only with another backup file at hand**, and restore that one right away.
 - **An empty file, or one that holds only part, is not made.** With nothing to put in, or a key left out because its call is under way, it throws `BackupIncompleteError` (`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`). To make it all the same, tell the person what is missing and give `partial: true`. `makeBackup()` of the start path says it in its sentence.
 - The reasons in `skipped`: `busy` (a request is being checked; `reconcile()`, then again), `no-scope` (a request of a guard made without `scope` is open; `reconcile()` once with the guard as it was, then again), `unreadable` (it cannot be decrypted; waiting does not help), `outside-range` (a value that cannot be carried). A value that cannot be decrypted is left out alone; `partial: true` saves the rest.
 - **An app already in use without `scope`** follows [Switching to `scope`](REFERENCE.en.md#switching-to-scope-account-migration) before it changes to the example above. Changed with a request still open, that request is `foreign` and holds up calls and backups of the same state.
@@ -93,7 +98,7 @@ async function restore(file: string, password: string) {
 - If it has happened already, restore again with the `seen` of that row: `importBackup(text, the same as before, { [r.key]: { take: 'backup', seen: r.seen } })`.
 - 10 verdicts per key (`unreadable`, `foreign`, `busy`, `same`, `fresh`, `newer`, `older`, `diverged`, `unknown`, `carried`). An older backup, a diverged state or `unknown` is never written over; only a person's choice carrying the value they saw (`seen`) writes. The only write is compare-and-write, so a key changed in between is left as `race`.
 - Format: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md) (Korean). Rules: `docs/product/CONTRACTS.md` sections 2–3.
-- **Wallet refusals (S8) and moving:** a refused call, one moved aside (`<slot>.r.<id>`) or one that went past refused calls (`passedBy`, `passedRefused`) is never carried; what guards a double landing is the aside entry in the source device's journal, so the key is refused clearly instead of carried half: export skips it as `busy`, a file holding such marks is `unreadable`, and an import onto a device with an aside entry on that key is `busy` until it settled (BACKUP-FORMAT section 5).
+- **Wallet refusals (S8) and moving (I151):** a refused call, one moved aside (`<slot>.r.<id>`) and one that went past refused calls are all carried with their marks, so a backup can be made right after a refusal and the new device watches for a double landing just the same. If they cannot all be carried, the key is left out as `busy`. An import onto a device with an aside entry the file does not know is `busy` until it settled (BACKUP-FORMAT section 5).
 - Tests (`test/logs/portable-*.txt`): P1 verdict table **28/28** (`test/logs/portable-P1-verdicts.txt`; each row: nothing changed, or exactly this key). P3 overwriting with an older backup: **20/20** refused, state hash unchanged. P4 cuts during import: **87** in-process cut points over 7 imports and **15/15** real SIGKILLs, state lost **0**. P5 markers in the backup file, events and errors: **0**, no temp files on disk. P6 named mutants **5/5**, extra probes **48/48** caught (`test/logs/portable-P6-mutants.txt`). On the real vault **17/17** (four S8 cases included), signing keys included (`test/logs/portable-realvault.txt`).
 - **Honest status:** Node + memory-level only (no browser import, no real network). A profile copied so the same vault id lives in two places can get `newer` / `older` wrong. No device-move mode.
 

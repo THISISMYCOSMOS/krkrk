@@ -1,4 +1,4 @@
-# call-guard (0.1.1-rc3)
+# call-guard (0.1.1-rc5)
 
 > English: [README.en.md](README.en.md)
 
@@ -11,7 +11,7 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 
 **무엇을 해 주나요.** 보내기 전에 새 상태를 암호화해 기기에 적어 두고(이 기록을 "일지"라고 불러요), 끊긴 뒤 다시 열면 체인에 물어 저장하거나 버려요. 같은 요청을 모르고 또 보내려 하면 한 번 멈추고 말해요.
 
-**어디까지 믿어도 되나요.** 목표는 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. **이 주장은 아직 재지 않았어요.** 먼저 잰 "더 잘 지키나" 시험은 **불합격**이었어요. 끊김 이야기 없이 과제만 준 AI 개발자의 앱 8개는 **상태를 하나도 잃지 않았어요**. 실제 Lace 지갑으로는 돌린 적이 없어요. 자세히: [확인한 것](#확인한-것과-아직-아닌-것)
+**어디까지 믿어도 되나요.** 목표는 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 0.1.1-rc3로 가짜 체인에서 쟀을 때 **불합격**이었어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md)): 165칸 중 세 칸이 걸렸어요. 둘은 rc4에서 고쳤고, 하나(기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우)는 못 고쳐요. rc4는 이 꾸러미를 묶을 때 아직 안 쟀어요. 먼저 잰 "더 잘 지키나" 시험도 **불합격**이었어요. 끊김 이야기 없이 과제만 준 AI 개발자의 앱 8개는 **상태를 하나도 잃지 않았어요**. 실제 Lace 지갑으로는 돌린 적이 없어요. 자세히: [확인한 것](#확인한-것과-아직-아닌-것)
 
 **무엇을 지키지 않나요.** 다른 기기, 지운 브라우저 데이터, 앱이 저장된 상태를 스스로 덮어쓰는 것은 못 막아요. 자세히: [지키지 않는 것](#지키지-않는-것)
 
@@ -25,9 +25,9 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 cp -r krkrk/call-guard /tmp/call-guard-build   # 저장소 안의 이 폴더를 복사(저장소를 깨끗하게 두려고)
 cd /tmp/call-guard-build
 npm install                                    # 빌드 도구 설치
-npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.1.1-rc3.tgz 가 생겨요
+npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.1.1-rc5.tgz 가 생겨요
 cd <내 DApp 폴더>
-npm install /tmp/proof-kit-call-guard-0.1.1-rc3.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
+npm install /tmp/proof-kit-call-guard-0.1.1-rc5.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
 ```
 
 - Node 22.18 이상이 필요해요.

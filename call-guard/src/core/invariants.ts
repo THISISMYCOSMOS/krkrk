@@ -45,6 +45,10 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!to.refused || !!from.refused || !(to.resent || to.noResend) || to.refused === to.noResend, 'I35', 'a call that was sent again is marked as refused although the wallet did not refuse its last hand-over, or nothing went past it');
   // I47: the wallet's refusal of the last hand-over goes only with the next one (counted in the same write)
   invariant(!from.noResend || from.noResend === to.noResend || (to.noResend === undefined && (to.resent ?? 0) > (from.resent ?? 0)), 'I13', 'the mark that the wallet refused the last hand-over was changed or dropped without a send again');
+  // I152: the bytes of a carried call stay where they came until they go from here, on a press of that request (moved in the write
+  // that counts it); a marker (I50) needs them no more
+  invariant(from.carriedTx === to.carriedTx || (!!from.carriedTx && to.carriedTx === undefined && ((to.tx === from.carriedTx && (to.resent ?? 0) > (from.resent ?? 0)) || (!!to.landed && !to.refused))), 'I152', 'the bytes this call came here with were added, changed, or dropped without being sent from here');
+  invariant(!to.carriedTx || !to.tx, 'I152', 'a carried call has bytes that were handed over here and bytes that were not');
   // ACCEPTANCE-RC3 #1 / I50: only a sent call is ever marked landed, and the mark is never taken back. One the wallet did not
   // refuse says so to an older reader (refused: '', written with the mark and never without it)
   invariant(!from.landed || from.landed === to.landed, 'I13', 'the mark that this call landed was changed or dropped');
@@ -144,9 +148,11 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   }
   const late = !!e.ttl && o.chain.answer.time.getTime() > Date.parse(e.ttl) + marginMs;
   // I14 (REPORT §2 아): an incomplete history (no block 1 below the head) proves no absence and no failure
-  invariant(!o.chain.answer.pruned || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
+  // I150: FailFallible with every segment of the call named and failed is a recorded fact about this very tx, also in such a history
+  const none = found?.status === 'FailFallible' && !!e.fallibleIn?.length && e.fallibleIn.every((id) => { const s = found.segments?.filter((x) => x.id === id); return s?.length === 1 && !s[0].success; });
+  invariant(!o.chain.answer.pruned || none || (found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash), 'I1', `delete on an answer from an indexer without block 1 below its head (${found?.status ?? 'empty answer'})`);
   const proven = found
-    ? (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
+    ? none || (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash)
     : late;
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
   // I56: without private state nothing is ever saved, and there is no "already saved" to doubt
@@ -164,12 +170,14 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
  * (replay protection). by: is it a press of this very request (circuit and arguments), did the wallet refuse the last
  * hand-over, and the most times it is sent again otherwise: one the wallet refused goes again only on such a press.
  */
-export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number }) {
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'carriedTx' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number }) {
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
   invariant(!e.refused && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');
   invariant(by.press || !(e.noResend || by.refusedLast), 'I47', 'a call whose last hand-over the wallet refused is sent again without a press of that same request');
+  invariant(by.press || !e.carriedTx, 'I152', 'a call that came with a backup is sent from here without a press of that same request');
   invariant((e.resent ?? 0) < by.max || (by.press && by.refusedLast), 'I47', `sent again more than ${by.max} times without the wallet having refused the last one`);
-  invariant(typeof e.tx === 'string' && e.tx.length > 0 && again === e.tx, 'I47', 'the bytes to send again are not the ones journaled with this call');
+  const bytes = e.tx || e.carriedTx;
+  invariant(typeof bytes === 'string' && bytes.length > 0 && again === bytes, 'I47', 'the bytes to send again are not the ones journaled with this call');
   const ids = Array.isArray(info.txIds) ? info.txIds.map(normTxId) : [];
   invariant(ids.length > 0 && ids.every((t) => t !== null && !!e.txIds?.includes(t)), 'I47', 'the bytes to send again carry a tx id this entry does not have');
   invariant(typeof info.ttl === 'number' && Number.isFinite(info.ttl) && new Date(info.ttl).toISOString() === e.ttl, 'I47', `the bytes to send again have another TTL than the entry's ${e.ttl}`);

@@ -1,0 +1,150 @@
+call-guard lab --bench: 146 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 9 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+  100 runs, 306 s
+  200 runs, 559 s
+  300 runs, 850 s
+  400 runs, 1107 s
+  500 runs, 1344 s
+  600 runs, 1648 s
+  700 runs, 1953 s
+  800 runs, 2207 s
+  900 runs, 2496 s
+  1000 runs, 2830 s
+  1100 runs, 3103 s
+  1200 runs, 3375 s
+  1300 runs, 3683 s
+  1400 runs, 3970 s
+  1500 runs, 4150 s
+  1600 runs, 4178 s
+  1700 runs, 4208 s
+  1800 runs, 4235 s
+  1900 runs, 4264 s
+  2000 runs, 4293 s
+  2100 runs, 4322 s
+  2200 runs, 4351 s
+  2300 runs, 4381 s
+  2400 runs, 4410 s
+  2500 runs, 4439 s
+  2600 runs, 4468 s
+  2700 runs, 4498 s
+  2800 runs, 4529 s
+  2900 runs, 4560 s
+  3000 runs, 4593 s
+  3100 runs, 4624 s
+  3200 runs, 4656 s
+  3300 runs, 4690 s
+  3400 runs, 4724 s
+  3500 runs, 4758 s
+  3600 runs, 4793 s
+  3700 runs, 4828 s
+  3800 runs, 4865 s
+  3900 runs, 4901 s
+  4000 runs, 4937 s
+  4100 runs, 4974 s
+  4200 runs, 5009 s
+  4300 runs, 5045 s
+  4400 runs, 5083 s
+  4500 runs, 5119 s
+  4600 runs, 5153 s
+  4700 runs, 5186 s
+  4800 runs, 5222 s
+  4900 runs, 5255 s
+  5000 runs, 5287 s
+  5100 runs, 5322 s
+  5200 runs, 5353 s
+  5300 runs, 5386 s
+  5400 runs, 5421 s
+  5500 runs, 5455 s
+  5600 runs, 5486 s
+  5700 runs, 5521 s
+  5800 runs, 5554 s
+  5900 runs, 5592 s
+  6000 runs, 5631 s
+  6100 runs, 5669 s
+  6200 runs, 5707 s
+  6300 runs, 5742 s
+  6400 runs, 5779 s
+  6500 runs, 5820 s
+  6600 runs, 5857 s
+  6700 runs, 5895 s
+  6800 runs, 5938 s
+  6900 runs, 5974 s
+  7000 runs, 6015 s
+  7100 runs, 6057 s
+  7200 runs, 6091 s
+  7300 runs, 6131 s
+  7400 runs, 6164 s
+  7500 runs, 6196 s
+  7600 runs, 6230 s
+  7700 runs, 6262 s
+  7800 runs, 6294 s
+  7900 runs, 6327 s
+  8000 runs, 6360 s
+  8100 runs, 6391 s
+  8200 runs, 6424 s
+  8300 runs, 6457 s
+  8400 runs, 6490 s
+  8500 runs, 6522 s
+  8600 runs, 6556 s
+  8700 runs, 6588 s
+  8800 runs, 6623 s
+  8900 runs, 6660 s
+  9000 runs, 6697 s
+  9100 runs, 6733 s
+  9200 runs, 6772 s
+  9300 runs, 6808 s
+  9400 runs, 6845 s
+  9500 runs, 6881 s
+  9600 runs, 6918 s
+  9700 runs, 6955 s
+  9800 runs, 6991 s
+  9900 runs, 7028 s
+  10000 runs, 7064 s
+  10100 runs, 7100 s
+  10200 runs, 7135 s
+  10300 runs, 7146 s
+  10400 runs, 7150 s
+  10500 runs, 7153 s
+  10600 runs, 7156 s
+  10700 runs, 7159 s
+  10800 runs, 7163 s
+  10900 runs, 7166 s
+  11000 runs, 7169 s
+  11100 runs, 7172 s
+  11200 runs, 7175 s
+  11300 runs, 7178 s
+  11400 runs, 7182 s
+  11500 runs, 7185 s
+  11600 runs, 7188 s
+  11700 runs, 7192 s
+  11800 runs, 7196 s
+  11900 runs, 7199 s
+  12000 runs, 7202 s
+  12100 runs, 7205 s
+  12200 runs, 7208 s
+  12300 runs, 7212 s
+  12400 runs, 7215 s
+  12500 runs, 7218 s
+  12600 runs, 7221 s
+  12700 runs, 7225 s
+  12800 runs, 7228 s
+  12900 runs, 7231 s
+  13000 runs, 7235 s
+  13100 runs, 7238 s
+bench: 13140 runs in 7240.4 s -> test/logs/gate3-T3-R3/lab-grid/runs.jsonl
+# lab checker (lab/judge/check.ts): 13140 runs, 1314 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+obr                   146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy1                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy2                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy3                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy4                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy5                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+plain-sdk             146    89     0      0     57    | 26    4     0     | 1460  801   54.9%  [52.3%, 57.4%]                              0           0              0
+journal-c             146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+void runs (not counted): 0
+checker: 13140 runs, 1314 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4

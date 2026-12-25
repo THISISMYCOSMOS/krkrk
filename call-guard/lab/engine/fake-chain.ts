@@ -25,7 +25,13 @@
 
 export type TxStatus = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 export interface FakeTx { kind: 'lab-fake-tx'; stage: 'unproven' | 'proven' | 'finalized'; id: string; ttl: number; contract: string; psid: string; circuit: string; era: string; account?: string; /** LAB4 bench: the lab's tag of the device whose wallet balanced it (counting only; the chain model never reads it) */ device?: string }
-export interface ChainAnswerWire { time: number; found: { txId: string; status: TxStatus; blockHeight: number } | null; network: string }
+/**
+ * What a real indexer (4.x) says beside PARTIAL_SUCCESS: which segments of the tx were applied. The lab's circuit has all it does in
+ * the fallible part of segment 1 (fake-sdk.ts inspect: fallibleIn [1]). Added after the T3 lab run on rc3 (I150): until then the lab
+ * answered with no segments at all, which no indexer does (test/devnet/partly.ts).
+ */
+export const FAILED_SEGMENTS = [{ id: 0, success: true }, { id: 1, success: false }] as const;
+export interface ChainAnswerWire { time: number; found: { txId: string; status: TxStatus; blockHeight: number; segments?: { id: number; success: boolean }[] } | null; network: string }
 
 /** What a device's proxy calls. Every member is async and its arguments / results survive JSON and IPC. */
 export interface Backend {
@@ -114,7 +120,7 @@ export class FakeChain implements Backend {
     const time = this.timeMs - this.headLagMs;
     const r = this.recs.get(String(id).replace(/^0x/, ''));
     const status = r && this.best(r, time, true);
-    return { time, found: r && status ? { txId: r.tx.id, status, blockHeight: this.heightOf(r) } : null };
+    return { time, found: r && status ? { txId: r.tx.id, status, blockHeight: this.heightOf(r), ...(status === 'FailFallible' ? { segments: FAILED_SEGMENTS.map((s) => ({ ...s })) } : {}) } : null };
   }
 
   async prove(tx: FakeTx): Promise<FakeTx> { this.fresh(); this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
@@ -185,7 +191,7 @@ export class FakeChain implements Backend {
         const id = String(v ? vars[v[1]] : '').replace(/^0x/, '');
         const r = this.recs.get(id);
         const GQL: Record<TxStatus, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
-        data[f.alias] = !r ? [] : r.landings.filter((l) => l.at + r.staleMs <= lookupAt).map((l) => ({ hash: id, block: { height: this.hAt(l.at) }, transactionResult: { status: GQL[l.status], segments: [] }, contractActions: [] }));
+        data[f.alias] = !r ? [] : r.landings.filter((l) => l.at + r.staleMs <= lookupAt).map((l) => ({ hash: id, block: { height: this.hAt(l.at) }, transactionResult: { status: GQL[l.status], segments: l.status === 'FailFallible' ? FAILED_SEGMENTS : [] }, contractActions: [] }));
       } else return { errors: [{ message: `lab indexer: no field ${f.name}` }] };
     }
     this.tick();

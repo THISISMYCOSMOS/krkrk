@@ -47,7 +47,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 - **Node 앱에 백업 붙이기.** 시작 길은 브라우저용이에요. Node에서는 저장소를 vault로 감싸고 이 둘을 불러요. `providers`, `networkId`, `indexerUri`, `storeFolder`, `storePassword`, `compiledContract`, `say`는 앱 것이에요.
 
 ```ts
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { Level } from 'level';
 import { findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { createCallGuard, FileJournalStore } from '@proof-kit/call-guard';
@@ -61,11 +61,12 @@ const vault = await createVault({ // 쓰던 Level 폴더를 그대로 줘요. �
 const journal = new FileJournalStore('./call-guard-journal', storePassword);
 const guard = createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope });
 await guard.reconcile();
-const UNFINISHED = './restore-unfinished'; // 복구가 쓰는 도중에 끊기면 이 파일이 남아요
-const cutOff = await readFile(UNFINISHED, 'utf8').catch(() => null);
-if (cutOff !== null) say(`지난번 복구가 끝나지 않았어요. 같은 파일로 한 번 더 복구해 주세요: ${cutOff}`);
+const UNFINISHED = './restore-unfinished'; // 쓰다가 끊긴 복구의 백업 파일 사본(암호로 잠긴 그대로)이에요. 다 쓰면 지워요
+const unfinished = () => readFile(UNFINISHED, 'utf8').catch(() => null), tellUnfinished = () => { say('지난번 복구가 끝나지 않았어요. 그 백업 파일의 비밀번호로 복구를 마저 끝내 주세요.'); return null; };
+if (await unfinished() !== null) tellUnfinished(); // 화면에는 비밀번호 칸과 restore(UNFINISHED, 비밀번호)를 부르는 단추를 둬요
 
 async function join(contractAddress: string, privateStateId: string) { // findDeployedContract를 바로 부르지 말고 이것으로 붙어요. 상태가 없는 기기에서 바로 부르면 새 관리 서명 키가 생겨서, 뒤에 복구해도 진짜 키가 안 돌아와요
+  if (await unfinished() !== null) return tellUnfinished(); // 반만 복구된 채로 붙으면 새 관리 키가 생겨요
   try { await vault.open(contractAddress, privateStateId); }
   catch (e) { if ((e as { code?: string }).code !== 'CALL_GUARD_VAULT_STATE_MISSING') throw e; say('이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세요.'); return null; }
   return findDeployedContract({ ...providers, privateStateProvider: vault }, { contractAddress, privateStateId, compiledContract });
@@ -75,15 +76,19 @@ async function backup(file: string, password: string) { // password: 저장소 �
   catch (e) { if (e instanceof BackupIncompleteError) return say(e.message); throw e; } // 담을 것이 없거나 일부만 담기면 파일을 만들지 않아요. e.skipped에 빠진 것
 }
 async function restore(file: string, password: string) {
-  const report = await importBackup(await readFile(file, 'utf8'), { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: () => writeFile(UNFINISHED, file) });
-  if (report.applied !== 'partial') await rm(UNFINISHED, { force: true });
+  const text = await readFile(file, 'utf8'), left = await unfinished();
+  if (left !== null && left !== text) return tellUnfinished(); // 다른 파일을 섞지 않아요
+  const keep = async () => { await writeFile(`${UNFINISHED}.tmp`, text, { flush: true }); await rename(`${UNFINISHED}.tmp`, UNFINISHED); };
+  const report = await importBackup(text, { password, vault: fromVault(vault), guard, networkId, indexerUri, beforeWrite: keep });
+  if (report.applied === 'all' || (report.applied === 'none' && left === null)) await rm(UNFINISHED, { force: true }); // 아무것도 안 바뀌었으면(none) 이번에 남긴 표시만 지워요
   say(`${report.rows.filter((r) => r.changed).length}개를 썼어요 (${report.applied}).`); // 0개면 바뀐 것이 없어요. 'partial'이면 같은 파일로 한 번 더
-  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
+  for (const r of report.rows) if (!r.changed && r.verdict !== 'same') say(`안 바꾼 것: ${r.key ?? file} (${r.verdict}). ${r.detail}`); // signing-key:로 시작하면 관리 서명 키
   if (report.missing) say(`이 파일은 만들 때부터 ${report.missing}개가 빠져 있었어요.`); // partial: true로 만든 파일
   for (const r of await guard.reconcile()) say(`${r.entry?.circuitId ?? r.key}: ${r.outcome}`); // 요청 도중에 만든 파일이면 그 요청이 어떻게 됐는지. 'pending'이면 나중에 다시 물어요
 }
 ```
 
+- 끊긴 복구의 비밀번호를 끝내 모르면 `restore-unfinished`를 지워야 붙기와 다른 파일 복구가 풀려요. 이 기기는 반만 복구된 상태이니, **다른 백업 파일이 손에 있을 때만** 지우고 바로 그 파일로 복구해요.
 - **빈 파일과 일부만 든 파일은 만들지 않아요.** 담을 것이 하나도 없거나, 진행 중인 호출 때문에 빠지는 키가 있으면 `BackupIncompleteError`(`code: 'CALL_GUARD_BACKUP_INCOMPLETE'`, `skipped`)예요. 빠진 것을 사람에게 말하고 그래도 만들려면 `partial: true`를 주세요. 시작 길의 `makeBackup()`은 문장으로 말해요.
 - `skipped`의 까닭: `busy`(확인 중인 요청. `reconcile()` 뒤 다시), `no-scope`(`scope` 없이 만든 guard의 요청이 열려 있음. 전과 같은 guard로 `reconcile()`을 한 번 한 뒤 다시), `unreadable`(풀 수 없는 값. 기다려도 안 풀려요), `outside-range`(실을 수 없는 값). 풀 수 없는 값 하나는 저만 빠지고 나머지는 `partial: true`로 담겨요.
 - **이미 `scope` 없이 쓰던 앱**이 위 예시로 바꿀 때는 먼저 [계정 이전 절차](REFERENCE.md#계정-이전-절차)를 따라요. 열린 요청이 남은 채 바꾸면 그 요청은 `foreign`이 되어 같은 상태의 호출과 백업이 막혀요.
@@ -93,7 +98,7 @@ async function restore(file: string, password: string) {
 - 이미 그렇게 됐다면 그 줄의 `seen`을 들고 다시 복구해요: `importBackup(글자, 앞과 같은 것, { [r.key]: { take: 'backup', seen: r.seen } })`.
 - 판정은 키마다 10가지(`unreadable`·`foreign`·`busy`·`same`·`fresh`·`newer`·`older`·`diverged`·`unknown`·`carried`). 오래된 백업(`older`)·갈라진 상태(`diverged`)·알 수 없음(`unknown`)은 덮지 않고, 사람이 그때 본 값(`seen`)을 들고 고를 때만 써요. 쓰기는 비교 후 쓰기 하나뿐이라 그 사이 바뀐 키는 `race`로 남아요.
 - 형식 문서: [docs/BACKUP-FORMAT.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/BACKUP-FORMAT.md). 규칙 원본: `docs/product/CONTRACTS.md` 2·3절.
-- **지갑 거절(S8)과 옮기기:** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출(`passedBy`·`passedRefused`)은 싣지 않아요. 두 번 착지를 지키는 것이 원래 기기 일지의 옆 항목이라서, 반만 옮기지 않고 분명히 거부해요: 내보내기는 그 키를 `busy`로 빼고, 그런 표시가 든 파일은 `unreadable`, 옆 항목이 있는 기기로 가져오면 그 키는 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절). 거절됐다던 호출이 착지해 저장까지 끝난 표식은 내보내기를 막지 않고 싣지도 않아요. 표식이 있는 기기로 가져오면 `busy`이고, 사용자에게 알리고 `acknowledge()`하라고 말해요.
+- **지갑 거절(S8)과 옮기기(I151):** 거절된 호출, 옆으로 옮긴 호출(`<자리>.r.<id>`), 거절된 호출을 지나간 호출은 표시와 함께 모두 실려요. 그래서 거절된 직후에도 백업이 되고, 새 기기도 두 번 착지를 똑같이 지켜봐요. 다 실을 수 없으면 그 키를 `busy`로 빼요. 가져올 기기에 파일이 모르는 옆 항목이 있으면 정해질 때까지 `busy`예요(BACKUP-FORMAT 5절). 거절됐다던 호출이 착지해 저장까지 끝난 표식은 내보내기를 막지 않고 싣지도 않아요. 표식이 있는 기기로 가져오면 `busy`이고, 사용자에게 알리고 `acknowledge()`하라고 말해요.
 - 시험(`test/logs/portable-*.txt`): P1 판정표 **28/28**(`test/logs/portable-P1-verdicts.txt`, 줄마다 "바뀐 것 없음" 또는 "정확히 이 키만"). P3 오래된 백업 덮기 **20/20** 거부·상태 해시 불변. P4 가져오기 도중 끊기 같은 프로세스 **87곳**(가져오기 7종)과 실제 SIGKILL **15/15**에서 잃은 상태 **0**. P5 백업 파일·사건·오류에 표식 **0건**, 디스크 임시 파일 0. P6 이름 붙은 변이 **5/5**, 덤 **48/48**를 시험이 잡음(`test/logs/portable-P6-mutants.txt`). 진짜 vault 위 **17/17**(S8 넷 포함)(서명 키 포함, `test/logs/portable-realvault.txt`).
 - **정직한 상태:** Node + memory-level에서만 돌렸어요(브라우저 가져오기·실제 망 없음). 프로필 복사로 같은 vault id가 두 곳에 있으면 `newer`·`older`가 틀릴 수 있어요(vault 한계 8). 기기 이동 모드는 없어요.
 
