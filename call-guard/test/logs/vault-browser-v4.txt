@@ -17,7 +17,7 @@
   vault after 1: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
   vault after 2: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
   vault after 3: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
-  vault after 4: - gen 2/expected 2 (counter 2), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
+  vault after 4: - gen 2/expected 2 (counter 1), A gen 0/expected 0 (counter 0), B gen 0/expected 0 (counter 0)
   vault after 5-6: - gen 3/writes 3, A gen 0/writes 0, B gen 0/writes 0
   vault after 7: - gen 1/writes 1, A gen 2/writes 2, B gen 1/writes 1
   vault after 8: - gen 2/writes 2, A gen 0/writes 0, B gen 0/writes 0

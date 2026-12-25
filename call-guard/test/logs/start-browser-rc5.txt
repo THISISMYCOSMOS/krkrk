@@ -1,0 +1,16 @@
+
+> @proof-kit/call-guard@0.1.1-rc5 test:start-browser
+> node test/start.browser.ts && node test/autofile.browser.ts
+
+  16.4s ok 1 new participant: "no backup file yet" until the first file (3682 bytes, really downloaded), "does not hold all" after the next vote, also after a reload; the second file has the same code
+  27.2s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
+  41.5s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
+  57.3s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
+  71.6s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
+ 153.2s ok 6 SIGKILL 10 times within a restore (1763 ms): reopened, nothing was there yet 3, told that the restore did not finish 1, already whole 6; the same file once more ends it every time
+ 176.3s ok    and 5 times within a backup: the data stays, a code once shown stays the code, all 3 downloaded files open with it
+ 179.5s ok 7 another account's file is refused; the codes are in plaintext in none of 583 files of three profiles and their downloads (control: 18 files name the store) and in none of 314 requests
+ 179.5s start browser: 8 ok (Chromium chromium-1243, chain and wallet fake)
+ok in Chromium: on after a reload; press to hand-over, median of 5: 863 ms with the file, 63 ms without (no proof in either)
+ok a browser with nothing in it restores all 6 votes from the file and the code
+ok a file someone else wrote is left alone
