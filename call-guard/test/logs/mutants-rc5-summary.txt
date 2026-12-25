@@ -13,3 +13,6 @@ RESULT deployment mutants: 58/58 caught
 source: git HEAD (a431b5d); node v22.23.5; copies: 1; stop at the first failing file
 RESULT once mutants: 21/21 caught
 ## mut-portable: running when this version was pinned; see below
+## mut-portable (finished 2026-12-25 04:28Z, after the pin; the code is unchanged since)
+RESULT P6 named (COMPLETION-CRITERIA-V2, 5): 5/5 caught
+RESULT extra probes: 63/63 caught
