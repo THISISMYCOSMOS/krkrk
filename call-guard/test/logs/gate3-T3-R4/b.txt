@@ -1,0 +1,13 @@
+call-guard lab --bench: 27 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+  100 runs, 556 s
+  200 runs, 1039 s
+bench: 270 runs in 1487.6 s -> test/logs/gate3-T3-R4/lab-grid-b/runs.jsonl
+# lab checker (lab/judge/check.ts): 270 runs, 27 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              27     0      0      0     27    | 27    0     0     | 270   0     0.0%   [0.0%, 1.4%]                                0           0              0
+void runs (not counted): 0
+checker: 270 runs, 27 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4

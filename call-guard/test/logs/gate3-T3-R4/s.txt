@@ -1,0 +1,31 @@
+T3 lab sources: BS1,BS4,BS5,CS1,CS2,CS3,CS4,S1,S2,S5,H13,H14,T-unreached,T-two-tabs,T-after-store,T-outside-next,T-outside-other,T-fail-fallible,T-normal × cg-start × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+190 runs in 532.4 s -> test/logs/gate3-T3-R4/lab-sources/runs.jsonl
+# lab checker (lab/judge/check.ts): 190 runs, 19 cells; sources: others, control-side, upstream, surveyed, targeted (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: others
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              3      1      0      0     2     | 3     1     0     | 30    10    33.3%  [19.2%, 51.2%]                              0           10             0
+void runs (not counted): 0
+
+## source: control-side
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              4      0      0      0     4     | 4     0     0     | 40    0     0.0%   [0.0%, 8.8%]                                0           0              0
+void runs (not counted): 0
+
+## source: upstream
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+void runs (not counted): 0
+
+## source: surveyed
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              2      0      0      0     2     | 2     0     0     | 20    0     0.0%   [0.0%, 16.1%]                               0           0              0
+void runs (not counted): 0
+
+## source: targeted
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              7      0      0      0     7     | 7     0     0     | 70    0     0.0%   [0.0%, 5.2%]                                0           0              0
+void runs (not counted): 0
+
