@@ -198,6 +198,13 @@ const carry = async (left = 'gone' as 'gone' | 'ok') => {
   assert.throws(() => checkResend(e, info, x.tx!, { press: false, refusedLast: false, max: 3 }), /I152/); checkResend(e, info, x.tx!, { press: true, refusedLast: false, max: 3 });
   for (const to of [{ carriedTx: undefined }, { carriedTx: undefined, tx: x.tx }, { carriedTx: 'ab', }, { tx: x.tx, resent: 1 }, { carriedTx: undefined, tx: 'ab', resent: 1 }]) assert.throws(() => checkTransition(e, { ...e, ...to } as JournalEntry), /I152/, JSON.stringify(Object.keys(to)));
   checkTransition(e, { ...e, carriedTx: undefined, tx: x.tx, resent: 1 }); ok('I152: the runtime checks alone stop a send without a press and a lost mark'); }
+{ // bytes that cannot be used (a damaged file): nothing goes, and nobody is told to press again and again
+  for (const tx of ['ff', Buffer.from(JSON.stringify({ id: 'ab9999', ttl: 1 })).toString('hex')]) {
+    const { w, spec } = await carry(); const g = w.guard({ holdUntold: true }); await g.open({ ...spec, tx }); assert.ok((await g.press(['yes'])).e);
+    assert.deepEqual((await g.reconcile()).map((z) => [z.outcome, z.reason]), [['pending', 'not-on-chain']]); assert.ok((await g.press(['yes'])).e instanceof PendingCallError);
+    assert.deepEqual(w.ids(), []); await pass(w, HOUR); assert.ok((await g.press(['yes'])).v); assert.deepEqual(w.books(), [1, 1]);
+  }
+  ok('I152: carried bytes that cannot be read, or are another transaction: never sent, said once, and let go at TTL'); }
 { // it did land on the way: a press finds it on chain and hands nothing over
   const { w, x, spec } = await carry(); w.chain.add(x.txIds![0]); const g = w.guard({ holdUntold: true }); await g.open(spec); await g.press(['yes']);
   assert.ok(!w.ids().includes(x.txIds![0])); ok('I152: one that had landed is never handed over again'); }

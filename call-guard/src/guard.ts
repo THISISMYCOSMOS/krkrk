@@ -1151,7 +1151,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * I152: can a press of the same request hand over the bytes this entry came with? Not without holdUntold: that press would not be
    * stopped once they landed, and would send its own new transaction too. Then it waits for its TTL, as an entry without bytes does.
    */
-  const canCarryOn = (e: JournalEntry) => holdUntold && !!e.carriedTx && !!e.req && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
+  const noUse = new Set<string>(); // entry ids whose carried bytes turned out to be unreadable, or not this call's: nobody is told to press for them again
+  const canCarryOn = (e: JournalEntry) => holdUntold && !noUse.has(e.id) && !!e.carriedTx && !!e.req && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
     d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? 'node-refused'
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused'
@@ -1364,9 +1365,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     catch (err) { return not(`the private-state store refused (${why(err)}), so its journaled transaction was not sent again`); }
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
     try { f = await s.fromBytes(fromHex(bytes), eraOf(e)); info = s.inspect(f); again = toHex(s.txBytes(f)); }
-    catch (err) { return not(`its journaled transaction could not be read back (${why(err)}), so it was not sent again`); }
+    catch (err) { if (e.carriedTx) noUse.add(e.id); return not(`its journaled transaction could not be read back (${why(err)}), so it was not sent again`); }
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
-    checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX });
+    try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX }); }
+    catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;

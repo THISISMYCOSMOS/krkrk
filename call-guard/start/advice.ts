@@ -370,8 +370,8 @@ export const SAY = {
   },
   /** I47 / I152: the press of a request whose own transaction was cut off: that transaction was sent again. */
   sentOn: {
-    ko: '앞서 누른 같은 요청의 거래를 이어서 보냈어요. 체인에 들어갔는지 확인하는 중이니 다시 누르지 말고 기다려 주세요.',
-    en: 'The transaction of this same request, made before, was sent on. Checking whether it got onto the chain; please wait and do not press again.',
+    ko: '앞서 누른 같은 요청의 거래를 이어서 보내고 있어요. 체인에 들어갔는지 확인하는 중이니 다시 누르지 말고 기다려 주세요.',
+    en: 'The transaction of this same request, made before, is being sent on. Checking whether it got onto the chain; please wait and do not press again.',
   },
   /** I152: a request that was under way on the device this backup was made on, not on the chain: this device has not sent it. */
   carriedUnsent: {
