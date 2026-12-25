@@ -1,0 +1,16 @@
+# lab checker (lab/judge/check.ts): 13140 runs, 1314 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start              146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+obr                   146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy1                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy2                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy3                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy4                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+diy5                  146    0      0      0     146   | 146   0     0     | 1460  0     0.0%   [0.0%, 0.3%]                                0           0              0
+plain-sdk             146    89     0      0     57    | 26    4     0     | 1460  801   54.9%  [52.3%, 57.4%]                              0           0              0
+journal-c             146    38     0      0     108   | 76    0     0     | 1460  380   26.0%  [23.8%, 28.3%]                              0           0              0
+void runs (not counted): 0
