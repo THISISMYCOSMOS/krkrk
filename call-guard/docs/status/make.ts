@@ -4,6 +4,7 @@
 //   node docs/status/make.ts              writes docs/SITUATIONS.md and docs/NOT-DONE.md from docs/status/
 //   node docs/status/make.ts --check      nothing is written: exits 1 when a page or the table is not what its sources say
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { faults, LIMIT_OF, page } from './not-done.ts';
 import { ABSENT, COLS, EXTRA, LATE, NEVER, PATHS, ROOTS, ROWS, SAME, testOf } from './table.ts';
 
 const HERE = new URL('./', import.meta.url), ROOT = new URL('../../', HERE), CELLS = new URL('cells.json', HERE);
@@ -49,6 +50,8 @@ export function wrong(t: Table): string[] {
   for (const [n, ids] of Object.entries(LATE)) for (const id of ids) if (!cells[id]) out.push(`late defect ${n}: no cell ${id}`);
   return out;
 }
+/** A cell that is not kept must have its item on the list of criterion 14. */
+export const unanswered = (cells: Record<string, CellRow>): string[] => [...new Set(Object.values(cells).filter((c) => c.status === 'limit' && !LIMIT_OF[c.limit!]).map((c) => `limit "${c.limit}" of a cell is on no item of docs/status/not-done.ts (LIMIT_OF)`))];
 export const count = (cells: Record<string, CellRow>, p?: string) => { const n: Record<Status, number> = { kept: 0, never: 0, limit: 0, red: 0, blank: 0, unmeasured: 0 }; for (const [id, c] of Object.entries(cells)) if (!p || id.startsWith(`${p}.`)) n[c.status]++; return n; };
 
 const NAME: Record<Status, string> = { kept: '지킴', never: '일어날 수 없음', limit: '안 지킴', red: '빨강', blank: '빈칸', unmeasured: '안 잼' }, MARK: Record<Status, string> = { kept: '✓', never: '·', limit: '△', red: '✗', blank: '(빈칸)', unmeasured: '?' };
@@ -82,7 +85,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice
   for (const l of logs) for (const [id, c] of Object.entries(parse(readFileSync(l, 'utf8')))) { const o = now[id]; const more = o?.status === c.status ? [...new Set([...o.also ?? [], ...o.says!.split(' > ')])].filter((s) => !c.says!.split(' > ').includes(s)) : []; now[id] = { ...c, ...(more.length ? { also: more } : {}) }; } // (what is heard first depends on what else is running: `also` was heard in another run)
   Object.assign(ran, now);
   const table: Table = { made: 'node docs/status/make.ts <logs of test/situations*.unit.ts>', cells: build(ran) }, bad = wrong(table), pages: [URL, string][] = [[CELLS, `${JSON.stringify(table, null, 1)}\n`], [new URL('docs/SITUATIONS.md', ROOT), situations(table)]];
-  if (existsSync(new URL('not-done.ts', HERE))) pages.push([new URL('docs/NOT-DONE.md', ROOT), (await import('./not-done.ts')).page()]);
+  pages.push([new URL('docs/NOT-DONE.md', ROOT), page()]); bad.push(...faults(), ...unanswered(table.cells));
   for (const [u, s] of pages) if (check) { if (!existsSync(u) || readFileSync(u, 'utf8') !== s) bad.push(`${u.pathname.split('/docs/')[1]} is not what its sources say: node docs/status/make.ts`); } else writeFileSync(u, s);
   for (const p of [...Object.keys(PATHS), 'x']) console.log(p, JSON.stringify(count(table.cells, p))); for (const b of bad) console.log(`WRONG ${b}`); if (bad.length) process.exitCode = 1;
 }
