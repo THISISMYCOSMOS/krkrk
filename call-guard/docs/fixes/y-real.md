@@ -25,7 +25,7 @@
 
 ## 4. 실제 Lace의 "DUST가 모자라요"를 못 알아봐요
 
-- **원인:** 오류가 `cause._tag === 'Fail'` 아래의 `cause.error`에 있어요(`Wallet.InsufficientFunds`, 11/11). `codeOfCause()`는 `cause`만 따라가요. 사람은 `not-enough-funds` 대신 "다시 해도 돼요"를 봐요.
+- **원인:** 오류가 `cause._tag === 'Fail'` 아래의 `cause.error`에 있어요(`Wallet.InsufficientFunds`, 14/14). `codeOfCause()`는 `cause`만 따라가요. 사람은 `not-enough-funds` 대신 "다시 해도 돼요"를 봐요.
 - **옆자리:** 지갑 오류를 읽는 `walletSaid()`도 같아요. `src/guard.ts`의 `wrapped()`는 이미 `error`를 따라가요. 묶인 DUST도 `getDustBalance()`에 들어 있어서 미리 점검으로는 못 알아요.
 - **먼저 빨개지는 시험:** `node test/lace-shapes.unit.ts --strict`
 - **이 수정이 새로 만들 수 있는 문제:** 다른 오류 안의 `error`를 잘못 읽을 수 있어요. 이름표가 맞을 때만 읽어야 해요.
@@ -55,10 +55,10 @@
 
 | 무엇 | 결과 | 기록 |
 |--|--|--|
-| Lace 2.5.3의 답과 오류 59가지 | 장면마다 3번. 연결 거절, 다른 망, 사이트 뺌, 잠김, 거절, DUST 없음·묶임, 제출 | `test/lace/real/shapes.json` |
+| Lace 2.5.3의 답과 오류 60가지 | 장면마다 3번. 연결 거절, 다른 망, 사이트 뺌, 잠김, 거절, DUST 없음·묶임, 제출 | `test/lace/real/shapes.json` |
 | 지갑을 처음 맞추는 동안 | 3/3 `getDustBalance()`가 0, 상한도 0. 연결한 뒤 약 5초 동안이고, 상태는 "connected" | `test/logs/lace-first-sync.txt` |
 | 계정 둘 | Lace 화면의 계정을 바꿔도 그대로(3/3). 다른 탭이 다른 계정으로 연결하면 이 탭도 바뀜(3/3) | `shapes.json`의 `accounts` |
-| 안 보낸 거래의 DUST | 지갑 SDK: 거래 시간이 끝날 때 풀림(2/2). Lace: @LACE@ | `test/logs/dust-booked-devnet.txt` |
+| 안 보낸 거래의 DUST | 지갑 SDK: 거래 시간이 끝날 때 풀림(2/2). Lace: 1번 쟀고 3시간쯤 뒤에 풀림(2시간 57분에는 묶여 있었고 3시간 2분에는 풀림). 1시간인 거래 시간에는 안 풀렸는데 까닭은 못 밝힘 | `test/logs/dust-booked-devnet.txt` |
 | 일부만 성공한 거래를 또 보냄 | 2/2 노드가 거절(244). 다 성공한 것도 2/2 | `test/logs/same-bytes-devnet.txt` |
 | 같은 DUST를 쓰는 거래 둘 | 3/3 하나만 들어감. 진 쪽은 `FailEntirely`로 적히지 않고 어느 블록에도 없음(196) | `test/logs/same-dust-devnet.txt` |
 | 다시 만든 devnet | 2번 띄움. 제네시스는 같고 블록 1은 다름 | 아래 |

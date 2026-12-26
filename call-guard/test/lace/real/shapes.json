@@ -5,7 +5,7 @@
   {"scene":"no-dust","method":"balanceUnsealedTransaction","person":"approve","times":3,"ms":[2040,6702],"throws":{"error":true,"_id":"FiberFailure","name":"Error","message":"","cause":{"_id":"Cause","_tag":"Fail","error":{"message":"Insufficient Funds: could not balance dust","tokenType":"dust","_tag":"Wallet.InsufficientFunds"}}}},
   {"scene":"some-dust","method":"getDustBalance","times":6,"ms":[23,28],"answers":{"balance":"1546334231668571n","cap":"5000000000000000000n"}},
   {"scene":"some-dust","method":"balanceUnsealedTransaction","person":"approve","times":3,"ms":[3727,8177],"answers":"7477 bytes"},
-  {"scene":"booked-dust","method":"balanceUnsealedTransaction","person":"approve","times":8,"ms":[1830,7862],"throws":{"error":true,"_id":"FiberFailure","name":"Error","message":"","cause":{"_id":"Cause","_tag":"Fail","error":{"message":"Insufficient Funds: could not balance dust","tokenType":"dust","_tag":"Wallet.InsufficientFunds"}}}},
+  {"scene":"booked-dust","method":"balanceUnsealedTransaction","person":"approve","times":11,"ms":[1830,7862],"throws":{"error":true,"_id":"FiberFailure","name":"Error","message":"","cause":{"_id":"Cause","_tag":"Fail","error":{"message":"Insufficient Funds: could not balance dust","tokenType":"dust","_tag":"Wallet.InsufficientFunds"}}}},
   {"scene":"refused","method":"getDustBalance","times":6,"ms":[23,43],"answers":{"balance":"600777921085714n","cap":"30000000000000000000n"}},
   {"scene":"refused","method":"balanceUnsealedTransaction","person":"deny","times":3,"ms":[721,797],"throws":{"error":true,"code":"Rejected","reason":"User rejected transaction","type":"DAppConnectorAPIError","name":"APIError","message":"User rejected transaction"}},
   {"scene":"refused","method":"balanceUnsealedTransaction","person":"close","times":3,"ms":[609,747],"throws":{"error":true,"code":"Rejected","reason":"User rejected transaction","type":"DAppConnectorAPIError","name":"APIError","message":"User rejected transaction"}},
@@ -59,6 +59,7 @@
   {"scene":"wallet moved back","method":"getShieldedAddresses","times":3,"ms":[28,137],"answers":{"shieldedAddress":"mn_shield-addr_undeployed15x0ma9aw3tjze6vch0qfpmn22jqm4aj7su2uf3cukpyn5gnh724rfpeurnuhnvfeshyey0u9244l8umfsff2wlwkrkd6phrump5nhscet8fha","shieldedCoinPublicKey":"mn_shield-cpk_undeployed15x0ma9aw3tjze6vch0qfpmn22jqm4aj7su2uf3cukpyn5gnh724qdj95s3","shieldedEncryptionPublicKey":"mn_shield-epk_undeployed1xjrnc88e0xcnnpwfjglc24tt70eknqjj5a7av8vm5rw8ekrf80pstf5hhq"}},
   {"scene":"wallet moved back","method":"getUnshieldedAddress","times":3,"ms":[22,101],"answers":{"unshieldedAddress":"mn_addr_undeployed132tspfwwm6f6d5xqpp6cmeh5yglnddx0j88pcd560g6lu86cvsfqya2sjg"}},
   {"scene":"wallet moved back","method":"getConfiguration","times":2,"ms":[5213,5395],"throws":{"error":true,"code":"InternalError","reason":"Wallet is unavailable","type":"DAppConnectorAPIError","name":"APIError","message":"Wallet is unavailable"}},
-  {"scene":"booked-dust","method":"getDustBalance","times":5,"ms":[23,24],"answers":{"balance":"29786935319668571n","cap":"5005000000000000000n"}}
+  {"scene":"booked-dust","method":"getDustBalance","times":9,"ms":[23,24],"answers":{"balance":"29786935319668571n","cap":"5005000000000000000n"}},
+  {"scene":"booked-dust","method":"balanceUnsealedTransaction","person":"approve","times":1,"ms":[10383,10383],"answers":"13488 bytes"}
  ]
 }
