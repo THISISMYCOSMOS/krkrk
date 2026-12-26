@@ -11,21 +11,22 @@
 //  - hold(): the guard's cross-process per-key lock (<key>.hold) for a whole callTx / settle (I18). Non-blocking:
 //    null when another live process holds it. The holder rewrites its time every holdStaleMs / 3, so only a hold
 //    nobody refreshes (dead holder on another host, a frozen process) is ever broken by age.
-//  A lock whose holder is provably gone (same host and the pid is dead or was reused by this run, written before the
-//  last boot) or older than its bound (other hosts can't be checked) is broken with rename-verify (see breakStale).
+//  A lock whose holder is provably gone (ownerState: its process or its thread ended, or it was written before the last
+//  boot) or older than its bound (other hosts can't be checked) is broken, by one process at a time (I220, changeLock).
 //  A lock this process failed to release is abandoned (I30): this process breaks it at once (see ABANDONED).
 // Verification (I33 나): put() and remove(key, id) read the entry's id under the operation lock before anything changes.
 //  Only a missing file is "none". A file that exists but whose id cannot be read (wrong password, damaged, I/O error)
 //  makes them throw with nothing changed; an empty file is never the caller's entry (ours are linked whole).
 // Durability (I3): data is fsynced before it is made visible (tmp fsync, then link / rename), and the directory is
 // fsynced after the name changes, so an OS crash or power cut cannot roll back a write that returned.
-import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, writeSync, closeSync, fsyncSync, linkSync, statSync, unlinkSync } from 'node:fs';
-import { hostname, uptime } from 'node:os';
+import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, writeSync, closeSync, fsyncSync, statSync, unlinkSync } from 'node:fs';
+import { uptime } from 'node:os';
 import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
-import { nodeLiveness } from '../lock/owner.ts';
+import { nodeLiveness, ownerState } from '../lock/owner.ts';
+import { changeLock, linkNew, readOrNull } from '../lock/lockfile.ts';
 
 /** fsync a directory so a create/rename/unlink in it survives an OS crash. Platforms that can't (Windows: EISDIR/EPERM on
  *  opening or syncing a directory; some filesystems: EINVAL/ENOTSUP) are skipped: the file data itself is still synced. */
@@ -55,17 +56,6 @@ function removedNotSynced(err: unknown): unknown {
 
 const uid = () => globalThis.crypto.randomUUID();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const readOrNull = (f: string) => { try { return readFileSync(f, 'utf8'); } catch (err: any) { if (err?.code === 'ENOENT') return null; throw err; } };
-
-/** Write data to a unique tmp file next to `final` (fsynced if sync), then link it to `final`. false: `final` exists. */
-function linkNew(final: string, data: string, sync: boolean): boolean {
-  const tmp = `${final}.${uid()}.tmp`;
-  const fd = openSync(tmp, 'wx');
-  try { writeSync(fd, data); if (sync) fsyncSync(fd); } finally { closeSync(fd); }
-  try { linkSync(tmp, final); return true; }
-  catch (err: any) { if (err?.code === 'EEXIST') return false; throw err; }
-  finally { rmSync(tmp, { force: true }); }
-}
 
 /** Debris: an empty .entry file is only left by a crash inside create() of call-guard before T10 round 2 (the first
  *  0.1.0-rc1 package: open 'wx', then write).
@@ -77,7 +67,7 @@ const OP_LOCK_STALE_MS = 30_000;
 /** How long put/remove wait for the operation lock before throwing. */
 const OP_LOCK_WAIT_MS = 15_000;
 
-interface LockRec { pid: number; host: string; run: string; at: number }
+interface LockRec extends Owner { at: number }
 /** What is under an entry's name, as put/remove see it under the operation lock. */
 type Current = { kind: 'none' } | { kind: 'empty' } | { kind: 'entry'; e: JournalEntry };
 
@@ -123,6 +113,7 @@ export class FileJournalStore implements JournalStore {
       mkdirSync(dir, { recursive: true });
       // linked from a complete tmp file: another process never reads a half-written (empty) salt
       if (!existsSync(saltFile)) { linkNew(saltFile, newSalt(), true); syncDir(dir); }
+      this.sweep();
     }
     this.salt = readFileSync(saltFile, 'utf8').trim();
     this.k = deriveKeys(password, this.salt);
@@ -279,15 +270,14 @@ export class FileJournalStore implements JournalStore {
   /** Rewrite our own lock file with a new time (atomic rename). null if it is no longer ours (broken and re-taken). */
   private refresh(f: string, token: string): string | null {
     if (readOrNull(f) !== token) return null;
-    const next = JSON.stringify({ ...this.me, at: Date.now(), n: uid() });
+    const next = this.token();
     const tmp = `${f}.${uid()}.tmp`;
     const fd = openSync(tmp, 'wx');
     try { writeSync(fd, next); } finally { closeSync(fd); }
-    // Not atomic with the read: a holder that was frozen longer than holdStaleMs can wake between the read and the
-    // rename after another process broke and re-took the lock, and then overwrites that lock (a very narrow window;
-    // two holders can overlap then, see docs/LIMITS.md). A live, running holder refreshes long before that.
-    try { renameSync(tmp, f); } catch (err) { rmSync(tmp, { force: true }); throw err; }
-    return next;
+    try {
+      if (changeLock(f, token, this.goneIn(OP_LOCK_STALE_MS, false), () => this.token(), () => renameSync(tmp, f))) return next;
+      return readOrNull(f) === token ? token : null; // being broken right now (this process was frozen too long): the next look says
+    } finally { rmSync(tmp, { force: true }); }
   }
 
   // ---------- locks ----------
@@ -296,7 +286,7 @@ export class FileJournalStore implements JournalStore {
     const f = path.join(this.dir, `${key}.lock`);
     const end = Date.now() + OP_LOCK_WAIT_MS;
     let token: string | null;
-    while (!(token = this.tryLock(f, OP_LOCK_STALE_MS))) {
+    while (!(token = this.tryLock(f, OP_LOCK_STALE_MS, false))) {
       if (Date.now() > end) throw new Error(`call-guard: journal entry ${key.slice(0, 12)}… is locked by another process (${f}); try again`);
       await sleep(1 + Math.random() * 3);
     }
@@ -309,48 +299,57 @@ export class FileJournalStore implements JournalStore {
     return out;
   }
 
+  /** A new lock content that names this thread. */
+  private token() { return JSON.stringify({ ...this.me, at: Date.now(), n: uid() }); }
+  private goneIn(staleMs: number, frozen: boolean) { return (seen: string) => this.stale(seen, staleMs, frozen); }
+
   /** Take lock file f (linked from a complete tmp file). Returns its content (the token) or null if a live holder has it. */
-  private tryLock(f: string, staleMs: number): string | null {
-    const token = JSON.stringify({ ...this.me, at: Date.now(), n: uid() });
-    for (let attempt = 0; attempt < 2; attempt++) {
+  private tryLock(f: string, staleMs: number, frozen = true): string | null {
+    const token = this.token();
+    for (let attempt = 0; attempt < 4; attempt++) {
       if (linkNew(f, token, false)) return token;
       const seen = readOrNull(f);
       if (seen === null) continue; // released meanwhile
-      if (!this.stale(seen, staleMs)) return null;
-      this.breakStale(f, seen);
-      ABANDONED.delete(seen); // gone from the folder now (broken here or removed meanwhile)
+      if (!this.stale(seen, staleMs, frozen)) return null;
+      if (changeLock(f, seen, this.goneIn(OP_LOCK_STALE_MS, false), () => this.token())) ABANDONED.delete(seen);
     }
     return null;
   }
 
   private unlock(f: string, token: string) {
     // Only our own lock: if it was broken as stale and re-taken, the file is someone else's now.
-    if (readOrNull(f) === token) rmSync(f, { force: true });
+    const gone = this.goneIn(OP_LOCK_STALE_MS, false);
+    let done: boolean;
+    try { done = changeLock(f, token, gone, () => this.token()); }
+    catch (err) { // no room for the claim (a full disk)? Then without one: nobody breaks the lock of a process that is at work
+      if ((err as any)?.code !== 'ENOSPC' && (err as any)?.code !== 'EDQUOT') throw err;
+      if (readOrNull(f) === token) rmSync(f, { force: true }); return;
+    }
+    if (!done && readOrNull(f) === token) throw new Error('call-guard: this lock is being broken by another process'); // abandoned: gone in a moment
   }
 
-  /** Is the lock content `seen` provably abandoned? */
-  private stale(seen: string, staleMs: number): boolean {
+  /** Is the lock content `seen` abandoned? `frozen`: also when its holder is there but has not written its time for staleMs. */
+  private stale(seen: string, staleMs: number, frozen: boolean): boolean {
     if (ABANDONED.has(seen)) return true; // our own, its release failed (I30)
     let r: LockRec;
     try { r = JSON.parse(seen); } catch { return true; } // never written by us half-way (linked whole): garbage
     if (typeof r?.at !== 'number' || typeof r?.pid !== 'number') return true;
-    const now = Date.now();
+    const now = Date.now(), who = ownerState(r);
+    if (who === 'gone') return true;
+    if (who === 'alive' && !frozen) return false; // it may be anywhere between its check and its write: only its end frees this one
     if (now - r.at > staleMs) return true;
-    if (r.at < now - uptime() * 1000) return true; // taken before the last boot
-    if (r.host !== hostname()) return false; // can't see that machine: wait for the bound
-    if (r.pid === process.pid) return r.run !== this.me.run;
-    try { process.kill(r.pid, 0); return false; } catch (e: any) { return e?.code !== 'EPERM'; }
+    return r.at < now - uptime() * 1000; // taken before the last boot
   }
 
-  /**
-   * Break a stale lock without removing a fresh one taken meanwhile: rename it away (atomic), then check that what was
-   * renamed is the stale content seen. If not, someone took a fresh lock in between: link it back (if the name is free).
-   */
-  private breakStale(f: string, seen: string) {
-    const away = `${f}.${uid()}.stale`;
-    try { renameSync(f, away); } catch (err: any) { if (err?.code === 'ENOENT') return; throw err; }
-    try {
-      if (readOrNull(away) !== seen) { try { linkSync(away, f); } catch (err: any) { if (err?.code !== 'EEXIST') throw err; } }
-    } finally { try { unlinkSync(away); } catch { /* gone */ } }
+  /** What a process that ended in the middle left in the folder: claims on a lock (changeLock), files that were never given their name. */
+  private sweep() {
+    let names: string[]; try { names = readdirSync(this.dir); } catch { return; }
+    for (const x of names) {
+      const f = path.join(this.dir, x);
+      try {
+        if (x.endsWith('.brk')) { const who = readOrNull(f); if (who !== null && this.stale(who, OP_LOCK_STALE_MS, false)) changeLock(f, who, this.goneIn(OP_LOCK_STALE_MS, false), () => this.token(), undefined, f.replace(/\.[\w-]+\.brk$/, '')); }
+        else if (/\.[0-9a-f-]{36}\.(tmp|stale)$/.test(x) && Date.now() - statSync(f).mtimeMs > 3_600_000) rmSync(f, { force: true });
+      } catch { /* somebody else has taken it away, or it stays */ }
+    }
   }
 }
