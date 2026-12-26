@@ -2,6 +2,12 @@
 
 > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
 
+## 0.2.0 (만드는 중)
+
+- **지갑:** 새 조건 I170–I173. **바뀐 동작:** ① 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요(I170). ② 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요(I171): 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. ③ 승인 창에서 거절하면 `advice.code`가 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 새 `advice.code` `wallet-disconnected`·`wallet-permission`: 전에는 끊긴 지갑이 `wallet-locked`, 허용하지 않은 사이트가 `not-sent`였어요(I172). ④ 넘기기 전에 멈춘 키 교체의 `status`가 `not-sent`예요. 새로 생긴 것: `startCallGuard({ wallet })`(증명 전 점검, I173), guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+
+## 0.1.1까지
+
 - **기기를 바꾼 뒤 오래 기다리던 것 고치기 (2026-12-25, 0.1.1-rc5):** 새 조건 I152. **바뀐 동작:** 보내던 도중 기기를 바꿨고 그 거래가 체인에 안 닿았으면, 새 기기에서 **같은 요청을 다시 누를 때** 같은 거래를 이어서 보내요. 전에는 유효 시간이 끝날 때까지 약 14분을 기다렸어요. 스스로는 보내지 않아요. `holdUntold`를 끈 guard는 전처럼 기다려요. `open()`에 `tx`, 일지에 `carriedTx`, 새 `reason` `carried-unsent`. 시작 길의 문장 셋: 같은 요청의 누름이 앞 거래를 이어서 보냈으면 이제 "보내지 않았어요" 대신 그렇게 말해요.
 - **T3 미통과에서 나온 두 곳 고치기 (2026-12-25, 0.1.1-rc4):** 새 조건 I150·I151. **바뀐 동작:** ① 체인이 "일부만 반영"(`FailFallible`)으로 적었어도 이 호출이 한 것이 전부 실패한 구간에 있으면 스스로 끝내요(`dropped`, `no-effect`). 두 사람이 같은 상태에서 동시에 누르면 늦은 쪽이 이렇게 되는데, 전에는 사람이 정할 때까지 그 기기가 멈췄어요. 체크포인트 때문에 일부가 정말 남은 호출은 전처럼 사람 몫이에요. ② 지갑이 거절한 직후에도 백업 파일을 만들어요. 거절된 호출과 그 표시가 함께 실려 새 기기도 두 번 착지를 지켜봐요. `open()`에 `refused`·`refusedBy`·`aside`·`passedRefused`·`fallibleIn`, 가져오기 보고에 `refusedOnly`. 거절 표시가 든 파일은 0.1.1-rc3까지의 판이 못 읽어요(거부).
 - **전체 시험에서 나온 문제 고치기 (2026-12-24, 0.1.1-rc3):** ① `./ui`: "확인"을 누르고 바로 다시 누르면 화면이 `checking`에 멈추던 것을 고쳤어요. ② 노드가 거절한 직후 아주 잠깐, 결과의 `reason`이나 일지의 `refusedBy`가 지갑을 가리키던 것을 고쳤어요(I110). ③ [TRY](TRY.md) 예시가 착지한 호출을 알린 뒤 `acknowledge()`를 불러요. 전에는 예시대로 하면 마지막 호출이 한 번 멈췄어요.

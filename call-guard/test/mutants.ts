@@ -285,7 +285,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '      throw sent.handed ? err : notSent(err);\n    }', to: '      throw notSent(err);\n    }' },
     { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }],
     alt: [[
-      { file: G, from: "      throw withEarlier(sent.handed ? err : notSent(err));", to: '      throw withEarlier(notSent(err));' },
+      { file: G, from: "      throw withEarlier(sent.handed || past.wait?.mine ? err : notSent(err));", to: '      throw withEarlier(notSent(err));' },
       { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }], [
       { file: G, from: '    catch (err) { throw sent.handed ? err : notSent(err); }', to: '    catch (err) { throw notSent(err); }' },
       { file: G, from: ' || err instanceof InvariantError || err instanceof CallNotStoredError) return err;', to: ' || err instanceof InvariantError) return err;' }]] },
@@ -451,7 +451,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X82', name: 'REPORT §1: 거절된 호출이 자리에서 착지(stored)로 정리돼도 다음 호출을 보냄 (같은 동작 두 번)', inv: 'I35', patches: [
     { file: G, from: "        if (other.refused && r.outcome === 'stored') throw new RefusedCallLandedError(other, healed);", to: '' }] },
   { id: 'X83', name: 'REPORT §1: 옆으로 옮긴 거절 호출을 다음 callTx가 먼저 묻지 않음', inv: 'I35', patches: [
-    { file: G, from: '    const aside = await checkAside(key, held, entry, request);', to: '    const aside: string[] = [];' }] },
+    { file: G, from: '    const aside = await checkAside(key, held, entry, request, past.wait?.mine ? past.wait.entry.id : undefined);', to: '    const aside: string[] = [];' }] },
   { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
     { file: G, from: '        await recheckAside(aside, held);\n', to: '' }],
     alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }],
@@ -461,10 +461,10 @@ const MUTATIONS: Mutation[] = [
   { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
     { file: G, from: "    if (/Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m)) return true;", to: '    if (/Invalid Transaction|1010/i.test(m)) return true;' }] },
   { id: 'X87', name: 'T3-RESULT: 일지에 적은 바이트를 TTL 전에 다시 보내지 않음 (끊긴 호출이 앱이 짜지 않으면 착지 못 함)', inv: 'I47', patches: [
-    { file: G, from: "    if (typeof bytes !== 'string' || !bytes || e.refused ||", to: "    if (true || typeof bytes !== 'string' || !bytes || e.refused ||" }] },
+    { file: G, from: "    if (typeof bytes !== 'string' || !bytes || (e.refused && !back) ||", to: "    if (true || typeof bytes !== 'string' || !bytes || (e.refused && !back) ||" }] },
   { id: 'X88', name: 'T3-RESULT: 지갑이 거절한 호출도 다시 보냄 (사람이 거절한 거래를 몰래 보냄)', inv: 'I47/I35', patches: [
-    { file: G, from: "    if (typeof bytes !== 'string' || !bytes || e.refused ||", to: "    if (typeof bytes !== 'string' || !bytes ||" },
-    { file: 'src/core/invariants.ts', from: "  invariant(!e.refused && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');\n", to: '' },
+    { file: G, from: "    if (typeof bytes !== 'string' || !bytes || (e.refused && !back) ||", to: "    if (typeof bytes !== 'string' || !bytes ||" },
+    { file: 'src/core/invariants.ts', from: "  invariant((!e.refused || !!by.back) && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');\n", to: '' },
     // S8 (784ed57 full run: SURVIVED): a refused call is settled 'refused-until-ttl', never 'not-on-chain', so settle()
     // never offers it to resend() and the two lines above were a second fence only. The sabotage opens the first too.
     { file: G, from: "if (mayResend && d.outcome === 'pending' && d.reason === 'not-on-chain' &&", to: "if (mayResend && d.outcome === 'pending' && (d.reason === 'not-on-chain' || d.reason === 'refused-until-ttl') &&" }],
@@ -474,7 +474,7 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: '    if ((e.resent ?? 0) >= RESEND_MAX) return null;\n', to: '' }], [{ file: G, from: '    if ((e.resent ?? 0) >= RESEND_MAX && !asked) return null;\n', to: '' },
       { file: 'src/core/invariants.ts', from: "  invariant((e.resent ?? 0) < by.max || (by.press && by.refusedLast),", to: '  invariant(true,' }]] },
   { id: 'X90', name: 'T3-RESULT: 다시 보낼 바이트를 확인하지 않음 (일지의 바이트·id·TTL과 다른 거래도 보냄)', inv: 'I47', patches: [
-    { file: G, from: "    try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX }); }", to: '    try { /* not looked at */ }' }] },
+    { file: G, from: "    try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }", to: '    try { /* not looked at */ }' }] },
   { id: 'X91', name: "REPORT §2 마: 재시작 뒤 못 여는 일지(salt 파일이 없어지거나 바뀜)도 'kept'", inv: 'I31', patches: [
     { file: G, from: '    if (typeof journal.reopenable !== \'function\') return null;', to: '    if (true) return null;' }] },
   { id: 'X92', name: "REPORT §2 마: 일지에 이 호출의 옛 사본(reserved·built)이 있어도 'kept' (reconcile이 안 보낸 것으로 지움)", inv: 'I31', patches: [
@@ -551,7 +551,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'await markPassed(await recheckAside(aside, held, entry, began, next), entry, held) :', to: 'await markPassed(aside, entry, held) :' }] },
   // ACCEPTANCE-RC3 #7: 'kept' only for an entry a reload can read back
   { id: 'X126', name: 'ACCEPTANCE-RC3 #2: 보내기 전에 InvariantError로 끝난 호출이 예약을 남김 (다른 탭이 끝난 호출을 기다림)', inv: 'I20', patches: [
-    { file: G, from: "      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? err); }\n", to: "      if (!sent.handed && isPreSubmit(entry)) { if (!(err instanceof InvariantError) && !(mine instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {}); throw mine instanceof InvariantError ? mine : notSent(mine ?? err); }\n" }] },
+    { file: G, from: "      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }\n", to: "      if (!sent.handed && isPreSubmit(entry)) { if (!(err instanceof InvariantError) && !(mine instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {}); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }\n" }] },
   { id: 'X123', name: "ACCEPTANCE-RC3 #7: IndexedDB의 salt가 지워지거나 바뀌어도 다시 열 수 있다고 함 ('kept'인데 새로 고치면 못 읽음)", inv: 'I31', patches: [
     { file: 'src/journal/indexeddb.ts', from: "      if (!salt) return 'the journal", to: "      if (!salt) return null;\n      if (!salt) return 'the journal" },
     { file: 'src/journal/indexeddb.ts', from: '      if (salt !== this.salt) return', to: '      if (false) return' }] },
@@ -757,9 +757,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X218', name: 'reconcile({ signal, deadlineMs })이 사람 몫의 결과를 한 번 더 정리하는 동안에는 멈추지 않음 (저장소가 답하지 않으면 끝나지 않음)', inv: 'I18', patches: [
     { file: G, from: 'await Promise.race([took, stop.at.then(() => null)]);', to: 'await took as Awaited<typeof took> | null;' }] },
   { id: 'X219', name: '백업에 실려 온 호출을 누르지 않아도 스스로 보냄', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
-    { file: G, from: 'const no = refusedLast(e), waits = no || !e.tx;', to: 'const no = refusedLast(e), waits = no;' }, { file: 'src/core/invariants.ts', from: "invariant(by.press || !e.carriedTx, 'I152'", to: "invariant(true, 'I152'" }] },
+    { file: G, from: 'const no = refusedLast(e) || back, waits = no || !e.tx;', to: 'const no = refusedLast(e) || back, waits = no;' }, { file: 'src/core/invariants.ts', from: "invariant(by.press || !e.carriedTx, 'I152'", to: "invariant(true, 'I152'" }] },
   { id: 'X220', name: '실려 온 호출을 보내고도 표시를 남김', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
-    { file: G, from: 'noResend: undefined, tx: bytes, carriedTx: undefined }', to: 'noResend: undefined }' }] },
+    { file: G, from: 'noResend: undefined, tx: bytes, carriedTx: undefined, ...(back', to: 'noResend: undefined, ...(back' }] },
   { id: 'X221', name: "실려 온 호출이 누르기를 기다린다고 말하지 않음 ('carried-unsent' 없음)", inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [
     { file: G, from: "canCarryOn(e) ? 'carried-unsent' : d.reason;", to: 'canCarryOn(e) ? d.reason : d.reason;' }] },
   { id: 'X222', name: 'holdUntold을 끈 guard도 실려 온 호출을 보냄: 한 번 눌러 두 번 들어감', inv: 'I152', tests: ['test/pressed.unit.ts'], patches: [

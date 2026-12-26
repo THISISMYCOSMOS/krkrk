@@ -152,7 +152,7 @@ for (const lang of ['ko', 'en'] as const) { // the row of the one that waits, an
   // the wallet asks for the call; the key change waits, with a row, and is cancelled
   let answer!: () => void; h.asked = () => { const p = w.ask(() => new Promise<void>((r) => { answer = r; })); h.balance = p; }; const before = w.asked, first = a.callTx.vote('yes'); await until(() => w.asked === before + 1, 'the window');
   const change = s.replaceAuthority({ compiledContract: SPEC.compiledContract, contractAddress: dep.contractAddress }); await until(() => !!rows.at(-1)?.some((r) => r.cancel), 'the row'); const row = rows.at(-1)!.find((r) => r.cancel)!; assert.equal(row.advice.text, SAY.walletTurn.en);
-  await row.cancel!(); const c = await change; assert.ok(!c.ok); assert.deepEqual([c.status, c.advice.code, c.sendAgain, c.error instanceof TurnCancelledError, wasNotSent(c.error)], ['not-sent', 'cancelled', true, true, true]); answer(); assert.ok((await first).ok); assert.equal(w.asked, before + 1); s.stop();
+  await row.cancel!(); const c = await change; assert.ok(!c.ok); assert.deepEqual([c.status, c.advice.code, c.sendAgain, c.error instanceof TurnCancelledError, wasNotSent(c.error)], ['not-sent', 'cancelled', true, true, true]); const mine = own.balanceTx({ id: 'mine' }); await sleep(30); assert.equal(w.asked, before + 1, "the app's own waits too"); answer(); assert.ok((await first).ok); await until(() => w.asked === before + 2, 'its turn'); answer(); assert.deepEqual([await mine, w.lost], [{ id: 'mine' }, []]); s.stop();
   ok('a call, a deployment, a key change and a balancing of the app\'s own at once: one window after the other; a key change that waits can be cancelled');
 }
 

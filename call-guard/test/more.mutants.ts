@@ -1,5 +1,5 @@
 // Mutants of what was added last: replacing a contract's signing key (start/authority.ts, I100-I103), a refusal by the node (I110),
-// releaseUnsent (I120), batch (I130), and what the acceptance round of 2026-12-24 found (I50 default, I140-I142, I144, I145, V-I19). Same harness and rules as test/deploy.mutants.ts: each one is applied to a TEMPORARY COPY
+// releaseUnsent (I120), batch (I130), and what the acceptance round of 2026-12-24 found (I50 default, I140-I142, I144, I145, V-I19), and the wallet lane of 0.2.0 (I170-I173). Same harness and rules as test/deploy.mutants.ts: each one is applied to a TEMPORARY COPY
 // and is caught when a test fails there.
 //
 //   node test/more.mutants.ts                          # copy the working tree
@@ -23,13 +23,13 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts'];
+const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts', 'test/precheck.unit.ts', 'test/takeback.unit.ts', 'test/wallet-window.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
 const S = 'start/index.ts', V = 'start/advice.ts', E = 'portable/export.ts', I = 'portable/import.ts', D = 'start/deploy.ts', W = 'vault/vault.ts';
-const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts';
+const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts', L = 'start/wallet.ts', P = 'start/precheck.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -103,6 +103,74 @@ const MUTATIONS: Mutation[] = [
   one("T20", "I145", "다시 배포하는 동안 앞 거절 문장이 다시 옴", D, "(running > 0 && givenUp(r))", "false"),
   one("T21", "I146", "복구하면서 끝난 요청의 안 들어갔다는 소식을 남기지 않음", S, "const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs;", "const rs = await settleAll();"),
   one("T22", "I144", "손상된 관리 키 하나가 서명 키 목록 전체를 막음", W, "} catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ }", "} catch (e) { throw e; }"),
+  one("Y1", "I170", "결과를 못 들어도 그대로 두는 guard(holdUntold 끔)가 같은 바이트를 다시 보냄", G,
+    "past.began === undefined || !holdUntold || was.reason", "past.began === undefined || was.reason"),
+  one("Y2", "I170", "같은 요청인지 알 수 없어도 같은 바이트를 다시 보냄", G,
+    "was.sameRequest !== true || byNode(other) || !other.result", "was.sameRequest === false || byNode(other) || !other.result"),
+  one("Y3", "I170", "지켜보는 시간이 지난 뒤에도 같은 바이트를 고집함 (지갑이 끝내 안 받으면 영영 못 보냄)", G,
+    "if (refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), time.getTime()) <= 0) return false;", ""),
+  one("Y4", "I170", "저장된 상태가 그사이 바뀌었어도 옛 상태로 만든 바이트를 보냄", G,
+    "if (!st.ok || st.hash !== other.prevHash) return false;", "if (!st.ok) return false;"),
+  one("Y5", "I170", "결과를 일지에 못 담는 요청도 이어 보냄 (누름이 값을 못 줌)", G,
+    "|| !other.result || other.result.lost !== undefined) return false;", ") return false;"),
+  one("Y6", "I170", "이어 보낸 누름의 결과에 공개 값이 빠짐", G,
+    "REFUSED_PUB.set(entry.id, built?.pub ?? {});", ""),
+  one("L1", "I171", "줄을 세우지 않음 (창 둘이 겹치면 Lace는 앞 요청에 답하지 않음)", S,
+    "walletLine(env.locks ?? webLocks())", "walletLine(undefined)"),
+  one("L2", "I171", "답하지 않는 지갑이 줄을 끝없이 쥠", L,
+    "new Promise((r) => { x = setTimeout(r, holdMs); })", "new Promise(() => {})"),
+  one("L3", "I171", "그만둔 요청이 줄을 계속 쥠", L,
+    "Promise.race([answered, gone, ", "Promise.race([answered, "),
+  // (either look alone is enough: both go)
+  { id: 'L4', rule: 'I171', name: '기다리다 그만둔 요청을 차례가 오면 지갑에 물음', patches: [
+    { file: L, from: "if (asked || over) return; asked = true;", to: "if (asked) return; asked = true;" },
+    { file: L, from: "const mine = async () => { if (asked || over) return;", to: "const mine = async () => { if (asked) return;" }] },
+  one("L5", "I171", "잠금이 실패하면 지갑에 묻지 않음 (요청이 영영 멈춤)", L,
+    "})().catch(go);", "})().catch(() => {});"),
+  one("L6", "I171", "줄이 움직이지 않으면 끝없이 기다림", L,
+    " later(waitMs, go);", ""),
+  one("L7", "I171", "줄에서 스쳐 가는 요청도 기다린다고 말함", L,
+    "t.tellMs ?? TELL_MS", "t.tellMs ?? 0"),
+  one("L8", "I171", "배포는 줄에 서지 않음", D,
+    ", ...(d.walletTurn ? { walletTurn: d.walletTurn } : {})", ""),
+  one("L9", "I171", "키 교체는 줄에 서지 않음", S,
+    "{ ...p, walletProvider: own.wallet }", "p"),
+  one("L10", "I171", "cg.providers로 직접 부른 배포는 줄에 서지 않음", S,
+    "providers: { ...providers, walletProvider: lined().wallet, ", "providers: { ...providers, "),
+  one("L11", "I171", "다른 창을 기다린다고 말하지 않음", V,
+    "stage === 'turn' ? saying(a, 'walletTurn', c) : ", ""),
+  one("L12", "I171", "차례가 와서 물은 뒤에도 기다린다는 줄이 남음", L,
+    "if (told) turn.waits(false);", ""),
+  one("E1", "I172", "midnight-js가 번호를 뺀 오류로 말함 (거절이 그냥 \"보내지 않았어요\")", G,
+    "notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err))", "notSent(mine ?? err)"),
+  one("E2", "I172", "제출 단계의 거절을 \"보내지 않았어요\"라고 말함", V,
+    "if (wasRefused(e)) return adviceForWallet(e, c, true) ?? pick({ advice: show('wallet-refused', c), sendAgain: true });", "if (wasRefused(e)) return adviceForWallet(e, c) ?? pick({ advice: show('wallet-refused', c), sendAgain: true });"),
+  one("E3", "I172", "잠긴 지갑의 거절을 사람의 거절로 말함", L,
+    "/\\b(un)?lock(ed)?\\b/i.test(x.words) ? 'locked' : 'no'", "'no'"),
+  one("E4", "I172", "\"blocked\"를 잠김으로 읽음", L,
+    "/\\b(un)?lock(ed)?\\b/i", "/lock/i"),
+  one("E5", "I172", "사이트를 허용하지 않는데 다시 누르라고 함", V,
+    "case 'not-allowed': return a('not-sent', 'wallet-permission', false);", "case 'not-allowed': return a('not-sent', 'wallet-permission', true);"),
+  one("E6", "I172", "제출 단계의 InvalidRequest가 앱의 잘못이라고 말하지 않음", V,
+    "walletSaid(e) === 'invalid') return", "walletSaid(e) === 'no') return"),
+  one("E7", "I172", "끊긴 지갑을 잠겼다고 말함", V,
+    "case 'disconnected': return a('not-sent', 'wallet-disconnected', true);", ""),
+  one("E8", "I172", "넘기지 않은 키 교체를 보내지 않았다고 말하지 않음", A,
+    "return no(code ?? 'not-sent', true, failed, 'not-sent'); }", "return no(code ?? 'not-sent', true, failed); }"),
+  one("C1", "I173", "늘어날 DUST가 있어도 막음", P,
+    "zero(s.balance) && zero(s.cap)", "zero(s.balance)"),
+  one("C2", "I173", "답하지 않는 지갑을 끝없이 기다림", P,
+    "Promise.race([late, (async", "Promise.race([(async"),
+  one("C3", "I173", "까닭을 모르는 오류도 연결이 끊긴 것으로 봄", P,
+    "connectorError(e)?.code === 'Disconnected'", "true"),
+  one("C4", "I173", "앞 요청이 열려 있어도 막음 (앞 결과를 못 듣고 이어 보내지도 못함)", S,
+    "return stop && !open ?", "return stop ?"),
+  one("C5", "I173", "배포는 점검하지 않음", S,
+    "const no = await stoppedFirst(deploys.guard, () => true); if (no) return no; ", ""),
+  one("C6", "I173", "같은 네트워크를 대소문자가 달라 막음", P,
+    ".toLowerCase() !== d.networkId.trim().toLowerCase()", " !== d.networkId"),
+  one("C7", "I173", "증명 서버에 못 닿은 것을 증명 서버라고 말하지 않음", V,
+    "why === 'network-down' && atProver(e)", "false"),
   one("T10", "I141", "소식이 어느 누름인지 말하지 않음", V, "a.kind !== 'show' || Number.isNaN(d.getTime())", "true"),
 ];
 

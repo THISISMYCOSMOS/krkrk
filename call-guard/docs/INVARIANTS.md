@@ -153,6 +153,10 @@
 | I150 | 체인이 통째로 실패했다고 적은 호출은 스스로 놓아줘요. 일부라도 남았을 수 있으면 사람 몫이에요 **(새로, T3 rc3 미통과)** |
 | I151 | 지갑이 거절한 호출은 표시와 함께 그 상태의 백업에 실려요. 다 못 실으면 그 상태를 안 실어요 **(새로, T3 rc3 미통과)** |
 | I152 | 백업에 실려 온 열린 호출의 바이트는 이 기기에서 **같은 요청을 다시 누를 때만**, 적힌 그대로 나가요 **(새로, T3 rc4 뒤)** |
+| I170 | 지갑이 거절한 요청을 다시 누르면 **같은 바이트**가 바로 나가요. 새 거래만 지켜보는 시간을 기다려요 **(새로, 0.2.0)** |
+| I171 | 이 사이트가 지갑에 띄우는 승인 창은 한 번에 하나예요. 줄은 늦추기만 하고 막지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I172 | 지갑의 답은 그 답이 온 **단계**로 읽어요. 잔액 맞추기는 "보내지 않음", 제출은 절대 그렇게 말하지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I173 | 증명 전 점검은 확실할 때만 막고, 길어야 0.5초예요 **(새로, 0.2.0, 시작 길)** |
 
 ---
 
@@ -1083,6 +1087,57 @@
 - **지키는 곳:** `src/guard.ts` `canCarryOn`·`open()`·`resend()`·`reasonNow`, `src/core/invariants.ts` `checkResend`·`checkTransition`, `portable/import.ts` `carry`, `start/advice.ts`.
 - **검사:** `pressed.unit.ts` I152, `portable.realvault.ts` I152, `start.backup.ts` 4절, `flow.table.ts`, `invariants.prop.ts`의 `carry`·`carryThen` 단계; 변이 X219–X223, X63. (위의 "따로 적기"와 `holdUntold` 조건은 Fable 검토가 재현해 찾았어요.)
 - **남은 틈:** 백업 뒤에 옛 기기에서 그 요청을 거절하고 **새로 보낸 것이 들어갔는데**, 새 기기에서 같은 요청을 또 누르면 두 번이 돼요. 새 기기에서 같은 일을 다시 하는 것과 같은 틈이고([LIMITS](LIMITS.md) 24·33), 계약의 `once()`가 막아요. 이어서 보내는 거래는 이미 서명된 것이라 지갑이 다시 묻지 않을 수 있어요. 다른 요청을 원하는 사람은 전처럼 유효 시간 끝까지 기다려요.
+
+### I170. 거절된 요청을 다시 누르면 같은 바이트가 바로 나가요 (새로, 0.2.0, 느린 칸 `S3.wallet-reject.reopen`)
+
+- **형식:** 앱이 거절을 들은 항목 `R`(`refused ≠ ⊥`)을 누름 `y`가 이어 보냄 ⇔ `holdUntold ∧ sameRequest(R, y) = true ∧ refusedBy ≠ node ∧ passedBy = slot = landed = ⊥ ∧ 돌려줄 값을 일지가 가짐 ∧ 저장된 상태의 해시 = R.prevHash ∧ 거절부터 refusedSettleMs 안 ∧ 체인에 R 없음`. 그때 나가는 바이트는 `R.tx`이고, `refused`를 지우는 쓰기는 `resent + 1`을 적는 그 쓰기 하나뿐(I13).
+- **왜 안전한가:** 같은 바이트는 거래 번호가 같고, 원장은 한 번호를 한 번만 반영해요. 앞에 나갔던 사본이 언제 들어가도 둘이 되지 않아서 기다릴 까닭이 없어요. 30초 창(I35 RC3 #2)은 **새 거래**가 나갈 때만 필요해요. 그 길은 그대로예요.
+- **결과:** 들어가면 그 누름의 결과예요(누가 보낸 사본이든). 또 거절하면 `WalletRefusedError`. 답이 없으면 `checking`. 노드가 거절하면 같은 누름이 새 거래로 이어 가요(I110).
+- **무엇을 기다렸나(측정):** T3 rc5의 이 칸은 두 거절이 섞여 있어요. 회차 1·2·5는 **제출 단계**의 거절이고 call-guard 46.6–47.0초, 자작 34.8–35.0초예요. 회차 3·4는 **잔액 맞추기 단계**의 거절이고 17.1·18.4초, 자작 18.6·18.5초예요. 46.6초는 거절부터 30초 창 + 새 거래가 보이기까지 16.6초예요. 잔액 맞추기 거절은 전부터 기다림이 0이에요: 항목을 지우고 끝나서 창을 잴 거절이 없어요.
+- **잔액 맞추기 거절이 0이어도 되는 근거:** 넘긴 것이 없어요. Lace 2.5.3은 거절하면 균형 맞춘 거래를 만들기 전에 던지고(소스), 승인 창에서 20번 거절한 뒤 2분 동안 블록 23개에 거래가 0이었어요(`test/logs/lace-real-2026-12-26.txt`).
+- **안 하는 것:** 창이 끝난 뒤의 누름은 새 거래예요. 지갑이 이 바이트를 끝내 안 받을 수도 있어서, 끝없이 고집하면 그 요청을 영영 못 보내요. "거절보다 늦게 확정된 블록에 없음"으로 창을 줄이는 길은 버렸어요: 노드의 mempool에 있는 거래는 그 뒤 블록에도 들어가요.
+- **지키는 곳:** `src/guard.ts` `takeBack()`·`resend(…, back)`, `src/core/invariants.ts` `checkTransition`·`checkResend`.
+- **검사:** `takeback.unit.ts`, `invariants.prop.ts`(`tookBack`), 실제 Lace `test/lace/real/start.cjs again`; 변이 Y1–Y6(`more.mutants.ts`).
+- **남은 틈:** `holdUntold`를 끈 guard, 값이 일지에 안 들어가는 요청, 그사이 상태가 바뀐 요청은 전처럼 창을 기다려요.
+
+### I171. 지갑의 승인 창은 한 번에 하나예요 (새로, 0.2.0, 시작 길)
+
+- **형식:** 지갑에 `balanceTx`를 물음 ⇒ 그 탭이 Web Lock `call-guard:wallet-window`를 쥠 ∨ 10분 넘게 기다림 ∨ 잠금을 쓸 수 없음. 쥔 탭은 지갑이 답하거나, 요청이 끝나거나(그만두기), 2분이 지나거나, 탭이 죽으면 놓아요. 한 요청은 많아야 한 번 물어요.
+- **왜:** 실제 Lace 2.5.3에 승인 둘을 겹쳐 물으면(간격 0–4초, 한 탭과 두 탭) 8/8에서 **앞 요청이 영영 답을 못 들어요.** 마지막에 물은 것만 답이 와요. Lace가 새 요청이 오면 앞 요청을 버리기 때문이에요(소스의 `switchMap`).
+- **제출은 줄에 서지 않아요.** Lace는 제출 때 창을 띄우지 않고, 블록이 확정된 뒤에야 답해요(18초). 창이 닫힌 뒤에도 잔액을 맞추는 동안은 줄을 쥐어요: 답이 오기 전에 새 요청이 오면 앞 요청이 버려지는 것은 같아요.
+- **멈추지 않아요:** 줄은 늦추기만 해요. 잠금이 없거나 실패하면 바로 물어요. 2분 뒤 차례를 넘긴 요청도 끝난 것이 아니라 계속 답을 기다려요. 여기서 "거절"이라고 말하는 것은 없어요.
+- **말하기:** 0.7초 넘게 기다리면 `stalled`(`stage: 'turn'`)이고, 시작 길은 `not-sent-yet`과 `cancel()`을 줘요. 그만두면 지갑에 묻지 않아요.
+- **지키는 곳:** `start/wallet.ts` `walletLine`·`inLine`(키 교체, `cg.providers`), `src/guard.ts` `walletTurn`·`seenBalancing`, `start/deploy.ts`.
+- **검사:** `wallet-window.unit.ts`(Lace처럼 구는 지갑, 탭 2–6개 무작위 150번), 실제 Lace `test/lace/real/overlap.cjs`·`start.cjs overlap`; 변이 L1–L12.
+- **남은 틈:** call-guard를 거치지 않는 요청(앱이 직접 부른 `makeTransfer` 등)과 다른 사이트의 요청은 줄에 없어요. Lace는 그것과 겹쳐도 앞 요청을 버려요. 그때는 1분 뒤 `not-sent-yet`과 그만두기가 나와요(I54).
+
+### I172. 지갑의 답은 단계로 읽어요 (새로, 0.2.0, 시작 길)
+
+- **형식:** 답이 `balanceTx`에서 옴 ⇒ `status = 'not-sent'`, 일지에 항목 없음, 다음 누름은 기다림 0. 답이 `submitTx`에서 옴 ⇒ `status ≠ 'not-sent'`이고 문장도 "보내지 않았어요"라고 하지 않음. `Rejected`·`PermissionRejected`만 거절이고, `Disconnected`·`InternalError`·`InvalidRequest`·모르는 번호는 체인에 물어요.
+
+| 지갑의 답 | 잔액 맞추기 | 제출 |
+|---|---|---|
+| `Rejected` | `not-sent` `wallet-refused`, 다시 | `refused` `wallet-refused`, 다시(I170) |
+| `Rejected`, 잠겼다는 말 | `not-sent` `wallet-locked`, 다시 | `refused` `wallet-locked`, 다시 |
+| `PermissionRejected` | `not-sent` `wallet-permission` | `refused` `wallet-permission` |
+| `Disconnected` | `not-sent` `wallet-disconnected`, 다시 | `waiting` `checking` |
+| `InternalError` | `not-sent` `not-sent`, 다시 | `waiting` `checking` |
+| `InvalidRequest` | `not-sent` `app-bug` | `waiting` `app-bug` |
+
+- **왜 말을 읽나:** Lace 2.5.3은 잠겨 있으면 무엇이든 `Rejected`로, 모르는 사이트에는 `InvalidRequest`로 답해요. 말은 문장을 고르는 데만 써요. 보냈는지는 단계만 정해요.
+- **번호를 어디서 읽나:** midnight-js 6은 지갑의 오류를 `ProviderFailedError`로 감싸면서 번호를 뺀 사본을 `cause`에 넣어요. 그래서 guard가 `balanceTx`에서 던져진 오류 그 자체를 적어 둬요.
+- **지키는 곳:** `start/wallet.ts` `connectorError`·`walletSaid`, `start/advice.ts` `adviceForWallet`, `src/guard.ts` `walletErr`, `start/authority.ts`.
+- **검사:** `wallet-window.unit.ts`(답 8 × 단계 2 × 감싼 것과 안 감싼 것 × 두 언어), 실제 Lace 위에 오류를 끼운 `start.cjs errors`; 변이 E1–E8.
+
+### I173. 증명 전 점검은 확실할 때만 막아요 (새로, 0.2.0, 시작 길)
+
+- **형식:** `startCallGuard({ wallet })`에서 누름이 점검으로 멈춤 ⇒ 0.5초 안에 온 답이 증명함: 연결이 끊김, 앱과 다른 네트워크, DUST가 `balance = cap = 0`, 또는 이 페이지에서 인덱서에 못 닿음. 그때 만든 것·증명한 것·지갑에 물은 것·일지에 적은 것이 없음. 답이 없거나 오류거나 모르는 꼴이면 그대로 보냄.
+- **왜:** 증명은 몇 초에서 몇 분이 걸리고, 그 뒤에야 지갑이 "DUST가 없어요"라고 말해요.
+- **DUST를 `cap`과 같이 보는 까닭:** DUST는 NIGHT가 있으면 저절로 늘어요. 지금 0이어도 증명하는 동안 생길 수 있어요. 둘 다 0이면 늘어날 것도 없어요. `balance`가 0보다 크지만 수수료에 모자란 것은 막지 않아요: 수수료는 거래를 만들어야 알아요.
+- **증명 서버를 묻지 않는 까닭:** 주소를 확실히 알 수 없어요(`proverServerUri`는 없어질 칸이고 앱이 다른 곳에서 증명할 수 있어요). 증명이 못 닿으면 지갑 창이 뜨기 전에 문장이 증명 서버라고 말해요.
+- **앞 요청이 열려 있으면 막지 않아요:** 그 누름은 앞 결과를 듣거나 같은 거래를 이어 보내요.
+- **지키는 곳:** `start/precheck.ts`, `start/index.ts` `stoppedFirst`.
+- **검사:** `precheck.unit.ts`, 실제 Lace `start.cjs check`·`nodust`·`prover`; 변이 C1–C7.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

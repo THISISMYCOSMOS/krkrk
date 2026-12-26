@@ -839,8 +839,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const v = wallet[k];
       if (typeof v !== 'function') return v;
       return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => {
-        if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); // a late proof: no window to approve, no coins booked
         before.at('wallet'); let r: unknown;
+        // (a late proof, or its turn after a cancel: no window to approve, no coins booked)
         const ask = async () => { if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); return v.apply(wallet, a); };
         try { r = await (opts.walletTurn ? opts.walletTurn(ask, { waits: (on) => before.turn(on), over: before.ended }) : ask()); }
         catch (err) { failed(err); throw err; } // I172: as the wallet threw it: midnight-js passes on a copy without its code
