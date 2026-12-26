@@ -10,11 +10,13 @@
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { ContractPrivateStates, ExportPrivateStatesOptions, ImportPrivateStatesOptions, ImportPrivateStatesResult, PrivateStateExport, ExportSigningKeysOptions, ImportSigningKeysOptions, ImportSigningKeysResult, SigningKeyExport } from '@midnightntwrk/midnight-js-types';
+import superjson from 'superjson';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { graphqlError, httpError } from '../src/chain/schema.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
+import { useBuffer } from '../src/core/codec.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
@@ -22,8 +24,11 @@ import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { entryFault, stepOf, stepHere } from '../portable/format.ts';
-import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError } from './errors.ts';
+import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError, VaultOutdatedError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry, StateCopy } from './types.ts';
+
+// I235: the Buffer this store gives back (its own copy in a browser). What it is told to restore is registered with superjson: another copy of that knows nothing of it.
+try { useBuffer(superjson.deserialize({ json: '00', meta: { values: [['custom', 'buffer']] } } as never)); } catch { /* the Buffer of the page, if it has one */ }
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
 export const META = '0'.repeat(64);
@@ -33,12 +38,18 @@ const ANCESTRY_MAX = 16;
 interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
 type AnyMeta = KeyMeta | ProvisionalMeta;
 const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
+/**
+ * I234: `network` as stored in a header of v 3. Up to 0.1.1-rc5 the header was read without a look at `v`, so its value is what stops them: it
+ * belongs to no network, and genesis is no text, so they throw on it before they write anything or say anything of "another network".
+ */
+const SHUT = { networkId: '(needs call-guard 0.2.0 or later)', genesis: true } as unknown as NetworkIdentity;
+const shaped = (m: KeyMeta, n: number | undefined): KeyMeta => { if (n === undefined || (m.shape ?? 0) === n) return m; const { shape: _s, ...o } = m; return n > 0 ? { ...o, shape: n } : o; };
 const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
 const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId && !(a.origin && b.origin && a.origin !== b.origin);
 const normGenesis = (g: string) => String(g).toLowerCase().replace(/^0x/, '');
 
 export type NetworkState = 'same' | 'foreign-network' | 'unchecked';
-export type KeyPoint = Omit<KeyMeta, 'next' | 'updatedAt' | 'outsideWrites'> & { privateStateId: string };
+export type KeyPoint = Omit<KeyMeta, 'v' | 'next' | 'updatedAt' | 'outsideWrites'> & { v: 2 | 3; privateStateId: string };
 
 export interface VaultEnvironment {
   persisted: boolean | 'unknown'; webLocks: boolean; indexedDB: boolean; signingKeys: 'off' | 'include';
@@ -62,6 +73,10 @@ export interface UpdateOptions {
   mustExist?: boolean;
   /** I84: keep the value this replaces (or removes), for keptState() and putBack(). Needs VaultOptions.copies. */
   keep?: boolean;
+  /** I234: the app's number of the shape of the new value. Left out: as it was. */
+  shape?: number;
+  /** I167: what the new value came from, where two devices do the same: they are told to be one step then. */
+  by?: string;
 }
 
 export interface Vault extends SigningKeyMembers {
@@ -75,17 +90,21 @@ export interface Vault extends SigningKeyMembers {
    */
   open<PS>(contractAddress: string, privateStateId: string, o?: OpenOptions<PS>): Promise<PS>;
   /** N1: store the first state of a key (a new participant / a deploy the app names). A state already stored -> VaultStateExistsError, nothing written. */
-  create<PS>(contractAddress: string, privateStateId: string, initial: PS): Promise<PS>;
+  create<PS>(contractAddress: string, privateStateId: string, initial: PS, o?: { /** I234 */ shape?: number }): Promise<PS>;
   /** Read-modify-write under the key lock. A missing key gives fn(null) (open-or-create, kept for 0.1); `{ mustExist: true }` refuses it (N1). */
-  update<PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>, o?: UpdateOptions): Promise<PS>;
+  update<PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null, shape: number) => PS | Promise<PS>, o?: UpdateOptions): Promise<PS>;
   meta(contractAddress: string, privateStateId: string): Promise<(KeyMeta & { key: string }) | null>;
   /**
    * I83, I84: this vault for code that is not the guard's (what ./start hands to the app): set() over a state this view has not
    * read as it is stored now -> VaultUnreadOverwriteError, nothing written; every value it replaces or removes is kept. The same for a
    * contract's signing key, and for an import that overwrites (I204). own: ids that are not the app's: it cannot write or clear them.
+   * shape (I234): the number of the shape this page works with. A value stored with another one is not written over: VaultOutdatedError when
+   * that one is higher, InvalidArgumentError when it is lower (join() first). What it writes anew gets this number.
    * landed: did this app hand a transaction over by itself? Then a set() may be what came of it, and is not refused for its kind (V-I20).
    */
-  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean }): Vault;
+  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number }): Vault;
+  /** I234: shuts versions of call-guard that know no shapes out of this store, before there is one in it. They say that the page could not start, and to load it again. */
+  shutOlder(): Promise<void>;
   /** I204: the signing key the app last replaced or removed here, or null. */
   keptSigningKey(contractAddress: string): Promise<unknown | null>;
   /** I84: the value the app last replaced or removed here, or null. */
@@ -134,7 +153,7 @@ export interface Vault extends SigningKeyMembers {
 }
 
 interface Slot {
-  key: string; metaRow: string; lock: string;
+  key: string; metaRow: string; lock: string; /** Of a private state, not of a signing key. */ at?: KeyRef;
   read(): Promise<unknown>; write(v: unknown): Promise<void>; del(): Promise<void>; index(): Promise<void>;
 }
 
@@ -204,6 +223,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
   const writeRow = (r: string, v: unknown) => metaView.set(r, v);
   const delRow = (r: string) => metaView.remove(r);
+  const readHeader = async (): Promise<VaultHeader | null> => {
+    const raw = await readRow<VaultHeader & { net?: NetworkIdentity }>(ROW.header); if (!raw || raw.v === 2) return raw;
+    if (raw.v !== 3) throw new VaultOutdatedError('a newer version of call-guard has written this store');
+    const { net, network: _shut, ...h } = raw; return { ...h, ...(net ? { network: net } : {}) };
+  };
+  const writeHeader = ({ network, ...h }: VaultHeader) => writeRow(ROW.header, h.v === 3 ? { ...h, network: SHUT, ...(network ? { net: network } : {}) } : { ...h, ...(network ? { network } : {}) });
   const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
 
   // ---- locks (1.2.6, V-I17): key op = all(shared) -> <key> -> index; multi-key op = all(exclusive).
@@ -249,13 +274,13 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     const canary = await findForm();           // even a read makes Level write the salt metadata
     if (canary === null) await writeRow(ROW.canary, { v: 2 });
     if (signingMode === 'include') await lvl.getSigningKey(META); // the signing-key sub-store's salt (read is enough)
-    let h = await readRow<VaultHeader>(ROW.header);
+    let h = await readHeader();
     if (!h) {
       h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope }; // no network yet: opened is not used (V-I21)
-      await writeRow(ROW.header, h);
+      await writeHeader(h);
     } else {
       if (h.scope !== scope) throw new VaultConfigError('this store was made for another account (scope differs)');
-      const l = current && settled(h) && learn(h, current); if (l) { h = l; await writeRow(ROW.header, h); }
+      const l = current && settled(h) && learn(h, current); if (l) { h = l; await writeHeader(h); }
     }
     return h;
   });
@@ -267,8 +292,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   if (netState() === 'foreign-network') warnForeign(header);
 
   const recordNetwork = (c: NetworkIdentity) => allExcl(async () => {
-    const h = (await readRow<VaultHeader>(ROW.header))!;
-    const l = learn(h, c); if (l) await writeRow(ROW.header, l); header = l ?? h;
+    const h = (await readHeader())!;
+    const l = learn(h, c); if (l) await writeHeader(l); header = l ?? h;
   });
   /** Reads the network again (open, create, checkNetwork, network()); an unreadable one keeps the last read. */
   const refreshNet = async (): Promise<NetworkIdentity | undefined> => {
@@ -284,15 +309,17 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const takeNetwork = async (since: 'created' | 'adopted' = 'created') => {
     if (settled(header)) return;
     await indexLock(async () => {
-      const h = (await readRow<VaultHeader>(ROW.header)) ?? header; if (settled(h)) { header = h; return; }
-      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: since } : {}) }; await writeRow(ROW.header, header);
+      const h = (await readHeader()) ?? header; if (settled(h)) { header = h; return; }
+      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: since } : {}) }; await writeHeader(header);
     });
   };
+  /** I234: before the first shape is written. In the locks of whoever writes. */
+  const shut = () => (header.v === 3 ? Promise.resolve() : indexLock(async () => { const h = (await readHeader()) ?? header; header = h.v === 3 ? h : { ...h, v: 3 }; if (h.v !== 3) await writeHeader(header); }));
   /** Whose store this is; before it took a network, the one it would take. */
   const whose = () => header.network ?? (settled(header) ? undefined : current);
   /** Inside the lock of a write or an open(): the header as stored now (another tab may have rebased), against the current network. */
   const assertNetwork = async (uses = true) => {
-    const h = await readRow<VaultHeader>(ROW.header);
+    const h = await readHeader();
     if (h) header = h;
     if (uses) await takeNetwork();
     const other = otherNet(header, current);
@@ -356,7 +383,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   };
   const stateSlot = (addr: string, id: string): Slot => {
     const key = keyOf(addr, id, scope); const view = lvl.forContract(addr);
-    return { key, metaRow: ROW.m(key), lock: key, read: () => whole(view.get(id)), write: (v) => view.set(id, v), del: () => view.remove(id), index: () => ensureIndexed({ key, contractAddress: addr, privateStateId: id }) };
+    return { key, metaRow: ROW.m(key), lock: key, at: { contractAddress: addr, privateStateId: id }, read: () => whole(view.get(id)), write: (v) => view.set(id, v), del: () => view.remove(id), index: () => ensureIndexed({ key, contractAddress: addr, privateStateId: id }) };
   };
   const signingSlot = (addr: string): Slot => ({
     key: 's~' + addr, metaRow: ROW.s(addr), lock: 's~' + addr,
@@ -404,6 +431,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       outside = how === 'access'; m = isProv(m) ? null : strip(m);
       if (!m) await delRow(slot.metaRow);
     } else if (m && isProv(m)) { await delRow(slot.metaRow); m = null; }   // defensive: a provisional row always has next
+    // I235: a value that a version before could not carry and this one can: the same value, and it has a hash from now on
+    if (m && m.stateHash === OPAQUE && h !== OPAQUE && h !== ABSENT) { const { opaqueHash, ...o } = m as KeyMeta; if (opaqueHash === undefined || opaqueHash === oddHash(s)) await writeRow(slot.metaRow, m = { ...o, stateHash: h }); }
     const odd = m && h === OPAQUE && m.stateHash === OPAQUE ? oddHash(s) : undefined; // V-I24
     if (odd !== undefined && (m as KeyMeta).opaqueHash === undefined) { m = { ...(m as KeyMeta), opaqueHash: odd }; await writeRow(slot.metaRow, m); }
     if (m && (h !== m.stateHash || (odd !== undefined && odd !== m.opaqueHash))) {
@@ -444,6 +473,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    */
   const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
+    if (was.meta?.shape && header.v !== 3) await shut(); // (a power cut took the header's last write)
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     let c: StateCopy | null;
@@ -509,6 +539,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     }
   };
   const writeStored = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown): Promise<KeyMeta> => {
+    if (next.shape) await shut();
     await slot.index();                                                                      // ②
     const mark: AnyMeta = base ? { ...base, next: { meta: next, via } } : { v: 2, provisional: true, next: { meta: next, via } };
     await writeRow(slot.metaRow, mark);                                                      // ③
@@ -631,7 +662,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       carried(slot, state, false);
       if (mode === 'copy') {
         if (h !== point.stateHash) throw new InvalidArgumentError(`call-guard vault: ${what} point.stateHash does not match the state`);
-        const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), ...(point.by ? { by: point.by } : {}), ...(point.past ? { past: point.past.slice(0, ANCESTRY_MAX) } : {}), stateHash: h, updatedAt: '' }, h);
+        const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), ...(point.by ? { by: point.by } : {}), ...(point.past ? { past: point.past.slice(0, ANCESTRY_MAX) } : {}), ...(point.shape ? { shape: point.shape } : {}), stateHash: h, updatedAt: '' }, h);
         // REPORT §2 사: portable's put-back of a key this device never held marks its tombstone, so the same backup is
         // judged fresh again (not older); a mark on a live state is the caller's mistake
         if (point.undone === true) { if (h !== ABSENT) throw new InvalidArgumentError(`call-guard vault: ${what} point.undone goes with a tombstone only`); nx.undone = true; }
@@ -639,7 +670,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       } else {
         if (!d) throw new InvalidArgumentError(`call-guard vault: ${what} 'rollback' needs a device record`);
         const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
-        const nx = withHash({ ...after(d), ancestry, lineage: newLineage(), root: d.root }, h);
+        const nx = shaped(withHash({ ...after(d), ancestry, lineage: newLineage(), root: d.root }, h), point.shape ?? 0);
         delete nx.outsideWrites;
         await writeSettled(slot, d, nx, 'rollback', state);
       }
@@ -675,10 +706,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     throw new VaultOfflineError('archive needs indexerUri (or a chain with anchor())');
   };
   const pointOf = (m: KeyMeta, privateStateId: string): KeyPoint => {
-    const { next: _n, updatedAt: _u, outsideWrites: _o, undone: _x, ...p } = m; return { ...p, privateStateId };
+    const { next: _n, updatedAt: _u, outsideWrites: _o, undone: _x, ...p } = m; return { ...p, v: p.shape ? 3 : 2, privateStateId };
   };
 
-  const createIn = async (contractAddress: string, privateStateId: string, initial: unknown): Promise<{ state: unknown; meta: KeyMeta }> => {
+  const createIn = async (contractAddress: string, privateStateId: string, initial: unknown, shape = 0): Promise<{ state: unknown; meta: KeyMeta }> => {
     if (initial === null || initial === undefined) throw new InvalidArgumentError('call-guard vault: create() needs a state (null / undefined would be a removal)');
     const slot = stateSlot(addrOf(contractAddress), privateStateId);
     carried(slot, initial, false);
@@ -687,7 +718,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       await assertNetwork();
       const { meta, state } = await settle(slot);
       if (state !== null && state !== undefined) throw new VaultStateExistsError(slot.key, meta?.generation ?? 0);
-      return { state: initial, meta: await writeSettled(slot, meta, nextOf(meta, H(initial)), 'write', initial) };   // after a removal: the same lineage, +1
+      return { state: initial, meta: await writeSettled(slot, meta, shaped(nextOf(meta, H(initial)), shape), 'write', initial) };   // after a removal: the same lineage, +1
     });
   };
   const updateIn = (contractAddress: string, privateStateId: string, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions) => updateSlot(stateSlot(addrOf(contractAddress), privateStateId), fn, o);
@@ -699,8 +730,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
       const next = await fn(state ?? null, meta);          // fn throws -> nothing written
       if (next !== state) carried(slot, next, landed);
-      if (o?.keep && meta && meta.stateHash !== OPAQUE && meta.stateHash === H(next)) return { state: next, meta }; // the same value: no change to keep the one before for
-      return { state: next, meta: await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
+      if (o?.keep && meta && meta.stateHash !== OPAQUE && meta.stateHash === H(next) && (o.shape === undefined || o.shape === (meta.shape ?? 0))) return { state: next, meta }; // the same value: no change to keep the one before for
+      return { state: next, meta: await writeSettled(slot, meta, shaped(nextOf(meta, H(next), o?.by), o?.shape), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
     });
   };
   // ---- records (I207): copied like a value (I80), counted by a number of their own beside the row. The row goes first: a page that dies between the two
@@ -758,9 +789,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (o?.check && (await o.check(state as PS)) !== true) throw new VaultStateMismatchError(slot.key, meta?.generation ?? 0);
       return state as PS;
     },
-    create: async <PS>(contractAddress: string, privateStateId: string, initial: PS): Promise<PS> => (await createIn(contractAddress, privateStateId, initial)).state as PS,
-    update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null) => PS | Promise<PS>, o?: UpdateOptions) =>
-      (await updateIn(contractAddress, privateStateId, (cur) => fn(cur as PS | null), o)).state as PS,
+    create: async <PS>(contractAddress: string, privateStateId: string, initial: PS, o?: { shape?: number }): Promise<PS> => (await createIn(contractAddress, privateStateId, initial, o?.shape)).state as PS,
+    shutOlder: async () => { await beforeWrite(); await allShared(async () => { await assertNetwork(); await shut(); }); },
+    update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null, shape: number) => PS | Promise<PS>, o?: UpdateOptions) =>
+      (await updateIn(contractAddress, privateStateId, (cur, meta) => fn(cur as PS | null, meta?.shape ?? 0), o)).state as PS,
     keptState: async (contractAddress, privateStateId) => {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       return copies ? withKey(slot, async () => { await settle(slot); return (await copies.kept(copyKey(slot)))?.value ?? null; }) : null;
@@ -780,7 +812,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         if (!k || k.value === undefined || H(k.value) !== k.meta.stateHash || (k.network && header.network && !sameNet(k.network, header.network))) return false;
         // only the change made last: a call that landed on top of it belongs to the value that is stored (its ledger says so)
         if (!meta || meta.generation !== k.meta.generation + 1 || !(meta.lineage === k.meta.lineage || meta.ancestry.some((p) => p.lineage === k.meta.lineage && p.generation === k.meta.generation))) return false;
-        await writeSettled(slot, meta, nextOf(meta, k.meta.stateHash), 'write', k.value, { state }); // forward: a new generation, nothing is unwritten
+        await writeSettled(slot, meta, shaped(nextOf(meta, k.meta.stateHash), k.meta.shape ?? 0), 'write', k.value, { state }); // forward: a new generation, nothing is unwritten
         return true;
       });
     },
@@ -789,9 +821,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const read = new Map<string, string>(), own = given?.own ?? (() => false);
       const mark = (v: unknown, m: KeyMeta | null) => `${H(v)} ${m?.lineage} ${m?.generation}`;
       const saw = <T>(key: string, v: T, m: KeyMeta | null): T => { read.set(key, mark(v, m)); return v; };
+      /** I234: the shape this page works with. */
+      const mine = ({ at }: Slot) => (at ? given?.shape?.(at.contractAddress, at.privateStateId) : undefined);
+      const fits = (slot: Slot, meta: KeyMeta | null) => {
+        const n = mine(slot), has = meta?.shape ?? 0; if (n === undefined || n === has || !meta || meta.stateHash === ABSENT) return;
+        if (has > n) throw new VaultOutdatedError(`a newer version of the app has changed what is stored here (version ${has}, this page works with ${n})`);
+        throw new InvalidArgumentError(`call-guard vault: what is stored here is of version ${has}, and this page works with version ${n}: join() again before you write`);
+      };
       const over = (slot: Slot, { meta, state }: { meta: KeyMeta | null; state: unknown }) => { if (state !== null && state !== undefined && read.get(slot.key) !== mark(state, meta)) throw new VaultUnreadOverwriteError(slot.key); };
       const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
-      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const r = await updateSlot(slot, fn, { ...o, keep: true }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
+      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
       /** A value put where one may be: only over the one this view knows, or the same one again. */
       const put = (slot: Slot, v: unknown) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
       const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };
@@ -799,7 +838,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const app: Vault = Object.create(vault, {
         forContract: { value: (a: string) => {
           const addr = addrOf(a);
-          return { ...view(addr, over),
+          return { ...view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); }),
             get: (id: string) => look(stateSlot(addr, id)),
             set: async (id: string, state: unknown) => { await put(at(addr, id), state); },
             remove: async (id: string) => { await change(at(addr, id), () => null); },
@@ -808,8 +847,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         } },
         clearAll: { value: () => clear() },
         open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { await vault.open(a, id, o); return look(stateSlot(addrOf(a), id)); } },
-        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x); return saw(slot.key, r.state, r.meta); } },
-        update: { value: async (a: string, id: string, fn: (cur: any) => any, o?: UpdateOptions) => change(at(a, id), (cur) => fn(cur), o) },
+        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x, mine(slot)); return saw(slot.key, r.state, r.meta); } },
+        update: { value: async (a: string, id: string, fn: (cur: any, shape: number) => any, o?: UpdateOptions) => change(at(a, id), (cur, meta) => fn(cur, meta?.shape ?? 0), o) },
         ...(signingMode === 'include' ? { // I204
           getSigningKey: { value: (a: string) => look(signingSlot(addrOf(a))) },
           setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), k); } },
@@ -842,7 +881,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     checkNetwork: async () => { await refreshNet(); await allShared(() => assertNetwork()); },
     network: async () => {
       const cur = await refreshNet();
-      const h = await allShared(async () => (await readRow<VaultHeader>(ROW.header))!);
+      const h = await allShared(async () => (await readHeader())!);
       header = h;
       const state = stateOf(h, cur);   // about now: a failed read is 'unchecked'; writes keep the last network read
       if (state === 'foreign-network') warnForeign(h);
@@ -853,7 +892,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const password = typeof o.password === 'function' ? await o.password() : o.password;
       const anchor = await readAnchor();
       return allExcl(async () => {
-        const h = (await readRow<VaultHeader>(ROW.header))!;
+        const h = (await readHeader())!;
         const other = otherNet(h, current);
         if (!h.network && other) throw new VaultNetworkError(other.stored, other.now);   // its genesis was never recorded: open it with its own networkId first
         const network = h.network ?? current;
@@ -900,7 +939,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         const salt = newSalt();
         const box = await seal(await deriveKey(password, salt), encode(payload));
         header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines) } };
-        await writeRow(ROW.header, header);
+        await writeHeader(header);
         if (skipped.length) emit({ kind: 'warning', code: 'archive-skipped', detail: `${skipped.length} key(s) hold values outside the journalable range ('opaque') and are not in the archive` });
         if (dropped) emit({ kind: 'warning', code: 'archive-skipped', detail: `${dropped} journal entr${dropped === 1 ? 'y' : 'ies'} not carried (not a pending call of an archived key on this account and network, or a second one for a key)` });
         return JSON.stringify({ format: 'call-guard-backup', v: 2, salt, box });
@@ -909,7 +948,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     rebaseNetwork: async (seen) => allExcl(async () => {
       const cur = await readNet();
       if (!cur) throw new VaultOfflineError('rebaseNetwork');
-      const h = (await readRow<VaultHeader>(ROW.header))!;
+      const h = (await readHeader())!;
       if (!seen || !sameNet(cur, seen.network)) throw new VaultStaleDecisionError('the network read now is not the one you saw');
       if (h.network && sameNet(cur, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
       if (!h.archived || h.archived.backupId !== seen.archivedBackupId) throw new VaultStaleDecisionError('the archive you saw is not the one recorded');
@@ -918,7 +957,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if ((await digestOf(lines)) !== h.archived.digest) throw new VaultStaleDecisionError('the stored states changed since the archive');
       for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
       header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
-      await writeRow(ROW.header, header);
+      await writeHeader(header);
     }),
     changePassword: (oldP, newP, o) => allExcl(async () => { const r = await lvl.changePassword(asStored(oldP), newP, o); before = form; await findForm().catch(() => {}); return r; }), // (the app gives the new one from now on, or it is another vault that reads)
     changeSigningKeysPassword: (oldP, newP, o) => {

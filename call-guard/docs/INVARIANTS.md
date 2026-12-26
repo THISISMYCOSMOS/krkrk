@@ -204,6 +204,12 @@
 | I224 | 백업 폴더에는 읽은 것 위에만 써요. 데이터와 같은 디스크면 말해요 **(새로, 0.2.0, Node)** |
 | I225 | 화면이 없는 곳에서도 백업과 코드가 먼저예요. 쓰던 기계는 스스로 넘겨받지 않아요 **(새로, 0.2.0, Node)** |
 | I226 | 프로세스 사이를 지킬 수 없는 일지는 받지 않아요. 일지가 갈라진 저장소는 말해요 **(새로, 0.2.0, Node)** |
+| I230 | 앱이 요청에 이름(`requestId`)을 주면 그 이름이 같은 요청이 같은 요청이에요. 인자가 누를 때마다 달라도 같아요 **(새로, 0.2.0)** |
+| I231 | 요청에 넣을 값(`patchState`)은 앞 요청이 끝난 뒤, 저장된 값 위에, 잠금 안에서 써요 **(새로, 0.2.0)** |
+| I232 | 계정은 코인 공개키 32바이트예요. 지갑이 그것을 어떻게 적든 같은 계정이에요 **(새로, 0.2.0)** |
+| I233 | 회로 키와 증명기는 계약마다 줄 수 있어요. 지갑·체인·저장소는 세션의 것 하나예요 **(새로, 0.2.0)** |
+| I234 | 비공개 상태에는 앱의 번호가 붙어요. 그 번호보다 낮은 페이지는 쓰지도 보내지도 않아요 **(새로, 0.2.0)** |
+| I235 | 공식 저장소가 되살리는 값(`Map`, `Set`, `Date`, `Buffer`, 숫자 배열 등)은 일지와 백업도 그대로 되살려요. 전부터 담던 값의 글과 해시는 그대로예요 **(새로, 0.2.0)** |
 | I240 | Midnight 패키지가 내보내는 오류마다 뜻이 하나 있고, 모르는 오류는 모른다고 말해요 **(새로, 0.2.0, 시작 길)** |
 | I241 | 인덱서나 체인이 이 앱보다 새 판이면 기다리라고 하지 않고 그렇게 말해요 **(새로, 0.2.0, 시작 길)** |
 | I242 | 읽을 수 없는 값은 "기기 비밀이 바뀜"이 아니라 망가진 값이고, 백업으로 되찾아요 **(새로, 0.2.0, vault, 시작 길)** |
@@ -479,6 +485,7 @@
 - **왜:** `encode`는 `bigint`·`Uint8Array`만 따로 적고 나머지는 `JSON.stringify`에 맡겨서, `Map`·`Set`·`Date`·클래스 인스턴스는 내용과 상관없이 `{}`, `NaN`·`Infinity`는 `null`이 됐어요. 그래서 ① 호출이 `Map` 안만 바꾸면 `prevHash = nextHash`라 착지 뒤 "already saved"로 **저장 없이** 일지를 지웠고(끊김 없이도 새 상태를 잃음), ② 끊긴 뒤 `reconcile`은 일지에서 되읽은 `{}`를 저장해 상태를 **망가뜨렸어요**. I5의 다시 읽기 검사도 같은 해시라 못 봤어요. midnight-js의 Level 공급자는 superjson으로 이런 값을 그대로 저장하니 SDK에서는 정상인 상태예요. 코덱을 넓히는 대신(일지 형식이 바뀜) 닫힌 실패로 막았어요.
 - **지키는 곳:** `src/core/codec.ts` `assertJournalable`·`JournalValueError`·`canonical`, `src/core/hash.ts` `stateHash`(정규 문자열), `src/guard.ts:247, 250`(`callTx`: 바탕은 빌드 전, 후보는 `built` 전), `:174-180, 186`(`settle`), `:356`(`resolve`).
 - **검사:** unit `test/journalable.unit.ts`: 범위(허용 22꼴, 거부 26꼴과 경로), 열쇠 순서 무관 해시·왕복, `callTx`의 후보에 `Map`·`Set`·`Date`·클래스·`NaN` → `JournalValueError`(경로), 노드 호출 0, 일지 0, 사건 0, 다음 평범한 호출은 저장됨; 바탕에 `Map` → 빌드 전에 거부; 대기 중 앱이 `Map`을 써 넣은 뒤 `reconcile` → `conflict`(경로가 `detail`에), 저장소 그대로, 항목 남음; `resolve({ set: Map })` 거부, `resolve('store')`는 저장; 열쇠 순서가 바뀐 저장 상태도 `stored`. prop `I26 allowed range …`(왕복), `I26 stateHash injective …`(무작위 두 값: 해시가 같음 ⇔ 값이 같음, 작은 잎 도메인으로 `1`·`1n`·`"1"`, `[]`·`{}`, 바이트·배열, 표지 비슷한 열쇠가 실제로 만남), `I26 a value outside the range anywhere inside is refused with its path`. unit `hash.unit.ts`(정규 문자열 고정). 변이 X14(`callTx`의 검사 두 줄 뺌)·X15(`settle`이 범위 밖 저장 상태도 해시로 판정)를 `journalable.unit.ts`가 잡아요(`test/logs/mutants-F2.txt`).
+- **0.2.0부터:** `Map`·`Set`·`Date`·`Buffer` 같은 값도 돼요(I235). 이 절의 값 범위와 "옮기는 법"은 0.1.1까지의 것이에요. 거절하는 규칙과 까닭은 남은 값(클래스 인스턴스, 객체 안의 `undefined`, 함수 등)에 그대로예요.
 - **옮기는 법(사용자):** 상태에 `Map`·`Set`·`Date`·클래스 인스턴스·`Buffer`가 있으면 평범한 객체·배열로 바꿔 저장하세요(예: `Map` → `[[k, v], …]` 또는 문자열 열쇠 객체, `Set` → 배열, `Date` → 밀리초 수, `Buffer` → `new Uint8Array(buf)`). [REFERENCE](REFERENCE.md)의 전제와 [LIMITS](LIMITS.md) 참고.
 - **해시가 바뀜(판 올림 주의):** `stateHash`가 열쇠를 정렬하므로 rc1이 남긴 일지 항목의 `prevHash`·`nextHash`는 열쇠가 이미 정렬된 상태가 아니면 새 해시와 달라요. 그런 항목은 `conflict`(안전한 쪽, `resolve()`로 정함)가 돼요. `resolve(key, 'store')`는 rc2까지 일지의 `nextHash`(rc1 해시)와 비교해서 저장한 뒤 거짓 I5 오류를 냈어요. 0.1.0-rc3부터 방금 쓴 값의 `stateHash`와 비교해요(Fable F2 권장 1; unit `journalable.unit.ts` "rc1 entry …", 변이 X16). 올리기 전에 rc1로 `reconcile()`해서 일지를 비우는 게 깔끔해요.
 - **기계로 못 보는 것:** 실제 DApp 상태에 이런 값이 얼마나 흔한지는 조사하지 않았어요(Fable 검토도 추론). 범위는 닫힌 쪽이라, 예전에 조용히 통과하던 상태(예: 바이트를 `Buffer`로 든 상태)가 이제 `JournalValueError`로 멈춰요.
@@ -957,7 +964,7 @@
 - **까닭:** 공식 Level 저장소는 IndexedDB에 엄격 내구성을 달라고 하지 않고, 달라고 할 길도 없어요. 호출의 일지 항목은 저장 직후 지워지므로, 바로 뒤에 전원이 끊기면 착지한 상태가 일지와 저장소 양쪽에서 사라졌어요. 전원 끊김 시험에서 사본이 없으면 "저장됐다"고 들은 상태를 4번 중 4번 잃었어요.
 - **지키는 곳:** `vault/vault.ts`의 `writeSettled`, `start/copies.ts`(IndexedDB `<name>-call-guard-copies`, 일지와 같은 비밀번호로 봉인).
 - **검사:** `copies.unit.ts`(속성), `powercut.ts`(실제 Chromium, 루프 장치 위의 프로필).
-- **남은 틈:** 사본을 못 쓰면 쓰기는 그대로 가고 예전만큼만 안전해요. 그때는 다시 쓰고 사람에게 말해요(I208). `Map`·`Date`처럼 범위 밖 값은 앱이 쓸 때 거절해요(V-I20). 앱이 `cg.providers`로 직접 보낸 요청의 결과면 저장하고, 그 값은 사본이 없어요. 디스크가 "썼다"고 거짓으로 답하는 경우는 못 막아요.
+- **남은 틈:** 사본을 못 쓰면 쓰기는 그대로 가고 예전만큼만 안전해요. 그때는 다시 쓰고 사람에게 말해요(I208). 클래스 인스턴스처럼 범위 밖 값은 앱이 쓸 때 거절해요(V-I20). 앱이 `cg.providers`로 직접 보낸 요청의 결과면 저장하고, 그 값은 사본이 없어요. 디스크가 "썼다"고 거짓으로 답하는 경우는 못 막아요.
 
 ### I81. 저장소가 제 사본보다 뒤로 갔거나 흔적 없이 비었으면 사본이 돌아와요 (새로, 사본)
 
@@ -1576,6 +1583,56 @@
 - **지키는 곳:** `src/index.ts`. **검사:** `journal-hold.unit.ts`; 변이 N23, N24.
 - **남은 틈:** vault가 아닌 비공개 상태 저장소에는 표를 둘 곳이 없어요. 일부러 폴더를 한 번 옮긴 앱도 한 번은 이 경고를 봐요.
 
+### I230. 앱이 준 이름이 같으면 같은 요청이에요 (새로, 0.2.0)
+
+- **형식:** `requestId`가 있으면 요청은 (회로, `requestId`)로 견줘요. 인자는 보지 않아요. 이름은 일지에 그대로 적지 않고, 인자처럼 열쇠를 넣은 지문만 적어요. 비공개 상태가 없는 요청의 자리도 (계정, 계약, 회로, 이름)마다 하나예요. 이름이 있는 요청과 없는 요청은 같은 요청이 아니에요.
+- **왜:** 무작위 값을 인자로 받는 회로는 누를 때마다 인자가 달라요. 그러면 "결과를 못 들은 요청"을 다시 누른 것인지 알 수 없어서, 말은 해도 두 번째 거래를 막지 못했어요(P4).
+- **지키는 곳:** `src/core/request.ts` `requestOf`, `src/guard.ts` `callTx`·`open`, `start/given.ts`, `start/steps.ts` `one`·`another`.
+- **검사:** `given.unit.ts` I230, `takeback.unit.ts`, `twice.prop.ts`(이름이 있는 요청 둘), `invariants.prop.ts`(`#d`). 변이 R1–R5.
+- **남은 틈:** 뜻은 "방금 누른 그 요청"이에요. 결과를 들은 뒤에 같은 이름으로 다시 누르면 새 요청이에요. 평생 한 번은 `once()`와 `paymentId`예요. 이름을 안 주는 앱은 전과 같아요(P17).
+
+### I231. 요청에 넣을 값은 저장된 값 위에, 앞 요청이 끝난 뒤에 써요 (새로, 0.2.0)
+
+- **형식:** `patchState(저장된 값의 사본)`은 그 비공개 상태의 자리를 얻은 뒤(열린 요청이 있으면 `previous-call-open`이고 돌리지 않아요), 증명이 상태를 읽기 전에 돌려요. 결과는 그 값이 아직 저장돼 있을 때만 써요. 그사이 바뀌었으면 새 값으로 다시 돌려요(5번까지). 제 결과에 다시 돌렸을 때 달라지면 `PatchStateError`이고 보내지 않아요.
+- **왜:** 앱이 직접 쓰면, 열린 요청이 들어갔을 때 그 상태를 저장할 수 없어 `landed-but-changed`로 끝나요(운영자에게 가는 말). 보내지 못한 요청의 값은 남아요: 지갑이 거절한 거래도 들어갈 수 있고, 그 거래는 그 값 위에서 만들어졌어요.
+- **지키는 곳:** `src/patch.ts` `patchOf`, `src/guard.ts` `patchStored`·`canTakeBack`(이름 없이 다른 값을 넣은 누름에는 옛 거래를 다시 보내지 않아요).
+- **검사:** `given.unit.ts` I231, `takeback.unit.ts`, 두 모델(`I231 …`). 변이 P1–P6.
+- **남은 틈:** 저장소에 `update()`가 없으면(vault가 아닌 것) 읽기와 쓰기 사이에 앱이 쓴 값을 덮을 수 있어요(I2 남은 틈 ②와 같음). `requestId`가 같은 두 누름은 첫 누름의 값으로 가요.
+
+### I232. 계정은 키의 바이트예요. 적는 방법이 아니에요 (새로, 0.2.0)
+
+- **형식:** 계정을 견주는 곳은 모두 32바이트로 풀어서 견줘요(hex, `0x`, 대문자, 망 이름이 든 bech32m). 시작할 때 이 기기에 같은 키의 데이터가 다른 표기로 있으면 그 표기를 계속 써요. 저장된 이름은 하나도 바꾸지 않아요. 지금 표기에 데이터가 있으면 그것이 먼저예요. 다른 표기로 만든 백업은 이 기기의 표기로 이름을 바꿔 넣어요. 결제와 단계의 자리 이름은 바이트로 만들어요. 비공개 상태가 없는 요청은 표기가 달라도 이 계정의 것이에요.
+- **왜:** 지갑이나 SDK의 새 판이 같은 키를 다른 글자로 주면(hex에서 bech32m으로) 저장소가 비어 보이고, 사람은 "처음이면 새로 참여하세요"를 읽었어요. 데이터는 그대로 있었어요.
+- **지키는 곳:** `src/core/account.ts`, `start/spelling.ts` `accountHere`, `src/core/decide.ts` `otherScope`, `src/guard.ts` `scopeHere`, `portable/inner.ts` `respelled`, `start/adopt.ts`(예전 저장소도 두 표기로 물어요).
+- **검사:** 상황 표의 `p-spell` 칸 전부, `spelling.unit.ts`, `account.unit.ts`. 변이 S1–S11.
+- **남은 틈:** 이 규칙 전의 판이 두 표기에 하나씩 따로 시작했으면 둘을 합칠 수 없어요(P6). 지금 표기의 것을 쓰고, 다른 것은 그대로 둬요. rc5는 0.2.0이 다른 표기로 만든 백업을 "다른 계정의 백업"이라고 말하고 넣지 않아요.
+
+### I233. 회로 키와 증명기는 계약의 것이고, 지갑·체인·저장소는 세션의 것이에요 (새로, 0.2.0)
+
+- **형식:** `join`, `joinAsNew`, `deploy`, `replaceAuthority`의 spec에 `providers: { zkConfigProvider, proofProvider }`를 주면, 그 계약을 찾고 만들고 증명하는 데 그것을 써요. 묶음 요청과 단계도 같아요. 이 둘 말고 다른 것(지갑, 저장소)을 여기에 주면 개발자 오류예요. 종류가 다른 계약이 둘이어도 세션은 하나, 백업도 복구 코드도 하나예요.
+- **왜:** 회로 키가 세션에 하나뿐이면 계약 종류마다 세션을 따로 열어야 했고, 그러면 이름과 백업이 둘로 갈렸어요. 한 사람이 코드 두 개를 적어야 했어요.
+- **지키는 곳:** `src/providers.ts`, `src/guard.ts` callTxLocked·wrap, `start/index.ts` attach, `start/deploy.ts`, `start/authority.ts`.
+- **검사:** `given.unit.ts` I233. 변이 A1–A8.
+
+### I234. 비공개 상태에는 앱의 번호가 붙고, 번호가 낮은 페이지는 쓰지도 보내지도 않아요 (새로, 0.2.0)
+
+- **형식:** `join(spec, { version, migrate })`의 `version`은 앱이 비공개 상태의 모양을 바꿀 때마다 하나 올리는 번호예요(1부터, 안 준 앱은 0). 번호는 값 옆에 저장되고 백업·두 번째 사본·배포 기록에도 같이 가요. 저장된 번호가 더 낮으면 `migrate(상태, 옛 번호)`를 한 번 돌려요. 그 비공개 상태의 잠금 안에서, 열린 요청이 하나도 없을 때만이에요(거절됐지만 아직 들어갈 수 있는 것도 열린 요청이에요). `join()`에서도, 요청마다 상태를 읽기 전에도 봐요. 저장된 번호가 더 높으면 이 페이지가 예전 것이라서 `app-outdated`예요. 보내지 않고 저장하지 않아요. `cg.vault`로 직접 쓰는 길, 되돌리기, 지우기도 같아요.
+- **왜:** 새 판이 상태의 모양을 바꾸면 세 가지가 동시에 있어요: 오래 안 온 기기의 옛 데이터, 옛 코드로 열려 있는 탭, 그때 만든 백업. 앱이 직접 풀면 옛 탭이 새 모양 위에 옛 모양을 써요(F16).
+- **예전 call-guard:** 0.1.1-rc5까지는 번호를 몰라요. 그래서 번호가 처음 생기기 전에 저장소의 머리 기록을 그 판들이 못 여는 값으로 바꿔요. 새로 열면 "시작하지 못했어요. 새로 고쳐 주세요"에서 멈추고, 열려 있던 탭은 보내지도 저장하지도 못해요. 번호가 든 백업도 그 판들은 받지 않아요.
+- **지키는 곳:** `start/version.ts`, `src/guard.ts` `beforeState`·`quiet`, `vault/vault.ts` `forApp`·`shut`·`readHeader`, `portable/vault-port.ts` `pointFields`, `portable/format.ts` `checkPoint`, `start/deploy.ts`.
+- **검사:** `version.unit.ts`(rc5 코드로 연 저장소와 백업, 쓰기마다 끊기, 무작위 걷기 포함). 사람의 "확인"·복구·`setAside()`와 만나는 곳은 `crossed.unit.ts`. 변이 V1–V22.
+- **옆에 둔 값도 같아요:** "확인"(I244)이나 갈라진 복구가 옆에 둔 값은 번호를 함께 적어요. 도로 넣으면 그 번호로 들어가고 바로 `migrate`를 돌려요. 이 페이지보다 높은 번호의 값은 권하지 않아요. 앞 요청이 사람을 기다리면 `join()`은 기다리지 않고 `acknowledge`를 줘요.
+- **남은 틈:** 번호를 한 번 쓴 기기에서 앱을 rc5로 되돌리면 시작하지 못해요. 데이터는 그대로이고, 0.2.0으로 다시 올리면 이어져요. 번호를 안 주는 앱은 전과 같아요(이 틈도 없고 보호도 없어요). rc5는 번호가 든 백업을 "손상됐거나 다른 코드"라고 말해요. `migrate()`가 같은 상태에 다른 값을 내면(무작위) 두 기기의 데이터가 갈라졌다고 말해요. 고르면 이어져요.
+
+### I235. 공식 저장소가 되살리는 값은 일지와 백업도 그대로 되살려요 (새로, 0.2.0)
+
+- **형식:** I26의 값 범위 `V`에 `Map`, `Set`, 유효한 `Date`, `URL`, `RegExp`(`lastIndex` 0), `Buffer`, 숫자 배열 여덟, `NaN`, `±Infinity`, `-0`, 열쇠가 `$b`나 `$u` 하나뿐인 객체를 더해요. 이 값들은 공식 Level 저장소(superjson)가 돌려주는 것과 같게 돌아와요. `V`에 원래 있던 값의 글과 해시는 한 글자도 바뀌지 않아요. `Map`과 `Set`의 순서는 해시에 들어가요. 새 값은 글 앞에 `cg2:`가 붙어요([JOURNAL-FORMAT](JOURNAL-FORMAT.md)).
+- **왜:** 공식 저장소에서는 되는 상태인데 call-guard를 넣으면 참여부터 거절됐어요. 앱이 상태의 모양을 바꿔야 넣을 수 있었어요.
+- **예전 판:** 0.1.1은 `cg2:`를 읽지 못해요. 일지는 `unreadable`, 백업은 `backup-unreadable`이고 아무것도 바꾸지 않아요. 앱의 `{ $m: … }`를 Map으로 읽는 일도, 그 반대도 없어요.
+- **지키는 곳:** `src/core/codec.ts` `encode`·`decode`·`canonical`·`assertJournalable`·`useBuffer`, `vault/vault.ts` `settleStored`(전에 해시를 못 냈던 값에 이제 진짜 해시를 줘요. 바뀐 것으로 세지 않아요).
+- **검사:** `values.unit.ts`(공식 저장소의 왕복과 비교, 예전 판의 글·해시와 비교), 상황 표의 `a-types` 칸, `deploy.browser.ts`(Chromium에서 죽인 뒤), `invariants.prop.ts`. 변이 W1–W9.
+- **남은 틈:** 객체 안의 `undefined`는 여전히 거절해요. 일지의 글에서 "칸이 없음"과 가릴 수 없어요. 클래스 인스턴스와 함수는 공식 저장소도 되살리지 못해요.
+
 ### I240. Midnight 패키지가 내보내는 오류마다 뜻이 하나 있고, 모르는 오류는 모른다고 말해요 (새로, 0.2.0)
 
 - **형식:** 표 하나: 설치된 `@midnightntwrk` 패키지가 내보내는 오류 클래스와 코드 전부 → 뜻 하나. 표에 없으면 시험이 빨개짐. 뜻을 모르는 실패는 "보내지 않았어요. 다시 눌러 보고, 계속되면 이 이름을 알려 주세요"이지 "괜찮다"가 아님.
@@ -1591,7 +1648,7 @@
 ### I242. 읽을 수 없는 값은 "기기 비밀이 바뀜"이 아니라 망가진 값이고, 백업으로 되찾아요 (새로, 0.2.0)
 
 - **형식:** 봉투가 깨진 값 ⇒ `unreadable`. 백업을 복구하면 그 자리에 새 값을 쓰고, 일지의 깨진 항목 하나가 다른 요청을 막지 않음.
-- **지키는 곳:** `vault/vault.ts`, `portable/import.ts`, `src/guard.ts`(들어간 요청의 저장). **검사:** `sdk-errors.unit.ts` 4; 변이 G85.
+- **지키는 곳:** `vault/vault.ts`, `portable/import.ts`, `src/guard.ts`(들어간 요청의 저장). 시작할 때 우리 기록을 모두 열어 봐요(`start/index.ts` `RECORDS`). **검사:** `sdk-errors.unit.ts` 4, `crossed.unit.ts`; 변이 G85, V23.
 - **남은 틈:** 없음.
 
 ### I243. 복구가 가져온 값보다 뒤진 "들어감" 표시는 그 값을 되돌리지 않아요 (새로, 0.2.0)
@@ -1603,7 +1660,7 @@
 ### I244. 이 기기가 스스로 못 끝내는 요청과 갈라진 백업에는 사람이 누를 버튼이 있어요 (새로, 0.2.0)
 
 - **형식:** 들어갔는데 상태가 바뀜, 두 번 들어감, 일부만 들어감 ⇒ `acknowledge`. 누르면 이 기기의 지금 데이터로 이어 가고, 요청이 만든 값은 `aside`에 남음. `backup-parted` ⇒ 한 번 더 복구하면 백업의 것으로. 아무것도 저절로 고르지 않음.
-- **지키는 곳:** `start/closing.ts`, `start/backup.ts` `takeBackup`. **검사:** `say.unit.ts` 3·4, `start.backup.prop.ts`; 변이 G87–G89.
+- **지키는 곳:** `start/closing.ts`, `start/backup.ts` `takeBackup`. **검사:** `say.unit.ts` 3·4, `crossed.unit.ts`, `start.backup.prop.ts`; 변이 G87–G89.
 - **남은 틈:** 어느 쪽이 맞는지는 앱의 뜻이에요. 문장은 무엇이 남고 무엇이 빠지는지만 말해요.
 
 ### I245. 열 수 없는 데이터는 지우지 않고 옆에 둔 채 새로 시작할 수 있어요 (새로, 0.2.0)
@@ -1667,7 +1724,7 @@
 | I23 | unit, model, 변이 | unit `settle.unit.ts` "I23 one failing entry", "I33 a failed read again under the lock …"; B 묶음: unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) …", "B1 reconcile({ signal }) …", "B1 reconcile deadline while the journal lists …", model `reconcileA`; 변이 X29, X39·X40 | — (0.1.0 코드는 재조회 오류를 "없음"으로 삼켰어요, I33 가로 고침) |
 | I24 | model | model 마무리 단계 | 손상된 항목은 범위 밖 → I21 |
 | I25 | unit, model | unit `calltx.unit.ts` 14; model 모든 사건·오류·결과 | `JournalStore`를 직접 읽는 길(guard 밖) |
-| I26 | unit, prop, 변이 | unit `journalable.unit.ts` 6줄(범위, 해시·왕복, `callTx` 후보·바탕 거부, `settle` `conflict`·`resolve`, 열쇠 순서), `hash.unit.ts`; prop `I26 allowed range …`, `I26 stateHash injective …`, `I26 a value outside the range …`; 변이 X14·X15·X139 | 실제 DApp에서의 빈도는 조사 안 함; 닫힌 범위라 예전에 통과하던 `Buffer` 등이 이제 멈춤 |
+| I26 | unit, prop, 변이 | unit `journalable.unit.ts` 6줄(범위, 해시·왕복, `callTx` 후보·바탕 거부, `settle` `conflict`·`resolve`, 열쇠 순서), `hash.unit.ts`; prop `I26 allowed range …`, `I26 stateHash injective …`, `I26 a value outside the range …`; 변이 X14·X15·X139 | 실제 DApp에서의 빈도는 조사 안 함; 0.2.0에서 범위를 넓힘(I235) |
 | I27 | unit, prop, runtime, model, 변이, browser | unit `settle.unit.ts` "I27 …" 5줄; prop `I27 another account => foreign, no action`, `runtime checkDecision rejects 8 …`; runtime `checkDecision`; model `account`·`xresolve` + 고정 시나리오(A11); 변이 X18; 실제 Chromium `test/browser/run.ts` 7번 | `scope`를 안 주면 보호 없음(rc3과 같음); `scope` 없는 옛 항목은 I29; `scope` 값이 계정을 가르는지는 앱 몫; `scope`가 다르면 저장소도 달라야 함(바꾸거나 빼기 전에 일지 비움); 실제 지갑 계정 전환은 안 돌림; 따라가는 저장소는 I28 |
 | I28 | unit, runtime, model, 변이 | unit `settle.unit.ts` "I28 (가)"–"(마)", "I28-1b (바) …", "I28 switch between the read and the write …", "I28 scopeNow without scope …"; runtime `checkStoreScope`; model 호출 도중·증명 중 계정 전환; 변이 X23·X24·X35. Chromium 11·12·14는 A13(아직 안 돌림) | 확인과 `ps.set` 사이 비원자(3이 알리고 일지 지킴); `scopeNow`가 맞는지는 앱 몫; 제출 직전 확인과 지갑 서명 사이(I28-1b 남은 창, 모델이 따로 셈); Lace 탐침 미확인 |
 | I29 | unit, prop, model, 변이 | unit `settle.unit.ts` "I29 upgrade: …", "I29 B's scoped guard on A's unscoped entry …" 2줄, "I27 upgrade fail closed …" 2줄; prop `I27/I29 …` 2줄; model 올림 고정 시나리오 3개; 변이 X22. Chromium 10은 A13(아직 안 돌림) | — |
@@ -2027,4 +2084,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 27개(N1–N27)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 27개(N1–N27)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).

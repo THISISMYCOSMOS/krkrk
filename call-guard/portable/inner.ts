@@ -1,7 +1,7 @@
 // Sealing and opening the box (CONTRACTS 2.1, call-guard/seal: no new crypto, 0.6) and the inner checks of 2.2.2,
 // shared by the export's self-check and the import.
 import { seal, unseal, encode, decode } from '../src/seal.ts';
-import { keyOf, type JournalEntry } from '../src/browser.ts';
+import { keyOf, sideKey, type JournalEntry } from '../src/browser.ts';
 import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, requestFault, type BackupPayload, type BackupFile, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { withStaging } from './staging.ts';
 import { keyring, newBackupKey, readSigningKeys, readStates, type BackupKey, type Keys } from './official.ts';
@@ -32,6 +32,18 @@ export async function openBox(text: unknown, password: string, keys: Keys = keyr
   let inner: unknown;
   try { inner = decode(plain); } catch { throw new Unreadable('the box does not hold a payload'); }
   return { payload: checkPayloadShape(inner, outer.v), password: used, salt: outer.salt };
+}
+
+/**
+ * I232: a checked payload of the same account whose key the wallet of the other device writes in another way: the same, under the names it has with
+ * `scope`. Slots are named by address, id and scope; the slot of a call without private state by its own journal, so that name stays.
+ */
+export function respelled(p: BackupPayload, scope: string): BackupPayload {
+  const names = new Map<string, string>(), at = (address: string, id: string) => { const to = keyOf(address, id, scope); names.set(keyOf(address, id, p.source.scope), to); return to; };
+  const moved = (e: JournalEntry): JournalEntry => { const slot = at(e.contractAddress.toLowerCase(), e.privateStateId); return { ...e, scope, ...(e.slot === undefined ? { key: slot } : { key: sideKey(slot, e.id), slot }) }; };
+  for (const c of p.contracts) for (const pt of c.points) at(c.contractAddress, pt.privateStateId);
+  const journal = p.journal.map(moved), deployments = p.deployments?.map(moved);
+  return { ...p, source: { ...p.source, scope }, journal, ...(deployments ? { deployments } : {}), ...(p.requests ? { requests: p.requests.map((e) => ({ ...e, scope })) } : {}), ...(p.untold ? { untold: p.untold.map((k) => names.get(k) ?? k) } : {}) };
 }
 
 export interface Contents {

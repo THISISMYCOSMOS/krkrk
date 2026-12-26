@@ -22,7 +22,8 @@ import type { AuthorityTools } from './authority.ts';
  * raw: what the old store itself holds, for a `state` that is made from it (another shape in each version of the app): then this is what says whether the old store changed since (I210). Only a hash of it is kept.
  */
 export interface OldData { state: unknown; signingKey: unknown; raw?: unknown }
-/** accountId: the wallet account (coin public key) this session is for; an old value of another account is not this one's. */
+/** accountId: the wallet account (coin public key) this session is for; an old value of another account is not this one's. Asked again with another
+ * spelling of the same key (hex, bech32m) when it gives nothing (I232). */
 export type Adopt = (at: { accountId: string }) => OldData | null | undefined | Promise<OldData | null | undefined>;
 
 export interface AdoptDeps {
@@ -33,6 +34,8 @@ export interface AdoptDeps {
   account: () => Promise<unknown>;
   /** A restore was cut off before its end. */
   cut: () => Promise<boolean>;
+  /** This account in every way the old store may have it, this session's first. */
+  accountIds: readonly string[];
   /** How long the app's function may take. */
   waitMs: number;
 }
@@ -77,7 +80,9 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
 }
 async function given(d: AdoptDeps, adopt: Adopt, ms: number): Promise<OldData | null | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  try { return await Promise.race([Promise.resolve({ accountId: d.vault.scope }).then(adopt), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${ms} ms`)), ms); })]); }
+  // I232: the wallet may have written the same key in another way when the old store was made: nothing under this one, the app is asked for that one too
+  const ask = async () => { let old: OldData | null | undefined; for (const accountId of d.accountIds) { old = await adopt({ accountId }); if (old !== null && old !== undefined && !(typeof old === 'object' && 'state' in old && (old.state ?? null) === null)) break; } return old; };
+  try { return await Promise.race([ask(), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${ms} ms`)), ms); })]); }
   finally { clearTimeout(timer); }
 }
 const noted = (d: AdoptDeps, address: string, id: string, old: OldData) => d.vault.record<Taken>('adopted', (r) => ({ v: 1, of: { ...r?.of, [keyOf(address, id, d.vault.scope)]: printOf(old) } }));

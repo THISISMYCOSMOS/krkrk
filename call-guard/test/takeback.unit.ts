@@ -41,7 +41,7 @@ function world(o: { psid?: string } = {}) {
           txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
         } as any, ...extra,
       } as any);
-      const press = (args: unknown = ['yes'], circuitId = 'vote') => g.callTx({ contractAddress: 'c', ...(psid === '' ? {} : { privateStateId: psid }), circuitId, args } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
+      const press = (args: unknown = ['yes'], circuitId = 'vote', given: Record<string, unknown> = {}) => g.callTx({ contractAddress: 'c', ...(psid === '' ? {} : { privateStateId: psid }), circuitId, args, ...given } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
       return { ...g, press };
     },
     entries: async () => (await w.j.list()).entries,
@@ -82,7 +82,7 @@ for (const where of ['the same tab', 'after a reload'] as const) {
     'without holdUntold': { extra: { holdUntold: false }, wait: true }, 'no window': { extra: { refusedSettleMs: 0 }, wait: false },
     'the window is over': { before: (w) => { w.skew += W; }, wait: false },
     'the stored state changed meanwhile': { before: (w) => { w.state = { total: 0n, note: 'changed by the app' }; }, wait: true },
-    'a return value the journal could not carry': { refuse: async (w) => { w.result = () => new Map([[1, 2]]); const g = await refused(w); w.result = () => 1; return g; }, wait: true },
+    'a return value the journal could not carry': { refuse: async (w) => { w.result = () => ({ a: undefined }); const g = await refused(w); w.result = () => 1; return g; }, wait: true },
     'an SDK that cannot read bytes back': { refuse: async (w) => { const g = await refused(w); const [x] = await w.entries(); await w.j.put({ ...x, tx: undefined }); return g; }, wait: true },
   };
   for (const [name, s] of Object.entries(scenes)) {
@@ -125,6 +125,29 @@ for (const where of ['the same tab', 'after a reload'] as const) {
 { // a contract without private state (I56): the slot is the request itself
   const w = world({ psid: '' }); const g = await refused(w); const { v } = await g.press(); assert.deepEqual([v?.txId, v?.result, w.sent, w.slept, w.chain.length], ['ab0001', { receipt: 1n }, ['ab0001', 'ab0001'], 0, 1]);
   ok('without private state: the same');
+}
+{ // I230, I231: what the app gives with a request. One requestId: the bytes of the first press count, whatever is new in this one. Without it, another patchState is another transaction
+  for (const psid of ['p', '']) {
+    const w = world({ psid }); const g = w.guard(), given = { requestId: 'deposit 1' }; w.wallet = 'locked'; const first = await g.press([1], 'vote', given); assert.ok(wasRefused(first.e), String(first.e)); w.wallet = 'ok'; w.slept = 0;
+    const { v, e } = await g.press([2], 'vote', given); assert.deepEqual([v?.txId, w.sent, w.builds, w.slept], ['ab0001', ['ab0001', 'ab0001'], 1, 0], `${psid}: ${e}`);
+    const x = world({ psid }); const h = x.guard(); x.wallet = 'locked'; await h.press([1], 'vote', given); x.wallet = 'ok'; const o = await h.press([1], 'vote', { requestId: 'deposit 2' }); assert.deepEqual([o.v?.txId, x.sent], ['ab0002', ['ab0001', 'ab0002']], `${psid}: another name is another request, ${o.e}`);
+  }
+  const note = (text: string) => ({ patchState: (s: any) => ({ ...s, note: text }) });
+  for (const [second, sent, why] of [[note('a'), ['ab0001', 'ab0001'], 'the same input'], [note('b'), ['ab0001', 'ab0002'], 'another input'], [{ ...note('b'), requestId: 'n' }, ['ab0001', 'ab0002'], 'a name the first press did not have']] as const) {
+    const w = world(); const g = w.guard(); w.wallet = 'locked'; await g.press(['yes'], 'vote', note('a')); w.wallet = 'ok'; const { v, e } = await g.press(['yes'], 'vote', second);
+    assert.ok(v, String(e)); assert.deepEqual([w.sent, w.state.note === undefined || w.chain.length === 1], [sent, true], why);
+  }
+  const w = world(); const g = w.guard(); w.wallet = 'locked'; await g.press(['yes'], 'vote', { ...note('a'), requestId: 'n' }); w.wallet = 'ok'; const { v } = await g.press(['no'], 'vote', { ...note('b'), requestId: 'n' });
+  assert.deepEqual([v?.txId, w.sent, w.builds], ['ab0001', ['ab0001', 'ab0001'], 1], 'one name: the input of the first press');
+  ok('what is given with a request: one requestId is one request whatever else is new; without it another patchState is a new transaction');
+}
+{ // I231 on a store without update(): get and set, and the call is built on what was stored; options of ours never reach the SDK
+  const w = world(); const seen: any[] = []; const g = w.guard({ sdk: { createUnprovenCallTx: async (_p: unknown, o: any) => { seen.push([Object.keys(o).sort(), structuredClone(w.state)]); return { public: {}, private: { result: 1, nextPrivateState: { ...w.state, total: w.state.total + 1n }, unprovenTx: { id: 'ab0001', ttl: Date.now() + 600_000 } } }; }, submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } });
+  const { v, e } = await g.press(['yes'], 'vote', { requestId: 'n', patchState: (s: any) => ({ ...s, secret: 'x' }) }); assert.ok(v, String(e));
+  assert.deepEqual([seen, w.state], [[[['args', 'circuitId', 'contractAddress', 'privateStateId'], { total: 0n, secret: 'x' }]], { total: 1n, secret: 'x' }]);
+  // (this store hands out what it holds: a function that changes its argument and then throws must not have changed that)
+  const x = world(), bad = await x.guard().press(['yes'], 'vote', { patchState: (s: any) => { s.secret = 'x'; throw new Error('no'); } }); assert.deepEqual([bad.e?.name, wasNotSent(bad.e), x.state, x.sent, await x.entries()], ['PatchStateError', true, { total: 0n }, [], []]);
+  ok('patchState on a store without update(); the SDK is given neither option');
 }
 { // the runtime checks behind it (I13, I170)
   const at = new Date().toISOString(), e = { key: K, id: 'x', contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', phase: 'submitting', owner: { pid: 1, host: 'h', run: 'r' }, txIds: ['ab'], ttl: at, tx: 'aa', refused: at, createdAt: at, updatedAt: at } as unknown as JournalEntry;

@@ -59,6 +59,18 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 
+### Options of a request and of joining (start path)
+
+| Where | Type | What |
+|---|---|---|
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230) |
+| the same | `o.patchState?: (stored) => next` | Written on the stored state after the earlier requests are settled, before the proof (I231) |
+| the spec of `join`, `joinAsNew`, `deploy`, `replaceAuthority` | `providers?: { zkConfigProvider?, proofProvider? }` | Circuit keys and prover of this contract (I233) |
+| `join(spec, o)` | `o.version: number`, `o.migrate: (state, from) => next` | The number of the shape of the private state, and what changes it. Give both (I234) |
+| `joinAsNew(spec, state, o)`, `deploy({ version })` | `version?: number` | The number of the first state |
+
+More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `createCallGuard`, `callTx`, `batch` and `open` take `requestId`, and `callTx` and `batch` also `patchState` and `providers`.
+
 ### Advice codes of the start path (`advice.code`)
 
 `auto`: the app may look at the chain again with `advice.run()` without asking. `show`: show the one sentence in `advice.text`. Enable a "send again" button only where `sendAgain` is "yes". "–": `join` results, where there is no request to send.
@@ -84,6 +96,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
 | `unreadable` | the journal or the stored data is damaged and there is no second copy (`unreadable`, I242) | `show` | no |
 | `app-outdated` | the network is on a version this app's parts do not know (protocol, proving data, an indexer of another shape; I240, I241). Before the hand-over nothing was sent; after it, the updated app finds out | `show` | no |
+| `app-outdated` | this page is an older version of the app: a newer one has already changed the data on this device (`join(spec, { version, migrate })`, I234), or a newer one made the backup file. Nothing is sent and nothing changes; loading the page again helps | `show` | no |
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
@@ -161,7 +174,7 @@ Preconditions:
 
 - Pass `indexerUri`, the indexer's GraphQL v4 URL: call-guard asks it whether the transaction landed and reads chain time from it (or pass your own `chain`).
 - Set `providers.config.ttlSeconds`, the transaction's time-to-live: after it (plus the margin) a transaction not on chain can no longer land, so call-guard can decide `dropped`. Keep it short (e.g. 600) so an interrupted call is settled within minutes rather than staying `pending`. The TTL bounds only `pending`: an `offline` entry (chain unreachable) blocks the next call on that state until the connection is back, and `conflict` / `undecidable` until a person decides. For circuits with a deadline (vote reveal, auction close), keep TTL + margin shorter than the time left before the deadline.
-- Keep private state as plain values (no `Map`, `Set`, `Date`, class instances, `Buffer`; otherwise `callTx` throws `JournalValueError` before sending anything).
+- A private state can hold `null`, booleans, strings, numbers, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, other arrays of numbers (`Float64Array`, ...), and plain objects and arrays of these (I26, I235). With a class instance, a function, `BigInt64Array`, `ArrayBuffer`, an invalid `Date`, `undefined` inside an object, or a cycle, `callTx` throws `JournalValueError` before sending anything. A `Map` or `Set` in another order is another value. When a store of your own loses such values (plain `JSON`), the read after the save finds out and the journal entry stays. 0.1.1 and earlier call journals and backups with such values damaged, and change nothing.
 - Pass `scope` if more than one account can see the same journal. The wallet, the submitter (`midnightProvider`) and the private-state store must all be bound to that account: **on an account switch, create new providers and a new guard.** If a store or submitter follows the wallet's current account instead, also pass `scopeNow` (returns the current account; its argument says before what it is asked: `'start'`, `'wallet'`, `'hand-over'`, `'store'`): then nothing is read or written while another account is current (`foreign`), and a call whose account changed while proving is not submitted (`NotSentError`).
 
 The margin after the TTL is the `ttlMarginMs` option of `createCallGuard` (default 120 000 ms); `waitMs` (default 120 000 ms) bounds how long `callTx` waits, counted from the moment the bytes were **handed to the wallet**. The chain is watched all that time, whatever the wallet does (I49); when the wallet answers "accepted", `waitMs` starts again from there.
@@ -354,7 +367,7 @@ A `callTx` with the same arguments, made **after the earlier result was heard**,
 
 ## Upgrading the app
 
-If a new app version changes the shape of the private state: (1) on start, `reconcile()` first, (2) check `pending()` is empty, (3) only then migrate, (4) if not empty, postpone the migration. Keep a format number inside the private state: then a migration done too early turns an old candidate into `conflict` (0 writes) instead of saving it. Settle that conflict with `resolve(key, 'store', seen)` and let the start function migrate again: the old candidate is the old-format value with the call applied, so migrating it puts the call into the new-format value. Do not use `'drop'` there: over an entry the old version left before saving, the migrated value is the call's starting state and `'drop'` loses the landed call (upgrade table A16-U3b: 4000 instead of 5000). Since this fix such a `'drop'` is refused without `{ allowLanded: true }`. Do not change the journal store name, password or `privateStateId` when upgrading, or old entries are hidden. Without a format number, with the wrong order and with identical bytes after migration, call-guard cannot tell the old unit from the new one.
+**On the start path `join(spec, { version, migrate })` does all of this** ([more](START-DETAILS.en.md#a-new-version-with-another-shape-of-the-state-version-migrate)). For an app that uses `createCallGuard` itself: if a new app version changes the shape of the private state: (1) on start, `reconcile()` first, (2) check `pending()` is empty, (3) only then migrate, (4) if not empty, postpone the migration. Keep a format number inside the private state: then a migration done too early turns an old candidate into `conflict` (0 writes) instead of saving it. Settle that conflict with `resolve(key, 'store', seen)` and let the start function migrate again: the old candidate is the old-format value with the call applied, so migrating it puts the call into the new-format value. Do not use `'drop'` there: over an entry the old version left before saving, the migrated value is the call's starting state and `'drop'` loses the landed call (upgrade table A16-U3b: 4000 instead of 5000). Since this fix such a `'drop'` is refused without `{ allowLanded: true }`. Do not change the journal store name, password or `privateStateId` when upgrading, or old entries are hidden. Without a format number, with the wrong order and with identical bytes after migration, call-guard cannot tell the old unit from the new one.
 
 ## Switching to `scope` (account migration)
 

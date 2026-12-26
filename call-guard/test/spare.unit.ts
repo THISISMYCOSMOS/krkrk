@@ -22,7 +22,7 @@ for (const [why, code, words] of [[full, 'storage-full', /공간을 비워/], [o
 }
 console.log('ok I208: a second place that takes nothing: stored and said, tried again, quiet when it is there; then a power cut takes nothing');
 { // V-I20: the app's own write of a value no backup can hold is refused; after it sent a transaction by itself it may be what came of it, and is stored
-  const io = memoryWorld(), p = new Person(io), d = new Device(io), s = await p.open(d, { opts: { backup: 'remind' } }), { contractAddress, privateStateId } = SPEC, odd = { m: new Map([[1, 2]]) }; const call = await fresh(s), mine = s.providers.privateStateProvider.forContract(contractAddress);
+  const io = memoryWorld(), p = new Person(io), d = new Device(io), s = await p.open(d, { opts: { backup: 'remind' } }), { contractAddress, privateStateId } = SPEC, odd = { m: { a: undefined } }; const call = await fresh(s), mine = s.providers.privateStateProvider.forContract(contractAddress);
   const no = await s.joinAsNew(SPEC2, odd as any); assert.ok(!no.ok); assert.equal(no.advice.code, 'app-config'); assert.equal(await state(s, SPEC2), null);
   await mine.get(privateStateId!); await assert.rejects(mine.set(privateStateId!, odd), { name: 'JournalValueError' }); assert.equal(said(await call.vote('a')), 'ok');
   let own = 0; s.providers.midnightProvider.submitTx = async () => { own++; return 'an id'; }; assert.equal(await s.providers.midnightProvider.submitTx({} as any), 'an id'); assert.equal(own, 1); await mine.get(privateStateId!); await mine.set(privateStateId!, odd); assert.deepEqual(await state(s), odd); s.stop();

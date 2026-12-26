@@ -19,7 +19,8 @@ export interface Anchor { height: number; blockHash: string; chainTime: string }
 export interface PrivateStateExport { format: 'midnight-private-state-export'; encryptedPayload: string; salt: string }
 export interface SigningKeyExport { format: 'midnight-signing-key-export'; encryptedPayload: string; salt: string }
 /** CONTRACTS 2.2 KeyPoint = KeyMeta without next / updatedAt / outsideWrites, with the private-state id. */
-export type KeyPoint = { v: 2 } & PortMeta & { privateStateId: string };
+/** v 3 (I234): it has a `shape`. Versions up to 0.1.1-rc5 refuse the whole file for it: they would give the app a value of a shape it does not know. */
+export type KeyPoint = { v: 2 | 3 } & PortMeta & { privateStateId: string };
 export type SigningPoint = { v: 2 } & PortMeta & { contractAddress: string };
 export interface BackupPayload {
   v: 2; kind: 'backup' | 'archive'; backupId: string; createdAt: string; network: NetworkIdentity;
@@ -58,8 +59,8 @@ export const DEPLOYMENT = '(deploy)';
 /** The privateStateId in the entry of a deployment of a contract without private state: this and the app's own name for that kind of contract. Its DeploymentState has no `state`. */
 export const NO_STATE_ID = '(no private state) ';
 export const hasNoState = (id: string) => id.startsWith(NO_STATE_ID);
-export interface DeploymentState { v: 1; signingKey: unknown; state?: unknown }
-export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && ('state' in x ? x.state !== undefined && x.state !== null && Object.keys(x).length === 3 : Object.keys(x).length === 2);
+export interface DeploymentState { v: 1; signingKey: unknown; state?: unknown; /** I234: of `state`. Versions up to 0.1.1-rc5 take no deployment that has one. */ shape?: number }
+export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && ('state' in x ? x.state !== undefined && x.state !== null && ('shape' in x ? isGen(x.shape) && Object.keys(x).length === 4 : Object.keys(x).length === 3) : Object.keys(x).length === 2);
 /** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
 export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
 
@@ -86,15 +87,19 @@ const isGen = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numb
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** A file the import cannot use at all (verdict 1, CONTRACTS 2.1.2 / 2.2.2). Carries no plaintext. */
-export class Unreadable extends Error { readonly name = 'Unreadable'; why: 'file' | 'password' | 'contents' = 'contents'; }
+export class Unreadable extends Error { readonly name = 'Unreadable'; why: 'file' | 'password' | 'contents' | 'newer' = 'contents'; }
 const bad = (why: string): never => { throw new Unreadable(why); };
 /** The outer file itself: not a backup file, or damaged. Told apart from a box that did not open and from bad contents (ImportRow.why). */
 const notFile = (why: string): never => { throw Object.assign(new Unreadable(why), { why: 'file' as const }); };
+/** I234: written by a version after this one: nothing is wrong with the file, this page is old. */
+const newer = (why: string): never => { throw Object.assign(new Unreadable(why), { why: 'newer' as const }); };
 
 function checkPoint(p: unknown, where: string): void {
   if (!isObj(p)) bad(`${where} is not an object`);
   const o = p as Record<string, unknown>;
-  if (o.v !== 2) bad(`${where}.v is not 2`);
+  if (Number.isSafeInteger(o.v) && (o.v as number) > 3) newer(`${where}.v is ${o.v}`);
+  if (o.v !== 2 && o.v !== 3) bad(`${where}.v is not 2 or 3`);
+  if (o.v === 3 ? !isGen(o.shape) : o.shape !== undefined) bad(`${where}: v 3 and a shape (a whole number >= 1) go together`);
   if (!isStr(o.root) || !isStr(o.lineage)) bad(`${where} has no root / lineage`);
   if (!isGen(o.generation)) bad(`${where}.generation is not a whole number >= 1`);
   if (!Array.isArray(o.ancestry) || o.ancestry.length > 16) bad(`${where}.ancestry is not a list of at most 16`);
@@ -117,6 +122,7 @@ export function parseOuter(text: unknown): BackupFile {
   if (!isObj(o)) notFile('the file is not a JSON object');
   const f = o as Record<string, unknown>;
   if (f.format !== FORMAT) notFile('format is not call-guard-backup');
+  if (Number.isSafeInteger(f.v) && (f.v as number) > VERSION) newer(`outer v is ${f.v}, not ${VERSION}`);
   if (f.v !== VERSION) notFile(`outer v is ${String(f.v).slice(0, 8)}, not 2`);
   if (!(typeof f.salt === 'string' && HEX64.test(f.salt))) notFile('salt is not 32 bytes of hex');
   if (typeof f.box !== 'string') notFile('box is missing');

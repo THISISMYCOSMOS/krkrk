@@ -90,10 +90,12 @@ for (const lands of [true, false]) {
 }
 ok('I174: the private state changed since: held, nothing sent, and it says until when; once that is over a new transaction goes');
 
+/** A value no journal can hold (I26). */
+class Odd { a = 1; }
 { // arguments that cannot be compared (journaled without them, or pressed without): it may be this request, so it is held and never sent on
   const w = world(); const g = await taken(w); await PAST['ended before it was sent'](w, g); const sent = w.sent.length;
-  const { e } = await g.press([new Date(0)]); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'refused-until-ttl' && !('sameRequest' in e.settled), String(e)); assert.equal(w.sent.length, sent); assert.match(adviceForError(e, { lang: 'ko' } as any).advice.text, /같은 요청인지 알 수 없어서/);
-  assert.ok((await g.press([new Date(0)], 'reveal')).v, 'another circuit is another request'); ok('not known whether it is the same request: held, not sent on');
+  const { e } = await g.press([new Odd()]); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'refused-until-ttl' && !('sameRequest' in e.settled), String(e)); assert.equal(w.sent.length, sent); assert.match(adviceForError(e, { lang: 'ko' } as any).advice.text, /같은 요청인지 알 수 없어서/);
+  assert.ok((await g.press([new Odd()], 'reveal')).v, 'another circuit is another request'); ok('not known whether it is the same request: held, not sent on');
 }
 { // what a send again needs is not there: held, not made anew
   const scenes: Record<string, { extra?: Record<string, unknown>; before?: (w: World) => Promise<void> }> = {
@@ -101,7 +103,7 @@ ok('I174: the private state changed since: held, nothing sent, and it says until
   };
   for (const [name, s] of Object.entries(scenes)) { const w = world(); const g = await taken(w, w.guard(s.extra)); await PAST['ended before it was sent'](w, g); await s.before?.(w); const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'refused-until-ttl', `${name}: ${e}`); assert.deepEqual([w.made(), (await aside(w)).length], [1, 1], name); }
   // the journal could not carry its return value: it goes, and once it landed the press says so instead of giving a result (I55)
-  const w = world(); w.result = () => new Map([[1, 2]]); const g = await taken(w); await PAST['ended before it was sent'](w, g); const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.outcome === 'stored' && e.settled.sameRequest === true, String(e)); assert.deepEqual([w.made(), w.done(), w.state.total], [1, 1, 1n]);
+  const w = world(); w.result = () => new Odd(); const g = await taken(w); await PAST['ended before it was sent'](w, g); const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.outcome === 'stored' && e.settled.sameRequest === true, String(e)); assert.deepEqual([w.made(), w.done(), w.state.total], [1, 1, 1n]);
   ok(`${Object.keys(scenes).length} ways it cannot go again: held; without its return value it goes, and the press says it is done`);
 }
 { // what the wallet refused each time, and what the node refused, is gone past as before: a new transaction once the window is over

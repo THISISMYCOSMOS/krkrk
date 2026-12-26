@@ -1,0 +1,284 @@
+// Mutants of what an app may give along with a join or a request (start/given.ts, src/patch.ts and the rules around them), I230 and up.
+// Same harness as test/node.mutants.ts: each one is applied to a TEMPORARY COPY and is caught when a test of its own fails there.
+//
+//   node test/given.mutants.ts                          # copy the working tree
+//   node test/given.mutants.ts --ref HEAD --log test/logs/given-mutants.txt
+//   node test/given.mutants.ts --only R1,P3 | --check-sites | --jobs 1
+import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn, execFileSync } from 'node:child_process';
+
+const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const REF = opt('--ref');
+const LOG = opt('--log');
+const SITES_ONLY = args.includes('--check-sites');
+const ONLY = opt('--only')?.split(',').map((s) => s.trim());
+const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
+const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
+
+interface Patch { file: string; from: string; to: string }
+/** tests: a file of test/, and the part of it that is asked (its first argument). Any of them that fails has caught it. */
+interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
+
+const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
+const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
+const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
+
+const MUTATIONS: Mutation[] = [
+  one('R1', 'I230', 'given.unit I230', "요청 이름을 무시하고 인자로 같은 요청인지 봄", Q,
+    "if (requestId !== undefined) return", "if (false && requestId !== undefined) return"),
+  one('R2', 'I230', 'given.unit name', "요청 이름과 같은 글자의 인자를 같은 요청으로 봄", Q,
+    "text: `#${text([circuitId, requestId.normalize('NFC')], new Set())}`", "text: `${text([circuitId, requestId.normalize('NFC')], new Set())}`"),
+  one('R3', 'I230', 'given.unit moment', "개인 상태 없는 요청의 자리를 인자로 정함", G,
+    "requestOf(options.circuitId, options.args, options.requestId), scope)", "requestOf(options.circuitId, options.args), scope)"),
+  one('R4', 'I230', 'given.unit steps', "단계의 요청 이름을 다른 기기에서 온 요청과 견주지 않음", S,
+    "const call = me.call = requestOf(circuitId, args, requestId);", "const call = me.call = requestOf(circuitId, args);"),
+  one('R5', 'I230', 'takeback.unit', "요청 이름이 SDK의 옵션으로 새어 나감", G,
+    "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(all, options)"),
+  one('P1', 'I231', 'given.unit I231', "patchState의 결과를 저장하지 않음", G,
+    "if (patchState) await patchStored(entry, patchState, held, before);", "if (patchState) await patchOf(patchState, await ps(contractAddress).get(privateStateId));"),
+  one('P2', 'I231', 'given.unit I231', "그사이 앱이 쓴 값을 덮음", G,
+    "if (stateHash(now) !== was) { moved = true;", "if (false) { moved = true;"),
+  one('P3', 'I231', 'given.unit I231', "두 번 돌리면 달라지는 patchState를 받음", P,
+    "if (stateHash(await run(next)) !== stateHash(next))", "if (false)"),
+  one('P4', 'I231', 'takeback.unit', "다른 입력으로 다시 누른 요청에 옛 거래를 그대로 보냄", G,
+    "return !past.patch || stateHash(", "return true || stateHash("),
+  one('P5', 'I231', 'takeback.unit', "저장된 값을 그대로 건네, 앱이 고치면 저장된 것도 바뀜", P,
+    "r = await patch(decode(encode(x)));", "r = await patch(x);"),
+  { id: 'P6', rule: 'I231', name: "잠금을 잃은 뒤에도 patchState의 결과를 씀", tests: ['test/invariants.prop.ts'], patches: [
+    { file: G, from: "      still();\n", to: "" }, { file: G, from: "(now) => { still(); if", to: "(now) => { if" }] },
+  one('S1', 'I232', 'spelling.unit deployment', "지갑이 지금 쓰는 표기로만 저장소를 찾음", X,
+    "const accountId = await stage('start-failed', () => accountHere(", "const accountId = spelled; void (() => accountHere("),
+  { id: 'S2', rule: 'I232', name: "다른 표기에 데이터가 있으면 지금 표기의 데이터보다 먼저 씀", tests: ['test/spelling.unit.ts anew'], patches: [
+    { file: H, from: "if (held(given) === DATA) return given;", to: "" }, { file: H, from: "weigh(s) > weigh(best)", to: "weigh(s) >= weigh(best)" }] },
+  one('S3', 'I232', 'spelling.unit deployment', "진행 중인 배포를 보지 않고 표기를 고름", H,
+    "(open.has(s) ? DATA : held(s))", "held(s)"),
+  one('S4', 'I232', 'account.unit', "계정을 글자로 견줌", A,
+    "x === undefined || y === undefined ? undefined : x === y;", "a === b;"),
+  one('S5', 'I232', 'situations.unit b.call.p-spell', "다른 표기로 만든 백업을 다른 계정의 것으로 봄", E,
+    "if (!sameScope(p.source.scope, scope))", "if (p.source.scope !== scope)"),
+  one('S6', 'I232', 'situations.unit b.call.p-spell', "다른 표기로 만든 백업을 그 이름 그대로 넣음", E,
+    "p = respelled(p, scope); c = await verifyContents(p, password, keys);", ""),
+  one('S7', 'I232', 'situations.unit b.pay.p-spell', "결제의 자리 이름이 표기마다 다름", 'start/transfer.ts',
+    "H(['call-guard payment', accountText(vault.scope),", "H(['call-guard payment', vault.scope,"),
+  one('S8', 'I232', 'situations.unit b.steps.p-spell', "단계의 자리 이름이 표기마다 다름", S,
+    "H(['call-guard steps', accountText(vault.scope),", "H(['call-guard steps', vault.scope,"),
+  one('S9', 'I232', 'spelling.unit open', "비공개 상태 없는 요청을 표기가 다르다고 남의 것으로 봄", C,
+    " && !(e.privateStateId === '' && sameScope(e.scope, scope))", ""),
+  one('S10', 'I232', 'situations.more.unit b.adopt.p-spell', "예전 저장소를 지금 표기로만 찾음", 'start/adopt.ts',
+    "for (const accountId of d.accountIds)", "for (const accountId of d.accountIds.slice(0, 1))"),
+  one('S11', 'I232', 'spelling.unit look', "저장소를 못 읽어도 비었다고 봄", H,
+    "if (e !== looked) throw", "if (false) throw"),
+  one('A1', 'I233', 'given.unit I233', "계약을 세션의 키로 찾음", X,
+    "find({ ...ofContract(providers, spec.providers),", "find({ ...providers,"),
+  one('A2', 'I233', 'given.unit I233', "요청을 세션의 키로 만듦", G,
+    "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(providers, forSdk)"),
+  one('A3', 'I233', 'given.unit I233', "증명은 세션의 것으로 만듦", G,
+    "sdk.submitTxAsync({ ...all, walletProvider", "sdk.submitTxAsync({ ...providers, walletProvider"),
+  one('A4', 'I233', 'given.unit I233', "묶음 요청만 세션의 것으로 감", X,
+    "calls: given, ...own, ...its }", "calls: given, ...own }"),
+  one('A5', 'I233', 'given.unit I233', "배포를 세션의 키로 만듦", D,
+    "d.build(ofContract(d.providers, spec.providers), {", "d.build(d.providers, {"),
+  one('A6', 'I233', 'given.unit I233', "배포 뒤에 연 계약은 세션의 키를 씀", D,
+    "...(spec.providers ? { providers: spec.providers } : {}) }, spec.version).catch(", "}, spec.version).catch("),
+  one('A7', 'I233', 'given.unit I233', "두 번째 지갑이나 저장소를 조용히 무시함", 'src/providers.ts',
+    "if (odd !== undefined) return `providers takes", "if (false) return `providers takes"),
+  one('A8', 'I233', 'given.unit I233', "서명 키 교체는 세션의 것으로 감", 'start/authority.ts',
+    "...ofContract(d.providers, spec.providers), walletProvider", "...d.providers, walletProvider"),
+  one('V1', 'I234', 'version.unit code', "낮은 번호의 페이지도 높은 번호의 상태를 씀", N,
+    "if (from > to) throw outdated(from, to);", "if (from > to) return;"),
+  one('V2', 'I234', 'version.unit refused', "아직 들어갈 수 있는 요청이 있어도 모양을 바꿈", N,
+    "await lock.alone();", ""),
+  one('V3', 'I234', 'version.unit before', "요청 앞에서는 모양을 보지 않음", G,
+    "if (opts.beforeState && privateStateId !== '')", "if (false)"),
+  one('V4', 'I234', 'version.unit code', "앱이 직접 쓰는 길은 막지 않음", V,
+    "if (n === undefined || n === has || !meta", "if (true || !meta"),
+  one('V5', 'I234', 'version.unit before', "백업이 번호를 잃음", 'portable/vault-port.ts',
+    "...(m.shape ? { shape: m.shape } : {}), stateHash: m.stateHash, ...(m.tombstone ? {", "stateHash: m.stateHash, ...(m.tombstone ? {"),
+  one('V6', 'I234', 'version.unit before', "복원이 번호를 잃음", V,
+    "...(point.shape ? { shape: point.shape } : {}), stateHash: h, updatedAt: ''", "stateHash: h, updatedAt: ''"),
+  one('V7', 'I234', 'version.unit dies', "예전 버전을 저장소에서 막지 않음", V,
+    "if (next.shape) await shut();", ""),
+  one('V8', 'I234', 'version.unit power', "정전 뒤에 예전 버전을 다시 막지 않음", V,
+    "if (was.meta?.shape && header.v !== 3) await shut();", ""),
+  one('V9', 'I234', 'version.unit devices', "두 기기의 같은 변경을 두 갈래로 봄", N,
+    ", by: stepOf(hash, `version ${from} ${to}`)", ""),
+  one('V10', 'I234', 'version.unit tabs', "바꾸는 사이에 쓴 것을 덮음", N,
+    "if (mark(cur) !== was || now !== from)", "if (false)"),
+  one('V11', 'I234', 'version.unit deployment', "배포의 첫 상태에 번호가 없음", D,
+    "...(spec.version ? { shape: spec.version } : {})", ""),
+  one('V12', 'I234', 'version.unit code', "예전 탭이 지난 값을 도로 넣음", X,
+    "return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false :", "return open ? false :"),
+  one('V13', 'I234', 'version.unit first', "새로 만든 상태에 번호가 없음", X,
+    "{ shape: versions.of(spec.contractAddress, spec.privateStateId) }", "{}"),
+  one('V14', 'I234', 'version.unit moved', "나중에 고른 예전 저장소의 상태를 지금 번호로 적음", X,
+    "{ keep: true, shape: 0 }", "{ keep: true }"),
+  one('V15', 'I234', 'version.unit middle', "열린 요청이 끝나기를 기다리지 않음", X,
+    "if (performance.now() >= end) throw error; await new", "throw error; await new"),
+  one('V16', 'I234', 'version.unit throws', "돌려준 것이 없어도 저장함", N,
+    "if (next === null || next === undefined) throw", "if (false) throw"),
+  one('V17', 'I234', 'version.unit written', "다음 버전이 만든 파일을 깨진 파일이라고 함", 'portable/format.ts',
+    "if (Number.isSafeInteger(o.v) && (o.v as number) > 3) newer(", "if (false) newer("),
+  one('V18', 'I234', 'version.unit written', "다음 버전이 만든 저장소를 읽음", V,
+    "if (raw.v !== 3) throw new VaultOutdatedError(", "if (false) throw new VaultOutdatedError("),
+  // where I234 meets I240-I245 (test/crossed.unit.ts)
+  one('V19', 'I234', 'crossed.unit version', "옆에 둔 값의 번호를 잊음 (옛 모양의 값을 새 번호로 도로 넣음)", 'start/closing.ts',
+    "...(shape ? { shape } : {}), at:", "at:"),
+  one('V20', 'I234', 'crossed.unit version', "나중 버전이 옆에 둔 값을 예전 페이지에 권함", 'start/closing.ts',
+    "x.hash !== h && (x.shape ?? 0) <= d.shape(address, id)", "x.hash !== h"),
+  one('V21', 'I234', 'crossed.unit waits', "사람을 기다리는 요청인데 기다렸다 새로 고치라고 함", X,
+    "if (mine) { const { advice, acknowledge } = view(mine);", "if (false as boolean) { const { advice, acknowledge } = view(mine!);"),
+  one('V22', 'I234', 'crossed.unit meanings', "새 판이 쓴 저장소를 '시작하지 못했어요'라고 함", 'start/advice.ts',
+    "if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' };", ""),
+  one('V23', 'I242', 'crossed.unit record', "옆에 둔 기록이 깨진 것을 시작할 때 안 봄 (\"확인\"이 끝없이 안 먹음)", X,
+    "'fresh', 'closed'];", "'fresh'];"),
+  one('A9', 'I233', 'crossed.unit providers', "노드가 거절한 뒤 세션의 회로 키를 봄", X,
+    "keysChanged(ofContract(given, own),", "keysChanged(given,"),
+  one('W1', 'I235', 'values.unit hand', "Map을 예전처럼 빈 객체로 적음", K,
+    "if (isNew(x)) { more = true; return null; }", ""),
+  one('W2', 'I235', 'values.unit hand', "새 글에 표시를 붙이지 않음(예전 판이 다른 값으로 읽음)", K,
+    "return more ? `${NEW}${JSON.stringify(tagged(value))}` : text;", "return more ? JSON.stringify(tagged(value)) : text;"),
+  one('W3', 'I235', 'values.unit hand', "해시가 Map의 순서를 보지 않음", K,
+    "`[${canonical(k)},${canonical(v)}]`).join(',')}]`;", "`[${canonical(k)},${canonical(v)}]`).sort().join(',')}]`;"),
+  one('W4', 'I235', 'values.unit hand', "앱의 { $m: … }를 Map으로 읽음", K,
+    "return names.length === 1 && names[0].startsWith('$') ? { $o: o } : o;", "return o;"),
+  one('W5', 'I235', 'values.unit hand', "Map에 따로 붙은 속성을 말없이 버림", K,
+    "if (Reflect.ownKeys(x).length !== (x instanceof RegExp ? 1 : 0) ||", "if ("),
+  one('W6', 'I235', 'vault.unit', "예전 판이 해시 없이 둔 값을 밖에서 바뀐 것으로 셈", V,
+    "if (m && m.stateHash === OPAQUE && h !== OPAQUE && h !== ABSENT) {", "if (false) {"),
+  one('W7', 'I235', 'vault.unit', "해시 없던 값이 그사이 바뀌었어도 그냥 넘어감", V,
+    "if (opaqueHash === undefined || opaqueHash === oddHash(s)) await", "await"),
+  one('W8', 'I235', 'values.unit Buffer', "저장소의 Buffer를 쓰지 않음", K,
+    "const u = fromHex(v), c = BufferOf ?? ", "const u = fromHex(v), c = "),
+  one('W9', 'I235', 'values.unit hand', "실수 배열을 바이트로 견줌", K,
+    "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${itemsOf(x)})`;", "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${toHex(new Uint8Array(x.buffer, x.byteOffset, x.byteLength))})`;"),
+];
+
+// ---------------------------------------------------------------------------------------------------------------
+
+const out: string[] = [];
+const say = (s = '') => { out.push(s); console.log(s); };
+function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
+
+const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/status', 'examples'];
+function makeCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'call-guard-given-mutants-'));
+  if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
+  else { for (const d of [...COPIED, 'test', 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true, filter: (f) => !/[\\/]test[\\/]logs/.test(f) }); }
+  symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: string }
+function runOne(dir: string, file: string): Promise<Run> {
+  return new Promise((res) => {
+    const t = performance.now();
+    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', MUTANT: '1', FC_RUNS: process.env.FC_RUNS ?? '60' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = '';
+    p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
+    let timeout = false;
+    const timer = setTimeout(() => { timeout = true; p.kill('SIGKILL'); }, TIMEOUT_MS);
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      const ok = code === 0 && !timeout;
+      const lines = buf.split('\n').map((l) => l.trim()).filter(Boolean);
+      const failAt = lines.findIndex((l) => /^FAIL\b/.test(l));
+      const first = ok ? '' : failAt >= 0 ? `${lines[failAt]} :: ${(lines.slice(failAt + 1).find((l) => /Error|assert|expected|!==|deepEqual/i.test(l)) ?? lines[failAt + 1] ?? '').slice(0, 220)}` : (lines.filter((l) => /Error\b/.test(l)).at(0) ?? lines.at(-1) ?? `exit ${code}`).slice(0, 260);
+      res({ file, ok, timeout, ms: performance.now() - t, first: timeout ? `timeout after ${TIMEOUT_MS} ms` : first });
+    });
+  });
+}
+async function runSuite(dir: string, tests: string[]): Promise<Run[]> {
+  const r: Run[] = [];
+  for (const f of tests) { const x = await runOne(dir, f); r.push(x); if (!x.ok) break; }
+  return r;
+}
+
+function apply(dir: string, m: Mutation): { restore: () => void; error?: string } {
+  const orig = new Map<string, string>();
+  const restore = () => { for (const [f, s] of orig) writeFileSync(join(dir, f), s); };
+  for (const p of m.patches) {
+    const path = join(dir, p.file);
+    if (!orig.has(p.file)) orig.set(p.file, readFileSync(path, 'utf8'));
+    const cur = readFileSync(path, 'utf8');
+    const n = cur.split(p.from).length - 1;
+    if (n !== 1) { restore(); return { restore, error: `patch site found ${n} times in ${p.file}: ${JSON.stringify(p.from.slice(0, 90))}` }; }
+    writeFileSync(path, cur.replace(p.from, () => p.to));
+  }
+  return { restore };
+}
+
+async function pool<T, U>(items: T[], n: number, fn: (x: T, worker: number) => Promise<U>): Promise<U[]> {
+  const res: U[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async (_, w) => { while (next < items.length) { const i = next++; res[i] = await fn(items[i], w); } }));
+  return res;
+}
+
+async function main() {
+  const head = git('rev-parse', '--short', 'HEAD');
+  const dirty = git('status', '--porcelain', '--', ...COPIED, 'test').length > 0;
+  const src = REF ? `git ${REF} (${git('rev-parse', '--short', REF)})` : `working tree at ${head}${dirty ? ' (uncommitted changes)' : ' (clean)'}`;
+  const chosen = MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id));
+  const TESTS = [...new Set(chosen.flatMap((m) => m.tests))];
+  say(`call-guard mutation check: what an app gives along (I230 and up), ${new Date().toISOString()}`);
+  say(`source: ${src}; node ${process.version}; copies: ${JOBS}`);
+  say(`tests (each mutant: those named with it): ${TESTS.map((t) => t.replace('test/', '')).join(', ')}`);
+  const dirs = Array.from({ length: SITES_ONLY ? 1 : Math.min(JOBS, Math.max(1, chosen.length)) }, makeCopy);
+  say(`copies: ${dirs.join(', ')} (the real sources untouched)`);
+  say();
+  let exitCode = 0;
+  try {
+    if (SITES_ONLY) {
+      let bad = 0;
+      for (const m of chosen) { const a = apply(dirs[0], m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : 'ok'}`); }
+      say(`patch sites: ${bad ? `${bad} not found` : `all ${chosen.length} found`}`); exitCode = bad ? 1 : 0; return;
+    }
+    const base = await pool(TESTS, JOBS, (f) => runOne(dirs[0], f));
+    say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(0)}s`).join(', ')}`);
+    if (base.some((r) => !r.ok)) {
+      for (const r of base.filter((r) => !r.ok)) say(`  baseline failure ${r.file}: ${r.first}`);
+      say('ERROR: the unmutated copy does not pass; no mutation result would mean anything.');
+      exitCode = 2; return;
+    }
+    say();
+    type Res = { m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string };
+    const res = await pool(chosen, dirs.length, async (m, w): Promise<Res> => {
+      const a = apply(dirs[w], m);
+      let r: Res;
+      if (a.error) r = { m, status: 'ERROR', error: a.error };
+      else {
+        let runs: Run[];
+        try { runs = await runSuite(dirs[w], m.tests); } finally { a.restore(); }
+        r = { m, status: runs.some((x) => !x.ok) ? 'caught' : 'SURVIVED', runs };
+      }
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      console.log(`  … ${m.id} ${r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '')).join(', ')}` : ''}`);
+      return r;
+    });
+    for (const r of res) {
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      say(`${r.m.id} [${r.m.rule}] ${r.m.name}: ${r.status === 'ERROR' ? `ERROR ${r.error}` : r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '') + (x.timeout ? '(timeout)' : '')).join(', ')}` : ''}${r.status === 'SURVIVED' ? ` (ran ${r.runs!.map((x) => x.file.replace('test/', '')).join(', ')})` : ''}${r.m.note ? `  (${r.m.note})` : ''}`);
+      for (const x of failed) say(`    ${x.file.replace('test/', '')} (${(x.ms / 1000).toFixed(0)}s): ${x.first}`);
+    }
+    // every copy is back to the source, byte for byte
+    const touched = [...new Set(MUTATIONS.flatMap((m) => m.patches.map((p) => p.file)))];
+    const srcOf = (f: string) => REF ? execFileSync('git', ['show', `${REF}:./${f}`], { cwd: PKG, encoding: 'utf8' }) : readFileSync(join(PKG, f), 'utf8');
+    const drift = dirs.flatMap((d) => touched.filter((f) => readFileSync(join(d, f), 'utf8') !== srcOf(f)).map((f) => `${d}/${f}`));
+    say();
+    say(`after restoring the copies: ${drift.length ? `DIFFERENT ${drift.join(', ')}` : `${touched.length} patched files equal the source in every copy`}`);
+    const left = res.filter((r) => r.status !== 'caught');
+    say(`RESULT node mutants: ${res.length - left.length}/${res.length} caught${left.length ? ` (not caught: ${left.map((r) => `${r.m.id} ${r.status}`).join(', ')})` : ''}`);
+    if (res.some((r) => r.status !== 'caught') || drift.length) exitCode = 1;
+  } finally {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    if (LOG) { mkdirSync(dirname(resolve(PKG, LOG)), { recursive: true }); writeFileSync(resolve(PKG, LOG), out.join('\n') + '\n'); }
+    process.exitCode = exitCode;
+  }
+}
+
+await main();

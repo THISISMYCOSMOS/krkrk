@@ -20,6 +20,7 @@
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
+import { otherScope } from '../src/core/decide.ts';
 import { sameRequest, type Request } from '../src/core/request.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForFailure, backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
@@ -192,7 +193,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   const whole = report.rows.find((r) => r.key === undefined);
   if (whole) {
     switch (whole.why) {
-      case 'password': return no('backup-code-other');
+      case 'password': return no('backup-code-other'); case 'newer': return no('app-outdated', 'newerFile');
       case 'account': return no('backup-other-account');
       case 'network': return no('backup-other-network');
       case 'restarted': return no('backup-other-network', 'networkRestarted');
@@ -444,12 +445,12 @@ export function createBackups(d: BackupDeps) {
   /** A promise of the file system or a store, for FILE_MS at most. */
   const within = <T, E>(p: Promise<T>, late: () => E, ms = FILE_MS): Promise<T | E> => { let t: ReturnType<typeof setTimeout>; return Promise.race([p, new Promise<E>((r) => { t = setTimeout(() => r(late()), ms); })]).finally(() => clearTimeout(t)); };
   /** I200: a request without private state that is with the wallet or the chain, or landed and nobody was told of it. */
-  const waits = (e: JournalEntry) => e.scope === vault.scope && e.privateStateId === '' && (e.phase === 'submitting' || e.phase === 'submitted');
+  const waits = (e: JournalEntry) => !otherScope(e, vault.scope) && e.privateStateId === '' && (e.phase === 'submitting' || e.phase === 'submitted');
   const waiting = async () => (await d.journal.list()).entries.some(waits);
   /** I91: every request that is with the wallet or the chain now is in the file too (its state after it is among the hashes; I200: one without private state by its own name). */
-  const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await d.journal.list()).entries.every((e) => (waits(e) ? Object.hasOwn(holds, requestKey(e.id)) : e.scope !== vault.scope || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
+  const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await d.journal.list()).entries.every((e) => (waits(e) ? Object.hasOwn(holds, requestKey(e.id)) : otherScope(e, vault.scope) || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
     || !e.nextHash || (!!holds[lockKeyOf(e.key)]?.includes(e.nextHash) && covers(holds, lockKeyOf(e.key), (now.get(lockKeyOf(e.key))?.n ?? -1) + 1))))
-    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => e.scope !== vault.scope || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
+    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
   /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
   const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };
 
@@ -496,7 +497,7 @@ export function createBackups(d: BackupDeps) {
     clearTimeout(t); if (there || !d.first) return;
     // it goes now, and its envelope is not there: the result of its press says so, whatever took it out again since hold()
     const k = await read().catch(() => null), now = await stored().catch(() => null);
-    if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (e.scope === vault.scope && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
+    if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
   }
   const noFile = (error: unknown): Extract<KeepResult, { ok: false }> => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : failed(error), error });
   /** From a press only: the browser opens the file window and asks for the permission in the seconds after one. first: from setUpBackup(), also before anything is stored. */
@@ -564,7 +565,7 @@ export function createBackups(d: BackupDeps) {
     // the permission of the file ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && asks(await read())) askNow();
     if (!why) { if (!at.again && d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await d.auto.ask().catch(() => {}); return; }
-    const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => e.scope === vault.scope) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
+    const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => !otherScope(e, vault.scope)) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why, why.what !== 'notWritten');
   }
   /** Why nothing could be written, for a request that does not go without it. */

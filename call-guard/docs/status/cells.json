@@ -116,6 +116,18 @@
    "line": "[b.call.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.call.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "b.call.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+  },
   "b.call.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -156,7 +168,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.call.t-frozen": {
    "status": "kept",
@@ -174,7 +186,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > already-done saved > ok > not-sent app-bug"
   },
   "b.call.a-over": {
    "status": "kept",
@@ -302,6 +314,18 @@
    "line": "[b.plain.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.plain.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "b.plain.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved"
+  },
   "b.plain.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -360,7 +384,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.a-types]",
-   "says": "(as an argument: ok) > ok > (as an argument: ok) > ok > (as an argument: ok) > ok"
+   "says": "(as an argument: ok) > ok"
   },
   "b.plain.a-over": {
    "status": "kept",
@@ -488,6 +512,18 @@
    "line": "[b.batch.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.batch.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "b.batch.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+  },
   "b.batch.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -546,7 +582,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > already-done saved > ok > not-sent app-bug"
   },
   "b.batch.a-over": {
    "status": "kept",
@@ -673,6 +709,18 @@
    "line": "[b.deploy.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.deploy.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-spell]",
+   "says": "(opened: deployed) > already-done deployed > ok > (there: restored)"
+  },
+  "b.deploy.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-fresh]",
+   "says": "(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed"
+  },
   "b.deploy.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -731,7 +779,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "ok > (opened: deployed) > not-sent app-bug"
   },
   "b.deploy.a-over": {
    "status": "kept",
@@ -838,7 +886,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-diff]",
-   "says": "ok > waiting authority-checking > ok"
+   "says": "ok"
   },
   "b.key.p-tab": {
    "status": "kept",
@@ -857,6 +905,17 @@
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
+  },
+  "b.key.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-spell]",
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
+  },
+  "b.key.p-fresh": {
+   "status": "never",
+   "why": "키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요",
+   "at": "start/authority.ts :: open[0]?.next.signingKey"
   },
   "b.key.s-fail": {
    "status": "kept",
@@ -904,7 +963,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.t-frozen]",
-   "says": "waiting authority-checking > waiting authority-checking"
+   "says": "waiting authority-checking > ok"
   },
   "b.key.t-over": {
    "status": "kept",
@@ -916,7 +975,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.a-types]",
-   "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
+   "says": "not-sent not-sent again > ok"
   },
   "b.key.a-over": {
    "status": "kept",
@@ -1043,6 +1102,18 @@
    "line": "[b.pay.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.pay.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "b.pay.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-fresh]",
+   "says": "(opened: saved) > not-sent app-bug > already-done saved"
+  },
   "b.pay.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -1101,7 +1172,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.a-types]",
-   "says": "(throws at once: Error) > ok > (throws at once: Error) > ok > (throws at once: Error) > ok"
+   "says": "(throws at once: Error) > ok"
   },
   "b.pay.a-over": {
    "status": "kept",
@@ -1185,7 +1256,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok"
   },
   "b.steps.c-other": {
    "status": "kept",
@@ -1228,6 +1299,18 @@
    "test": "test/situations.unit.ts",
    "line": "[b.steps.p-account]",
    "says": "1: not-sent other-account again > 1: not-sent other-account again > ok"
+  },
+  "b.steps.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-spell]",
+   "says": "(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)"
+  },
+  "b.steps.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-fresh]",
+   "says": "(opened: steps-left) > ok > (opened: steps-left) > ok"
   },
   "b.steps.s-fail": {
    "status": "kept",
@@ -1287,7 +1370,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.a-types]",
-   "says": "1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok"
+   "says": "(opened: steps-left) > ok > 1: not-sent app-bug"
   },
   "b.steps.a-over": {
    "status": "kept",
@@ -1415,6 +1498,18 @@
    "line": "[b.backup.p-account]",
    "says": "waiting checking > file backup-made > (place: backup-ready)"
   },
+  "b.backup.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-spell]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-fresh]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
   "b.backup.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -1473,7 +1568,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.a-types]",
-   "says": "not-sent app-bug > file backup-made > (place: backup-ready)"
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
   },
   "b.backup.a-over": {
    "status": "kept",
@@ -1575,7 +1670,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.p-same]",
-   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
+   "says": "(opened: saved) > previous-call-open > restored > already-done saved"
   },
   "b.restore.p-diff": {
    "status": "kept",
@@ -1600,6 +1695,18 @@
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.p-account]",
    "says": "waiting checking > restored > already-done saved"
+  },
+  "b.restore.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-spell]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
+  "b.restore.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-fresh]",
+   "says": "(opened: saved) > restored > already-done saved"
   },
   "b.restore.s-fail": {
    "status": "kept",
@@ -1659,7 +1766,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.a-types]",
-   "says": "not-sent app-bug > restored > ok"
+   "says": "(opened: saved) > restored > already-done saved"
   },
   "b.restore.a-over": {
    "status": "kept",
@@ -1780,6 +1887,18 @@
    "line": "[b.adopt.p-account]",
    "says": "other-account"
   },
+  "b.adopt.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-spell]",
+   "says": "joined > (still there)"
+  },
+  "b.adopt.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-fresh]",
+   "says": "joined"
+  },
   "b.adopt.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -1836,7 +1955,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.a-types]",
-   "says": "app-config > joined"
+   "says": "joined > ok > app-config"
   },
   "b.adopt.a-over": {
    "status": "kept",
@@ -1957,6 +2076,18 @@
    "line": "[b.first.p-account]",
    "says": "other-account"
   },
+  "b.first.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-spell]",
+   "says": "joined > (still there)"
+  },
+  "b.first.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-fresh]",
+   "says": "joined"
+  },
   "b.first.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -2013,7 +2144,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.a-types]",
-   "says": "app-config > joined"
+   "says": "joined > ok > app-config"
   },
   "b.first.a-over": {
    "status": "kept",
@@ -2141,6 +2272,18 @@
    "line": "[b.recover.p-account]",
    "says": "waiting checking > (opened as the other account: other-account) > (saved)"
   },
+  "b.recover.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-spell]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "b.recover.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-fresh]",
+   "says": "(opened: saved) > (saved)"
+  },
   "b.recover.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -2199,7 +2342,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.a-types]",
-   "says": "not-sent app-bug > (nothing) > ok"
+   "says": "(opened: saved) > (saved)"
   },
   "b.recover.a-over": {
    "status": "kept",
@@ -2327,6 +2470,18 @@
    "line": "[b.result.p-account]",
    "says": "waiting checking > (the value is there)"
   },
+  "b.result.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-spell]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-fresh]",
+   "says": "(opened: saved) > (the value is there)"
+  },
   "b.result.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -2385,7 +2540,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.a-types]",
-   "says": "not-sent app-bug > ok > (the value is there)"
+   "says": "(opened: saved) > (the value is there)"
   },
   "b.result.a-over": {
    "status": "kept",
@@ -2515,6 +2670,18 @@
    "line": "[b.cancel.p-account]",
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
+  "b.cancel.p-spell": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-spell]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-fresh]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
   "b.cancel.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
@@ -2525,7 +2692,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent backup-first again"
+   "says": "(row: not-sent-yet) > not-sent not-sent again"
   },
   "b.cancel.s-old": {
    "status": "kept",
@@ -2700,6 +2867,17 @@
    "line": "[b.docs.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "b.docs.p-spell": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-spell]",
+   "says": "(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved"
+  },
+  "b.docs.p-fresh": {
+   "status": "never",
+   "why": "START의 예시가 넘기는 값은 사람의 선택 하나예요. 누를 때마다 새로 만드는 값이 없어요",
+   "at": "docs/START.md :: callTx.vote(choice)"
+  },
   "b.docs.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -2758,7 +2936,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > (told: saved) > ok > not-sent app-bug"
   },
   "b.docs.a-over": {
    "status": "kept",
@@ -2886,6 +3064,18 @@
    "line": "[n.call.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.call.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "n.call.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+  },
   "n.call.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -2925,7 +3115,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "n.call.t-frozen": {
    "status": "kept",
@@ -2943,7 +3133,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > already-done saved > ok > not-sent app-bug"
   },
   "n.call.a-over": {
    "status": "kept",
@@ -3072,6 +3262,18 @@
    "line": "[n.plain.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.plain.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "n.plain.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+  },
   "n.plain.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -3129,7 +3331,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.a-types]",
-   "says": "(as an argument: ok) > ok > (as an argument: ok) > ok > (as an argument: ok) > ok"
+   "says": "(as an argument: ok) > ok"
   },
   "n.plain.a-over": {
    "status": "kept",
@@ -3258,6 +3460,18 @@
    "line": "[n.batch.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.batch.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "n.batch.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-fresh]",
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+  },
   "n.batch.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -3315,7 +3529,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > already-done saved > ok > not-sent app-bug"
   },
   "n.batch.a-over": {
    "status": "kept",
@@ -3443,6 +3657,18 @@
    "line": "[n.deploy.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.deploy.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.deploy.p-spell]",
+   "says": "(opened: deployed) > already-done deployed > ok > (there: restored)"
+  },
+  "n.deploy.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.deploy.p-fresh]",
+   "says": "(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed"
+  },
   "n.deploy.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -3500,7 +3726,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "ok > (opened: deployed) > not-sent app-bug"
   },
   "n.deploy.a-over": {
    "status": "kept",
@@ -3628,6 +3854,17 @@
    "line": "[n.key.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.key.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.key.p-spell]",
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
+  },
+  "n.key.p-fresh": {
+   "status": "never",
+   "why": "키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요",
+   "at": "start/authority.ts :: open[0]?.next.signingKey"
+  },
   "n.key.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -3673,7 +3910,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.t-frozen]",
-   "says": "waiting authority-checking > ok"
+   "says": "waiting authority-checking > waiting authority-checking",
+   "also": [
+    "ok"
+   ]
   },
   "n.key.t-over": {
    "status": "kept",
@@ -3685,7 +3925,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.a-types]",
-   "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
+   "says": "not-sent not-sent again > ok"
   },
   "n.key.a-over": {
    "status": "kept",
@@ -3793,7 +4033,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.p-diff]",
-   "says": "ok > waiting checking again > ok"
+   "says": "ok"
   },
   "n.pay.p-tab": {
    "status": "kept",
@@ -3812,6 +4052,18 @@
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
+  },
+  "n.pay.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.pay.p-spell]",
+   "says": "(opened: saved) > already-done saved > ok > (there: restored)"
+  },
+  "n.pay.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.pay.p-fresh]",
+   "says": "(opened: saved) > not-sent app-bug > already-done saved"
   },
   "n.pay.s-fail": {
    "status": "kept",
@@ -3870,7 +4122,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.a-types]",
-   "says": "(throws at once: Error) > ok > (throws at once: Error) > ok > (throws at once: Error) > ok"
+   "says": "(throws at once: Error) > ok"
   },
   "n.pay.a-over": {
    "status": "kept",
@@ -3937,7 +4189,10 @@
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied-late]",
    "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
-   "limit": "24"
+   "limit": "24",
+   "also": [
+    "3: waiting checking"
+   ]
   },
   "n.steps.c-node": {
    "status": "kept",
@@ -3999,6 +4254,18 @@
    "line": "[n.steps.p-account]",
    "says": "1: not-sent other-account again > 1: not-sent other-account again > ok"
   },
+  "n.steps.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.steps.p-spell]",
+   "says": "(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)"
+  },
+  "n.steps.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.steps.p-fresh]",
+   "says": "(opened: steps-left) > ok > (opened: steps-left) > ok"
+  },
   "n.steps.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4044,7 +4311,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-frozen]",
-   "says": "1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok"
   },
   "n.steps.t-over": {
    "status": "kept",
@@ -4056,7 +4323,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.a-types]",
-   "says": "1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok"
+   "says": "(opened: steps-left) > ok > 1: not-sent app-bug"
   },
   "n.steps.a-over": {
    "status": "kept",
@@ -4185,6 +4452,18 @@
    "line": "[n.backup.p-account]",
    "says": "waiting checking > file backup-made > (place: backup-ready)"
   },
+  "n.backup.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-spell]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "n.backup.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-fresh]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
   "n.backup.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4242,7 +4521,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.a-types]",
-   "says": "not-sent app-bug > file backup-made > (place: backup-ready)"
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
   },
   "n.backup.a-over": {
    "status": "kept",
@@ -4371,6 +4650,18 @@
    "line": "[n.restore.p-account]",
    "says": "waiting checking > restored > already-done saved"
   },
+  "n.restore.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-spell]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
+  "n.restore.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-fresh]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
   "n.restore.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4428,7 +4719,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.a-types]",
-   "says": "not-sent app-bug > restored > ok"
+   "says": "(opened: saved) > restored > already-done saved"
   },
   "n.restore.a-over": {
    "status": "kept",
@@ -4549,6 +4840,18 @@
    "line": "[n.adopt.p-account]",
    "says": "other-account"
   },
+  "n.adopt.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-spell]",
+   "says": "joined > (still there)"
+  },
+  "n.adopt.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-fresh]",
+   "says": "joined"
+  },
   "n.adopt.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4604,7 +4907,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.a-types]",
-   "says": "app-config > joined"
+   "says": "joined > ok > app-config"
   },
   "n.adopt.a-over": {
    "status": "kept",
@@ -4725,6 +5028,18 @@
    "line": "[n.first.p-account]",
    "says": "other-account"
   },
+  "n.first.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-spell]",
+   "says": "joined > (still there)"
+  },
+  "n.first.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-fresh]",
+   "says": "joined"
+  },
   "n.first.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4780,7 +5095,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.a-types]",
-   "says": "app-config > joined"
+   "says": "joined > ok > app-config"
   },
   "n.first.a-over": {
    "status": "kept",
@@ -4909,6 +5224,18 @@
    "line": "[n.recover.p-account]",
    "says": "waiting checking > (opened as the other account: other-account) > (saved)"
   },
+  "n.recover.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-spell]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "n.recover.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-fresh]",
+   "says": "(opened: saved) > (saved)"
+  },
   "n.recover.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4966,7 +5293,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.a-types]",
-   "says": "not-sent app-bug > (nothing) > ok"
+   "says": "(opened: saved) > (saved)"
   },
   "n.recover.a-over": {
    "status": "kept",
@@ -5095,6 +5422,18 @@
    "line": "[n.result.p-account]",
    "says": "waiting checking > (the value is there)"
   },
+  "n.result.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-spell]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "n.result.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-fresh]",
+   "says": "(opened: saved) > (the value is there)"
+  },
   "n.result.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -5152,7 +5491,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.a-types]",
-   "says": "not-sent app-bug > ok > (the value is there)"
+   "says": "(opened: saved) > (the value is there)"
   },
   "n.result.a-over": {
    "status": "kept",
@@ -5281,6 +5620,18 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.p-account]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "n.cancel.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-spell]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "n.cancel.p-fresh": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-fresh]",
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "n.cancel.s-fail": {
@@ -5468,6 +5819,17 @@
    "line": "[n.docs.p-account]",
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
+  "n.docs.p-spell": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-spell]",
+   "says": "(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved"
+  },
+  "n.docs.p-fresh": {
+   "status": "never",
+   "why": "START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요",
+   "at": "docs/START-NODE.md :: callTx.vote(choice)"
+  },
   "n.docs.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -5507,7 +5869,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "n.docs.t-frozen": {
    "status": "kept",
@@ -5525,7 +5887,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.a-types]",
-   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+   "says": "(opened: saved) > (told: saved) > ok > not-sent app-bug"
   },
   "n.docs.a-over": {
    "status": "kept",

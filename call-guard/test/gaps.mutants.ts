@@ -124,7 +124,7 @@ const MUTATIONS: Mutation[] = [
   one('G88', 'I244', '요청이 만든 값을 옆에 안 둠', SAY, 'start/closing.ts', "if (e && made !== undefined && made !== null) await put(", "if (false as boolean) await put("),
   one('G89', 'I244', '갈라진 백업을 한 번 더 복구해도 고르지 못함', SAY, B, "if (parted.length && toldParted === which)", "if (false as boolean)"),
   one('G90', 'I245', '옆에 두기가 새 저장소로 안 감', ['test/aside.unit.ts'], 'start/aside.ts', "now: old === undefined ? next : Number(old)", "now: from"),
-  one('G91', 'I246', '노드가 거절한 뒤 회로 키를 안 봄 (끝없이 "다시 만들어 보세요")', SAY, S, "said.advice.code === 'node-refused' ? await keysChanged(given, press.contractAddress, circuits) : undefined", "undefined as Error | undefined"),
+  one('G91', 'I246', '노드가 거절한 뒤 회로 키를 안 봄 (끝없이 "다시 만들어 보세요")', SAY, S, "said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined", "undefined as Error | undefined"),
   one('G92', 'I247', 'Rejected로 온 잔액 부족을 사람의 거절로 읽음', SAY, L, "case 'Rejected': return wordsOf(x) ?? 'no';", "case 'Rejected': return 'no';"),
   one('G93', 'I247', 'InternalError의 말을 안 읽음', SAY, L, "default: return x && wordsOf(x);", "default: return undefined;"),
 ];

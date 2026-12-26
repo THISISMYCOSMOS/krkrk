@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { TransferOutput, TransferTools } from '../start/transfer.ts';
+import { sameAccount } from '../start/account.ts';
 import type { StartSession } from '../start/index.ts';
 import type { Hooks, WorldIo } from './start.fixture.ts';
 import { ACCOUNT, Device, Journal, edit, sdkOf, type Made, type More } from './deploy.fixture.ts';
@@ -46,7 +47,7 @@ export class PayDevice extends Device {
   }
   async pay(ways: Ways = {}, more: More & { hooks?: Hooks; tools?: Partial<TransferTools> } = {}): Promise<StartSession> {
     const { tools, hooks = {}, opts, timing, ...rest } = more, fake = sdkOf(this.io, hooks);
-    return this.open(hooks, { transferJournal: this.pays, transferTools: { paidIn: async () => [1], sameAccount: (a, b) => a === b, ...tools }, sdk: fake as any, ...rest, opts: { wallet: this.wallet(ways) as any, ...opts },
+    return this.open(hooks, { transferJournal: this.pays, transferTools: { paidIn: async () => [1], sameAccount, ...tools }, sdk: fake as any, ...rest, opts: { wallet: this.wallet(ways) as any, ...opts },
       timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, ...timing } });
   }
 }

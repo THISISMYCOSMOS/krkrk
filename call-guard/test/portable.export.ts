@@ -32,7 +32,7 @@ test('2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, 
   // x: a submitted entry of another network (never carried, 2.2.2)
   a.journal.m.set(kx, JSON.stringify({ ...base, key: kx, id: 'n1', contractAddress: A2, privateStateId: 'x', phase: 'submitted', scope: a.accountId, network: 'cd'.repeat(32), txIds: ['ab'], ttl: now, prevHash: 'p', nextHash: 'n', nextPrivateState: null }));
   // y: outside I26 (Map), stored through the vault ('opaque')
-  await a.vault.forContract(A2).set('y', new Map([['k', 1]]));
+  await a.vault.forContract(A2).set('y', { k: undefined });
   // z: an unscoped call still open on the pair (I29)
   await a.vault.forContract(A2).set('z', v(4));
   const legacy = keyOf(A2, 'z');

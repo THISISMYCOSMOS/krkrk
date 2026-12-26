@@ -9,7 +9,7 @@
 1. `startCallGuard`에 `onBackupNeeded`를 주거나 `backup: 'remind'`를 적으세요. 둘 다 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `'remind'`예요.
 2. 승인 창에서 거절한 요청의 `advice.code`는 이제 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 끊긴 지갑은 `wallet-locked`가 아니라 `wallet-disconnected`, 허용하지 않은 사이트는 `not-sent`가 아니라 `wallet-permission`이에요. `advice.text`만 보이는 앱은 바꿀 것이 없어요.
 3. 넘기기 전에 멈춘 키 교체의 `status`는 이제 `not-sent`예요.
-4. 백업 파일 형식은 그대로고 rc5와 서로 열려요.
+4. 백업 파일 형식은 그대로고 rc5와 서로 열려요. 새 기능(`version`, `Map` 같은 값)을 쓴 백업만 rc5가 받지 않아요.
 5. Node에서 `hold()`가 없는 직접 만든 `JournalStore`를 쓰면 `createCallGuard`가 시작하지 않아요. `hold()`를 만들거나, 프로세스를 하나만 띄우는 앱이면 `oneProcess: true`를 적으세요.
 6. 백업 저장소나 고른 파일이 봉투를 안 받으면 이제 **모든** 요청이 안 나가요(`backup-first`). 전처럼 첫 요청만 기다리게 하려면 `strict: false`를 적으세요(I248).
 7. 시작에 실패했을 때 `show(문장, e.setAside)`로 버튼을 주세요. 데이터를 열 수 없는 기기가 새로 시작할 길이에요(I245).
@@ -28,7 +28,7 @@
   - **키 교체:** 바뀐 것을 먼저 말하고, 증명 서버나 지갑이 답하지 않아도 그만둘 수 있어요(I201·I202). 앱 보기(`forApp()`)는 읽지 않은 서명 키를 덮거나 지우지 못해요. 새 API: `vault.keptSigningKey`, `forApp({ own })`(I204).
   - **참여:** 인덱서가 답하지 않으면 60초 뒤 `network-down`으로 끝나요(I203).
   - **전원이 끊긴 뒤(I207·I208):** 백업 기록도 돌아와서, 없는 다른 기기 때문에 멈추지 않아요. 둘째 자리에 못 쓰면 `onBackup`이 `storage-full`이나 `storage-unavailable`로 말해요. 새 API `vault.uncopied()`.
-  - **`Map`·`Set`·`Date`를 상태에 넣으면 저장할 때 거절해요(V-I20).** 전에는 참여한 뒤 백업에서야 실패했어요. `join`·`joinAsNew`는 `app-config`, `cg.vault`의 쓰기는 `JournalValueError`예요. 새 export `uncarried(value)`, `forApp({ landed })`, 경고 `not-carried`.
+  - **일지가 못 담는 값(클래스 인스턴스 등)을 상태에 넣으면 저장할 때 거절해요(V-I20).** 전에는 참여한 뒤 백업에서야 실패했어요. `join`·`joinAsNew`는 `app-config`, `cg.vault`의 쓰기는 `JournalValueError`예요. 새 export `uncarried(value)`, `forApp({ landed })`, 경고 `not-carried`.
   - **vault:** 새 저장소는 열기만 해서는 망을 정하지 않아요. 처음 쓸 때 적어요(V-I21). 비밀번호의 한글·악센트를 다른 꼴로 쳐도 열려요(V-I22). 프로필을 통째로 복사한 두 기기에서 앱이 바꾼 값도 갈라진 것으로 알아봐요(V-I23). `KeyMeta.opaqueHash`가 생겼어요(V-I24).
   - **두 번 된 것을 두 번이라고 말해요:** 거절된 단계가 늦게 들어갔을 때와, 옮겨 온 호출(`open()`) 옆에서 거절된 호출이 들어갔을 때 `double-landing`이에요.
   - **앱을 예전 판으로 되돌려 쓴 사람(I210):** `join({ adopt })`이 예전 저장소가 바뀐 것을 알아보고 `choose('old' | 'here')`를 줘요. `OldData.raw`가 생겼어요.
@@ -36,6 +36,13 @@
   - 인덱서와 지갑이 준 긴 글자는 자르고 제어 문자를 지워요.
   - **결과를 돌려준 뒤에 "알렸다"고 적어요(I206).** 결과를 받자마자 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내세요. 아니면 다음 실행의 같은 요청이 한 번 멈춰요.
 - **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. 0이라는 DUST는 30초까지만 막고 그 뒤에는 지갑이 정해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+- **앱이 더 말해 줄 수 있는 것 (I230–I235).** `docs/fixes/y-given.md`에 하나씩, 쓰는 법은 [START-DETAILS](START-DETAILS.md#앱이-더-말해-줄-수-있는-것)에 있어요. 안 쓰는 앱은 바꿀 것이 없어요.
+  - `callTxWith({ requestId, patchState })`, `batch(calls, { requestId, patchState })`: 누를 때마다 인자가 달라도 같은 요청으로 알아보고, 요청에 넣을 값을 앞 요청이 끝난 뒤에 써요.
+  - `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 `providers`: 종류가 다른 계약도 세션 하나, 백업 하나예요.
+  - `join(spec, { version, migrate })`, `joinAsNew(…, { version })`, `deploy({ version })`, 문구 코드 `app-outdated`, `KeyMeta.shape`: 상태의 모양을 바꾼 새 판. 옛 탭은 쓰지도 보내지도 않아요. **번호를 쓰기 시작한 기기에서는 0.1.1로 되돌리면 시작하지 않아요.**
+  - `join()`의 결과에 `acknowledge`가 있을 수 있어요: 앞 요청이 사람의 "확인"을 기다려서 새 판이 상태를 못 바꿀 때예요. `show(j.advice.text, j.acknowledge)`로 주세요.
+  - 지갑이 계정을 다른 표기로 줘도 같은 계정이에요.
+  - 비공개 상태에 `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열, `NaN`, `Infinity`를 넣을 수 있어요. 그런 값이 든 일지와 백업은 0.1.1이 읽지 못해요(손상됐다고 말하고 바꾸지 않아요).
 - **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
 - **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
 - **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.

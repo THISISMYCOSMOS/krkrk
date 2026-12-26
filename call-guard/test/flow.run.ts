@@ -125,7 +125,7 @@ await t('concurrent call() on one key: serialized (never two drives of one key a
   assert.equal(peak, 1); assert.equal(log.filter((x) => x === 'callTx').length, 2);
 });
 await t('state outside I26 at start: human, nothing sent', async () => {
-  const { flow, log } = setup({ calls: [], recs: [] }, { v: { m: new Map() } });
+  const { flow, log } = setup({ calls: [], recs: [] }, { v: { m: undefined } });
   const r = await flow.call(opts);
   assert.equal(r.status, 'human'); assert.equal(log.length, 0);
 });

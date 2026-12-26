@@ -292,18 +292,20 @@ if (!modelOnly) {
 
 // I26 (journalable range): over random values of the allowed range, decode(encode(x)) deep-equals x and the state
 // hash is injective (equal hashes <=> equal values; key order ignored). The leaf domain is kept small so equal and
-// near-equal pairs (1 vs 1n vs "1", [] vs {}, bytes vs array, tag-like keys) actually meet. Any value with a Map, Set,
-// Date, class instance, NaN, Infinity, -0, nested undefined or a tag-only object somewhere inside is refused.
+// near-equal pairs (1 vs 1n vs "1", [] vs {}, bytes vs array, tag-like keys, a Map vs its list of pairs) actually meet. Any value with a
+// class instance, a function, an invalid Date or undefined somewhere inside is refused. (I235; test/values.unit.ts asks the official store itself.)
 {
   const keyJ = fc.constantFrom('a', 'b', '1', '10', '$b', '$u', 'x y');
   const leafJ = fc.oneof(fc.constant(null), fc.boolean(), fc.constantFrom('', '1', 'a', '$b'), fc.integer({ min: -2, max: 2 }), fc.constantFrom(0.5, -1.25, 1e21),
-    fc.bigInt({ min: -2n, max: 2n }), fc.uint8Array({ maxLength: 2, max: 1 }));
-  const noTagOnly = (o: Record<string, unknown>) => { const k = Object.keys(o); return !(k.length === 1 && (k[0] === '$b' || k[0] === '$u')); };
+    fc.bigInt({ min: -2n, max: 2n }), fc.uint8Array({ maxLength: 2, max: 1 }),
+    fc.constantFrom(-0, NaN, Infinity), fc.integer({ min: 0, max: 2 }).map((n) => new Date(n)), fc.uint16Array({ maxLength: 2, max: 1 }));
   const { treeJ } = fc.letrec<{ treeJ: unknown }>((tie) => ({
     treeJ: fc.oneof({ depthSize: 'small', withCrossShrink: true }, leafJ, fc.array(tie('treeJ'), { maxLength: 3 }),
-      fc.dictionary(keyJ, tie('treeJ'), { maxKeys: 3, noNullPrototype: true }).filter(noTagOnly)),
+      fc.dictionary(keyJ, tie('treeJ'), { maxKeys: 3, noNullPrototype: true }),
+      fc.array(tie('treeJ'), { maxLength: 3 }).map((l) => new Set(l)), fc.array(fc.tuple(tie('treeJ'), tie('treeJ')), { maxLength: 2 }).map((l) => new Map(l))),
   }));
-  const eqJ = (x: unknown, y: unknown) => { try { assert.deepStrictEqual(x, y); return true; } catch { return false; } };
+  const inOrder = (x: any): any => (x instanceof Map || x instanceof Set ? { [`<${x.constructor.name}>`]: [...x].map(inOrder) } : Array.isArray(x) ? x.map(inOrder) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inOrder(v)])) : x); // the order of a Map counts
+  const eqJ = (x: unknown, y: unknown) => { try { assert.deepStrictEqual(inOrder(x), inOrder(y)); return true; } catch { return false; } };
   await prop('I26 allowed range: assertJournalable accepts, decode(encode(x)) deep-equals x', fc.tuple(treeJ), (x) => {
     assertJournalable(x); assert.deepStrictEqual(decode(encode(x)), x);
   });
@@ -312,9 +314,9 @@ if (!modelOnly) {
     assert.equal(stateHash(x) === stateHash(y), eqJ(x, y));
     const rev = decode(encode(x)); assert.equal(stateHash(rev), stateHash(x)); // what the journal gives back hashes the same
   });
-  const poison = fc.constantFrom<[string, () => unknown]>(['Map', () => new Map([[1, 2]])], ['Set', () => new Set()], ['Date', () => new Date(0)],
-    ['class', () => new (class P { a = 1; })()], ['NaN', () => NaN], ['Infinity', () => -Infinity], ['-0', () => -0], ['undefined', () => undefined],
-    ['tag', () => ({ $u: 'ff' })], ['Uint16Array', () => new Uint16Array(1)]);
+  const poison = fc.constantFrom<[string, () => unknown]>(['BigInt64Array', () => new BigInt64Array(1)], ['invalid Date', () => new Date(NaN)], ['a Map with a function', () => new Map([[1, () => 1]])],
+    ['class', () => new (class P { a = 1; })()], ['ArrayBuffer', () => new ArrayBuffer(1)], ['function', () => () => 1], ['undefined', () => undefined],
+    ['a RegExp in use', () => Object.assign(/a/g, { lastIndex: 1 })], ['a Set with undefined', () => new Set([undefined])]);
   await prop('I26 a value outside the range anywhere inside is refused with its path', fc.tuple(treeJ, poison, fc.array(fc.oneof(keyJ, fc.nat({ max: 2 })), { maxLength: 3 })), (x, [what, make], steps) => {
     if (!steps.length && what === 'undefined') return; // undefined at the top means "no private state" (allowed)
     // put the poison at a path built from steps (objects: key, arrays: index), creating containers as needed
@@ -324,7 +326,7 @@ if (!modelOnly) {
       cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : '{#1}'; // a place, never the key's name
     }
     cur[k] = make();
-    assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && (e.path === path || path.startsWith(e.path)) /* or a tag-only parent ({ $u: ... }) on the way */, path);
+    assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && e.path.startsWith(path), path);
   });
 }
 
@@ -595,7 +597,8 @@ const callA = fc.record({
   // (APIError 'Disconnected'): it may land
   // silent / silentLost (I49, ACCEPTANCE-RC3-R2 N1): the wallet relayed the bytes / nothing left, and submitTx does not answer:
   // never, or in a later step ('answer') or while another tab works ('tabs')
-  arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'no', '?'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again)
+  arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'no', '?', '#d', '#d', '#d'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again); #d: a new argument at every press, and requestId 'd' (I230)
+  patch: fc.integer({ min: 0, max: 3 }).map((x) => x === 0), // I231: with a patchState that writes a new input
   again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'refused', 'relayRefused', 'thenRefused', 'silent', 'silentLost', 'err'), // (thenRefused: taken the first time they go again, refused after that: I174) what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
 });
 /** What a silent wallet says in the end: accepted, refused, an error without a meaning, or accepted under an id the entry does not have. */
@@ -696,13 +699,14 @@ const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pen
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
 const big = (_k: string, x: unknown) => (typeof x === 'bigint' ? String(x) : x);
 /** I50, restated independently of src/core/request.ts: a request by its circuit and arguments ('?': not known), and whether two are the same one. */
-const reqOf = (s: { arg?: string; circ?: string }) => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : [s.arg ?? 'yes', 1n] });
-const reqName = (o: { circuitId: string; args?: unknown[] }) => `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
+let nonces = 0;
+const reqOf = (s: { arg?: string; circ?: string }): { circuitId: string; args: unknown[]; requestId?: string } => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : s.arg?.startsWith('#') ? [++nonces, 1n] : [s.arg ?? 'yes', 1n], ...(s.arg?.startsWith('#') ? { requestId: s.arg.slice(1) } : {}) });
+const reqName = (o: { circuitId: string; args?: unknown[]; requestId?: string }) => o.requestId !== undefined ? `${o.circuitId}(#${o.requestId})` : `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
 const sameReq = (a: string, b: string) => (a.split('(')[0] !== b.split('(')[0] ? false : a.includes('?') || b.includes('?') ? undefined : a === b);
 /** I55: what the circuit of call `tag` returned (every fourth one something the journal cannot carry), and what circuitResult() may say of it. */
 const RET = 'RET-private-';
-const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4; return k === 0 ? new Map([[RET + tag, 1n]]) : k === 1 ? undefined : k === 2 ? [{ [RET + tag]: BigInt(tag.slice(1)) }, new Uint8Array([Number(tag.slice(1)) % 256])] : `${RET}${tag}`; };
-const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : returnOf(tx.tag) instanceof Map ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
+const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4; return k === 0 ? new (class { [x: string]: unknown; constructor() { this[RET + tag] = 1n; } })() : k === 1 ? undefined : k === 2 ? [{ [RET + tag]: BigInt(tag.slice(1)) }, new Uint8Array([Number(tag.slice(1)) % 256])] : `${RET}${tag}`; };
+const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : Number(tx.tag.slice(1)) % 4 === 0 ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; /** I174: a hand-over of it ended for its caller without the wallet refusing it. */ took?: boolean; hands?: number; noRun?: string; noRes?: boolean }
@@ -734,6 +738,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     human: new Set<string>(),       // tags the developer handled with resolve/discard
     humanSet: new Set<string>(),    // states written by resolve({ set })
     external: new Set<string>(),    // states written outside call-guard
+    patched: new Map<string, string>(), // I231: states made by a patchState (a write of the app too, and in external), and the account whose store has it
     knownLeft: new Set<string>(), // reservations left by a failed journal.remove (known gap I20)
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1; 'eio' step)
     corrupted: new Map<string, string>(), // journal key -> the entry's bytes before it was made unreadable ('corrupt' step)
@@ -927,7 +932,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
           const tx = W.byTag.get(x.tag);
           if (tx && tx.acct !== a) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${a}'s store`);
-          if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
+          if (W.patched.has(x.tag)) { W.patched.set(x.tag, a); count('I231 stored what patchState made'); const own = (await Promise.all(cands.map(rawGet))).some((e) => e?.owner?.run === run && e.phase === 'reserved'); if (!own) bad('I231 a patch stored while the slot is not its own call\'s reservation: built on by an earlier call'); }
+          else if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
         }
         st.set(k, x); await hook('set:after');
       },
@@ -1068,8 +1074,10 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     async createUnprovenCallTx(p: any, o: any) {
       await hook('build');
       const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
+      if ('requestId' in o || 'patchState' in o) bad('I230 what is given to call-guard reached the SDK');
+      if (s.wants && W.patched.get(s.wants) === store.acct()) { if (cur.tag !== s.wants) bad(`I231 built on ${cur.tag}, not on what its patchState made (${s.wants})`); count('I231 built on what patchState made'); }
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era, req: reqName(o) };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era, req: reqName(reqOf(s)) };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
@@ -1174,8 +1182,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     // (the module's memory of refusals is one here, so a second LIVE guard ('tabs') shares its page's clock: a page's own refusals)
     const origin = o.origin ?? pid * 1e13; const clock = { mono: () => W.now - origin, wall: () => W.now, sleep: async (ms: number) => { if (dead.has(run)) return never;  W.now += Math.max(ms, 1_700); count('RC3#2 held'); W.asleep++; await hook('hold'); await new Promise((r) => setImmediate(r)); W.asleep--; } };
     const pressed = async (o: any, f: () => Promise<any>) => { const q = { run, ps: o.privateStateId, scope, req: o.phase === 'submitted' ? undefined : reqName(o) }; W.presses.push(q); try { return await f(); } finally { if (!dead.has(run)) W.presses.splice(W.presses.indexOf(q), 1); } };
+    // I231: a new input at every press; it is a write of the app (W.external), made by the guard: never while an earlier call built on the state is open
+    const patched = (o: any) => { const tag = `p${++W.n}`; return { ...o, step: { ...o.step, wants: tag }, patchState: async (st: any) => {
+      if (st.tag === tag) return st; W.delta.set(tag, 0); W.parent.set(tag, st.tag); W.external.add(tag); W.patched.set(tag, ''); count('I231 patchState ran');
+      return v(st.total, tag, st.tag);
+    } }; };
     const listed55 = <G extends ReturnType<typeof createGuardCore>>(g: G): G => { guards.push(g); return g; };
-    const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: (o: any) => pressed(o, () => g.callTx(o)), open: (o: any) => pressed(o, () => g.open(o)) });
+    const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: (o: any) => pressed(o, () => g.callTx(o.step?.patch ? patched(o) : o)), open: (o: any) => pressed(o, () => g.open(o)) });
     return { run, origin, guard: press(listed55(createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock, holdUntold: hold }))) };
   }
   let P = proc();
@@ -1763,7 +1776,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null, again: 'ok', gap: { sec: 60, rec: false } };
         const c = attempt < s.tries.length ? s.tries[attempt] : clean; if (attempt >= s.tries.length) W.down = false;
         if (attempt > 20 && attempt % 10 === 0) kill(); // a reservation of a live process (left by a failed remove, I20)
-        const before = new Set(W.told); const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf({}), step: c }), c.cut);
+        const before = new Set(W.told); const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf({}), step: { ...c, arg: undefined, circ: undefined } }), c.cut);
         await afterCall(r, { ...c, arg: undefined, circ: undefined });
         const st = r.e instanceof PendingCallError ? r.e.settled : undefined;
         if (r.v) { done = true; count('press:stored'); }
@@ -2023,7 +2036,10 @@ const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 // Unreadable (corrupted) and EIO entries: blocked, nothing changed, settled once repaired; discard(key) removes an
 // unreadable one. A switch while proving (store following the wallet + scopeNow, and stores bound to their account).
 const partialCrashed = { ...crashedCall, fate: 'partial' };
+const callStep231 = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: null, sw: null, circ: 'x', patch: true, again: 'ok' };
 const A9_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
+  // I231 (FC_SEED=11): the lock is taken over while the wallet is asked for its account, right before the patched state is written
+  [false, [{ ...callStep231, arg: 'yes' }, { t: 'carry', ps: 'a' }, { ...callStep231, arg: 'yes', cut: { kind: 'lose', point: 'scopeNow', nth: 2 } }, { t: 'reconcileA', point: 'observe', nth: 1 }], true, false],
   [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'restore', ps: 'a' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true }, { t: 'reconcile', cut: null }], false, false],
   [false, [partialCrashed, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 3 }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }], false, false],
   [false, [crashedCall, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh', allow: true }, { t: 'resolve', ps: 'a', action: 'set', seen: 'fresh' }, { t: 'reconcile', cut: null }], false, false],

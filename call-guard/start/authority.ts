@@ -14,6 +14,7 @@
 //         takes no writes just then, says it again when it is opened, and never goes silent;
 //   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests).
 import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
+import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
@@ -27,6 +28,8 @@ export interface AuthoritySpec {
   contractAddress: string; compiledContract: unknown;
   /** The new maintenance signing key. Left out: a new one is drawn. */
   signingKey?: unknown;
+  /** As in join() (I233). */
+  providers?: ContractProviders;
 }
 /** ok: the chain shows the new key, and this device holds it. ok: false: `advice` is what to show. No key is ever in it. */
 export type AuthorityOutcome =
@@ -170,6 +173,7 @@ export function createAuthority(d: AuthorityDeps) {
 
   async function replace(spec: AuthoritySpec): Promise<AuthorityOutcome> {
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || !spec.compiledContract) throw new Error('call-guard/start: replaceAuthority({ contractAddress, compiledContract })');
+    const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: replaceAuthority: ${bad}`);
     const address = spec.contractAddress.toLowerCase();
     const no = (code: AdviceCode, sendAgain: boolean, error: unknown, status: CallStatus = statusOf(code)): AuthorityOutcome => ({ ok: false, contractAddress: address, status, sendAgain, advice: say(code), error });
     /** Nothing of it was handed over: the words of any other press (I240). */
@@ -220,7 +224,7 @@ export function createAuthority(d: AuthorityDeps) {
         const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
         let ended = false, failed: unknown;
-        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...d.providers, walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, (error) => { ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
+        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, (error) => { ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = new TurnCancelledError();
         const why_ = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };

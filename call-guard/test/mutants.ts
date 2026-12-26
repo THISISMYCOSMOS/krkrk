@@ -191,7 +191,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: '    if (otherScope(e, scope) && !(opts?.force && opts.allowOtherScope === true)) throw', to: '    if (otherScope(e, scope) && !opts?.force) throw' }] },
   // 0.1.1 (Fable 4fbb9c4 W1, 8229cb2 W1): I28-I35.
   { id: 'X22', name: 'otherScope를 옛 정의로 (scope 없는 항목을 scope guard가 "예전처럼" 정리)', inv: 'I29', patches: [
-    { file: D, from: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;', to: 'export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== undefined && e.scope !== scope;' }] },
+    { file: D, from: '=> e.scope !== scope && !(e.privateStateId', to: '=> e.scope !== undefined && e.scope !== scope && !(e.privateStateId' }] },
   { id: 'X23', name: 'ps.set 직전 scopeNow 확인 빼기 (읽은 뒤 계정이 바뀌어도 씀)', inv: 'I28', patches: [
     { file: G, from: "      const gate = await scopeHere('before saving its private state'); if (!gate.ok) return keep(gate);\n", to: '' }] },
   { id: 'X24', name: 'ps.set 뒤 scopeNow 확인 빼기 (쓰는 도중 바뀌어도 일지를 지움)', inv: 'I28', patches: [
@@ -574,7 +574,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'own && clock.mono() < end; own', to: 'own; own' }] },
   // ACCEPTANCE-RC3: the advice that was missing, and #9 (the start side)
   { id: 'X131', name: 'ACCEPTANCE-RC3: 지갑이 잠겨도 권고 없이 그대로 던짐 (계정 이름 "undefined"로도 시작)', inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "  const accountId = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const accountId = String(await wallet.getCoinPublicKey());' }] },
+    { file: SI, from: "  const spelled = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const spelled = String(await wallet.getCoinPublicKey());' }] },
   { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SA, from: "export function codeOfCause(err: unknown): AdviceCode | undefined { const why = whyOf(err); return why === 'again' ? undefined : why?.code; }", to: 'export function codeOfCause(err: unknown): AdviceCode | undefined { return undefined; }' }] },
   { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
@@ -655,7 +655,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X170', name: '다시 보낸 뒤 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음 (X100의 다른 고리)', inv: 'I7/I47', patches: [
     { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "    holdUntold: true, tellLater: true,\n", to: "    holdUntold: false,\n" }] },
+    { file: SI, from: "    holdUntold: true, tellLater: true, beforeState", to: "    holdUntold: false, beforeState" }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }],
     // I54: a request that is not sent yet is a row of its own
@@ -848,7 +848,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X334', name: 'I56: tag() 없는 일지에서 인자의 맨 해시를 이름으로 씀', inv: 'I56', tests: PLAIN_TESTS, patches: [
     { file: G, from: 'return sha256hex(slotText(of, contractAddress, r, false));', to: 'return sha256hex(slotText(of, contractAddress, r, true));' }] },
   { id: 'X335', name: '시작 길: 비공개 상태 없는 계약에 들어가며 서명 열쇠를 만들어 저장함 (백업하라는 말이 나옴)', inv: 'I56', tests: START_TESTS, patches: [
-    { file: SI, from: '{ ...providers, privateStateProvider: noNewKey }', to: 'providers' }] },
+    { file: SI, from: '{ privateStateProvider: noNewKey }', to: '{}' }] },
   { id: 'X336', name: '시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함', inv: 'I56', tests: START_TESTS, patches: [
     { file: SA, from: "  ...(r.entry?.privateStateId === '' ? { plain: true } : {}),\n", to: '' }] },
   { id: 'X338', name: 'I56: open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리)', inv: 'I56', tests: PLAIN_TESTS, patches: [

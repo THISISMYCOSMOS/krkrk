@@ -36,12 +36,19 @@ function text(x: unknown, seen: Set<object>): string {
 
 /** One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). */
 export interface Request { circuitId: string; text: string | null }
-export function requestOf(circuitId: string, args: unknown): Request {
+/**
+ * I230: requestId, the app's own name for the request, stands in the place of the arguments: an argument that is new at every press (a random
+ * nonce, the time) would make every press another request. The '#' keeps a name apart from every list of arguments. Never journaled in clear, as they are not.
+ */
+export function requestOf(circuitId: string, args: unknown, requestId?: string): Request {
+  if (requestId !== undefined) return { circuitId, text: `#${text([circuitId, requestId.normalize('NFC')], new Set())}` };
   if (args !== undefined && !Array.isArray(args)) return { circuitId, text: null };
   try { return { circuitId, text: text([circuitId, ...(args ?? [])], new Set()) }; } catch { return { circuitId, text: null }; }
 }
+/** I230: why this is no name for a request, or null. */
+export const badRequestId = (x: unknown): string | null => (x === undefined || (typeof x === 'string' && x.trim() !== '' && x.length <= 200) ? null : 'requestId must be a text of 1 to 200 characters, the same at every press of the same request');
 /**
- * I56: what names the slot of a call without private state: account, contract, circuit and arguments. null arguments (they
+ * I56: what names the slot of a call without private state: account, contract, circuit and arguments (or requestId: I230). null arguments (they
  * cannot be told apart): one slot for the circuit. For JournalStore.tag(), never journaled or shown.
  */
 export const slotText = (scope: string | undefined, contractAddress: string, r: Request, perRequest: boolean): string =>

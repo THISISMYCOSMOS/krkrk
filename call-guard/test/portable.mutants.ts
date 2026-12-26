@@ -59,7 +59,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X1', name: 'networkId 검사 빼기 (다른 networkId의 백업을 받음)', rule: '3.3 row 2', patches: [
     { file: I, from: '  if (p.network.networkId !== ctx.networkId) return', to: '  if (false) return' }] },
   { id: 'X2', name: '계정 검사 빼기 (다른 scope의 백업을 받음)', rule: '3.3 row 2', patches: [
-    { file: I, from: "  if (p.source.scope !== scope) return wholeFile('foreign',", to: "  if (false) return wholeFile('foreign'," }] },
+    { file: I, from: "  if (!sameScope(p.source.scope, scope)) return wholeFile('foreign',", to: "  if (false) return wholeFile('foreign'," }] },
   { id: 'X3', name: '망을 못 읽어도 백업의 망으로 진행 (ImportOfflineError 없음)', rule: '3.2.1, 0.10.1', patches: [
     { file: I, from: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err), err); }', to: 'genesis = normGenesis(a.genesis); origin = a.origin; } catch { genesis = p.network.genesis; }' }] },
   { id: 'X4', name: 'vault foreign-network를 busy로 안 봄', rule: '3.3 row 3', patches: [

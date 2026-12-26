@@ -15,14 +15,15 @@
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
-import { openBox, verifyContents, type Contents } from './inner.ts';
+import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
+import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { leadsTo, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
-import type { Expect, PortMeta, Slot, VaultPort } from './vault-port.ts';
+import { pointFields, type Expect, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
 export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown' | 'carried';
 /**
@@ -33,7 +34,7 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
  * busy: 'other-network' (this vault holds another network's states), 'entry-unreadable', 'tell-first' (I35), 'open-call', 'era', 'no-point', 'no-deploys' (I64: the file carries a deployment, and this
  * import was given no journal of deployments).
  */
-export type ImportWhy = 'file' | 'password' | 'contents' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
+export type ImportWhy = 'file' | 'password' | 'contents' | 'newer' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
@@ -208,8 +209,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (!list || list.some((a) => !ADDRESS.test(a))) throw new PortableConfigError('ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
     allowed = new Set(list);
   }
-  let p: BackupPayload, c: Contents;
-  try { const keys = ctx.keys ?? keyring(), o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, o.password, keys); }
+  const keys = ctx.keys ?? keyring(); let p: BackupPayload, c: Contents, password: string;
+  try { const o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, password = o.password, keys); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
@@ -224,7 +225,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', 'restarted', head);
   }
   const vault = ctx.vault, scope = vault.scope;
-  if (p.source.scope !== scope) return wholeFile('foreign', 'a backup of another account', 'account', head);
+  if (!sameScope(p.source.scope, scope)) return wholeFile('foreign', 'a backup of another account', 'account', head);
+  if (p.source.scope !== scope) { p = respelled(p, scope); c = await verifyContents(p, password, keys); } // I232: checked as it was made, and once more under the names it has here
 
   // device facts for verdict 3
   const pend = await ctx.guard.pending();
@@ -297,13 +299,13 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     for (const pt of k.points) {
       const key = keyOf(k.contractAddress, pt.privateStateId, scope);
       inPoints.add(key);
-      const b: PortMeta = { root: pt.root, lineage: pt.lineage, generation: pt.generation, ancestry: pt.ancestry, ...(pt.by ? { by: pt.by } : {}), ...(pt.past ? { past: pt.past } : {}), stateHash: pt.stateHash, ...(pt.tombstone ? { tombstone: true as const } : {}) };
+      const b: PortMeta = pointFields(pt);
       await judgeOne({ kind: 'state', key, contractAddress: k.contractAddress, privateStateId: pt.privateStateId }, b, c.states.get(key) ?? null, c.carried.get(key), `${k.contractAddress}\u0000${pt.privateStateId}`, { contractAddress: k.contractAddress, privateStateId: pt.privateStateId }, c.asides.get(key));
     }
   }
   // 3.3.3: signing keys use the same table without the journal / era conditions and without 10
   for (const pt of p.signingKeys?.points ?? []) {
-    const b: PortMeta = { root: pt.root, lineage: pt.lineage, generation: pt.generation, ancestry: pt.ancestry, ...(pt.by ? { by: pt.by } : {}), ...(pt.past ? { past: pt.past } : {}), stateHash: pt.stateHash, ...(pt.tombstone ? { tombstone: true as const } : {}) };
+    const b: PortMeta = pointFields(pt);
     await judgeOne({ kind: 'signing', key: `signing-key:${pt.contractAddress}`, contractAddress: pt.contractAddress }, b, c.signing.get(pt.contractAddress) ?? null, undefined, null, { contractAddress: pt.contractAddress, signingKey: true });
   }
   const rows = plans.map((x) => x.row);
@@ -517,7 +519,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
         if (!now || now.stateHash !== x.b.stateHash) throw new PortRaceError('the key changed after this import wrote it');
         // a fresh key goes back to no state: a tombstone point on a lineage of this vault, after the backup's point,
         // marked undone (REPORT §2 사): R reads it as no record, so this backup (or any other) is fresh there next time
-        const back: PortMeta = x.d ? { root: x.d.root, lineage: x.d.lineage, generation: x.d.generation, ancestry: x.d.ancestry, ...(x.d.by ? { by: x.d.by } : {}), ...(x.d.past ? { past: x.d.past } : {}), stateHash: x.d.stateHash, ...(x.d.tombstone ? { tombstone: true as const } : {}), ...(x.d.tombstone && x.d.undone ? { undone: true as const } : {}) }
+        const back: PortMeta = x.d ? { ...pointFields(x.d), ...(x.d.tombstone && x.d.undone ? { undone: true as const } : {}) }
           : { root: x.b.root, lineage: `${ctx.vault.vaultId}.${globalThis.crypto.randomUUID()}`, generation: x.b.generation + 1, ancestry: [{ lineage: x.b.lineage, generation: x.b.generation }, ...x.b.ancestry].slice(0, 16), stateHash: 'absent', tombstone: true, undone: true };
         await ctx.vault.importRecord(x.slot, x.d ? prev.get(x) ?? null : null, back, { generation: now.generation, stateHash: now.stateHash }, 'copy');
         x.row.outcome = 'undone';

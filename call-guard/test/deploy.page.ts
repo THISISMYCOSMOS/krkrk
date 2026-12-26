@@ -1,4 +1,5 @@
 // The page of test/deploy.browser.ts: startCallGuard with the browser's own storage and locks; fake midnight-js, wallet, chain.
+import { Buffer } from 'buffer';
 import { startCallGuard } from '../start/index.ts';
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 const post = async (p: string, b: unknown) => (await fetch(p, { method: 'POST', body: JSON.stringify(b) })).json();
@@ -25,9 +26,12 @@ const cg = await startCallGuard({ backup: 'remind', providers, name: 'deploy-dap
   },
 });
 told.push(...cg.recovered.map(row));
+/** I235: what comes back is what was given, from a store and a journal in IndexedDB. */
+const STATE = () => ({ n: 1n, seen: new Map([['r1', new Set([1n])]]), at: new Date(5), raw: Buffer.from('hi'), wide: new Uint16Array([1, 500]), least: Infinity });
+const whole = (x: any): boolean => x.n === 1n && x.seen instanceof Map && x.seen.get('r1') instanceof Set && x.seen.get('r1').has(1n) && x.at instanceof Date && x.at.getTime() === 5 && Buffer.isBuffer(x.raw) && x.raw instanceof Buffer && x.raw.toString('utf8') === 'hi' && x.wide instanceof Uint16Array && x.wide[1] === 500 && x.least === Infinity;
 (window as any).t = {
   ready: true, told: () => told, canCancel: () => !!cancel, cancel: () => cancel!(),
   stall: (on: boolean) => { if (on) proof = new Promise((r) => { answer = r; }); else { answer(); proof = undefined; } },
-  deploy: async (plain: boolean) => { const r = await cg.deploy({ compiledContract: {}, ...(plain ? { kind: 'token' } : { privateStateId: 'owner', initialPrivateState: { n: 1n } }) }); return r.ok ? { ok: true, contractAddress: r.contractAddress } : { ok: false, status: r.status, code: r.advice.code, contractAddress: r.contractAddress, why: String((r.error as any)?.stack ?? r.error).slice(0, 600) }; },
-  held: async (a: string) => { const k: any = await cg.vault.getSigningKey(a as any); return { key: !k ? 'none' : k.value === await own(a) ? 'its own' : 'WRONG', state: (await cg.vault.forContract(a).get('owner')) !== null }; },
+  deploy: async (plain: boolean) => { const r = await cg.deploy({ compiledContract: {}, ...(plain ? { kind: 'token' } : { privateStateId: 'owner', initialPrivateState: STATE() }) }); return r.ok ? { ok: true, contractAddress: r.contractAddress } : { ok: false, status: r.status, code: r.advice.code, contractAddress: r.contractAddress, why: String((r.error as any)?.stack ?? r.error).slice(0, 600) }; },
+  held: async (a: string) => { const k: any = await cg.vault.getSigningKey(a as any); return { key: !k ? 'none' : k.value === await own(a) ? 'its own' : 'WRONG', state: await cg.vault.forContract(a).get('owner').then((x: any) => x !== null && (whole(x) || 'NOT WHOLE')) }; },
 };

@@ -335,7 +335,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     const sdk2: any = {
       createUnprovenCallTx: async () => { if (c.build === 'throw') throw new Error('witness threw'); if (c.build === 'primitive') throw 'witness threw a string'; // eslint-disable-line no-throw-literal
         const id = c.build === 'nonhex' ? 'not-hex!' : `ab${(2 + builds).toString(16).padStart(2, '0')}`; const k = builds++; c.onBuild?.(k, landed); // one tx id per call, as real ones
-        return { private: { nextPrivateState: c.build === 'map' ? { total: new Map() } : { total: st.total + 1n }, unprovenTx: { id, ttl: c.build === 'nottl' ? undefined : c.build === 'secondsTtl' ? Math.floor((Date.now() + 600_000) / 1000) : Date.now() + 600_000 } } }; },
+        return { private: { nextPrivateState: c.build === 'map' ? { total: { a: undefined } } : { total: st.total + 1n }, unprovenTx: { id, ttl: c.build === 'nottl' ? undefined : c.build === 'secondsTtl' ? Math.floor((Date.now() + 600_000) / 1000) : Date.now() + 600_000 } } }; },
       submitTxAsync: async (p: any, o: any) => { try { return await p.midnightProvider.submitTx(o.unprovenTx); } catch (x) { if (c.wrap) throw Object.assign(new Error('Provider failed: midnightProvider.submitTx'), { code: 'PROVIDER_FAILED' }); throw x; } },
       inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: ['n1'], dust: [] }) };
     const ch: any = { genesis: async () => { if (c.genesisDown) throw new Error('ECONNREFUSED indexer'); return 'g'; },
@@ -795,7 +795,7 @@ landOnSubmit = true; nodeBehaviour = 'accept'; chainNow = new Date('2026-12-19T1
   const base = { contractAddress: 'c1', privateStateId: 'ps', circuitId: 'deposit', txIds: ['0xAB0001'], ttl: TTL, nextPrivateState: next, prevPrivateState: prev };
   const refused: [string, any, RegExp][] = [
     ['no txIds', { ...base, txIds: [] }, /txIds/], ['non-hex id', { ...base, txIds: ['zz'] }, /txIds/], ['no TTL', { ...base, ttl: undefined }, /TTL/],
-    ['both prev forms', { ...base, prevHash: 'h' }, /not both/], ['Map in the state', { ...base, nextPrivateState: { m: new Map() } }, /cannot store exactly/],
+    ['both prev forms', { ...base, prevHash: 'h' }, /not both/], ['a function in the state', { ...base, nextPrivateState: { m: () => 1 } }, /cannot store exactly/],
     ['bad phase', { ...base, phase: 'built' }, /phase/], ['no circuitId', { ...base, circuitId: '' }, /circuitId/], ['nothing', undefined, /needs/],
     // FABLE-REVIEW-G: a TTL in seconds (1970 as ms, recommendation 1, I42 ④), a carried 'submitted' call without the state it
     // was built on (must-fix 2, I42 ③), an empty era

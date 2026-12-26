@@ -88,7 +88,7 @@ export const buildDeploy = (io: WorldIo, made: Made[], ttlMs = 600_000) => async
   if (typeof p.walletProvider.getEncryptionPublicKey() !== 'string' || ('initialPrivateState' in o) !== ('privateStateId' in o)) throw new Error('not what createUnprovenDeployTx takes');
   if (o.args?.[0] === 'throws') throw new Error('constructor assert');
   const tx = randomBytes(32).toString('hex'), address = randomBytes(32).toString('hex'), key = o.signingKey ?? { tag: 'schnorr', value: randomBytes(32).toString('hex') };
-  const state = o.args?.[0] === 'no state' || (!('initialPrivateState' in o) && o.args?.[0] !== 'a state all the same') ? undefined : o.args?.[0] === 'a Map' ? { m: new Map() } : { ...o.initialPrivateState, args: o.args ?? [], secret: randomBytes(16).toString('hex') };
+  const state = o.args?.[0] === 'no state' || (!('initialPrivateState' in o) && o.args?.[0] !== 'a state all the same') ? undefined : o.args?.[0] === 'a function' ? { m: () => 1 } : { ...o.initialPrivateState, args: o.args ?? [], secret: randomBytes(16).toString('hex') };
   made.push({ address, key, state, tx });
   return { era: 'v9', public: { contractAddress: address, initialContractState: 'cs' }, private: { signingKey: key, initialPrivateState: state, unprovenTx: { id: tx, ttl: io.read().chainTime + ttlMs } } };
 };

@@ -10,6 +10,7 @@ import { relation } from '../portable/relation.ts';
 import { PW, ADDR_A, ADDR_B, G1, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
+import { oddHash } from '../vault/hash.ts';
 
 const key = (addr: string, id: string, scope = 'acct-1') => keyOf(addr.toLowerCase(), id, scope);
 const SK1 = { tag: 'schnorr', value: '11'.repeat(32) } as any;
@@ -52,7 +53,7 @@ const ops: Op[] = [
   { name: 'remove', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).remove('k'), id: 'k', before: { n: 1n }, after: null },
   { name: 'set(null) = remove', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', null), id: 'k', before: { n: 1n }, after: null },
   { name: 'same value again', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', { n: 1n }), id: 'k', before: { n: 1n }, after: { n: 1n } },
-  { name: 'opaque value (Map)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', new Map([[1, 'x']])), id: 'k', before: { n: 1n }, after: new Map([[1, 'x']]) },
+  { name: 'opaque value (undefined inside)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); }, run: (v) => v.forContract(ADDR_A).set('k', { x: undefined }), id: 'k', before: { n: 1n }, after: { x: undefined } },
   { name: 'clear() (two keys)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); await v.forContract(ADDR_A).set('j', { n: 9n }); }, run: (v) => v.forContract(ADDR_A).clear(), id: 'k', before: { n: 1n }, after: null },
   { name: 'create() on a new key (N1)', pre: async () => {}, run: (v) => v.create(ADDR_A, 'k', { n: 1n }), id: 'k', before: null, after: { n: 1n } },
   { name: 'create() after remove (N1)', pre: async (v) => { await v.forContract(ADDR_A).set('k', { n: 1n }); await v.forContract(ADDR_A).remove('k'); }, run: (v) => v.create(ADDR_A, 'k', { n: 2n }), id: 'k', before: null, after: { n: 2n } },
@@ -182,24 +183,29 @@ await check('V-I7: the bare official provider (same name/account/password) reads
 });
 
 // ---------- V-I8 no refusal by value
-await check(`V-I8: Map / Set / Date / Buffer / nested undefined are stored and counted ('opaque'); get gives them back; environment lists them; Level's own refusal writes nothing`, async () => {
+await check(`V-I8: undefined inside a value, in every kind of holder, is stored and counted ('opaque'); get gives them back; environment lists them; Level's own refusal writes nothing`, async () => {
   const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
-  const vals: unknown[] = [new Map([[1n, 'a']]), new Set([1, 2]), new Date(5), Buffer.from('ab'), { a: undefined, b: 1 }];
+  const vals: unknown[] = [new Map([[1n, undefined]]), new Set([undefined, 2]), [new Date(5), undefined], [Buffer.from('ab'), undefined], { a: undefined, b: 1 }];
   for (const [i, val] of vals.entries()) { await A.set('o' + i, val); assert.deepEqual(await A.get('o' + i), val); const m = (await v.meta(ADDR_A, 'o' + i))!; assert.equal(m.stateHash, 'opaque'); assert.equal(m.generation, 1); }
-  await A.set('o0', new Map([[2n, 'b']])); assert.equal((await v.meta(ADDR_A, 'o0'))!.generation, 2);
+  await A.set('o0', new Map([[2n, undefined]])); assert.equal((await v.meta(ADDR_A, 'o0'))!.generation, 2);
   assert.equal((await v.environment()).opaqueKeys.length, vals.length);
   class Thing { x = 1; }
   await A.set('t', { n: 1n });
   await assert.rejects(A.set('t', new Thing()), (err: any) => /Serializ/.test(err.name), 'Level refuses a class instance');
   const raw = await metaRow(e, key(ADDR_A, 't')); assert.equal(raw.next, undefined); assert.equal(raw.generation, 1); assert.deepEqual(await A.get('t'), { n: 1n });
   // V-I24: an outside write from one opaque value to another is seen, in every kind; the same value again is not one, nor is one counted twice
-  const others: unknown[] = [new Map([[2n, 'c']]), new Set([1, 3]), new Date(6), Buffer.from('ac'), { a: undefined, b: 2 }];
+  const others: unknown[] = [new Map([[3n, undefined]]), new Set([undefined, 3]), [new Date(6), undefined], [Buffer.from('ac'), undefined], { a: undefined, b: 2 }];
   for (const [i, val] of others.entries()) {
     const n = (await v.meta(ADDR_A, 'o' + i))!.generation; await bare(e).forContract(ADDR_A).set('o' + i, await A.get('o' + i)); assert.equal((await v.meta(ADDR_A, 'o' + i))!.generation, n);
     await bare(e).forContract(ADDR_A).set('o' + i, val); for (let k = 0; k < 2; k++) { const m = (await v.meta(ADDR_A, 'o' + i))!; assert.equal(m.outsideWrites, 1, String(i)); assert.equal(m.generation, n + 1); }
   }
+  // I235: a value that a version before could not hash, and this one can: the same value with its hash; another value than the one it was is a change from outside
+  for (const same of [true, false]) {
+    const id = `was-${same}`, val = { m: new Map([[1n, 'a']]) }; await A.set(id, val); const { stateHash: h, ...m } = await metaRow(e, key(ADDR_A, id)); await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, id), { ...m, stateHash: 'opaque', opaqueHash: oddHash(same ? val : { m: new Map() }) });
+    const now = (await v.meta(ADDR_A, id))! as any; assert.deepEqual([now.stateHash, now.opaqueHash, now.generation, now.outsideWrites], same ? [h, undefined, 1, undefined] : [h, undefined, 2, 1]);
+  }
   // a store from before: the first look takes the value as it is, and the next change is seen
-  const row = await metaRow(e, key(ADDR_A, 'o1')); delete row.opaqueHash; await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, 'o1'), row); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 1); await bare(e).forContract(ADDR_A).set('o1', new Set([9])); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 2);
+  const row = await metaRow(e, key(ADDR_A, 'o1')); delete row.opaqueHash; await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, 'o1'), row); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 1); await bare(e).forContract(ADDR_A).set('o1', new Set([9, undefined])); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 2);
 });
 
 await check('V-I21: a store that was only opened belongs to no network: looked into, asked, joined with nothing; the first thing kept, or the first request, gives it one', async () => {
@@ -235,7 +241,7 @@ await check('V-I23: a store that was copied whole: what the app wrote in the two
 // ---------- V-I20 what no backup can hold is refused where it is written
 await check('V-I20: create, update, the app\'s set and an import refuse a value no backup can hold, with nothing written; after a landing it is stored and said', async () => {
   const e = env(), seen: any[] = [], v = await open(e, { onEvent: (x: any) => seen.push(x) }), app = v.forApp(), c = app.forContract(ADDR_A);
-  const bad: [string, unknown][] = [['Map', { m: new Map([[1n, 'a']]) }], ['Set', new Set([1])], ['Date', { at: new Date(5) }], ['undefined', { a: undefined }]];
+  const bad: [string, unknown][] = [['Map', { m: new Map([[1n, undefined]]) }], ['Set', new Set([undefined])], ['undefined', { a: undefined }]];
   await v.create(ADDR_A, 'k', { n: 1n }); await c.get('k');
   const before = await rawRows(e);
   for (const [n, val] of bad) for (const [how, f] of [
@@ -245,7 +251,7 @@ await check('V-I20: create, update, the app\'s set and an import refuse a value 
   const after = await rawRows(e); assert.deepEqual([...after.keys()].sort(), [...before.keys()].sort(), 'no row'); for (const [k, val] of before) assert.equal(after.get(k), val);
   assert.deepEqual(seen, []); assert.deepEqual(await c.get('k'), { n: 1n });
   // midnight-js stores what a landed call led to with set(): refusing it would leave the device behind its contract
-  await v.forContract(ADDR_A).set('k', bad[0]![1]); assert.deepEqual(await c.get('k'), bad[0]![1]); assert.deepEqual(seen.map((x) => x.code), ['not-carried']); assert.match(seen[0].detail, /Map/);
+  await v.forContract(ADDR_A).set('k', bad[0]![1]); assert.deepEqual(await c.get('k'), bad[0]![1]); assert.deepEqual(seen.map((x) => x.code), ['not-carried']); assert.match(seen[0].detail, /undefined/);
   await v.update(ADDR_A, 'k', (s) => s); assert.equal(seen.length, 1, 'what is there may stay'); await v.update(ADDR_A, 'k', () => ({ n: 2n }));
   const sent = v.forApp({ landed: () => true }).forContract(ADDR_A); await sent.get('k'); await sent.set('k', bad[1]![1]); assert.deepEqual(await sent.get('k'), bad[1]![1]); assert.equal(seen.length, 2);
 });
@@ -314,7 +320,7 @@ async function openArchive(file: string, password: string) {
 const BACKUP_PW = 'Backup-Pass!word-8Zq';
 await check('V-I13/V-I14: archive() = one network (the recorded one) and one scope; official exports inside; journal entries carried by portable\'s entryFault (submitting/submitted of archived keys, this scope and network, one per key); outer file has exactly four fields', async () => {
   const e = env(); const v = await open(e);
-  await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_A).set('gone', { n: 0n }); await v.forContract(ADDR_A).remove('gone'); await v.forContract(ADDR_B).set('m', new Map([[1, 2]]));
+  await v.forContract(ADDR_A).set('a', { n: 1n }); await v.forContract(ADDR_A).set('gone', { n: 0n }); await v.forContract(ADDR_A).remove('gone'); await v.forContract(ADDR_B).set('m', new Map([[1, undefined]]));
   e.chain.g = G2; const v2 = await open(e); assert.equal((await v2.network()).state, 'foreign-network');
   const mk = (k: string, phase: string, extra: any = {}) => ({ key: k, id: 'id-' + phase, contractAddress: ADDR_A, privateStateId: 'a', circuitId: 'c', phase, owner: { pid: 1, host: 'h', run: 'r' }, scope: 'acct-1', network: 'ab'.repeat(32), prevHash: H({ n: 1n }), nextPrivateState: { n: 2n }, nextHash: stateHash({ n: 2n }), txIds: ['aa'], ttl: '2027-01-01T00:00:00.000Z', createdAt: '', updatedAt: '', ...extra });
   const { network: _nn, ...noNetwork } = mk(key(ADDR_A, 'a'), 'submitting');

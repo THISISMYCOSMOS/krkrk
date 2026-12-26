@@ -25,7 +25,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // with the private data stored here. None: "… restore your backup file first …"
+let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // with the private data stored here. None: "… restore your backup file first …"
 async function vote(choice: number) {
   if (!voting.ok) return;
   sending = true; button(); show('Sending. Approve it in your wallet when it asks.');
@@ -38,7 +38,7 @@ async function vote(choice: number) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // finds a place for the backup, shows the code, asks whether it was written down
 async function onRestoreButton(file: File | null, code: string) { // null: from the app's store
   const b = await cg.restoreBackup(file, code); show(b.advice.text);
-  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text);
+  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text, voting.acknowledge);
 }
 async function onNewParticipantButton() {                   // only when the person pressed "I am new"
   voting = await cg.joinAsNew(spec, freshPrivateState()); joined = voting.ok; button();
@@ -85,6 +85,7 @@ function saveFile(file: File) {
 - **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
+- **If your app has one of these:** an argument that is new at every press (`requestId`), a value the private state must hold before a request (`patchState`), two kinds of contracts (`providers`), a new version with another shape of the state (`version`, `migrate`): [one line each](START-DETAILS.en.md#what-your-app-can-say-besides)
 
 ## Backup
 

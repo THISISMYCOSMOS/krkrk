@@ -13,6 +13,7 @@
 //  5. An answer read by another ledger era's code is no proof that a tx did NOT land (I37, B8): an entry written for
 //     another era than the guard's is never dropped; a landing it shows is still settled (stored / conflict / undecidable).
 
+import { sameScope } from './account.ts';
 import { stateless, type SettleReason } from './types.ts';
 export type { SettleReason } from './types.ts';
 
@@ -107,8 +108,10 @@ export const otherEra = (e: { era?: unknown }, o: { era?: string }) => o.era !==
  * I27/I29: the entry is not this guard's account's: e.scope ≠ scope, with "no scope" (⊥) as a value of its own.
  * An entry written without a scope (rc3, or a scope-less guard) is settled only by a guard without scope; a guard
  * with scope never saves, deletes or resolves it, because it cannot tell which account wrote it (I29).
+ * I232: a call with private state belongs to the store it was made with, so to the very spelling of the account; one without any has no store, and
+ * belongs to the account, however its key was written when it was made.
  */
-export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;
+export const otherScope = (e: { scope?: string; privateStateId?: string }, scope: string | undefined) => e.scope !== scope && !(e.privateStateId === '' && sameScope(e.scope, scope));
 /** Text from outside (an indexer, a wallet, an error) for a message: at most n characters, and no control character or one that turns the text around. */
 export const said = (s: unknown, n: number): string => { const t = String(s); return (t.length > n ? `${t.slice(0, n)}…` : t).replace(/[\p{Cc}\u200e\u200f\u2028-\u202e\u2066-\u2069]+/gu, ' '); };
 export const short = (s: unknown) => (s === undefined ? 'none' : typeof s !== 'string' ? `(${typeof s})` : s.length > 16 ? said(s, 12) : said(s, 16));

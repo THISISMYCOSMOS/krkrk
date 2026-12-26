@@ -11,15 +11,19 @@ import type { JournalEntry, JournalStore } from '../src/core/types.ts';
 import { ABSENT, H, OPAQUE } from '../vault/hash.ts';
 import type { Vault } from '../vault/index.ts';
 
-/** vault.record('closed'), by the key of a private state: what was put aside there, the next to be offered first. id: the request that made it. */
-interface Aside { hash: string; value: unknown; id?: string; at: string }
+/**
+ * vault.record('closed'), by the key of a private state: what was put aside there, the next to be offered first. id: the request that made it. shape (I234): the app's number of
+ * the value, absent: 0. A later version of the app may be here when it is put back: without the number, data of the old shape would count as data of the new one.
+ */
+interface Aside { hash: string; value: unknown; id?: string; at: string; shape?: number }
 interface Closed { v: 1; by: Record<string, Aside[]> }
 const KEPT = 4;
 
 export interface ClosingDeps {
   vault: Vault;
-  /** The app's view: what is put back is a change like the app's own (undoChange() takes it back). */
-  app: Vault;
+  /** I234: the number this page works with (a value of a later one is not offered on it), and what brings the stored value to it. */
+  shape: (address: string, id: string) => number;
+  fit: (address: string, id: string) => Promise<unknown>;
   /** A request is open on this private state. */
   open: (address: string, id: string) => Promise<boolean>;
   /** Nothing was ended: said once more. key, id: of its entry. */
@@ -35,6 +39,8 @@ export interface ClosingGuard {
   discard: (key: string, o: { id: string; force: true; reason: string }) => Promise<unknown>;
   /** The private state this entry leads to; undefined: none. */
   made: (e: JournalEntry) => unknown;
+  /** The number of that value where the entry has it (a deployment). Else the stored one's: nothing changes the shape while a request is open. */
+  shape?: (e: JournalEntry) => number;
   /** What of it belongs on this device in any case, because nothing is there (a deployment: start/deploy.ts). */
   fill?: (e: JournalEntry) => Promise<unknown>;
 }
@@ -43,7 +49,8 @@ export const forPerson = (r: Pick<SettleResult, 'outcome' | 'reason'> | undefine
 
 export function createClosing(d: ClosingDeps) {
   const change = (key: string, fn: (l: Aside[]) => Aside[]) => d.vault.record<Closed>('closed', (c) => ({ v: 1, by: { ...c?.by, [key]: fn(c?.by[key] ?? []) } }));
-  const as = (value: unknown, id?: string): Aside => ({ hash: H(value), value, ...(id === undefined ? {} : { id }), at: new Date().toISOString() });
+  const as = (value: unknown, shape: number, id?: string): Aside => ({ hash: H(value), value, ...(id === undefined ? {} : { id }), ...(shape ? { shape } : {}), at: new Date().toISOString() });
+  const shapeOf = async (address: string, id: string) => (await d.vault.meta(address, id))?.shape ?? 0;
   const put = (key: string, x: Aside) => change(key, (l) => [x, ...l.filter((y) => y.hash !== x.hash)].slice(0, KEPT));
 
   /** Recovery.acknowledge of such a request. The rows are asked for again: "what this device has" is what it has when the person says so. */
@@ -54,7 +61,7 @@ export function createClosing(d: ClosingDeps) {
       const e = await g().journal.get(key); if (forPerson(r) && e?.id === id && g().fill) { await g().fill!(e); r = await now(); if (!r) return; }
       if (!forPerson(r)) return d.again(key, id); // (saved as ever, or nobody can tell now: that is said)
       const made = e?.id === id ? g().made(e) : undefined;
-      if (e && made !== undefined && made !== null) await put(keyOf(e.contractAddress, e.privateStateId, d.vault.scope), as(made, id));
+      if (e && made !== undefined && made !== null) await put(keyOf(e.contractAddress, e.privateStateId, d.vault.scope), as(made, g().shape?.(e) ?? await shapeOf(e.contractAddress, e.privateStateId), id));
       if (r.outcome === 'conflict' || r.reason === 'fail-fallible') await g().resolve(key, 'drop', { id, storedHash: r.storedHash! }, { allowLanded: true });
       else await g().discard(key, { id, force: true, reason: 'the person goes on with the data of this device' });
       await d.over(id);
@@ -64,17 +71,18 @@ export function createClosing(d: ClosingDeps) {
   /** The contract refused a request made with what is here, and something was put aside for this private state: what puts that in its place (and this aside). */
   async function other(address: string, id: string): Promise<(() => Promise<void>) | undefined> {
     const key = keyOf(address, id, d.vault.scope);
-    const look = async () => { const cur: unknown = await d.app.forContract(address).get(id), h = H(cur); return { cur, h, pick: h === ABSENT || h === OPAQUE ? undefined : (await d.vault.record<Closed>('closed'))?.by[key]?.find((x) => x.hash !== h) }; };
+    const look = async () => { const shape = await shapeOf(address, id), cur: unknown = await d.vault.forContract(address).get(id), h = H(cur); return { cur, h, shape, pick: h === ABSENT || h === OPAQUE ? undefined : (await d.vault.record<Closed>('closed'))?.by[key]?.find((x) => x.hash !== h && (x.shape ?? 0) <= d.shape(address, id)) }; };
     if (!(await look()).pick) return undefined;
     return async () => {
       try {
-        const { cur, h, pick } = await look(); if (!pick || await d.open(address, id)) return;
+        const { cur, h, shape, pick } = await look(); if (!pick || await d.open(address, id)) return;
         // aside before it is replaced; both to the end, so that the one offered next is the one that was not tried longest
-        await change(key, (l) => [...l.filter((x) => x.hash !== h && x.hash !== pick.hash).slice(0, KEPT - 2), as(cur), pick]);
-        await d.app.update(address, id, (x) => { if (H(x) !== h) throw new Error('call-guard/start: the data changed that very moment'); return pick.value; });
+        await change(key, (l) => [...l.filter((x) => x.hash !== h && x.hash !== pick.hash).slice(0, KEPT - 2), as(cur, shape), pick]);
+        await d.vault.update(address, id, (x) => { if (H(x) !== h) throw new Error('call-guard/start: the data changed that very moment'); return pick.value; }, { keep: true, shape: pick.shape ?? 0 }); // (kept: undoChange() takes it back)
+        await d.fit(address, id).catch(() => {}); // (else at the next press, which says what is wrong)
       } catch { /* as it was: the next refusal offers it again */ }
     };
   }
-  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: (address: string, id: string, value: unknown) => put(keyOf(address, id, d.vault.scope), as(value)) };
+  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: async (address: string, id: string, value: unknown) => put(keyOf(address, id, d.vault.scope), as(value, await shapeOf(address, id))) };
 }
 export type Closing = ReturnType<typeof createClosing>;

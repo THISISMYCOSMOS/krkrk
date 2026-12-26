@@ -25,7 +25,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
+let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
 async function vote(choice: number) {
   if (!voting.ok) return;
   sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
@@ -38,7 +38,7 @@ async function vote(choice: number) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
 async function onRestoreButton(file: File | null, code: string) { // null: 앱의 저장소에서
   const b = await cg.restoreBackup(file, code); show(b.advice.text);
-  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text);
+  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text, voting.acknowledge);
 }
 async function onNewParticipantButton() {                   // 사람이 "처음 참여"를 눌렀을 때만
   voting = await cg.joinAsNew(spec, freshPrivateState()); joined = voting.ok; button();
@@ -85,6 +85,7 @@ function saveFile(file: File) {
 - **끊긴 요청의 결과값도 남아 있어요.** 회로가 돌려준 값이 필요하면 `cg.recovered`·`onChange`의 줄이나 `earlier`에서 `result`를 읽어요([자세히](START-DETAILS.md#회로가-돌려준-값)).
 - **`earlier`는 앞서 누른 요청의 소식이에요.** 예: 지갑이 뒤늦게 거절한 요청을 두고 다른 것을 누르면, 거절된 요청은 **보내지 않고** 이번 것만 보내며 그렇게 말해요. 거절된 요청은 같은 것을 다시 눌러야만 이어서 보내요.
 - `advice.code`로 갈라 앱의 말로 바꿔도 돼요([코드 목록](START-DETAILS.md#advicecode)).
+- **앱에 이런 것이 있으면:** 누를 때마다 새로 만드는 인자(`requestId`), 요청 전에 비공개 상태에 넣을 값(`patchState`), 종류가 다른 계약 둘(`providers`), 상태 모양이 바뀐 새 판(`version`, `migrate`). [한 줄씩 넣는 법](START-DETAILS.md#앱이-더-말해-줄-수-있는-것)
 
 ## 백업
 

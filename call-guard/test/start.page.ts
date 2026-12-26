@@ -30,6 +30,8 @@ export const providers = {
     },
   },
 };
+/** What connect() of a wallet gives, as far as it is asked here: its account. */
+export const wallet = { getShieldedAddresses: async () => ({ shieldedCoinPublicKey: account, shieldedEncryptionPublicKey: 'e0'.repeat(32), shieldedAddress: '' }) };
 /** The first private data: a secret of this participant and how many of their votes this device knows of. */
 export const freshPrivateState = () => ({ votes: 0n, secret: hex() });
 export const sendButton = $<HTMLButtonElement>('vote');

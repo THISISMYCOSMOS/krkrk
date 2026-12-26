@@ -928,6 +928,28 @@ export const SAY = {
     ko: '저장소에 닿지 못해서 올려 둔 백업을 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
     en: 'The app\'s backup store could not be reached, so your backup there was not deleted. Please try again in a moment.',
   },
+  // I234 (join({ version })): 'app-outdated' twice, 'previous-call-open', 'app-bug'
+  pageOld: {
+    ko: '이 페이지는 이 앱의 예전 판이에요. 이 기기의 데이터는 이미 새 판에 맞게 바뀌었어요. 그래서 보내지도 바꾸지도 않았어요. 이 페이지를 새로 고쳐 주세요.',
+    en: 'This page is an older version of this app, and the data on this device already belongs to the newer one. So nothing was sent and nothing changed. Please reload this page.',
+  },
+  newerFile: {
+    ko: '이 백업은 이 앱의 새 판에서 만들었어요. 이 페이지는 예전 판이라 열지 못했고, 아무것도 바꾸지 않았어요. 이 페이지를 새로 고친 뒤 같은 백업으로 다시 복구해 주세요.',
+    en: 'This backup was made by a newer version of this app. This page is an older one and could not open it, and nothing changed. Please reload this page, then restore the same backup again.',
+  },
+  versionWaits: {
+    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청을 아직 확인하고 있어요. 확인이 끝나면(길어도 {min}분쯤, {at}까지) 이 페이지를 새로 고쳐 주세요. 데이터는 그대로예요.',
+    en: 'This app has a new version, but a request you made before is still being checked. Once that is done (about {min} minutes at most, until {at}), please reload this page. Your data is as it was.',
+  },
+  // ... and the request does not end by itself (I244): beside the same "OK" as its own row has
+  versionPerson: {
+    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서 아직 열지 못했어요. "확인"을 누르면 이 기기의 데이터로 계속해요. 그다음 이 페이지를 새로 고쳐 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
+    en: 'This app has a new version, but it could not be opened yet: this device cannot finish a request you made before by itself. Press "OK" to go on with the data of this device, then reload this page. Your data is as it was, and what that request made is kept aside too.',
+  },
+  migrateFailed: {
+    ko: '저장된 데이터를 앱의 새 판에 맞게 바꾸지 못했어요. 데이터는 그대로 있어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'The stored data could not be changed to fit the new version of this app. The data is as it was. Please do not clear this device\'s data, and tell the app\'s team.',
+  },
   storeDamaged: {
     ko: '저장소에서 받은 백업이 손상됐거나 이 앱의 것이 아니라서 아무것도 바꾸지 않았어요. 백업 파일이 있으면 그 파일로 복구하고, 없으면 앱 운영자에게 알려 주세요.',
     en: 'The backup in the app\'s store is damaged or not one of this app, so nothing was changed. If you have a backup file, restore that one; if not, please tell the app\'s team.',
@@ -1043,7 +1065,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   NoAnswerError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
-  OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
+  OnceConfigError: 'app-bug', PatchStateError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 /** They only say that a read or a write failed: a cause that says why wins (I240). */
@@ -1062,6 +1084,7 @@ export function whyOf(err: unknown): Why | 'again' | undefined {
   for (let i = 0; x && typeof x === 'object' && i < 8; x = x.cause as typeof x, i++) {
     const words = typeof x.message === 'string' ? x.message : '';
     if (x.name === 'VaultNetworkError' && sameName(x)) return { code: 'store-other-network', say: 'networkMoved' };
+    if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' }; // I234: not the network is newer, but what wrote this store
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) { const code = BY_NAME[x.name]; if (!WEAK.has(x.name)) return { code }; weak ??= { code }; continue; }
     if (/\bfailed assert\b/i.test(words)) return { code: 'contract-refused' }; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold
     const sdk = meansOf(x); // (by code, class name, tag, or the name inside the ledger's words)
@@ -1278,6 +1301,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked
   if (wasRefused(e)) return adviceForWallet(e, c, true) ?? pick({ advice: show('wallet-refused', c), sendAgain: true });
   if (wasNotSent(e)) {
+    const old = adviceForVersion(e, c); if (old) return { status: 'not-sent', advice: old, sendAgain: false };
     const said = adviceForWallet(e, c); if (said) return said;
     // nothing was sent; why decides what to do: try again, or first something else (ACCEPTANCE-RC3: one recommendation each)
     const known = whyOf(e);
@@ -1299,6 +1323,17 @@ export function aboutWhen(a: Advice, createdAt: string | undefined, lang: Lang, 
   const day = d.toDateString() === now.toDateString() ? '' : lang === 'ko' ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : `${d.toLocaleString('en', { month: 'short' })} ${d.getDate()}, `;
   return { ...a, text: `${a.text} ${lang === 'ko' ? `(${day}${time}에 누른 요청)` : `(the request of ${day}${time})`}` };
 }
+
+/** I234: what join({ version }) or a press ended with because of the version of the app; undefined: it was not that. */
+export function adviceForVersion(error: unknown, c: AdviceContext): Advice | undefined {
+  for (let x = error as { name?: unknown; cause?: unknown } | null | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
+    if (x.name === 'VaultOutdatedError') return saying(show('app-outdated', c), 'pageOld', c);
+    if (x.name === 'MigrateError') return saying(show('app-bug', c), 'migrateFailed', c);
+  }
+  return undefined;
+}
+/** I234: a request that was made from the old state can still land. */
+export const versionWaits = (c: AdviceContext): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, c.minutes ?? 12) }; };
 
 /** I180: the old store could not be read (start/adopt.ts). */
 export const oldStoreChanged = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppUsed', c);

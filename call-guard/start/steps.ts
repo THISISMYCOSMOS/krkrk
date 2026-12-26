@@ -11,6 +11,7 @@
 import { batchName, NotSentError, PendingCallError, RefusedCallLandedError, type ChainReader, type EntryInfo, type JournalEntry, type JournalStore, type OpenSpec, type SettleResult } from '../src/browser.ts';
 import { batchArgs } from '../src/batch.ts';
 import { landedShown } from '../src/core/decide.ts';
+import { accountText } from '../src/core/account.ts';
 import { waitedSince } from '../src/guard.ts';
 import { requestOf, sameRequest, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
@@ -68,7 +69,7 @@ export const noted = (journal: JournalStore, before: (e: JournalEntry) => Promis
 export function createSteps(d: StepsDeps) {
   const { vault, ctx } = d;
   /** The same on every device of this account, so that a backup carries it over; does not show the name. */
-  const placeOf = (at: At, name: string) => H(['call-guard steps', vault.scope, at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
+  const placeOf = (at: At, name: string) => H(['call-guard steps', accountText(vault.scope), at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
   const lockOf = (address: string) => `call-guard-start:${d.name}:steps:${vault.scope}:${address}`;
   const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back. */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
 
@@ -224,13 +225,13 @@ export function createSteps(d: StepsDeps) {
   const unsent = (error: unknown): Failure => failed(new NotSentError(`call-guard/start: steps(): ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
   /** What a step gets: the contract, for one call. */
   function view(at: At, me: Press, open: boolean): Parameters<Step>[0] {
-    const one = (circuitId: string, args: readonly unknown[], go: () => Promise<CallOutcome>) => {
+    const one = (circuitId: string, args: readonly unknown[], go: () => Promise<CallOutcome>, requestId?: string) => {
       if (me.out) throw new Error('call-guard/start: steps(): one call in each step (batch() puts several into one transaction)');
-      const call = me.call = requestOf(circuitId, args); me.since = performance.now(); const other = [...active].find((o) => o !== me && o.call && o.run.contractAddress === me.run.contractAddress && o.run.privateStateId === me.run.privateStateId && o.call.circuitId === circuitId && o.call.text === call.text);
-      return me.out = (async () => { if (other) return stop({ id: other.address, circuitId }, 'other steps of this page are making the very same call right now; not sent'); const no = me.run.privateStateId === undefined ? await d.gate?.(open) : null; if (no) return no; try { await found(me); } catch (error) { return unsent(error); } return (open ? await another(me, args) : null) ?? go(); })();
+      const call = me.call = requestOf(circuitId, args, requestId); me.since = performance.now(); const other = [...active].find((o) => o !== me && o.call && o.run.contractAddress === me.run.contractAddress && o.run.privateStateId === me.run.privateStateId && o.call.circuitId === circuitId && o.call.text === call.text);
+      return me.out = (async () => { if (other) return stop({ id: other.address, circuitId }, 'other steps of this page are making the very same call right now; not sent'); const no = me.run.privateStateId === undefined ? await d.gate?.(open) : null; if (no) return no; try { await found(me); } catch (error) { return unsent(error); } return (open ? await another(me, args, requestId) : null) ?? go(); })();
     };
-    const each = (fs: Joined['callTx']): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...args: unknown[]) => one(c, args, () => f(...args))])));
-    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o)), batch: (calls, o) => { const list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o)); } };
+    const each = (fs: Joined['callTx'], requestId?: string): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...args: unknown[]) => one(c, args, () => f(...args), requestId)])));
+    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o), o.requestId), batch: (calls, o) => { const list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o), o?.requestId); } };
   }
   /**
    * I188: a step pressed with other arguments would pass its own open call: without private state the guard lets different requests go
@@ -238,12 +239,12 @@ export function createSteps(d: StepsDeps) {
    * without private state, what a backup brought here without its entry (I56) is given to this guard first, which then waits for it,
    * sends it again or goes past it as it would have on the other device. It is done at a press: the arguments name its place (they are not kept).
    */
-  async function another(me: Press, args: readonly unknown[]): Promise<Failure | null> {
+  async function another(me: Press, args: readonly unknown[], requestId?: string): Promise<Failure | null> {
     // (a refused one that a later one went past comes first, as when a backup carries them: I151)
     for (const g of me.run.privateStateId !== undefined ? [] : [...me.lost ?? []].sort((a, b) => Number(!!b.entry?.slot) - Number(!!a.entry?.slot))) {
       const e = g.entry, bytes = e?.tx ?? e?.carriedTx; if (!e || sameRequest(e, me.call!) !== true) return stop(e ?? { id: g.id, circuitId: me.call!.circuitId }, 'this step was sent before, on another device, and it is not known yet whether it landed; not sent');
       try {
-        await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
+        await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, ...(requestId === undefined ? {} : { requestId }), txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
           ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}), ...(wasTaken(e) ? { taken: true as const } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
       } catch (error) { return failed(error); }
     }
