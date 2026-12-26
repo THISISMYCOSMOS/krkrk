@@ -72,7 +72,8 @@ test('2 without a backup since before the other device took over: stopped all th
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code);
   assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); await wait(50);
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); const n = sent(io).length;
-  assert.equal(said(await ca.vote('3')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
+  assert.equal(said(await ca.vote('3')), STOP.other); assert.equal(sent(io).length, n);
+  p.shelf.mode = 'error'; assert.equal(said(await ca.vote('3')), STOP.other, 'kept, with the store down'); a.stop(); const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('3')), STOP.other, 'and in a new page'); assert.equal(sent(io).length, n); a2.stop(); b.stop();
 });
 test('2 another place for the backups of a device that was taken over from: told first as well', async () => {
   for (const way of ['file', 'window'] as const) {
@@ -145,6 +146,15 @@ test('5 no timer at 0 ms: a store that says nothing useful after a request is as
 test("6 forgetBackup() on the device that was taken over from: the other device's envelope stays, and it is told whose it is", async () => {
   const { p, d, a, ca, b } = await two(), env = p.shelf.text; const f = await a.forgetBackup(); assert.equal(f.code, 'changed-elsewhere'); assert.match(plain(f.text), /was not deleted/); assert.equal(p.shelf.text, env); assert.equal(said(await ca.vote('2')), STOP.other); a.stop(); const a2 = await p.open(d); assert.equal((await a2.forgetBackup()).code, 'changed-elsewhere'); assert.equal(p.shelf.data.size, 1); a2.stop();
   await wait(20); assert.equal((await b.forgetBackup()).code, 'backup-forgotten'); assert.equal(p.shelf.data.size, 0); b.stop();
+});
+test('6 one tab deletes the backup while the other tab asks the store: its own press, so nobody is told that a backup was lost', async () => {
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); const a2 = await p.open(d), c2 = await join(a2), n = sent(io).length;
+  let vote: Promise<any> | undefined; p.shelf.deleted = async () => { p.shelf.deleted = undefined; vote = c2.vote('2'); await wait(40); };
+  assert.equal((await a.forgetBackup()).code, 'backup-forgotten'); const r = await vote; assert.equal(said(r), STOP.gone); assert.doesNotMatch(plain(r.advice.text), /no backup of this device/); assert.equal(sent(io).length, n); await until('told', () => a2.notices.at(-1) === 'backup-missing'); assert.doesNotMatch(a2.texts.at(-1) ?? '', /no backup of this device/); a.stop(); a2.stop();
+});
+test('forgetBackup(): the notice says that there is no backup any more, but for what a saved file holds', async () => {
+  const { p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); assert.equal((await a.forgetBackup()).code, 'backup-forgotten'); await until('told', () => a.notices.at(-1) === 'backup-missing'); plain(a.texts.at(-1)!);
+  assert.ok((await a.setUpBackup()).ok); assert.ok((await a.makeBackup()).ok); await wait(50); assert.equal((await a.forgetBackup()).code, 'backup-forgotten'); await wait(100); assert.equal(a.notices.at(-1), null, 'the file has it'); a.stop();
 });
 test('6 the other device writes between the look and the delete: a store with versions deletes nothing', async () => {
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30);
@@ -221,6 +231,11 @@ test('the file window: another device of the same account writes into the file o
   // that file, restored here, and a new file: this device goes on
   assert.ok((await a3.restoreBackup(text, code)).ok); assert.equal((await state(a3)).votes, 2); assert.equal(said(await c3.vote('3')), STOP.gone, 'it needs a file of its own'); paper.record = null; assert.ok((await a3.setUpBackup()).ok); assert.equal(said(await c3.vote('3')), 'ok'); a3.stop();
 });
+test('the file window, without a backup since: another device goes on with that file all the same: stopped, and told', async () => {
+  const { io, p, d } = world(), paper = new Paper(), a = await p.open(d, { paper }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(30); assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); a.stop();
+  const b = await p.open(new Device(io), { paper }); paper.record = null; assert.ok((await b.restoreBackup(paper.text, code)).ok); assert.ok((await b.setUpBackup({ with: 'window' })).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); await wait(30); b.stop(); const n = sent(io).length;
+  paper.record = { ...paper.record!, id: 'a', wrote: ['0'.repeat(64)] }; const a2 = await p.open(d, { paper }), c2 = await join(a2); await until('told', () => a2.notices.at(-1) === 'changed-elsewhere'); assert.equal(said(await c2.vote('3')), STOP.other); assert.equal(sent(io).length, n); a2.stop();
+});
 test('the file window: a first request with the permission refused, or a file that is not this device\'s, is told what to do, and before the wallet', async () => {
   const { p, d } = world(), paper = new Paper(); let asked = 0; const s = await p.open(d, { paper, hooks: { asked: () => { asked++; } } }); await p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await wait(30); const n = asked;
   paper.permission = 'prompt'; paper.onAsk = 'denied'; const c2 = await fresh(s, SPEC2), r = await c2.vote('1'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /does not allow writing/); assert.ok(r.setUp, 'the button is where it is allowed'); assert.equal(asked, n);
@@ -232,6 +247,11 @@ test('the browser is not asked for a file\'s permission by a press that is stopp
 test('the refused write says whose envelope is there: heard although the store does not answer the next question', async () => {
   const { io, p, a, ca, b, d } = await two({ b: false }); const n = sent(io).length; let gets = 0; p.shelf.getting = () => { if (++gets > 1) throw new Error('503'); };
   const r = await ca.vote('2'); assert.equal(said(r), STOP.other); assert.equal(sent(io).length, n); a.stop(); const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('2')), STOP.other, 'and it is kept'); a2.stop(); b.stop();
+});
+test("the other device takes over while this one's window of the wallet is open: the refused write says so, although the store answers no further question", async () => {
+  const { io, p, d } = world(), hooks: Hooks = {}, a = await p.open(d, { hooks }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); const b = await p.open(new Device(io)), n = sent(io).length;
+  let go = () => {}; hooks.balance = new Promise<void>((r) => { go = r; }); let gets = 0; hooks.asked = () => { hooks.asked = undefined; void b.restoreBackup(null, code).then(() => { p.shelf.getting = () => { if (++gets > 1) throw new Error('503'); }; go(); }); };
+  assert.equal(said(await ca.vote('2')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

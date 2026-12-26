@@ -53,7 +53,7 @@ const MUTATIONS: Mutation[] = [
   one('J10', 'I161', "단계의 결제·호출이 백업 문을 안 지남 (비공개 데이터가 없는 계약)", S,
     "me.run.privateStateId === undefined ? await d.gate?.(open) : null", "null"),
   one('J11', 'I161', "이미 가는 중인 단계도 백업이 없다고 세움", I,
-    "open: async () => open })", "open: async () => false })"),
+    "open: async () => open,", "open: async () => false,"),
   one('J12', 'I162', "비공개 데이터가 없는 계약의 단계를 봉투 없이 넘김", B,
     "if (!d.first || (entry?.privateStateId === '' && !at.steps)) return;", "if (!d.first || entry?.privateStateId === '') return;"),
   one('J13', 'I187', "봉투에 단계의 거래 번호가 없음 (비공개 데이터가 없는 계약)", S,

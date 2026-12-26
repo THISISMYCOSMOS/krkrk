@@ -98,7 +98,7 @@ const MUTATIONS: Mutation[] = [
     "!holds ? 'backup-missing'",
     "!holds ? null"),
   one('B21', 'I51', "바뀐 뒤에도 알리지 않음 (키만 비교)", S,
-    "(Object.hasOwn(holds, k) && holds[k].includes(h) && covers(holds, k, gens.get(k) ?? 0))",
+    "(Object.hasOwn(holds, k) && holds[k].includes(x.hash) && covers(holds, k, x.n))",
     "Object.hasOwn(holds, k)"),
   one('B22', 'I51', "호출 뒤에 다시 보지 않음", X,
     "- 1); backups.look(); }",

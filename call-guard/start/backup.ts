@@ -42,6 +42,8 @@ interface Kept {
   code?: string;
   /** The last file handed out or restored here: per key the state hashes it holds or leads to, and `#<the last generation it covers>`. */
   holds?: Record<string, string[]>;
+  /** The same, of a file only (the envelope in the store counts for `holds` too, until it is deleted). */
+  file?: Record<string, string[]>;
   /** The same, of the file that is written by itself (I90). */
   auto?: Record<string, string[]>;
   /** State hashes the calls lead to that a restore brought along and journaled here: this device settled them itself. */
@@ -684,7 +686,8 @@ export function createBackups(d: BackupDeps) {
     if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });
     try { there = await alone(async () => {
       const s = await drop(); if (s !== true) await verdict(s);
-      if (s !== 'other') await keep((k) => ({ ...without(k, 'auto', 'of', 'open', 'going', 'left', ...(k.place === 'store' ? ['place' as const] : [])), ...(k.other ? {} : { there: false }) }));
+      // (what was in the envelope is in no backup any more, but for what a file holds)
+      if (s !== 'other') await keep((k) => ({ ...(k.place === 'store' ? { ...without(k, 'auto', 'of', 'open', 'going', 'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) } : without(k, 'of', 'left')), ...(k.other ? {} : { there: false }) }));
       return s;
     }); } catch { return say({ code: 'backup-store-unreachable', what: 'notForgotten' }); } finally { stock?.again(); told = '\0'; look(); }
     return say(there === 'other' ? { code: 'changed-elsewhere', what: 'notYours' } : there === 'gone' ? { code: 'backup-not-found', what: 'nothingStored' } : { code: 'backup-forgotten' });
@@ -709,7 +712,7 @@ export function createBackups(d: BackupDeps) {
    * was: what was written down when the file was made; a restore or another tab's file that wrote since says more than this one.
    */
   function handedOut(code: string, holds: Held, was: Held | undefined): void {
-    setTimeout(() => void keep((c) => (c.code === code && JSON.stringify(c.holds) === JSON.stringify(was) ? { ...c, holds, ...(d.first && !c.place ? { place: 'hand' as const } : {}) } : undefined))
+    setTimeout(() => void keep((c) => (c.code === code && JSON.stringify(c.holds) === JSON.stringify(was) ? { ...c, holds, file: holds, ...(d.first && !c.place ? { place: 'hand' as const } : {}) } : undefined))
       .catch(() => { /* not written: the reminder stays */ }).then(look), 0);
   }
 
@@ -846,7 +849,7 @@ export function createBackups(d: BackupDeps) {
           const over = from && s.ok ? from : undefined,
             /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(c, 'restoring', ...(over ? ['auto' as const, 'without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(theirs && c.other === 'file' ? ['place' as const, 'auto' as const] : [])) : c), code: its, v: d.first ? 2 : c.v,
             ...(theirs && c.other ? { there: false } : {}), ...(by && by.device !== c.device ? { past: { ...c.past, [by.device]: Math.max(by.n, c.past?.[by.device] ?? 0) } } : {}),
-            ...(over ? { place: 'store' as const, there: true, sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: { ...(c.code === code ? c.past : {}), ...(over.device === c.device ? {} : { [over.device]: over.n }) } } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(took.length ? { took: [...took, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
+            ...(over ? { place: 'store' as const, there: true, sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: { ...(c.code === code ? c.past : {}), ...(over.device === c.device ? {} : { [over.device]: over.n }) } } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(took.length ? { took: [...took, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here

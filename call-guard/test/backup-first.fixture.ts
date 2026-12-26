@@ -16,7 +16,7 @@ export const MARK = 'the-private-word-of-this-person';
 export class Shelf {
   data = new Map<string, { text: string; version: string }>(); mode: 'up' | 'silent' | 'error' | 'junk' | 'lost answers' = 'up'; slowMs = 0; versions = true; n = 0; canDelete = true;
   puts: { id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
-  /** Run inside get() and delete(); hold: a write that begins now lands when this resolves. */ getting: (() => void) | undefined; deleting: (() => Promise<void>) | undefined; hold: Promise<void> | undefined;
+  /** Run inside get() and delete(); hold: a write that begins now lands when this resolves. */ getting: (() => void) | undefined; deleting: (() => Promise<void>) | undefined; /** It is gone, and its answer waits. */ deleted: (() => Promise<void>) | undefined; hold: Promise<void> | undefined;
   async turn(): Promise<void> { this.asked++; if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs)); if (this.mode === 'silent') await new Promise(() => {}); if (this.mode === 'error') throw new Error('503'); }
   for(life?: Life): BackupStore {
     return {
@@ -29,7 +29,7 @@ export class Shelf {
         if (this.mode === 'junk') return { fine: true } as any; if (this.mode === 'lost answers') throw new Error('connection reset');
         return { ok: true, ...(this.versions ? { version } : {}) };
       },
-      ...(this.canDelete ? { delete: async (id: string, o?: { ifVersion?: string }) => { life?.step('store delete'); await this.turn(); await this.deleting?.(); const x = this.data.get(id); if (o?.ifVersion !== undefined && x && x.version !== o.ifVersion) return { ok: false as const, conflict: true as const }; this.data.delete(id); } } : {}),
+      ...(this.canDelete ? { delete: async (id: string, o?: { ifVersion?: string }) => { life?.step('store delete'); await this.turn(); await this.deleting?.(); const x = this.data.get(id); if (o?.ifVersion !== undefined && x && x.version !== o.ifVersion) return { ok: false as const, conflict: true as const }; this.data.delete(id); await this.deleted?.(); } } : {}),
     };
   }
   get text(): string { return [...this.data.values()].at(-1)?.text ?? ''; }
