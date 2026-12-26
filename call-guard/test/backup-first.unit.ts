@@ -158,6 +158,7 @@ for (const versions of [true, false]) {
 { // the old one is offline and does not know: a later request goes ('behind'); strict: not even that one
   for (const strict of [false, true]) {
     const { io, p, d } = world(), a = await p.open(d, { more: QUICK, opts: { strict } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+    await until('A is quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); // else its write without the told request (I169) finds B's envelope, and A knows
     const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const env = p.shelf.text; p.shelf.mode = 'silent'; const n = sent(io).length;
     assert.equal(said(await ca.vote('2')), strict ? 'not-sent backup-first again' : 'ok behind'); assert.equal(sent(io).length, n + (strict ? 0 : 1)); p.shelf.mode = 'up';
     await until('it finds out', () => a.notices.at(-1) === 'changed-elsewhere', 4_000); assert.equal(p.shelf.text, env, "B's envelope is not written over"); a.stop(); b.stop();
