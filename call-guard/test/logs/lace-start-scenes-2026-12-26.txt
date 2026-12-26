@@ -1,0 +1,88 @@
+   30.5s deploy true  
+   59.8s before {"ok":true,"ms":29235,"error":""}
+   59.8s   marks press,proving,proved,asked,approved,handed,submitted,end
+   62.4s locked {"ok":false,"status":"not-sent","code":"wallet-locked","text":"Your wallet is locked, so this request was not sent. Please unlock it and press again.","sendAgain":true,"ms":1150,"error":"PrecheckError: call-guard/start: the wallet says it is locked; nothing was made or sent"}
+   62.4s   marks press,end
+   73.0s unlocked 1 {"ok":false,"status":"not-sent","code":"not-sent","text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","sendAgain":true,"ms":5464,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (No account is connected for this dApp. Please reconnect.); not sent <- APIError/InternalError: No account is connected for this dApp. Please reconnect."}
+   73.0s   marks press,proving,proved,end
+   75.9s unlocked 2 {"ok":false,"status":"not-sent","code":"not-sent","text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","sendAgain":true,"ms":2892,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (No account is connected for this dApp. Please reconnect.); not sent <- APIError/InternalError: No account is connected for this dApp. Please reconnect."}
+   75.9s   marks press,proving,proved,end
+   76.0s rows []
+  102.5s page connected again (window.A), same guard {"ok":true,"ms":26278,"error":""}
+  102.5s   marks press,proving,proved,asked,approved,handed,submitted,end
+  105.1s locked {"ok":false,"status":"not-sent","code":"wallet-locked","text":"Your wallet is locked, so this request was not sent. Please unlock it and press again.","sendAgain":true,"ms":1100,"error":"PrecheckError: call-guard/start: the wallet says it is locked; nothing was made or sent"}
+  105.1s   marks press,end
+  115.9s unlocked 1 {"ok":false,"status":"not-sent","code":"not-sent","text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","sendAgain":true,"ms":6075,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (No account is connected for this dApp. Please reconnect.); not sent <- APIError/InternalError: No account is connected for this dApp. Please reconnect."}
+  115.9s   marks press,proving,proved,end
+  119.5s unlocked 2 {"ok":false,"status":"not-sent","code":"not-sent","text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","sendAgain":true,"ms":3601,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (No account is connected for this dApp. Please reconnect.); not sent <- APIError/InternalError: No account is connected for this dApp. Please reconnect."}
+  119.5s   marks press,proving,proved,end
+  119.5s rows []
+  143.8s page connected again (window.A), same guard {"ok":true,"ms":24057,"error":""}
+  143.8s   marks press,proving,proved,asked,approved,handed,submitted,end
+
+--- another account chosen in another tab
+   29.0s deploy true   
+   32.3s account 2 chosen in another tab {"ok":false,"status":"not-sent","code":"other-account","text":"Your wallet is on another account now than when this page was opened, so nothing was sent. Please switch your wallet to the account whose shielded address begins with mn_shield-addr_undeployed15x0ma9aw… and press again. To go on with the present account instead, reload this page first.","ms":37,"error":"AccountChangedError: call-guard/start: the wallet is on another account than the one this page was opened with (mn_shield-addr_undeployed15x0ma9aw...); not sent"}
+   32.3s   marks press,end
+   65.0s account 1 chosen again {"ok":true,"ms":29721,"error":""}
+   65.0s   marks press,proving,proved,asked,approved,handed,submitted,end
+   94.4s deploy true   
+   97.6s account 2 chosen in another tab {"ok":false,"status":"not-sent","code":"other-account","text":"Your wallet is on another account now than when this page was opened, so nothing was sent. Please switch your wallet to the account whose shielded address begins with mn_shield-addr_undeployed15x0ma9aw… and press again. To go on with the present account instead, reload this page first.","ms":26,"error":"AccountChangedError: call-guard/start: the wallet is on another account than the one this page was opened with (mn_shield-addr_undeployed15x0ma9aw...); not sent"}
+   97.6s   marks press,end
+  130.4s account 1 chosen again {"ok":true,"ms":29640,"error":""}
+  130.4s   marks press,proving,proved,asked,approved,handed,submitted,end
+  161.1s deploy true   
+  164.3s account 2 chosen in another tab {"ok":false,"status":"not-sent","code":"other-account","text":"Your wallet is on another account now than when this page was opened, so nothing was sent. Please switch your wallet to the account whose shielded address begins with mn_shield-addr_undeployed15x0ma9aw… and press again. To go on with the present account instead, reload this page first.","ms":25,"error":"AccountChangedError: call-guard/start: the wallet is on another account than the one this page was opened with (mn_shield-addr_undeployed15x0ma9aw...); not sent"}
+  164.3s   marks press,end
+  196.1s account 1 chosen again {"ok":true,"ms":28796,"error":""}
+  196.1s   marks press,proving,proved,asked,approved,handed,submitted,end
+
+--- the wallet on another network
+   22.3s deploy true   
+   35.4s wallet moved to Preview {"ok":false,"status":"not-sent","code":"other-network","text":"Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to undeployed, then press again.","ms":455,"error":"PrecheckError: call-guard/start: the wallet is on network preview, this app on undeployed; nothing was made or sent"}
+   35.4s   marks press,end
+   76.9s wallet moved back {"ok":true,"ms":28608,"error":""}
+   76.9s   marks press,proving,proved,asked,approved,handed,submitted,end
+  106.2s once more {"ok":true,"ms":29366,"error":""}
+  106.2s   marks press,proving,proved,asked,approved,handed,submitted,end
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByTestId('settings-tab-btn')[22m
+[2m    - locator resolved to <button tabindex="0" role="button" type="button" aria-label="Settings" data-testid="settings-tab-btn" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-1867qdf r-9aw3ui r-37igu r-1777fci r-19554kt">…</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <div class="css-g5y9jx r-si4kvr r-1awozwy r-1aappu0 r-drfeu3 r-1p0dtai r-pdkbbo r-1777fci r-1d2f490 r-u8s1d r-zchlnj r-ipm5af r-184en5c">…</div> from <div>…</div> subtree intercepts pointer events[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for el
+
+--- the site removed in Lace
+   34.8s deploy true   
+   48.2s site removed {"ok":false,"status":"not-sent","code":"wallet-permission","text":"Your wallet does not allow this site. Please allow this site in your wallet's settings, then press again.","ms":4013,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (Unauthorized request origin: http://localhost:3100. Call midnight.{walletName}.e); not sent <- APIError/InvalidRequest: Unauthorized request origin: http://localhost:3100. Call midnig"}
+   48.2s   marks press,proving,proved,end
+   51.8s site removed, again {"ok":false,"status":"not-sent","code":"wallet-permission","text":"Your wallet does not allow this site. Please allow this site in your wallet's settings, then press again.","ms":3595,"error":"NotSentError: call-guard/start: the wallet did not say which account it has (Unauthorized request origin: http://localhost:3100. Call midnight.{walletName}.e); not sent <- APIError/InvalidRequest: Unauthorized request origin: http://localhost:3100. Call midnig"}
+   51.8s   marks press,proving,proved,end
+   82.7s connected again {"ok":true,"ms":28529,"error":""}
+   82.7s   marks press,proving,proved,asked,approved,handed,submitted,end
+
+--- a node refusal behind Lace
+   29.1s deploy true   
+   44.5s the node refuses (one byte changed on the way to Lace) {"ok":false,"status":"waiting","code":"checking","text":"Checking whether the request got onto the chain. Please wait and do not send it again; if you close this page, the check goes on next time you open it.","ms":15418,"sendAgain":false,"error":"CallNotStoredError: call-guard: pending: not on chain yet; it can still land until 2026-12-26T20:29:38.000Z (chain time 2026-12-26T20:19:36.000Z) (the submit reported: ) <- Error:  <- undefined: [object Object]"}
+   44.5s   marks press,proving,proved,asked,approved,handed,end
+   44.5s rows []
+   64.4s pressed again {"ok":false,"status":"already-done","code":"saved","text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","ms":19926,"sendAgain":false,"error":"PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50)."}
+   64.4s   marks press,handed,submitted,end
+   64.4s rows []
+   64.5s books {"chain":1,"device":1,"open":[]}
+
+   36.7s deploy true   
+   55.2s the node refuses (one byte changed on the way to Lace) {"ok":false,"status":"waiting","code":"checking","text":"Checking whether the request got onto the chain. Please wait and do not send it again; if you close this page, the check goes on next time you open it.","ms":18549,"sendAgain":false,"error":"CallNotStoredError: call-guard: pending: not on chain yet; it can still land until 2026-12-26T20:30:57.000Z (chain time 2026-12-26T20:21:00.001Z) (the submit reported: ) <- Error:  <- undefined: [object Object]"}
+   55.2s   marks press,proving,proved,asked,approved,handed,end
+   55.2s rows []
+  115.2s pressed again {"ok":"no answer in 60 s","error":""}
+  115.2s   marks 
+  115.2s rows [{"outcome":"pending","code":"checking","text":"Checking whether the request got onto the chain. Please wait and do not send it again; if you close this page, the check goes on next time you open it.","cancel":false}]
+  115.3s books {"chain":0,"device":0,"open":["submitting"]}

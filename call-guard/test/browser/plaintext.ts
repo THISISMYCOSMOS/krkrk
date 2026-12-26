@@ -115,7 +115,7 @@ function walk(dir: string, out: string[] = []) {
 function countIn(hay: Buffer, needle: Buffer) { let c = 0, i = 0; while ((i = hay.indexOf(needle, i)) !== -1) { c++; i += needle.length; } return c; }
 function scanFiles(profile: string) {
   const files = walk(profile); const hits: string[] = []; let bytes = 0; let total = 0;
-  const idbFiles = files.filter((f) => /IndexedDB/.test(f));
+  const idbFiles = files.filter((f) => /IndexedDB|[\\/]idb[\\/]/.test(f));
   for (const f of files) {
     let b: Buffer; try { b = readFileSync(f); } catch { continue; } bytes += b.length;
     for (const p of patterns) { const c = countIn(b, p.buf); if (c) { total += c; hits.push(`${path.relative(profile, f)} ${p.name} x${c}`); } }

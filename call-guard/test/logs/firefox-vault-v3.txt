@@ -1,0 +1,15 @@
+   0.4s Chromium test; parts v3
+   0.4s === V3: plaintext markers (string, 24 bytes, bigint, signing key hex) written through the vault; scan in-page IndexedDB/web storage dump and every profile file (utf8, utf16le/be, hex, base64, raw bytes) alive, after SIGKILL, after restart
+   0.4s   markers: CGVAULT-STR-c4c2faefcf3b8868 | bytes hex 12d51591ec8c7d1d5d5ceb31838ab38db68812301f4df441 | bigint 8123456789014999661454 | signing key 47e78fc272e1…; 17 patterns
+   2.9s   [vault] wrote markers: {"readBack":true,"sk":true,"hash":"1f6874bd"}
+   3.3s   [vault] in-page dump: 11 IndexedDB records (level-js-v3db/v3db:11) -> hits 0; profile files alive: 55 files / 25135330 bytes (IndexedDB 10 files / 3924256 bytes) -> hits 0
+   3.8s   [vault] after SIGKILL: 57 files / 25136309 bytes (IndexedDB 3924256 bytes) -> hits 0
+   6.6s   [vault] after restart: markers read back through the vault true; dump + files -> hits 0
+   8.7s   [control] wrote markers: "ok"
+   9.2s   [control] in-page dump: 1 IndexedDB records (plain-control/s:1) -> hits 3; profile files alive: 55 files / 25090016 bytes (IndexedDB 10 files / 3875104 bytes) -> hits 3 [storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite str/utf8 x1; storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite bigint-dec/utf8 x1; storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite sk-hex/utf8 x1]
+   9.6s   [control] after SIGKILL: 55 files / 25090016 bytes (IndexedDB 3875104 bytes) -> hits 3 [storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite str/utf8 x1; storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite bigint-dec/utf8 x1; storage/default/http+++localhost+36969/idb/944746635plloaritnn-oc.sqlite sk-hex/utf8 x1]
+   9.6s PASS V3: markers stored and read back through the vault
+   9.6s PASS V3: the store had records to inspect (11 IndexedDB records, 3924256 bytes on disk)
+   9.6s PASS V3: plaintext marker hits in the vault profile = 0 (dump 0, files alive 0, after SIGKILL 0, after restart 0)
+   9.6s PASS V3: after restart the markers still read back (the 0 is not an empty store)
+   9.6s PASS V3 control (plaintext IndexedDB): dump hits 3, file hits alive/after SIGKILL 3/3 (the scanner can see them)

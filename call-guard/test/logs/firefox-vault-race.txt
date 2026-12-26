@@ -1,0 +1,30 @@
+ 238.7s === first-write salt race (PROBE L3): two tabs open a FRESH store at the same moment and write DIFFERENT ids; reload both, read both
+ 242.0s   vault state round 1: ok / ok -> {"n":"1n","tag":""} / {"n":"2n","tag":""}
+ 250.2s   vault         state    0/10 rounds with a lost or unreadable first write
+ 250.9s   raw state round 1: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 251.7s   raw state round 2: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 252.3s   raw state round 3: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 253.1s   raw state round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 253.8s   raw state round 5: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 254.4s   raw state round 6: ok / ok -> {"n":"1n"} / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 255.2s   raw state round 7: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 255.9s   raw state round 8: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 256.7s   raw state round 9: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 257.4s   raw state round 10: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"n":"2n"}  <- LOST/UNREADABLE
+ 257.4s   bare control  state    10/10 rounds with a lost or unreadable first write
+ 258.6s   vault signing round 1: ok / ok -> {"tag":"schnorr","value":"1111 / {"tag":"schnorr","value":"2222
+ 268.8s   vault         signing  0/10 rounds with a lost or unreadable first write
+ 269.4s   raw signing round 1: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 270.3s   raw signing round 2: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 271.2s   raw signing round 3: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 272.0s   raw signing round 4: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 272.8s   raw signing round 5: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 273.5s   raw signing round 6: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 274.3s   raw signing round 7: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 275.1s   raw signing round 8: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 275.7s   raw signing round 9: ok / ok -> {"tag":"schnorr","value":"1111 / PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password  <- LOST/UNREADABLE
+ 276.5s   raw signing round 10: ok / ok -> PrivateStateDecryptionError: Salt mismatch: data was encrypted with a different password / {"tag":"schnorr","value":"2222  <- LOST/UNREADABLE
+ 276.5s   bare control  signing  10/10 rounds with a lost or unreadable first write
+ 276.5s PASS salt race, state sub-store, vault: 0/10 (bare Level control: 10/10)
+ 276.5s PASS salt race, signing-key sub-store ('include'), vault: 0/10 (bare Level control: 10/10)
+ 276.5s   controls: state 10/10, signing keys 10/10 (reported as measured; PROBE-W0 L3 saw 10/10 for state)

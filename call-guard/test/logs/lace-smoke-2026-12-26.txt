@@ -1,0 +1,27 @@
+    2.3s {"recovered":[],"conf":{"networkId":"undeployed","indexerUri":"http://localhost:8088/api/v4/graphql","indexerWsUri":"ws://localhost:8088/api/v4/graphql/ws","proverServerUri":"http://localhost:6300","substrateNodeUri":"http://localhost:9944"}}
+    2.3s deploy before the backup: {"ok":false,"status":"not-sent","code":"backup-first","sendAgain":true,"text":"This request has not been sent yet. Please set up a backup first, so that you can get your data back if you lose this device, and then press again.","error":"BackupFirstError: call-guard/start: backup-first: stopped for the backup; not sent"}
+    2.5s setUp {"ok":true,"how":"store","confirmed":true,"text":"The backup is ready. From now on it is written again by itself whenever your saved data changes.","code":"RRHD-VAZA-8CV2-HXGH-MRW5-FWQ7-K9YK"}
+   10.2s deploy {"ok":false,"status":"not-sent","code":"not-sent","sendAgain":true,"text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    8.0s deploy {"ok":false,"status":"not-sent","code":"not-sent","sendAgain":true,"text":"This request was not sent to the chain. Nothing changed, so it is fine to try again.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    8.2s deploy {"ok":false,"status":"not-sent","code":"backup-first","sendAgain":true,"text":"This request was not sent, because the backup could not be written first. Please press again.","error":"BackupFirstError: call-guard/start: backup-first: stopped for the backup; not sent"}
+    2.3s []
+    2.3s {"ok":true,"how":"store","confirmed":true,"text":"The backup is ready. From now on it is written again by itself whenever your saved data changes.","code":""}
+   30.2s deploy {"ok":true,"address":"05195f3b951f00e2553b27ce0673dc0176f4ab97519bd1a1b9be23c2d4d58316"}
+   30.3s press {"ok":false,"status":"waiting","code":"previous-call-open","sendAgain":false,"text":"An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.","error":"PendingCallError: call-guard: another call or reconcile on this private state is running (this process, another process or another tab) (\"?\", journal --------, phase reserved).","ms":103,"log":[[30102,"press"],[30204,"end"]]}
+   30.4s books {"chain":0,"device":0,"open":[]}
+   30.4s windows 2
+   29.3s deploy true  
+   58.5s 0 press {"ok":true,"txId":"008468462e4c220521c2fec68d8485f5de021b274983629eea2db708604ca2f63c","ms":29219,"log":[[67080,"press"],[67519,"proving"],[71319,"proved"],[71347,"asked"],[79534,"approved"],[79888,"handed"],[95218,"submitted"],[96299,"end"]]}
+   58.6s books {"chain":1,"device":1,"open":[]}
+   76.4s deploy true  
+  106.6s 0 press {"ok":true,"txId":"000d1e95bcc896a00fdf36db8c7a1b13907197615c51948a6a30cd48f2a433c088","ms":30169,"log":[[114210,"press"],[114550,"proving"],[118258,"proved"],[118286,"asked"],[126856,"approved"],[127418,"handed"],[143251,"submitted"],[144379,"end"]]}
+  106.6s books {"chain":1,"device":1,"open":[]}
+  130.7s deploy true  
+  161.3s 3000 press {"ok":true,"txId":"00f9463b50ab3dc504628b764685de50f5021f06b5ef84bafe1062c002134e4836","ms":27602,"log":[[171452,"press"],[171651,"proving"],[174672,"proved"],[174699,"asked"],[182602,"approved"],[183145,"handed"],[197963,"submitted"],[199053,"end"]]}
+  161.3s books {"chain":1,"device":1,"open":[]}
+  161.3s windows 11
+   24.0s pay {"ok":true,"txId":"00c2bc255f43a2b5a0bb0ab850c4a65123d1cbd7fd30523843b413ac58c9e56eed","ms":23891}
+   24.1s the same payment again {"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"This payment has already been made. Nothing was sent this time, so it did not go out twice, and there is nothing more to do.","error":"PaidBeforeError: call-guard/start: the payment with this paymentId is on chain already (00c2bc255f43a2b5a0bb0ab850c4a65123d1cbd7fd30523843b413ac58c9e56eed); this one was not sen","txId":"00c2bc255f43a2b5a0bb0ab850c4a65123d1cbd7fd30523843b413ac58c9e56eed","ms":72}
+   90.8s steps {"ok":true,"ms":66660}
+   90.8s the same steps again {"ok":true,"ms":11}
+   90.8s windows 6

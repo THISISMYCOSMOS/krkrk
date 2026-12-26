@@ -1,0 +1,7 @@
+Firefox 162.0 (conda-forge), headless, test/firefox/driver.cjs; Firefox's storage question answered with yes (FF_PERSIST=allow)
+   3.0s ok 1 no screen for the backup wired: the start says app-config
+  94.5s ok 1 store: 10 runs (first calls and first deployments by turns, 4 ended with SIGKILL in the press): 7 requests handed over, before their envelope was there: 0 (the envelope was there 73 to 283 ms before, median 104); a new device with the code alone: data back 10 of 10, next request done 10 of 10 (3 runs died before anything went; told once that the cut-off one is done: 1)
+  94.5s backup first browser: ok (Chromium undefined, seed 1)
+   4.6s ok 1 no screen for the backup wired: the start says app-config
+   8.1s ok 1 a file by hand: 5 presses before there was one: 0 handed over; the first after it goes
+   8.1s backup first browser: ok (Chromium undefined, seed 1)

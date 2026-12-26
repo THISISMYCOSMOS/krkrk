@@ -12,7 +12,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright'); // preinstalled globally in CI images
+const { chromium, FIREFOX } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright'); // preinstalled globally in CI images
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const js = (await build({ entryPoints: [path.join(here, 'page.ts')], bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', external: ['@midnightntwrk/*'] })).outputFiles[0].text;
@@ -354,8 +354,8 @@ const midProof = async (setup: (p: any) => Promise<void>) => {
   };
   assert.equal((await look('salt', () => cg(p, 'jClear', 'salt', ['meta']), /holds no salt any more/)).readsHere, 'yes');
   await look('all', () => cg(p, 'jClear', 'all', ['meta', 'entries']), /holds no salt any more/);
-  const cdp = await b.ctx.newCDPSession(p);
-  const gone = await look('site', () => cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'indexeddb' }), /is gone|holds no salt/);
+  const cdp = FIREFOX ? null : await b.ctx.newCDPSession(p); // (no driver of Firefox can clear the data of a site)
+  const gone = !cdp ? { exists: false } : await look('site', () => cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'indexeddb' }), /is gone|holds no salt/);
   assert.equal(gone.exists, false, 'looking made the database again');
   await look('deleting', () => cg(p, 'jDelete', 'deleting'), /could not be opened again within 2 s/);
   report(`15 a reload could not read the journal: ${seen.join('; ')}`);

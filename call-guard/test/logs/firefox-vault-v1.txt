@@ -1,0 +1,9 @@
+   0.3s Chromium test; parts v1,v2,race,v3
+   0.3s === V1: 4 cut methods x 20; after each cut: state (key k) and signing key equal to the last acknowledged write, generation exact; in-flight write on key f cut with the tab: settled (no next mark, H(S) = stateHash), value before or after
+   2.8s PASS META pin: official Level 6.0.0 accepts the META address in Chromium ({"ok":1})
+  49.2s   reload           20/20 equal
+  93.6s   tab close        20/20 equal
+ 150.6s   renderer crash   20/20 equal
+ 224.7s   browser SIGKILL  20/20 equal
+ 224.7s   in-flight key f after the cut: 45 had the new value, 35 the value before (both allowed; all settled); 13 cuts left a next/provisional mark that the first access resolved
+ 224.7s PASS V1: 80/80 (state and signing key equal after reload / tab close / renderer crash / browser SIGKILL, 20 each)

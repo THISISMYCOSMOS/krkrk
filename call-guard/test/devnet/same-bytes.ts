@@ -8,6 +8,8 @@
 //   first   two transactions that spend the same DUST coin, given to the node at the same moment: they collide in the part that every transaction must
 //           pass (guaranteed). Is the loser in a block as FAILURE? (3 of 3: no. The node leaves it out of every block and refuses it from then on: 196)
 //           Only with --only first
+//   booked  (B8) a transaction is balanced and never handed to the node: how long does the wallet SDK keep its DUST booked? It watches the wallet's own
+//           DustWalletState.pendingCoins. --ttl seconds is the time of the transaction (Lace gives 3600). Only with --only booked
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -68,6 +70,17 @@ if (opt('--only') === 'first') { // (a second wallet of the same seed: it knows 
     for (const x of c) x.cg.stop();
   }
   log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
+}
+if (opt('--only') === 'booked') {
+  const { createUnprovenCallTx }: any = await import('@midnightntwrk/midnight-js-contracts'), { firstValueFrom }: any = await import('rxjs'), TTL = Number(opt('--ttl') ?? 150), c = await device();
+  const dust = async () => { const s: any = await firstValueFrom(real.wallet.state()); return { booked: s.dust.pendingCoins.length, free: s.dust.availableCoins.length }; };
+  for (let i = 1; i <= rounds; i++) {
+    const un = await createUnprovenCallTx({ ...providers, config: { networkId: 'undeployed', ttlSeconds: TTL }, privateStateProvider: { get: async () => ({ steps: 0 }), set: async () => {}, setContractAddress() {}, getSigningKey: async () => null, setSigningKey: async () => {}, forContract() { return this; } } }, { compiledContract, contractAddress: c.at, circuitId: 'whole', privateStateId: 'me', args: [globalThis.crypto.getRandomValues(new Uint8Array(32))] });
+    const proven = await prover.proveTx(un.private.unprovenTx), was = await dust(), till = Date.now() + TTL * 1000; await real.balanceTx(proven, new Date(till)); let d = await dust(); log(`balanced, not handed over: ${JSON.stringify(was)} -> ${JSON.stringify(d)}`);
+    const end = Date.now() + 480_000 / rounds; while (d.booked > was.booked && Date.now() < end) { await sleep(1000); d = await dust(); }
+    report('booked', i, true, d.booked > was.booked ? `still booked ${Math.round((Date.now() - till) / 1000)} s after the end of its time (${TTL} s)` : `free again ${Math.round((Date.now() - till) / 1000)} s after the end of its time (${TTL} s)`);
+  }
+  process.exit(0);
 }
 for (let i = 1; i <= rounds; i++) {
   const a = await device(), b = await device(a.at), ready: any[] = []; let go!: () => void; const both = new Promise<void>((r) => { go = r; });

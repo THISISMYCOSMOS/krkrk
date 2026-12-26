@@ -1,0 +1,5 @@
+  30.7s wallet: ready, seed 3
+  59.2s balanced, not handed over: {"booked":0,"free":5} -> {"booked":1,"free":4}
+ 175.5s PASS booked 1: free again -2 s after the end of its time (120 s)
+ 179.4s balanced, not handed over: {"booked":0,"free":5} -> {"booked":1,"free":4}
+ 295.6s PASS booked 2: free again -3 s after the end of its time (120 s)

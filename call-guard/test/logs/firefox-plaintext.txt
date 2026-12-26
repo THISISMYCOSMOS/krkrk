@@ -1,0 +1,27 @@
+Firefox 162.0 (conda-forge), headless, test/firefox/driver.cjs; Firefox's storage question answered with yes (FF_PERSIST=allow)
+C-B3 plaintext scan, Chromium test, 2026-12-26T21:07:19.926Z
+markers: string CGMARK-STR-dc40444d1b3a1d03 | arg CGMARK-ARG-9a2fe20eddef1dc2 (call argument, not journaled) | bytes(24) hex 2d4662929325e8755b524786125e7e370825400abbde8382 | bigint 8123456789015034488044
+patterns searched: 17 (utf8, utf16le, utf16be for string/arg/decimal/hex/base64; raw bytes; raw bytes widened to utf16)
+[guarded] call reached submit; journal phases while alive: [submitted]
+[guarded] A1 in-page dump: 3 IndexedDB records (cg-test/entries:2 cg-test/meta:1), localStorage 0 keys, sessionStorage 0 keys, 1799 chars -> marker hits 0
+[guarded] A2 profile files (alive): 55 files / 25070027 bytes (IndexedDB: 10 files / 3809568 bytes) -> marker hits 0
+[guarded] B  profile files after SIGKILL: 56 files / 25070580 bytes (IndexedDB: 10 files / 3809568 bytes) -> marker hits 0
+[guarded] C1 after restart: journal [submitted] -> reconcile stored; in-page dump 3 records -> hits 0
+[guarded] C2 profile files after restart+reconcile: 62 files -> marker hits 0
+[control] call reached submit; journal phases while alive: [submitted]
+[control] A1 in-page dump: 1 IndexedDB records (cg-plain/entries:1), localStorage 0 keys, sessionStorage 0 keys, 1239 chars -> marker hits 3 [str/utf8 x1; bigint-dec/utf8 x1; bytes-hex/utf8 x1]
+[control] A2 profile files (alive): 54 files / 24966540 bytes (IndexedDB: 10 files / 3875104 bytes) -> marker hits 3 [storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite str/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bigint-dec/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bytes-hex/utf8 x1]
+[control] B  profile files after SIGKILL: 55 files / 24966863 bytes (IndexedDB: 10 files / 3875104 bytes) -> marker hits 3 [storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite str/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bigint-dec/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bytes-hex/utf8 x1]
+[control] C1 after restart: journal [submitted] -> reconcile stored; in-page dump 1 records -> hits 0
+[control] C2 profile files after restart+reconcile: 61 files -> marker hits 6 [storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite str/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bigint-dec/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite bytes-hex/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite-wal str/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite-wal bigint-dec/utf8 x1; storage/default/http+++localhost+42987/idb/87139353cngi-apl.sqlite-wal bytes-hex/utf8 x1]
+--- verdict ---
+PASS guarded: journal entry existed at submit stage (phase [submitted])
+PASS guarded: IndexedDB had records to inspect (3), so 0 is not an empty-store artefact
+PASS guarded: in-page dump marker hits = 0 (expect 0)
+PASS guarded: profile files marker hits while alive = 0 (expect 0)
+PASS guarded: profile files marker hits after SIGKILL = 0 (expect 0)
+PASS guarded: marker hits after restart+reconcile (dump + files) = 0 (expect 0)
+PASS guarded: IndexedDB files on disk are non-empty (3809568 bytes)
+PASS control (plaintext store): in-page dump marker hits = 3 (expect >= 1)
+PASS control (plaintext store): profile-file marker hits alive/after SIGKILL = 3/3 (expect >= 1: the file scan can find them)
+ok browser plaintext: guarded 0 hits in IndexedDB dump, storages and profile files; control found markers

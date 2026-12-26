@@ -1,0 +1,2 @@
+300 s, 1168 readings: indexer above the finalized head 0; below the best block 1168
+finalized head minus indexer: {"0":1162,"1":6}; best block minus indexer: {"2":899,"3":269}; block hashes compared 59, the same 59
