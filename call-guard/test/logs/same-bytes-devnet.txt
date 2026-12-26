@@ -1,0 +1,6 @@
+  12.1s wallet: ready, seed 3
+ 161.5s PASS partly 1: was 39054:PARTIAL_SUCCESS; the same bytes again for 90 s: {"1010 Custom error: 244":15,"1012 Transaction is temporarily banned":15}; now 39054:PARTIAL_SUCCESS; chain {"taken":1,"begun":2} -> {"taken":1,"begun":2}
+ 161.5s PASS whole 1: was 39054:SUCCESS; the same bytes again for 90 s: {"1010 Custom error: 244":16,"1012 Transaction is temporarily banned":14}; now 39054:SUCCESS
+ 300.7s PASS partly 2: was 39077:PARTIAL_SUCCESS; the same bytes again for 90 s: {"1010 Custom error: 244":16,"1012 Transaction is temporarily banned":14}; now 39077:PARTIAL_SUCCESS; chain {"taken":1,"begun":2} -> {"taken":1,"begun":2}
+ 300.7s PASS whole 2: was 39077:SUCCESS; the same bytes again for 90 s: {"1010 Custom error: 244":16,"1012 Transaction is temporarily banned":14}; now 39077:SUCCESS
+ 300.7s all passed

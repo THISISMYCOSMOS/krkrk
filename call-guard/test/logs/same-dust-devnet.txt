@@ -1,0 +1,5 @@
+  30.8s wallet: ready, seed 3
+ 146.5s PASS first 1: 1 DUST coin(s) in both; the node said accepted and accepted; in blocks after 45 s: [["39116:SUCCESS"],[]]; given again: 1010 Custom error: 244 and 1010 Custom error: 196
+ 234.5s PASS first 2: 1 DUST coin(s) in both; the node said accepted and accepted; in blocks after 45 s: [["39131:SUCCESS"],[]]; given again: 1010 Custom error: 244 and 1010 Custom error: 196
+ 318.7s PASS first 3: 1 DUST coin(s) in both; the node said accepted and accepted; in blocks after 45 s: [[],["39145:SUCCESS"]]; given again: 1010 Custom error: 196 and 1010 Custom error: 244
+ 318.7s all passed
