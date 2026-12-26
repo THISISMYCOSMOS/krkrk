@@ -85,7 +85,7 @@ const MUTATIONS: Mutation[] = [
   one("B6", "I130", "호출 하나짜리 묶음을 받음", B,
     "calls.length < 2", "calls.length < 1"),
   one("T1", "I50", "createCallGuard가 기본으로는 결과를 못 들은 같은 요청을 보냄", G, "opts.holdUntold ?? true", "opts.holdUntold ?? false"),
-  one("T2", "I140", "담을 것이 없어도 조용히 빈 파일을 만듦", E, "if (!taken.length && !signing.length && !deployments.length) throw", "if (false) throw"),
+  one("T2", "I140", "담을 것이 없어도 조용히 빈 파일을 만듦", E, "if (!taken.length && !signing.length && !deployments.length && !requests.length) throw", "if (false) throw"),
   one("T3", "I140", "빠진 값이 있어도 말하지 않고 파일을 만듦", E, "if (skipped.length) throw", "if (false) throw"),
   one("T4", "I140", "빈 파일을 복구하고 다 됐다고 함", I, "!report.rows.length ? 'none'", "!report.rows.length ? 'all'"),
   one("T5", "V-I19", "vault를 쓰기 전부터 있던 값을 색인에 올리지 않음", W, "if (slot) await withKey(slot,", "if (false && slot) await withKey(slot,"),

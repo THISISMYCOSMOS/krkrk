@@ -21,9 +21,11 @@
 //     its place, and the person has the code: setUpBackup(), codeQuestion(), confirmCode().
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { timed } from '../src/core/time.ts';
+import { requestOf, sameRequest } from '../src/core/request.ts';
+import { batchArgs } from '../src/batch.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { accountNow, AccountChangedError } from './account.ts';
@@ -491,11 +493,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
    * too; the gate of the steps asks for it, unless an earlier call of that step was open (openStep): what comes here then is a new one all the same.
    */
   const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-    if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (openStep && await isStep(o)) await backups.sure({ deploy: true });
+    if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (!await isStep(o)) await backups.sure({ plain: true }); else if (openStep) await backups.sure({ deploy: true });
     return sdk.createUnprovenCallTx(p, o);
   } });
   let openStep = false;
-  const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && await steps.ahead(e)) return true; return false; };
+  const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -675,24 +677,28 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const [stop, open] = await Promise.all([precheck({ wallet: opts.wallet, networkId, dust, ...(env.chain ? {} : { indexerUri }) }), g?.pending().then((x) => x.entries.some(there), () => true) ?? false]);
     return stop && !open ? { ok: false as const, ...adviceForPrecheck(stop.stop, ctx, networkId), error: stop } : null;
   };
+  /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
+  const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
   const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
-    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0;
-    mine.set(slot, others + 1); waitingFor.delete(slot);
+    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args) };
+    mine.set(slot, others + 1); waitingFor.delete(slot); let begun = false;
     try {
       await account('start'); // I199: before the state is read
-      if (press.privateStateId !== undefined) await backups.gate({ address: press.contractAddress, slot, circuit: press.circuitId }); // first: the browser asks for a file's permission only right after a press
+      // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => e.privateStateId === '' && e.scope === vault.scope && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
-      const result = await backups.during(fn);
+      const result = await backups.during(() => { begun = true; return fn(); });
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
-      return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot) };
-    } catch (error) {
+      return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
+    } catch (thrown) {
+      const error = begun ? thrown : unsent(thrown);
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
       const said = adviceForError(error, ctx);
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
-      return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot) };
+      return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) };
     } finally { mine.set(slot, (mine.get(slot) ?? 1) - 1); backups.look(); }
   };
 
@@ -725,7 +731,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const keys = options.additionalCoinEncPublicKeyMappings;
       if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard/start: batch: additionalCoinEncPublicKeyMappings must be a Map');
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: [] });
+      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: batchArgs(given) });
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
@@ -775,7 +781,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const keys = brought ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
-  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
+  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
 
   deploys.look();
   /** The wallet has another account now (I199); and a deployment of this very contract that is not settled here comes first (I65). */

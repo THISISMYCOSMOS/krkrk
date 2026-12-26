@@ -440,11 +440,11 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const [twice] = await x.s.recover(); assert.deepEqual([twice.outcome, twice.advice.kind, twice.advice.code, bare(twice.advice.text)], ['stored', 'show', 'double-landing', SAY.twicePlain.ko]); await twice.acknowledge!(); assert.deepEqual(await x.s.recover(), []);
   // nothing of it on this device: no state, no signing key, no reminder; no file to make either, and one of another contract says what it lacks
   assert.deepEqual([(await x.s.vault.list()).entries, await x.s.vault.listSigningKeys()], [[], []]); await new Promise((q) => setTimeout(q, 20)); assert.ok(told.every((a) => a === null), JSON.stringify(told)); assert.equal((await x.s.makeBackup()).advice.code, 'state-missing');
-  const st = await x.s.joinAsNew(SPEC, { votes: 0 }); assert.ok(st.ok); edit(io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('open')); const b = await x.s.makeBackup(); assert.ok(b.ok); assert.ok(b.advice.text.endsWith(NOTE.requestsStay.ko), bare(b.advice.text)); land(); await x.s.recover(); await Promise.all((await x.s.recover()).map((q) => q.acknowledge?.()));
-  const clean = await x.s.makeBackup(); assert.ok(!clean.advice.text.includes(NOTE.requestsStay.ko)); assert.ok((await x.s.joinAsNew(PLAIN, undefined)).ok);
+  const st = await x.s.joinAsNew(SPEC, { votes: 0 }); assert.ok(st.ok); edit(io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('open')); const b = await x.s.makeBackup(); assert.ok(b.ok); assert.equal(b.advice.code, 'backup-made'); land(); await x.s.recover(); await Promise.all((await x.s.recover()).map((q) => q.acknowledge?.()));
+  assert.ok((await x.s.joinAsNew(PLAIN, undefined)).ok);
   await assert.rejects(x.s.joinAsNew(PLAIN, { votes: 0 }), /privateStateId/); await assert.rejects(x.s.join({ ...PLAIN, privateStateId: '' }), /privateStateId/); x.s.stop();
   assert.equal(adviceForOutcome('undecidable', COIN, { lang: 'ko', scope: COIN, recover: async () => {} }, { plain: true }).advice.text, SAY.partlyPlain.ko);
-  ok('I56 a contract without private state: join() on an empty device, requests side by side; one that was cut off holds only itself, once; refused and landed is told; nothing stored, no reminder; a backup says that such records stay here');
+  ok('I56 a contract without private state: join() on an empty device, requests side by side; one that was cut off holds only itself, once; refused and landed is told; nothing stored, no reminder; the backup holds it (I200)');
 }
 
 // ---- 4f. I47 (independent review 2026-12-23): a locked wallet refuses the send again. Opening it and pressing again is the way out
@@ -555,7 +555,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(bare(r.advice.text)); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
     if (reads) for (const r of s.recovered) said.push(bare(r.advice.text)); await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(said, [text('saved')], `recovered read: ${reads}`); s.stop(); }
   // g) an error nobody knows, with nothing left open: onChange follows, so the button is not off for good
-  { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? Promise.reject(new Error('out of the blue')) : (real as any).call(x.d.locks, name, ...a));
+  { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? (real as any).call(x.d.locks, name, ...a).then(() => { throw new Error('out of the blue'); }) : (real as any).call(x.d.locks, name, ...a)); // (after the request: one before it is "not sent")
     const r = await x.press('yes'); (x.d.locks as any).request = real; assert.deepEqual([r.ok, r.ok || r.advice.code, x.ui.disabled], [false, 'unknown', true]); for (let i = 0; i < 200 && x.ui.disabled; i++) await new Promise((y) => setTimeout(y, 5));
     assert.equal(x.ui.disabled, false); assert.ok(x.ui.rows.length > n); assert.equal((await x.press('yes')).ok, true); x.s.stop(); }
   ok("onChange as START.md wires it: after checking, landed / did not land / refused late -> the outcome is said once and the button is back; a refused one set aside does not hold it; an old outcome is not the last word on a newer request; what `recovered` said is not said twice; an unknown error does not keep the button off");
@@ -748,7 +748,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   try {
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
-      'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
+      'declare const providers: any; declare const wallet: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
       'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
@@ -756,7 +756,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     ].join('\n'));
     writeFileSync(path.join(dir, 'node-backup.ts'), nodeBackup);
     const client = (f: string) => /```ts\n([\s\S]*?)```/.exec(doc(f))![1]; assert.equal(code(client('BACKUP-STORE.md')), code(client('BACKUP-STORE.en.md')));
-    writeFileSync(path.join(dir, 'backup-store.ts'), `declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare function onBackupNeeded(): void; declare function onBackup(): void;\n${client('BACKUP-STORE.md').replace("'@proof-kit/call-guard/start'", from('start/index.ts'))}\nexport { cg };`);
+    writeFileSync(path.join(dir, 'backup-store.ts'), `declare const providers: any; declare const wallet: any; declare const INDEXER_GRAPHQL_URL: string; declare function onBackupNeeded(): void; declare function onBackup(): void;\n${client('BACKUP-STORE.md').replace("'@proof-kit/call-guard/start'", from('start/index.ts'))}\nexport { cg };`);
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts', 'backup-store.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
     assert.equal(tsc.status, 0, `the START code or the Node backup code does not type-check:\n${tsc.stdout}${tsc.stderr}`);

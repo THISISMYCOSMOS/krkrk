@@ -850,8 +850,6 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: '{ ...providers, privateStateProvider: noNewKey }', to: 'providers' }] },
   { id: 'X336', name: '시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함', inv: 'I56', tests: START_TESTS, patches: [
     { file: SA, from: "  ...(r.entry?.privateStateId === '' ? { plain: true } : {}),\n", to: '' }] },
-  { id: 'X337', name: '시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음', inv: 'I56', tests: START_TESTS, patches: [
-    { file: 'start/backup.ts', from: "e.privateStateId === '' && e.scope === vault.scope", to: 'false' }] },
   { id: 'X338', name: 'I56: open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리)', inv: 'I56', tests: PLAIN_TESTS, patches: [
     { file: G, from: 'slotOf(contractAddress, privateStateId, known, scope);', to: 'slotOf(contractAddress, privateStateId, { circuitId, text: null }, scope);' }] },
   // I150: recorded as failed whole

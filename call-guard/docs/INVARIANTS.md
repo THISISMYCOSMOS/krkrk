@@ -186,6 +186,7 @@
 | I197 | 백업 때문에 보내지 않을 것이 분명하면 증명과 지갑 창보다 먼저 멈춰요 **(새로, 0.2.0, 백업 먼저)** |
 | I198 | 백업을 다른 곳으로 옮긴 기기는 저장소에 남은 봉투에 옛것이라고 적어요 **(새로, 0.2.0, 백업 먼저)** |
 | I199 | 요청은 페이지를 연 계정으로만 나가요. 지갑에 지금 계정을 다시 물어요 **(새로, 0.2.0, 시작 길)** |
+| I200 | 비공개 상태가 없는 요청도 백업에 실려요. 복구한 기기는 같은 요청을 모르고 두 번 보내지 않아요 **(새로, 0.2.0)** |
 
 ---
 
@@ -838,8 +839,8 @@
 - **청소:** 안 들어간 것은 TTL + 여유 뒤에 지워요(I1). 들어간 것은 정리하며 지우고, 못 들은 표시만 알릴 때까지 남아요(기한 없음).
 - **옛 판:** 앞뒤 해시가 같아서 0.1.0과 rc3은 "이미 저장됨"으로 보고 아무것도 쓰지 않아요. rc3은 두 번 들어간 것을 `conflict`라고 하고 항목을 남겨요(`upgrade.rc3.ts` 6, `upgrade.unit.ts`).
 - **런타임 검사:** `checkTransition`: `privateStateId`는 바뀌지 않고, 이런 항목에 `nextPrivateState`가 생기지 않음. `checkDecision`: 저장하라는 판정이 없음.
-- **검사:** unit `plain.unit.ts` 11절, `start.unit.ts` "I56 …"; prop 판정표; model P-plain(여러 요청·죽음·거절·답 없는 지갑, 체인 기록으로 따로 셈); devnet `test/devnet/wider.ts` `plain`(`test/logs/devnet-x2-plain.txt`); 변이 X323–X338.
-- **남은 틈:** ① 다른 기기, 지운 저장소, 새로 만든 인자(I50과 같음). ② 백업에 안 실려요. ③ 지갑의 코인이 모자라 나란히 누른 요청의 균형 맞추기가 실패하는 것은 막지 못해요(안 보낸 것으로 끝남). 코인이 겹친 두 거래 가운데 하나를 노드가 거절하는 것도 그 요청의 거절로 다뤄요. ④ 같은 요청은 자리 이름이 같다는 사실은 일지를 보는 사람에게 보여요.
+- **검사:** unit `plain.unit.ts` 11절, `start.unit.ts` "I56 …"; prop 판정표; model P-plain(여러 요청·죽음·거절·답 없는 지갑, 체인 기록으로 따로 셈); devnet `test/devnet/wider.ts` `plain`(`test/logs/devnet-x2-plain.txt`); 변이 X323–X336, X338.
+- **남은 틈:** ① 새로 만든 인자(I50과 같음). 다른 기기와 지운 저장소는 I200. ② 지갑의 코인이 모자라 나란히 누른 요청의 균형 맞추기가 실패하는 것은 막지 못해요(안 보낸 것으로 끝남). 코인이 겹친 두 거래 가운데 하나를 노드가 거절하는 것도 그 요청의 거절로 다뤄요. ③ 같은 요청은 자리 이름이 같다는 사실은 일지를 보는 사람에게 보여요.
 
 ### I60. 배포는 주소·서명 키·첫 비공개 상태·거래 번호·TTL·바이트가 지속 저장된 뒤에만 지갑에 넘겨요 (새로, 배포)
 
@@ -1128,9 +1129,9 @@
 
 ### I161. 준비되기 전에는 새 요청을 보내지 않아요 (새로, 0.2.0)
 
-- **형식:** `backup = 'first' ∧ (비공개 상태 있음 ∨ 결제 ∨ 이어지는 단계) ∧ 새 요청 ⇒ (자리 정함 ∧ 코드 확인) ∨ continueWithout`. 가던 요청을 정하고, 다시 보내고, 그만두는 누름은 보지 않음. 계약을 읽거나 증명하기 전에 봄.
+- **형식:** `backup = 'first' ∧ 새 요청(호출, 배포, 결제, 단계, 키 바꾸기) ⇒ (자리 정함 ∧ 코드 확인) ∨ continueWithout`. 가던 요청을 정하고, 다시 보내고, 그만두는 누름은 보지 않음. 계약을 읽거나 증명하기 전에 봄.
 - **지키는 곳:** `start/backup.ts` `gate`·`notReady`, `start/index.ts`(화면이 없으면 `StartError` `app-config`). **검사:** `backup-first.unit.ts` M1·M2·M9; 변이 F2–F4.
-- **결제도 기다려요:** 결제 기록(I183)은 이 기기에만 있어서 잃으면 두 번 낼 수 있어요. 문은 누를 때, 그리고 새 거래를 지갑에 청하기 바로 전에 봐요. 이미 지갑에 넘긴 결제를 다시 누르는 것은 막지 않아요. 비공개 상태가 없는 계약의 `steps`도 어디까지 했는지가 이 기기에 있어서 기다려요. 단계가 아닌 호출은 기다리지 않아요(`together.unit.ts`; 변이 J1·J3·J10·J11·J33·J34).
+- **결제도 기다려요:** 결제 기록(I183)은 이 기기에만 있어서 잃으면 두 번 낼 수 있어요. 문은 누를 때, 그리고 새 거래를 지갑에 청하기 바로 전에 봐요. 이미 지갑에 넘긴 결제를 다시 누르는 것은 막지 않아요. 비공개 상태가 없는 계약의 `steps`도 어디까지 했는지가 이 기기에 있어서 기다려요. 단계가 아닌 호출도 기다려요(I200)(`together.unit.ts`; 변이 J1·J3·J10·J11·J33·J34).
 - **남은 틈:** 배포는 누르는 도중에 상태가 생겨서, 파일을 손으로 받는 자리에서는 코드만 보고 보내요. 결제와, 비공개 상태가 없는 계약의 단계도 그래요. 그 계약의 첫 요청은 새 파일을 받아야 가요.
 
 ### I162. 요청은 그것을 담은 백업이 쓰인 뒤에 가요 (새로, 0.2.0)
@@ -1412,6 +1413,15 @@
 - **지키는 곳:** `start/account.ts`, `src/guard.ts` `scopeHere(…, when)`, `start/authority.ts`, `start/wallet.ts` `inLine({ first })`. **검사:** `situations.unit.ts`·`situations.more.unit.ts` `[b.*.p-account]`, `account.unit.ts`.
 - **남은 틈:** (3)과 지갑이 정말 넘기는 사이(I28-1b와 같은 창). `wallet`을 안 준 앱의 `walletProvider`가 처음 키를 그대로 돌려주면 물을 곳이 없어요. Lace에서는 재지 않았어요.
 
+### I200. 비공개 상태가 없는 요청도 백업에 실리고, 복구한 기기에서도 한 자리에 있어요 (새로, 0.2.0)
+
+- **형식:** ① 봉투의 `requests` = 이 계정·이 네트워크의 비공개 상태 없는 항목 가운데 `submitting`·`submitted` 전부(넘기기 직전의 것 포함)와, 들어갔는데 못 들은 표시. ② 가져온 항목 `e`는 만든 기기의 자리 이름 그대로 일지에 있고, 체인으로 정리해요. ③ 요청 `q`를 누름 ∧ `sameRequest(e, q)` ⇒ 누름이 이 기기의 `q` 자리를 잡은 채 `e`를 그 자리로 옮김(비켜 있던 거절 호출 먼저). 자리에 다른 호출이 있으면 옮기지 않고, 바이트가 나가기 직전에 `e`가 남아 있으면 보내지 않음. ④ `backup: 'first'`면 이 요청도 준비를 기다리고(I161), 이 기기의 첫 봉투는 반드시 있어야 하며, 그 뒤로는 3초 기다리고 `behind`(I162).
+- **왜:** 백업에 기록이 없어서, 기기를 바꾸거나 저장소를 지운 사람이 복구 코드로 돌아와 같은 요청을 누르면 말없이 한 번 더 나갔어요.
+- **자리 이름을 왜 옮기나:** 자리 이름은 일지 비밀번호로 만든 `tag()`라 다른 기기의 것과 달라요. 인자는 어디에도 적지 않으니, 어느 자리인지는 누를 때 지문(`req`)으로만 알 수 있어요. 옮기다 죽으면 같은 id가 두 자리에 남고, 다음 누름이 끝내요.
+- **두 번 붙잡지 않아요:** 제 기기가 만든 파일이거나 전에 가져와 끝낸 요청이면(`took`) 다시 들이지 않아요. 사람이 결과를 들은 요청은 조용히 봉투에서 빼요(I169). 마지막 하나였으면 빈 봉투를 써요.
+- **지키는 곳:** `portable/export.ts` `requests`, `portable/format.ts` `requestFault`, `portable/import.ts`, `src/guard.ts` `bringHere`·`checkBrought`·`open({ slot })`, `start/backup.ts` `hold`. **검사:** `situations.unit.ts` `[b.plain.p-device]`·`[b.plain.s-wiped]`, `plain.unit.ts` "I200 …", `portable.requests.ts`, `requests.unit.ts`; 변이 G1–G14.
+- **남은 틈:** 옛 판이 만든 봉투에는 없어요. 누를 때마다 새로 만드는 인자는 알아볼 수 없어요(I50).
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -1473,7 +1483,7 @@
 | I53 | unit, model, 자식 프로세스, 브라우저, 변이 | unit `start.backup.ts` "I53 …"; model; `start.backup.kill.ts`(복구 중 SIGKILL); 브라우저 `start.browser.ts` 2·3·5·6; 변이 B29–B49 | 마지막 파일 뒤의 변경; 두 기기를 함께 쓰는 것 |
 | I54 | unit, runtime, model, 두 프로세스, 변이 | unit `cancel.unit.ts` 16줄, `start.unit.ts` "I54 …"; runtime `checkTransition`·`checkSubmittable`; model `cancel`; devnet `test/devnet/wider.ts`(답 없는 대역 증명 서버·지갑); 변이 X300–X313 | 지갑이 잡아 둔 코인, 실제 Lace의 창 |
 | I55 | unit, runtime, model, 올림, 변이 | unit `result.unit.ts` 8줄, `start.unit.ts`·`start.backup.ts` "I55 …"; runtime `checkTransition`; model `checkResults`; `upgrade.rc3.ts` 5; devnet `wider.ts` `result`; 변이 X314–X322 | 결과를 돌려주는 몇 밀리초, 옛 판의 탭 |
-| I56 | unit, runtime, prop, model, 올림, 변이 | unit `plain.unit.ts` 11절, `start.unit.ts` "I56 …"; runtime `checkTransition`·`checkDecision`; prop "I56 no private state …"; model P-plain; `upgrade.rc3.ts` 6, `upgrade.unit.ts` I56; devnet `wider.ts` `plain`; 변이 X323–X338 | 다른 기기, 새로 만든 인자, 지갑의 코인 |
+| I56 | unit, runtime, prop, model, 올림, 변이 | unit `plain.unit.ts` 11절, `start.unit.ts` "I56 …"; runtime `checkTransition`·`checkDecision`; prop "I56 no private state …"; model P-plain; `upgrade.rc3.ts` 6, `upgrade.unit.ts` I56; devnet `wider.ts` `plain`; 변이 X323–X336, X338 | 새로 만든 인자, 지갑의 코인 |
 
 ## 실행 중 검사 (`src/core/invariants.ts`, 줄 번호는 0.1.1-rc1; 위 세 줄은 B 묶음 `0fdcda5`로 고침)
 
@@ -1801,7 +1811,6 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X334 | I56 | tag() 없는 일지에서 인자의 맨 해시를 이름으로 씀 |
 | X335 | I56 | 시작 길: 비공개 상태 없는 계약에 들어가며 서명 열쇠를 만들어 저장함 (백업하라는 말이 나옴) |
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
-| X337 | I56 | 시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
 I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).

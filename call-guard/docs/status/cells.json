@@ -116,7 +116,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > ok behind > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -202,10 +202,12 @@
    "says": "(opened: saved) > already-done saved"
   },
   "b.plain.power": {
-   "status": "kept",
+   "status": "red",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.power]",
-   "says": "ok > (opened: nothing) > ok"
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
   },
   "b.plain.w-refuse": {
    "status": "kept",
@@ -281,12 +283,10 @@
    "says": "ok > waiting previous-call-open"
   },
   "b.plain.p-device": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-device]",
-   "says": "(there: backup-not-found) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.plain.p-account": {
    "status": "kept",
@@ -298,15 +298,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.s-fail]",
-   "says": "not-sent storage-full again > ok"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again"
   },
   "b.plain.s-wiped": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.s-wiped]",
-   "says": "(opened: nothing) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "b.plain.s-old": {
    "status": "kept",
@@ -482,10 +480,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again",
-   "also": [
-    "ok behind"
-   ]
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.batch.s-wiped": {
    "status": "kept",
@@ -1041,7 +1036,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.s-fail]",
-   "says": "not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.pay.s-wiped": {
    "status": "kept",
@@ -1224,7 +1219,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -2653,7 +2648,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > ok behind > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "b.docs.s-wiped": {
    "status": "kept",
@@ -2689,7 +2684,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.docs.t-frozen": {
    "status": "kept",

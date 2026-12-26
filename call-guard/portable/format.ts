@@ -39,6 +39,12 @@ export interface BackupPayload {
    */
   deployments?: JournalEntry[];
   /**
+   * I200 (2026-12-26): calls on contracts without private state (requestFault): the open ones, as they stand in the journal, and those
+   * that landed and nobody had been told of (`landed`). The rest of the file holds nothing of them. Absent when there is none, and in
+   * older files. A version that does not know the field reads the rest and says nothing about it.
+   */
+  requests?: JournalEntry[];
+  /**
    * I163 (0.2.0): which device wrote it (a random name, drawn once per device and account), the how-manieth it is at its place, and
    * that place (./start storeId). In here only: a store sees none of it. Absent in older files, which read this one without it.
    */
@@ -176,6 +182,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
+  if (p.requests !== undefined && !Array.isArray(p.requests)) bad('requests is not a list');
   if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)) && (p.writer.left === undefined || p.writer.left === true))) bad('writer is not { device, n, place?, left? }');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
@@ -187,11 +194,13 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
  * inside I26, one entry per key. Returns why it is refused, or null. Both export (refuses to carry it) and import
  * (the whole file is unreadable) use it.
  */
-export function entryFault(e: unknown, scope: string, genesis: string): string | null {
+export const entryFault = (e: unknown, scope: string, genesis: string): string | null => faultOf(e, scope, genesis, (x) => (isStr(x.privateStateId) ? keyOf((x.contractAddress as string).toLowerCase(), x.privateStateId as string, scope) : null));
+/** slotOf: the key of the slot such an entry belongs to; null: it lacks what names it. */
+function faultOf(e: unknown, scope: string, genesis: string, slotOf: (x: Record<string, unknown>) => string | null): string | null {
   if (!isObj(e)) return 'an entry is not an object';
   const x = e as Record<string, unknown>;
-  if (!isStr(x.contractAddress) || !isStr(x.privateStateId) || !isStr(x.id) || !isStr(x.circuitId)) return 'an entry lacks contractAddress / privateStateId / id / circuitId';
-  const slot = keyOf((x.contractAddress as string).toLowerCase(), x.privateStateId as string, scope), beside = x.slot !== undefined;
+  const slot = isStr(x.contractAddress) ? slotOf(x) : null, beside = x.slot !== undefined;
+  if (slot === null || !isStr(x.id) || !isStr(x.circuitId)) return 'an entry lacks contractAddress / privateStateId / id / circuitId';
   if (beside ? x.slot !== slot || x.key !== sideKey(slot, x.id as string) : x.key !== slot) return 'an entry key is not keyOf(address, id, source.scope), or its place beside that slot';
   if (x.scope !== scope) return 'an entry was written for another account';
   if (normGenesis(x.network) !== genesis || !genesis) return 'an entry was written on another network';
@@ -211,6 +220,20 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   try { assertJournalable(x.nextPrivateState, 'entry'); } catch { return 'an entry next state is outside the journal range (I26)'; }
   if (x.nextHash !== stateHash(x.nextPrivateState)) return 'an entry nextHash does not match its next state';
   return null;
+}
+
+/**
+ * I200: entryFault for a call without private state. The name of its slot comes from the journal of the device that made it (tag(), I56), so
+ * it is only looked at for its form: what tells the request again is `req`. One that landed (`landed`) carries no transaction any more.
+ */
+export function requestFault(e: unknown, scope: string, genesis: string): string | null {
+  if (!isObj(e) || e.privateStateId !== '') return 'a request is not one without private state';
+  if (typeof e.contractAddress !== 'string' || !ADDRESS.test(e.contractAddress)) return 'a request has no lower-case contract address';
+  const { landed, ...x } = e;
+  if (landed !== undefined && (!isStr(landed) || x.tx !== undefined || x.carriedTx !== undefined)) return 'a request that landed is marked wrong';
+  if (x.refused === '') delete x.refused; // (as a marker of a call nobody refused has it)
+  if (x.req !== undefined && !(typeof x.req === 'string' && FINGERPRINT.test(x.req))) return 'a request has a bad fingerprint';
+  return faultOf(x, scope, genesis, () => { const slot = x.slot ?? x.key; return typeof slot === 'string' && HEX64.test(slot) ? slot : null; });
 }
 
 /**

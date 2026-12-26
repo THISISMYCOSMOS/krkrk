@@ -97,7 +97,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X40', name: '같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림)', rule: '3.3 row 8/10, REPORT 2026-12-22 §2 라', patches: [
     { file: I, from: "  return at === 'newer' ? 'same' : at;", to: "  return at === 'newer' || at === 'diverged' || at === 'unknown' ? 'same' : at;" }] },
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
-    { file: I, from: '  if (carried.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
+    { file: I, from: '  if (carried.length || requests.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
 
   // ---------------------------------------------------------------- extra probes: N3 (FINDINGS H8) target slot, all or nothing
   { id: 'X33', name: 'ctx.contracts 검사 빼기 (앱이 가져오지 않는 계약의 줄도 씀)', rule: 'N3 (가), 3.3 row 2', patches: [
@@ -147,9 +147,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8, I151', patches: [
     { file: F, from: '  if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof', to: '  if (false) return \'\'; if (x.refused === undefined ? false : false && typeof' },
     { file: F, from: "  if ((x.refusedBy !== undefined && x.refusedBy !== 'node') ||", to: "  if (false && (x.refusedBy !== undefined && x.refusedBy !== 'node') || false &&" }] },
-  { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}),", to: '' }] },
+  { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(!e.refused && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}),", to: '' }] },
   { id: 'X57', name: '거절된 호출을 옮길 때 거절 표시를 안 실음', rule: 'I151', patches: [
-    { file: I, from: '...(e.refused !== undefined ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
+    { file: I, from: '...(e.refused ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
   { id: 'X64', name: '지갑이 받았던 거절 호출을 옮길 때 그 말을 안 실음 (새 기기가 같은 요청을 새로 만듦)', rule: 'I174, I151', patches: [{ file: I, from: ': e.noResend !== undefined ? { taken: true as const } : {}', to: ': {}' }] },
   { id: 'X58', name: '자리 옆으로 비킨 거절 호출을 백업에 안 넣고 말도 안 함', rule: 'I151', patches: [{ file: E, from: '    journal.push(...beside);\n', to: '' }] },
   { id: 'X59', name: '이 기기에만 있는 거절 호출을 못 본 척하고 들여옴', rule: 'I151, I35 S8', patches: [{ file: I, from: 'if (aside.has(key) && !allCarried(besideOn(pend, key), asides))', to: 'if (false)' }, { file: I, from: '    if (!clear) {', to: '    if (false) {' }] },
@@ -190,9 +190,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X53', name: '가져온 쪽 보고에 "아무도 못 들음"을 싣지 않음', rule: '2.3.5, I50', patches: [
     { file: I, from: '  for (const r of rows) if (untoldKeys.has(r.key!)) r.untold = true;\n', to: '' }] },
   { id: 'X54', name: '쓸 것이 없어도, 파일이 열리기만 하면 beforeWrite를 부름', rule: '3.7, I53', patches: [
-    { file: I, from: '  if (todo.length || deployed.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },
+    { file: I, from: '  if (todo.length || deployed.length || asked.length) await ctx.beforeWrite?.(', to: '  await ctx.beforeWrite?.(' }] },
   { id: 'X55', name: 'beforeWrite의 실패를 삼키고 씀 (표시 없이 복구가 시작됨)', rule: '3.7, I53', patches: [
-    { file: I, from: '...deployed.map((x) => x.row.key!)]);', to: '...deployed.map((x) => x.row.key!)]).catch(() => {});' }] },
+    { file: I, from: '...[...deployed, ...asked].map((x) => x.row.key!)]);', to: '...[...deployed, ...asked].map((x) => x.row.key!)]).catch(() => {});' }] },
   { id: 'X56', name: '남의 기기가 만든 파일도 제 파일이라 함', rule: 'I53', patches: [
     { file: I, from: '...(p.source.vaultId === ctx.vault.vaultId ? { ownFile', to: '...(true ? { ownFile' }] },
   { id: 'X64', name: '값만 같으면 같은 요청으로 봄 (두 기기가 따로 한 요청 하나를 잃음)', rule: 'I167', patches: [

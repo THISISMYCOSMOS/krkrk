@@ -40,11 +40,10 @@ export const ABSENT: Record<string, { why: string; silent: 'loss' | 'double' }> 
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
-  { id: 'R2', sev: 1, what: '비공개 상태 없는 호출이 들어간 뒤 기기를 바꾸거나 저장소가 지워지면, 복구 코드가 있어도 같은 요청이 한 번 더 나가고 아무 말이 없어요. 백업에 그 요청의 기록이 없어요', cells: ['b.plain.p-device', 'b.plain.s-wiped'] },
   { id: 'R3', sev: 1, what: 'Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요', cells: ['n.call.p-device', 'n.plain.p-device', 'n.batch.p-device', 'n.restore.cut-before', 'n.restore.cut-after', 'n.restore.cut-landed', 'n.restore.c-index', 'n.restore.c-other', 'n.restore.p-device', 'n.restore.s-old', 'n.result.p-device'] },
   { id: 'R4', sev: 1, what: '앱이 `setSigningKey`로 계약의 관리 키를 덮으면 막지도 알리지도 않아요. 지금 계약이 받는 키가 기기에서 없어져요. 상태는 막혀요(I83)', cells: ['b.key.a-over'] },
   { id: 'R5', sev: 1, what: '키를 바꾼 뒤 일지를 지우는 쓰기가 실패하면 "저장 공간이 부족해요"만 남아요. 새로 고친 뒤에도 바뀌었다는 말이 없어서, 다시 누르면 한 번 더 바꿔요', cells: ['b.key.s-fail'] },
-  { id: 'R6', sev: 2, what: '전원이 끊겨 저장소가 뒤로 가면 상태는 돌아오는데, 다음 요청이 "다른 기기가 이 데이터를 이어 가고 있어요"로 멈춰요. 다른 기기는 없어요. `takeOver()`를 누르면 풀려요. 백업 기록이 둘째 자리(I80)에 없어요', cells: ['b.call.power', 'b.batch.power', 'b.deploy.power', 'b.key.power', 'b.pay.power', 'b.steps.power', 'b.docs.power'] },
+  { id: 'R6', sev: 2, what: '전원이 끊겨 저장소가 뒤로 가면 상태는 돌아오는데, 다음 요청이 "다른 기기가 이 데이터를 이어 가고 있어요"로 멈춰요. 다른 기기는 없어요. `takeOver()`를 누르면 풀려요. 백업 기록이 둘째 자리(I80)에 없어요', cells: ['b.call.power', 'b.plain.power', 'b.batch.power', 'b.deploy.power', 'b.key.power', 'b.pay.power', 'b.steps.power', 'b.docs.power'] },
   { id: 'R7', sev: 2, what: '관리 키 교체에서 증명 서버나 지갑 창이 답하지 않으면 끝나지 않고, 줄도 그만두기도 없어요. 다시 누르면 보낸 적이 없는데 "확인하고 있어요"라고 해요. 새로 고쳐야 풀려요', cells: ['b.key.w-silent', 'b.key.v-silent', 'b.key.t-late'] },
   { id: 'R8', sev: 2, what: '새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요', cells: ['b.restore.c-other'] },
   { id: 'R9', sev: 2, what: '인덱서가 연결만 받고 답하지 않으면 참여가 끝나지 않고 아무 말도 없어요. `contractWaitMs`는 "없다"는 답만 기다리고, 답이 없는 것은 재지 않아요. Node 예시의 `join()`도 같아요', cells: ['b.first.t-over', 'b.adopt.t-over', 'n.first.t-over', 'n.adopt.t-over'] },

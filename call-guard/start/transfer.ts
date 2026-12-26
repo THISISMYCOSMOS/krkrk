@@ -279,7 +279,8 @@ export function createTransfers(d: TransferDeps) {
       return { ok: true, paymentId, txId: String((r as any).txId) };
     } catch (error) {
       const now = await read(address).catch(() => null); if (now?.done !== undefined && fits(now)) return paid(now); // another tab, or the watch, saw it land meanwhile
-      const e = ended ?? (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
+      // (last() runs before anything is handed over: what it threw means that nothing went, whatever it is)
+      const e = ended !== undefined ? (wasNotSent(ended) ? ended : new NotSentError(String((ended as Error | undefined)?.message ?? ended), { cause: ended })) : (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
       return no(adviceForPaymentError(e, ctx, minutesLeft(now)), error);
     } finally {
       over = true; presses.delete(key);

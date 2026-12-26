@@ -324,6 +324,8 @@ export function createSteps(d: StepsDeps) {
   let looking: Promise<unknown> = Promise.resolve();
   return {
     steps, begun, handing, ahead, clear,
+    /** Is this journal entry a call of steps of this page? */
+    has: (id: string): boolean => [...active].some((me) => !!me.call && me.run.going.some((g) => g.id === id)),
     /**
      * Two devices each have a record of these steps. true: what the one here has is in the other one too, but for calls that never went (the page
      * was closed in the middle of one, or it was stopped for the backup) or whose step is done there: the other one counts.

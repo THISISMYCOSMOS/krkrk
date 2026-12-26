@@ -2,7 +2,7 @@
 // entries (submitting / submitted) carried whole (2.3.3); the states of each contract in an official export of their own
 // (official.ts); the payload checked as an import would (2.2.2) and sealed.
 import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
@@ -54,13 +54,16 @@ export interface ExportResult {
    * device holds.
    */
   held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
-  /** The ids of the requests and deployments that are in the file. In-app only. */
+  /** The ids of the requests and deployments that are in the file. In-app only. (A request without private state is in `held` too: requestKey(id).) */
   open: string[];
 }
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
 export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] }> => (isDeploymentState(e.nextPrivateState)
   ? [...('state' in e.nextPrivateState ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }] : []), { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
+
+/** I200: how a call without private state is named in `held` and in an import's rows: its key in the journal says nothing outside the device that made it. */
+export const requestKey = (id: string) => `request:${id}`;
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
 const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), ...(m.by ? { by: m.by } : {}), ...(m.past ? { past: m.past } : {}), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
@@ -137,9 +140,10 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const listNow = async () => {
     const out = new Map<string, JournalEntry[] | null>(), told = new Map<string, string>(); // told: the markers of calls that landed, id -> key of the state
     const jl = await o.journal.list();
-    for (const e of jl.entries) if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
+    const plain = jl.entries.filter((e) => e.privateStateId === '').map((e): JournalEntry => { const x = { ...e, contractAddress: e.contractAddress.toLowerCase() }; if (x.landed !== undefined) { delete x.tx; delete x.carriedTx; } return x; });
+    for (const e of jl.entries) if (e.privateStateId === '') continue; else if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
     for (const u of jl.unreadable) if (isSideKey(u.key)) out.set(lockKeyOf(u.key), null);
-    return { beside: out, told };
+    return { beside: out, told, plain, bad: jl.unreadable.map((u) => u.key) };
   };
   const first = await listNow().catch(() => null);
   const seenLanded = new Set(first?.told.keys()); // before any state was read: each of them is in the state read after it
@@ -159,6 +163,10 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
       else skipped.push({ key: e.key, reason: 'busy', deployment: normGenesis(e.network) !== network.genesis ? 'other-network' : 'open' });
     }
   }
+
+  // I200: calls without private state: no key of the vault leads to them. One that nothing was handed over of yet (reserved, built) has nothing to carry
+  const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => e.scope === scope && !requestFault(e, scope, network.genesis));
+  if (!o.keys) for (const key of first?.bad ?? ['requests']) if (!targets.some((t) => t.key === lockKeyOf(key) || keyOf(t.contractAddress, t.privateStateId) === key)) skipped.push({ key, reason: first ? 'unreadable' : 'busy' }); // (it may be one)
 
   // per key: journal first (2.3.2), then point and state
   let taken: Taken[] = [];
@@ -216,7 +224,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
 
   if (!o.partial) {
     if (skipped.length) throw new BackupIncompleteError(`it would leave out ${skipped.length} of the values here: ${[...new Set(skipped.map((s) => s.reason))].map((x) => LEFT_OUT[x]).join('; ')}. { partial: true } makes the file without them`, skipped);
-    if (!taken.length && !signing.length && !deployments.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
+    if (!taken.length && !signing.length && !deployments.length && !requests.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
   }
 
   // group per contract, one official export each
@@ -240,7 +248,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     anchor: { height: anchor.height, blockHash: anchor.blockHash, chainTime: anchor.chainTime },
     source: { vaultId: vault.vaultId, scope, callGuard: PORTABLE_SOURCE, ...(o.app ? { app: o.app } : {}) },
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
-    ...(deployments.length ? { deployments } : {}),
+    ...(deployments.length ? { deployments } : {}), ...(requests.length ? { requests } : {}),
     ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
     ...(skipped.length ? { missing: skipped.length } : {}), ...(o.writer ? { writer: o.writer } : {}),
   };
@@ -254,5 +262,6 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
-  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length, held, open: [...journal, ...deployments].map((e) => e.id) };
+  for (const e of requests) held.push({ key: requestKey(e.id), hashes: [] });
+  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length + requests.length, held, open: [...journal, ...deployments, ...requests].map((e) => e.id) };
 }

@@ -823,11 +823,6 @@ export const NOTE = {
     ko: '이 파일을 만들 때 담지 못한 데이터가 있어요. 만든 기기가 아직 있으면 거기서 백업을 다시 만들어 주세요.',
     en: 'Some data could not be put into this file when it was made; if you still have the device that made it, make a new backup there.',
   },
-  /** makeBackup(): requests without private state that are open, or landed and nobody was told, are not in the file (I56). */
-  requestsStay: {
-    ko: '아직 확인 중이거나 결과를 알리지 못한 요청의 기록은 이 파일에 없으니, 그 결과는 이 기기에서 봐 주세요.',
-    en: 'The file does not hold the record of a request that is still being checked or whose result you have not seen yet; please look at that result on this device.',
-  },
   /** makeBackup(): a request that landed and nobody was told (I50, I35) is in the file: another device will not know to say so. */
   untold: {
     ko: '앞서 보낸 요청이 이미 반영됐고, 그 내용도 파일에 들어 있어요.',

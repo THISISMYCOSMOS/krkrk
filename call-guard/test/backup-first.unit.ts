@@ -246,10 +246,6 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   const q = world(), chain2 = new Contracts(q.io), t = await q.p.open(q.d, { more: { authority: chain2.tools() } }); assert.equal(said(await t.replaceAuthority({ contractAddress: a, compiledContract: {} })), 'not-sent backup-first again', 'and it waits for the set-up as a request does'); t.stop(); s.stop();
   ok('I162: replaceAuthority(): the new key is in the envelope before it goes, a device lost at that moment gets it back; not written -> not sent, and the key drawn is dropped');
 }
-{ // a contract without private state never waits
-  const { io, p, d } = world(), s = await p.open(d), j = await s.join({ contractAddress: ADDR, compiledContract: {} }); assert.ok(j.ok); assert.equal(said(await (j as any).contract.callTx.vote('a')), 'ok'); assert.equal(sent(io).length, 1); assert.equal(p.shelf.asked, 0); s.stop();
-  ok('a contract without private state: no backup asked for');
-}
 
 // ---------------------------------------------------------------- M9: who comes from 0.1.1-rc5 (its own code, from git)
 {

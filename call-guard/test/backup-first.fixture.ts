@@ -61,7 +61,7 @@ export class Person {
   /** The envelope there, opened with a code of this person, holds this transaction as one that is going. */
   async holds(text: string, tx: string): Promise<boolean> {
     if (!text) return false;
-    for (const code of this.codes) try { const { payload } = await openBox(text, code); return [...payload.journal, ...(payload.deployments ?? [])].some((e) => e.txIds?.includes(tx) && (e.phase === 'submitting' || e.phase === 'submitted')); } catch { /* another code */ }
+    for (const code of this.codes) try { const { payload } = await openBox(text, code); return [...payload.journal, ...(payload.deployments ?? []), ...(payload.requests ?? [])].some((e) => e.txIds?.includes(tx) && (e.phase === 'submitting' || e.phase === 'submitted')); } catch { /* another code */ }
     return false;
   }
   async open(d: Device, o: { hooks?: Hooks; store?: boolean; paper?: Paper; opts?: Partial<StartOptions>; more?: More } = {}): Promise<Page> {

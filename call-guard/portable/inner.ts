@@ -2,7 +2,7 @@
 // shared by the export's self-check and the import.
 import { seal, unseal, encode, decode } from '../src/seal.ts';
 import { keyOf, type JournalEntry } from '../src/browser.ts';
-import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, type BackupPayload, type BackupFile, type PrivateStateExport, type SigningKeyExport } from './format.ts';
+import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, requestFault, type BackupPayload, type BackupFile, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { withStaging } from './staging.ts';
 import { keyring, newBackupKey, readSigningKeys, readStates, type BackupKey, type Keys } from './official.ts';
 
@@ -45,6 +45,8 @@ export interface Contents {
   asides: Map<string, JournalEntry[]>;
   /** I64: deployments, each passed deploymentFault. */
   deployments: JournalEntry[];
+  /** I200: calls without private state, each passed requestFault; the refused ones another request went past first (as they have to be journaled). */
+  requests: JournalEntry[];
 }
 
 /** An export in a layout official.ts does not know (another midnight-js made it): the installed one's own import reads it, into a staging store in memory. */
@@ -116,5 +118,12 @@ export async function verifyContents(p: BackupPayload, password: string, keys: K
     if (had.has(e.key) || carried.has(e.key)) throw new Unreadable('two carried entries for one key');
     had.add(e.key);
   }
-  return { states, signing, carried, asides, deployments };
+  const requests = p.requests ?? [], ids = new Set<string>();
+  for (const e of requests) {
+    const fault = requestFault(e, p.source.scope, p.network.genesis);
+    if (fault) throw new Unreadable(fault);
+    if (had.has(e.key) || ids.has(e.id)) throw new Unreadable('two carried requests under one key or id');
+    had.add(e.key); ids.add(e.id);
+  }
+  return { states, signing, carried, asides, deployments, requests: [...requests].sort((a, b) => Number(b.slot !== undefined) - Number(a.slot !== undefined)) };
 }

@@ -330,6 +330,8 @@ export interface OpenSpec {
   contractAddress: string; circuitId: string;
   /** Left out (I56): a call without private state; then nextPrivateState and prev... are left out too, and args names its slot. */
   privateStateId?: string;
+  /** I200, only for a carried call without private state (phase 'submitted', with its id): the key of its slot on the device it comes from (JournalEntry.slot ?? key). It stays under it until that request is pressed here. */
+  slot?: string;
   /** Every identifier of the finalized tx (hex; a leading 0x is stripped). */
   txIds: readonly string[];
   /**
@@ -992,6 +994,36 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function allReadable(): Promise<void> {
     const bad = (await journal.list()).unreadable[0];
     if (bad) throw new JournalUnreadableError(bad.key, new Error(`${bad.error}; it may be this very request, so it is not sent`));
+  }
+
+  /**
+   * I200: this very request, journaled under another slot: a backup brought it here, and slots are named by the journal of the device that
+   * made them (tag()). Its arguments are not in the entry, so which slot it has here is only known when it is pressed.
+   */
+  const brought = async (key: string, contractAddress: string, next: Request): Promise<JournalEntry[]> => (await journal.list()).entries
+    .filter((e) => stateless(e) && e.scope === scope && lockKeyOf(e.key) !== key && e.contractAddress.toLowerCase() === contractAddress.toLowerCase() && (sameRequest(e, next) === true || (next.text === null && e.circuitId === next.circuitId && !isFingerprint(e.req))))
+    .sort((a, b) => Number(isSideKey(b.key)) - Number(isSideKey(a.key)));
+  /**
+   * I200: at a press, under this slot's lock: it moves into its slot here, the refused calls beside it first, and from then on everything is as if
+   * this device had made it. One id under two names is what a page leaves that died in between: the next press ends it. A slot that is taken by
+   * another call is left as it is: checkBrought() then keeps this press from going beside the one that waits.
+   */
+  async function bringHere(key: string, contractAddress: string, next: Request, held: () => boolean): Promise<void> {
+    for (const e of await brought(key, contractAddress, next)) {
+      const r = await lockForPerson(lockKeyOf(e.key), async () => {
+        const s = await journal.get(e.key); if (!s || s.id !== e.id) return; // settled meanwhile
+        const side = isSideKey(s.key), to = side ? sideKey(key, s.id) : key;
+        if (!held()) throw new PendingCallError(s, `${LOST}; nothing written, not sent (I34)`);
+        if (!(await journal.create({ ...s, key: to, ...(side ? { slot: key } : {}), updatedAt: iso() })) && (await journal.get(to))?.id !== s.id) return;
+        await journal.remove(s.key, s.id);
+      });
+      if (r === BUSY) throw new PendingCallError(e, 'this same request came here with a backup, and another tab or process is settling it right now; not sent');
+    }
+  }
+  /** I200: right before the bytes go, as checkUntold(): nothing of this request is left under another name. */
+  async function checkBrought(key: string, contractAddress: string, next: Request): Promise<void> {
+    const e = (await brought(key, contractAddress, next)).find((x) => holdUntold || !isUntoldMark(x));
+    if (e) throw new PendingCallError(e, 'this same request came here with a backup as well, and it is not settled or nobody was told of it yet; not sent, press again');
   }
 
   /** I27/I29: why an entry is not this guard's, for refusals. */
@@ -2035,6 +2067,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
+    if (privateStateId === '') await bringHere(key, contractAddress, request, held);
     await legacyBlocks(contractAddress, privateStateId, request, request);
     // I35 (REPORT §1): calls the wallet refused earlier on this private state are asked about first (and again right
     // before this call's bytes go); one that landed stops this call
@@ -2138,6 +2171,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
         const open = await recheckAside(aside, held, entry, began, request);
         await checkUntold(key, entry, request, open);
+        if (privateStateId === '') await checkBrought(key, contractAddress, request);
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
         const acctNow = await scopeHere('right before submitting', 'hand-over');
         if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');
@@ -2844,7 +2878,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const past: Past = {};
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const known: Request = spec.args === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args);
-      const key = await slotOf(contractAddress, privateStateId, known, scope);
+      if (spec.slot !== undefined && (!none || phase !== 'submitted' || spec.id === undefined || spec.args !== undefined || typeof spec.slot !== 'string' || !/^[0-9a-f]{64}$/.test(spec.slot))) throw new Error("call-guard: open({ slot }) is the slot key of a carried call without private state (phase: 'submitted', with its id, without args); nothing journaled");
+      const key = spec.slot ?? await slotOf(contractAddress, privateStateId, known, scope);
       const next = phase === 'submitting' ? known : null, req = spec.req ?? fingerprint(known);
       const opening = async (held: () => boolean): Promise<OpenRecord | 'wait'> => {
         const began = clock.mono();
@@ -2864,6 +2899,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}), ...(taken ? { noResend: new Date(refused).toISOString() } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { carriedTx: spec.tx } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
         };
+        if (none && next) await bringHere(key, contractAddress, next, held);
         await legacyBlocks(contractAddress, privateStateId, next, known);
         // I42 ① (FABLE-REVIEW-G must-fix 1): the slot already holds THIS call only if its content is this call's too: an
         // entry with the same id but other tx ids, TTL, candidate, era, network or (given) starting state is another call,
@@ -2917,6 +2953,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
             const open = aside.length ? await recheckAside(aside, held, entry, began, next) : [], past = open.length ? await markPassed(open, entry, held) : []; // RC3 #2: its settling window first
             if (past.length) await update(entry, { passedRefused: past });
             await checkUntold(key, entry, next, open); // I50, I174
+            if (none) await checkBrought(key, contractAddress, next);
           } catch (err) {
             // Also for an InvariantError (e.g. saving the refused call that landed failed, I5): nothing was sent, so as in callTx
             // only this call's own entry goes, or it would be watched to its TTL as if it had been (I20)

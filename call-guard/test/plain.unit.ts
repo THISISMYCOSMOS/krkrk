@@ -133,6 +133,40 @@ const held = (r: any) => { assert.ok(r.e instanceof PendingCallError && !(r.e in
   await assert.rejects(g.open({ ...spec, args: ['q'], nextPrivateState: { a: 1n } }), PrivateStateIdMissingError); assert.equal((await g.open({ ...spec, args: ['s'], txIds: ['ab05'], phase: 'submitted' })).opened, true); assert.equal(v.store, 0);
   ok('a request made before scope was passed is found; open() without privateStateId takes the same slot as callTx');
 }
+{ // ---- I200: brought here by a backup: the device that made it names slots in another way, so it moves into its own slot when that request is pressed
+  const PAST = () => new Date(Date.now() - 60_000).toISOString();
+  /** One request (or several of them) of another device, as its journal has it, and a journal of this device that took it over. */
+  const over = async (mode: 'down' | 'refuse', o: { twice?: true; own?: true } = {}) => {
+    const a = world(); a.mode = mode; a.land = false; const r = await a.guard().press(['x']); assert.ok(r.e); if (o.twice) { a.mode = 'down'; await a.guard().press(['x']); }
+    const b = world(); b.chain = a.chain; b.builds = 40; if (o.own) { b.mode = 'down'; b.land = false; await b.guard().press(['x']); b.mode = 'ok'; b.land = true; }
+    const theirs = (await a.entries()).sort((x, y) => Number(isSideKey(y.key)) - Number(isSideKey(x.key))); assert.ok(theirs.length);
+    const take = async (g = b.guard()) => { for (const e of theirs) { const x = await g.open({ slot: e.slot ?? e.key, id: e.id, contractAddress: e.contractAddress, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, req: e.req!, phase: 'submitted', createdAt: PAST(), ...(e.refused ? { refused: e.refused } : {}), ...(e.slot ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused ? { passedRefused: e.passedRefused } : {}) }); assert.equal(x.key, e.key, 'under the name it had'); } };
+    await take(); return { a, b, theirs, take };
+  };
+  { // open: holds that request, and only that one; landed: told once
+    const { a, b, theirs: [e], take } = await over('down'); assert.ok((await b.guard().press(['y'])).v); assert.deepEqual((await b.entries()).map((x) => x.key), [e.key], 'another request leaves it where it is');
+    held(await b.guard().press(['x'])); const [m] = await b.entries(); assert.equal(m.id, e.id); assert.notEqual(m.key, e.key, 'it has its own place now'); await take().catch(() => {}); // (the same file once more, by a caller that does not look first)
+    a.chain.set(e.txIds![0], 'SucceedEntirely'); const r = held(await b.guard().press(['x'])); assert.equal(r.settled?.outcome, 'stored'); assert.equal(b.sent.length, 1); for (let i = 0; (await b.entries()).length; i++) { assert.ok(i < 2); held(await b.guard().press(['x'])); } assert.ok((await b.guard().press(['x'])).v); assert.deepEqual(b.sent, ['post(y)', 'post(x)']);
+  }
+  { // a page that died between the two writes: two copies of one call; and two presses at the same moment
+    const { b, theirs: [e] } = await over('down'); const cut = b.j.remove.bind(b.j); (b.j as any).remove = async () => { throw new Error('killed'); }; assert.ok((await b.guard().press(['x'])).e); (b.j as any).remove = cut; assert.equal((await b.entries()).length, 2);
+    const two = await Promise.all([b.guard().press(['x']), b.guard().press(['x'])]); two.forEach(held); assert.deepEqual((await b.entries()).map((x) => x.id), [e.id]); assert.equal(b.sent.length, 0);
+  }
+  { // this device had made the same request itself: a press never goes beside the one that waits, whichever ends first
+    const { b, theirs: [e] } = await over('down', { own: true }), own = (await b.entries()).find((x) => x.id !== e.id)!; b.sent.length = 0;
+    held(await b.guard().press(['x'])); await b.j.put({ ...own, ttl: new Date(Date.now() - 1_000).toISOString() }); // its own can never land any more, and this press finds that out
+    const r = held(await b.guard({ ttlMarginMs: 0 }).press(['x'])); assert.equal(r.entry.id, e.id); assert.equal(b.sent.length, 0, 'the other one can still land'); held(await b.guard().press(['x'])); b.chain.set(e.txIds![0], 'SucceedEntirely'); held(await b.guard().press(['x']));
+  }
+  { // refused by the wallet there, and gone past there: the marks come along, and a landing of it is told
+    const { b, theirs } = await over('refuse', { twice: true }); assert.deepEqual(theirs.map((e) => isSideKey(e.key)), [true, false]); held(await b.guard().press(['x'])); const es = await b.entries(); assert.equal(es.length, 2); assert.equal(new Set(es.map((e) => e.slot ?? e.key)).size, 1); assert.equal(es.find((e) => e.slot)!.id, theirs[0].id);
+    const c = await over('refuse'); c.b.chain.set(c.theirs[0].txIds![0], 'SucceedEntirely'); const r = await c.b.guard().press(['x']); assert.ok(r.e instanceof RefusedCallLandedError, String(r.e)); assert.equal(c.b.sent.length, 0);
+  }
+  { // slot: only for what it is for
+    const g = world().guard(), spec = { slot: 'ab'.repeat(32), id: 'i', contractAddress: 'c', circuitId: 'post', txIds: ['ab01'], ttl: Date.now() + 600_000, phase: 'submitted' as const };
+    for (const no of [{ id: undefined }, { phase: 'submitting' as const }, { args: ['x'] }, { slot: 'x' }, { privateStateId: 'p', nextPrivateState: 1n, prevHash: 'h' }]) await assert.rejects(g.open({ ...spec, ...no } as any), (e: any) => wasNotSent(e) && /slot/.test(e.message));
+  }
+  ok('I200 a request that came with a backup: held once and settled as if it was made here, with the refused ones beside it; also after a cut between the two writes, two presses at once, and beside one of its own');
+}
 { // ---- the rules themselves
   const e: JournalEntry = { key: 'k', id: 'i', contractAddress: 'c', privateStateId: '', circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'r' }, txIds: ['ab'], ttl: new Date(1e12).toISOString(), prevHash: stateHash(undefined), nextHash: stateHash(undefined), createdAt: '', updatedAt: '' };
   const bad = (f: () => void, id: string) => assert.throws(f, (x: any) => x instanceof InvariantError && x.id === id);
