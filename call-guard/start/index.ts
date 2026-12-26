@@ -28,6 +28,7 @@ import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts'
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { adoptInto, type Adopt } from './adopt.ts';
+import { createSteps, noted, type Step, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
@@ -39,6 +40,7 @@ export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
+export type { Step, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
@@ -141,6 +143,8 @@ export interface Recovery {
   deployment?: { contractAddress: string; privateStateId?: string; kind?: string; onChain: boolean };
   /** Only on a replacement of a contract's signing key (replaceAuthority()) that was cut off. outcome 'stored': the new key counts, and it is on this device. */
   authority?: { contractAddress: string };
+  /** Only on steps (contract.steps()) that were cut off: `done` of `of` are done. sendAgain: calling the same steps again goes on with the next one. */
+  steps?: { name: string; contractAddress: string; privateStateId?: string; done: number; of: number };
   /** Only on a payment (transfer()) that was cut off. outcome 'stored': the chain shows it, under txId. sendAgain: pressing this payment again sends the same transaction on. */
   payment?: { paymentId?: string; txId?: string };
   /**
@@ -193,6 +197,14 @@ export interface Joined {
    * calls, a circuit this contract does not have, or one with `once`.
    */
   batch(calls: readonly { circuit: string; args?: readonly unknown[] }[], options?: CallTxOptions): Promise<CallOutcome>;
+  /**
+   * Calls that belong together, one after another, gone on with after a cut (I187-I189):
+   *   contract.steps(`settle:${id}`, [(c) => c.callTx.reveal(id), (c) => c.callTx.claimItem(id), (c) => c.callTx.claimProceeds(id)])
+   * Pressed again with the same name, the steps that are done are not called: their results come from this device. It stops at the
+   * first one that is not done (`step`, with that call's advice). Throws for a name or list that is wrong, and what a function of
+   * yours throws; the calls themselves never throw.
+   */
+  steps(name: string, list: readonly Step[]): Promise<StepsOutcome>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
   deployed: any;
 }
@@ -341,7 +353,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const providers = { ...given, config, privateStateProvider: vault };
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = Object.create(given.midnightProvider);
-    providers.midnightProvider.submitTx = async (tx: unknown) => { await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
+    providers.midnightProvider.submitTx = async (tx: unknown) => { await steps.handing(); await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
   }
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
@@ -379,7 +391,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
     holdUntold: true,
-    journal,
+    journal: noted(journal, (e) => steps.begun(e)), // I187
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     onEvent: (e) => seen(guard, e),
@@ -445,6 +457,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
     timing: t, during: backups.during, beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
+  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
+    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -479,18 +493,18 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
-    const rs = await settleEvery(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
-    return [...keys, ...(await withNews(rs)).map((r) => view(r))];
+    const rs = await settleEvery(), far = await steps.settleAll(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
+    return [...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
-  const first = await withNews(await stage('start-failed', settleEvery)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
-  const recovered = [...firstKeys, ...first.map((r) => view(r))];
+  const all = await withNews(await stage('start-failed', settleEvery)), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
+  const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
     during = null; last = rs; if (rs.some(isNews)) void keepNews(rs);
-    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
     try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
@@ -500,6 +514,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
     const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
     now[which] = rs; backups.look();
+    if (rs.some(steps.covers)) void steps.settleAll().then((far) => { if (far.length) tellRows(far); }, () => {}); // "2 of 3"
     if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
     const before = now[other];
     const open = new Set((await (other === 'calls' ? guard : deploys.guard!).pending().catch(() => ({ entries: [] as { id: string }[] }))).entries.map((e) => e.id));
@@ -589,7 +604,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, deployed } };
+    const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: (name, list) => steps.steps(joined, name, list), deployed };
+    return { ok: true, contract: joined };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');
@@ -675,7 +691,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
       // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
       for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-      const keys = r.ok ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+      const keys = r.ok ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
     get recovered() { transfers.heard(firstKeys); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;

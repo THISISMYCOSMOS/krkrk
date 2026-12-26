@@ -34,7 +34,7 @@
     "test:once": "node test/copies.unit.ts && node test/again.unit.ts && node test/once.unit.ts",
     "test:copies-mutants": "node test/copies.mutants.ts --ref HEAD --log test/logs/copies-mutants.txt",
     "test:more-mutants": "node test/more.mutants.ts --ref HEAD --log test/logs/more-mutants.txt",
-    "test:move": "node test/adopt.unit.ts && node test/transfer.unit.ts",
+    "test:move": "node test/adopt.unit.ts && node test/transfer.unit.ts && node test/steps.unit.ts",
     "test:move-mutants": "node test/move.mutants.ts --ref HEAD --log test/logs/move-mutants.txt",
     "test:once-mutants": "node test/once.mutants.ts --ref HEAD --log test/logs/once-mutants.txt",
     "test:deploy-browser": "node test/deploy.browser.ts",

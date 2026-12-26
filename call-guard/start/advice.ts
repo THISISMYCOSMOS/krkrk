@@ -30,6 +30,8 @@ export type AdviceCode =
   | 'deployed'
   // I100-I103: the maintenance signing key of a contract, replaced (replaceAuthority())
   | 'authority-replaced' | 'authority-checking' | 'authority-refused' | 'authority-not-replaced' | 'authority-elsewhere'
+  // I187-I189: calls that belong together (contract.steps()), cut off when some of them were done
+  | 'steps-left'
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
@@ -96,6 +98,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'unreadable': {
     ko: '이 기기의 지난 요청 기록을 읽을 수 없어서 아무것도 지우지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'This device\'s record of an earlier request cannot be read, so nothing was removed. Please do not clear this device\'s data and tell the app\'s team.',
+  },
+  'steps-left': {
+    ko: '{of}단계 가운데 {done}단계까지 됐어요. 같은 버튼을 다시 누르면 다음 단계부터 이어서 해요.',
+    en: '{done} of {of} steps are done. Press the same button again to go on from the next one.',
   },
   'app-bug': {
     ko: '앱 오류로 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 앱 운영자에게 알려 주세요.',
@@ -539,6 +545,15 @@ export const SAY = {
     ko: '지갑 계정이 이 페이지를 열 때와 달라서 결제하지 않았어요. 결제할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
     en: 'The wallet account is not the one this page was opened with, so nothing was paid. Please choose the account to pay with in your wallet, reload this page and try again.',
   },
+  // contract.steps() (I187-I189): 'saved' when all of them were done with nobody looking, 'app-bug' for the same name with another number of steps
+  stepsDone: {
+    ko: '{of}단계가 모두 끝났어요. 다시 하지 않아도 돼요.',
+    en: 'All {of} steps are done. There is no need to do them again.',
+  },
+  stepsChanged: {
+    ko: '하던 일의 단계 수가 앱에서 바뀌어서 이어 하지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'The app changed the number of steps in this piece of work, so it did not go on. Please tell the app\'s team.',
+  },
   /** 'join-failed', from join({ adopt }): the app's function for the old store threw or did not answer (I180): never "no data here". */
   adoptFailed: {
     ko: '이 기기에 있던 예전 데이터를 읽지 못해서 멈췄고, 아무것도 지우거나 바꾸지 않았어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
@@ -822,6 +837,12 @@ export function adviceForDeployError(e: unknown, c: AdviceContext, address: stri
   if (wasRefused(e)) return pick(adviceForDeployment({ outcome: 'pending', address, refused: true }, c));
   return adviceForError(e, c);
 }
+
+/** contract.steps() (I187-I189): how far they are, or why they are not gone on with. */
+export const stepsAdvice = (c: AdviceContext, what: 'left' | 'done' | 'changed', done = 0, of = 0): Advice => {
+  const a = what === 'left' ? show('steps-left', c) : what === 'done' ? saying(show('saved', c), 'stepsDone', c) : saying(show('app-bug', c), 'stepsChanged', c);
+  return { ...a, text: a.text.replaceAll('{done}', String(done)).replaceAll('{of}', String(of)) };
+};
 
 /** What is known of one payment: its settle result. minutes: until its transaction can never land any more. */
 export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number }

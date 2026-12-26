@@ -22,12 +22,12 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/adopt.unit.ts', 'test/transfer.unit.ts'];
+const TESTS = ['test/adopt.unit.ts', 'test/transfer.unit.ts', 'test/steps.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
-const A = 'start/adopt.ts', I = 'start/index.ts', T = 'start/transfer.ts';
+const A = 'start/adopt.ts', I = 'start/index.ts', T = 'start/transfer.ts', S = 'start/steps.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -100,6 +100,50 @@ const MUTATIONS: Mutation[] = [
     "...await transfers.carried().catch(() => [])", "...await transfers.settleAll().catch(() => [])"),
   one('M34', 'I183', "결제 기록을 평문 메모에만 둠 (백업에 안 실림)", T,
     "going: { id: entry.id, tx: info.hex, ...facts.get(f)! }", "going: { id: entry.id, tx: '', ...facts.get(f)! }"),
+  one('M35', 'I187', "부를 단계를 일지보다 먼저 적지 않음", I,
+    "journal: noted(journal, (e) => steps.begun(e)),", "journal,"),
+  one('M36', 'I187', "단계를 못 적어도 보냄", S,
+    "await before(e); return journal.create(e);", "await before(e).catch(() => {}); return journal.create(e);"),
+  one('M37', 'I187', "넘기기 전에 거래 번호를 적지 않음", I,
+    "await steps.handing(); ", ""),
+  one('M38', 'I187', "끝난 단계를 적고도 진행 중으로 둠", S,
+    "done: [...run.done, x], going: [] }); } catch", "done: [...run.done, x] }); } catch"),
+  one('M39', 'I187', "옛 기록이 끝난 단계를 지움", S,
+    "p.done.length > r.done.length ? p : r;", "r;"),
+  one('M40', 'I187', "이미 일지에 있는 같은 요청을 적지 않고 부름", S,
+    "try { await found(me); } catch (error) { return unsent(error); } ", ""),
+  one('M41', 'I187', "다른 일의 호출을 이 단계로 셈", S,
+    "if (!run) mine.push({ id: e.id }); else if", "if (true) mine.push({ id: e.id }); else if"),
+  one('M42', 'I187', "같은 순간의 똑같은 호출을 가르지 않음", S,
+    "if (other) return stop(", "if (false) return stop("),
+  one('M43', 'I187', "다른 요청이 끝난 것을 이 단계로 셈", S,
+    "run.going.find((g) => about(s.entry!, g)); if (!by)", "(run.going.find((g) => about(s.entry!, g)) ?? { id: s.entry!.id } as Call); if (!by)"),
+  one('M44', 'I188', "아직 들어갈 수 있는 단계를 다시 부름", S,
+    " || (s.is === 'lost' && run.privateStateId !== undefined)", ""),
+  one('M45', 'I188', "체인에 못 물어도 부름", S,
+    "s.is === 'offline' || s.is === 'part'", "s.is === 'part'"),
+  one('M46', 'I188', "일부만 들어간 단계를 다시 부름", S,
+    "if (found?.status === 'FailFallible' && !by.entry) left.add('part');", "if (found?.status === 'FailFallible' && !by.entry) continue;"),
+  one('M47', 'I188', "지갑이 받았던 호출을 다른 요청 뒤에 다시 부름", S,
+    "r.entry!.slot && r.entry!.noResend", "false && r.entry!.noResend"),
+  one('M48', 'I188', "유효 시간 전에 안 들어갔다고 봄", S,
+    "time.getTime() > by.ttl! + d.ttlMarginMs", "time.getTime() > 0"),
+  one('M49', 'I188', "비공개 데이터 없이 다른 인자로 누른 단계를 보냄", S,
+    "&& sameRequest(x, me.call!) === false);", "&& false);"),
+  one('M50', 'I188', "백업에 실려 온 호출을 guard에 넘기지 않음", S,
+    "        await d.open({", "        void ({"),
+  one('M51', 'I188', "거절된 것을 기록에 옮기지 않음", S,
+    "if (r && !x && run.privateStateId === undefined) await handing(me);", "if (false) await handing(me);"),
+  one('M52', 'I187', "단계 수가 달라도 이어 함", S,
+    "if (run.of !== list.length)", "if (false)"),
+  one('M53', 'I188', "두 탭이 함께 이어 함", S,
+    "      if (!lock) {", "      if (false) {"),
+  one('M54', 'I187', "단계의 호출을 한 줄 더 말함", S,
+    "outcome === 'stored' && reason !== 'double-landing'", "outcome === undefined && reason !== 'double-landing'"),
+  one('M55', 'I187', "끝난 단계의 표시를 안 치움", S,
+    "if (e.landed !== undefined && run.done.some((x) => about(e, x)))", "if (false)"),
+  one('M56', 'I189', "끝나지 않은 단계를 살펴보고 말하지 않음", S,
+    "      if (row) rows.push(row);", "      if (row && !row.sendAgain) rows.push(row);"),
 ];
 
 
@@ -116,7 +160,7 @@ function makeCopy(): string {
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/steps.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

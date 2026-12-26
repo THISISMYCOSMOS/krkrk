@@ -22,7 +22,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 ### `advice.code`
 
-`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
+`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `steps-left`([`steps()`](#이어지는-여러-단계-steps)로 하던 일이 도중까지 됨. 다시 누르면 이어 함), `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
 자동 백업: `auto-backup-on`·`auto-backup-off`·`auto-backup-unavailable`은 `keepBackup()`·`stopKeepingBackup()`의 결과이고, `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-other`(다른 기기가 쓴 파일)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
 
@@ -87,6 +87,27 @@ if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
 - 따로 실패할 수 있는 호출(`kernel.checkpoint()`가 있거나 일이 많은 회로)이 들어 있으면 보내지 않아요(`app-bug`). 하나씩 보내세요.
 - `once()`를 쓰는 회로는 넣을 수 없어요.
 - `withContractScopedTransaction`을 직접 부르면 보호가 없어요.
+
+## 이어지는 여러 단계: `steps`
+
+경매 정산처럼 호출 여러 개가 순서대로 이어지는 일이에요. 하나씩 `callTx`로 부르고 끊긴 뒤 처음부터 다시 누르면, 첫 호출을 계약이 막아서 영영 못 끝내거나 막지 않는 계약에서는 두 번 들어가요. `steps`는 끝난 단계를 적어 두고 다음 단계부터 이어요.
+
+```ts
+const r = await contract.steps(`settle:${auctionId}`, [
+  (c) => c.callTx.reveal(auctionId),
+  (c) => c.callTx.claimItem(auctionId),
+  (c) => c.callTx.claimProceeds(auctionId),
+]);
+if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r.step: 멈춘 단계
+```
+
+- **이름.** 이 일 하나의 이름이에요. 같은 일이면 누를 때마다 같은 이름을, 다른 일이면 다른 이름을 주세요. 이름이 같은데 단계 수가 다르면 `app-bug`이고 보내지 않아요. 단계의 순서나 내용을 바꾼 새 판에서는 이름도 바꾸세요: 그것은 알아채지 못해요.
+- **단계 하나는 호출 하나예요.** `c.callTx`, `c.callTxWith()`, `c.batch()` 가운데 하나를 부르고 그 답을 돌려주세요. 끝난 단계의 함수는 다시 부르지 않아요. 앞 단계의 결과가 필요하면 `r.results`가 아니라 체인이나 비공개 데이터에서 읽으세요.
+- **저절로 가지 않아요.** 다시 열면 `steps-left`("3단계 가운데 1단계까지 됐어요")가 `cg.recovered`와 `onChange`에 `steps: { name, done, of }`와 함께 와요. 같은 버튼을 누르면 이어 해요.
+- **멈춘 단계.** 그 호출의 문장과 `sendAgain`을 그대로 줘요. 아직 들어갈 수 있는 호출이 있으면 다시 부르지 않고 기다려요. 기록할 공간이 없으면 부르지 않아요.
+- **백업.** 어디까지 했는지가 백업에 실려서 다른 기기에서도 이어 해요. 파일을 만든 뒤에 한 단계는 그 파일이 몰라요. 일 하나가 백업의 데이터 하나로 세어져요(파일 하나에 만 개까지).
+- **없어도 되는 때.** 어느 단계까지 됐는지가 계약에 보이면, 부르기 전에 원장을 읽어 끝난 단계를 건너뛰는 것으로도 돼요.
+- **확인한 것.** 단계 셋, 끊는 곳 아홉 군데예요. 하나씩 부르고 처음부터 다시 누르면 순서를 지키는 계약에서는 9번 모두 끝나지 않았고, 막지 않는 계약에서는 9번 모두 두 번 들어갔어요. `steps`는 두 계약 모두 한 번 더 눌러 끝났고 두 번 들어간 것이 없어요(`test/logs/steps-probe.txt`, 가짜 체인). 로컬 devnet에서도 아홉 군데를 3번 넘게, 28번 끊었어요. 28번 모두 한 번 더 눌러 끝났고 체인의 횟수가 정확히 셋 늘었어요(`test/logs/move-devnet.txt`).
 
 ## 앱이 지갑을 직접 가질 때: 안 보낸 거래의 코인 풀기
 

@@ -1,0 +1,97 @@
+guarded, again
+  1 reveal: before the hand-over               opened: saved; NOT DONE after 5 presses; landed 1 0 0   [saved at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  1 reveal: right after the hand-over          opened: saved; NOT DONE after 5 presses; landed 1 0 0   [saved at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  1 reveal: in a block, nobody told            opened: saved; NOT DONE after 5 presses; landed 1 0 0   [saved at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  2 claimItem: before the hand-over            opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  2 claimItem: right after the hand-over       opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  2 claimItem: in a block, nobody told         opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: before the hand-over        opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: right after the hand-over   opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: in a block, nobody told     opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  = most presses -, never done 9, landed twice 0
+guarded, go on
+  1 reveal: before the hand-over               opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  2 claimItem: right after the hand-over       opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  2 claimItem: in a block, nobody told         opened: saved; NOT DONE after 5 presses; landed 1 1 0   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: before the hand-over        opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: right after the hand-over   opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  3 claimProceeds: in a block, nobody told     opened: saved; NOT DONE after 5 presses; landed 1 1 1   [contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1 > contract-refused at 1]
+  = most presses 1, never done 6, landed twice 0
+guarded, ledger
+  1 reveal: before the hand-over               opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: right after the hand-over       opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: in a block, nobody told         opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: before the hand-over        opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: right after the hand-over   opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 1 press(es); landed 1 1 1   [done]
+  = most presses 1, never done 0, landed twice 0
+guarded, steps
+  1 reveal: before the hand-over               opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: right after the hand-over       opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: in a block, nobody told         opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: before the hand-over        opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: right after the hand-over   opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 1 press(es); landed 1 1 1   [done]
+  = most presses 1, never done 0, landed twice 0
+open, again
+  1 reveal: before the hand-over               opened: saved; 2 press(es); landed 2 1 1 TWICE   [saved at 1 > done]
+  1 reveal: right after the hand-over          opened: saved; 2 press(es); landed 2 1 1 TWICE   [saved at 1 > done]
+  1 reveal: in a block, nobody told            opened: saved; 2 press(es); landed 2 1 1 TWICE   [saved at 1 > done]
+  2 claimItem: before the hand-over            opened: saved; 2 press(es); landed 3 2 1 TWICE   [saved at 2 > done]
+  2 claimItem: right after the hand-over       opened: saved; 2 press(es); landed 3 2 1 TWICE   [saved at 2 > done]
+  2 claimItem: in a block, nobody told         opened: saved; 2 press(es); landed 3 2 1 TWICE   [saved at 2 > done]
+  3 claimProceeds: before the hand-over        opened: saved; 2 press(es); landed 3 3 2 TWICE   [saved at 3 > done]
+  3 claimProceeds: right after the hand-over   opened: saved; 2 press(es); landed 3 3 2 TWICE   [saved at 3 > done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 2 press(es); landed 3 3 2 TWICE   [saved at 3 > done]
+  = most presses 2, never done 0, landed twice 9
+open, go on
+  1 reveal: before the hand-over               opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: saved; 1 press(es); landed 2 1 1 TWICE   [done]
+  2 claimItem: right after the hand-over       opened: saved; 1 press(es); landed 2 1 1 TWICE   [done]
+  2 claimItem: in a block, nobody told         opened: saved; 1 press(es); landed 2 1 1 TWICE   [done]
+  3 claimProceeds: before the hand-over        opened: saved; 1 press(es); landed 2 2 1 TWICE   [done]
+  3 claimProceeds: right after the hand-over   opened: saved; 1 press(es); landed 2 2 1 TWICE   [done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 1 press(es); landed 2 2 1 TWICE   [done]
+  = most presses 1, never done 0, landed twice 6
+open, ledger
+  1 reveal: before the hand-over               opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: saved; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: right after the hand-over       opened: saved; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: in a block, nobody told         opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: before the hand-over        opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: right after the hand-over   opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 1 press(es); landed 1 1 1   [done]
+  = most presses 1, never done 0, landed twice 0
+open, steps
+  1 reveal: before the hand-over               opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  1 reveal: right after the hand-over          opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  1 reveal: in a block, nobody told            opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: before the hand-over            opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: right after the hand-over       opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  2 claimItem: in a block, nobody told         opened: steps-left; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: before the hand-over        opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: right after the hand-over   opened: saved; 1 press(es); landed 1 1 1   [done]
+  3 claimProceeds: in a block, nobody told     opened: saved; 1 press(es); landed 1 1 1   [done]
+  = most presses 1, never done 0, landed twice 0
+of nine cuts each:
+  guarded, again   most presses -, never done 9, landed twice 0
+  guarded, go on   most presses 1, never done 6, landed twice 0
+  guarded, ledger  most presses 1, never done 0, landed twice 0
+  guarded, steps   most presses 1, never done 0, landed twice 0
+  open, again      most presses 2, never done 0, landed twice 9
+  open, go on      most presses 1, never done 0, landed twice 6
+  open, ledger     most presses 1, never done 0, landed twice 0
+  open, steps      most presses 1, never done 0, landed twice 0

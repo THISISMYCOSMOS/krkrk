@@ -50,6 +50,7 @@ else {
 | `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
 | `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141) | `show` | yes |
 | `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
+| `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I189) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
 | `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
