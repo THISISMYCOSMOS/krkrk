@@ -2,6 +2,22 @@
 
 > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
 
+## 0.2.0 (만드는 중)
+
+- **백업 먼저.** **바뀐 동작:** `startCallGuard`의 `backup`이 `'first'`(기본)라서 `onBackupNeeded`가 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `backup: 'remind'`를 적으세요.
+  - I160 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 파일 형식은 그대로고 rc5와 서로 열려요.
+  - I161 백업이 준비되기 전에는 새 요청이 `backup-first`로 멈춰요. `setUpBackup()`·`codeQuestion()`·`confirmCode()`·`continueWithout()`.
+  - I162 요청을 담은 백업이 쓰인 뒤에 지갑으로 가요. 첫 봉투가 안 쓰이면 안 보내고, 뒤의 요청은 `backup: 'behind'`로 가요. `strict`.
+  - I163 `backupStore`(예시 서버 `examples/backup-store.mjs`). 다른 기기가 이어 쓰면 `changed-elsewhere`, `takeOver()`.
+  - I164 `restoreBackup(null, 코드)`: 코드만으로 저장소에서 복구해요. `forgetBackup()`.
+  - I165 사람이 코드의 한 부분을 다시 적어야 확인돼요.
+  - I166 옛 판에서 온 사람의 백업은 백업으로 쳐요.
+  - I167 두 기기의 값을 요청 id로 비교해요. `createVault({ because })`, 점의 `by`·`past`·`to`.
+  - I168 배포가 들어간 것을 아직 못 들었을 때 다음 요청이 있으면 백업을 못 만들던 것을 고쳤어요(rc5에도 있음).
+  - I169 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요.
+
+## 0.1.1까지
+
 - **기기를 바꾼 뒤 오래 기다리던 것 고치기 (2026-12-25, 0.1.1-rc5):** 새 조건 I152. **바뀐 동작:** 보내던 도중 기기를 바꿨고 그 거래가 체인에 안 닿았으면, 새 기기에서 **같은 요청을 다시 누를 때** 같은 거래를 이어서 보내요. 전에는 유효 시간이 끝날 때까지 약 14분을 기다렸어요. 스스로는 보내지 않아요. `holdUntold`를 끈 guard는 전처럼 기다려요. `open()`에 `tx`, 일지에 `carriedTx`, 새 `reason` `carried-unsent`. 시작 길의 문장 셋: 같은 요청의 누름이 앞 거래를 이어서 보냈으면 이제 "보내지 않았어요" 대신 그렇게 말해요.
 - **T3 미통과에서 나온 두 곳 고치기 (2026-12-25, 0.1.1-rc4):** 새 조건 I150·I151. **바뀐 동작:** ① 체인이 "일부만 반영"(`FailFallible`)으로 적었어도 이 호출이 한 것이 전부 실패한 구간에 있으면 스스로 끝내요(`dropped`, `no-effect`). 두 사람이 같은 상태에서 동시에 누르면 늦은 쪽이 이렇게 되는데, 전에는 사람이 정할 때까지 그 기기가 멈췄어요. 체크포인트 때문에 일부가 정말 남은 호출은 전처럼 사람 몫이에요. ② 지갑이 거절한 직후에도 백업 파일을 만들어요. 거절된 호출과 그 표시가 함께 실려 새 기기도 두 번 착지를 지켜봐요. `open()`에 `refused`·`refusedBy`·`aside`·`passedRefused`·`fallibleIn`, 가져오기 보고에 `refusedOnly`. 거절 표시가 든 파일은 0.1.1-rc3까지의 판이 못 읽어요(거부).
 - **전체 시험에서 나온 문제 고치기 (2026-12-24, 0.1.1-rc3):** ① `./ui`: "확인"을 누르고 바로 다시 누르면 화면이 `checking`에 멈추던 것을 고쳤어요. ② 노드가 거절한 직후 아주 잠깐, 결과의 `reason`이나 일지의 `refusedBy`가 지갑을 가리키던 것을 고쳤어요(I110). ③ [TRY](TRY.md) 예시가 착지한 호출을 알린 뒤 `acknowledge()`를 불러요. 전에는 예시대로 하면 마지막 호출이 한 번 멈췄어요.
