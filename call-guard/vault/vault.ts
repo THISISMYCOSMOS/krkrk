@@ -265,11 +265,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (!current) await refreshNet();
   };
   /** The network of a store that has none, taken now. In the locks of whoever writes: under the index lock, the last of all. */
-  const takeNetwork = async () => {
+  const takeNetwork = async (since: 'created' | 'adopted' = 'created') => {
     if (settled(header)) return;
     await indexLock(async () => {
       const h = (await readRow<VaultHeader>(ROW.header)) ?? header; if (settled(h)) { header = h; return; }
-      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' as const } : {}) }; await writeRow(ROW.header, header);
+      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: since } : {}) }; await writeRow(ROW.header, header);
     });
   };
   /** Whose store this is; before it took a network, the one it would take. */
@@ -902,7 +902,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     },
     uncopied: async () => { for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; }); return lacking.size ? { values: lacking.size, error: refused } : null; },
   };
-  if (!settled(header)) { const i = await readIndex(); if (i.keys.length || i.signing.length) await allShared(takeNetwork); } // (a header from before networks were kept)
+  if (current && !settled(header)) { const i = await readIndex(); if (i.keys.length || i.signing.length) await allShared(() => takeNetwork('adopted')); } // (a header from before networks were kept)
   if (copies) await mendIndex();
   // V-I19: a store the app used before the vault: every state and key in it is taken into the index now, as the first access
   // would (1.2.2). Else list(), and a backup of "every key", would not know of one that nothing has read yet.
