@@ -26,7 +26,7 @@ export const SHOWS = ['showDone', 'showBusy', 'showPending', 'showRefused', 'sho
 
 export interface Machine { d: PayDevice; f: Fault; dir: string; vault: any; guard: any; journal: any; join: any; backup: any; restore: any; said: string[]; warned: any[]; level: any }
 export class NodeWorld extends World {
-  scratch = mkdtempSync(path.join(tmpdir(), 'cg-sit-')); n = 0; machines: Machine[] = []; /** 30 minutes (I34). */ stale: number | undefined; events: ((e: any) => void) | undefined;
+  scratch = mkdtempSync(path.join(tmpdir(), 'cg-sit-')); n = 0; machines: Machine[] = []; /** 30 minutes (I34). */ stale: number | undefined; events: ((e: any) => void) | undefined; /** The app gives scopeNow (I28), which the examples leave to apps whose wallet changes its account. */ asks = false;
   folder() { return path.join(this.scratch, `d${++this.n}`); }
   dirs = new WeakMap<PayDevice, string>();
   dirOf(d: PayDevice) { let x = this.dirs.get(d); if (!x) this.dirs.set(d, x = this.folder()); return x; }
@@ -39,7 +39,7 @@ export class NodeWorld extends World {
     const hooks = this.hooksOf(d, f), p: any = fakeProviders(this.io, hooks), submit = p.midnightProvider.submitTx, { life } = d;
     p.midnightProvider.submitTx = async (tx: any) => { life.handing = tx.id; life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; }; p.walletProvider.getCoinPublicKey = () => f.account; return { p, hooks };
   }
-  nodeOpts(d: PayDevice, f: Fault, hooks: any) { const e: any = this.env(d, f, hooks); return { chain: e.chain, sdk: e.sdk, liveness: this.process(d), waitMs: this.waitMs, stallMs: this.stallMs, pollMs: 2, refusedSettleMs: this.settleMs, ttlMarginMs: 1_000 }; }
+  nodeOpts(d: PayDevice, f: Fault, hooks: any, scope?: string) { const mine = f.account, e: any = this.env(d, f, hooks); return { chain: e.chain, sdk: e.sdk, liveness: this.process(d), waitMs: this.waitMs, stallMs: this.stallMs, pollMs: 2, refusedSettleMs: this.settleMs, ttlMarginMs: 1_000, ...(this.asks ? { scopeNow: () => (f.account === mine ? scope! : f.account) } : {}) }; }
   /** Every guard is a process of its own: what is shared is the journal's folder (its holds) and the store. Its owner lives as long as its machine. */
   runs = new Map<string, PayDevice>();
   process(d: PayDevice) { const own = pageLiveness(isolatedLocks() as any), run = own.me().run; this.runs.set(run, d); return { ...own, me: () => ({ ...own.me(), pid: process.pid }), alive: (o: any) => { const at = this.runs.get(o.run); return !!at && !at.life.dead; } }; }
@@ -51,7 +51,7 @@ export class NodeWorld extends World {
     const deps: any = {
       readFile: (x: string, e: any) => { life.live(); return readFile(file(x), e); }, writeFile: (x: string, y: string) => { life.step(`file ${path.basename(x)}`); return writeFile(file(x), y); }, rename: (x: string, y: string) => { life.step(`rename ${path.basename(y)}`); return rename(file(x), file(y)); }, rm: (x: string, y: any) => { life.step(`rm ${path.basename(x)}`); return rm(file(x), y); },
       Level: class { constructor() { return level; } }, createVault: (y: any) => createVault({ ...y, indexerUri: undefined, chain: w.nodeOpts(d, f, hooks).chain, onEvent: (e: any) => { warned.push(e); } }), memoryLocks: () => locks, FileJournalStore: class { constructor(_: string, pw: string) { return w.journalOf(d, pw, core); } },
-      createCallGuard: (y: any, z: any) => core.createCallGuard(y, { ...z, indexerUri: undefined, ...w.nodeOpts(d, f, hooks), ...(o.events ? { onEvent: o.events } : {}) }), BackupIncompleteError: portable.BackupIncompleteError, fromVault: portable.fromVault,
+      createCallGuard: (y: any, z: any) => core.createCallGuard(y, { ...z, indexerUri: undefined, ...w.nodeOpts(d, f, hooks, z.scope), ...(o.events ? { onEvent: o.events } : {}) }), BackupIncompleteError: portable.BackupIncompleteError, fromVault: portable.fromVault,
       exportBackup: (y: any) => portable.exportBackup({ ...y, indexerUri: undefined, anchor: w.anchor }), importBackup: (y: string, z: any, c: any) => portable.importBackup(y, { ...z, indexerUri: undefined, anchor: w.anchor }, c),
       findDeployedContract: async (y: any, z: any) => { if (f.answer) await f.answer; /* the network */ if (!await y.privateStateProvider.getSigningKey(z.contractAddress)) await y.privateStateProvider.setSigningKey(z.contractAddress, KEY1); return { ok: true }; },
       providers: p, networkId: 'undeployed', indexerUri: 'x', storeFolder: dir, storePassword: o.password ?? PW, compiledContract: {}, say: (s: string) => { said.push(s); },
@@ -61,7 +61,7 @@ export class NodeWorld extends World {
   /** The app of docs/REFERENCE.md "Node", over midnight-js's own store: a start, and one request. What it showed. */
   async reference(d: PayDevice, f: Fault, args: any[], code: any = core): Promise<{ showed: { what: string; e: any; more?: any }[]; found?: any; guard: any }> {
     const { p, hooks } = this.providersOf(d, f), showed: { what: string; e: any; more?: any }[] = []; let guard: any; p.privateStateProvider = this.store(d);
-    const deps: any = { ...code, createCallGuard: (_: any, z: any) => (guard = code.createCallGuard(p, { ...z, indexerUri: undefined, ...this.nodeOpts(d, f, hooks), ...(this.events ? { onEvent: this.events } : {}) })), FileJournalStore: class { constructor(_: string, pw: string) { return (deps.w as NodeWorld).journalOf(d, pw, code); } }, w: this, password: PW, ...at, circuitId: 'reveal', compiledContract: {}, args, log: () => {}, ...Object.fromEntries(SHOWS.map((s) => [s, (e: any, more: any) => { showed.push({ what: s, e, more }); }])) };
+    const deps: any = { ...code, createCallGuard: (_: any, z: any) => (guard = code.createCallGuard(p, { ...z, indexerUri: undefined, ...this.nodeOpts(d, f, hooks, z.scope), ...(this.events ? { onEvent: this.events } : {}) })), FileJournalStore: class { constructor(_: string, pw: string) { return (deps.w as NodeWorld).journalOf(d, pw, code); } }, w: this, password: PW, ...at, circuitId: 'reveal', compiledContract: {}, args, log: () => {}, ...Object.fromEntries(SHOWS.map((s) => [s, (e: any, more: any) => { showed.push({ what: s, e, more }); }])) };
     const body = NODE.replace(/const providers = \{[^\n]*\n/, '').replace(/(\n\}\s*)$/, '$1\nreturn typeof FOUND === "undefined" ? undefined : FOUND;').replace('const found = await', 'var FOUND, found = FOUND = await'); deps.providers = p; const found = await make(Object.keys(deps), body)(...Object.values(deps)); return { showed, found, guard };
   }
   /** midnight-js's own private state store, as an app has it without call-guard. */
