@@ -10,6 +10,7 @@ import type { CallOutcome, Recovery, StartSession } from '../start/index.ts';
 import { createGuardCore } from '../src/guard.ts';
 import { TooLateError, wasNotSent } from '../src/index.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
+import { timed } from '../src/core/time.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, type Hooks } from './start.fixture.ts';
@@ -87,6 +88,16 @@ for (const lang of ['ko', 'en'] as const) {
     ['a TTL that cannot be read before the wallet has it', { unreadable: true, proof: 9.5 * M }, 'ok, wallet, sent'],
   ] as const) assert.equal(await run(o), is, what);
   ok('I192: with too little of its TTL left (the proof, the line, the person) a transaction is neither asked for in the wallet nor sent, nothing is left of it and the coins are released; before that all goes as ever (16 cases)');
+}
+{ // the reckoning itself
+  let mono = 0, wall = 5_000_000; const clock = { mono: () => mono, wall: () => wall }, begin = async (ttl: number) => { const t = timed(clock, (x) => x, 600); await t.wallet({ ttl: wall + ttl }, async () => 'asked'); return t; };
+  const asleep = await begin(600_000); wall += 595_000; assert.throws(() => asleep.check('hand-over'), TooLateError, 'the device slept: only one of its clocks went on');
+  const set = await begin(600_000); wall -= 3_600_000; mono += 300_000; set.check('hand-over'); mono += 295_000; assert.throws(() => set.check('hand-over'), TooLateError, 'the clock was set back: the other one counts');
+  const shorter = await begin(600_000); shorter.final(wall + 60_000); mono += 55_000; assert.throws(() => shorter.check('hand-over'), TooLateError, 'the wallet gave it a shorter TTL'); const longer = await begin(600_000); longer.final(wall + 9_000_000); mono += 595_000; assert.throws(() => longer.check('hand-over'), TooLateError, 'the calls in it still have the TTL they were made with');
+  // its turn never comes: it ends when there is too little left, not when its turn would be, and it leaves the line
+  const real = timed({ mono: () => performance.now(), wall: () => Date.now() }, (x) => x, 0.5), t0 = performance.now(); let left = false;
+  await assert.rejects(real.wallet({ ttl: Date.now() + 500 }, async () => assert.fail('asked'), (_go, over) => { void over.then(() => { left = true; }); return Promise.race([new Promise<never>(() => {}), sleep(3_000) as Promise<never>]); }), TooLateError); const took = performance.now() - t0; assert.ok(took > 300 && took < 900 && left, `${took} ms`);
+  ok('I192: reckoned by whichever clock went further (a device that slept, a clock that was set), by the shorter of two TTLs, and it ends in the line when its time is over');
 }
 for (const lang of ['ko', 'en'] as const) { // in the line of ./start: the request that would get its turn too late ends before, and says so; so do a deployment and a key change
   const p = await page({ ttlSeconds: 1, opts: { lang } }, (io) => new Contracts(io)), [a, b, c] = [await contract(p.s, addr(1)), await contract(p.s, addr(2)), await contract(p.s, addr(3))];

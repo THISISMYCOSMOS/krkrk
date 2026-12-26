@@ -4,7 +4,7 @@
 //
 //   node test/inter.mutants.ts                          # copy the working tree
 //   node test/inter.mutants.ts --ref HEAD --log test/logs/inter-mutants.txt
-//   node test/inter.mutants.ts --only J1,J3 | --check-sites | --jobs 1 | --all
+//   node test/inter.mutants.ts --only J1,J3 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -23,7 +23,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // the one that is about this first
-const TESTS = ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
+const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -73,7 +73,7 @@ const MUTATIONS: Mutation[] = [
   one('J20', 'I189', "이 기기가 더 간 단계를 다른 기기의 기록으로 덮음", S,
     " || a.done.length > b.done.length", ""),
   one('J21', 'I189', "이 기기에서 나간 단계를 다른 기기의 기록으로 덮음", S,
-    ".going.every((g) => !g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length))", ".going.every(() => true)"),
+    ".going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)))", ".going.every(() => true)"),
   one('J22', 'I189', "두 기기에서 시작한 결제가 끝내 갈라짐", I,
     "(privateStateId === PAYMENT ? transfers.yields(contractAddress, here) :", "(privateStateId === PAYMENT ? Promise.resolve(false) :"),
   one('J23', 'I189', "두 기기에서 시작한 단계가 끝내 갈라짐", I,

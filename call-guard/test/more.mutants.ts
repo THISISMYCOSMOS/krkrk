@@ -4,7 +4,7 @@
 //
 //   node test/more.mutants.ts                          # copy the working tree
 //   node test/more.mutants.ts --ref HEAD --log test/logs/more-mutants.txt
-//   node test/more.mutants.ts --only N1,B3 | --check-sites | --jobs 1 | --all
+//   node test/more.mutants.ts --only N1,B3 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -23,13 +23,13 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts', 'test/precheck.unit.ts', 'test/takeback.unit.ts', 'test/taken.unit.ts', 'test/wallet-window.unit.ts'];
+const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts', 'test/precheck.unit.ts', 'test/takeback.unit.ts', 'test/taken.unit.ts', 'test/wallet-window.unit.ts', 'test/wallet-late.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
 const S = 'start/index.ts', V = 'start/advice.ts', E = 'portable/export.ts', I = 'portable/import.ts', D = 'start/deploy.ts', W = 'vault/vault.ts';
-const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts', L = 'start/wallet.ts', P = 'start/precheck.ts';
+const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts', L = 'start/wallet.ts', P = 'start/precheck.ts', K = 'src/core/time.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 /** I174: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
@@ -137,19 +137,20 @@ const MUTATIONS: Mutation[] = [
   one("H8", "I174", "언제까지 들어갈 수 있는지 화면이 말하지 않음", V,
     "s.reason === 'refused-until-ttl' && s.sameRequest !== false", "s.reason === 'refused-until-ttl' && false"),
   one("L1", "I171", "줄을 세우지 않음 (창 둘이 겹치면 Lace는 앞 요청에 답하지 않음)", S,
-    "walletLine(env.locks ?? webLocks())", "walletLine(undefined)"),
+    "walletLine(env.locks ?? webLocks(), ", "walletLine(undefined, "),
   one("L2", "I171", "답하지 않는 지갑이 줄을 끝없이 쥠", L,
-    "new Promise((r) => { x = setTimeout(r, holdMs); })", "new Promise(() => {})"),
+    "within(holdMs - (performance.now() - since), true, answered, gone, passed)", "within(2 ** 31 - 1, true, answered, gone, passed)"),
   one("L3", "I171", "그만둔 요청이 줄을 계속 쥠", L,
-    "Promise.race([answered, gone, ", "Promise.race([answered, "),
+    "true, answered, gone, passed)", "true, answered, passed)"),
   // (either look alone is enough: both go)
   { id: 'L4', rule: 'I171', name: '기다리다 그만둔 요청을 차례가 오면 지갑에 물음', patches: [
     { file: L, from: "if (asked || over) return; asked = true;", to: "if (asked) return; asked = true;" },
-    { file: L, from: "const mine = async () => { if (asked || over) return;", to: "const mine = async () => { if (asked) return;" }] },
+    { file: L, from: "const mine = async () => { if (!over) await open();", to: "const mine = async () => { await open();" },
+    { file: L, from: "while (!asked && !over)", to: "while (!asked)" }, { file: L, from: "if (other || asked || over)", to: "if (other || asked)" }] },
   one("L5", "I171", "잠금이 실패하면 지갑에 묻지 않음 (요청이 영영 멈춤)", L,
     "})().catch(go);", "})().catch(() => {});"),
   one("L6", "I171", "줄이 움직이지 않으면 끝없이 기다림", L,
-    " later(waitMs, go);", ""),
+    " later(waitMs, () => { void open().catch(go); });", ""),
   one("L7", "I171", "줄에서 스쳐 가는 요청도 기다린다고 말함", L,
     "t.tellMs ?? TELL_MS", "t.tellMs ?? 0"),
   one("L8", "I171", "배포는 줄에 서지 않음", D,
@@ -162,6 +163,30 @@ const MUTATIONS: Mutation[] = [
     "stage === 'turn' ? saying(a, 'walletTurn', c) : ", ""),
   one("L12", "I171", "차례가 와서 물은 뒤에도 기다린다는 줄이 남음", L,
     "if (told) turn.waits(false);", ""),
+  one("L13", "I120", "지갑에 물은 뒤 그만두면 늦게 온 답을 버림 (잡아 둔 코인을 풀지 않음)", L,
+    "if (!asked) no(new Error('call-guard/start: this request ended", "no(new Error('call-guard/start: this request ended"),
+  one("L14", "I171", "기다릴 만큼 기다린 요청이 새 창 위에 또 물음", L,
+    "other = all.find((x) => timeOf(x) > 0);", "other = undefined as string | undefined;"),
+  one("L15", "I171", "창을 넘겨준 요청에게 말하지 않음", L,
+    "{ lost(); turn.passed?.(); }", "{ lost(); }"),
+  one("L16", "I171, I192", "줄에서 기다리는 시간이 거래의 유효 시간과 같음", L,
+    "Math.min(WAIT_MS, (t.ttlMs ?? Infinity) / 2)", "(t.ttlMs ?? Infinity)"),
+  one("L17", "I120", "그만둔 키 교체가 늦게 받은 거래를 풀지 않음", L,
+    "void answer?.then((tx) => o.release?.(tx)).catch(() => {}); ", ""),
+  one("L18", "I171", "창을 넘겨준 요청의 문장이 그대로임", V,
+    "stage === 'passed' ? saying(a, 'walletPassed', c) : ", ""),
+  one("K1", "I192", "유효 시간이 거의 지난 거래의 승인을 받음", K,
+    "check('wallet'); asked = true;", "asked = true;"),
+  one("K2", "I192", "유효 시간이 거의 지난 거래를 넘김", G,
+    "time.check('hand-over'); // I192", "// I192"),
+  one("K3", "I192", "줄에서 기다리다 유효 시간이 다 돼도 차례가 올 때까지 말하지 않음", K,
+    "if (!asked) no(new TooLateError(left(), 'wallet'));", ""),
+  one("K4", "I192", "지갑이 준 거래의 더 짧은 유효 시간을 보지 않음", K,
+    "life = Math.min(life!, own);", "life = life!;"),
+  one("K5", "I192", "기기가 잠들어 멈춘 시계만 봄", K,
+    "Math.max(now.mono - began.mono, now.wall - began.wall)", "(now.mono - began.mono)"),
+  one("K6", "I192", "늦어서 안 보낸 까닭을 말하지 않음", V,
+    "if (e instanceof TooLateError) return", "if (false) return"),
   one("E1", "I172", "midnight-js가 번호를 뺀 오류로 말함 (거절이 그냥 \"보내지 않았어요\")", G,
     "notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err))", "notSent(mine ?? err)"),
   one("E2", "I172", "제출 단계의 거절을 \"보내지 않았어요\"라고 말함", V,
@@ -179,7 +204,7 @@ const MUTATIONS: Mutation[] = [
   one("E8", "I172", "넘기지 않은 키 교체를 보내지 않았다고 말하지 않음", A,
     "return no(code ?? 'not-sent', true, failed, 'not-sent'); }", "return no(code ?? 'not-sent', true, failed); }"),
   one("C1", "I173", "늘어날 DUST가 있어도 막음", P,
-    "zero(s.balance) && zero(s.cap)", "zero(s.balance)"),
+    "!zero(s.balance) || !zero(s.cap)", "!zero(s.balance)"),
   one("C2", "I173", "답하지 않는 지갑을 끝없이 기다림", P,
     "Promise.race([late, (async", "Promise.race([(async"),
   one("C3", "I173", "까닭을 모르는 오류도 연결이 끊긴 것으로 봄", P,
@@ -192,6 +217,14 @@ const MUTATIONS: Mutation[] = [
     ".toLowerCase() !== d.networkId.trim().toLowerCase()", " !== d.networkId"),
   one("C7", "I173", "증명 서버에 못 닿은 것을 증명 서버라고 말하지 않음", V,
     "why === 'network-down' && atProver(e)", "false"),
+  one("C8", "I173", "0이라고 답하는 지갑이면 영영 못 보냄", P,
+    "if (t - since < ms) return true;", "return true;"),
+  one("C9", "I173", "0이라던 지갑으로 나간 뒤에도 0을 믿음", P,
+    "if (let1) wrong = true;", ""),
+  one("C10", "I173", "나간 것을 점검에 알리지 않음", S,
+    "if (e.kind === 'beforeSubmit') dust.went();", ""),
+  one("C11", "I173", "있다고 답한 뒤에도 앞서 센 시간을 이어 셈", P,
+    "some(): void { since = undefined; let1 = false; }", "some(): void { let1 = false; }"),
   one("T10", "I141", "소식이 어느 누름인지 말하지 않음", V, "a.kind !== 'show' || Number.isNaN(d.getTime())", "true"),
 ];
 

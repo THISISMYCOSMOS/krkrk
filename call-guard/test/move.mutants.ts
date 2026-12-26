@@ -3,7 +3,7 @@
 //
 //   node test/move.mutants.ts                          # copy the working tree
 //   node test/move.mutants.ts --ref HEAD --log test/logs/move-mutants.txt
-//   node test/move.mutants.ts --only M1,M3 | --check-sites | --jobs 1 | --all
+//   node test/move.mutants.ts --only M1,M3 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -22,7 +22,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/adopt.unit.ts', 'test/transfer.unit.ts', 'test/steps.unit.ts'];
+const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/adopt.unit.ts', 'test/transfer.unit.ts', 'test/steps.same.unit.ts', 'test/steps.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -109,11 +109,11 @@ const MUTATIONS: Mutation[] = [
   one('M38', 'I187', "끝난 단계를 적고도 진행 중으로 둠", S,
     "done: [...run.done, x], going: [] }); } catch", "done: [...run.done, x] }); } catch"),
   one('M39', 'I187', "옛 기록이 끝난 단계를 지움", S,
-    "p.done.length > r.done.length ? p : r;", "r;"),
+    "(p.done.length > r.done.length ? p : r) };", "(r) };"),
   one('M40', 'I187', "이미 일지에 있는 같은 요청을 적지 않고 부름", S,
     "try { await found(me); } catch (error) { return unsent(error); } ", ""),
   one('M41', 'I187', "다른 일의 호출을 이 단계로 셈", S,
-    "if (!run) mine.push({ id: e.id }); else if", "if (true) mine.push({ id: e.id }); else if"),
+    "if (!run) mine.push(callOf(me, e.id)); else if", "if (true) mine.push(callOf(me, e.id)); else if"),
   one('M42', 'I187', "같은 순간의 똑같은 호출을 가르지 않음", S,
     "if (other) return stop(", "if (false) return stop("),
   one('M43', 'I187', "다른 요청이 끝난 것을 이 단계로 셈", S,
@@ -134,8 +134,8 @@ const MUTATIONS: Mutation[] = [
     "        await d.open({", "        void ({"),
   one('M51', 'I188', "거절된 것을 기록에 옮기지 않음", S,
     "if (r && !x && run.privateStateId === undefined) await handing(me);", "if (false) await handing(me);"),
-  one('M52', 'I187', "단계 수가 달라도 이어 함", S,
-    "if (run.of !== list.length)", "if (false)"),
+  one('M52', 'I191', "끝난 단계가 목록과 달라도 차례로 이어 함", S,
+    "!run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])", "true"),
   one('M53', 'I188', "두 탭이 함께 이어 함", S,
     "      if (!lock) {", "      if (false) {"),
   one('M54', 'I187', "단계의 호출을 한 줄 더 말함", S,
@@ -144,6 +144,29 @@ const MUTATIONS: Mutation[] = [
     "if (e.landed !== undefined && run.done.some((x) => about(e, x)))", "if (false)"),
   one('M56', 'I189', "끝나지 않은 단계를 살펴보고 말하지 않음", S,
     "      if (row) rows.push(row);", "      if (row && !row.sendAgain) rows.push(row);"),
+  // ---- an old copy, a list that changed, a refused step (I187, I190, I191)
+  one('M57', 'I187', "같은 데까지 간 옛 사본이 가는 중인 호출을 지움", S,
+    "going: [...p.going.map((x) => newer(x, r.going.find((y) => y.id === x.id))), ...r.going.filter((y) => !p.going.some((x) => x.id === y.id))].filter((x) => !over.has(x.id))", "going: r.going"),
+  one('M58', 'I187', "옛 줄의 '확인'이 그 줄을 만들 때의 기록을 통째로 되돌림", S,
+    "(p) => ({ ...p ?? r, told: Math.max(p?.told ?? 0, done) })", "() => ({ ...r, told: done })"),
+  one('M59', 'I187', "못 적은 옛 사본이 다른 탭의 기록을 이김", S,
+    "(mine ? merge(x, mine) : x as Run)", "(mine ?? x as Run)"),
+  one('M60', 'I191', "이름 없는 옛 기록을 길이가 다른 목록으로 이어 함", S,
+    "x.step === undefined) && run.of !== names.length;", "x.step === undefined) && false;"),
+  one('M61', 'I191', "다른 단계로 보낸 호출이 가는 중인데 이 단계를 보냄", S,
+    " || (s.is !== 'none' && before)) return", ") return"),
+  one('M62', 'I190', "거절된 단계를 다른 인자로 곧바로 지나감", I,
+    "if (!deploy) await steps.clear(e); ", ""),
+  one('M63', 'I190', "거절된 단계가 들어갔는데 또 보냄", S,
+    "if (seen && landedShown(e, seen.found))", "if (false)"),
+  one('M64', 'I190', "거절된 단계를 체인에 못 물어도 보냄", S,
+    "if (left <= 0) { if (silent) throw", "if (left <= 0) { if (false) throw"),
+  one('M65', 'I188', "기록을 잃은 인덱서의 '없음'을 못 들어간 것으로 봄", S,
+    "else if (pruned) left.add('offline');", "else if (false) left.add('offline');"),
+  one('M66', 'I188', "블록에 있으나 적용되지 않은 거래를 다시는 못 들어간다고 봄", S,
+    "else if (found?.status === 'FailFallible' || !(time", "else if (!found && !(time"),
+  one('M67', 'I191', "끝난 단계의 이름을 적지 않음", S,
+    "finish(address, run, { step, ...x },", "finish(address, run, { ...x, step: undefined } as Done,"),
 ];
 
 
@@ -160,7 +183,7 @@ function makeCopy(): string {
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/steps.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/steps.fixture.ts', 'test/together.fixture.ts', 'test/backup-first.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;
