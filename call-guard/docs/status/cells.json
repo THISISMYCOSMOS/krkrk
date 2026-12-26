@@ -858,7 +858,7 @@
    "test": "test/situations.unit.ts",
    "line": "[b.key.s-fail]",
    "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)",
-   "why": "once 15 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
+   "why": "from 18 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
    "root": "R5"
   },
   "b.key.s-wiped": {
@@ -954,8 +954,11 @@
    "status": "red",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.power]",
-   "says": "ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-same) > ok",
+   "says": "ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
    "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "also": [
+    "(taken over: backup-same)"
+   ],
    "root": "R6"
   },
   "b.pay.w-refuse": {
@@ -1187,10 +1190,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok",
-   "also": [
-    "1: waiting previous-call-open"
-   ]
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
   },
   "b.steps.c-other": {
    "status": "kept",
@@ -1276,7 +1276,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -2489,9 +2489,9 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent backup-first again",
+   "says": "(row: not-sent-yet) > not-sent not-sent again",
    "also": [
-    "not-sent not-sent again"
+    "not-sent backup-first again"
    ]
   },
   "b.cancel.s-old": {
@@ -4307,10 +4307,12 @@
    "root": "R3"
   },
   "n.restore.p-same": {
-   "status": "kept",
+   "status": "red",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.p-same]",
-   "says": "ok > showBusy open > 0개를 썼어요 (none). > 안 바꾼 것: … (fresh). the device holds nothing for th > 안 바꾼 것: signing-key:… (fresh). the device holds no > 2개를 썼어요 (all). > 0개를 썼어요 (all)."
+   "says": "ok > showBusy open",
+   "why": "restore pressed twice at once throws the error of the file system at the app",
+   "root": "R11"
   },
   "n.restore.p-diff": {
    "status": "kept",
@@ -4380,7 +4382,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.t-both]",
-   "says": "ok > 2개를 썼어요 (all). > 0개를 썼어요 (all)."
+   "says": "2개를 썼어요 (all). > reveal: stored > ok > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source "
   },
   "n.restore.t-frozen": {
    "status": "kept",

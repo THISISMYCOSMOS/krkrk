@@ -128,7 +128,10 @@ const ROWS: Record<string, (x: N, col: string, end: End) => Promise<void>> = {
   },
   async restore(x, col, end) {
     if (['s-wiped', 'a-over', 'power'].includes(col)) return; const f = file(x.w); await x.m.backup(f, FILEPW).catch(() => {}); if (!existsSync(f)) { await well(x, end); await x.m.backup(f, FILEPW); assert.ok(existsSync(f)); end = undefined; } const b = await fresh(x), said = async (g: () => Promise<any>) => { b.said.length = 0; await g().catch((e) => { x.say(`(throws: ${e.name})`); }); for (const s of b.said) x.cell.also(s.replace(/[0-9a-f]{8,}/g, '…').slice(0, 50)); };
-    if (col === 'p-same') await Promise.all([said(() => b.restore(f, FILEPW)), b.restore(f, FILEPW).catch((e: any) => { x.say(`(throws: ${e.name})`); })]); else await said(() => b.restore(f, FILEPW)); await well(x, end); await said(() => b.restore(f, FILEPW)); const slow = x.m; x.m = b; x.f = b.f; await x.m.guard.reconcile(); if (col === 'w-lied-late') return x.cell.limit('24'); await x.kept(b); if (col === 'c-part' || x.told.includes('ok') || slow === b) return; if (x.sum() === 1) { const r = await x.press(); assert.ok(!r.found); await x.end(b); } else await x.follow(1, b);
+    if (col === 'p-same') { // twice at once; the disk is slow, so that both have written the copy of the file before either gives it its name
+      const bad: string[] = []; x.w.slowDisk = 60; await Promise.all([1, 2].map(() => b.restore(f, FILEPW).catch((e: any) => { if (process.env.TRACE) console.log(e); bad.push(String(e.message).replace(/ '.*/, '')); }))); x.w.slowDisk = 0;
+      assert.deepEqual(bad, [], 'restore pressed twice at once throws the error of the file system at the app');
+    } else await said(() => b.restore(f, FILEPW)); await well(x, end); await said(() => b.restore(f, FILEPW)); const slow = x.m; x.m = b; x.f = b.f; await x.m.guard.reconcile(); if (col === 'w-lied-late') return x.cell.limit('24'); await x.kept(b); if (col === 'c-part' || x.told.includes('ok') || slow === b) return; if (x.sum() === 1) { const r = await x.press(); assert.ok(!r.found); await x.end(b); } else await x.follow(1, b);
   },
   async recover(x, col, end) {
     if (col === 'p-account') { // a request of one account under way; the app is started with another one; then with the first again

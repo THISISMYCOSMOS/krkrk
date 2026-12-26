@@ -50,6 +50,7 @@ export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] 
   { id: 'R8', sev: 2, what: '새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요', cells: ['b.restore.c-other'] },
   { id: 'R9', sev: 2, what: '인덱서가 연결만 받고 답하지 않으면 참여가 끝나지 않고 아무 말도 없어요. `contractWaitMs`는 "없다"는 답만 기다리고, 답이 없는 것은 재지 않아요. Node 예시의 `join()`도 같아요', cells: ['b.first.t-over', 'b.adopt.t-over', 'n.first.t-over', 'n.adopt.t-over'] },
   { id: 'R10', sev: 2, what: '단계 하나가 거절된 뒤 다시 눌러 들어가고, 거절됐다던 것이 늦게 또 들어가면 "다른 곳에서 바뀌었어요"라고 말해요. 두 번 됐다는 말이 아니에요', cells: ['b.steps.w-lied-late'] },
+  { id: 'R11', sev: 2, what: 'Node 예시에서 복구를 잇달아 두 번 누르면 하나가 파일 시스템 오류(`ENOENT … restore-unfinished.tmp`)로 던져져요. 두 누름이 같은 임시 파일 이름을 써요. 잃는 것은 없고 다른 하나가 복구를 끝내요', cells: ['n.restore.p-same'] },
 ];
 /** Things late defects were found in that are no action of a person or an app: the claims, the measuring tools, the tools beside the library. `line`: a text of the check's own ok line. */
 export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string }> = {

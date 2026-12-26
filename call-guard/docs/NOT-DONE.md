@@ -8,13 +8,13 @@
 
 | 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |
 |--|--|--|
-| 고칠 것 | 33 | 23 |
+| 고칠 것 | 32 | 23 |
 | 고칠 것(재기) | 15 | 3 |
 | 원리로 안 됨 | 29 | 16 |
-| 이번 판에 안 넣음 | 26 | 0 |
+| 이번 판에 안 넣음 | 27 | 0 |
 | 모두 | 103 | 42 |
 
-## 고칠 것 (33)
+## 고칠 것 (32)
 
 심한 것부터예요.
 
@@ -39,7 +39,7 @@
 | F17 | `Map`처럼 백업·사본에 못 담는 값을 저장할 때는 받고, 요청과 백업에서야 거절해요 | 그런 값을 상태에 넣은 앱 | 참여는 됐는데 백업이 실패했다고 해요. 전원이 끊기면 그 값의 사본이 없어요 | 잃을 수 있음 | 저장하는 자리에서 거절하면 돼요. `adopt`는 이미 그래요 | [I80](INVARIANTS.md), vault/README 7, `test/situations.more.unit.ts` |
 | F18 | 둘째 자리에 사본을 못 쓰면 쓰기는 그대로 가고, 경고는 vault 사건으로만 나와요 | 저장 공간이 거의 찬 사람 | 시작 길에서는 아무 말 없음 | 잃을 수 있음 | 시작 길이 `copy-failed`를 사람에게 보여 주면 돼요 | [I80](INVARIANTS.md), `vault/types.ts` |
 | F19 | 옮겨 온 뒤 예전 저장소에 쓴 것은 다시 보지 않아요 | 앱을 예전 판으로 되돌려 쓴 사람 | 아무 말 없음. 그동안의 상태가 예전 저장소에만 있어요 | 잃을 수 있음 | 열 때 예전 저장소가 바뀌었는지 보고 말해야 해요 | [한계 35](LIMITS.md), [INVARIANTS](INVARIANTS.md) "앱을 예전 판으로 되돌려 쓴 동안의 요청은…" |
-| F20 | 프로필을 통째로 복사한 두 기기는 이름표(`vaultId`)가 같아서 어느 백업이 새것인지 틀릴 수 있어요 | 브라우저 프로필을 복사하거나 동기화한 사람 | `backup-older`나 복구 성공 | 잃을 수 있음 | 쓰기마다 임의 값을 남기면 갈라진 것을 알아봐요 | vault/README 8 |
+| F20 | 프로필을 통째로 복사한 두 기기는 이름표(`vaultId`)가 같아요. 요청으로 바뀐 값은 갈라진 것을 알아보지만(I167), 앱이 `set()`으로 바꾼 값은 어느 백업이 새것인지 틀릴 수 있어요 | 브라우저 프로필을 복사하거나 동기화한 사람 | `backup-older`나 복구 성공 | 잃을 수 있음 | 앱의 쓰기에도 임의 값을 남기면 알아봐요 | vault/README 8, [I167](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "시작 길 밖에서 createVault를 쓰면 bec…" |
 | F21 | 결과를 돌려주는 몇 ms 사이에 페이지가 죽으면 그 요청의 표시가 이미 지워져 있어요 | 그 순간 탭을 닫은 사람 | 아무 말 없음. 같은 요청이 또 나가요 | 모르게 두 번 | 표시를 결과를 돌려준 뒤에 지우면 돼요. 대신 드물게 한 번 더 멈춰요(안전한 쪽) | [I50](INVARIANTS.md), [I55](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "결과를 돌려주는 바로 그 순간…" |
 | F22 | 옮겨 온 호출을 `open()`으로 열면 옆의 거절된 호출을 적지 않아서, 둘 다 들어가도 두 번이라고 말하지 않아요 | `open()`을 직접 부르는 앱 | 한쪽은 저장됨, 한쪽은 까닭이 다른 `conflict` | 모르게 두 번 | `open()`도 `passedRefused`를 적으면 돼요 | [한계 25](LIMITS.md), [I35](INVARIANTS.md) |
 | F23 | 범위 밖 값을 다른 코드가 vault 밖에서 바꾸면 알아채지 못해요 | 맨 Level을 함께 쓰는 앱 | 아무 말 없음 | 잃을 수 있음 | 저장된 바이트의 해시를 견주면 돼요 | [한계 22](LIMITS.md), vault/README 3 |
@@ -50,9 +50,8 @@
 | F28 | 거절된 단계가 늦게 들어가 두 번이 되면 까닭을 틀리게 말해요 | 여러 단계를 쓰는 앱의 사용자 | `landed-but-changed`. 두 번 됐다는 말이 없어요 | 될 수 있지만 말해 줌 | 보통 요청처럼 두 번 됐다고 말해야 해요 | [상황표](SITUATIONS.md) R10 |
 | F29 | vault의 비밀번호는 한글을 치는 꼴(NFC·NFD)이 다르면 다른 비밀번호예요 | Node 앱에서 비밀번호를 치는 사람 | 저장소가 열리지 않는 오류. 지워지는 것은 없어요 | 없음 | 일지와 백업처럼 두 꼴을 다 해 보면 돼요 | [한계 28](LIMITS.md), vault/README 14 |
 | F30 | 인덱서가 준 긴 글자를 자르지 않아요 | `ChainReader`를 직접 만든 앱 | 아주 긴 오류 글자 | 없음 | 자르는 줄 하나예요 | [한계 15](LIMITS.md) |
-| F31 | 오류 글자에 상태의 열쇠 이름이 실려요 | 비밀을 객체의 열쇠로 쓰는 앱 | 오류 기록에 그 이름 | 없음 | 이름 대신 자리만 적으면 돼요 | [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "오류 경로의 비밀 열쇠 이름…" |
-| F32 | 문서에 사실과 다른 줄이 남아 있어요: 멈춘 두 프로세스 시험은 이미 돌렸는데(`test/logs/twoproc-A15-file.txt`) "아직 안 했어요"라고 적었어요. DESIGN.md의 숫자와 꾸러미에 없는 README 링크도 그래요 | 문서를 읽는 개발자 | 틀린 말 | 없음 | 문서만 고치면 돼요 | [한계 16](LIMITS.md), [INVARIANTS](INVARIANTS.md) "MASTER-PLAN A15예요(아직 안 돌림)…", [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "DESIGN.md의 숫자…", [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "꾸러미에 없는 README 경로…" |
-| F33 | audit이 잘못 짚거나 놓치는 예가 있어요(example-bboard, 두 줄에 걸친 `s ??= fresh()`). 규칙 문서는 잡는다고 적었어요 | audit을 돌리는 개발자 | 틀린 결과 | 없음 | 규칙을 고치거나 문서의 말을 줄여야 해요 | [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "audit example-bboard 오탐…", [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "audit A-silent-fresh…" |
+| F31 | 문서에 사실과 다른 줄이 있어요: 멈췄다 깬 두 프로세스 시험은 이미 돌렸는데(`test/logs/twoproc-A15-file.txt`) 두 문서가 아직 안 했다고 적어요 | 문서를 읽는 개발자 | 틀린 말 | 없음 | 두 줄을 고치면 돼요 | [LIMITS](LIMITS.md) "판정 뒤 저장 전에 멈추는 실제 두 프로세스 시험은…", [INVARIANTS](INVARIANTS.md) "MASTER-PLAN A15예요(아직 안 돌림)…", [MASTER-PLAN](MASTER-PLAN.md) "멈춘 프로세스 실제 시험(I34…" |
+| F32 | Node 예시에서 복구를 잇달아 두 번 누르면 하나가 파일 시스템 오류를 던져요 | 복구 버튼을 두 번 누른 Node 앱 사용자 | 앱이 잡지 않으면 영어 오류. 다른 하나가 복구를 끝내요 | 없음 | 임시 파일 이름을 누름마다 다르게 하면 돼요 | [상황표](SITUATIONS.md) R11 |
 
 ## 고칠 것(재기) (15)
 
@@ -112,7 +111,7 @@
 | P28 | 이미 돌고 있는 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청 | 판을 올린 직후의 사람 | 아무 말 없음 | 모르게 두 번 | 이미 열린 옛 코드는 바꿀 수 없어요. 탭을 닫으면 없어져요. 미리 말하는 곳: REFERENCE "앱을 올릴 때" | [I19](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청…" |
 | P29 | 유효 시간이 끝날 때까지 기다리게 하는 자리들: 지갑이 받아 간 배포를 거절한 뒤, 아무도 못 들은 거절, 다 실패한 거래, 얼어 있는 다른 탭 | 그런 사람 | 최대 유효 시간 + 2분 동안 `checking`이나 `previous-call-open` | 없음 | 그 전에는 아직 들어갈 수 있어서, 보내면 두 번이 될 수 있어요 | [한계 30](LIMITS.md), [한계 31](LIMITS.md), [I73](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "얼어 있는 다른 탭의 요청은…" |
 
-## 이번 판에 안 넣음 (26)
+## 이번 판에 안 넣음 (27)
 
 **사용자 승인을 받을 목록이에요.** 상황표의 "안 지킴"과 함께 한 번에 올려요.
 
@@ -144,6 +143,7 @@
 | S24 | 비공개 상태를 안 준 배포에서 계약이 상태를 만드는 경우 | 그런 계약의 배포자 | `app-config`. 보낸 것 없음 | 없음 | 저장할 이름이 없어요. 앱이 이름을 주면 돼요 | [START-DETAILS](START-DETAILS.md) "비공개 상태를 안 준 배포에서…" |
 | S25 | 사람이 골라야 하는 결과에 고르는 버튼을 주기(둘로 갈린 상태, 읽을 수 없는 기록, 열쇠가 바뀐 기기) | 그런 사람과 앱 운영자 | `partly-landed`, `landed-but-changed`, `device-secret-changed`: 지우지 말고 앱 운영자에게 알리라고 해요 | 없음 | 무엇을 고를지는 앱의 뜻을 알아야 해요. 운영자는 `cg.guard.resolve`로 정할 수 있어요. 앱에 운영자가 없으면 막다른 길이니, 받아들일지 사용자가 정해요 | [START-DETAILS](START-DETAILS.md) "사람이 정할 결과를 대신 정하지 않아요…", [START-DETAILS](START-DETAILS.md) "읽을 수 없는 배포 기록이 있으면 새 배포를 막아요…", [LIMITS](LIMITS.md) "읽을 수 없는 항목이 하나라도 있으면…" |
 | S26 | 일지가 꼭 필요한 앱이 얼마나 되는지(조사한 26개 중 6개) | 넣을지 고르는 개발자 | 없음 | 없음 | 제품의 범위 이야기예요. WHEN-NOT이 언제 필요 없는지 말해요 | [한계 9](LIMITS.md), [WHEN-NOT](WHEN-NOT.md) "이 부품이 해결하지 않는 것…" |
+| S27 | audit이 놓치는 모양과 잘못 짚는 곳 | audit을 돌리는 개발자 | 빠졌거나 군더더기인 줄 | 없음 | 글자만 읽는 점검이라 다 잡을 수 없어요. 규칙마다 잘못 짚는 예를 적었고, 확인할 곳이라고만 말해요 | `audit/RULES.md`, [gate3/ACCEPTANCE-RC3](gate3/ACCEPTANCE-RC3.md) "audit example-bboard 오탐…" |
 
 ## 권고 코드의 문장
 

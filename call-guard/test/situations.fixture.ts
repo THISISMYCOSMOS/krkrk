@@ -40,7 +40,6 @@ export class Fault {
 export type Rows = { type: 'put'; key: string; value: string }[];
 export interface Page { s: Opened; d: PayDevice; f: Fault; c?: Joined; plain?: Joined; own?: Joined; closed?: boolean }
 
-import { setMaxListeners } from 'node:events';
 export class World extends Together {
   /** How often the situation really occurred. */ hits = 0; why: Record<string, number> = {};
   /** Every transaction: what it is. */ made = new Map<string, string>(); deploys: Made[] = []; keys = new Contracts({ read: () => { const w = this.io.read(); return { ...w, landed: Object.fromEntries(Object.entries(w.landed).filter(([id]) => (statuses.get(id) ?? 'SucceedEntirely') === 'SucceedEntirely')) }; }, write: () => {} }); disks = new Map<PayDevice, Map<string, string>>(); pages: Page[] = [];
