@@ -21,7 +21,11 @@ const backupStore: BackupStore = {
     if (r.status === 412) return { ok: false, conflict: true }; // another device wrote in between
     return { ok: true, version: answer(r).headers.get('etag') ?? undefined };
   },
-  async delete(id) { answer(await fetch(at(id), { method: 'DELETE' })); },
+  async delete(id, { ifVersion } = {}) {
+    const r = await fetch(at(id), { method: 'DELETE', headers: ifVersion ? { 'If-Match': ifVersion } : {} });
+    if (r.status === 412) return { ok: false, conflict: true }; // another device wrote it in between
+    answer(r); return { ok: true };
+  },
 };
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
 ```
@@ -30,7 +34,7 @@ const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXE
 
 ## The server
 
-Copy [`examples/backup-store.mjs`](../examples/backup-store.mjs). It needs nothing but Node and has 48 lines.
+Copy [`examples/backup-store.mjs`](../examples/backup-store.mjs). It needs nothing but Node and has 52 lines.
 
 ```sh
 DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
@@ -42,6 +46,7 @@ If you write your own, keep to this.
 |---|---|
 | If `If-Match` is another one, answer 412 and **write nothing**. No other write may come between the comparison and the write | Two devices that write at once: the late one would erase the newer backup |
 | With `If-None-Match: *`, write only if nothing is there | The same |
+| Deleting, too: if `If-Match` is another one, answer 412 and delete nothing | The delete button of the old device would delete the backup of the new one |
 | Take only ids of 52 characters out of `0-9a-hjkmnp-tv-z` | So that it is no file host for any name |
 | No list of what is stored. Keep the ids out of your access logs too | Whoever knows an id can fetch, replace and delete the backup there |
 | Limit the size (256 KB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Raise the size if your states are large |
@@ -49,7 +54,7 @@ If you write your own, keep to this.
 
 One request is two writes: one right before it is sent, and one about a second after its result was told. The second only leaves the finished request out, so when it fails nobody is told and it is tried again.
 
-A store without `version` works as well. call-guard then reads and compares right before it writes. **If two devices write at that very moment, one backup can be lost.**
+A store without `version` works as well. call-guard then reads and compares right before it writes. **If two devices write at that very moment, one backup can be lost.** A write that was given up because its answer was late can also arrive afterwards and cover a newer backup. While the page is open call-guard reads again and repairs that; if the page is closed first, it is repaired the next time it is opened. With `version` neither happens.
 
 ## This code alone is everything
 
@@ -63,7 +68,7 @@ A store without `version` works as well. call-guard then reads and compares righ
 - **When it was written, and from which internet address.** It is written right before a request is sent, so that moment can be matched with the transactions on chain. That is enough to guess who did what.
 - **So for an app where privacy matters most, prefer the browser's file (`setUpBackup({ with: 'window' })`, Chrome and Edge) to a store.** That file does not leave the device.
 - **The store need not be trusted with the content. It has to be trusted for being up to date.** If it gives out an old backup, a new device cannot tell. The device in use can, and writes the new one again.
-- It may also delete the backup or not give it out. The data on this device is unchanged, and it is uploaded again with the next request.
+- It may also delete the backup or not give it out. The data on this device is unchanged. But when a backup that was there is gone, nobody can tell whether another device went on with it, so nothing is sent and the person is asked: "There is no backup of this device in the app's store, so nothing is sent from this device. …" One press of the backup button uploads it again and goes on.
 
 ## When the store cannot be reached
 
@@ -83,9 +88,14 @@ For "save a backup file instead", a button can call `cg.setUpBackup({ with: 'fil
 
 - **The device that restored last goes on.** When a new device restores with `cg.restoreBackup(null, code)`, it uploads a backup of its own at once.
 - The old device finds that out when it starts and before it sends a request, and does not send: `changed-elsewhere`, "Another device goes on with this data, so nothing is sent from this one. …" The backup button (`setUpBackup()`) or `cg.takeOver()` brings the new data here, and this device goes on again.
-- If the old device cannot reach the store it does not know, and may send. With `strict: true` it does not send then either.
+- The old device keeps this. It sends nothing until somebody presses, also when the new device's backup disappears from the store later, when the store cannot be reached, or when the page is opened again.
+- It is asked before the wallet opens. If it is certain that the request will not be sent, neither the proof nor the wallet's window is started.
+- **Going on with the old device all the same** takes two presses. The first press of `continueWithout()`, or of a backup in another place (`setUpBackup({ with: 'file' })`), gives `ok: false` and says "If you use both, their data grows apart and cannot be put together again, so please use only one." The same button once more goes on. The new device's backup is not written over then either.
+- If the new device's backup is gone from the store, `takeOver()` has nothing to bring. It says to make a backup file on that device, and one more press goes on with the older data of this one.
+- If the old device cannot reach the store it does not know that the new one goes on, and may send. The result of that request has `backup: 'behind'`. With `strict: true` it does not send then either.
+- A device that moves its backups from the store to a file writes "an old one" into the backup it leaves in the store. When another device wants to bring that one over it is told first (`backup-older`), and one more press brings it. While the store cannot be reached this cannot be written; it is written once it can.
 - The data of two devices is not merged. If they went separate ways already, it is `backup-parted`.
 
 ## Deleting it
 
-`cg.forgetBackup()` deletes the uploaded backup (the store needs `delete`). The data on the device stays, and before the next request the person is asked to set a backup up again.
+`cg.forgetBackup()` deletes the backup this device uploaded (the store needs `delete`). The data on the device stays, and before the next request the person is asked to set a backup up again. If another device goes on, its backup is not deleted and the answer is `ok: false`.
