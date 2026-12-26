@@ -1,0 +1,89 @@
+# A store for the backups: `backupStore`
+
+[한국어](BACKUP-STORE.md) · [Back to Getting started](START.en.md#backup)
+
+If your app has a server, use this. The sealed backup is uploaded by itself, so people only write down **the recovery code**: no file to choose or download, in every browser. Without a server you do not need this page: Chrome and Edge write one file by themselves, and elsewhere the person downloads a file.
+
+## Adding it to your app
+
+```ts
+import { startCallGuard, type BackupStore } from '@proof-kit/call-guard/start';
+const at = (id: string) => `https://my-dapp.example/backup/${id}`;
+const answer = (r: Response) => { if (!r.ok) throw new Error(`backup store: ${r.status}`); return r; }; // a throw counts as "could not be reached"
+const backupStore: BackupStore = {
+  async get(id) {
+    const r = await fetch(at(id), { cache: 'no-store' });
+    if (r.status === 404) return null; // nothing was stored under this code
+    return { text: await answer(r).text(), version: r.headers.get('etag') ?? undefined };
+  },
+  async put(id, text, { ifVersion } = {}) {
+    const r = await fetch(at(id), { method: 'PUT', body: text, headers: ifVersion ? { 'If-Match': ifVersion } : { 'If-None-Match': '*' } });
+    if (r.status === 412) return { ok: false, conflict: true }; // another device wrote in between
+    return { ok: true, version: answer(r).headers.get('etag') ?? undefined };
+  },
+  async delete(id) { answer(await fetch(at(id), { method: 'DELETE' })); },
+};
+const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
+```
+
+`onBackupNeeded` and the backup button are those of [Getting started](START.en.md). call-guard does the rest: when to upload, what goes in, and whether another device wrote.
+
+## The server
+
+Copy [`examples/backup-store.mjs`](../examples/backup-store.mjs). It needs nothing but Node and has 48 lines.
+
+```sh
+DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
+```
+
+If you write your own, keep to this.
+
+| Rule | Why |
+|---|---|
+| If `If-Match` is another one, answer 412 and **write nothing**. No other write may come between the comparison and the write | Two devices that write at once: the late one would erase the newer backup |
+| With `If-None-Match: *`, write only if nothing is there | The same |
+| Take only ids of 52 characters out of `0-9a-hjkmnp-tv-z` | So that it is no file host for any name |
+| No list of what is stored. Keep the ids out of your access logs too | Whoever knows an id can fetch, replace and delete the backup there |
+| Limit the size (256 KB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Raise the size if your states are large |
+| Answer with `Cache-Control: no-store` | So that nothing on the way gives out an old backup |
+
+A store without `version` works as well. call-guard then reads and compares right before it writes. **If two devices write at that very moment, one backup can be lost.**
+
+## This code alone is everything
+
+- **Whoever knows the recovery code can fetch the backup and open it**, and use the data and the signing keys. Tell people never to enter the code on another site. The sentence `setUpBackup()` gives says so.
+- A backup in a file opens only with both, the file and the code, and so the person is told to keep them in different places. With a store there is no "different place".
+- If a code leaks, take the data as leaked. There is no way to change to a new code.
+
+## What the server sees and what it does not
+
+- **Not the content.** The code, the wallet account, the contract addresses and the private data are not uploaded, or only sealed. The id is computed from the code one way only: the code cannot be found from it.
+- **When it was written, and from which internet address.** It is written right before a request is sent, so that moment can be matched with the transactions on chain. That is enough to guess who did what.
+- **So for an app where privacy matters most, prefer the browser's file (`setUpBackup({ with: 'window' })`, Chrome and Edge) to a store.** That file does not leave the device.
+- **The store need not be trusted with the content. It has to be trusted for being up to date.** If it gives out an old backup, a new device cannot tell. The device in use can, and writes the new one again.
+- It may also delete the backup or not give it out. The data on this device is unchanged, and it is uploaded again with the next request.
+
+## When the store cannot be reached
+
+| When | What happens | What the person is told |
+|---|---|---|
+| Setting up the backup | It is not ready. No other way is taken by itself | "The app's backup store could not be reached, so the backup is not ready. Please try again, or save a backup file instead." |
+| The first request of a contract, a deployment, replacing a signing key | Waits 10 seconds and **does not send** | "This request was not sent, because the backup could not be written first. Please press again." |
+| Later requests | Waits 3 seconds and sends. The result has `backup: 'behind'`. It is uploaded again by itself: after 30 seconds and then less and less often, when the internet is back, when the page is looked at again | The notice stays: "The last change is not in the backup yet. …" |
+| Later requests, `strict: true` | Does not send | As in the second row |
+| Restoring | Nothing is changed | Not reached and nothing under this code are different sentences |
+
+If your data is worth much, switch on `strict: true`. The default does not let the whole app stop because one store does.
+
+For "save a backup file instead", a button can call `cg.setUpBackup({ with: 'file' })`.
+
+## Two devices
+
+- **The device that restored last goes on.** When a new device restores with `cg.restoreBackup(null, code)`, it uploads a backup of its own at once.
+- The old device finds that out when it starts and before it sends a request, and does not send: `changed-elsewhere`, "Another device goes on with this data, so nothing is sent from this one. …" The backup button (`setUpBackup()`) or `cg.takeOver()` brings the new data here, and this device goes on again.
+- If the old device cannot reach the store it does not know, and may send. With `strict: true` it does not send then either.
+- The data of two devices is not merged. If they went separate ways already, it is `backup-parted`.
+
+## Deleting it
+
+`cg.forgetBackup()` deletes the uploaded backup (the store needs `delete`). The data on the device stays, and before the next request the person is asked to set a backup up again.
