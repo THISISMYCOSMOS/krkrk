@@ -42,7 +42,7 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   await assert.rejects(s.remove(k2, 'n1'), JournalUnreadableError);
   assert.equal(await raw('readonly', (os) => os.get(k2)), box); assert.equal(await raw('readonly', (os) => os.get(`${k2}#id`)), undefined);
   const g = createCallGuard({ privateStateProvider: { get: async () => null, set: async () => {} } }, {
-    journal: s, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), found: null, network: 'g' }) } as any,
+    oneProcess: true, journal: s, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), found: null, network: 'g' }) } as any,
     sdk: { createUnprovenCallTx: async () => { throw new Error('must not build'); }, submitTxAsync: async () => 'x', inspect: () => ({ txIds: [], zswap: [], dust: [] }) },
   });
   assert.deepEqual((await g.reconcile()).filter((r) => r.key === k2).map((r) => r.outcome), ['unreadable']);
@@ -77,7 +77,7 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
     const mk = (journal: IndexedDbJournalStore) => createCallGuard({
       privateStateProvider: { get: async () => state, set: async (_k: string, v: any) => { state = v; } },
       midnightProvider: { submitTx: async (t: any) => { await hit?.(name); if (answer === 'refused') throw Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); return t.id; } },
-    }, { journal, waitMs: 20, pollMs: 5,
+    }, { oneProcess: true, journal, waitMs: 20, pollMs: 5,
       chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
       sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { votes: 1 }, unprovenTx: { id: 'ab01', ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(o.unprovenTx), inspect: (t: any) => ({ txIds: [t.id], ttl: t.ttl, zswap: [], dust: [] }) } as any });
     const g = mk(store); const err = await g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote' } as any).then(() => null, (x) => x);
