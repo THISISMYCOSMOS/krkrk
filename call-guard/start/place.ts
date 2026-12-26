@@ -26,14 +26,14 @@ export async function storeId(app: string, networkId: string, code: string): Pro
   return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join('');
 }
 
-/** The store did not answer in time (late), or answered something that is no answer. */
-export class StoreError extends Error { readonly late: boolean; constructor(why: string, cause?: unknown, late = false) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; this.late = late; } }
+/** The store did not answer in time, or answered something that is no answer. */
+export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
 export function asked(store: BackupStore, ms: number) {
   /** after: an answer came all the same, after it was given up. */
   const inTime = async <T>(what: string, run: () => Promise<T>, after?: () => void): Promise<T> => {
     let t: ReturnType<typeof setTimeout> | undefined; const p = Promise.resolve().then(run);
-    try { return await Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => { no(new StoreError(`${what} did not answer in ${ms} ms`, undefined, true)); if (after) p.then(after, after); }, ms); })]); }
+    try { return await Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => { no(new StoreError(`${what} did not answer in ${ms} ms`)); if (after) p.then(after, after); }, ms); })]); }
     catch (e) { throw e instanceof StoreError ? e : new StoreError(`${what} failed`, e); } finally { clearTimeout(t); }
   };
   const versionOf = (x: { version?: unknown }) => (typeof x.version === 'string' ? x.version : undefined);
@@ -54,7 +54,7 @@ export function asked(store: BackupStore, ms: number) {
   };
 }
 
-/** gone: nothing is there, and something of this device was, or may have been: another device can have gone on from it. */
+/** gone: nothing is there, and something of this device was: another device can have gone on from it. */
 export type StoreState = AutoState | 'gone';
 export interface StoreFileDeps {
   store: BackupStore; ms: number;
@@ -63,7 +63,7 @@ export interface StoreFileDeps {
   sent: () => Promise<readonly string[]>; sending: (hash: string, n: number) => Promise<void>;
   /** The hash of the one this device knows the contents of. */
   known: () => Promise<string | undefined>;
-  /** Something of this device is there, or may be. now: that has changed. */
+  /** Something of this device was seen there, or the store said that it has it. now: that has changed. */
   there: (now?: boolean) => Promise<boolean>;
   /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
   whose: (text: string) => Promise<'old' | 'other'>;
@@ -107,19 +107,14 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       const h = await hashOf(text);
       for (let i = 0; i < 3; i++) {
         const now = seen && seen.version !== undefined ? seen : await look(); if (typeof now === 'string') return now === 'off' ? false : now;
-        const { version } = now, first = !(await d.there()); seen = null; // whatever happens now, only an answer says what is there
+        const { version } = now; seen = null; // whatever happens now, only an answer says what is there
         await d.sending(h, n);
         try {
           const r = await at.put(id, text, version, () => d.late(true));
           if (!r.ok) continue;
           seen = { version: r.version, state: 'on' }; if (doubt && r.version === undefined) d.late(false); // without versions a write that failed can still come in after this one
-          doubt = false; return true;
-        } catch (e) {
-          doubt = true;
-          // a store that says no at once: then nothing of this device is there, and nobody can have gone on from it
-          if (first && !(e as StoreError).late && await at.get(id).then((x) => x === null, () => false)) await d.there(false);
-          throw e;
-        }
+          doubt = false; if (!(await d.there())) await d.there(true); return true;
+        } catch (e) { doubt = true; throw e; }
       }
       return false;
     },

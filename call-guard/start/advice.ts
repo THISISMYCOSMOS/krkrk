@@ -740,8 +740,8 @@ export const SAY = {
   },
   /** 'backup-first', 'backup-missing': nothing is in the store although this device had put its backup there. Another device can have gone on with it: nobody can say. */
   storeLost: {
-    ko: '저장소에 있어야 할 이 기기의 백업이 없어서 이 기기에서는 보내지 않아요. 그동안 다른 기기에서 이어 썼다면 그 기기를 쓰고, 아니라면 백업 버튼을 눌러 다시 준비하세요.',
-    en: 'The backup of this device should be in the app\'s store and is not, so nothing is sent from this device. If you have gone on on another device meanwhile, use that one; if not, press the backup button to set it up again.',
+    ko: '저장소에 이 기기의 백업이 없어서 이 기기에서는 보내지 않아요. 그동안 다른 기기에서 이어 썼다면 그 기기를 쓰고, 아니라면 백업 버튼을 눌러 다시 준비하세요.',
+    en: 'There is no backup of this device in the app\'s store, so nothing is sent from this device. If you have gone on on another device meanwhile, use that one; if not, press the backup button to set it up again.',
   },
   /** The first press of a button that would let this device go on beside the other one (continueWithout(), another place for its backups). */
   apart: {

@@ -56,7 +56,7 @@ interface Kept {
   without?: string;
   /** I163: this device's name inside the envelopes, the number of the last one it made, and what it put into the store or took over from there, the last one first: "<hash> <its own number, 0 for one it took over>". */
   device?: string; n?: number; sent?: string[]; /** Which of them `auto` tells about. */ of?: string;
-  /** Something of this device is in the store, or may be: another device could go on from it. (Not written down by a version before this: isThere().) */
+  /** Something of this device is in the store: another device could go on from it. Not said of a first write whose answer never came (docs/LIMITS.md). (Not written down by a version before this: isThere().) */
   there?: boolean;
   /** This device's backups go somewhere else since, and what is in the store says so (Writer.left). */
   left?: true;
@@ -240,13 +240,13 @@ export function createBackups(d: BackupDeps) {
   const SAYS = { device: { code: 'changed-elsewhere', what: 'otherDevice' }, file: { code: 'changed-elsewhere', what: 'otherDeviceFile' }, gone: { code: 'backup-first', what: 'storeLost' } } as const;
   /** Why nothing is sent from here since another device goes on, or may. */
   const elsewhere = (k: Kept): Say | null => (k.other ? SAYS[k.other] : null);
-  const isThere = (k: Kept | null | undefined) => k?.there ?? (k?.place === 'store' && !!k.sent?.length);
+  const isThere = (k: Kept | null | undefined) => k?.there ?? (k?.place === 'store' && !!k.sent?.some((x) => !x.includes(' '))); // (a version before this one wrote no numbers)
   const stock: StoreFile | undefined = d.store && storeFile({
     store: d.store, ms: FILE_MS,
     id: async () => { const code = (await read())?.code; return code ? placeOf(code) : null; },
     sent: async () => ((await read())?.sent ?? []).map(hashIn), known: async () => (await read())?.of,
     there: async (now) => isThere(now === undefined ? await read() : await keep((k) => ({ ...k, there: now }))),
-    sending: async (h, n) => { await keep((k) => ({ ...k, there: true, sent: [`${h} ${n}`, ...(k.sent ?? []).filter((x) => hashIn(x) !== h)].slice(0, SENT) })); },
+    sending: async (h, n) => { await keep((k) => ({ ...k, sent: [`${h} ${n}`, ...(k.sent ?? []).filter((x) => hashIn(x) !== h)].slice(0, SENT) })); },
     late: (soon) => { if (soon) void recheck(); else (setTimeout(() => void recheck(), RETRY_MS) as any)?.unref?.(); },
     async whose(text) {
       const k = await read(); if (!k?.code) return 'other';
@@ -549,8 +549,11 @@ export function createBackups(d: BackupDeps) {
     const why = await notReady(at.address, !!at.deploy); if (why) throw stop(why, why.what !== 'notWritten');
     const k = (await read())!, now = await stored(), itself = !k.without && k.place !== 'hand', none = lacks(k.auto, now, at.address), must = itself && (d.strict || !!at.deploy || none);
     if (asks(k) && !await askWhose(must && k.place === 'store' ? FILE_MS : Math.min(LATER_MS, 500)) && must && k.place === 'store') throw await notThere(k);
+    if (!must) return;
+    const shut = k.place === 'window' && ['paused', 'other'].includes(await within(d.auto!.state(), () => 'off' as const).catch(() => 'off' as const));
     // (nothing is stored yet: there is nothing to write before this request makes it)
-    if (must && now.size && (failing || none || k.place === 'window') && (failing || none ? !await within(writeAuto(), () => null) : ['paused', 'other'].includes(await within(d.auto!.state(), () => 'off' as const).catch(() => 'off')))) { const said = await read(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
+    if (!shut && (!now.size || (!failing && !none) || await within(writeAuto(), () => null))) return;
+    const said = await read(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k);
   }
   /** Requests as they are journaled next, by entry id: the envelope that is written for one holds it (I161). */
   const going = new Map<string, JournalEntry>();

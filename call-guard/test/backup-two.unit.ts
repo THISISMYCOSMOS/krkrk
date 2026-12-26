@@ -17,12 +17,14 @@ const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
 const world = () => { const io = memoryWorld(), p = new Person(io), d = new Device(io); return { io, p, d }; };
 const STOP = { gone: 'not-sent backup-first again', other: 'not-sent changed-elsewhere again' };
+/** What was told is out of the envelope (I169): nothing is written any more by itself. */
+const quiet = (p: Person, code: string) => until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
 const writer = async (p: Person, text = p.shelf.text) => { for (const c of p.codes) try { return (await openBox(text, c)).payload.writer; } catch { /* another code */ } return undefined; };
 /** A, with a request made and quiet; B restored from the store and goes on (votes). */
 async function two(o: { b?: boolean; a?: Parameters<Person['open']>[1] } = {}) {
   const w = world(), a = await w.p.open(w.d, o.a), code = await w.p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
-  await until('A is quiet', async () => (await openBox(w.p.shelf.text, code)).payload.journal.length === 0);
-  const B = new Device(w.io), b = await w.p.open(B); assert.ok((await b.restoreBackup(null, code)).ok); if (o.b !== false) assert.equal(said(await (await join(b)).vote('b')), 'ok');
+  await quiet(w.p, code);
+  const B = new Device(w.io), b = await w.p.open(B); assert.ok((await b.restoreBackup(null, code)).ok); if (o.b !== false) assert.equal(said(await (await join(b)).vote('b')), 'ok'); await quiet(w.p, code); await wait(30);
   return { ...w, a, ca, code, B, b };
 }
 /** The same browser profile, copied while it is closed or running. */
@@ -57,17 +59,17 @@ test('1 the envelope is gone and no other device ever went on: told once, and on
 });
 test('1 the first envelope of all, refused at once by the store: nothing of this device was ever there, so nobody is told that it is lost', async () => {
   const { p, d } = world(), a = await p.open(d); await p.ready(a); const c = await fresh(a), store = p.shelf; let bad = 1; store.during = () => { if (bad-- > 0) throw new Error('413'); };
-  for (let i = 0, r; i < 3; i++) { r = await c.vote('1'); if (r.ok) break; assert.doesNotMatch(r.advice.text, /should be in the app's store/); } assert.equal((await state(a)).votes, 1); a.stop();
+  for (let i = 0, r; i < 3; i++) { r = await c.vote('1'); if (r.ok) break; assert.doesNotMatch(r.advice.text, /There is no backup of this device/); } assert.equal((await state(a)).votes, 1); a.stop();
 });
 
 test('2 continueWithout() on a device that was taken over from: told first, and only the second press goes on; the other device keeps its envelope', async () => {
-  const { io, p, a, ca, b, d } = await two(); assert.equal(said(await ca.vote('2')), STOP.other); const n = sent(io).length;
+  const { io, p, a, ca, b, d, code } = await two(); assert.equal(said(await ca.vote('2')), STOP.other); const n = sent(io).length;
   const one = await a.continueWithout(); assert.equal(one.code, 'changed-elsewhere'); assert.match(plain(one.text), /press the same button once more/); assert.equal(said(await ca.vote('2')), STOP.other, 'read, and nothing pressed'); assert.equal(sent(io).length, n);
-  assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); const env = p.shelf.text; await until('said', () => a.notices.at(-1) === 'backup-without'); await wait(50); assert.equal(p.shelf.text, env, 'the envelope of the other device is left alone'); assert.notEqual((await writer(p))!.device, undefined);
+  assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); await quiet(p, code); await wait(30); const env = p.shelf.text; await until('said', () => a.notices.at(-1) === 'backup-without'); await wait(50); assert.equal(p.shelf.text, env, 'the envelope of the other device is left alone'); assert.notEqual((await writer(p))!.device, undefined);
   assert.equal(said(await (await join(b)).vote('3')), 'ok', 'which goes on as before'); a.stop(); const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('4')), 'ok', 'decided: not asked again'); a2.stop(); b.stop();
 });
 test('2 without a backup since before the other device took over: stopped all the same, and told', async () => {
-  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code);
   assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); await wait(50);
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); const n = sent(io).length;
   assert.equal(said(await ca.vote('3')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
@@ -79,9 +81,23 @@ test('2 another place for the backups of a device that was taken over from: told
   }
 });
 test('2 moved to a file by hand while the store was down; the other device took over there: found out at the next request', async () => {
-  const { io, p, d } = world(), a = await p.open(d, { more: QUICK }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
-  p.shelf.mode = 'error'; assert.ok((await a.setUpBackup({ with: 'file' })).ok); await wait(5); assert.equal(said(await ca.vote('2')), 'ok'); p.shelf.mode = 'up'; const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); const n = sent(io).length;
+  const { io, p, d } = world(), a = await p.open(d, { more: QUICK }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code);
+  p.shelf.mode = 'error'; assert.ok((await a.setUpBackup({ with: 'file' })).ok); await wait(5); assert.equal(said(await ca.vote('2')), 'ok'); p.shelf.mode = 'up'; const b = await p.open(new Device(io)), old = await b.restoreBackup(null, code); if (!old.ok) assert.match(old.advice.text, /is an old one/); assert.ok(old.ok || (await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); const n = sent(io).length;
   assert.equal(said(await ca.vote('3')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
+});
+
+test('the backups of a device move out of the store and it goes on: what stays there says that it is an old one, to whoever takes it', async () => {
+  for (const down of [false, true]) {
+    const { io, p, d } = world(), a = await p.open(d, { more: QUICK }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); if (down) p.shelf.mode = 'error';
+    assert.ok((await a.setUpBackup({ with: 'file' })).ok); await wait(5); if (!down) assert.equal((await writer(p))!.left, true); assert.equal(said(await ca.vote('2')), 'ok'); if (down) { assert.equal((await writer(p))!.left, undefined); p.shelf.mode = 'up'; assert.equal(said(await ca.vote('3')), 'ok'); await until('told once it can be', async () => (await writer(p))!.left === true); }
+    const votes = (await state(a)).votes, f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; const puts = p.shelf.puts.length; await wait(60); assert.equal(p.shelf.puts.length, puts, 'once');
+    // a new device with the code alone hears it, and brings the old one only when asked again
+    const b = await p.open(new Device(io)), one = await b.restoreBackup(null, code); assert.ok(!one.ok); assert.match(plain(one.advice.text), /is an old one/); assert.equal((await b.join(SPEC)).ok, false, 'nothing was brought');
+    // with the file it is up to date, and its own envelope takes the place of the old one: the first device finds out
+    assert.ok((await b.restoreBackup(f.file, code)).ok); assert.equal((await state(b)).votes, votes); assert.equal(said(await (await join(b)).vote('b')), 'ok'); await quiet(p, code); const now = (await writer(p))!; assert.equal(now.left, undefined); const n = sent(io).length; assert.equal(said(await ca.vote('4')), STOP.other); assert.equal(sent(io).length, n); b.stop(); a.stop();
+  }
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); assert.equal((await a.stopKeepingBackup()).code, 'auto-backup-off'); assert.equal((await writer(p))!.left, true); const b = await p.open(new Device(io)); assert.ok(!(await b.restoreBackup(null, code)).ok); const two = await b.restoreBackup(null, code); assert.ok(two.ok, two.advice.text); assert.equal((await state(b)).votes, 1); b.stop();
+  await a.setUpBackup(); a.stop();
 });
 
 /** Two devices with one code that each wrote a file window, before the app had a store: A made `na` requests, B `nb`. */
@@ -93,19 +109,19 @@ async function windows(na: number, nb: number) {
   return { ...w, B, code };
 }
 for (const [na, nb] of [[1, 6], [6, 1]] as const) test(`3 the numbers of two devices are not compared (${na} and ${nb} requests before): the live envelope of the other device is not written over`, async () => {
-  const { io, p, d, B } = await windows(na, nb), a = await p.open(d, { hooks: by('a') }); assert.ok((await a.setUpBackup({ with: 'store' })).ok); assert.equal(said(await (await join(a)).vote('a')), 'ok'); await wait(50); const mine = (await writer(p))!, env = p.shelf.text, b = await p.open(B, { hooks: by('b') }), n = sent(io).length;
+  const { io, p, d, B, code } = await windows(na, nb), a = await p.open(d, { hooks: by('a') }); assert.ok((await a.setUpBackup({ with: 'store' })).ok); assert.equal(said(await (await join(a)).vote('a')), 'ok'); await quiet(p, code); await wait(30); const mine = (await writer(p))!, env = p.shelf.text, b = await p.open(B, { hooks: by('b') }), n = sent(io).length;
   const s = await b.setUpBackup({ with: 'store' }); assert.ok(!s.ok, `B is told it is ready, over the envelope of A: ${s.advice.code}`); assert.equal((await writer(p))!.device, mine.device); assert.equal(p.shelf.text, env); assert.match(said(await (await join(b)).vote('b')), /^not-sent/, 'two devices from one state: B is stopped, and told'); assert.equal(sent(io).length, n);
   assert.equal(said(await (await join(a)).vote('a')), 'ok', 'A goes on'); await p.allHeld(); a.stop(); b.stop();
 });
 test('3 an older envelope of the device it took over from comes back: written over; one that device wrote since: not', async () => {
-  const { io, p, a, ca, d, code, b, B } = await two(); const [id] = [...p.shelf.data.keys()], old = p.shelf.puts.filter((x) => x.ok)[0].text; await until('B is quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
+  const { io, p, a, ca, d, code, b, B } = await two(); const [id] = [...p.shelf.data.keys()], old = p.shelf.puts.filter((x) => x.ok)[0].text; await quiet(p, code);
   p.shelf.data.set(id, { text: old, version: 'old' }); assert.equal(said(await (await join(b)).vote('c')), 'ok', 'the store went back in time'); await p.allHeld(); void a; void ca; a.stop(); b.stop();
   // A takes over again and writes: B sees a later one of A
   const a2 = await p.open(d); assert.ok((await a2.takeOver()).ok); const n = sent(io).length, b2 = await p.open(B); assert.equal(said(await (await join(b2)).vote('d')), STOP.other); assert.equal(sent(io).length, n); a2.stop(); b2.stop();
 });
 test('3 a copied browser profile has the same name and the same numbers: the copy is another device', async () => {
-  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); await wait(20);
-  const C = await copyOf(p, d); a.stop(); const c = await p.open(C); assert.equal(said(await (await join(c)).vote('c')), 'ok'); await wait(50); const env = p.shelf.text, n = sent(io).length, a2 = await p.open(d);
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(20);
+  const C = await copyOf(p, d); a.stop(); const c = await p.open(C); assert.equal(said(await (await join(c)).vote('c')), 'ok'); await quiet(p, code); await wait(30); const env = p.shelf.text, n = sent(io).length, a2 = await p.open(d);
   assert.equal(said(await (await join(a2)).vote('2')), STOP.other); assert.equal(p.shelf.text, env); assert.equal(sent(io).length, n); a2.stop(); c.stop();
 });
 
@@ -115,7 +131,7 @@ test("4 two tabs: the envelope another tab writes between hold() and the hand-ov
   assert.equal(said(await c1.vote('1')), 'ok'); assert.ok(once); assert.equal(await p.allHeld(), 2); s1.stop(); s2.stop();
 });
 test('4 the envelope with the request is replaced before the hand-over (a tab with an older version of this code) and the store is down: it goes, and its result says so', async () => {
-  let vault: any; const { p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500 } } }), code = await p.ready(s), c = await fresh(s); assert.equal(said(await c.vote('0')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); await wait(30);
+  let vault: any; const { p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500 } } }), code = await p.ready(s), c = await fresh(s); assert.equal(said(await c.vote('0')), 'ok'); await quiet(p, code); await wait(30);
   const [id] = [...p.shelf.data.keys()], old = p.shelf.data.get(id)!, was = await vault.record('backup'), put = d.journal.put.bind(d.journal); let once = false;
   d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
   assert.equal(said(await c.vote('1')), 'ok behind'); s.stop();
@@ -131,7 +147,7 @@ test("6 forgetBackup() on the device that was taken over from: the other device'
   await wait(20); assert.equal((await b.forgetBackup()).code, 'backup-forgotten'); assert.equal(p.shelf.data.size, 0); b.stop();
 });
 test('6 the other device writes between the look and the delete: a store with versions deletes nothing', async () => {
-  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); await wait(30);
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30);
   const b = await p.open(new Device(io)); p.shelf.deleting = async () => { p.shelf.deleting = undefined; assert.ok((await b.restoreBackup(null, code)).ok); }; const f = await a.forgetBackup(); assert.equal(f.code, 'changed-elsewhere'); assert.equal(p.shelf.data.size, 1); assert.equal(said(await (await join(b)).vote('b')), 'ok'); await p.allHeld(); a.stop(); b.stop();
 });
 
@@ -180,7 +196,7 @@ test('9 a look that starts while a request asks what is in no backup does not em
 
 /** A store without versions whose nth write takes its time. */
 test('10 a store without versions: a write that was given up lands after the next one: seen and put right; one that lands after forgetBackup() is taken away again', async () => {
-  const { io, p, d } = world(); p.shelf.versions = false; const a = await p.open(d, { more: { timing: { fileMs: 120, laterMs: 60, retryMs: 5_000 } } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); await wait(20);
+  const { io, p, d } = world(); p.shelf.versions = false; const a = await p.open(d, { more: { timing: { fileMs: 120, laterMs: 2_000, retryMs: 5_000 } } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(20);
   let go = () => {}; p.shelf.hold = new Promise<void>((r) => { go = r; }); assert.equal(said(await ca.vote('2')), 'ok behind'); await wait(150); p.shelf.hold = undefined; assert.equal(said(await ca.vote('3')), 'ok'); await wait(50); const newest = p.shelf.text; go(); await until('the late one landed', () => p.shelf.text !== newest);
   const votes = async () => { const { payload } = await openBox(p.shelf.text, code); return JSON.stringify(payload.contracts).includes('"votes":3') || (payload.contracts as any[]).length > 0 && (await writer(p))!.n; }; const n = (await votes()) as number; await until('written once more', async () => ((await votes()) as number) > n, 2_000);
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal((await state(b)).votes, 3); b.stop(); assert.ok((await a.takeOver()).ok); await wait(50);

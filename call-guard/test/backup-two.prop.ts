@@ -35,7 +35,7 @@ interface Went { d: number; c: number; id: string; led: string[]; /** The person
 interface Press { d: number; dark: boolean; asked: number; mid: boolean; behind?: boolean; /** The store lost everything in the milliseconds after its envelope was written: nobody can know. */ lost?: boolean }
 interface Side { dev: Device; pages: (Page | undefined)[]; calls: Map<Page, Map<number, Call>>; code: string; told: boolean; apart: boolean; without: boolean; place: Way | null; paper: Paper; /** Told that what is in the store is an old one. */ older: boolean; /** The store was away when it moved its backups to a file. */ darkMove: boolean }
 const count = new Map<string, number>(); const saw = (k: string) => { count.set(k, (count.get(k) ?? 0) + 1); };
-const IDS = /#[AB]\d+#/g, SPECS = [SPEC, SPEC2], TELLS = /press the same button once more|press the backup button once more|should be in the app's store and is not/;
+const IDS = /#[AB]\d+#/g, SPECS = [SPEC, SPEC2], TELLS = /press the same button once more|press the backup button once more|There is no backup of this device in the app's store/;
 const TIMING = { waitMs: 400, fileMs: 120, laterMs: 40, retryMs: 25, tidyMs: 5, backupMs: 80 };
 
 async function run(ops: Op[]): Promise<void> {
