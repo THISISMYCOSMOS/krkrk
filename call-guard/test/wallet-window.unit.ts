@@ -159,7 +159,7 @@ for (const lang of ['ko', 'en'] as const) { // the row of the one that waits, an
   const [r] = rows.at(-1)!; assert.deepEqual([r.outcome, r.advice.kind, r.advice.code, r.sendAgain, r.advice.text.startsWith(SAY.walletTurn[lang])], ['busy', 'show', 'not-sent-yet', false, true], r.advice.text);
   await r.cancel!(); const x = no(await second); assert.deepEqual([x.status, x.advice.code, x.sendAgain], ['not-sent', 'cancelled', true]); await until(() => rows.at(-1)!.length === 0, 'the row goes');
   const third = b.callTx.vote('no'); await until(() => rows.at(-1)!.length > 0, 'the row again'); answer(); assert.ok((await first).ok); await until(() => w.asked === 2, 'its turn'); await until(() => rows.at(-1)!.length === 0, 'its row goes when it is asked');
-  answer(); assert.ok((await third).ok); assert.deepEqual([w.asked, w.lost, landed(io).length, (await t.guard.pending()).entries], [2, [], 2, []]); s.stop(); t.stop();
+  answer(); assert.ok((await third).ok); await emptied(d); assert.deepEqual([w.asked, w.lost, landed(io).length, (await t.guard.pending()).entries], [2, [], 2, []]); s.stop(); t.stop();
   ok(`${lang}: the one that waits has a row with cancel(); cancelled, the wallet is never asked and nothing was sent; pressed again it has its turn after the other one`);
 }
 { // everything else of this site that opens a window: a deployment, a key change, the app's own deployContract() with cg.providers
