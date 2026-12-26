@@ -44,7 +44,8 @@ export interface BackupPayload {
    */
   writer?: Writer;
 }
-export interface Writer { device: string; n: number; place?: string }
+/** left (I193): the device that wrote it keeps its backups somewhere else since, and goes on: this one stays as it is. */
+export interface Writer { device: string; n: number; place?: string; left?: true }
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
@@ -175,7 +176,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
-  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)))) bad('writer is not { device, n, place? }');
+  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)) && (p.writer.left === undefined || p.writer.left === true))) bad('writer is not { device, n, place?, left? }');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }

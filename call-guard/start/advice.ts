@@ -752,6 +752,11 @@ export const SAY = {
     ko: '다른 기기에서 이어 썼는데 그 기기의 백업이 저장소에 없어서 가져오지 못했어요. 그 기기에서 백업 파일을 만들어 여기서 복구해 주세요. 그 기기를 더 쓸 수 없으면, 백업 버튼을 한 번 더 눌러 이 기기의 예전 데이터로 이어 가세요.',
     en: 'Another device went on with this data, and its backup is not in the app\'s store, so it could not be brought here. Please make a backup file on that device and restore it here. If you cannot use that device any more, press the backup button once more to go on with the older data of this one.',
   },
+  /** 'backup-older', from the store: the device that wrote it moved its backups to a file (or stopped them) and goes on. */
+  leftBehind: {
+    ko: '저장소의 백업은 예전 것이에요. 그것을 만든 기기가 그 뒤로는 저장소에 백업하지 않아요. 그 기기의 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 같은 버튼을 한 번 더 눌러 저장소의 예전 백업을 가져오세요.',
+    en: 'The backup in the app\'s store is an old one: the device that made it does not back up there any more. If you have a backup file of that device, please restore that file. If not, press the same button once more to bring the old one here.',
+  },
   /** forgetBackup() on a device that was taken over from. */
   notYours: {
     ko: '저장소의 백업은 이어 쓰고 있는 다른 기기의 것이라 지우지 않았어요. 그 기기에서 지워 주세요.',
