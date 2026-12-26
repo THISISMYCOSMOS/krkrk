@@ -310,7 +310,7 @@ const MUTATIONS: Mutation[] = [
       [{ file: G, from: "        const r = await settleOrKeep(other, () => settle(other, held, undefined, true, true));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }],
       [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, async () => { // told: a refused one that landed stops this call below\n          return again ? afterResend(await settle(other, held, again.ans, false, true), again.note()) : settle(other, held, undefined, 'call', true);\n        }));\n", to: "        void again; await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n" }],
       // R7 (I50): told is worked out before the settle
-      [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, async () => {\n          return again ? afterResend(await settle(other, held, again.ans, false, told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told);\n        }));\n", to: "        void again; void told; await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n" }],
+      [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, async () => {\n          return again ? afterResend(await settle(other, held, again.ans, false, told && !past.told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told && !past.told);\n        }));\n", to: "        void again; void told; await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n" }],
       [{ file: G, from: "        const r = await reopened(other, await settleOrKeep(other, () => settle(other, held, undefined, true, true)));", to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };" }]] },
   { id: 'X37', name: '자리 정리 판정이 잠금 상실을 보지 않음 (다른 프로세스가 잡은 뒤에도 저장·삭제)', inv: 'I34/B1', patches: [
     { file: G, from: 'settleOrKeep(other, () => settle(other, held))', to: 'settleOrKeep(other, () => settle(other, () => true))' }],
@@ -318,7 +318,7 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true))" }],
       [{ file: G, from: "settleOrKeep(other, () => settle(other, held, undefined, true, true))", to: "settleOrKeep(other, () => settle(other, () => true, undefined, true, true))" }],
       [{ file: G, from: "await settle(other, held, again.ans, false, true)", to: "await settle(other, () => true, again.ans, false, true)" }, { file: G, from: ": settle(other, held, undefined, 'call', true);", to: ": settle(other, () => true, undefined, 'call', true);" }],
-      [{ file: G, from: "await settle(other, held, again.ans, false, told)", to: "await settle(other, () => true, again.ans, false, told)" }, { file: G, from: ": settle(other, held, undefined, same === true", to: ": settle(other, () => true, undefined, same === true" }]] },
+      [{ file: G, from: "await settle(other, held, again.ans, false, told && !past.told)", to: "await settle(other, () => true, again.ans, false, told && !past.told)" }, { file: G, from: ": settle(other, held, undefined, same === true", to: ": settle(other, () => true, undefined, same === true" }]] },
   { id: 'X38', name: '자리를 정리한 뒤 잠금 확인 빼기 (잠금을 잃은 뒤에 새 항목을 만듦)', inv: 'I34/B1', patches: [
     { file: G, from: '          if (!held()) throw new PendingCallError(other, `${LOST} after the earlier call was settled; not sent (I34)`, healed);\n', to: '' }] },
   { id: 'X39', name: 'reconcile이 멈춘 뒤에도 남은 항목을 판정 (보지 않은 항목도 백그라운드 판정, offline 아님)', inv: 'I23/B1', patches: [
@@ -458,7 +458,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X84', name: 'REPORT §1: 보내기 직전에 옆으로 옮긴 거절 호출을 다시 묻지 않음 (빌드 중 착지해도 보냄)', inv: 'I35', patches: [
     { file: G, from: '        await recheckAside(aside, held);\n', to: '' }],
     alt: [[{ file: G, from: '        const open = await recheckAside(aside, held);\n', to: '        const open = [...aside];\n' }],
-      [{ file: G, from: '        const open = await recheckAside(aside, held, entry, began, request);\n', to: '        const open = [...aside];\n' }]] },
+      [{ file: G, from: '        const open = await recheckAside(aside, held, entry, began, request);\n', to: '        const open = [...aside];\n' }],
+      [{ file: G, from: '        const open = await recheckAside(aside, held, entry, began, request, past);\n', to: '        const open = [...aside];\n' }]] },
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
   { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
@@ -520,7 +521,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X107', name: 'REPORT §1 + I35: callTx가 바이트를 보내기 전에 열린 거절된 호출에 passedBy를, 자기 항목에 passedRefused를 적지 않음', inv: 'I35', patches: [
     { file: G, from: 'const past = open.length ? await markPassed(open, entry, held) : [];', to: 'const past: string[] = [];' }] },
   { id: 'X108', name: 'REPORT §1 + I35: open()이 돌려주기 전에 옆의 거절된 호출과 자기 항목에 표시하지 않음 (앱이 곧 보냄)', inv: 'I35/B7', patches: [
-    { file: G, from: "past = open.length ? await markPassed(open, entry, held) : []; // RC3 #2", to: 'past: string[] = []; // RC3 #2' }] },
+    { file: G, from: "passed = open.length ? await markPassed(open, entry, held) : []; // RC3 #2", to: 'passed: string[] = []; // RC3 #2' }] },
   { id: 'X109', name: 'I47 + I35: 옆의 거절된 호출이 착지한 것으로 보여도 자리 항목의 저널 바이트를 다시 보냄', inv: 'I47/I35', patches: [
     { file: G, from: '    const stop = await asideStops(e.key);', to: '    const stop = null as string | null;' }] },
   { id: 'X110', name: "I32 + I35: resolve의 런타임 검사가 'double-landing' 충돌도 reconcile이 혼자 정리한다고 봄 (사람이 못 고름)", inv: 'I32/I35', patches: [
@@ -551,7 +552,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X121', name: 'ACCEPTANCE-RC3 #2: 창이 끝날 때 체인이 답하지 않아도 보냄', inv: 'I35', patches: [
     { file: G, from: '        if (noAnswer !== undefined) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
   { id: 'X122', name: 'ACCEPTANCE-RC3 #2: open()은 정착 창을 기다리지 않음 (앱이 바로 보내 둘 다 착지)', inv: 'I35', patches: [
-    { file: G, from: 'const open = aside.length ? await recheckAside(aside, held, entry, began, next) : [], past', to: 'const open = aside, past' }] },
+    { file: G, from: 'const open = aside.length ? await recheckAside(aside, held, entry, began, next, past) : [], passed', to: 'const open = aside, passed' }] },
   // ACCEPTANCE-RC3 #7: 'kept' only for an entry a reload can read back
   { id: 'X126', name: 'ACCEPTANCE-RC3 #2: 보내기 전에 InvariantError로 끝난 호출이 예약을 남김 (다른 탭이 끝난 호출을 기다림)', inv: 'I20', patches: [
     { file: G, from: "      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }\n", to: "      if (!sent.handed && isPreSubmit(entry)) { if (!(err instanceof InvariantError) && !(mine instanceof InvariantError)) await journal.remove(key, entry.id).catch(() => {}); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }\n" }] },
@@ -654,7 +655,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X170', name: '다시 보낸 뒤 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음 (X100의 다른 고리)', inv: 'I7/I47', patches: [
     { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "    holdUntold: true,\n", to: "    holdUntold: false,\n" }] },
+    { file: SI, from: "    holdUntold: true, tellLater: true,\n", to: "    holdUntold: false,\n" }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }],
     // I54: a request that is not sent yet is a row of its own
@@ -677,7 +678,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X177', name: 'I50: 누른 자리에서 정리된 같은 요청을 한 번 멈추지 않고 보냄', inv: 'I50', patches: [
     { file: G, from: '      if (holdUntold && x.sameRequest !== false) throw heldBack(other, x);\n', to: '' }, NO_CHECK_TOLD], note: 'runtime checkTold 호출도 같이 뺌' },
   { id: 'X178', name: 'I50: 자기 callTx가 돌려준 결과도 "안 알림"으로 남김 (다음 누름이 까닭 없이 멈춤)', inv: 'I50', patches: [
-    { file: G, from: 'settle(mine, held, seen, false, options.untold !== true)), journalFault)', to: 'settle(mine, held, seen, false, false)), journalFault)' }] },
+    { file: G, from: 'settle(mine, held, seen, false, options.untold !== true && !past.told)), journalFault)', to: 'settle(mine, held, seen, false, false)), journalFault)' }] },
   { id: 'X179', name: 'I50: 인자를 모르는 옛 항목의 같은 회로를 안 멈춤 (같은 요청일 수 있는데 보냄)', inv: 'I50', patches: [
     { file: G, from: 'if (holdUntold && sameRequest(s, next) !== false) repeats.push(s);', to: 'if (holdUntold && sameRequest(s, next) === true) repeats.push(s);' }, NO_CHECK_TOLD], note: 'runtime checkTold 호출도 같이 뺌' },
   { id: 'X180', name: 'I50: 다른 요청이 지나갈 때 앞 요청의 표식을 지움 (그 요청을 다시 누르면 두 번)', inv: 'I50', patches: [
@@ -724,9 +725,9 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: 'return same === undefined ? x : alike({ ...x, sameRequest: same }, x);', to: 'return x;' }]] },
   // R10 (independent review 2026-12-23): who may cause bytes the wallet refused to go again, and what another request does with them
   { id: 'X200', name: 'I47: 다른 요청을 눌러도 지갑이 거절한 앞 호출의 바이트를 다시 보냄 (거절한 것이 들어감)', inv: 'I47', patches: [
-    { file: G, from: "same === true ? 'press' : 'call', told);", to: "'press', told);" }] },
+    { file: G, from: "same === true ? 'press' : 'call', told && !past.told);", to: "'press', told && !past.told);" }] },
   { id: 'X201', name: 'I47: 같은 요청인지 모르는 누름(옛 항목, open()에 args 없음)이 거절된 바이트를 다시 보냄', inv: 'I47', patches: [
-    { file: G, from: "same === true ? 'press' : 'call', told);", to: "same !== false ? 'press' : 'call', told);" }] },
+    { file: G, from: "same === true ? 'press' : 'call', told && !past.told);", to: "same !== false ? 'press' : 'call', told && !past.told);" }] },
   { id: 'X202', name: 'I47: 다시 보내기가 거절됐으면 reconcile()이 스스로 또 보냄 (아무도 누르지 않은 지갑 창)', inv: 'I47', patches: [
     { file: G, from: "    if (waits && !asked) return null;\n", to: "    if (waits && !asked && !(e.resent && by === 'after')) return null;\n" }, { file: G, from: "    if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)\n", to: '' }, { file: 'src/core/invariants.ts', from: '  invariant(by.press || !(e.noResend || by.refusedLast),', to: '  invariant(true,' }], note: 'runtime checkResend의 그 줄도 같이 뺌' },
   { id: 'X203', name: 'I47: 늦게 거절된 앞 호출이 다른 요청을 TTL + 여유까지 막음 (옆으로 비키지 않음)', inv: 'I47', patches: [

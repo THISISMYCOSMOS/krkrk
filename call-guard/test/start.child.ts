@@ -45,5 +45,5 @@ if (mode === 'setup') {
   const r = await press('call');
   if (!r.ok && r.status === 'already-done') await press('again');
 }
-cg.stop();
+await cg.stop();
 process.exit(0);

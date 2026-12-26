@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
-const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
+const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', ACCOUNT = ['test/account.unit.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -68,6 +68,14 @@ const MUTATIONS: Mutation[] = [
   one('G35', 'I205', '그만두기가 듣지 않음', HAND, B, "cancel: () => end('no') }", "cancel: () => {} }"),
   one('G36', 'I205', '파일을 안 받아도 시간이 지나면 보냄', HAND, B, "if (how === 'no') {", "if (how === 'no') return; if (how === 'no') {"),
   one('G37', 'I205', '백업 버튼이 기다리는 요청이 없는 파일을 줌', HAND, B, "if (atHand) { // I205: the file that the request waits for", "if (null as typeof atHand) { // I205: the file that the request waits for"),
+  // I206: told once the app has it
+  one('G38', 'I206', '알렸다는 표시를 결과를 돌려주기 전에 지움', BACK, S, "holdUntold: true, tellLater: true,", "holdUntold: true,"),
+  one('G39', 'I206', '멈춘 누름은 돌려주기 전에 지움', BACK, G, "past.told.push({ key: e.key, id: e.id }); return r;", "past.told.push({ key: e.key, id: e.id }); if (call !== e) void journal.remove(e.key, e.id); return r;"),
+  one('G40', 'I206', '이 화면이 말한 것을 이 화면의 다음 누름이 또 말함', BACK, G, "      if (s?.id === l.id && toldOf(s)) { await clearMark(s, held); continue; } // I206\n", ""),
+  one('G41', 'I206', '이미 말한 것이 recover()에 또 나옴', BACK, G, "            if (toldOf(cur)) { await clearMark(cur, held); return null; } // I206: not news here\n", ""),
+  one('G42', 'I206', '배포는 돌려주기 전에 지움', BACK, D, "    if (mark) tell(mark.key, mark.id);", "    if (mark) await acknowledged(mark.key, mark.id);"),
+  one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "telling.add(clears(result));", ""),
+  one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, S, "if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue;", "break;"),
 ];
 
 

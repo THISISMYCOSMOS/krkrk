@@ -9,7 +9,7 @@ import { keyOf, type JournalEntry } from '../src/browser.ts';
 import { isDeploymentState } from '../portable/index.ts';
 import { memoryLocks, isolatedLocks } from '../vault/locks.ts';
 import { fakeFind, type Hooks } from './start.fixture.ts';
-import { Device, SPEC, PSID, COIN, block, buildDeploy, clean, edit, expire, held, landed, memoryWorld, pageLiveness, sdkOf, sent, statuses, type Made, type More } from './deploy.fixture.ts';
+import { Device, SPEC, PSID, COIN, block, buildDeploy, clean, edit, emptied, expire, held, landed, memoryWorld, pageLiveness, sdkOf, sent, statuses, type Made, type More } from './deploy.fixture.ts';
 
 let passed = 0; const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
 const at = (t: string, address: string) => t.replaceAll('{address}', address);
@@ -40,7 +40,7 @@ const kept = async (s: StartSession, m: Made) => assert.deepEqual(await held(s, 
   const r = yes(await press(s, { args: ['a', 1n] })), [m] = d.made; await then; assert.ok(then);
   assert.equal(r.contractAddress, m.address); assert.deepEqual(m.state.args, ['a', 1n]); await kept(s, m);
   const c = await r.contract.callTx.vote('yes'); assert.ok(c.ok); assert.equal((await held(s, m.address)).state.votes, 1);
-  assert.equal(d.deploys.m.size + d.journal.m.size, 0, 'nothing is left in either journal');
+  await emptied(d); assert.equal(d.deploys.m.size + d.journal.m.size, 0, 'nothing is left in either journal');
   s.stop(); const s2 = await (await d.died()).open(); assert.deepEqual(s2.recovered, []); assert.ok((await s2.join({ ...SPEC, contractAddress: m.address })).ok); s2.stop();
   ok('deploy(): address, signing key, first state, tx ids, TTL and bytes are journaled before the bytes go, the vault holds nothing of it until the chain shows it; then both are stored, the contract is joined and nothing is left open');
 }
@@ -95,7 +95,7 @@ for (const lang of ['ko', 'en'] as const) {
   const { io, d } = world(true), hooks: Hooks = { refuse: 'after-relay' }; const s = await d.open(hooks, { timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 400 } });
   assert.equal(no(await press(s)).status, 'refused'); const [m] = d.made; hooks.refuse = undefined; setTimeout(() => block(io), 150);
   const t = performance.now(), r = no(await press(s)); assert.deepEqual([r.status, r.advice.code, r.contractAddress, r.sendAgain], ['already-done', 'deployed', m.address, false]); assert.ok(performance.now() - t >= 100);
-  assert.deepEqual([sent(io).length, landed(io)], [1, [m.tx]]); assert.equal(d.made.length, 2); await none(s, d.made[1], 'the held one'); await kept(s, m); assert.equal(d.deploys.m.size, 0); s.stop();
+  assert.deepEqual([sent(io).length, landed(io)], [1, [m.tx]]); assert.equal(d.made.length, 2); await none(s, d.made[1], 'the held one'); await kept(s, m); await emptied(d); assert.equal(d.deploys.m.size, 0); s.stop();
   ok('refused, but the wallet had relayed it: within the settling window the chain is asked again right before the new bytes would go; it is told, and there is one contract');
 }
 { // another tab saw it land and told the person while this press was proving: its record is gone, the contract is not (one that is gone on with is under the lock of that press: no other tab can settle it)
@@ -170,7 +170,7 @@ for (const lang of ['ko', 'en'] as const) {
 for (const [what, when] of [['the journal takes no new entry', 'deploys create reserved'], ['the journal cannot hold the key and the state', 'deploys put built'], ['the journal cannot hold ids and bytes', 'deploys put submitting'], ['the vault cannot write', 'store']] as const) {
   const { io, d } = world(); const s = await d.open(); d.life.on = (x) => { if (x === when) throw Object.assign(new Error('no space'), { name: 'QuotaExceededError' }); };
   assert.deepEqual(said(await press(s)), ['not-sent', 'show', 'storage-full', true], what); assert.equal(sent(io).length, 0, what); d.life.on = undefined; for (const m of d.made) await none(s, m, what);
-  yes(await press(s)); assert.equal(sent(io).length, 1); assert.equal(d.deploys.m.size, 0); s.stop();
+  yes(await press(s)); assert.equal(sent(io).length, 1); await emptied(d); assert.equal(d.deploys.m.size, 0); s.stop();
 }
 { // it lands and the vault refuses then: kept in the journal until it can
   const { io, d } = world(true); const s = await d.open(); await press(s); block(io); d.life.on = (x) => { if (x === 'store') throw Object.assign(new Error('no space'), { name: 'QuotaExceededError' }); };
@@ -308,7 +308,7 @@ for (const step of ['prove', 'balance'] as const) {
 {
   const plain = { kind: 'token', compiledContract: SPEC.compiledContract, privateStateId: undefined, initialPrivateState: undefined };
   const keyOnly = async (s: StartSession, m: Made) => { assert.deepEqual(await s.vault.getSigningKey(m.address as any), m.key); assert.equal((await s.vault.list()).entries.length, 0, 'no private state is stored'); };
-  { const { d } = world(); const s = await d.open(); const y = yes(await press(s, plain)); await keyOnly(s, d.made[0]); assert.equal('privateStateId' in y.contract, false); assert.ok((await y.contract.callTx.vote('yes')).ok); assert.equal(d.deploys.m.size, 0);
+  { const { d } = world(); const s = await d.open(); const y = yes(await press(s, plain)); await keyOnly(s, d.made[0]); assert.equal('privateStateId' in y.contract, false); assert.ok((await y.contract.callTx.vote('yes')).ok); await emptied(d); assert.equal(d.deploys.m.size, 0);
     assert.deepEqual(said(await press(s, { ...plain, args: ['a state all the same'] })), ['not-sent', 'show', 'app-config', false]); s.stop(); }
   { const { io, d } = world(true); const s = await d.open(); assert.equal(no(await press(s, plain)).advice.code, 'checking'); const [m] = d.made; assert.equal(await s.vault.getSigningKey(m.address as any), null);
     assert.equal(no(await press(s, plain)).advice.code, 'previous-call-open'); s.stop(); block(io); const s2 = await (await d.died()).open();

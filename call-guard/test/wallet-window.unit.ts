@@ -11,7 +11,7 @@ import { wasNotSent } from '../src/browser.ts';
 import { isolatedLocks, type LockManagerLike } from '../vault/locks.ts';
 import { Contracts } from './authority.fixture.ts';
 import { ADDR, type Hooks } from './start.fixture.ts';
-import { Device, SPEC, block, edit, landed, memoryWorld, sdkOf, sent } from './deploy.fixture.ts';
+import { Device, SPEC, block, edit, landed, memoryWorld, sdkOf, sent, emptied } from './deploy.fixture.ts';
 
 let n = 0; const ok = (what: string) => { n++; console.log(`ok ${what}`); };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)); const never = new Promise<never>(() => {});
@@ -147,6 +147,7 @@ const windows = (w: Wallet, p: () => Promise<unknown>): Hooks => { const h: Hook
   const io = memoryWorld(), d = new Device(io), w = new Wallet(), rows: Recovery[][] = [], h = windows(w, person(8, undefined));
   const [s, t] = [await d.open(h, { timing: T }), await d.open(h, { timing: T, opts: { onChange: (r) => rows.push(r) } })], [a, b] = [await contract(s, ADDR), await contract(t, B)];
   for (let i = 0; i < 10; i++) { const [x, y] = await Promise.all([a.callTx.vote('yes'), b.callTx.vote('no')]); assert.ok(x.ok && y.ok, `${JSON.stringify(x)} ${JSON.stringify(y)}`); }
+  await emptied(d); /* (I206) */
   assert.deepEqual([w.lost, w.asked, landed(io).length, (await s.guard.pending()).entries, rows.flat()], [[], 20, 20, [], []]);
   ok('two tabs, two contracts, pressed together 10 times: 20 requests, 20 landed, none refused, never two windows');
   s.stop(); t.stop();

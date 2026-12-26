@@ -572,6 +572,12 @@ export interface GuardOptions {
    * asks before every repeat itself, or whose same request is meant to run again and again with nobody looking.
    */
   holdUntold?: boolean;
+  /**
+   * @internal ./start (I206; needs holdUntold): what a press is told of (its own result, or the earlier landing that holds it) keeps its marker in
+   * the journal when callTx ends, for this page as good as gone. told(what callTx gave or threw) then takes it out, once the app has it. A page
+   * that died in between has the marker, and the same request is held once.
+   */
+  tellLater?: boolean;
   sdk?: Sdk;
   /** @internal ./start (deployments): what loads the SDK when `sdk` is not given. Default: midnight-js (loadSdk). */
   loadSdk?: () => Promise<Sdk>;
@@ -709,6 +715,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   if (scope !== undefined && (typeof scope !== 'string' || !scope)) throw new Error('call-guard: scope must be a non-empty string (e.g. walletProvider.getCoinPublicKey())');
   const holdUntold = opts.holdUntold ?? true;
   if (typeof holdUntold !== 'boolean') throw new Error('call-guard: holdUntold must be true or false');
+  /** I206: ids this guard's callers have been told of while the marker is still in the journal: nobody here waits for those. */
+  const toldHere = new Set<string>(), later = opts.tellLater === true && holdUntold, owed = new WeakMap<object, { key: string; id: string }[]>();
+  const toldOf = (e: { id: string; landed?: string }) => e.landed !== undefined && toldHere.has(e.id);
   const scopeNow = opts.scopeNow;
   if (opts.releaseUnsent !== undefined && typeof opts.releaseUnsent !== 'function') throw new Error('call-guard: releaseUnsent must be a function that takes the transaction walletProvider.balanceTx returned');
   if (scopeNow !== undefined && typeof scopeNow !== 'function') throw new Error('call-guard: scopeNow must be a function returning the current account (as scope)');
@@ -1177,6 +1186,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let outOfRange: JournalValueError | undefined;
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
     // ACCEPTANCE-RC3 #1 / I50: a call already seen landed and saved is not asked about again: it waits to be told
+    told ||= toldOf(e); // I206
     if (!other && isLandedMark(e)) {
       const m = told ? await clearMark(e, held) : await landedKept(e);
       if (!m) return lostHold('before removing its journal entry');
@@ -1619,16 +1629,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (bad) throw new PendingCallError(UNKNOWN_CALL, `an entry moved aside out of this private state's slot (a call the wallet refused) cannot be read (${String(bad.error).slice(0, 120)}); discard('${bad.key}') it once you are sure it did not land; not sent`);
     const keys: string[] = []; const repeats: JournalEntry[] = []; const slotId = listed.entries.find((l) => l.key === key)?.id;
     for (const l of listed.entries) {
-      if (lockKeyOf(l.key) !== key || !(isSideKey(l.key) || isUntoldMark(l))) continue;
+      if (lockKeyOf(l.key) !== key || !(isSideKey(l.key) || isUntoldMark(l) || toldOf(l))) continue;
       if (!held()) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
       const s = await journal.get(l.key); // again under this slot's lock (I18); throws: blocked until fixed or discarded
+      if (s?.id === l.id && toldOf(s)) { await clearMark(s, held); continue; } // I206
       if (!s || s.id !== l.id || s.id === mine) continue; // (mine, I170: another tab saw it land; it is this very press, and takeSlot() ends it)
       if (isUntoldMark(s)) { if (holdUntold && sameRequest(s, next) !== false) repeats.push(s); continue; }
       // Two copies of one call (a page died in moveAside() or bringBack()): the one in the slot speaks for it. Its bytes may have gone
       // again from there since, so the older one says too little (when it was refused last, that the wallet had taken it: I174)
       if (isSideKey(s.key) && !isLandedMark(s) && slotId === s.id) { await journal.remove(s.key, s.id); continue; }
       const t = performance.now();
-      const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, true))); // told: it stops this call right below
+      const r = heard(past, s, await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, !past.told)))); // told: it stops this call right below
       const x = beside(resultOf(s, r, performance.now() - t), s, next);
       emit(settledEvent(x));
       if (r.outcome === 'dropped') continue; // it can no longer land (its entry is gone, or the next pass removes it)
@@ -1649,7 +1660,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     for (const s of sure.length ? sure : newest.slice(0, 1)) {
       if (!held()) break;
       const t = performance.now();
-      const x = beside(resultOf(s, await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, true))), performance.now() - t), s, next);
+      const x = beside(resultOf(s, heard(past, s, await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, !past.told)))), performance.now() - t), s, next);
       emit(settledEvent(x));
       if (x.outcome === 'stored') said ??= { e: s, x };
       else if (!said) throw new PendingCallError(s, `the same request landed before, and its marker could not be cleared (${x.outcome}: ${x.detail.slice(0, 160)}); not sent`, x);
@@ -1673,7 +1684,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * every pollMs until refusedSettleMs has passed since the refusal (waitedSince). The time is read BEFORE the chain is
    * asked: the look that lets the new call go was made after the window ended. began: when this call started (monotonic).
    */
-  async function recheckAside(keys: readonly string[], held: () => boolean, call: JournalEntry, began: number, next: Request): Promise<string[]> {
+  async function recheckAside(keys: readonly string[], held: () => boolean, call: JournalEntry, began: number, next: Request, past: Past): Promise<string[]> {
     for (;;) {
       const at = clock.mono(), wall = clock.wall();
       const open: string[] = [];
@@ -1687,7 +1698,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!c.ok) { noAnswer = c.why; continue; }
         if (!landedShown(s, c.answer.found)) continue;
         const t = performance.now();
-        const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, true))); // told: it stops this call right below
+        const r = heard(past, s, await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, !past.told)))); // told: it stops this call right below
         const x = beside(resultOf(s, r, performance.now() - t), s, next);
         emit(settledEvent(x));
         throw new RefusedCallLandedError(s, x);
@@ -1837,6 +1848,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     twins?: { s: JournalEntry; x: SettleResult }[];
     /** When this press began, if it may take its refused twin up again (I170); and what became of that one, once it landed. */
     began?: number; mine?: Settled;
+    /** I206 (tellLater): what this press tells of; their markers stay until told(). */
+    told?: { key: string; id: string }[];
+  };
+  /** I206: this press is where a person hears that `e` landed: from here on for this page, in the journal once the app has it (told()). */
+  const heard = (past: Past, e: JournalEntry, r: Settled): Settled => {
+    if (!past.told || r.outcome !== 'stored' || r.journal === 'removed') return r;
+    toldHere.add(e.id); past.told.push({ key: e.key, id: e.id }); return r;
   };
   /**
    * I170 (V6 "느린 두 칸", T3 S3.wallet-reject.reopen: 46.6 s, 30 of them the settling window below): the app was told that the
@@ -1925,8 +1943,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const same = next === null ? undefined : sameRequest(other, next);
         const told = !!other.refused || (holdUntold && next !== null && same !== false);
         const r = await reopened(other, await settleOrKeep(other, async () => {
-          return again ? afterResend(await settle(other, held, again.ans, false, told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told);
+          return again ? afterResend(await settle(other, held, again.ans, false, told && !past.told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told && !past.told);
         }));
+        if (told) heard(past, other, r);
         if (r.wait) { past.wait = { entry: other, ms: r.wait.ms, note: r.wait.note, held }; return 'wait'; }
         healed = beside(resultOf(other, r, performance.now() - t), other, next);
         emit(settledEvent(healed));
@@ -2002,9 +2021,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { key = await slotOf(contractAddress, psid, requestOf(options.circuitId, options.args), scope); } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
-    const past: Past = options.made === undefined ? { began: clock.mono() } : {};
+    const past: Past = { ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}) };
+    const owes = <T>(x: T): T => { if (past.told?.length && typeof x === 'object' && x !== null) owed.set(x, past.told); return x; };
     /** ACCEPTANCE-RC3-R2 CE1b: an earlier call this one settled away is named on its result, whatever that is (`earlier`). */
     const withEarlier = <T>(x: T): T => {
+      owes(x);
       // a refused call passed over that then showed landed and stopped this one: how it stands now, not how it stood before
       const now = x instanceof PendingCallError && x.settled !== undefined && x.settled.entry?.id === past.earlier?.entry?.id ? x.settled : past.earlier;
       if (past.earlier && typeof x === 'object' && x !== null) { try { Object.defineProperty(x, 'earlier', { value: now, writable: true, configurable: true, enumerable: true }); } catch { /* a frozen error of someone else's */ } }
@@ -2045,7 +2066,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I50: right before the bytes go, the journal is asked once more, apart from what checkAside() and takeSlot() did with it. */
   async function checkUntold(key: string, call: JournalEntry, next: Request, open: readonly string[]) {
     if (!holdUntold && !open.length) return;
-    const l = (await journal.list()).entries.filter((e) => lockKeyOf(e.key) === key && e.id !== call.id).map((e) => ({ ...e, untold: isUntoldMark(e), same: sameRequest(e, next) }));
+    const l = (await journal.list()).entries.filter((e) => lockKeyOf(e.key) === key && e.id !== call.id).map((e) => ({ ...e, untold: isUntoldMark(e) && !toldOf(e), same: sameRequest(e, next) }));
     if (holdUntold) checkTold(l);
     checkTaken(l.filter((e) => open.includes(e.key))); // I174: the ones the chain has just been asked about, and that this call goes past
   }
@@ -2169,7 +2190,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
         // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
         // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
-        const open = await recheckAside(aside, held, entry, began, request);
+        const open = await recheckAside(aside, held, entry, began, request, past);
         await checkUntold(key, entry, request, open);
         if (privateStateId === '') await checkBrought(key, contractAddress, request);
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
@@ -2280,7 +2301,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           }
           // Handed over but the submit call failed (transport error or node refusal; 1010 is also the answer for a copy of a tx
           // that already landed, ACCEPTANCE-RC3 #4): it may still land. The chain is asked once. Else: with the answer the wait ended on.
-          const r = await confirmKept(mine, await settleOrKeep(mine, () => settle(mine, held, seen, false, options.untold !== true)), journalFault); // untold (./start, I61): the caller has more to do before anyone is told, so the marker stays until it acknowledges
+          const r = heard(past, mine, await confirmKept(mine, await settleOrKeep(mine, () => settle(mine, held, seen, false, options.untold !== true && !past.told)), journalFault)); if (past.told?.some((x) => x.id === mine.id)) { late = false; if (r.reason === 'landed-untold') delete r.reason; } // untold (./start, I61): the caller has more to do before anyone is told, so the marker stays until it acknowledges
           if (silent && r.outcome === 'pending' && r.reason === 'not-on-chain') r.reason = 'no-wallet-answer';
           // I110: the node refused it and the chain does not show it: kept, and marked as a call the wallet refused is (S8), so
           // the next press asks the chain about it, right before its own bytes go too, and does not wait for this one's TTL.
@@ -2408,6 +2429,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           if (inFlight.has(e.id)) return BUSY; // I49: this guard's own callTx is waiting for it, and settles it as soon as the chain shows it
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
+            if (toldOf(cur)) { await clearMark(cur, held); return null; } // I206: not news here
             try { return await reopened(cur, await settle(cur, held, ans, mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
           joined = x.joined; return x.v;
@@ -2798,7 +2820,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const no = (reason: NonNullable<CancelResult['reason']>, detail: string): CancelResult => ({ cancelled: false, freed: false, reason, detail });
     const r = await deciding(key, async (): Promise<CancelResult | null> => {
       const s = await journal.get(key);
-      if (s?.id !== seen.id) return stoppedHere.has(seen.id) ? null : no('gone', 'no such call is waiting to be sent: it has ended, or another one took its place; its own callTx says how it ended');
+      if (s?.id !== seen.id || toldOf(s)) return stoppedHere.has(seen.id) ? null : no('gone', 'no such call is waiting to be sent: it has ended, or another one took its place; its own callTx says how it ended');
       if (otherScope(s, scope)) throw new Error(`call-guard: ${notOurs(s)}; cancel() it with a guard for that account. Nothing is changed`);
       if (s.cancelled) return null;
       if (!isPreSubmit(s)) return no('handed-over', 'too late to cancel: the wallet has been handed the transaction, so it may be on its way. Nothing was changed; the chain says what becomes of it');
@@ -2950,8 +2972,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // journals them (passedRefused). A write that fails: its own entry goes (nothing was sent), do not submit.
         if (next) {
           try {
-            const open = aside.length ? await recheckAside(aside, held, entry, began, next) : [], past = open.length ? await markPassed(open, entry, held) : []; // RC3 #2: its settling window first
-            if (past.length) await update(entry, { passedRefused: past });
+            const open = aside.length ? await recheckAside(aside, held, entry, began, next, past) : [], passed = open.length ? await markPassed(open, entry, held) : []; // RC3 #2: its settling window first
+            if (passed.length) await update(entry, { passedRefused: passed });
             await checkUntold(key, entry, next, open); // I50, I174
             if (none) await checkBrought(key, contractAddress, next);
           } catch (err) {
@@ -3034,7 +3056,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
 
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
-  const pending = async () => { const l = await journal.list(); return { entries: l.entries.map(entryInfo), unreadable: l.unreadable }; };
+  const pending = async () => { const l = await journal.list(); return { entries: l.entries.filter((e) => !toldOf(e)).map(entryInfo), unreadable: l.unreadable }; };
+  /** @internal ./start (I206): given what callTx / batch gave or threw, takes the markers out that it told of; null: there are none. A look that finds one first does it too. mark: one the caller itself tells of now. */
+  const told = (x: unknown, mark?: { key: string; id: string }): (() => Promise<void>) | null => {
+    if (mark) toldHere.add(mark.id);
+    const l = mark ? [mark] : typeof x === 'object' && x !== null ? owed.get(x) : undefined; if (!l) return null;
+    return async () => {
+      for (const { key, id } of l) {
+        const gone = await retake(lockKeyOf(key), async (held) => { for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k); if (e?.id === id && toldOf(e)) return !!await clearMark(e, held); } return true; }).catch(() => false);
+        if (gone !== true) poke('busy');
+      }
+    };
+  };
 
-  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ told, /** @internal */ toldOf };
 }

@@ -7,3 +7,14 @@ export function answered<T>(ask: Promise<T>, what: string, ms = ANSWER_MS): Prom
   let t: ReturnType<typeof setTimeout> | undefined; void ask.catch(() => {});
   return Promise.race([ask, new Promise<never>((_, no) => { t = setTimeout(() => no(new NoAnswerError(what, ms)), ms); })]).finally(() => clearTimeout(t));
 }
+
+/**
+ * I206: what says that the person was told is written a moment after the result was given back, when the app has had it on the screen: a page that
+ * died in between tells it once more. now(): at once (the session is being stopped, a backup is being made).
+ */
+export function afterwards(ms: number) {
+  const owed = new Set<() => Promise<void>>();
+  let line: Promise<void> = Promise.resolve(); // one after the other: they want the same locks
+  const run = (f: () => Promise<void>) => (owed.delete(f) ? line = line.then(f).catch(() => { /* told once more, then */ }) : line);
+  return { now: async () => { for (const f of [...owed]) void run(f); await Promise.race([line, new Promise<void>((r) => setTimeout(r, 500))]); /* (a request at work holds the lock) */ }, add(f: (() => Promise<void>) | null | undefined) { if (!f) return; owed.add(f); setTimeout(() => void run(f), ms); } };
+}

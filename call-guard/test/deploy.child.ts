@@ -37,5 +37,5 @@ if (mode === 'deploy') {
 if (mode === 'press') { const r = await cg.deploy(SPEC); say({ step: 'press', ok: r.ok, code: r.ok ? null : r.advice.code, address: r.contractAddress ?? null }); }
 const all = (await import('node:fs')).readFileSync(path.join(dir, 'made.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Made);
 say({ step: 'held', held: await Promise.all(all.map(vault)), open: (await cg.deployGuard!.pending()).entries.length });
-cg.stop();
+await cg.stop();
 process.exit(0);

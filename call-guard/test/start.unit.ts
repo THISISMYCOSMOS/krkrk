@@ -387,12 +387,12 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   // e) two tabs: the one that settled it says nothing about the other's person; whichever is pressed first is held, the next one goes
   { const x = await setup(); await x.cut('yes'); const a = await x.open(), b = await x.open(); x.block(); await a.s.recover(); await b.s.recover();
     const both = await Promise.all([a.c.vote('yes'), b.c.vote('yes')]); assert.deepEqual([both.filter((r) => r.ok).length, await x.books()], [0, [1, 1]], 'pressed in both at once: neither is sent');
-    assert.equal(both.filter((r) => !r.ok && r.status === 'already-done').length, 1); assert.equal((await b.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [2, 2]); a.s.stop(); b.s.stop(); }
+    assert.equal(both.filter((r) => !r.ok && r.status === 'already-done').length, 1); await new Promise((r) => setTimeout(r, 200)); /* (I206: the tab that said it writes that down a moment later) */ assert.equal((await b.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [2, 2]); a.s.stop(); b.s.stop(); }
   // f) it never landed: nothing to hold, the same press goes at once
   { const x = await setup(); await x.cut('yes'); edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; w.chainTime += 3_600_000; }); const p = await x.open(); assert.deepEqual(p.s.recovered.map((y) => y.advice.code), ['did-not-land']);
     assert.equal((await p.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [1, 1]); p.s.stop(); }
   // g) the page died between saving the private state and removing the entry: nobody was told, so it is held (and not saved twice)
-  { const x = await setup(); const rm = x.d.journal.remove.bind(x.d.journal); x.d.journal.remove = async () => { throw new Error('the page died here'); }; await x.c.vote('yes'); x.s.stop(); x.d.journal.remove = rm; assert.deepEqual(await x.books(), [1, 1]);
+  { const x = await setup(); const rm = x.d.journal.remove.bind(x.d.journal); x.d.journal.remove = async () => { throw new Error('the page died here'); }; await x.c.vote('yes'); await x.s.stop(); x.d.journal.remove = rm; assert.deepEqual(await x.books(), [1, 1]);
     const p = await x.open(); held(await p.c.vote('yes')); assert.deepEqual(await x.books(), [1, 1]); p.s.stop(); }
   ok('I50 told = the press itself or acknowledge(): recovered / onChange are not; two tabs pressed at once: neither is sent; never landed -> the same press goes; died between saving and telling -> held, saved once');
 }

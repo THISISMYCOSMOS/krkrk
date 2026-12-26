@@ -36,7 +36,7 @@ import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './pla
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { adoptInto, type Adopt } from './adopt.ts';
-import { answered } from './soon.ts';
+import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
@@ -160,7 +160,7 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -358,8 +358,8 @@ export interface StartSession {
   guard: ReturnType<typeof createCallGuard>; vault: Vault;
   /** The guard of the deployments (its circuitId is '(deploy)'); undefined on a device that has not deployed. */
   readonly deployGuard: ReturnType<typeof createCallGuard> | undefined;
-  /** Stops the built-in watch. */
-  stop(): void;
+  /** Stops the built-in watch. A program that ends itself right after waits for it: what its last presses told is written down then (I206, half a second at most). */
+  stop(): Promise<void>;
 }
 
 /**
@@ -507,7 +507,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
-    holdUntold: true,
+    holdUntold: true, tellLater: true,
     journal: noted(journal, (e) => steps.begun(e)), // I187
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: account,
@@ -527,13 +527,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try { return await guard.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
   };
+  const telling = afterwards(t.toldMs ?? 100), clears = (x: unknown) => { const f = guard.told(x); return f && (async () => { await f(); backups.look(); }); }; // I206
+  /** The journal without what this page has said already: a backup made in that moment has no more to tell than one made after it. */
+  const untold = (j: JournalStore, g: () => Pick<typeof guard, 'toldOf'> | undefined): JournalStore => new Proxy(j, { get: (o: any, k) => (k === 'list' ? async () => { const l = await o.list(); return { ...l, entries: l.entries.filter((e: JournalEntry) => !g()?.toldOf(e)) }; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   const missing = new Set<string>(); // contracts this page could not join for want of a state
   const auto = env.autoFile ?? (env.journal ? undefined : autoFile(idbAuto(`${name}-call-guard-autofile`, `${networkId} ${vault.scope}`)));
   const backups = createBackups({
     missing,
-    name, networkId, vault, journal, ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
+    name, networkId, vault, journal: untold(journal, () => guard), ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
-    deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
+    deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
@@ -563,7 +566,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
-    timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
+    timing: t, telling, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
@@ -580,7 +583,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
-    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
+    entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -660,12 +663,12 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const me = {}, over = () => ended || waitingFor.get(slot) !== me; waitingFor.set(slot, me); // the next press here ends it: that one says how it goes on
     try {
       const seen = new Set<string>(e.entry.id ? [e.entry.id] : []);
-      for (let free = 0; free < 2;) { // (twice: its entry may not be written yet)
+      for (let free = 0, landed = 0; free < 2;) { // (twice: its entry may not be written yet)
         await new Promise((r) => { const x = setTimeout(r, Math.min(1_000, (t.pollMs ?? 1_000) * 5)); (x as { unref?: () => void }).unref?.(); });
         if (over()) return;
         const open = (await guard.pending()).entries.filter((x) => lockKeyOf(x.key) === slot && !isSideKey(x.key));
         for (const x of open) seen.add(x.id);
-        if (open.some((x) => x.landed !== undefined)) break; // the other tab is gone and it landed: the watch tells it, with its own sentence
+        if (open.some((x) => x.landed !== undefined)) { landed ||= performance.now(); if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue; } // the other tab is gone and it landed: the watch tells it, with its own sentence. (Not at once: a tab that has told it takes it out a moment later, I206)
         free = open.length ? 0 : free + 1;
       }
       const rs = await watch.check();
@@ -691,13 +694,14 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => e.privateStateId === '' && e.scope === vault.scope && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && e.scope === vault.scope && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
-      const result = await backups.during(() => { begun = true; return fn(); });
+      const result = await backups.during(() => { begun = true; return fn(); }); telling.add(clears(result));
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
     } catch (thrown) {
+      telling.add(clears(thrown));
       const error = begun ? thrown : unsent(thrown);
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
       const said = adviceForError(error, ctx);
@@ -776,7 +780,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
-    const r = await backups.restoreBackup(file, code); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
+    await telling.now(); const r = await backups.restoreBackup(file, code); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
   }
   /** brought: something came in, also where another part of the file did not. */
   async function afterRestore(brought: boolean): Promise<void> {
@@ -853,7 +857,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       } finally { backups.look(); }
     },
     recover,
-    makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
+    makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
     restoreBackup, takeOver: async () => (opts.backupStore ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
@@ -865,6 +869,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { ended = true; watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); },
+    stop: () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; },
   };
 }

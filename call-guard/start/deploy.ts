@@ -75,6 +75,8 @@ export interface DeployDeps {
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** afterwards() of start/soon.ts (I206). */
+  telling: { add(f: (() => Promise<void>) | null): void };
   attach: (spec: JoinSpec) => Promise<JoinResult>;
   /** The watch's rows changed. */
   onRows: (rows: SettleResult[]) => void;
@@ -209,10 +211,12 @@ export function createDeploys(d: DeployDeps) {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...(e ? { deployment: { contractAddress: e.contractAddress, ...(hasNoState(e.privateStateId) ? { kind: e.privateStateId.slice(NO_STATE_ID.length) } : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
-      ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => tell(r.key, e.id) } : {}) };
+      ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => acknowledged(r.key, e.id) } : {}) };
   }
+  /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. */
+  const tell = (key: string, id: string) => d.telling.add(made!.told(null, { key, id }));
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
-  const tell = async (key: string, id: string) => { try { await made!.acknowledge(key, { id }); } catch { /* as above */ } };
+  const acknowledged = async (key: string, id: string) => { try { await made!.acknowledge(key, { id }); } catch { /* as above */ } };
 
   // ---- deploy()
   const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, contractAddress?: string): No =>
@@ -228,7 +232,7 @@ export function createDeploys(d: DeployDeps) {
     const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
     const landed = newest(mine.filter((r) => r.outcome === 'stored'));
     if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
-      await tell(landed.key, landed.entry!.id);
+      tell(landed.key, landed.entry!.id);
       return doneAt(landed.entry!.contractAddress);
     }
     const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
@@ -339,7 +343,7 @@ export function createDeploys(d: DeployDeps) {
     const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(spec.once ? { once: spec.once } : {}) }).catch((error): Extract<JoinResult, { ok: false }> => ({ ok: false, advice: deploymentAdvice('join-failed', ctx), error })); // (a circuit name in `once` that is not there: it is deployed all the same)
     if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
     const mark = await journal.get(begun.slot).catch(() => null);
-    if (mark) await tell(mark.key, mark.id);
+    if (mark) tell(mark.key, mark.id);
     return { ok: true, contractAddress: address, contract: j.contract };
   }
 
