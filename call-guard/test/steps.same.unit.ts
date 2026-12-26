@@ -116,6 +116,10 @@ for (const plain of [false, true]) {
   const w = new World(true), { s, c } = await w.page(true, { timing: { ...slow.timing, refusedSettleMs: 60 } }); w.hooks.refuse = 'before'; await c.steps(NAME, SALTED); w.hooks.refuse = undefined;
   w.hooks.asked = () => { edit(w.io, (x) => { x.offline = true; }); }; const r = await c.steps(NAME, SALTED); w.hooks.asked = undefined; edit(w.io, (x) => { x.offline = false; });
   assert.ok(!r.ok && r.status === 'not-sent' && r.sendAgain, why(r)); assert.deepEqual(w.a.times(), [0, 0, 0]); const next = await c.steps(NAME, SALTED); assert.ok(next.ok, why(next)); oneTwoThree(w, 'no answer from the chain'); s.stop();
+  { // an indexer that has just lost its history: "not there" says nothing
+    const x = new World(true), real = chainOf(x.io); let lost = false; const { s, c } = await x.page(true, { timing: { ...slow.timing, refusedSettleMs: 60 }, chain: { ...real, observe: async (ids: string[]) => { const a = await real.observe(ids); return lost ? { ...a, pruned: true } : a; } } as any });
+    x.hooks.refuse = 'before'; await c.steps(NAME, SALTED); x.hooks.refuse = undefined; x.hooks.asked = () => { lost = true; }; const r = await c.steps(NAME, SALTED); assert.ok(!r.ok && r.status === 'not-sent' && r.sendAgain, why(r)); assert.deepEqual(x.a.times(), [0, 0, 0]); s.stop();
+  }
   const v = new World(true), p = await v.page(true, { timing: { ...slow.timing, refusedSettleMs: 60_000, stallMs: 20 } }); v.hooks.refuse = 'before'; await p.c.steps(NAME, SALTED); v.hooks.refuse = undefined; v.rows.length = 0; const run = p.c.steps(NAME, SALTED);
   await until(() => v.rows.some((x) => x.cancel), 'it waits, and says so'); await v.rows.find((x) => x.cancel)!.cancel!(); const q = await run; assert.equal(code(q), '1/3 cancelled true'); await rest(); assert.equal(Object.keys(v.io.read().landed).length + Object.keys(v.io.read().mempool).length, 0); p.s.stop();
 }

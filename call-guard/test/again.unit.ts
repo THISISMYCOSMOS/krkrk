@@ -26,9 +26,9 @@ function world() {
   const order = () => Object.entries(io.read().landed).sort((a, b) => a[1] - b[1]).map(([id]) => id);
   const contracts = () => new Set(order().map((id) => carries.get(id)!));
   const status = (id: string) => (order().find((x) => carries.get(x) === carries.get(id)) === id ? 'SucceedEntirely' : 'FailFallible');
-  const base = chainOf(io), chain = { ...base, observe: async (ids: string[]) => { const a = await base.observe(ids), mine = order().filter((x) => ids.includes(x)), best = mine.find((x) => status(x) === 'SucceedEntirely') ?? mine[0]; return { ...a, found: best ? { txId: best, status: status(best) as any, blockHeight: io.read().landed[best] } : null }; } };
+  const base = chainOf(io), chain = { ...base, observe: async (ids: string[]) => { const a = await base.observe(ids), mine = order().filter((x) => ids.includes(x)), best = mine.find((x) => status(x) === 'SucceedEntirely') ?? mine[0]; return { ...a, ...(self.lost ? { pruned: true as const } : {}), found: best ? { txId: best, status: status(best) as any, blockHeight: io.read().landed[best] } : null }; } };
   const open = (dev: Device, hooks: Hooks = {}, more: More = {}) => dev.open(hooks, { buildDeploy, sameDeploy, chain: chain as any, ...more });
-  return { io, d, open, contracts, carries };
+  const self = { io, d, open, contracts, carries, lost: false }; return self;
 }
 const press = async (s: StartSession, spec: object = {}) => { const r: any = await s.deploy({ ...SPEC, ...spec } as any); everything.push(r); return r; };
 const relay = (io: WorldIo, id: string) => edit(io, (w) => { w.landed[id] ??= Object.keys(w.landed).length + 1; });
@@ -76,6 +76,7 @@ ok('another first state, arguments, code or key: that is another contract, never
   hooks.prove = new Promise(() => {}); const p = press(s); await new Promise((r) => setTimeout(r, 40)); const [x] = (await w.d.deploys.list()).entries;
   await s.deployGuard!.cancel(x.key, { id: x.id }); await as('cancelled', await p); delete hooks.prove;
   hooks.asked = () => edit(w.io, (q) => { q.offline = true; }); await as('network-down', await press(s)); delete hooks.asked; edit(w.io, (q) => { q.offline = false; });
+  w.lost = false; hooks.asked = () => { w.lost = true; }; await as('network-down', await press(s)); delete hooks.asked; w.lost = false; // an indexer that has just lost its history
   w.d.life.on = (what) => { if (what === 'deploys put submitting') throw new Error('disk full'); }; const full = await press(s); w.d.life.on = undefined; assert.equal(full.status, 'not-sent'); await as(full.advice.code, full);
   const r = await press(s); assert.ok(r.ok); assert.equal(r.contractAddress, m.address); s.stop();
   ok('cancelled, no network, or a full disk before the hand-over: nothing is sent and the refused deployment is as it was; pressed once more it goes on');

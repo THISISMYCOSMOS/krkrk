@@ -74,6 +74,8 @@ const MUTATIONS: Mutation[] = [
     "on.delete(e.key); } else x.now = copy(e);", "on.delete(e.key); } else { x.now = copy(e); await inner.put(e); }"),
   one('O21', 'I73', "보내기 바로 전에 앞 거래가 들어갔는지 보지 않음", S,
     "if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll(was.contractAddress);", ""),
+  one('O22', 'I73', "기록을 잃은 인덱서의 '없음'을 듣고 거절된 배포를 이어 감", S,
+    "(a.pruned && !a.found ? null : a)", "a"),
 ];
 
 

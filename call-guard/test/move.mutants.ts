@@ -167,6 +167,8 @@ const MUTATIONS: Mutation[] = [
     "else if (found?.status === 'FailFallible' || !(time", "else if (!found && !(time"),
   one('M67', 'I191', "끝난 단계의 이름을 적지 않음", S,
     "finish(address, run, { step, ...x },", "finish(address, run, { ...x, step: undefined } as Done,"),
+  one('M68', 'I190', "기록을 잃은 인덱서의 '없음'을 듣고 거절된 단계를 지나감", S,
+    "if (seen?.pruned && !seen.found) silent =", "if (false) silent ="),
 ];
 
 

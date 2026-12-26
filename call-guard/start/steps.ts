@@ -146,6 +146,7 @@ export function createSteps(d: StepsDeps) {
       for (const g of me.run.going) {
         const e = es.find((x) => x.id === g.id) ?? g.entry; if (!e?.txIds?.length || !e.refused || e.id === next.id || wasTaken(e) || sameRequest(e, call) === true) continue;
         const seen = await d.chain.observe(e.txIds).catch((e: unknown) => { silent = { e }; });
+        if (seen?.pruned && !seen.found) silent = { e: 'the indexer has lost its history' };
         if (seen && landedShown(e, seen.found)) { const r = (await d.settle()).find((x) => x.entry?.id === e.id); if (r) throw new RefusedCallLandedError(e, r); silent = { e: 'it landed, and that could not be written down' }; }
         left = Math.max(left, d.refusedSettleMs - waitedSince(e, me.since, at, wall, seen ? seen.time.getTime() : undefined));
       }

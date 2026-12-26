@@ -107,6 +107,8 @@ export function createDeploys(d: DeployDeps) {
   /** I73, by finalized transaction: the refused record it goes on with. */
   const goesOn = new WeakMap<object, JournalEntry>();
   const chain = 'chain' in d.chain ? d.chain.chain : indexerChain(d.chain.indexerUri);
+  /** What the chain has of these transactions; null: it does not say (an indexer without its history cannot say "not there" either). */
+  const seenOf = (ids: readonly string[]) => chain.observe([...ids]).then((a) => (a.pruned && !a.found ? null : a), () => null);
 
   // ---- the private state a deployment leaves, as the guard's store: the first state and the signing key as one value
   async function madeWith(address: string, id: string): Promise<DeploymentState | null> {
@@ -302,7 +304,7 @@ export function createDeploys(d: DeployDeps) {
           if (stop) throw new Stopped(stop);
           // One that landed and was told in another tab meanwhile has no record any more: its ids say what became of it
           const gone = refused.map((r) => r.entry!).filter((e) => past.has(e.id) && e.txIds?.length && !rs.some((r) => r.entry!.id === e.id));
-          const asked = await Promise.all(gone.map((e) => chain.observe([...e.txIds!]).catch(() => null))), there = asked.findIndex((a) => a?.found?.status === 'SucceedEntirely');
+          const asked = await Promise.all(gone.map((e) => seenOf(e.txIds!))), there = asked.findIndex((a) => a?.found?.status === 'SucceedEntirely');
           if (there >= 0) throw new LandedAfterAll(gone[there].contractAddress);
           if (left <= 0) {
             if (asked.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
@@ -312,7 +314,7 @@ export function createDeploys(d: DeployDeps) {
         }
         // I73: the same for the one this press goes on with. Two contracts it cannot make any more, only a second fee
         for (const was = again?.was; was;) {
-          const left = (refusedAt.get(was.id) ?? began) + settleMs - performance.now(), a = await chain.observe(was.txIds!).catch(() => null);
+          const left = (refusedAt.get(was.id) ?? began) + settleMs - performance.now(), a = await seenOf(was.txIds!);
           if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll(was.contractAddress);
           if (left <= 0) {
             if (!a) throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
