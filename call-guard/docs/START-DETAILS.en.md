@@ -90,7 +90,7 @@ if (r.ok) show(r.result.result);   // what each circuit returned, in order
 
 ## One wallet window at a time, and the check before sending
 
-**The wallet's window (I171).** Given two approvals at once, Lace 2.5.3 **never answers the first one** (devnet, 8 of 8). So all tabs of this site ask the wallet one request at a time. There is nothing to turn on.
+**The wallet's window (I171).** Given two approvals at once, Lace 2.5.3 **never answers the first one** (devnet, 12 of 12). So all tabs of this site ask the wallet one request at a time. There is nothing to turn on.
 
 - A request that waits shows in `onChange` after 0.7 s as `not-sent-yet` with `cancel()`: "Your wallet has a window open for another request. Once you finish that one, it asks you about this one."
 - A request the wallet does not answer passes the turn on after 2 minutes, and goes on waiting for its answer. A closed tab passes it on at once.

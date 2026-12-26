@@ -1,6 +1,6 @@
 // call-guard/start: the wallet's windows, and what the wallet said (INVARIANTS I171, I172).
 //
-// I171, one window at a time. Measured with Lace 2.5.3 on a devnet (test/lace/real/overlap.cjs, 2026-12-26, 8 of 8): two approvals asked
+// I171, one window at a time. Measured with Lace 2.5.3 on a devnet (test/lace/real/overlap.cjs, 2026-12-26, 12 of 12): two approvals asked
 // for at once, from one tab or two: the FIRST never gets an answer any more, whatever the person does in its window, and only the last
 // one asked counts. So all balancing of this site stands in one line: one Web Lock for all its tabs, contracts and requests, deployments
 // and key changes too. Submitting does not: it opens no window in Lace, and Lace answers it when the block is final (18 s).

@@ -1,0 +1,95 @@
+Real Lace 2.5.3 (store crx sha256 1e3d3d55d9e701f627c84d380d21b124129298fde7ed1467ccb3f38d720c55fe), Chrome 158 headless, local devnet of its own (node, indexer, proof server; 6 s blocks), 2026-12-26.
+How: test/lace/real/README.md. Windows were answered by a script, not a person. In 'errors' and 'again' the wallet's error is thrown by the page's adapter, not by Lace; balancing, submitting and the chain are real.
+
+== overlap.cjs: two approvals at once, without call-guard. Before these 4 there were 8 more (gaps 0 to 4000 ms, one tab and two), with the same outcome 8 of 8; their raw output was not kept
+   82.1s #1 gap 0 ms: 4 window(s); 1st -> no answer in 8000 ms; 2nd -> ok (17681 ms)
+   82.1s      window 1 vanished (locator.click: Timeout 5000ms exceeded.
+   82.1s      window 2 (2 open) approve: 1st no answer | 2nd ok (17681 ms), closed after 20204 ms
+   82.1s      window 3 (1 open) approve: 1st no answer | 2nd ok (17681 ms), closed after 20196 ms
+   82.1s      window 4 (1 open) approve: 1st no answer | 2nd ok (17681 ms), closed after 20201 ms
+   99.2s      submitted: ok (17167 ms)
+  122.6s #2 gap 1000 ms: 1 window(s); 1st -> no answer in 8000 ms; 2nd -> ok (8867 ms)
+  122.6s      window 1 (1 open) approve: 1st no answer | 2nd no answer, closed after 6673 ms
+  140.6s      submitted: ok (17960 ms)
+   75.8s #1 gap 100 ms, two tabs: 4 window(s); 1st -> no answer in 8000 ms; 2nd -> DAppConnectorAPIError/Rejected "User rejected transaction" (1971 ms)
+   75.8s      window 1 (2 open) deny: 1st no answer | 2nd DAppConnectorAPIError/Rejected "User rejected transaction" (1971 ms), closed after 135 ms
+   75.8s      window 2 (1 open) deny: 1st no answer | 2nd DAppConnectorAPIError/Rejected "User rejected transaction" (1971 ms), closed after 20091 ms
+   75.8s      window 3 (1 open) deny: 1st no answer | 2nd DAppConnectorAPIError/Rejected "User rejected transaction" (1971 ms), closed after 20101 ms
+   75.8s      window 4 (1 open) deny: 1st no answer | 2nd DAppConnectorAPIError/Rejected "User rejected transaction" (1971 ms), closed after 20095 ms
+   94.4s #2 gap 3000 ms, two tabs: 1 window(s); 1st -> no answer in 8000 ms; 2nd -> DAppConnectorAPIError/Rejected "User rejected transaction" (1263 ms)
+   94.4s      window 1 (1 open) deny: 1st no answer | 2nd DAppConnectorAPIError/Rejected "User rejected transaction" (1263 ms), closed after 140 ms
+
+== refuse.cjs 20
+   17.7s 20 refusals, 20 answered at the balancing step (nothing was given to submitTransaction):
+   17.7s    10 x deny: DAppConnectorAPIError/Rejected "User rejected transaction"
+   17.7s    5 x close: DAppConnectorAPIError/Rejected "User rejected transaction"
+   17.7s    5 x password: DAppConnectorAPIError/Rejected "User rejected transaction"
+  137.8s 120 s after the last one: blocks 294 to 316 hold 0 transactions of anybody; counter 5 -> 5
+
+== start.cjs overlap 5, twice
+  335.6s overlap: 5 pairs in two tabs: 10 landed, 0 not; 10 windows, at most 1 open at once; proof to window of a request that found no other one: median 1 ms, most 1 ms (5); of one that waited: median 8.8 s (5); press to saved: median 47.9 s
+  320.2s overlap: 5 pairs in two tabs: 10 landed, 0 not; 10 windows, at most 1 open at once; proof to window of a request that found no other one: median 1 ms, most 1 ms (5); of one that waited: median 9.3 s (5); press to saved: median 47.0 s
+
+== STEP=balance start.cjs errors 10
+  125.7s balance Rejected           10 x: 10 x not-sent wallet-refused true; the next press landed in 43.5 s, 33 ms from the wallet's yes to the hand-over; chain 1, device 1
+  212.0s balance PermissionRejected 10 x: 10 x not-sent wallet-permission false; the next press landed in 40.5 s, 38 ms from the wallet's yes to the hand-over; chain 2, device 2
+  308.1s balance Disconnected       10 x: 10 x not-sent wallet-disconnected true; the next press landed in 43.4 s, 51 ms from the wallet's yes to the hand-over; chain 3, device 3
+  384.5s balance InternalError      10 x: 10 x not-sent not-sent true; the next press landed in 32.8 s, 42 ms from the wallet's yes to the hand-over; chain 4, device 4
+  466.0s balance InvalidRequest     10 x: 10 x not-sent app-bug false; the next press landed in 41.0 s, 34 ms from the wallet's yes to the hand-over; chain 5, device 5
+
+== STEP=submit start.cjs errors 5, twice for each code (every other one: the bytes went before the error)
+  357.5s submit Rejected           5 x: 5 x refused wallet-refused true; chain 5, device 5
+  346.4s submit Rejected           5 x: 5 x refused wallet-refused true; chain 5, device 5
+  236.8s submit PermissionRejected 5 x: 5 x refused wallet-permission false; chain 5, device 5
+  220.8s submit PermissionRejected 5 x: 5 x refused wallet-permission false; chain 5, device 5
+  244.3s submit Disconnected       5 x: 5 x waiting checking false; chain 5, device 5
+  215.4s submit Disconnected       5 x: 5 x waiting checking false; chain 5, device 5
+  221.3s submit InternalError      5 x: 5 x waiting checking false; chain 5, device 5
+  190.8s submit InternalError      5 x: 5 x waiting checking false; chain 5, device 5
+  186.5s submit InvalidRequest     5 x: 5 x waiting app-bug false; chain 5, device 5
+  204.1s submit InvalidRequest     5 x: 5 x waiting app-bug false; chain 5, device 5
+
+== start.cjs again 8
+   76.8s #1 refused and nothing went; pressed again: saved in 19.3 s, the same transaction, 0 windows
+  107.6s #2 refused and nothing went, reloaded; pressed again: saved in 15.3 s, the same transaction, 0 windows
+  137.0s #3 refused after the bytes went; pressed again: saved in 13.2 s, the same transaction, 0 windows
+  167.7s #4 refused after the bytes went, reloaded; pressed again: saved in 15.3 s, the same transaction, 0 windows
+  209.3s #5 refused and nothing went; pressed again: saved in 18.4 s, the same transaction, 0 windows
+  245.4s #6 refused and nothing went, reloaded; pressed again: saved in 20.3 s, the same transaction, 0 windows
+  286.8s #7 refused after the bytes went; pressed again: saved in 15.3 s, the same transaction, 0 windows
+  317.1s #8 refused after the bytes went, reloaded; pressed again: saved in 12.3 s, the same transaction, 0 windows
+  317.3s again: 8 refusals, chain 8 = device 8; press to saved: stays median 18.4 s, most 19.3 s; reload median 15.3 s, most 20.3 s
+
+== start.cjs check (7, 4, 9)
+  307.2s check: 7 presses with DUST, 0 stopped wrongly; the three questions: median 24 ms, most 26 ms (60)
+  197.9s check: 4 presses with DUST, 0 stopped wrongly; the three questions: median 23 ms, most 28 ms (60)
+  365.5s check: 9 presses with DUST, 0 stopped wrongly; the three questions: median 23 ms, most 45 ms (60)
+
+== start.cjs nodust 10 (a new Lace wallet that never had anything)
+    2.9s Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.
+    3.3s nodust: 10 presses: 10 x not-enough-funds; press to sentence median 24 ms, most 28 ms; 0 proofs made, 0 wallet windows; DUST [balance, cap] 0,0
+
+== start.cjs prover 10 (nothing listens at the proof server's address; 7 s are midnight-js's own three retries)
+   52.5s The proof server cannot be reached, so this request was not sent. Please check that the proof server is running, then try again.
+  118.2s prover: 10 presses: 10 x network-down, the proof server named; press to sentence median 7271 ms, most 7382 ms; 0 proofs made, 0 wallet windows; DUST [balance, cap] 3141667017625806832573,300075000000000000000000
+
+== cold.cjs: 18 starts; 2 more before them gave the same. Rejected: still locked. late: no answer in 500 ms, so the request goes on
+   28.9s start 1: unlocked at 2889 ms, connected at 2014 ms; then from 0 ms error Rejected, from 919 ms error late, from 8087 ms some (249 answers)
+   57.9s start 2: unlocked at 2889 ms, connected at 2007 ms; then from 0 ms error Rejected, from 929 ms error late, from 8095 ms some (255 answers)
+   86.9s start 3: unlocked at 3131 ms, connected at 2018 ms; then from 0 ms error Rejected, from 1121 ms error late, from 8846 ms some (249 answers)
+  115.7s start 4: unlocked at 2926 ms, connected at 2022 ms; then from 0 ms error Rejected, from 949 ms error late, from 8124 ms some (246 answers)
+  144.9s start 5: unlocked at 3249 ms, connected at 2248 ms; then from 0 ms error Rejected, from 1040 ms error late, from 9314 ms some (237 answers)
+  173.9s start 6: unlocked at 3129 ms, connected at 2181 ms; then from 0 ms error Rejected, from 1037 ms error late, from 9315 ms some (241 answers)
+  203.1s start 7: unlocked at 3356 ms, connected at 2269 ms; then from 0 ms error Rejected, from 1142 ms error late, from 8860 ms some (245 answers)
+  232.2s start 8: unlocked at 3183 ms, connected at 2237 ms; then from 0 ms error Rejected, from 971 ms error late, from 8716 ms some (248 answers)
+  261.3s start 9: unlocked at 3094 ms, connected at 2176 ms; then from 0 ms error Rejected, from 957 ms error late, from 8124 ms some (253 answers)
+  290.1s start 10: unlocked at 2705 ms, connected at 1921 ms; then from 0 ms error Rejected, from 857 ms error late, from 9158 ms some (239 answers)
+  319.7s start 11: unlocked at 3969 ms, connected at 2686 ms; then from 0 ms error Rejected, from 1334 ms error late, from 10179 ms some (228 answers)
+  349.0s start 12: unlocked at 3747 ms, connected at 2407 ms; then from 0 ms error Rejected, from 1348 ms error late, from 9621 ms some (233 answers)
+  378.3s start 13: unlocked at 3601 ms, connected at 2479 ms; then from 0 ms error Rejected, from 1181 ms error late, from 10583 ms some (221 answers)
+  408.0s start 14: unlocked at 4505 ms, connected at 2834 ms; then from 0 ms error Rejected, from 1758 ms error late, from 11706 ms some (217 answers)
+  437.1s start 15: unlocked at 3344 ms, connected at 2237 ms; then from 0 ms error Rejected, from 1219 ms error late, from 8956 ms some (244 answers)
+  466.0s start 16: unlocked at 2817 ms, connected at 1994 ms; then from 0 ms error Rejected, from 869 ms error late, from 8051 ms some (250 answers)
+  494.7s start 17: unlocked at 2633 ms, connected at 1803 ms; then from 0 ms error Rejected, from 847 ms error late, from 7455 ms some (264 answers)
+  523.3s start 18: unlocked at 2557 ms, connected at 1752 ms; then from 0 ms error Rejected, from 874 ms error late, from 6931 ms some (261 answers)
+  523.3s 18 starts, 4380 answers, 0 x 0 DUST and cap 0; Chrome is 22632
