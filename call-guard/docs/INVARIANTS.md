@@ -207,6 +207,7 @@
 | I230 | 앱이 요청에 이름(`requestId`)을 주면 그 이름이 같은 요청이 같은 요청이에요. 인자가 누를 때마다 달라도 같아요 **(새로, 0.2.0)** |
 | I231 | 요청에 넣을 값(`patchState`)은 앞 요청이 끝난 뒤, 저장된 값 위에, 잠금 안에서 써요 **(새로, 0.2.0)** |
 | I232 | 계정은 코인 공개키 32바이트예요. 지갑이 그것을 어떻게 적든 같은 계정이에요 **(새로, 0.2.0)** |
+| I233 | 회로 키와 증명기는 계약마다 줄 수 있어요. 지갑·체인·저장소는 세션의 것 하나예요 **(새로, 0.2.0)** |
 
 ---
 
@@ -1592,6 +1593,13 @@
 - **지키는 곳:** `src/core/account.ts`, `start/spelling.ts` `accountHere`, `src/core/decide.ts` `otherScope`, `src/guard.ts` `scopeHere`, `portable/inner.ts` `respelled`, `start/adopt.ts`(예전 저장소도 두 표기로 물어요).
 - **검사:** 상황 표의 `p-spell` 칸 전부, `spelling.unit.ts`, `account.unit.ts`. 변이 S1–S11.
 - **남은 틈:** 이 규칙 전의 판이 두 표기에 하나씩 따로 시작했으면 둘을 합칠 수 없어요(P6). 지금 표기의 것을 쓰고, 다른 것은 그대로 둬요. rc5는 0.2.0이 다른 표기로 만든 백업을 "다른 계정의 백업"이라고 말하고 넣지 않아요.
+
+### I233. 회로 키와 증명기는 계약의 것이고, 지갑·체인·저장소는 세션의 것이에요 (새로, 0.2.0)
+
+- **형식:** `join`, `joinAsNew`, `deploy`, `replaceAuthority`의 spec에 `providers: { zkConfigProvider, proofProvider }`를 주면, 그 계약을 찾고 만들고 증명하는 데 그것을 써요. 묶음 요청과 단계도 같아요. 이 둘 말고 다른 것(지갑, 저장소)을 여기에 주면 개발자 오류예요. 종류가 다른 계약이 둘이어도 세션은 하나, 백업도 복구 코드도 하나예요.
+- **왜:** 회로 키가 세션에 하나뿐이면 계약 종류마다 세션을 따로 열어야 했고, 그러면 이름과 백업이 둘로 갈렸어요. 한 사람이 코드 두 개를 적어야 했어요.
+- **지키는 곳:** `src/providers.ts`, `src/guard.ts` callTxLocked·wrap, `start/index.ts` attach, `start/deploy.ts`, `start/authority.ts`.
+- **검사:** `given.unit.ts` I233. 변이 A1–A8.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

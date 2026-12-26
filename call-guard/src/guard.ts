@@ -14,6 +14,7 @@ import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall
 import { sameScope } from './core/account.ts';
 import { badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
+import { badProviders, ofContract, type ContractProviders } from './providers.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
@@ -23,6 +24,7 @@ export { JournalValueError, assertJournalable } from './core/codec.ts';
 export { NotSentError, wasNotSent, wasRefused } from './core/errors.ts';
 export { TooLateError } from './core/time.ts';
 export { PatchStateError, type PatchState } from './patch.ts';
+export type { ContractProviders } from './providers.ts';
 export type { Outcome } from './core/decide.ts';
 export type { SettleReason } from './core/types.ts';
 export type { CircuitResult, RecordedResult } from './core/result.ts';
@@ -2024,13 +2026,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * requestId (I230): the app's own name for this request, for a call whose arguments are new at every press: the same circuit with the same
    * name is "the same request" then, whatever the arguments are; one that is held or sent on keeps the arguments of its first press.
    * patchState (I231): (stored) => next, run on the stored private state right before the call is built on it, under its lock.
+   * providers (I233): zkConfigProvider and proofProvider of this contract, in the place of the guard's.
    */
   async function callTx(options: CallOptions): Promise<CallResult> {
     const contractAddress: string = options.contractAddress, psid = idOf(options, 'callTx');
     // midnight-js refuses a privateStateId that is there but undefined: left out for it too
     if (psid === '' && 'privateStateId' in options) { const { privateStateId: _none, ...rest } = options; options = rest; }
     let key: string;
-    const wrong = badRequestId(options.requestId) ?? (options.patchState === undefined ? null : typeof options.patchState !== 'function' ? 'patchState must be a function' : psid === '' ? 'patchState needs a privateStateId: this contract is called without private state' : null);
+    const wrong = badRequestId(options.requestId) ?? badProviders(options.providers) ?? (options.patchState === undefined ? null : typeof options.patchState !== 'function' ? 'patchState must be a function' : psid === '' ? 'patchState needs a privateStateId: this contract is called without private state' : null);
     if (wrong) throw new NotSentError(`call-guard: callTx: ${wrong}; nothing was sent`);
     try { key = await slotOf(contractAddress, psid, requestOf(options.circuitId, options.args, options.requestId), scope); } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
@@ -2108,7 +2111,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** callTx under the private state's lock, up to the hand-over. Returns what is left, run once that lock is released (I49), or 'wait' (takeSlot). */
   async function callTxLocked(options: CallOptions, key: string, held: () => boolean, heldCall: () => boolean, cleanup: string[], sent: { handed: boolean }, past: Past): Promise<(() => Promise<CallResult>) | 'wait'> {
     const { contractAddress, circuitId } = options, privateStateId = idOf(options, 'callTx');
-    const { requestId, patchState, ...forSdk } = options, request = requestOf(circuitId, options.args, requestId), req = fingerprint(request); // I50: neither the arguments nor requestId are ever journaled
+    const { requestId, patchState, providers: its, ...forSdk } = options, all = ofContract(providers, its), request = requestOf(circuitId, options.args, requestId), req = fingerprint(request); // I50: neither the arguments nor requestId are ever journaled
     const began = clock.mono();
     const sdk = await sdkNow(); // I46: the loaded SDK reads the era this guard has used since it was created (LEDGER_ERA)
     const here = await identify(true); // before anything is reserved: no indexer (or one without block 1, I14), no call
@@ -2169,7 +2172,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I26: both states must survive the journal and the hash exactly, else refuse before anything is journaled or
       // sent (the slot is freed below: pre-submit). A Map/Set/Date would silently become {} (state lost or corrupted).
       assertJournalable(prev, 'stored private state');
-      const time = timed(clock, (tx) => sdk.inspect(tx), providers.config?.ttlSeconds), unproven = await before.or(sdk.createUnprovenCallTx(providers, forSdk));
+      const time = timed(clock, (tx) => sdk.inspect(tx), providers.config?.ttlSeconds), unproven = await before.or(sdk.createUnprovenCallTx(all, forSdk));
       const next = unproven.private.nextPrivateState;
       if (privateStateId === '' && next !== undefined && next !== null) throw new PrivateStateIdMissingError(circuitId); // I56
       assertJournalable(next, 'nextPrivateState');
@@ -2242,7 +2245,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
       };
       before.at('proving');
-      const rest = Promise.resolve(sdk.submitTxAsync({ ...providers, walletProvider: seenBalancing(providers.walletProvider, before, time, coins.add, (err) => { walletErr = { err }; }), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
+      const rest = Promise.resolve(sdk.submitTxAsync({ ...all, walletProvider: seenBalancing(providers.walletProvider, before, time, coins.add, (err) => { walletErr = { err }; }), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
       await before.or(Promise.race([handed, rest]));
       if (sent.handed) {
         // An SDK that fails after the hand-over (I45: its second submitTx is refused) says nothing about the first: told, not acted on
@@ -3056,9 +3059,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * are refused (NotSentError, nothing journaled). Without it every circuit on the handle is guarded.
    * additionalCoinEncPublicKeyMappings: as in midnight-js's call options, for circuits that pay a shielded coin to somebody
    * else. It is no part of "the same request" (circuit and arguments): the same payment with another key is still one payment.
-   * requestId (I230), patchState (I231): as in callTx, for every call of this handle.
+   * requestId (I230), patchState (I231), providers (I233): as in callTx, for every call of this handle.
    */
-  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[]; additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string>; requestId?: string; patchState?: PatchState } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
+  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[]; additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string>; requestId?: string; patchState?: PatchState; providers?: ContractProviders } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
     if (!deployed || typeof deployed !== 'object' || !deployed.callTx || typeof deployed.callTx !== 'object') throw new Error('call-guard: wrap(deployed) needs the handle findDeployedContract / deployContract returned (with callTx)');
     if (!o || typeof o !== 'object') throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract ({} when none was: a contract without private state, I56)');
     const psid = idOf(o, 'wrap');
@@ -3074,7 +3077,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     }
     const compiledContract = deployed.compiledContract, keys = o.additionalCoinEncPublicKeyMappings;
     if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard: wrap(deployed, { additionalCoinEncPublicKeyMappings }) must be a Map (coin public key -> encryption public key)');
-    const given = { ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }), ...(o.requestId === undefined ? {} : { requestId: o.requestId }), ...(o.patchState === undefined ? {} : { patchState: o.patchState }) };
+    const given = { ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }), ...(o.requestId === undefined ? {} : { requestId: o.requestId }), ...(o.patchState === undefined ? {} : { patchState: o.patchState }), ...(o.providers === undefined ? {} : { providers: o.providers }) };
     const callTxs: Record<string, (...args: any[]) => Promise<CallResult>> = {};
     for (const circuitId of declared) {
       callTxs[circuitId] = async (...args: any[]) => {

@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { requestOf } from '../src/core/request.ts';
 import { PatchStateError } from '../src/browser.ts';
+import { nameOf as signerOf } from './authority.fixture.ts';
 import type { Joined } from '../start/index.ts';
-import { HOUR, PLAIN, PayDevice, SPEC, World, block, codeOf, expire, rawVault, rejected, until, wait, type Page } from './situations.fixture.ts';
+import { HOUR, OTHER, PLAIN, PayDevice, SPEC, World, block, codeOf, expire, rawVault, rejected, until, wait, type Page } from './situations.fixture.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
 const nonce = () => randomBytes(8).toString('hex'), keepAll = (cur: any) => ({ ...cur, votes: cur.votes + 1 }), KEEP = { nextState: keepAll };
@@ -121,6 +122,32 @@ test('I231 two tabs at once: each patch is on the value the other one left', asy
 test('I231 in a step, and with a write of the app from a copy made before it', async () => {
   const a = await open(), old = await a.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress).get(SPEC.privateStateId!); const r = await a.c.steps('one', { a: (c) => c.callTxWith({ patchState: (s) => ({ ...s, x: 1 }) }).reveal(1n), b: (c) => c.batch([{ circuit: 'claimItem', args: [1n] }, { circuit: 'claimProceeds' }], { patchState: (s) => ({ ...s, y: 2 }) }) }); assert.ok(r.ok, codeOf(r)); assert.deepEqual(await state(a.p), { votes: 2, secret: 's', x: 1, y: 2 });
   await assert.rejects(a.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress).set(SPEC.privateStateId!, { ...old, z: 3 }), { name: 'VaultUnreadOverwriteError' }); a.w.stop();
+});
+/** The provider sets each step of a request was made with, by what it did; its own keys are told from the session's by name. */
+const KEYS = (n: string) => ({ zkConfigProvider: { n }, proofProvider: { n, proveTx: async () => { throw new Error('not in this test'); } } }), nameOf = (p: any) => `${p.zkConfigProvider?.n ?? 'session'}/${p.proofProvider?.n ?? 'session'}`;
+async function watched(w: World) {
+  const seen: string[] = [], f = new (await import('./situations.fixture.ts')).Fault(), e: any = w.env(w.d, f, w.hooksOf(w.d, f)), sdk = e.sdk;
+  const env = { find: async (p: any, o: any) => { seen.push(`find ${nameOf(p)}`); assert.ok(p.privateStateProvider && p.walletProvider && p.midnightProvider, 'the rest is the session\'s'); return e.find(p, o); }, buildDeploy: async (p: any, o: any) => { seen.push(`make ${nameOf(p)}`); return e.buildDeploy(p, o); },
+    sdk: { ...sdk, createUnprovenCallTx: async (p: any, o: any) => { seen.push(`build ${nameOf(p)}`); assert.ok(!('providers' in o), 'no option of midnight-js'); return sdk.createUnprovenCallTx(p, o); }, submitTxAsync: async (p: any, o: any) => { seen.push(`prove ${nameOf(p)}`); return sdk.submitTxAsync(p, o); } }, authority: { ...e.authority, replace: async (p: any, ...a: any[]) => { seen.push(`key ${nameOf(p)}`); return e.authority.replace(p, ...a); } } };
+  return { p: await w.page(w.d, { f, env }), seen, took: () => seen.splice(0) };
+}
+test('I233 two kinds of contracts in one session: each is found, built and proved with its own keys, in a call, a batch, a step and a deployment and a new key; one backup holds both', async () => {
+  const w = new World(), { p, took } = await watched(w), BID = KEYS('bid'), own = { ...SPEC, contractAddress: OTHER, providers: BID }; w.code = await w.p.ready(p.s); Object.assign(p.f, KEEP);
+  const a = await p.s.joinAsNew(SPEC, { votes: 0, secret: 'a' }); assert.deepEqual(took(), ['find session/session']); const b = await p.s.joinAsNew(own, { votes: 0, secret: 'b' }); assert.ok(a.ok && b.ok, `${codeOf(a)} ${codeOf(b)} ${(b as any).error}`); assert.deepEqual(took(), ['find bid/bid']);
+  const both = ['build bid/bid', 'prove bid/bid'], theirs = ['build session/session', 'prove session/session'];
+  assert.ok((await b.contract.callTx.reveal(nonce())).ok); assert.deepEqual(took(), both); assert.ok((await b.contract.callTxWith({ requestId: 'x' }).reveal(nonce())).ok); assert.deepEqual(took(), both);
+  assert.ok((await b.contract.batch([{ circuit: 'reveal', args: [1] }, { circuit: 'claimItem', args: [1] }])).ok); assert.deepEqual(took(), both); assert.ok((await b.contract.steps('s', { one: (c) => c.callTx.reveal(nonce()) })).ok); assert.deepEqual(took(), both);
+  assert.ok((await a.contract.callTx.reveal(nonce())).ok); assert.deepEqual(took(), theirs, 'the other one keeps the session\'s');
+  const half = await p.s.join({ ...own, providers: { zkConfigProvider: BID.zkConfigProvider } }); assert.ok(half.ok); assert.ok((await half.contract.callTx.reveal(nonce())).ok); assert.deepEqual(took(), ['find bid/session', 'build bid/session', 'prove bid/session'], 'a proof provider that serves both kinds');
+  const d = await p.s.deploy({ compiledContract: SPEC.compiledContract, privateStateId: 'bid', initialPrivateState: { votes: 0, secret: 'c' }, providers: BID }); assert.ok(d.ok, codeOf(d)); assert.deepEqual(took(), ['make bid/bid', 'prove bid/bid', 'find bid/bid']); assert.ok((await d.contract.callTx.reveal(nonce())).ok); assert.deepEqual(took(), both);
+  took(); w.keys.at.set(OTHER, { key: signerOf(await p.s.vault.getSigningKey(OTHER)), counter: 0n }); const k = await p.s.replaceAuthority({ contractAddress: OTHER, compiledContract: SPEC.compiledContract, providers: BID }); assert.ok(k.ok, codeOf(k)); assert.deepEqual(took(), ['key bid/bid']);
+  // the other device: one code, both contracts
+  p.s.stop(); p.closed = true; await wait(5); const q = await w.page(new PayDevice(w.bank)); w.disks.set(q.d, new Map()); assert.ok((await q.s.restoreBackup(null, w.code)).ok); assert.ok((await q.s.join(SPEC)).ok); assert.ok((await q.s.join(own)).ok); w.stop();
+});
+test('I233 what is wrong with them is the developer\'s, thrown before anything runs', async () => {
+  const { w, p } = await open(), no = async (providers: any, re: RegExp) => { for (const f of [() => p.s.join({ ...SPEC, providers }), () => p.s.joinAsNew({ ...PLAIN, providers }, undefined), () => p.s.deploy({ compiledContract: SPEC.compiledContract, privateStateId: 'x', initialPrivateState: {}, providers }), () => p.s.replaceAuthority({ ...SPEC, providers })]) await assert.rejects(f(), re); };
+  await no({ ...KEYS('x'), walletProvider: {} }, /walletProvider": the wallet, the chain and the store are those of the session/); await no({ privateStateProvider: {} }, /only zkConfigProvider and proofProvider/); await no(null, /must be an object/); await no({ zkConfigProvider: undefined }, /zkConfigProvider is not a provider/); await no({ proofProvider: {} }, /no proveTx/);
+  await assert.rejects(p.s.guard.callTx({ ...SPEC, circuitId: 'reveal', providers: { walletProvider: {} } }), /only zkConfigProvider and proofProvider.*nothing was sent/); assert.equal(w.all().length, 0); w.stop();
 });
 test('PatchStateError says that nothing was sent', async () => { const e = new PatchStateError('threw'); assert.match(e.message, /not sent$/); void HOUR; void expire; });
 

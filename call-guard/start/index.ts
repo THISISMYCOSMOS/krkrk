@@ -28,6 +28,7 @@ import { otherScope } from '../src/core/decide.ts';
 import { accountHere, usual } from './spelling.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
+import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { accountNow, AccountChangedError } from './account.ts';
@@ -56,6 +57,7 @@ export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
 export type { CallTxOptions } from './given.ts';
+export type { ContractProviders } from '../src/providers.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { idbCopies } from './copies.ts';
@@ -230,7 +232,12 @@ export type CallOutcome =
 /** privateStateId: left out for a contract without private state (I56): join() then needs nothing stored, and its calls are guarded all the same. */
 export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[];
   /** For circuits that call once() of compact/once.compact (I70-I72): the ledger is looked at before anything is proved. */
-  once?: OnceSpec }
+  once?: OnceSpec;
+  /**
+   * This contract's own zkConfigProvider and proofProvider, where the ones given to startCallGuard are those of another kind of contract (I233).
+   * One session, one backup and one recovery code then serve them all. Left out: the session's.
+   */
+  providers?: ContractProviders }
 export interface Joined {
   contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
@@ -737,9 +744,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const noNewKey = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
   async function attach(spec: JoinSpec): Promise<JoinResult> {
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
-    let deployed: any; let callTx: Joined['callTx'];
+    let deployed: any; let callTx: Joined['callTx']; const its = spec.providers === undefined ? {} : { providers: spec.providers };
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
-      const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own });
+      const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
         (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) })])));
     };
@@ -747,7 +754,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       await contractThere(spec.contractAddress);
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
-      deployed = await answered(Promise.resolve(find(psid.privateStateId === undefined ? { ...providers, privateStateProvider: noNewKey } : providers, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', 2 * (t.contractWaitMs ?? 30_000)); // I203
+      deployed = await answered(Promise.resolve(find({ ...ofContract(providers, spec.providers), ...(psid.privateStateId === undefined ? { privateStateProvider: noNewKey } : {}) }, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', 2 * (t.contractWaitMs ?? 30_000)); // I203
       callTx = of();
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
@@ -760,7 +767,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       }
       const own = givenWith(options, 'batch', spec.privateStateId !== undefined);
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...own }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) });
+      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...own, ...its }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) });
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
@@ -796,6 +803,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       throw new Error('call-guard/start: join({ contractAddress, privateStateId, compiledContract }) (privateStateId is left out only for a contract without private state)');
     }
     checkOnce(spec.once);
+    const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: join: ${bad}`);
   };
 
   async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
