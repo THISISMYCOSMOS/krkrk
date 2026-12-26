@@ -48,6 +48,7 @@
     "test:start-mutants": "node test/start.backup.mutants.ts --ref HEAD --log test/logs/start-backup-mutants.txt",
     "test:ui-react": "node test/ui/scenarios/screens.ts && node test/ui/scenarios/vote.ts && node test/ui/scenarios/demo.ts && tsc -p ui/react/tsconfig.json && tsc -p playground/tsconfig.json",
     "test:resume": "node test/twoproc/repro-resume.ts",
+    "test:powercut-node": "node test/powercut.node.ts --rounds 40 --control 8 --log test/logs/powercut-node.txt",
     "test:situations": "node docs/status/make.ts --check && node test/situations.unit.ts && node test/situations.more.unit.ts && node test/situations.node.unit.ts",
     "done": "node test/done.ts",
     "test:upgrade": "node test/upgrade.unit.ts && node test/upgrade.rc3.ts"

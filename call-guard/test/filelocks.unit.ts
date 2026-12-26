@@ -106,5 +106,13 @@ async function main() {
     await w.terminate(); if (process.platform === 'linux') { await until(m2.has, 'the thread that had it was ended'); await m2.free(); }
     console.log('ok I222 a paused process keeps its lock, a worker thread at work keeps it from its own process and from others; one that was ended does not');
   }
+  // 5. what a power cut leaves of the one that had it: any of its files is empty or not there
+  {
+    const files = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? files(path.join(d, x.name)) : [path.join(d, x.name)])).sort((a, b) => path.basename(a).replace(/[0-9a-f]{32}/g, '').localeCompare(path.basename(b).replace(/[0-9a-f]{32}/g, '')));
+    const left = async () => { const dir = dirOf('left'), k = fork(HERE, ['hold', dir], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }); await answer(k); const end = new Promise((r) => k.once('exit', r)); k.kill('SIGKILL'); await end; return dir; };
+    const n = files(await left()).length; assert.ok(n >= 6);
+    for (let i = 0; i < n; i++) for (const how of ['gone', 'empty']) { const dir = await left(), f = files(dir)[i]; if (how === 'gone') fs.rmSync(f); else fs.truncateSync(f, 0); const h = hold(fileLocks(dir), 'a'); await until(h.has, `the lock, when ${path.basename(f)} of the one that had it is ${how}`, 3_000); await h.free(); }
+    console.log(`ok I222 any of the ${n} files a dead owner left is empty or not there (a power cut): the lock is free all the same`);
+  }
   clearInterval(awake);
 }

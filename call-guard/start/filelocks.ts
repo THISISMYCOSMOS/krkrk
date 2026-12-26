@@ -52,7 +52,9 @@ function levelPresence(dir: string): Presence {
     if (!existsSync(folder)) return !w || ownerState(w) !== 'alive' || w.space !== SPACE; // cleared away: by who saw it ended, or by hand
     const db = new Level(folder, { createIfMissing: false } as any);
     try { await db.open(); await db.close(); return true; }
-    catch (e: any) { const c = e?.cause; return c?.code !== 'LEVEL_LOCKED' && c?.code !== 'LEVEL_IO_ERROR' && !/lock|too many open/i.test(String(c?.message ?? e)); } // damaged (cut while it was made): nobody has it
+    catch (e: any) { // damaged, or a file of it is missing (cut while it was made, a power cut): nobody has it. Held, or not known (no more files can be opened): not ended
+      const c = e?.cause, says = String(c?.message ?? e); return /No such file/i.test(says) || (c?.code !== 'LEVEL_LOCKED' && c?.code !== 'LEVEL_IO_ERROR' && !/lock|too many open/i.test(says));
+    }
   };
   const isGone = (r: string): Promise<boolean> => {
     if (r === run) return Promise.resolve(false); if (over.has(r)) return Promise.resolve(true);
