@@ -44,7 +44,7 @@ export interface BackupPayload {
    */
   writer?: Writer;
 }
-/** left (I193): the device that wrote it keeps its backups somewhere else since, and goes on: this one stays as it is. */
+/** left (I198): the device that wrote it keeps its backups somewhere else since, and goes on: this one stays as it is. */
 export interface Writer { device: string; n: number; place?: string; left?: true }
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */

@@ -304,7 +304,7 @@ export function createBackups(d: BackupDeps) {
     stock!.again(); look();
   }
   /**
-   * I193: this device's backups go somewhere else from now on, and it goes on: what is in the store says that it stays behind, or another device would take it for the newest.
+   * I198: this device's backups go somewhere else from now on, and it goes on: what is in the store says that it stays behind, or another device would take it for the newest.
    * Not reached: tried again at the next look.
    */
   const leave = (): Promise<void> => alone(async () => {

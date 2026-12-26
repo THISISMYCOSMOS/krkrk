@@ -2,11 +2,11 @@
 // of requests, take-overs, forgetBackup(), continueWithout(), another place, reloads, and events in the middle of a request (while the wallet asks,
 // right before the journal says "submitting"). The judge reads no verdict of the code; it knows only which requests a state came through:
 //   a  a request never goes from a state that lacks a request the other device had sent, unless a person was told on this device and pressed again
-//      after it, or the store could not be reached during that press (I163, I190)
+//      after it, or the store could not be reached during that press (I163, I195)
 //   b  an envelope of one device is only ever replaced by one of the other when that one holds everything it led to
-//   c  while the backups go to the store, every request that goes is in the envelope that is there, or at the latest when its result is told, or that says 'behind' (I162, I191)
-//   d  the wallet is not asked for a request that is stopped for the backup, when the store answered and nothing changed while it was made (I192)
-//   f  the envelope of a device that keeps its backups somewhere else since says so (I193)
+//   c  while the backups go to the store, every request that goes is in the envelope that is there, or at the latest when its result is told, or that says 'behind' (I162, I196)
+//   d  the wallet is not asked for a request that is stopped for the backup, when the store answered and nothing changed while it was made (I197)
+//   f  the envelope of a device that keeps its backups somewhere else since says so (I198)
 //   e  there is a way on: from wherever it ended, the buttons the sentences name lead to a request that goes
 //   node test/backup-two.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/backup-two.prop.ts          SURVEY=1 node test/backup-two.prop.ts
 import './fast-kdf.ts';

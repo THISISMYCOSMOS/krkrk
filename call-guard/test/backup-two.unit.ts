@@ -1,4 +1,4 @@
-// Two devices of one person, or two tabs of one, and a store that loses, delays or refuses (INVARIANTS I163, I190-I194): who goes on, who is
+// Two devices of one person, or two tabs of one, and a store that loses, delays or refuses (INVARIANTS I163, I195-I198): who goes on, who is
 // told, and when the wallet is not asked at all. The random search over the same is test/backup-two.prop.ts.
 // node test/backup-two.unit.ts [part of a name]: only those.
 import './fast-kdf.ts';
@@ -176,10 +176,13 @@ test('8 what is stopped for certain is stopped before the wallet: a new payment,
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, [...p.codes][0])).ok); assert.equal(said(await s.transfer(pays('3'))), STOP.other); assert.equal(d.asked, 2); s.stop(); b.stop();
 });
 test('8 a first request, a deployment and a new signing key: with the store down nobody proves and no window opens', async () => {
-  const { io, p, d } = world(); let asked = 0; const hooks: Hooks = { asked: () => { asked++; } }, chain = new Contracts(io), tools = chain.tools(); let replaced = 0; const s = await p.open(d, { hooks, more: { ...QUICK, authority: { ...tools, replace: async (...a) => { replaced++; return tools.replace(...a); } } } }); await p.ready(s);
+  const { io, p, d } = world(); let asked = 0; const hooks: Hooks = { asked: () => { asked++; } }, chain = new Contracts(io), tools = chain.tools(); let replaced = 0, during: (() => void) | undefined; const s = await p.open(d, { hooks, more: { ...QUICK, authority: { ...tools, replace: async (...a) => { replaced++; during?.(); return tools.replace(...a); } } } }); await p.ready(s);
   p.shelf.mode = 'error'; const c = await fresh(s), made = d.made.length; assert.equal(said(await c.vote('1')), STOP.gone); assert.equal(asked, 0); assert.equal(said(await s.deploy(DEPLOY)), STOP.gone); assert.equal(asked, 0); assert.equal(d.made.length, made, 'no deployment was even made'); p.shelf.mode = 'up';
   assert.equal(said(await c.vote('1')), 'ok'); const x = await s.deploy(DEPLOY); assert.ok(x.ok); if (!x.ok) throw 0; await wait(30); const key = await s.vault.getSigningKey(x.contractAddress as any); chain.at.set(x.contractAddress, { key: nameOf(key as any), counter: 0n }); const press = () => s.replaceAuthority({ contractAddress: x.contractAddress, compiledContract: DEPLOY.compiledContract });
-  p.shelf.mode = 'silent'; assert.equal(said(await press()), STOP.gone); assert.equal(replaced, 0); p.shelf.mode = 'up'; assert.equal(said(await press()), 'ok'); assert.equal(replaced, 1); s.stop();
+  p.shelf.mode = 'silent'; assert.equal(said(await press()), STOP.gone); assert.equal(replaced, 0); p.shelf.mode = 'up';
+  // it goes down while the window is open: the new key is in no backup, so it is not handed over
+  const at = chain.at.get(x.contractAddress)!.key; during = () => { p.shelf.mode = 'error'; }; assert.equal(said(await press()), STOP.gone); assert.equal(chain.at.get(x.contractAddress)!.key, at); during = undefined; p.shelf.mode = 'up';
+  assert.equal(said(await press()), 'ok'); assert.equal(replaced, 2); s.stop();
 });
 test('8 taken over from, and this page has not heard: the first request already is stopped before the proof', async () => {
   const { a, ca, b, d } = await two(); let asked = 0; void asked; const n = d.life.steps.filter((x) => x.startsWith('calls put')).length; assert.equal(said(await ca.vote('2')), STOP.other); assert.equal(d.life.steps.filter((x) => x.startsWith('calls put')).length, n, 'nothing was built'); a.stop(); b.stop();
