@@ -147,7 +147,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   }
   const made: StartEnvironment = {
     journal: new FileJournalStore(at('journal'), password), deployJournal: new FileJournalStore(at('deploys'), password), transferJournal: new FileJournalStore(at('payments'), password),
-    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, ...(code ? { code } : {}), ...own,
+    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: true, ...(code ? { code } : {}), ...own,
   };
   const pieces = wrap ? wrap(made) : made;
 

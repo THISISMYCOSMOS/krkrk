@@ -151,8 +151,8 @@ export interface BackupDeps {
   auto?: AutoFile; fileMs?: number;
   /** backup: 'first'. Without it nothing here holds up a request. */
   first?: boolean;
-  /** Every request waits for its envelope, not only the first ones (I162). */
-  strict?: boolean;
+  /** I248: every request waits for its envelope where the page writes it by itself (a store, a chosen file). true: also where its person saves a file by hand. false: only the first ones of a contract, as before 0.2.0. */
+  strict?: boolean; /** ./node: nobody presses a button here. */ program?: boolean;
   store?: BackupStore; keys: KeyStore; share?: ShareSheet; /** Instead of one drawn here (StartEnvironment.code). */ code?: string;
   onNeeded?: (need: BackupNeed) => void; onGate?: (e: BackupGateEvent) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
@@ -435,6 +435,7 @@ export function createBackups(d: BackupDeps) {
     if (code === 'changed-elsewhere') return k!.other === 'gone' ? { code: 'backup-missing', what: 'storeLost' } : elsewhere(k!) ?? SAYS.device;
     if (bare !== undefined && (code === null || code === 'backup-stale' || code === 'backup-missing')) return codeOfCause(bare) === 'storage-full' ? { code: 'storage-full', what: 'copyFull' } : { code: 'storage-unavailable', what: 'copyFailed' };
     if (code !== 'restore-unfinished' && d.first && k?.without && now.size) return { code: 'backup-without' };
+    if (code === null && d.first && k?.place === 'store' && now.size && stock?.unfit()) return { code: 'app-config' }; // (I248: all is in there, but no request goes with such a store any more)
     if (code === null) return d.first && k?.confirmed === 'later' && now.size ? { code: 'backup-code-unconfirmed' } : null;
     if ((code === 'backup-stale' || code === 'backup-missing') && itself && (d.first || k?.place === 'store')) return { code: k?.place === 'store' && stock?.unfit() ? 'app-config' : 'backup-behind' };
     if (code === 'backup-stale' && d.first && holds) return { code, notes: ['changedSince'], n: since(holds, now) };
@@ -468,8 +469,8 @@ export function createBackups(d: BackupDeps) {
           const hash = await hashOf(b.text), put = f === stock ? await stock.write(b.text, b.n) : await (f as AutoFile).write(b.text);
           if (put !== true) { if (put) await verdict(put); else if (f !== stock) await stateOf(f); return null; } // (what was found, noted now: the store may not answer the next time)
           const ids = Object.keys(b.going); if (ids.length || k?.going?.length) await vault.record<Going>('going', () => b.going);
-          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
-          behind.clear(); plainBehind.clear();
+          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : []), ...(c.confirmed ? ['without' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
+          behind.clear(); plainBehind.clear(); // (I248: and "without" was for as long as the place took nothing)
           return b;
         });
         failing = done === null; return done;
@@ -570,7 +571,7 @@ export function createBackups(d: BackupDeps) {
   const notThere = async (k: Kept): Promise<BackupFirstError> => {
     if (k.place === 'store' && stock?.unfit()) return stop({ code: 'app-config' }, false, stock.unfit());
     const s = k.place === 'window' && d.auto ? await within(d.auto.state(), () => 'off' as const).catch(() => 'off' as const) : 'off';
-    return s === 'paused' ? stop({ code: 'backup-first', what: 'fileFirstAllow' }) : s === 'other' ? stop({ code: 'backup-first', what: 'fileTaken' }) : stop({ code: 'backup-first', what: 'notWritten' }, false);
+    return s === 'paused' ? stop({ code: 'backup-first', what: 'fileFirstAllow' }) : s === 'other' ? stop({ code: 'backup-first', what: 'fileTaken' }) : stop({ code: 'backup-first', what: 'notWritten', notes: [d.program ? 'otherWayProgram' : 'otherWay'] }); // (I248: with the button that leads on when waiting does not help)
   };
   /** The store is asked whether another device went on, for ms at most; false: it did not answer. Throws when one did. asking: it was asked already, for this press. */
   async function askWhose(ms: number, asking = askStore()): Promise<boolean> {
@@ -590,7 +591,7 @@ export function createBackups(d: BackupDeps) {
     if (!d.first) return;
     const why = await notReady(at.address, !!at.deploy || !!at.plain); if (why) throw stop(why, why.what !== 'notWritten');
     if (asks(await read()) && !(asking && Math.abs(Date.now() - asking.at) < LATER_MS)) askNow(); const asked = asking?.s; asking = undefined; // (an older answer is another press's)
-    const k = (await read())!, now = await stored(), itself = !k.without && k.place !== 'hand', none = at.plain ? !k.auto : lacks(k.auto, now, at.address), must = itself && (d.strict || !!at.deploy || none);
+    const k = (await read())!, now = await stored(), itself = !k.without && k.place !== 'hand', none = at.plain ? !k.auto : lacks(k.auto, now, at.address), must = itself && (d.strict !== false || !!at.deploy || none);
     if (asks(k) && !await askWhose(must && k.place === 'store' ? FILE_MS : Math.min(LATER_MS, 500), asked) && must && k.place === 'store') throw await notThere(k);
     if (!must) return;
     const shut = k.place === 'window' && ['paused', 'other'].includes(await within(d.auto!.state(), () => 'off' as const).catch(() => 'off' as const));
@@ -613,7 +614,7 @@ export function createBackups(d: BackupDeps) {
   };
   /**
    * I162: a request is about to be journaled as sent (GuardOptions.beforeHandOver), or a new signing key to be handed over: the envelope that
-   * holds it is written first. The first envelope of a contract, or with a new signing key, must be there: else nothing goes. A later one is
+   * holds it is written first, and must be there: else nothing goes (I248). With strict: false only the first envelope of a contract, or with a new signing key, must; a later one is
    * waited for LATER at most; then the request goes, its result says 'behind', and the write is tried again. Throws BackupFirstError.
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
@@ -623,7 +624,7 @@ export function createBackups(d: BackupDeps) {
     const fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh || !!at.steps || plain); if (why) throw stop(why, why.what !== 'notWritten');
     const k = (await read())!; if (asks(k) && (k.without || k.place !== 'store')) await askWhose(Math.min(LATER_MS, 500)); // (the write below asks it itself)
     if (k.without) return;
-    const byItself = k.place !== 'hand', must = d.strict || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address)), leads = at.steps || plain ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
+    const byItself = k.place !== 'hand', must = (byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address)), leads = at.steps || plain ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
     if (!byItself && !must) return;
     if (entry) going.set(entry.id, entry);
     const inIt = async (b: Extract<Built, { ok: true }>) => !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
@@ -633,8 +634,12 @@ export function createBackups(d: BackupDeps) {
       if (how === 'no') { if (entry) going.delete(entry.id); throw stop({ code: 'backup-first', what: 'fileNotSaved' }, false); }
       if (await inIt(how)) return; // (else one that was made before this request came)
     }
-    const w = writeAuto(), b = await within(w, () => null, must ? FILE_MS : LATER_MS), said = await read();
-    if (!said?.other && b?.ok && await inIt(b)) return;
+    let w: Promise<Built | null>, b: Built | null, said: Kept | null; const till = performance.now() + (must ? FILE_MS : LATER_MS);
+    for (let round = 0; ; round++) {
+      w = writeAuto(); b = await within(w, () => null, Math.max(0, till - performance.now())); said = await read();
+      if (!said?.other && b?.ok && await inIt(b)) return;
+      if (said?.other || !b?.ok || round === 4 || performance.now() >= till) break; // (it was written, and lacks what came in the meantime, say the new key of a key change pressed at the same moment: once more, I249)
+    }
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
     if (said?.other || must) { if (entry) going.delete(entry.id); if (said?.other === 'gone') warned = 'gone'; throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
@@ -672,7 +677,7 @@ export function createBackups(d: BackupDeps) {
   const setUpBackup = (o: { with?: BackupPlace } & BackupScreen = {}): Promise<SetUpResult> => setting ??= through(o).finally(() => { setting = null; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
-    const w = atHand, b = await setUp(o); if (!b.ok) return b;
+    const w = atHand, b = await setUp(o); if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
     if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
     if (w) given(b.how === 'store' || b.how === 'window' ? 'moved' : w.b); // I205
     if (b.confirmed || !o.showCode || !o.ask) return b;
@@ -682,6 +687,15 @@ export function createBackups(d: BackupDeps) {
       const c = await confirmCode(typed); if (c.ok) return { ...b, confirmed: true, advice: c.advice };
       code = c.code; text = c.advice.text;
     }
+  }
+  /** When the store last gave no answer to a press: the next look at it is a short one, or one button would wait three times. */
+  let dark = -Infinity;
+  const numberOf = (typed: string) => typed.normalize('NFKC').replace(/\D/g, '');
+  /** I248: the store does not answer, and no request goes without it: the same screen offers what else there is. Anything but the two numbers changes nothing. */
+  async function wayOn(b: Extract<SetUpResult, { ok: false }>, o: BackupScreen): Promise<SetUpResult> {
+    dark = performance.now(); const typed = numberOf(await o.ask!(say({ code: 'backup-store-unreachable', what: o.saveFile ? 'storeWays' : 'storeWait' }).text) ?? '');
+    if (typed === '1' && o.saveFile) return through({ ...o, with: 'file' });
+    return typed === '2' ? { ok: false, advice: await continueWithout() } : b;
   }
   async function setUp(o: { with?: BackupPlace }): Promise<SetUpResult> {
     const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s), ...(s.code === 'app-config' && stock?.unfit() ? { error: stock.unfit() } : {}) });
@@ -726,7 +740,7 @@ export function createBackups(d: BackupDeps) {
     const now = await read(); return now?.other ? elsewhere(now) : b ? b.why : { code: stock?.unfit() ? 'app-config' : 'backup-store-unreachable' };
   }
   /** What is kept, after the store was asked once more when there is a reason to (not reached: what is known has to do). */
-  async function known(ms = FILE_MS): Promise<Kept | null> { const k = await read(); if (asks(k) && (!k!.other || k!.other === 'gone')) await within(askStore(), () => null, ms).catch(() => null); return read(); }
+  async function known(ms = FILE_MS): Promise<Kept | null> { const k = await read(); if (asks(k) && (!k!.other || k!.other === 'gone')) await within(askStore(), () => null, performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms).catch(() => null); return read(); }
 
   let group: number | null = null, wrong = 0;
   /** I165: which part of the hidden code to ask for: one of its first six groups, another one each time. The seventh only checks the others, so who wrote down that one has nothing. */
@@ -882,13 +896,13 @@ export function createBackups(d: BackupDeps) {
    * file null: from the store, with the code alone (I164). Whoever restored last goes on: the device puts its own envelope there at once,
    * and the one that wrote there before finds that out before its next request.
    */
-  async function restoreBackup(file: Blob | string | null, typed: string, turn = 1): Promise<RestoreResult> {
+  async function restoreBackup(file: Blob | string | null, typed: string, turn = 1, /** A file was restored a moment ago: nobody has to be told to look for one (I198). */ hadFile = false): Promise<RestoreResult> {
     if (file !== null || !d.store) {
       const r = await restore(file as Blob, typed);
       // an app with a store: this device writes there from now on, after what is there already. Not reached: its next request asks for the backup
       if (r.ok && stock && d.first) try {
         const k = await read(), why = k?.confirmed === true && !k.place ? await intoStore() : null;
-        if (why === SAYS.device) { const newer = await restoreBackup(null, k!.code!); if (!newer.ok) return newer; }
+        if (why === SAYS.device) { const newer = await restoreBackup(null, k!.code!, 1, true); if (!newer.ok) return newer; }
       } catch { /* as if it was not reached */ } finally { told = '\0'; look(); }
       return r;
     }
@@ -906,7 +920,7 @@ export function createBackups(d: BackupDeps) {
       if (await movedFrom(code, payload.network)) { const newer = await asked(d.store, FILE_MS).get(await placeOf(code)).catch((e) => { throw new StoreError('get() failed', e); }); if (newer) { there = newer; id = await placeOf(code); w = (await openBox(newer.text, code, keys)).payload.writer; } }
     } catch (error) { if (error instanceof StoreError) return no({ code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); return no({ code: 'backup-unreadable', what: 'storeDamaged' }, error); }
     if (w?.place !== id) return no({ code: 'backup-unreadable', what: 'storeDamaged' }, new StoreError('the envelope there was written for another place'));
-    if (w.left && w.device !== mine?.device && toldLeft !== there.text) { toldLeft = there.text; return no({ code: 'backup-older', what: 'leftBehind' }); }
+    if (w.left && w.device !== mine?.device && toldLeft !== there.text && !hadFile) { toldLeft = there.text; return no({ code: 'backup-older', what: 'leftBehind' }); }
     const r = await restore(there.text, code, keys, { n: w.n, device: w.device, hash: await hashOf(there.text) }); if (!r.ok) return r;
     await noteBeside(); stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended): what it wrote is taken as well

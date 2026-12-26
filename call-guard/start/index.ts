@@ -101,7 +101,11 @@ export interface StartOptions {
    * recovery code. With it the code alone brings everything back. Without it: a file the browser writes by itself, or one the person saves.
    */
   backupStore?: BackupStore;
-  /** Every request waits until the backup holds it, also the later ones on a contract: no backup place, no request. */
+  /**
+   * Whether a request waits until the backup holds it. Without it (I248): always where the page writes the backup by itself (`backupStore`, a chosen file): not
+   * written, not sent, and the person is asked whether to wait, save a file, or go on without. true: also where the person saves a file by hand, every time.
+   * false: only the first request of a contract, deployments, payments; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
+   */
   strict?: boolean;
   /** For the app's own numbers: how many presses the backup held up, and how many of them went on. Sent nowhere by this package. */
   onBackupGate?: (e: BackupGateEvent) => void;
@@ -162,6 +166,8 @@ export interface StartEnvironment {
   autoFile?: AutoFile;
   /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
   aside?: AsideStore;
+  /** ./node: a program, with nobody at a button. A few sentences say something else then. */
+  program?: boolean;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
@@ -586,7 +592,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     aside: closing.aside, counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key || (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function')) return false; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
-    first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
+    first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),

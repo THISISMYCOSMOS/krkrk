@@ -810,8 +810,17 @@ export const SAY = {
     en: 'Now that you have the backup file, the request is sent. Keep this file instead of the older one.',
   },
   notWritten: {
-    ko: '백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요.',
-    en: 'This request was not sent, because the backup could not be written first. Please press again.',
+    ko: '백업을 먼저 저장하지 못해서 이 요청은 보내지 않았어요. 잠시 뒤에 다시 눌러 주세요.',
+    en: 'This request was not sent, because the backup could not be saved first. Please press again in a little while.',
+  },
+  /** 'backup-store-unreachable' (I248): the backup screen asks, with a field for one line of text. */
+  storeWays: {
+    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 지금 계속하려면 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now, type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+  },
+  storeWait: {
+    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
   fileFirstAllow: {
     ko: '브라우저가 백업 파일에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
@@ -999,6 +1008,12 @@ export const NOTE = {
   },
   /** Stores the app put together itself: nothing here could begin beside them. */
   asideTeam: { ko: '이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.', en: 'Please do not clear this device\'s data, and tell the app\'s team.' },
+  /** I248: after 'notWritten': a place that stays away must not hold a person for ever. The second one: a program, with nobody at a button. */
+  otherWay: { ko: '계속 이러면 백업 버튼을 눌러 다른 방법을 골라 주세요.', en: 'If this goes on, press the backup button and choose another way.' },
+  otherWayProgram: {
+    ko: '계속 이러면 백업을 두는 곳(backupDir이나 backupStore)이 붙어 있고 자리가 남았는지 봐 주세요. 백업 없이 보내려면 continueWithout()을 불러요.',
+    en: 'If this goes on, check that the place of the backups (backupDir or backupStore) is there and has room. To send without a backup, call continueWithout().',
+  },
   /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
   usedElsewhere: {
     ko: '다른 기기에서 이 앱을 썼다면 새로 만들지 말고, 그 기기의 복구 코드로 먼저 복구해 주세요.',

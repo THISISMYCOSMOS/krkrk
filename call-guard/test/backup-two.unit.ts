@@ -212,8 +212,10 @@ test('4 steps on a contract without private data are all that knows what is done
   const w = new Together(), hooks: Hooks = {}; w.more = QUICK; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true }); let n = 0; hooks.asked = () => { if (++n === 2) w.p.shelf.mode = 'error'; };
   const r = await c.steps(NAME, THREE); assert.equal(told(r), '2: not-sent backup-first again'); assert.deepEqual([n, ...w.a.times()], [2, 1, 0, 0]); w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
 });
-test('4 steps on a contract with private data, the store down: each goes as any later request does, and the result of the steps says that the backup is behind', async () => {
-  const w = new Together(); w.more = { timing: { ...QUICK.timing, laterMs: 3_000, retryMs: 60_000 } }; const s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); assert.equal(said(await c.callTx.reveal(0n)), 'ok'); await wait(60);
+test('4 steps on a contract with private data, the store down: none goes; strict: false: each goes as any later request does, and the result of the steps says that the backup is behind', async () => {
+  const v = new Together(); v.more = QUICK; const y = await v.open(); await v.p.ready(y); const cy = await room(y, { fresh: true }); assert.equal(said(await cy.callTx.reveal(0n)), 'ok'); await wait(60); v.p.shelf.mode = 'error'; assert.equal(told(await cy.steps(NAME, THREE)), '1: not-sent backup-first again'); assert.deepEqual(v.a.times(), [1, 0, 0]);
+  v.p.shelf.mode = 'up'; assert.equal(told(await cy.steps(NAME, THREE)), 'ok'); assert.deepEqual(v.a.times(), [2, 1, 1]); y.stop();
+  const w = new Together(); w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, laterMs: 3_000, retryMs: 60_000 } }; const s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); assert.equal(said(await c.callTx.reveal(0n)), 'ok'); await wait(60);
   w.p.shelf.mode = 'error'; const r = await c.steps(NAME, THREE); assert.equal(told(r), 'ok'); assert.equal(r.backup, 'behind'); w.p.shelf.mode = 'up'; const x = await c.steps(`${NAME} 2`, THREE); assert.equal(told(x), 'ok'); assert.equal(x.backup, undefined); s.stop();
 });
 test('8 replaceAuthority() while a deployment is open: that one does not open the gate', async () => {
@@ -241,9 +243,9 @@ test('10 a write that was given up lands after forgetBackup(): taken away again'
 });
 
 test('I209 a store that cannot keep two devices apart is refused before a request of its own goes: no version, or one that put() does not heed', async () => {
-  for (const [set, why, first] of [[(s: any) => { s.versions = false; }, /without its version/, true], [(s: any) => { s.deaf = 'null'; }, /ifVersion was null/, true], [(s: any) => { s.deaf = 'old'; }, /an older one/, false]] as const) {
-    const { io, p, d } = world(); set(p.shelf); const a = await p.open(d); await p.ready(a); const ca = await fresh(a), r = await ca.vote('1');
-    // (the last of the three shows only once something newer is there)
+  for (const [set, why, first] of [[(s: any) => { s.versions = false; }, /without its version/, true], [(s: any) => { s.deaf = 'null'; }, /ifVersion was null/, true], [(s: any) => { s.deaf = 'old'; }, /an older one/, true], [(s: any) => { s.deaf = 'old'; }, /an older one/, false]] as const) {
+    const { io, p, d } = world(); set(p.shelf); const a = await p.open(d, first ? {} : { opts: { strict: false } }); await p.ready(a); const ca = await fresh(a), r = await ca.vote('1');
+    // (the last one, strict: false: it shows only once something newer is there)
     if (first) { assert.equal(said(r), 'not-sent app-config'); assert.match(String(r.error), why); assert.equal(sent(io).length, 0, 'nothing went'); }
     else { await until('found out', () => a.notices.at(-1) === 'app-config', 4_000); }
     const n = sent(io).length, again = await ca.vote('2'); if (first) assert.equal(sent(io).length, n); else assert.ok(['ok behind', 'not-sent app-config'].includes(said(again)), said(again));

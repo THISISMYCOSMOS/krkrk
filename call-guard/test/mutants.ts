@@ -578,7 +578,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SA, from: "export function codeOfCause(err: unknown): AdviceCode | undefined { const why = whyOf(err); return why === 'again' ? undefined : why?.code; }", to: 'export function codeOfCause(err: unknown): AdviceCode | undefined { return undefined; }' }] },
   { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SA, from: "  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };\n", to: '' }] },
+    { file: SA, from: "if (fault !== undefined && fault !== 'again' && STAYS.has(fault.code)) return { advice: fault.code === 'app-outdated'", to: "if (false as boolean && fault !== undefined && fault !== 'again') return { advice: fault.code === 'app-outdated'" }] },
   { id: 'X134', name: 'ACCEPTANCE-RC3 #9: 정리가 던진 오류의 이름을 결과에 안 실음 (앱이 까닭을 모름)', inv: '시작 길', tests: START_TESTS, patches: [
     { file: G, from: "journal: 'kept', ...faultOf(err) };", to: "journal: 'kept' };" }] },
   { id: 'X135', name: 'ACCEPTANCE-RC3: 없는 계약 주소를 먼저 묻지 않음 (join()이 끝없이 기다리거나 백업을 찾으라 함)', inv: '시작 길', tests: START_TESTS, patches: [
