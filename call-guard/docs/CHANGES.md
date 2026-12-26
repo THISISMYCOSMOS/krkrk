@@ -20,7 +20,7 @@
 - **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
 - **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
 - **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
-- **이어지는 단계 (I187–I189).** `contract.steps(name, [...])`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요.
+- **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.
 - **함께 쓸 때.** 결제와 단계도 백업을 기다려요. 비공개 데이터가 없는 계약도 단계면 기다려요. 백업을 못 써서 멈춘 결제와 단계는 "보냈다"고 하지 않아요. 두 기기가 같은 결제나 단계를 시작만 했으면 `takeOver()`가 다른 기기의 것으로 이어 가요. 단계 하나에 넘기기 전 백업 쓰기는 두 번이 아니라 한 번이에요. 시작 길의 `StepsOutcome`에 `setUp`·`backup`이 있어요.
 
 **고친 것**

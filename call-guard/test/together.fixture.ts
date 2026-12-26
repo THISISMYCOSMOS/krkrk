@@ -3,17 +3,17 @@
 // writes. What is asked every time is read off the chain; what an envelope is worth is asked by restoring it on a device that has nothing.
 import assert from 'node:assert/strict';
 import type { Recovery, StartSession } from '../start/index.ts';
-import type { StepsOutcome, Step } from '../start/steps.ts';
+import type { StepsOutcome } from '../start/steps.ts';
 import type { TransferOutcome, TransferOutput } from '../start/transfer.ts';
 import { block, edit, memoryWorld, type More } from './deploy.fixture.ts';
 import { Paper, Person, type Page } from './backup-first.fixture.ts';
 import { rawVault, type Hooks } from './start.fixture.ts';
-import { Auction, SPEC, STEPS, find, sdkFor } from './steps.fixture.ts';
+import { Auction, SPEC, STEPS, THREE, each, find, sdkFor } from './steps.fixture.ts';
 import { Bank, NIGHT, PayDevice, type Ways } from './transfer.fixture.ts';
 
 export const BOB = 'mn_addr_undeployed1bobbobbob', ORDER = 'order-7731', NAME = 'settle:77';
 export const out = (value = 5n, recipient = BOB): TransferOutput => ({ kind: 'unshielded', type: NIGHT, value, recipient });
-export const THREE: Step[] = STEPS.map((s) => (c) => c.callTx[s](7n)), PLAIN = { contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract };
+export const PLAIN = { contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract };
 
 export interface Opened extends Page { rows: Recovery[]; /** Rows of payments and of steps, as "outcome code". */ told(): string[] }
 export class Together {
@@ -51,4 +51,4 @@ export const said = (r: TransferOutcome | StepsOutcome | { ok: boolean }): strin
 export const room = async (s: StartSession, o: { fresh?: boolean; plain?: boolean } = {}) => { const j = o.plain ? await s.join(PLAIN) : o.fresh ? await s.joinAsNew(SPEC, { votes: 0, secret: 's' }) : await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${String((j as any).error)}`); if (!j.ok) throw 0; return j.contract; };
 /** A record the start path keeps in the vault, wherever it is ('(payment)', '(steps)'). */
 export const record = async (s: StartSession, id: string) => { for (const e of (await s.vault.list()).entries) if (e.privateStateId === id) { const x = await rawVault(s.vault).forContract(e.contractAddress).get(id); if (x) return x; } return null; };
-export { Paper, PayDevice, SPEC, STEPS, block, edit };
+export { Paper, PayDevice, SPEC, STEPS, THREE, block, each, edit };

@@ -643,14 +643,14 @@ export const SAY = {
     ko: '지갑 계정이 이 페이지를 열 때와 달라서 결제하지 않았어요. 결제할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
     en: 'The wallet account is not the one this page was opened with, so nothing was paid. Please choose the account to pay with in your wallet, reload this page and try again.',
   },
-  // contract.steps() (I187-I189): 'saved' when all of them were done with nobody looking, 'app-bug' for the same name with another number of steps
+  // contract.steps() (I187-I189): 'saved' when all of them were done with nobody looking, 'app-bug' for the same name with steps that do not begin with those that are done (I191)
   stepsDone: {
     ko: '{of}단계가 모두 끝났어요. 다시 하지 않아도 돼요.',
     en: 'All {of} steps are done. There is no need to do them again.',
   },
   stepsChanged: {
-    ko: '하던 일의 단계 수가 앱에서 바뀌어서 이어 하지 않았어요. 앱 운영자에게 알려 주세요.',
-    en: 'The app changed the number of steps in this piece of work, so it did not go on. Please tell the app\'s team.',
+    ko: '하던 일의 단계가 앱에서 바뀌어서 이어 하지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'The app changed the steps of this piece of work, so it did not go on. Please tell the app\'s team.',
   },
   /** 'join-failed', from join({ adopt }): the app's function for the old store threw or did not answer (I180): never "no data here". */
   adoptFailed: {

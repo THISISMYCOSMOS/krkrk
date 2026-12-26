@@ -127,18 +127,19 @@ const cg = await startCallGuard({ ...options, wallet });
 Work made of several calls in order, such as settling an auction. Called one by one with `callTx` and pressed again from the start after a cut, the contract refuses the first call for ever, or, where it does not check, takes it twice. `steps` writes down which steps are done and goes on from the next one.
 
 ```ts
-const r = await contract.steps(`settle:${auctionId}`, [
-  (c) => c.callTx.reveal(auctionId),
-  (c) => c.callTx.claimItem(auctionId),
-  (c) => c.callTx.claimProceeds(auctionId),
-]);
+const r = await contract.steps(`settle:${auctionId}`, {
+  reveal: (c) => c.callTx.reveal(auctionId),
+  item: (c) => c.callTx.claimItem(auctionId),
+  money: (c) => c.callTx.claimProceeds(auctionId),
+});
 if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r.step: 멈춘 단계
 ```
 
-- **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work. The same name with another number of steps is `app-bug`, and nothing is sent. If a new version changes the order or the content of the steps, change the name too: that is not noticed.
+- **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work.
+- **The name of each step.** Your app names every step, like `reveal` and `item`. What is done is written down by that name, not by its place. So a new version of your app may add, leave out or reorder steps that are not done yet, and the work goes on. Keep the names and the order of those that are done. A list that does not begin with them is `app-bug` and nothing is called; `r.error.done` holds the names of what is done. A step that keeps its name and does something else cannot be noticed: give it another name. An array, or a name that is only a number, is refused.
 - **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
 - **Nothing goes by itself.** Opened again, `steps-left` ("1 of 3 steps are done") comes in `cg.recovered` and `onChange`, with `steps: { name, done, of }`. The same button goes on.
-- **The step it stopped at.** You get that call's own sentence and `sendAgain`. While a call could still land it is not made again. Where there is no room to write it down, it is not made.
+- **The step it stopped at.** You get that call's own sentence and `sendAgain`. While a call could still land it is not made again, also when its arguments differ at every press (a new salt). A step the wallet refused, pressed again, goes as a new transaction only after the time the first one needs to show up on the chain (30 seconds from the refusal); the proof is made meanwhile. Where there is no room to write it down, it is not made.
 - **Backup.** How far it got travels in the backup, so another device goes on. A file does not know the steps done after it was made. Each piece of work counts as one item in a backup (up to 10,000 in a file).
 - **When you do not need it.** If the contract shows how far the work is, reading the ledger before each call and skipping what is done works too.
 - **What was checked.** Three steps, cut at nine points. Called one by one and pressed again from the start, a contract that keeps the order never got done in 9 of 9, and one that does not check took a call twice in 9 of 9. With `steps`, both contracts were done after one more press and nothing landed twice (`test/logs/steps-probe.txt`, a fake chain). On a local devnet the nine points were cut 28 times, each at least three times: all 28 were done after one more press, and the chain's own count rose by exactly three (`test/logs/move-devnet.txt`).

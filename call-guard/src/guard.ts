@@ -461,6 +461,20 @@ const noteRefused = (id: string, at: number, nth: number) => {
   REFUSED_AT.delete(id); REFUSED_AT.set(id, { at, nth });
   if (REFUSED_AT.size > 256) REFUSED_AT.delete(REFUSED_AT.keys().next().value!); // oldest first: its window is long over
 };
+/**
+ * I35 (ACCEPTANCE-RC3 #2): how long ago, at least, the wallet refused `s`, as of `at` (monotonic) and `wall`. Refused in
+ * this page or process: the monotonic clock says it, no clock jump matters. Refused elsewhere (another tab, before a
+ * reload): what this call spent since it began counts (the refusal is older than that), and more only if the device
+ * clock AND the chain's own time both say so. A device clock that jumped ahead alone does not end the window; one set
+ * back, or ahead of the chain, costs the whole window from this call's start and no more. (start/steps.ts asks too: I190.)
+ */
+export function waitedSince(s: JournalEntry, began: number, at: number, wall: number, chainMs: number | undefined): number {
+  const here = REFUSED_AT.get(s.id);
+  if (here !== undefined && here.nth === (s.resent ?? 0) && here.at <= at) return at - here.at;
+  const refused = Date.parse(s.refused ?? '');
+  const both = Number.isFinite(refused) && chainMs !== undefined ? Math.min(wall, chainMs) - refused : 0;
+  return Math.max(at - began, Number.isFinite(both) ? both : 0);
+}
 
 export interface GuardOptions {
   journal: JournalStore;
@@ -1599,20 +1613,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   };
   /** I50: the press that is held, once: the request landed before, and this error is where the person hears it. */
   const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before${stateless(e) ? '' : ' and its private state is saved'}, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, alike({ ...x, reason: 'landed-untold' }, x));
-  /**
-   * I35 (ACCEPTANCE-RC3 #2): how long ago, at least, the wallet refused `s`, as of `at` (monotonic) and `wall`. Refused in
-   * this page or process: the monotonic clock says it, no clock jump matters. Refused elsewhere (another tab, before a
-   * reload): what this call spent since it began counts (the refusal is older than that), and more only if the device
-   * clock AND the chain's own time both say so. A device clock that jumped ahead alone does not end the window; one set
-   * back, or ahead of the chain, costs the whole window from this call's start and no more.
-   */
-  function waitedSince(s: JournalEntry, began: number, at: number, wall: number, chainMs: number | undefined): number {
-    const here = REFUSED_AT.get(s.id);
-    if (here !== undefined && here.nth === (s.resent ?? 0) && here.at <= at) return at - here.at;
-    const refused = Date.parse(s.refused ?? '');
-    const both = Number.isFinite(refused) && chainMs !== undefined ? Math.min(wall, chainMs) - refused : 0;
-    return Math.max(at - began, Number.isFinite(both) ? both : 0);
-  }
   /**
    * I35 (REPORT §1): right before a new call's bytes go, the refused calls moved aside are asked once more. One the chain
    * now shows landed stops the new call (not sent: RefusedCallLandedError, settled first); no chain answer stops it too

@@ -4,17 +4,17 @@
 //   again     the three calls from the start, stop at the first that is not ok                    (what an app does today)
 //   go on     the same, and 'already-done' counts as done
 //   ledger    before each call the app asks the chain whether it is done (possible only where the contract shows it)
-//   steps     room.steps(name, [...])
+//   steps     room.steps(name, { ... })
 // Contracts: one that takes each call once and in order (guarded), one that takes whatever comes (open).
 //   node test/steps.probe.ts [--ways again,go on] [--log test/logs/steps-probe.txt]
 import './fast-kdf.ts';
 import { writeFileSync } from 'node:fs';
-import { Auction, Device, POINTS, STEPS, cutAt, lands, memoryWorld, openOn, room } from './steps.fixture.ts';
+import { Auction, Device, POINTS, STEPS, cutAt, each, lands, memoryWorld, openOn, room } from './steps.fixture.ts';
 
 const args = process.argv.slice(2), opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; }, MAX = 5;
 type Way = 'again' | 'go on' | 'ledger' | 'steps';
 const press = async (way: Way, c: any, a: Auction): Promise<string> => {
-  if (way === 'steps') { const r = await c.steps('settle:1', STEPS.map((s) => (x: any) => x.callTx[s](1))); return r.ok ? 'done' : `${r.advice.code} at ${r.step}`; }
+  if (way === 'steps') { const r = await c.steps('settle:1', each((s) => (x: any) => x.callTx[s](1))); return r.ok ? 'done' : `${r.advice.code} at ${r.step}`; }
   for (const [i, s] of STEPS.entries()) { if (way === 'ledger' && a.done()[i]) continue; const r = await c.callTx[s](1); if (!r.ok && !(way !== 'again' && r.status === 'already-done')) return `${r.advice.code} at ${i + 1}`; }
   return 'done';
 };

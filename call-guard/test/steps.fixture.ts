@@ -2,11 +2,16 @@
 // device whose page can be killed at any of nine points: before the hand-over of a call, right after it, or when it is in a block and
 // nobody was told, for each of the three. The chain holds which call every transaction made, so "landed twice" is read off the chain.
 import { startCallGuard, type JoinResult, type StartSession } from '../start/index.ts';
-import type { CallOutcome } from '../start/index.ts';
+import type { CallOutcome, Step, Steps } from '../start/index.ts';
 import { Device, block, edit, memoryWorld, pageLiveness, sdkOf, chainOf, type More, type WorldIo } from './deploy.fixture.ts';
 import { ADDR, PW, fakeProviders, type Hooks } from './start.fixture.ts';
 
 export const STEPS = ['reveal', 'claimItem', 'claimProceeds'] as const, SPEC = { contractAddress: ADDR, privateStateId: 'bidder', compiledContract: { name: 'Auction' } };
+/** The three calls as steps, each under the name of its circuit. */
+export const each = (f: (circuit: string) => Step): Steps => Object.fromEntries(STEPS.map((s) => [s, f(s)]));
+export const THREE = each((s) => (c) => c.callTx[s](7n)) as Record<(typeof STEPS)[number], Step>;
+/** Steps under names of their own: named('first second', a, b). */
+export const named = (names: string, ...fs: Step[]): Steps => Object.fromEntries(names.split(' ').map((n, i) => [n, fs[i]]));
 export const POINTS = STEPS.flatMap((s, i) => (['before', 'after', 'landed'] as const).map((at) => ({ step: i, at, name: `${i + 1} ${s}: ${at === 'before' ? 'before the hand-over' : at === 'after' ? 'right after the hand-over' : 'in a block, nobody told'}` })));
 /** guarded: the contract takes each call once and in this order (an assert of the circuit); open: it takes whatever comes. */
 export class Auction {

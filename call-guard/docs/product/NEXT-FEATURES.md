@@ -159,9 +159,9 @@ const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded
 **개발자가 쓰는 것.**
 
 ```ts
-const r = await room.steps('settle:' + auctionId, [
-  (c) => c.callTx.revealPrice(auctionId), (c) => c.callTx.claimItem(auctionId), (c) => c.callTx.claimProceeds(auctionId),
-]);
+const r = await room.steps('settle:' + auctionId, {
+  price: (c) => c.callTx.revealPrice(auctionId), item: (c) => c.callTx.claimItem(auctionId), money: (c) => c.callTx.claimProceeds(auctionId),
+});
 ```
 
 **동작.**
@@ -169,7 +169,7 @@ const r = await room.steps('settle:' + auctionId, [
 - 같은 이름을 다시 부르면 들어간 단계는 건너뛰고 다음 단계부터 해요. 건너뛴 단계의 결과값은 적어 둔 것을 줘요.
 - 단계 하나가 끊겼으면 먼저 그 호출을 지금 방식으로 정해요(들어갔나, 안 들어갔나). 정해지기 전에는 다음 단계를 보내지 않아요.
 - 단계가 실패하면 거기서 멈추고 `r.step`(몇 번째)과 그 단계의 문장을 줘요. 저절로 다시 보내지 않아요.
-- 같은 이름인데 단계 수가 다르면 `app-bug`로 멈춰요.
+- 같은 이름인데 목록이 끝난 단계로 시작하지 않으면 `app-bug`로 멈춰요. 끝난 단계는 앱이 붙인 이름으로 알아요(I191).
 - 다시 열면 `cg.recovered`에 "3단계 가운데 1단계까지 됐어요"가 와요.
 
 **devnet 확인.** 세 단계 계약으로 단계마다 끊는 곳 셋(넘기기 전, 넘긴 직후, 들어간 직후), 아홉 칸에 10회씩. 모든 회차가 다시 한 번 누르면 끝까지 가고, 어느 단계도 두 번 들어가지 않아야 해요. 바깥 앱 하나(sealed-bid-marketplace의 정산)에 끼워서도 봐요.

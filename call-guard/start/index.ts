@@ -22,6 +22,7 @@
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
@@ -31,7 +32,7 @@ import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './pla
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { adoptInto, type Adopt } from './adopt.ts';
-import { createSteps, noted, type Step, type StepsOutcome } from './steps.ts';
+import { createSteps, noted, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
@@ -46,7 +47,7 @@ export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
-export type { Step, StepResult, StepsOutcome } from './steps.ts';
+export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
@@ -234,13 +235,14 @@ export interface Joined {
    */
   batch(calls: readonly { circuit: string; args?: readonly unknown[] }[], options?: CallTxOptions): Promise<CallOutcome>;
   /**
-   * Calls that belong together, one after another, gone on with after a cut (I187-I189):
-   *   contract.steps(`settle:${id}`, [(c) => c.callTx.reveal(id), (c) => c.callTx.claimItem(id), (c) => c.callTx.claimProceeds(id)])
+   * Calls that belong together, one after another, gone on with after a cut (I187-I191):
+   *   contract.steps(`settle:${id}`, { reveal: (c) => c.callTx.reveal(id), item: (c) => c.callTx.claimItem(id), money: (c) => c.callTx.claimProceeds(id) })
    * Pressed again with the same name, the steps that are done are not called: their results come from this device. It stops at the
-   * first one that is not done (`step`, with that call's advice). Throws for a name or list that is wrong, and what a function of
-   * yours throws; the calls themselves never throw.
+   * first one that is not done (`step`, with that call's advice). Each step has a name of your own: a later version of your app may
+   * add, change or leave out steps that are not done yet, but keeps the names and the order of those that are ('app-bug' if not).
+   * Throws for a name or list that is wrong, and what a function of yours throws; the calls themselves never throw.
    */
-  steps(name: string, list: readonly Step[]): Promise<StepsOutcome>;
+  steps(name: string, list: Steps): Promise<StepsOutcome>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
   deployed: any;
 }
@@ -463,9 +465,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: 'waits for another window of the wallet', sendAgain: false, advice: adviceForStall('turn', ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   });
-  const holding = (deploy?: true) => (backupFirst ? { beforeHandOver: async (e: JournalEntry) => { // I162
-    const run = e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
-    await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) }); await run?.goes();
+  const holding = (deploy?: true) => (backupFirst || !deploy ? { beforeHandOver: async (e: JournalEntry) => { // I162
+    const run = backupFirst && e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
+    if (backupFirst) await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) });
+    if (!deploy) await steps.clear(e); await run?.goes(); // I190: the chain last
   } } : {});
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
@@ -542,7 +545,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
     timing: t, during: backups.during, ...(backupFirst ? { ready: () => backups.gate({ deploy: true, again: true }), hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
-  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
+  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open }) } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);

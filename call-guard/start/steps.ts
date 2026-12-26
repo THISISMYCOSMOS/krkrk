@@ -1,13 +1,17 @@
 // call-guard/start: several calls that belong together ("reveal the price, take the item, take the money"), gone on with after a cut
-// (INVARIANTS I187-I189). Calls guarded one by one and pressed again from the start do not do it (test/steps.probe.ts, nine cuts): the
+// (INVARIANTS I187-I191). Calls guarded one by one and pressed again from the start do not do it (test/steps.probe.ts, nine cuts): the
 // contract refuses the first one for ever, or takes it a second time. What is missing is only which of them landed:
 //   I187  a step is done when the chain shows it: by the outcome of its call, or by the transaction ids that were written down before
 //         the wallet had them. Which call the step under way is, is written down before the journal has that call. The record is in the
 //         vault: encrypted, in every backup, and what is done in it stays done;
 //   I188  a step is called only when the one before it is done. One that was cut off is settled first, by the guard, as any call is;
-//   I189  nothing is called by itself: a step that failed or never landed goes at the next press, with those after it.
-import { batchName, NotSentError, PendingCallError, type ChainReader, type EntryInfo, type JournalEntry, type JournalStore, type OpenSpec, type SettleResult } from '../src/browser.ts';
+//   I189  nothing is called by itself: a step that failed or never landed goes at the next press, with those after it;
+//   I190  a step the wallet refused is not passed before it was given the time to show up on the chain, whatever its arguments are now;
+//   I191  each step has the app's own name. Which are done is known by name, not by place: a list that begins in another way is not gone on with.
+import { batchName, NotSentError, PendingCallError, RefusedCallLandedError, type ChainReader, type EntryInfo, type JournalEntry, type JournalStore, type OpenSpec, type SettleResult } from '../src/browser.ts';
 import { batchArgs } from '../src/batch.ts';
+import { landedShown } from '../src/core/decide.ts';
+import { waitedSince } from '../src/guard.ts';
 import { requestOf, sameRequest, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
@@ -20,6 +24,8 @@ export const STEPS = '(steps)';
 
 /** One step: makes ONE call of the contract it is given, and gives back what that call answered. */
 export type Step = (contract: Pick<Joined, 'callTx' | 'callTxWith' | 'batch'>) => Promise<CallOutcome>;
+/** The steps in their order, each under the app's own name for it: { reveal: (c) => c.callTx.reveal(id), claim: ... }. Which of them are done is written down by these names (I191). */
+export type Steps = Readonly<Record<string, Step>>;
 /** What a step that is done returned, now or at an earlier press. resultMissing: why there is no result (Recovery.resultMissing; 'elsewhere': another device did it). */
 export interface StepResult { txId?: string; result?: unknown; resultMissing?: 'not-recorded' | 'not-encodable' | 'not-stored' | 'elsewhere'; /** CallOutcome.earlier of this step's call, at this press only. */ earlier?: Recovery }
 /** ok: false: `step` (from 1) of `of` is the one it stopped at, with that call's own advice; `results` are of the steps before it. sendAgain: these steps can be pressed again; those that are done are not called. */
@@ -28,7 +34,7 @@ export type StepsOutcome =
   | { ok: false; step: number; of: number; results: StepResult[]; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; /** As in CallOutcome. */ setUp?: () => void; backup?: 'behind' };
 
 export interface StepsDeps {
-  name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike; chain: ChainReader; ttlMarginMs: number;
+  name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike; chain: ChainReader; ttlMarginMs: number; pollMs: number; /** GuardOptions.refusedSettleMs. */ refusedSettleMs: number;
   /** The journal of calls, as it is (the entries themselves). */
   entries: () => Promise<readonly JournalEntry[]>;
   /** guard.reconcile(). */
@@ -41,16 +47,16 @@ export interface StepsDeps {
   gate?: (open: boolean) => Promise<Failure | null>;
 }
 
-/** One call of the step under way. id: of its journal entry on the device that made it; without txIds nothing of it was handed over. entry: only without private state, where a backup does not carry the journal's entry (I56). */
-interface Call { id: string; txIds?: string[]; ttl?: number; result?: RecordedResult; entry?: JournalEntry }
+/** One call of the step under way. step: its name (I191; a record from before has none). id: of its journal entry on the device that made it; without txIds nothing of it was handed over. entry: only without private state, where a backup does not carry the journal's entry (I56). */
+interface Call { id: string; step?: string; txIds?: string[]; ttl?: number; result?: RecordedResult; entry?: JournalEntry }
 type Sent = Call & { txIds: string[]; ttl: number };
-interface Done { id?: string; txId?: string; result?: RecordedResult; elsewhere?: true }
+interface Done { id?: string; step?: string; txId?: string; result?: RecordedResult; elsewhere?: true }
 /** going: the calls made for step done.length + 1, more than one after a refusal. told: how many steps the person knows of. */
 interface Run { v: 1; name: string; contractAddress: string; privateStateId?: string; of: number; at: string; done: Done[]; going: Call[]; told: number }
 /** Vault record 'steps', this device's own (no backup has it): by place, the call that is in the record and with nobody yet (as `unsent` of start/transfer.ts). */
 interface Ahead { v: 1; at: Record<string, string> }
-/** The steps this page is at. call: what the step under way asked for. */
-interface Press { address: string; run: Run; call?: Request; out?: Promise<CallOutcome>; /** What of it the guard of this device does not know. */ lost?: Sent[] }
+/** The steps this page is at. step: the name of the one under way; call: what it asked for, and since: when it did (monotonic). */
+interface Press { address: string; run: Run; step?: string; call?: Request; since: number; out?: Promise<CallOutcome>; /** What of it the guard of this device does not know. */ lost?: Sent[] }
 type At = Pick<Joined, 'contractAddress' | 'privateStateId' | 'callTx' | 'callTxWith' | 'batch'>;
 type Failure = Extract<CallOutcome, { ok: false }>;
 const named = (name: string, message: string) => Object.assign(new NotSentError(`call-guard/start: ${message}`), { name });
@@ -64,18 +70,21 @@ export function createSteps(d: StepsDeps) {
   /** The same on every device of this account, so that a backup carries it over; does not show the name. */
   const placeOf = (at: At, name: string) => H(['call-guard steps', vault.scope, at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
   const lockOf = (address: string) => `call-guard-start:${d.name}:steps:${vault.scope}:${address}`;
-  const active = new Set<Press>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
+  const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back. */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
 
-  /** Both are true: a step that is done stays done (I187). */
+  /** Both are true: a step that is done stays done (I187), and a call that either of them knows of is under way until it is seen what became of it. */
   const merge = (p: Run | null | undefined, r: Run): Run => {
-    if (!p || p.of !== r.of) return r;
-    const { done, going } = p.done.length > r.done.length ? p : r; return { ...r, done, going, told: Math.max(p.told, r.told) };
+    if (!p) return r;
+    const told = Math.max(p.told, r.told), of = Math.max(r.of, p.done.length); if (p.done.length !== r.done.length) return { ...r, of, told, ...((x) => ({ done: x.done, going: x.going }))(p.done.length > r.done.length ? p : r) };
+    return { ...r, told, going: [...p.going.map((x) => newer(x, r.going.find((y) => y.id === x.id))), ...r.going.filter((y) => !p.going.some((x) => x.id === y.id))].filter((x) => !over.has(x.id)) };
   };
+  /** One call in two copies of a record: the one that says more of it. */
+  const newer = (x: Call, y?: Call): Call => (!y ? x : !x.txIds !== !y.txIds ? (x.txIds ? x : y) : (y.entry?.updatedAt ?? '') < (x.entry?.updatedAt ?? '') ? x : y);
   const read = async (address: string): Promise<Run | null> => {
     const x: any = await vault.forContract(address).get(STEPS), mine = kept.get(address), run = x?.v === 1 ? (mine ? merge(x, mine) : x as Run) : mine ?? null;
     if (run) note(address, run); return run;
   };
-  const note = (address: string, run: Run) => { ids.set(address, new Set([...run.done, ...run.going].flatMap((x) => [x.id, (x as Done).txId, ...((x as Call).txIds ?? [])]).filter((id) => id !== undefined))); };
+  const note = (address: string, run: Run) => { ids.set(address, new Set([...run.done, ...(run.done.length < run.of ? run.going : [])].flatMap((x) => [x.id, (x as Done).txId, ...((x as Call).txIds ?? [])]).filter((id) => id !== undefined))); };
   /** Throws when it could not be written; this page knows it all the same, and its next write has it. */
   const save = async (address: string, run: Run): Promise<Run> => {
     let all = run; kept.set(address, merge(kept.get(address), run)); note(address, kept.get(address)!);
@@ -91,10 +100,11 @@ export function createSteps(d: StepsDeps) {
     if (!run.going.length) return run;
     const es = next ? [next] : await d.entries(), going = run.going.map((g): Call => {
       const e = es.find((x) => x.id === g.id); if (!e?.txIds?.length || !e.ttl) return g;
-      return { id: e.id, txIds: [...e.txIds], ttl: Date.parse(e.ttl), ...(e.result ? { result: e.result } : {}), ...(run.privateStateId === undefined ? { entry: e } : {}) };
+      return { ...g, id: e.id, txIds: [...e.txIds], ttl: Date.parse(e.ttl), ...(e.result ? { result: e.result } : {}), ...(run.privateStateId === undefined ? { entry: e } : {}) };
     });
     return JSON.stringify(going.map(brief)) === JSON.stringify(run.going.map(brief)) ? run : { ...run, going };
   }
+  const callOf = (me: Press, id: string): Call => ({ id, ...(me.step === undefined ? {} : { step: me.step }) });
   const brief = (g: Call) => [g.id, g.txIds, g.entry && [g.entry.refused, g.entry.refusedBy, g.entry.slot, g.entry.passedBy, g.entry.passedRefused, !!g.entry.tx]];
   /**
    * Called before the journal has a new call (noted(), below): from its journal entry on the guard may send it again by itself, also
@@ -102,7 +112,7 @@ export function createSteps(d: StepsDeps) {
    */
   async function begun(e: JournalEntry): Promise<void> {
     if (e.slot === undefined && e.landed === undefined) for (const me of active) if (me.call && here(e, me.run) && sameRequest(e, me.call) !== false && !me.run.going.some((g) => g.id === e.id))
-      me.run = await save(me.address, { ...me.run, going: [...me.run.going, { id: e.id }] });
+      me.run = await save(me.address, { ...me.run, going: [...me.run.going, callOf(me, e.id)] });
   }
   /**
    * Before the envelope of a call without private state is written (I162): no backup carries its journal entry (I56), so the record says which
@@ -121,7 +131,28 @@ export function createSteps(d: StepsDeps) {
   async function went(address: string, run: Run): Promise<Run> {
     const id = run.going.length ? (await vault.record<Ahead>('steps'))?.at[address] : undefined;
     if (id === undefined || !run.going.some((g) => g.id === id) || (await d.entries()).some((e) => e.id === id && e.txIds?.length)) return run;
-    return { ...run, going: run.going.filter((g) => g.id !== id) };
+    over.add(id); return { ...run, going: run.going.filter((g) => g.id !== id) };
+  }
+  /**
+   * I190: called when the bytes of `next` would go. Without private state the guard lets requests with other arguments go side by side, so it does
+   * not ask about an earlier call of this very step that the wallet refused: that one may have been sent all the same, and both would land. So it
+   * is waited for here as the guard does for a contract with private state (I35): the chain is asked until refusedSettleMs passed since the
+   * refusal. Landed: the step is done by it, and `next` is not sent. No answer: not sent. (The very same request is the guard's own; one that was
+   * taken by the wallet holds the step: I174.)
+   */
+  async function clear(next: JournalEntry): Promise<void> {
+    for (const me of active) if (me.call && me.run.privateStateId === undefined && me.run.going.some((g) => g.id === next.id)) for (const call = me.call; ;) {
+      const at = performance.now(), wall = Date.now(), es = await d.entries(); let left = 0, silent: { e: unknown } | undefined;
+      for (const g of me.run.going) {
+        const e = es.find((x) => x.id === g.id) ?? g.entry; if (!e?.txIds?.length || !e.refused || e.id === next.id || wasTaken(e) || sameRequest(e, call) === true) continue;
+        const seen = await d.chain.observe(e.txIds).catch((e: unknown) => { silent = { e }; });
+        if (seen && landedShown(e, seen.found)) { const r = (await d.settle()).find((x) => x.entry?.id === e.id); if (r) throw new RefusedCallLandedError(e, r); silent = { e: 'it landed, and that could not be written down' }; }
+        left = Math.max(left, d.refusedSettleMs - waitedSince(e, me.since, at, wall, seen ? seen.time.getTime() : undefined));
+      }
+      if (left <= 0) { if (silent) throw new NotSentError(`call-guard/start: the chain cannot be asked about the earlier call of this step that the wallet refused (${String((silent.e as Error | undefined)?.message ?? silent.e)}); not sent, try again`, { cause: silent.e }); break; }
+      await new Promise((r) => setTimeout(r, Math.min(d.pollMs, left)));
+      if (me.call !== call) throw new NotSentError('call-guard/start: this step ended while it waited for the earlier call that the wallet refused; not sent');
+    }
   }
   /** Called for every call of this page when its journal entry is 'submitting' and nothing has gone out: writes down which transactions those are. Never throws: the journal has them, and the next look at the record takes them from there. */
   async function handing(only?: Press): Promise<void> {
@@ -136,32 +167,35 @@ export function createSteps(d: StepsDeps) {
     const others = (await Promise.all((await recorded()).filter((a) => a !== me.address).map(read))).filter((x): x is Run => !!x), mine: Call[] = [];
     for (const e of es) {
       const run = others.find((x) => [...x.done, ...x.going].some((y) => about(e, y)));
-      if (!run) mine.push({ id: e.id }); else if (e.landed !== undefined && run.done.some((y) => about(e, y))) await d.tell(e.key, e.id); // (those are done with it)
+      if (!run) mine.push(callOf(me, e.id)); else if (e.landed !== undefined && run.done.some((y) => about(e, y))) await d.tell(e.key, e.id); // (those are done with it)
     }
     if (mine.length) me.run = await save(me.address, await filled({ ...me.run, going: [...me.run.going, ...mine] }));
   }
 
-  /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. aside: the guard has it, and another request went past it: a press goes on with it (I174). lost: nobody has it, and it could still land. part: it landed in part. run: with what the journal knew of it. */
-  async function stand(address: string, was: Run): Promise<{ run: Run } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
+  /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. aside: the guard has it, and another request went past it: a press goes on with it (I174). lost: nobody has it, and it could still land. part: it landed in part. run: with what the journal knew of it, and without what is over. refused: those the guard lets another request past, after the time they need to show up (I35, clear()). */
+  async function stand(address: string, was: Run): Promise<{ run: Run; refused?: Set<string> } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
     was = await went(address, was); if (!was.going.length) return { is: 'none', run: was };
-    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline'>(), lost: Sent[] = [];
+    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline'>(), lost: Sent[] = [], refused = new Set<string>();
     for (const by of run.going) {
       const r = rs.find((x) => x.entry && about(x.entry, by));
       if (r?.outcome === 'stored') return { is: 'landed', by, r, run };
       if (r) {
-        if (r.outcome !== 'dropped') left.add(r.outcome === 'pending' && r.entry!.slot && wasTaken(r.entry!) ? 'aside' : 'open');
+        if (r.outcome !== 'dropped') left.add(r.outcome === 'pending' && r.entry!.slot && wasTaken(r.entry!) ? 'aside' : 'open'); else over.add(by.id);
+        if (r.outcome === 'pending' && r.entry!.refused && !wasTaken(r.entry!)) refused.add(by.id);
         continue;
       }
-      if (!by.txIds) continue; // the journal has let go of it, and it had not been handed over
+      if (!by.txIds) { over.add(by.id); continue; } // the journal has let go of it, and it had not been handed over
       // it landed and the page died before that was written here, its time is over, or it came with a backup without its entry
       try {
-        await vault.checkNetwork(); const { found, time } = await d.chain.observe(by.txIds);
+        await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(by.txIds);
         if (found?.status === 'SucceedEntirely') return { is: 'landed', by, run };
         if (found?.status === 'FailFallible' && !by.entry) left.add('part'); // (with its entry the guard says what became of it)
-        else if (found?.status === 'FailFallible' || (!found && !(time.getTime() > by.ttl! + d.ttlMarginMs))) lost.push(by as Sent);
+        else if (pruned) left.add('offline'); // (it has no history to say "never" from: decide())
+        else if (found?.status === 'FailFallible' || !(time.getTime() > by.ttl! + d.ttlMarginMs)) lost.push(by as Sent); // (FailEntirely too: the same bytes can still land)
+        else over.add(by.id);
       } catch { left.add('offline'); }
     }
-    return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, run };
+    return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, refused, run: { ...run, going: run.going.filter((g) => !over.has(g.id)) } };
   }
   /** The step under way is done; only after that is written is the guard's mark of it taken away, or the next step could be taken for this one. */
   async function finish(address: string, run: Run, x: Done, r?: SettleResult): Promise<Run> {
@@ -169,7 +203,7 @@ export function createSteps(d: StepsDeps) {
     if (r?.entry && r.journal !== 'removed') await d.tell(r.key, r.entry.id).catch(() => {});
     return run;
   }
-  const doneBy = (by: Call, e?: Pick<EntryInfo, 'txIds'>, result = by.result): Done => { const txId = by.txIds?.[0] ?? e?.txIds?.[0]; return { id: by.id, ...(txId ? { txId } : {}), ...(result ? { result } : {}) }; };
+  const doneBy = (by: Call, e?: Pick<EntryInfo, 'txIds'>, result = by.result): Done => { const txId = by.txIds?.[0] ?? e?.txIds?.[0]; return { id: by.id, ...(by.step === undefined ? {} : { step: by.step }), ...(txId ? { txId } : {}), ...(result ? { result } : {}) }; };
   const given = (run: Run, beside?: Map<number, Recovery>): StepResult[] => run.done.map((x, i) => {
     const v = x.elsewhere ? { known: false as const, why: 'elsewhere' as const } : givenResult(x.result), e = beside?.get(i);
     return { ...(x.txId ? { txId: x.txId } : {}), ...(v.known ? { result: v.value } : { resultMissing: v.why }), ...(e ? { earlier: e } : {}) };
@@ -191,7 +225,7 @@ export function createSteps(d: StepsDeps) {
   function view(at: At, me: Press, open: boolean): Parameters<Step>[0] {
     const one = (circuitId: string, args: readonly unknown[], go: () => Promise<CallOutcome>) => {
       if (me.out) throw new Error('call-guard/start: steps(): one call in each step (batch() puts several into one transaction)');
-      const call = me.call = requestOf(circuitId, args), other = [...active].find((o) => o !== me && o.call && o.run.contractAddress === me.run.contractAddress && o.run.privateStateId === me.run.privateStateId && o.call.circuitId === circuitId && o.call.text === call.text);
+      const call = me.call = requestOf(circuitId, args); me.since = performance.now(); const other = [...active].find((o) => o !== me && o.call && o.run.contractAddress === me.run.contractAddress && o.run.privateStateId === me.run.privateStateId && o.call.circuitId === circuitId && o.call.text === call.text);
       return me.out = (async () => { if (other) return stop({ id: other.address, circuitId }, 'other steps of this page are making the very same call right now; not sent'); const no = me.run.privateStateId === undefined ? await d.gate?.(open) : null; if (no) return no; try { await found(me); } catch (error) { return unsent(error); } return (open ? await another(me, args) : null) ?? go(); })();
     };
     const each = (fs: Joined['callTx']): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...args: unknown[]) => one(c, args, () => f(...args))])));
@@ -217,11 +251,13 @@ export function createSteps(d: StepsDeps) {
     return e ? stop(e, 'this step was sent before with other arguments and is not settled; not sent') : null;
   }
 
-  async function steps(at: At, name: string, list: readonly Step[]): Promise<StepsOutcome> {
-    if (typeof name !== 'string' || !name.trim()) throw new Error("call-guard/start: steps(name, [...]): name is your own name for this one piece of work ('settle:' + auctionId), the same at every press of it");
-    if (!Array.isArray(list) || !list.length || list.some((f) => typeof f !== 'function')) throw new Error('call-guard/start: steps(name, [...]): a list of functions, each making one call: (c) => c.callTx.reveal(id)');
+  async function steps(at: At, name: string, list: Steps): Promise<StepsOutcome> {
+    if (typeof name !== 'string' || !name.trim()) throw new Error("call-guard/start: steps(name, { ... }): name is your own name for this one piece of work ('settle:' + auctionId), the same at every press of it");
+    const names = list && typeof list === 'object' && !Array.isArray(list) ? Object.keys(list) : [];
+    if (!names.length || names.some((n) => typeof list[n] !== 'function')) throw new Error('call-guard/start: steps(name, { reveal: (c) => c.callTx.reveal(id), claim: (c) => c.callTx.claim(id) }): the steps in their order, each a function that makes one call, under a name of your own. Not an array: which of them are done is known by name, also in a later version of your app');
+    if (names.some((n) => /^\d+$/.test(n))) throw new Error('call-guard/start: steps(name, { ... }): a step is named with a number only (JavaScript puts those first, whatever their order is): give it a word');
     const address = placeOf(at, name), beside = new Map<number, Recovery>();
-    let run: Run = { v: 1, name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), of: list.length, at: new Date().toISOString(), done: [], going: [], told: 0 };
+    let run: Run = { v: 1, name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), of: names.length, at: new Date().toISOString(), done: [], going: [], told: 0 };
     const no = (r: { advice: Advice; sendAgain: boolean; status?: CallStatus; earlier?: Recovery; setUp?: () => void; backup?: 'behind' }, error: unknown): StepsOutcome =>
       ({ ok: false, step: Math.min(run.done.length + 1, run.of), of: run.of, results: given(run, beside), status: r.status ?? statusOf(r.advice.code), sendAgain: r.sendAgain, advice: r.advice, error, ...(r.earlier ? { earlier: r.earlier } : {}), ...(r.setUp ? { setUp: r.setUp } : {}), ...(r.backup ? { backup: r.backup } : {}) });
     // (a look holds lockOf() for a moment: waited for, and not taken for another press)
@@ -229,29 +265,37 @@ export function createSteps(d: StepsDeps) {
     async function press(lock: boolean): Promise<StepsOutcome> {
       try { run = await read(address) ?? run; } catch (error) { return no(unsent(error), error); }
       if (!lock) { const error = new PendingCallError({ id: address, circuitId: name }, 'these steps are being done right now (this page or another tab); nothing was sent'); return no(adviceForError(error, ctx), error); }
-      if (run.of !== list.length) return no({ advice: stepsAdvice(ctx, 'changed'), sendAgain: false }, named('StepsChangedError', `steps('${name}') was begun with ${run.of} steps and is called with ${list.length} now; not sent. Give other work another name`));
-      const me: Press = { address, run }; active.add(me);
+      /** I191: what is done is not what this list begins with. (A record from before the names: only a list as long as it was goes on.) */
+      const other = (): StepsOutcome | null => {
+        const old = [...run.done, ...run.going].some((x) => x.step === undefined) && run.of !== names.length; if (!old && !run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])) return null;
+        const done = run.done.map((x, i) => x.step ?? `(step ${i + 1})`);
+        return no({ advice: stepsAdvice(ctx, 'changed'), sendAgain: false }, Object.assign(named('StepsChangedError', `steps('${name}'): done already: ${done.join(', ') || 'none'}${old ? ` (of ${run.of})` : ''}; called with ${names.join(', ')} now; not sent. Begin with those that are done, under their names and in their order, or give other work another name`), { done }));
+      };
+      const changed = other(); if (changed) return changed;
+      const me: Press = { address, run: run = { ...run, of: Math.max(names.length, run.done.length) }, since: 0 }; active.add(me);
       try {
         // a mark of a step that is done (the page died between the two writes of finish()): an equal step after it would be held for it
         for (const e of await d.entries().catch(() => [])) if (e.landed !== undefined && run.done.some((x) => about(e, x))) await d.tell(e.key, e.id).catch(() => {});
-        while (run.done.length < run.of) {
+        for (;;) {
+          const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
           if (s.is === 'landed') { me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
+          const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && g.step !== step && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
-          if (s.is === 'offline' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined)) return no(adviceForOutcome(({ offline: 'offline', part: 'undecidable', lost: 'pending' } as const)[s.is], undefined, ctx), named('StepsOpenError', `step ${run.done.length + 1} was sent before, and ${{ offline: 'the chain cannot be asked about it now', part: 'it landed in part', lost: 'it can still land' }[s.is]}; not sent`));
-          me.run = run = s.is === 'none' ? { ...run, going: [] } : run; me.call = me.out = undefined; me.lost = s.lost;
-          const i = run.done.length; let threw: { e: unknown } | undefined;
-          try { await list[i](view(at, me, s.is !== 'none')); } catch (e) { threw = { e }; }
+          if (s.is === 'offline' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no(adviceForOutcome(s.is === 'offline' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx), named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
+          me.run = run; me.step = step; me.call = me.out = undefined; me.lost = s.lost;
+          let threw: { e: unknown } | undefined;
+          try { await list[step](view(at, me, s.is !== 'none')); } catch (e) { threw = { e }; }
           const r = await (me.out as Promise<CallOutcome> | undefined)?.catch(() => undefined), x = r && landed(me.run, r);
           if (r && !x && run.privateStateId === undefined) await handing(me); // how it stands now (the wallet refused it): a backup brings that too
           run = me.run; me.call = undefined;
-          if (x) { if (r.earlier && r.ok) beside.set(i, r.earlier); me.run = run = await finish(address, run, x); }
+          if (x) { if (r.earlier && r.ok) beside.set(i, r.earlier); me.run = run = await finish(address, run, { step, ...x }, !r.ok && r.error instanceof PendingCallError ? r.error.settled : undefined); }
           if (threw) throw threw.e; // the app's own function: what is done is written down
-          if (!r) throw new Error(`call-guard/start: steps(): step ${i + 1} made no call; each step makes one call of the contract it is given`);
+          if (!r) throw new Error(`call-guard/start: steps(): step ${i + 1} ('${step}') made no call; each step makes one call of the contract it is given`);
           if (!x) return no({ ...(r as Failure), ...((r as Failure).status === 'already-done' ? { sendAgain: true } : {}) }, (r as Failure).error); // (that was another request: told now, and these steps are not done)
         }
         if (run.told < run.of) await save(address, { ...run, told: run.of }).catch(() => {});
-        return { ok: true, results: given(run, beside) };
+        return { ok: true, results: given(run, beside).slice(0, names.length) };
       } finally { active.delete(me); }
     }
   }
@@ -265,7 +309,8 @@ export function createSteps(d: StepsDeps) {
     }
     const { done: { length: done }, of, name, contractAddress, privateStateId } = run, r = run; if (done <= run.told) return null;
     return { key: address, outcome: 'stored', detail: `${done} of ${of} steps are done`, sendAgain: done < of, advice: stepsAdvice(ctx, done < of ? 'left' : 'done', done, of), pressedAt: run.at, steps: { name, contractAddress, ...(privateStateId === undefined ? {} : { privateStateId }), done, of },
-      acknowledge: async () => { await save(address, { ...r, told: done }); } };
+      // only what the person knows of: since this row was made another press may have gone on (not written: it is told once more)
+      acknowledge: async () => { await vault.update<Run>(address, STEPS, (p) => ({ ...p ?? r, told: Math.max(p?.told ?? 0, done) })).catch(() => {}); } };
   }
   async function lookAll(): Promise<Recovery[]> {
     const rows: Recovery[] = [];
@@ -277,15 +322,15 @@ export function createSteps(d: StepsDeps) {
   }
   let looking: Promise<unknown> = Promise.resolve();
   return {
-    steps, begun, handing, ahead,
+    steps, begun, handing, ahead, clear,
     /**
      * Two devices each have a record of these steps. true: what the one here has is in the other one too, but for calls that never went (the page
      * was closed in the middle of one, or it was stopped for the backup) or whose step is done there: the other one counts.
      */
     async yields(address: string, here: unknown, there: unknown): Promise<boolean> {
-      const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.of !== b.of || a.done.length > b.done.length) return false;
-      if (b.done.length > a.done.length) return true;
-      const es = await d.entries(); return (await went(address, a)).going.every((g) => !g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length));
+      const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.done.length > b.done.length) return false;
+      const same = (x: { step?: string }, y: { step?: string }) => (x.step === undefined || y.step === undefined ? a.of === b.of : x.step === y.step), next = b.done[a.done.length]; if (!a.done.every((x, i) => same(x, b.done[i]))) return false;
+      const es = await d.entries(); return (await went(address, a)).going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
     },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },
