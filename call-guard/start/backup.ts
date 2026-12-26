@@ -187,7 +187,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   const whole = report.rows.find((r) => r.key === undefined);
   if (whole) {
     switch (whole.why) {
-      case 'password': return no('backup-code-other');
+      case 'password': return no('backup-code-other'); case 'newer': return no('app-outdated', 'newerFile');
       case 'account': return no('backup-other-account');
       case 'network': return no('backup-other-network');
       case 'restarted': return no('backup-other-network', 'networkRestarted');

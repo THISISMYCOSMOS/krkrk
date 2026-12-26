@@ -40,6 +40,7 @@ import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { givenWith, type CallTxOptions } from './given.ts';
 import { adoptInto, sinceAdopted, type Adopt } from './adopt.ts';
+import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
@@ -47,7 +48,7 @@ import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts'
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { oldStoreChanged, aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
@@ -58,6 +59,7 @@ export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
 export type { CallTxOptions } from './given.ts';
 export type { ContractProviders } from '../src/providers.ts';
+export type { Migrate, VersionOptions } from './version.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { idbCopies } from './copies.ts';
@@ -280,10 +282,13 @@ export interface StartSession {
    * Attach to a deployed contract. Opens the state this device holds; never makes a new one (N1).
    * adopt (I180-I182): for an app that had users before call-guard. Asked once, when this device never held anything for this key:
    * what it gives (the state and the signing key of the old store) is moved in, and the old store is left as it is.
+   * version, migrate (I234): for an app whose private state has changed its shape. version: the number of the shape this page works with, from 1 on; what was
+   * stored without one has 0. A lower number here: migrate(state, from) makes the new state, once, while no request is open. A higher one: this page is the
+   * old one, and it writes and sends nothing for this contract ('app-outdated': load the page again). Data that adopt gives has version 0.
    */
-  join(spec: JoinSpec, options?: { adopt?: Adopt }): Promise<JoinResult>;
+  join(spec: JoinSpec, options?: { adopt?: Adopt } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
-  joinAsNew(spec: JoinSpec, initialPrivateState: unknown): Promise<JoinResult>;
+  joinAsNew(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult>;
   /**
    * Deploys a contract and joins it. Its address, maintenance signing key and first private state are written on this device
    * before anything is sent, and are usable at once after a deployment that was cut off: `recovered` / onChange then give a
@@ -481,7 +486,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
   const midnight = given.midnightProvider && new Proxy(given.midnightProvider, { get: (o: any, k) => (k === 'submitTx' ? async (tx: unknown) => { sentByApp = true; return o.submitTx(tx); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   // I83: the app gets the same store, but not a way to write over a state it has not seen
-  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp });
+  const versions = createVersions({ vault }); // I234
+  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
   const t = env.timing ?? {};
   const account = accountNow({ scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }); // I199
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -539,7 +545,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
-    holdUntold: true, tellLater: true,
+    holdUntold: true, tellLater: true, beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
     journal: noted(journal, (e) => steps.begun(e)), // I187
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: account,
@@ -593,7 +599,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
-    timing: t, telling, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
+    timing: t, telling, during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
@@ -721,7 +727,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
       const result = await backups.during(() => { begun = true; return fn(); }); telling.add(clears(result));
@@ -778,8 +784,20 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }, deployed };
     return { ok: true, contract: joined };
   }
+  /** I234: the stored state is of the version this page works with, or is brought to it; what is in the way of that otherwise. */
+  const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
+    const at = spec.contractAddress, id = spec.privateStateId!;
+    try {
+      if ((await vault.meta(at, id))?.shape === (versions.of(at, id) || undefined)) return null; // the usual case: no lock is asked for
+      if (await versions.behind(at, id)) await versions.ready(at, id, NO_LOCK);
+      for (const end = performance.now() + Math.min(t.contractWaitMs ?? 30_000, 30_000); ;) {
+        try { await guard.quiet(at, id, (lock) => versions.ready(at, id, lock)); backups.look(); return null; }
+        catch (error) { if (!(error instanceof PendingCallError) || performance.now() >= end) throw error; await settleAll().catch(() => {}); await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500))); }
+      }
+    } catch (error) { return { ok: false, advice: error instanceof PendingCallError ? versionWaits(ctx) : joinAdvice(error), error }; }
+  };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
-  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : show(codeOfCause(error) ?? 'join-failed'));
+  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? show(codeOfCause(error) ?? 'join-failed'));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
@@ -830,8 +848,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const sinceSeen = new Set<string>(); // I210: looked at once in a page
   const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
-    async join(spec, { adopt } = {}) {
-      checkSpec(spec);
+    async join(spec, options = {}) {
+      const { adopt } = options, { version, migrate } = options as Partial<VersionOptions>;
+      checkSpec(spec); checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if (adopt !== undefined && (typeof adopt !== 'function' || spec.privateStateId === undefined)) throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey } of the old store, for a spec with a privateStateId (a signing key alone: cg.vault.setSigningKey())');
       const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
@@ -856,16 +875,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
       if (adopt && !sinceSeen.has(looked)) { // I210
         const open = () => guard.pending().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined));
-        const put = (state: unknown, was: string) => appVault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; });
+        const put = (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }); // (as at the first move: of no version)
         const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt);
         if (choose) return { ok: false, advice: oldStoreChanged(ctx), error: new Error('call-guard/start: the old store changed since its data was moved (the older version of the app was used): choose(\'here\') or choose(\'old\')'),
-          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { return { ok: false, advice: (error as Error)?.name === 'PendingCallError' ? show('previous-call-open') : joinAdvice(error), error }; } return session.join(spec, { adopt }); } };
+          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { return { ok: false, advice: (error as Error)?.name === 'PendingCallError' ? show('previous-call-open') : joinAdvice(error), error }; } return session.join(spec, options); } };
         sinceSeen.add(looked);
       }
-      return attach(spec);
+      return await fitted(spec) ?? attach(spec);
     },
-    async joinAsNew(spec, initialPrivateState) {
-      checkSpec(spec);
+    async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
+      checkSpec(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
@@ -873,13 +892,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       }
       try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-      try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState); await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
+      try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
       }
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
-      return attach(spec);
+      return await fitted(spec) ?? attach(spec);
     },
     async replaceAuthority(spec) {
       try {
@@ -904,7 +923,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
-      return open ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
+      return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },

@@ -21,6 +21,7 @@ import type { WalletTurn } from './wallet.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
+import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
 export interface DeploySpec {
@@ -43,6 +44,8 @@ export interface DeploySpec {
   once?: JoinSpec['once'];
   /** As in join() (I233): of the contract that is deployed. */
   providers?: JoinSpec['providers'];
+  /** The number of the shape of initialPrivateState, as in join(spec, { version, migrate }) (I234). */
+  version?: number;
   additionalCoinEncPublicKeyMappings?: unknown;
 }
 /**
@@ -80,7 +83,7 @@ export interface DeployDeps {
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** afterwards() of start/soon.ts (I206). */
   telling: { add(f: (() => Promise<void>) | null): void };
-  attach: (spec: JoinSpec) => Promise<JoinResult>;
+  attach: (spec: JoinSpec, version?: number) => Promise<JoinResult>;
   /** The watch's rows changed. */
   onRows: (rows: SettleResult[]) => void;
   /** What the guard of deployments says while it works (I54: 'stalled', 'stall-over'). */
@@ -147,7 +150,7 @@ export function createDeploys(d: DeployDeps) {
         if (m && m.stateHash !== ABSENT) { if (m.stateHash === h) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }
         await write(h, m && { generation: m.generation, stateHash: m.stateHash });
       };
-      if ('state' in next) await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, point(h), expect, 'copy'));
+      if ('state' in next) await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, { ...point(h), ...(next.shape ? { shape: next.shape } : {}) }, expect, 'copy'));
       await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));
     },
   });
@@ -257,7 +260,7 @@ export function createDeploys(d: DeployDeps) {
       try {
         const was = await journal.get(r.key), its = was?.nextPrivateState;
         if (!was || was.id !== r.entry!.id || !was.refused || was.landed || !was.tx || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
-        if (('state' in its) !== ('state' in ours) || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
+        if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
         const bytes = Uint8Array.from(was.tx.match(/../g)!, (x) => parseInt(x, 16));
         const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
         if (tx) return { was, ours: its, tx };
@@ -277,6 +280,7 @@ export function createDeploys(d: DeployDeps) {
     let address = '', ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
+      if (spec.version) await vault.shutOlder(); // I234: an older version would not know what to do with the record
       look();
       const before = await settle(), way = await inTheWay(before, id);
       if (way) return way;
@@ -287,7 +291,7 @@ export function createDeploys(d: DeployDeps) {
         ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
         ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
       });
-      let at = tx?.public?.contractAddress; const first = tx?.private?.initialPrivateState; let ours = { v: 1, signingKey: tx?.private?.signingKey, ...(plain ? {} : { state: first }) } as DeploymentState;
+      let at = tx?.public?.contractAddress; const first = tx?.private?.initialPrivateState; let ours = { v: 1, signingKey: tx?.private?.signingKey, ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
       if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
       if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
       if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'
@@ -343,7 +347,7 @@ export function createDeploys(d: DeployDeps) {
     }
 
     // I61, I65: on chain, and its key and state are stored. The marker stays until this page has the contract in its hands
-    const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(spec.once ? { once: spec.once } : {}), ...(spec.providers ? { providers: spec.providers } : {}) }).catch((error): Extract<JoinResult, { ok: false }> => ({ ok: false, advice: deploymentAdvice('join-failed', ctx), error })); // (a circuit name in `once` that is not there: it is deployed all the same)
+    const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(spec.once ? { once: spec.once } : {}), ...(spec.providers ? { providers: spec.providers } : {}) }, spec.version).catch((error): Extract<JoinResult, { ok: false }> => ({ ok: false, advice: deploymentAdvice('join-failed', ctx), error })); // (a circuit name in `once` that is not there: it is deployed all the same)
     if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
     const mark = await journal.get(begun.slot).catch(() => null);
     if (mark) tell(mark.key, mark.id);
@@ -358,6 +362,7 @@ export function createDeploys(d: DeployDeps) {
       if (spec.args !== undefined && !Array.isArray(spec.args)) throw new Error('call-guard/start: deploy({ args }) must be an array');
       checkOnce(spec.once);
       const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: deploy: ${bad}`);
+      checkVersion({ version: spec.version }, 'deploy', spec.privateStateId !== undefined, false);
       const begun = { slot: '' }; running++;
       try {
         const journal = d.journal();

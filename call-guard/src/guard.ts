@@ -545,6 +545,8 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
+  beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
   nodeRefusalTold?: boolean;
   /** @internal Tests only: the clocks and the pause of that window. */
@@ -702,6 +704,8 @@ export async function loadSdk(): Promise<Sdk> {
 }
 
 type Providers = any; type CallOptions = any;
+/** @internal ./start (I234). alone(): throws while another call of this private state is open, a refused one that can still land among them. still(): throws once the lock is lost (I34). */
+export interface StateLock { alone(): Promise<void>; still(): void }
 
 export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const journal = opts.journal;
@@ -2080,6 +2084,20 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return r;
   }
 
+  /** I234: what whoever changes a private state beside a call asks for. mine: the call that holds the slot. */
+  const stateLock = (key: string, held: () => boolean, mine: JournalEntry): StateLock => ({
+    still: () => { if (!held()) throw new PendingCallError(mine, `${LOST} before the private state was brought to this version; nothing was changed (I34)`); },
+    alone: async () => {
+      const l = await journal.list(), bad = l.unreadable.find((u) => lockKeyOf(u.key) === key); if (bad) throw new JournalUnreadableError(bad.key, new Error('an earlier call of this private state cannot be read'));
+      const open = l.entries.find((e) => lockKeyOf(e.key) === key && e.id !== mine.id && !isLandedMark(e)); if (open) throw new PendingCallError(open, 'an earlier call of this private state can still land, and was made from it as it is; not changed');
+    },
+  });
+  /** @internal ./start (I234): fn under the lock of a private state, beside no call that builds on it. PendingCallError when another one has it for long. */
+  async function quiet<T>(contractAddress: string, privateStateId: string, fn: (lock: StateLock) => Promise<T>): Promise<T> {
+    const key = await slotOf(contractAddress, privateStateId, { circuitId: '', text: null }, scope), r = await retake(key, async (held) => ({ v: await fn(stateLock(key, held, UNKNOWN_CALL)) }));
+    if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
+    return r.v;
+  }
   /**
    * I231: patchState on the stored value, before anything of this call is built. The slot is this call's by now, so no earlier call is open that was
    * built on the value as it is. A store with update() (the vault) is written only when it still holds what the patch was made from; else once more.
@@ -2166,6 +2184,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let walletErr: { err: unknown } | undefined; // I172: what the wallet's balancing threw
     const t0 = performance.now(); let tHanded = 0, tSubmit = 0;
     try {
+      if (opts.beforeState && privateStateId !== '') await before.or(opts.beforeState({ contractAddress, privateStateId }, stateLock(key, held, entry))); // I234
       if (patchState) await patchStored(entry, patchState, held, before); // I231
       // 2. Build, journal the candidate state BEFORE proving.
       const prev = privateStateId === '' ? undefined : await before.or(ps(contractAddress).get(privateStateId));
@@ -3117,5 +3136,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   };
 
-  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ told, /** @internal */ toldOf };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf };
 }

@@ -83,6 +83,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes |
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
 | `unreadable` | the journal cannot be read (`unreadable`) | `show` | no |
+| `app-outdated` | this page is an older version of the app: a newer one has already changed the data on this device (`join(spec, { version, migrate })`, I234), or a newer one made the backup file. Nothing is sent and nothing changes; loading the page again helps | `show` | no |
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |

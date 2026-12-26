@@ -91,6 +91,11 @@ export class VaultUnreadOverwriteError extends Error {
     this.name = 'VaultUnreadOverwriteError'; this.key = key;
   }
 }
+/** I234: a newer version of the app has changed the shape of what is stored here, or a newer call-guard wrote this store. This page is the old one: nothing was written, it has to be loaded again. */
+export class VaultOutdatedError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_OUTDATED';
+  constructor(what: string) { super(`call-guard vault: ${what}; this page is of an older version and wrote nothing. Load the page again`); this.name = 'VaultOutdatedError'; }
+}
 /** N1: open({ check }) — the app's own comparison with what the chain shows returned false. Nothing was written or deleted. */
 export class VaultStateMismatchError extends Error {
   readonly code = 'CALL_GUARD_VAULT_STATE_MISMATCH';

@@ -9,7 +9,7 @@ import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
 import { passwordOk } from './staging.ts';
 import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
-import { pointOf, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
+import { pointFields, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
 export interface ExportOptions {
   /** The backup password (1.5.2): asked for each export, not the vault's; must pass Level's policy. */
@@ -67,7 +67,6 @@ export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] 
 export const requestKey = (id: string) => `request:${id}`;
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
-const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), ...(m.by ? { by: m.by } : {}), ...(m.past ? { past: m.past } : {}), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
 
 /**
  * A settled point and the state it describes, read as one: meta, state, meta again; the two metas must agree and the
@@ -190,7 +189,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (got === null) { if (t.chosen) throw new BackupExportError('the vault holds no private state for a chosen key'); continue; }
     if (got === 'moving') { skipped.push({ key: t.key, reason: 'busy' }); continue; }
     if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }
-    taken.push({ slot, point: point(got.meta), state: got.state });
+    taken.push({ slot, point: pointFields(got.meta), state: got.state });
     journal.push(...beside);
     if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through
   }
@@ -215,7 +214,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
       const got = await pointAndState(vault, { kind: 'signing', key: `signing-key:${addr}`, contractAddress: addr }).catch(unreadable);
       if (got === 'unreadable') { skipped.push({ key: `signing-key:${addr}`, reason: 'unreadable' }); continue; }
       if (got === null || got === 'moving' || got.meta.tombstone || got.meta.stateHash === 'opaque') { if (got === 'moving') skipped.push({ key: `signing-key:${addr}`, reason: 'busy' }); continue; }
-      signing.push({ addr, point: point(got.meta), key: got.state });
+      signing.push({ addr, point: pointFields(got.meta), key: got.state });
     }
   }
 
@@ -239,7 +238,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   for (const [addr, l] of byAddr) {
     const live = l.filter((t) => !t.point.tombstone);
     const exp = live.length ? await writeStates(by, live.map((t) => [t.slot.privateStateId, t.state])) : null;
-    contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: 2, ...t.point, privateStateId: t.slot.privateStateId })) });
+    contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: t.point.shape ? 3 : 2, ...t.point, privateStateId: t.slot.privateStateId })) });
   }
   if (signing.length) signingKeys = { export: await writeSigningKeys(by, signing.map((s) => [s.addr, s.key])), points: signing.map((s): SigningPoint => ({ v: 2, ...s.point, contractAddress: s.addr })) };
 

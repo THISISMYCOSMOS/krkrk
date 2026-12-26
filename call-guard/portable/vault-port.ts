@@ -29,7 +29,7 @@ export const pointOf = (p: Point): Point => ({ lineage: p.lineage, generation: p
  * (REPORT 2026-12-22 §2 사): a tombstone left by importBackup's put-back on a key the device never held; R reads it as
  * no record (fresh). It never travels in a backup (export writes points without it, judge reads backups without it).
  */
-export interface PortMeta { root: string; lineage: string; generation: number; ancestry: Point[]; /** I167: stepOf() of this value, and `<generation> <step>` of the ones before it, most recent first. */ by?: string; past?: string[]; stateHash: string; tombstone?: true; undone?: true }
+export interface PortMeta { root: string; lineage: string; generation: number; ancestry: Point[]; /** I167: stepOf() of this value, and `<generation> <step>` of the ones before it, most recent first. */ by?: string; past?: string[]; /** I234: the app's number of the shape of this value; absent: 0. */ shape?: number; stateHash: string; tombstone?: true; undone?: true }
 /** A private state of one contract, or (includeSigningKeys) the signing key of one contract (1.4). */
 export type Slot =
   | { kind: 'state'; key: string; contractAddress: string; privateStateId: string }
@@ -74,13 +74,15 @@ export interface Vault13 {
 
 const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
-  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map(pointOf), ...(stepHere(m) ? { by: m.by } : {}), ...(Array.isArray(m.past) ? { past: m.past.slice(0, 16) } : {}),
+  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map(pointOf), ...(stepHere(m) ? { by: m.by } : {}), ...(Array.isArray(m.past) ? { past: m.past.slice(0, 16) } : {}), ...(m.shape ? { shape: m.shape } : {}),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}), ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),
   // N3: the key of the slot the vault read (state slots: keyOf(address, id, scope)); the signing slot's key is the vault's own
   ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),
 });
+/** The fields of a point that travel with its value, and no other: what goes into a file, what comes out of one, and what is put back. (One place: a field that is new here is in all three.) */
+export const pointFields = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), ...(m.by ? { by: m.by } : {}), ...(m.past ? { past: m.past } : {}), ...(m.shape ? { shape: m.shape } : {}), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
 /** KeyMeta (1.2) from a carried point: v 2, the point as is, updatedAt (display only, 0.8). */
-const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), ...(p.by ? { by: p.by } : {}), ...(p.past ? { past: p.past } : {}), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
+const keyMeta = (p: PortMeta) => ({ v: 2, ...pointFields(p), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
 /** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
 const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
 const noSigning = (what: string) => new PortableConfigError(`this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);

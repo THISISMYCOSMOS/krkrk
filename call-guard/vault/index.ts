@@ -4,6 +4,6 @@ export { createVault, META, type Vault, type VaultEnvironment, type ArchiveOptio
 export { memoryLocks, webLocks } from './locks.ts';
 export { deviceSecret, type DeviceSecretProvider } from './secret.ts';
 export { H, ABSENT, OPAQUE, digestOf, uncarried } from './hash.ts';
-export { VaultConfigError, VaultSecretError, VaultNetworkError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultUnreadOverwriteError, VaultStateMismatchError } from './errors.ts';
+export { VaultOutdatedError, VaultConfigError, VaultSecretError, VaultNetworkError, VaultForeignNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultUnreadOverwriteError, VaultStateMismatchError } from './errors.ts';
 export type { KnownNetwork } from './errors.ts';
 export type { CopyStore, StateCopy, VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, KeyRef, IndexEntry, VaultEvent, VaultWarningCode, LockManagerLike, SigningKeyMembers, PasswordSource } from './types.ts';

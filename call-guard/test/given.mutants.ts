@@ -25,7 +25,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
 const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
-const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts';
+const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -84,11 +84,47 @@ const MUTATIONS: Mutation[] = [
   one('A5', 'I233', 'given.unit I233', "배포를 세션의 키로 만듦", D,
     "d.build(ofContract(d.providers, spec.providers), {", "d.build(d.providers, {"),
   one('A6', 'I233', 'given.unit I233', "배포 뒤에 연 계약은 세션의 키를 씀", D,
-    "...(spec.providers ? { providers: spec.providers } : {}) }).catch(", "}).catch("),
+    "...(spec.providers ? { providers: spec.providers } : {}) }, spec.version).catch(", "}, spec.version).catch("),
   one('A7', 'I233', 'given.unit I233', "두 번째 지갑이나 저장소를 조용히 무시함", 'src/providers.ts',
     "if (odd !== undefined) return `providers takes", "if (false) return `providers takes"),
   one('A8', 'I233', 'given.unit I233', "서명 키 교체는 세션의 것으로 감", 'start/authority.ts',
     "...ofContract(d.providers, spec.providers), walletProvider", "...d.providers, walletProvider"),
+  one('V1', 'I234', 'version.unit code', "낮은 번호의 페이지도 높은 번호의 상태를 씀", N,
+    "if (from > to) throw outdated(from, to);", "if (from > to) return;"),
+  one('V2', 'I234', 'version.unit refused', "아직 들어갈 수 있는 요청이 있어도 모양을 바꿈", N,
+    "await lock.alone();", ""),
+  one('V3', 'I234', 'version.unit before', "요청 앞에서는 모양을 보지 않음", G,
+    "if (opts.beforeState && privateStateId !== '')", "if (false)"),
+  one('V4', 'I234', 'version.unit code', "앱이 직접 쓰는 길은 막지 않음", V,
+    "if (n === undefined || n === has || !meta", "if (true || !meta"),
+  one('V5', 'I234', 'version.unit before', "백업이 번호를 잃음", 'portable/vault-port.ts',
+    "...(m.shape ? { shape: m.shape } : {}), stateHash: m.stateHash, ...(m.tombstone ? {", "stateHash: m.stateHash, ...(m.tombstone ? {"),
+  one('V6', 'I234', 'version.unit before', "복원이 번호를 잃음", V,
+    "...(point.shape ? { shape: point.shape } : {}), stateHash: h, updatedAt: ''", "stateHash: h, updatedAt: ''"),
+  one('V7', 'I234', 'version.unit dies', "예전 버전을 저장소에서 막지 않음", V,
+    "if (next.shape) await shut();", ""),
+  one('V8', 'I234', 'version.unit power', "정전 뒤에 예전 버전을 다시 막지 않음", V,
+    "if (was.meta?.shape && header.v !== 3) await shut();", ""),
+  one('V9', 'I234', 'version.unit devices', "두 기기의 같은 변경을 두 갈래로 봄", N,
+    ", by: stepOf(hash, `version ${from} ${to}`)", ""),
+  one('V10', 'I234', 'version.unit tabs', "바꾸는 사이에 쓴 것을 덮음", N,
+    "if (mark(cur) !== was || now !== from)", "if (false)"),
+  one('V11', 'I234', 'version.unit deployment', "배포의 첫 상태에 번호가 없음", D,
+    "...(spec.version ? { shape: spec.version } : {})", ""),
+  one('V12', 'I234', 'version.unit code', "예전 탭이 지난 값을 도로 넣음", X,
+    "return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false :", "return open ? false :"),
+  one('V13', 'I234', 'version.unit first', "새로 만든 상태에 번호가 없음", X,
+    "{ shape: versions.of(spec.contractAddress, spec.privateStateId) }", "{}"),
+  one('V14', 'I234', 'version.unit moved', "나중에 고른 예전 저장소의 상태를 지금 번호로 적음", X,
+    "{ keep: true, shape: 0 }", "{ keep: true }"),
+  one('V15', 'I234', 'version.unit middle', "열린 요청이 끝나기를 기다리지 않음", X,
+    "if (!(error instanceof PendingCallError) || performance.now() >= end) throw error;", "throw error;"),
+  one('V16', 'I234', 'version.unit throws', "돌려준 것이 없어도 저장함", N,
+    "if (next === null || next === undefined) throw", "if (false) throw"),
+  one('V17', 'I234', 'version.unit written', "다음 버전이 만든 파일을 깨진 파일이라고 함", 'portable/format.ts',
+    "if (Number.isSafeInteger(o.v) && (o.v as number) > 3) newer(", "if (false) newer("),
+  one('V18', 'I234', 'version.unit written', "다음 버전이 만든 저장소를 읽음", V,
+    "if (raw.v !== 3) throw new VaultOutdatedError(", "if (false) throw new VaultOutdatedError("),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
