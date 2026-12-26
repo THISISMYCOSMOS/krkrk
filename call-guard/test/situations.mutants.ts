@@ -1,0 +1,46 @@
+// Criterion 13: does a cell of the situation table go red when the code that decides is broken? One place broken at a time, in a copy; the three tests of the table run there and compare
+// with docs/status/cells.json. A cell counts as reddened when its line is no longer what the table says. Prints `REDDENS <mutant> <cell>` for each, then the kept cells that nothing reddened:
+// npm run done reads those lines (docs/status/records/13.json, run "mutants").
+//
+//   node test/situations.mutants.ts --log test/logs/situations-mutants.txt          # adds to the log, so that one mutant at a time can be run
+//   node test/situations.mutants.ts --only Q1,Q4 | --check-sites | --left <log>     # --left: only the cells no line of the log reddens
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const PKG = resolve(import.meta.dirname, '..'), args = process.argv.slice(2), opt = (n: string) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
+const ONLY = opt('--only')?.split(','), LOG = opt('--log'), TESTS = ['test/situations.unit.ts', 'test/situations.more.unit.ts', 'test/situations.node.unit.ts'];
+const say = (s: string) => { console.log(s); if (LOG) appendFileSync(resolve(PKG, LOG), `${s}\n`); };
+const D = 'src/core/decide.ts', G = 'src/guard.ts', V = 'vault/vault.ts', R = 'portable/relation.ts', S = 'start/index.ts', A = 'start/advice.ts';
+const M: [id: string, what: string, file: string, from: string, to: string][] = [
+  ['Q1', 'a landed request is not seen on the chain', D, 'const { time, found } = o.chain.answer;', 'const { time } = o.chain.answer, found = null as ChainAnswer[\'found\'];'],
+  ['Q2', 'a request that is not on the chain yet is given up at once', D, 'const late = time.getTime() > deadline;', 'const late = true; void deadline;'],
+  ['Q3', 'the same request pressed again is not held', G, 'const holdUntold = opts.holdUntold ?? true;', 'const holdUntold = opts.holdUntold ?? false;'],
+  ['Q4', 'what is about to be handed over is not written down', G, '    await journal.put(next);\n', "    if (next.phase !== 'submitting') await journal.put(next);\n"],
+  ['Q5', 'another network is not noticed', D, 'if (e.network && o.chain.network && e.network !== o.chain.network) {', 'if (Date.now() < 0) {'],
+  ['Q6', 'another account is not noticed', D, 'e.scope !== scope;', 'e.scope !== scope && Date.now() < 0;'],
+  ['Q7', 'nobody is told that the wallet or the prover does not answer', G, 'const wait = () => (stallMs > 0 ?', 'const wait = () => (stallMs < 0 ?'],
+  ['Q8', 'stopping a request does not stop it', G, 'const stop = () => fail(new CallCancelledError(entry));', 'const stop = () => { void fail; };'],
+  ['Q9', 'a write of the journal that failed is not noticed', G, '    await journal.put(next);\n', '    await journal.put(next).catch(() => {});\n'],
+  ['Q10', 'a backup is always taken for the newer one', R, '  return position(d, b);\n}', "  return 'newer';\n}"],
+  ['Q11', 'a landed request leaves no mark for the person who was not told', G, 'const mark = d.outcome === \'stored\' && !told && (after || holdUntold);', 'const mark = d.outcome === \'stored\' && !told && after && Date.now() < 0;'],
+  ['Q12', 'a landed request is said not to have landed', A, "case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };", "case 'stored': return { advice: show('did-not-land', c), sendAgain: true };"],
+  ['Q13', 'a device without private state joins with none and says nothing', V, 'if (state === null || state === undefined) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check', 'if (Date.now() < 0) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check'],
+];
+const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
+const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };
+function copy(): string { const dir = mkdtempSync(join(tmpdir(), 'cg-sit-mutant-')); for (const f of ['src', 'start', 'portable', 'vault', 'support', 'flow', 'compact', 'docs', 'test', 'package.json', 'README.md']) cpSync(join(PKG, f), join(dir, f), { recursive: true, filter: (s) => !/\/(logs|gate3|browser|lace)$/.test(s) }); symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir'); return dir; }
+const run = (dir: string, f: string) => new Promise<{ out: string; code: number | null }>((done) => { const p = spawn(process.execPath, [f], { cwd: dir, env: { ...process.env, MUTANT: '1', LANES: '4' }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; }); const t = setTimeout(() => p.kill('SIGKILL'), 280_000); p.on('close', (code) => { clearTimeout(t); done({ out, code }); }); });
+
+if (opt('--left')) left(readFileSync(resolve(PKG, opt('--left')!), 'utf8')); else {
+  const chosen = M.filter(([id]) => !ONLY || ONLY.includes(id)); let bad = 0;
+  for (const [id, what, file, from, to] of chosen) {
+    const text = readFileSync(join(PKG, file), 'utf8'), n = text.split(from).length - 1; if (n !== 1) { bad++; console.log(`${id}: ERROR the place is found ${n} times in ${file}`); continue; } if (args.includes('--check-sites')) { console.log(`${id}: ok`); continue; }
+    const dir = copy(); try {
+      writeFileSync(join(dir, file), text.replace(from, () => to)); const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
+      say(`${id} ${what}: ${cells.length} cells${cut ? ` (${cut} of 3 tests did not get to the end)` : ''}`); for (const c of cells) say(`REDDENS ${id} ${c}`); if (!cells.length) { bad++; say(`SURVIVED ${id}`); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  if (LOG && !args.includes('--check-sites')) left(readFileSync(resolve(PKG, LOG), 'utf8')); process.exitCode = bad ? 1 : 0;
+}
