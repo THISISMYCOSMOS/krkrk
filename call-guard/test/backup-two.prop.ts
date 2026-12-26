@@ -88,7 +88,7 @@ async function run(ops: Op[]): Promise<void> {
   };
   const setUp = async (d: number, way: Way) => {
     const s = sides[d]; if (!s.code) return; heard(d); const y = await page(d, 0), r = await y.setUpBackup({ with: way }); log.push(`${'AB'[d]} sets up ${way}: ${r.ok} ${r.advice.code}`);
-    if (r.ok) { const brought = way === 'store' && ['restored', 'backup-older', 'backup-same'].includes(r.advice.code); const was = s.place; set(d, r.advice.text, brought); s.place = way; s.without = false; if (way !== 'store' && was === 'store') { s.darkMove = dark() || p.shelf.mode !== 'up'; const x = p.shelf.text && !s.darkMove ? (await openBox(p.shelf.text, sides[0].code)).payload.writer : undefined; assert.ok(!x || x.left || x.device !== name[d], `f: the envelope of a device that backs up elsewhere now does not say so: ${log.join('; ')}`); } await wait(3); } else hear(d, r.advice.text);
+    if (r.ok) { const brought = way === 'store' && ['restored', 'backup-older', 'backup-same'].includes(r.advice.code); const was = s.place; set(d, r.advice.text, brought); s.place = way; s.without = false; if (way !== 'store' && was === 'store') { s.darkMove = dark() || p.shelf.mode !== 'up'; const now = async () => (p.shelf.text && !s.darkMove ? (await openBox(p.shelf.text, sides[0].code)).payload.writer : undefined), done = (x: Awaited<ReturnType<typeof now>>) => !x || x.left || x.device !== name[d]; for (let i = 0; i < 100 && !done(await now()); i++) await wait(5); /* (waited for laterMs at most by the button) */ assert.ok(done(await now()), `f: the envelope of a device that backs up elsewhere now does not say so: ${log.join('; ')}`); } await wait(3); } else hear(d, r.advice.text);
     return r;
   };
   /** A file the other device makes now, brought here by hand. */
