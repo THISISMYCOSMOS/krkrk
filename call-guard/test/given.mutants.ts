@@ -1,0 +1,178 @@
+// Mutants of what an app may give along with a join or a request (start/given.ts, src/patch.ts and the rules around them), I230 and up.
+// Same harness as test/node.mutants.ts: each one is applied to a TEMPORARY COPY and is caught when a test of its own fails there.
+//
+//   node test/given.mutants.ts                          # copy the working tree
+//   node test/given.mutants.ts --ref HEAD --log test/logs/given-mutants.txt
+//   node test/given.mutants.ts --only R1,P3 | --check-sites | --jobs 1
+import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn, execFileSync } from 'node:child_process';
+
+const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const REF = opt('--ref');
+const LOG = opt('--log');
+const SITES_ONLY = args.includes('--check-sites');
+const ONLY = opt('--only')?.split(',').map((s) => s.trim());
+const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
+const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
+
+interface Patch { file: string; from: string; to: string }
+/** tests: a file of test/, and the part of it that is asked (its first argument). Any of them that fails has caught it. */
+interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
+
+const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
+const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
+
+const MUTATIONS: Mutation[] = [
+  one('R1', 'I230', 'given.unit I230', "요청 이름을 무시하고 인자로 같은 요청인지 봄", Q,
+    "if (requestId !== undefined) return", "if (false && requestId !== undefined) return"),
+  one('R2', 'I230', 'given.unit name', "요청 이름과 같은 글자의 인자를 같은 요청으로 봄", Q,
+    "text: `#${text([circuitId, requestId.normalize('NFC')], new Set())}`", "text: `${text([circuitId, requestId.normalize('NFC')], new Set())}`"),
+  one('R3', 'I230', 'given.unit moment', "개인 상태 없는 요청의 자리를 인자로 정함", G,
+    "requestOf(options.circuitId, options.args, options.requestId), scope)", "requestOf(options.circuitId, options.args), scope)"),
+  one('R4', 'I230', 'given.unit steps', "단계의 요청 이름을 다른 기기에서 온 요청과 견주지 않음", S,
+    "const call = me.call = requestOf(circuitId, args, requestId);", "const call = me.call = requestOf(circuitId, args);"),
+  one('R5', 'I230', 'takeback.unit', "요청 이름이 SDK의 옵션으로 새어 나감", G,
+    "sdk.createUnprovenCallTx(providers, forSdk)", "sdk.createUnprovenCallTx(providers, options)"),
+  one('P1', 'I231', 'given.unit I231', "patchState의 결과를 저장하지 않음", G,
+    "if (patchState) await patchStored(entry, patchState, held, before);", "if (patchState) await patchOf(patchState, await ps(contractAddress).get(privateStateId));"),
+  one('P2', 'I231', 'given.unit I231', "그사이 앱이 쓴 값을 덮음", G,
+    "if (stateHash(now) !== was) { moved = true;", "if (false) { moved = true;"),
+  one('P3', 'I231', 'given.unit I231', "두 번 돌리면 달라지는 patchState를 받음", P,
+    "if (stateHash(await run(next)) !== stateHash(next))", "if (false)"),
+  one('P4', 'I231', 'takeback.unit', "다른 입력으로 다시 누른 요청에 옛 거래를 그대로 보냄", G,
+    "return !past.patch || stateHash(", "return true || stateHash("),
+  one('P5', 'I231', 'takeback.unit', "저장된 값을 그대로 건네, 앱이 고치면 저장된 것도 바뀜", P,
+    "r = await patch(decode(encode(x)));", "r = await patch(x);"),
+  { id: 'P6', rule: 'I231', name: "잠금을 잃은 뒤에도 patchState의 결과를 씀", tests: ['test/invariants.prop.ts'], patches: [
+    { file: G, from: "      still();\n", to: "" }, { file: G, from: "(now) => { still(); if", to: "(now) => { if" }] },
+];
+
+// ---------------------------------------------------------------------------------------------------------------
+
+const out: string[] = [];
+const say = (s = '') => { out.push(s); console.log(s); };
+function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
+
+const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/status', 'examples'];
+function makeCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'call-guard-given-mutants-'));
+  if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
+  else { for (const d of [...COPIED, 'test', 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true, filter: (f) => !/[\\/]test[\\/]logs/.test(f) }); }
+  symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: string }
+function runOne(dir: string, file: string): Promise<Run> {
+  return new Promise((res) => {
+    const t = performance.now();
+    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', FC_RUNS: process.env.FC_RUNS ?? '60' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = '';
+    p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
+    let timeout = false;
+    const timer = setTimeout(() => { timeout = true; p.kill('SIGKILL'); }, TIMEOUT_MS);
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      const ok = code === 0 && !timeout;
+      const lines = buf.split('\n').map((l) => l.trim()).filter(Boolean);
+      const failAt = lines.findIndex((l) => /^FAIL\b/.test(l));
+      const first = ok ? '' : failAt >= 0 ? `${lines[failAt]} :: ${(lines.slice(failAt + 1).find((l) => /Error|assert|expected|!==|deepEqual/i.test(l)) ?? lines[failAt + 1] ?? '').slice(0, 220)}` : (lines.filter((l) => /Error\b/.test(l)).at(0) ?? lines.at(-1) ?? `exit ${code}`).slice(0, 260);
+      res({ file, ok, timeout, ms: performance.now() - t, first: timeout ? `timeout after ${TIMEOUT_MS} ms` : first });
+    });
+  });
+}
+async function runSuite(dir: string, tests: string[]): Promise<Run[]> {
+  const r: Run[] = [];
+  for (const f of tests) { const x = await runOne(dir, f); r.push(x); if (!x.ok) break; }
+  return r;
+}
+
+function apply(dir: string, m: Mutation): { restore: () => void; error?: string } {
+  const orig = new Map<string, string>();
+  const restore = () => { for (const [f, s] of orig) writeFileSync(join(dir, f), s); };
+  for (const p of m.patches) {
+    const path = join(dir, p.file);
+    if (!orig.has(p.file)) orig.set(p.file, readFileSync(path, 'utf8'));
+    const cur = readFileSync(path, 'utf8');
+    const n = cur.split(p.from).length - 1;
+    if (n !== 1) { restore(); return { restore, error: `patch site found ${n} times in ${p.file}: ${JSON.stringify(p.from.slice(0, 90))}` }; }
+    writeFileSync(path, cur.replace(p.from, () => p.to));
+  }
+  return { restore };
+}
+
+async function pool<T, U>(items: T[], n: number, fn: (x: T, worker: number) => Promise<U>): Promise<U[]> {
+  const res: U[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async (_, w) => { while (next < items.length) { const i = next++; res[i] = await fn(items[i], w); } }));
+  return res;
+}
+
+async function main() {
+  const head = git('rev-parse', '--short', 'HEAD');
+  const dirty = git('status', '--porcelain', '--', ...COPIED, 'test').length > 0;
+  const src = REF ? `git ${REF} (${git('rev-parse', '--short', REF)})` : `working tree at ${head}${dirty ? ' (uncommitted changes)' : ' (clean)'}`;
+  const chosen = MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id));
+  const TESTS = [...new Set(chosen.flatMap((m) => m.tests))];
+  say(`call-guard mutation check: what an app gives along (I230 and up), ${new Date().toISOString()}`);
+  say(`source: ${src}; node ${process.version}; copies: ${JOBS}`);
+  say(`tests (each mutant: those named with it): ${TESTS.map((t) => t.replace('test/', '')).join(', ')}`);
+  const dirs = Array.from({ length: SITES_ONLY ? 1 : Math.min(JOBS, Math.max(1, chosen.length)) }, makeCopy);
+  say(`copies: ${dirs.join(', ')} (the real sources untouched)`);
+  say();
+  let exitCode = 0;
+  try {
+    if (SITES_ONLY) {
+      let bad = 0;
+      for (const m of chosen) { const a = apply(dirs[0], m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : 'ok'}`); }
+      say(`patch sites: ${bad ? `${bad} not found` : `all ${chosen.length} found`}`); exitCode = bad ? 1 : 0; return;
+    }
+    const base = await pool(TESTS, JOBS, (f) => runOne(dirs[0], f));
+    say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(0)}s`).join(', ')}`);
+    if (base.some((r) => !r.ok)) {
+      for (const r of base.filter((r) => !r.ok)) say(`  baseline failure ${r.file}: ${r.first}`);
+      say('ERROR: the unmutated copy does not pass; no mutation result would mean anything.');
+      exitCode = 2; return;
+    }
+    say();
+    type Res = { m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string };
+    const res = await pool(chosen, dirs.length, async (m, w): Promise<Res> => {
+      const a = apply(dirs[w], m);
+      let r: Res;
+      if (a.error) r = { m, status: 'ERROR', error: a.error };
+      else {
+        let runs: Run[];
+        try { runs = await runSuite(dirs[w], m.tests); } finally { a.restore(); }
+        r = { m, status: runs.some((x) => !x.ok) ? 'caught' : 'SURVIVED', runs };
+      }
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      console.log(`  … ${m.id} ${r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '')).join(', ')}` : ''}`);
+      return r;
+    });
+    for (const r of res) {
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      say(`${r.m.id} [${r.m.rule}] ${r.m.name}: ${r.status === 'ERROR' ? `ERROR ${r.error}` : r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '') + (x.timeout ? '(timeout)' : '')).join(', ')}` : ''}${r.status === 'SURVIVED' ? ` (ran ${r.runs!.map((x) => x.file.replace('test/', '')).join(', ')})` : ''}${r.m.note ? `  (${r.m.note})` : ''}`);
+      for (const x of failed) say(`    ${x.file.replace('test/', '')} (${(x.ms / 1000).toFixed(0)}s): ${x.first}`);
+    }
+    // every copy is back to the source, byte for byte
+    const touched = [...new Set(MUTATIONS.flatMap((m) => m.patches.map((p) => p.file)))];
+    const srcOf = (f: string) => REF ? execFileSync('git', ['show', `${REF}:./${f}`], { cwd: PKG, encoding: 'utf8' }) : readFileSync(join(PKG, f), 'utf8');
+    const drift = dirs.flatMap((d) => touched.filter((f) => readFileSync(join(d, f), 'utf8') !== srcOf(f)).map((f) => `${d}/${f}`));
+    say();
+    say(`after restoring the copies: ${drift.length ? `DIFFERENT ${drift.join(', ')}` : `${touched.length} patched files equal the source in every copy`}`);
+    const left = res.filter((r) => r.status !== 'caught');
+    say(`RESULT node mutants: ${res.length - left.length}/${res.length} caught${left.length ? ` (not caught: ${left.map((r) => `${r.m.id} ${r.status}`).join(', ')})` : ''}`);
+    if (res.some((r) => r.status !== 'caught') || drift.length) exitCode = 1;
+  } finally {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    if (LOG) { mkdirSync(dirname(resolve(PKG, LOG)), { recursive: true }); writeFileSync(resolve(PKG, LOG), out.join('\n') + '\n'); }
+    process.exitCode = exitCode;
+  }
+}
+
+await main();

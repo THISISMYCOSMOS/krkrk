@@ -35,6 +35,7 @@ import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
+import { givenWith, type CallTxOptions } from './given.ts';
 import { adoptInto, sinceAdopted, type Adopt } from './adopt.ts';
 import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
@@ -52,6 +53,7 @@ export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
+export type { CallTxOptions } from './given.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { idbCopies } from './copies.ts';
@@ -227,8 +229,6 @@ export type CallOutcome =
 export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[];
   /** For circuits that call once() of compact/once.compact (I70-I72): the ledger is looked at before anything is proved. */
   once?: OnceSpec }
-/** What midnight-js takes for one call beside its arguments. Keys: hex or the wallet's own (bech32m) form. */
-export interface CallTxOptions { additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string> }
 export interface Joined {
   contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
@@ -237,7 +237,10 @@ export interface Joined {
    * callTx for a circuit that pays a shielded coin to somebody else: midnight-js needs the recipient's encryption key beside
    * the coin public key in the arguments, and sends nothing without it ('recipient-key-missing').
    *   contract.callTxWith({ additionalCoinEncPublicKeyMappings: new Map([[coinPublicKey, encryptionPublicKey]]) }).pay(to, amount)
-   * Guarded as callTx is. The keys are no part of "the same request" (circuit and arguments). Throws only for options that are not a Map.
+   * The keys are no part of "the same request" (circuit and arguments).
+   * requestId: a name of your own for a request whose arguments are new at every press (I230). patchState: what the private state must hold for it (I231):
+   *   contract.callTxWith({ requestId: `deposit:${roomId}`, patchState: (s) => ({ ...s, amount }) }).deposit(freshNonce)
+   * Guarded as callTx is. Throws only for options that are wrong before anything runs.
    */
   callTxWith(options: CallTxOptions): Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
   /**
@@ -700,8 +703,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
   const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
-  const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
-    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args) };
+  const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }): Promise<CallOutcome> => {
+    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
     mine.set(slot, others + 1); waitingFor.delete(slot); let begun = false;
     try {
       await account('start'); // I199: before the state is read
@@ -731,9 +734,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
     let deployed: any; let callTx: Joined['callTx'];
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
-      const wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(options.additionalCoinEncPublicKeyMappings === undefined ? {} : { additionalCoinEncPublicKeyMappings: options.additionalCoinEncPublicKeyMappings }) });
+      const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
-        (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args })])));
+        (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) })])));
     };
     try {
       await contractThere(spec.contractAddress);
@@ -750,10 +753,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         if (!Object.hasOwn(callTx, c.circuitId) || (spec.circuitIds && !spec.circuitIds.includes(c.circuitId))) throw new Error(`call-guard/start: batch: this contract has no circuit "${c.circuitId}"`);
         if (Object.hasOwn(spec.once?.circuits ?? {}, c.circuitId)) throw new Error(`call-guard/start: batch: "${c.circuitId}" uses once(), call it by itself`);
       }
-      const keys = options.additionalCoinEncPublicKeyMappings;
-      if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard/start: batch: additionalCoinEncPublicKeyMappings must be a Map');
+      const own = givenWith(options, 'batch', spec.privateStateId !== undefined);
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: batchArgs(given) });
+      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...own }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) });
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());

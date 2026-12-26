@@ -595,7 +595,8 @@ const callA = fc.record({
   // (APIError 'Disconnected'): it may land
   // silent / silentLost (I49, ACCEPTANCE-RC3-R2 N1): the wallet relayed the bytes / nothing left, and submitTx does not answer:
   // never, or in a later step ('answer') or while another tab works ('tabs')
-  arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'no', '?'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again)
+  arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'no', '?', '#d', '#d', '#d'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again); #d: a new argument at every press, and requestId 'd' (I230)
+  patch: fc.integer({ min: 0, max: 3 }).map((x) => x === 0), // I231: with a patchState that writes a new input
   again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'refused', 'relayRefused', 'thenRefused', 'silent', 'silentLost', 'err'), // (thenRefused: taken the first time they go again, refused after that: I174) what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
 });
 /** What a silent wallet says in the end: accepted, refused, an error without a meaning, or accepted under an id the entry does not have. */
@@ -696,8 +697,9 @@ const REASON_OUTCOME: Record<string, string> = { 'fail-entirely-until-ttl': 'pen
 const stats = new Map<string, number>(); // shows the scenarios are not vacuous
 const big = (_k: string, x: unknown) => (typeof x === 'bigint' ? String(x) : x);
 /** I50, restated independently of src/core/request.ts: a request by its circuit and arguments ('?': not known), and whether two are the same one. */
-const reqOf = (s: { arg?: string; circ?: string }) => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : [s.arg ?? 'yes', 1n] });
-const reqName = (o: { circuitId: string; args?: unknown[] }) => `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
+let nonces = 0;
+const reqOf = (s: { arg?: string; circ?: string }): { circuitId: string; args: unknown[]; requestId?: string } => ({ circuitId: s.circ ?? 'x', args: s.arg === '?' ? [new Map([['a', 1]])] : s.arg?.startsWith('#') ? [++nonces, 1n] : [s.arg ?? 'yes', 1n], ...(s.arg?.startsWith('#') ? { requestId: s.arg.slice(1) } : {}) });
+const reqName = (o: { circuitId: string; args?: unknown[]; requestId?: string }) => o.requestId !== undefined ? `${o.circuitId}(#${o.requestId})` : `${o.circuitId}(${!o.args || o.args.some((a) => a instanceof Map) ? '?' : o.args.map(String).join()})`;
 const sameReq = (a: string, b: string) => (a.split('(')[0] !== b.split('(')[0] ? false : a.includes('?') || b.includes('?') ? undefined : a === b);
 /** I55: what the circuit of call `tag` returned (every fourth one something the journal cannot carry), and what circuitResult() may say of it. */
 const RET = 'RET-private-';
@@ -734,6 +736,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     human: new Set<string>(),       // tags the developer handled with resolve/discard
     humanSet: new Set<string>(),    // states written by resolve({ set })
     external: new Set<string>(),    // states written outside call-guard
+    patched: new Map<string, string>(), // I231: states made by a patchState (a write of the app too, and in external), and the account whose store has it
     knownLeft: new Set<string>(), // reservations left by a failed journal.remove (known gap I20)
     failGet: new Set<string>(),     // journal keys whose get() throws EIO (legacy-read failure, Fable F4 must-fix 1; 'eio' step)
     corrupted: new Map<string, string>(), // journal key -> the entry's bytes before it was made unreadable ('corrupt' step)
@@ -927,7 +930,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
           if (x.from !== cur.tag) bad(`I2 save of ${x.tag} over ${cur.tag}, it was built on ${x.from}`);
           const tx = W.byTag.get(x.tag);
           if (tx && tx.acct !== a) bad(`I27 save of account ${tx.acct}'s candidate ${x.tag} into account ${a}'s store`);
-          if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
+          if (W.patched.has(x.tag)) { W.patched.set(x.tag, a); count('I231 stored what patchState made'); const own = (await Promise.all(cands.map(rawGet))).some((e) => e?.owner?.run === run && e.phase === 'reserved'); if (!own) bad('I231 a patch stored while the slot is not its own call\'s reservation: built on by an earlier call'); }
+          else if (!tx || !visible(tx)) bad(`I8 save of ${x.tag} whose tx is not SucceedEntirely on chain`);
         }
         st.set(k, x); await hook('set:after');
       },
@@ -1068,8 +1072,10 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     async createUnprovenCallTx(p: any, o: any) {
       await hook('build');
       const s = o.step; const store = p.privateStateProvider; const cur = await store.get(o.privateStateId);
+      if ('requestId' in o || 'patchState' in o) bad('I230 what is given to call-guard reached the SDK');
+      if (s.wants && W.patched.get(s.wants) === store.acct()) { if (cur.tag !== s.wants) bad(`I231 built on ${cur.tag}, not on what its patchState made (${s.wants})`); count('I231 built on what patchState made'); }
       const tag = `c${++W.n}`; const ids = s.multiId ? [`ab${W.n}`, `cd${W.n}`] : [`ab${W.n}`]; // hex, as real tx identifiers
-      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era, req: reqName(o) };
+      const tx: Tx = { ids, tag, ps: o.privateStateId, acct: store.acct(), scope: p.scope, ttl: W.now + s.ttlSec * 1000, fate: s.fate, landSec: s.landSec, againSec: s.againSec, lagSec: s.lagSec, node: s.node, again: s.again, arrived: false, lands: [], network: W.genesis, inst: W.inst, era: W.era, req: reqName(reqOf(s)) };
       W.txs.push(tx); W.byTag.set(tag, tx); for (const i of ids) W.byId.set(i, tx);
       W.delta.set(tag, s.delta); W.parent.set(tag, cur.tag);
       await hook('prove'); // proving: tens of seconds, the likeliest moment for an account switch (I28-1b)
@@ -1174,8 +1180,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     // (the module's memory of refusals is one here, so a second LIVE guard ('tabs') shares its page's clock: a page's own refusals)
     const origin = o.origin ?? pid * 1e13; const clock = { mono: () => W.now - origin, wall: () => W.now, sleep: async (ms: number) => { if (dead.has(run)) return never;  W.now += Math.max(ms, 1_700); count('RC3#2 held'); W.asleep++; await hook('hold'); await new Promise((r) => setImmediate(r)); W.asleep--; } };
     const pressed = async (o: any, f: () => Promise<any>) => { const q = { run, ps: o.privateStateId, scope, req: o.phase === 'submitted' ? undefined : reqName(o) }; W.presses.push(q); try { return await f(); } finally { if (!dead.has(run)) W.presses.splice(W.presses.indexOf(q), 1); } };
+    // I231: a new input at every press; it is a write of the app (W.external), made by the guard: never while an earlier call built on the state is open
+    const patched = (o: any) => { const tag = `p${++W.n}`; return { ...o, step: { ...o.step, wants: tag }, patchState: async (st: any) => {
+      if (st.tag === tag) return st; W.delta.set(tag, 0); W.parent.set(tag, st.tag); W.external.add(tag); W.patched.set(tag, ''); count('I231 patchState ran');
+      return v(st.total, tag, st.tag);
+    } }; };
     const listed55 = <G extends ReturnType<typeof createGuardCore>>(g: G): G => { guards.push(g); return g; };
-    const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: (o: any) => pressed(o, () => g.callTx(o)), open: (o: any) => pressed(o, () => g.open(o)) });
+    const press = <G extends ReturnType<typeof createGuardCore>>(g: G): G => ({ ...g, callTx: (o: any) => pressed(o, () => g.callTx(o.step?.patch ? patched(o) : o)), open: (o: any) => pressed(o, () => g.open(o)) });
     return { run, origin, guard: press(listed55(createGuardCore(providers, { journal: whileAlive(run, journalOf(run)), chain, sdk, liveness, waitMs: o.waitMs ?? 2, pollMs: 1, ttlMarginMs: MARGIN, onEvent, scope, scopeNow, refusedSettleMs: window ? WINDOW : 0, clock, holdUntold: hold }))) };
   }
   let P = proc();
@@ -1763,7 +1774,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         const clean = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 300, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null, again: 'ok', gap: { sec: 60, rec: false } };
         const c = attempt < s.tries.length ? s.tries[attempt] : clean; if (attempt >= s.tries.length) W.down = false;
         if (attempt > 20 && attempt % 10 === 0) kill(); // a reservation of a live process (left by a failed remove, I20)
-        const before = new Set(W.told); const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf({}), step: c }), c.cut);
+        const before = new Set(W.told); const r = await op(() => P.guard.callTx({ contractAddress: 'c', privateStateId: 'a', ...reqOf({}), step: { ...c, arg: undefined, circ: undefined } }), c.cut);
         await afterCall(r, { ...c, arg: undefined, circ: undefined });
         const st = r.e instanceof PendingCallError ? r.e.settled : undefined;
         if (r.v) { done = true; count('press:stored'); }
@@ -2023,7 +2034,10 @@ const I32_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 // Unreadable (corrupted) and EIO entries: blocked, nothing changed, settled once repaired; discard(key) removes an
 // unreadable one. A switch while proving (store following the wallet + scopeNow, and stores bound to their account).
 const partialCrashed = { ...crashedCall, fate: 'partial' };
+const callStep231 = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: true, multiId: false, node: 'ok', cut: null, sw: null, circ: 'x', patch: true, again: 'ok' };
 const A9_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
+  // I231 (FC_SEED=11): the lock is taken over while the wallet is asked for its account, right before the patched state is written
+  [false, [{ ...callStep231, arg: 'yes' }, { t: 'carry', ps: 'a' }, { ...callStep231, arg: 'yes', cut: { kind: 'lose', point: 'scopeNow', nth: 2 } }, { t: 'reconcileA', point: 'observe', nth: 1 }], true, false],
   [false, [crashedCall, { t: 'external', ps: 'a', delta: 5 }, { t: 'reconcile', cut: null }, { t: 'restore', ps: 'a' }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown', allow: true }, { t: 'reconcile', cut: null }], false, false],
   [false, [partialCrashed, { t: 'reconcile', cut: null }, { t: 'external', ps: 'a', delta: 3 }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }, { t: 'reconcile', cut: null }, { t: 'resolve', ps: 'a', action: 'drop', seen: 'shown' }], false, false],
   [false, [crashedCall, { t: 'resolve', ps: 'a', action: 'drop', seen: 'fresh', allow: true }, { t: 'resolve', ps: 'a', action: 'set', seen: 'fresh' }, { t: 'reconcile', cut: null }], false, false],

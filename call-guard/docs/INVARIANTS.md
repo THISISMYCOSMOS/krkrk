@@ -204,6 +204,8 @@
 | I224 | 백업 폴더에는 읽은 것 위에만 써요. 데이터와 같은 디스크면 말해요 **(새로, 0.2.0, Node)** |
 | I225 | 화면이 없는 곳에서도 백업과 코드가 먼저예요. 쓰던 기계는 스스로 넘겨받지 않아요 **(새로, 0.2.0, Node)** |
 | I226 | 프로세스 사이를 지킬 수 없는 일지는 받지 않아요. 일지가 갈라진 저장소는 말해요 **(새로, 0.2.0, Node)** |
+| I230 | 앱이 요청에 이름(`requestId`)을 주면 그 이름이 같은 요청이 같은 요청이에요. 인자가 누를 때마다 달라도 같아요 **(새로, 0.2.0)** |
+| I231 | 요청에 넣을 값(`patchState`)은 앞 요청이 끝난 뒤, 저장된 값 위에, 잠금 안에서 써요 **(새로, 0.2.0)** |
 
 ---
 
@@ -1566,6 +1568,22 @@
 - **지키는 곳:** `src/index.ts`. **검사:** `journal-hold.unit.ts`; 변이 N23, N24.
 - **남은 틈:** vault가 아닌 비공개 상태 저장소에는 표를 둘 곳이 없어요. 일부러 폴더를 한 번 옮긴 앱도 한 번은 이 경고를 봐요.
 
+### I230. 앱이 준 이름이 같으면 같은 요청이에요 (새로, 0.2.0)
+
+- **형식:** `requestId`가 있으면 요청은 (회로, `requestId`)로 견줘요. 인자는 보지 않아요. 이름은 일지에 그대로 적지 않고, 인자처럼 열쇠를 넣은 지문만 적어요. 비공개 상태가 없는 요청의 자리도 (계정, 계약, 회로, 이름)마다 하나예요. 이름이 있는 요청과 없는 요청은 같은 요청이 아니에요.
+- **왜:** 무작위 값을 인자로 받는 회로는 누를 때마다 인자가 달라요. 그러면 "결과를 못 들은 요청"을 다시 누른 것인지 알 수 없어서, 말은 해도 두 번째 거래를 막지 못했어요(P4).
+- **지키는 곳:** `src/core/request.ts` `requestOf`, `src/guard.ts` `callTx`·`open`, `start/given.ts`, `start/steps.ts` `one`·`another`.
+- **검사:** `given.unit.ts` I230, `takeback.unit.ts`, `twice.prop.ts`(이름이 있는 요청 둘), `invariants.prop.ts`(`#d`). 변이 R1–R5.
+- **남은 틈:** 뜻은 "방금 누른 그 요청"이에요. 결과를 들은 뒤에 같은 이름으로 다시 누르면 새 요청이에요. 평생 한 번은 `once()`와 `paymentId`예요. 이름을 안 주는 앱은 전과 같아요(P17).
+
+### I231. 요청에 넣을 값은 저장된 값 위에, 앞 요청이 끝난 뒤에 써요 (새로, 0.2.0)
+
+- **형식:** `patchState(저장된 값의 사본)`은 그 비공개 상태의 자리를 얻은 뒤(열린 요청이 있으면 `previous-call-open`이고 돌리지 않아요), 증명이 상태를 읽기 전에 돌려요. 결과는 그 값이 아직 저장돼 있을 때만 써요. 그사이 바뀌었으면 새 값으로 다시 돌려요(5번까지). 제 결과에 다시 돌렸을 때 달라지면 `PatchStateError`이고 보내지 않아요.
+- **왜:** 앱이 직접 쓰면, 열린 요청이 들어갔을 때 그 상태를 저장할 수 없어 `landed-but-changed`로 끝나요(운영자에게 가는 말). 보내지 못한 요청의 값은 남아요: 지갑이 거절한 거래도 들어갈 수 있고, 그 거래는 그 값 위에서 만들어졌어요.
+- **지키는 곳:** `src/patch.ts` `patchOf`, `src/guard.ts` `patchStored`·`canTakeBack`(이름 없이 다른 값을 넣은 누름에는 옛 거래를 다시 보내지 않아요).
+- **검사:** `given.unit.ts` I231, `takeback.unit.ts`, 두 모델(`I231 …`). 변이 P1–P6.
+- **남은 틈:** 저장소에 `update()`가 없으면(vault가 아닌 것) 읽기와 쓰기 사이에 앱이 쓴 값을 덮을 수 있어요(I2 남은 틈 ②와 같음). `requestId`가 같은 두 누름은 첫 누름의 값으로 가요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -1957,4 +1975,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 27개(N1–N27)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 27개(N1–N27)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
