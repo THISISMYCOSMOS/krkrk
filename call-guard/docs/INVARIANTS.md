@@ -1579,49 +1579,49 @@
 ### I240. Midnight 패키지가 내보내는 오류마다 뜻이 하나 있고, 모르는 오류는 모른다고 말해요 (새로, 0.2.0)
 
 - **형식:** 표 하나: 설치된 `@midnightntwrk` 패키지가 내보내는 오류 클래스와 코드 전부 → 뜻 하나. 표에 없으면 시험이 빨개짐. 뜻을 모르는 실패는 "보내지 않았어요. 다시 눌러 보고, 계속되면 이 이름을 알려 주세요"이지 "괜찮다"가 아님.
-- **지키는 곳:** `start/advice.ts` `whyOf`·`adviceForError`. **검사:** `sdk-errors.unit.ts`(진짜 패키지의 오류를 만들어 봄).
+- **지키는 곳:** `start/advice.ts` `whyOf`·`adviceForError`. **검사:** `sdk-errors.unit.ts`(진짜 패키지의 오류를 만들어 봄); 변이 G80.
 - **남은 틈:** 패키지 판을 올리면 새 오류를 표에 넣을 때까지 시험이 빨개요. 그러라고 둔 것이에요.
 
 ### I241. 인덱서나 체인이 이 앱보다 새 판이면 기다리라고 하지 않고 그렇게 말해요 (새로, 0.2.0)
 
 - **형식:** 인덱서의 스키마 오류, 모르는 원장 판 ⇒ `app-outdated`, `sendAgain: false`. 자동으로 기다리지 않음.
-- **지키는 곳:** `start/advice.ts` `whyOf`, `start/authority.ts`. **검사:** `sdk-errors.unit.ts`, `say.unit.ts` 1.
+- **지키는 곳:** `start/advice.ts` `whyOf`, `start/authority.ts`, `start/transfer.ts`, `src/guard.ts` `look`·`landing`(넘긴 뒤 기다리는 동안 새 판이 되면 먼저 들은 "아직 없음"이 아니라 이것을 말함). **검사:** `sdk-errors.unit.ts` 3, 상황표 `c-new`; 변이 G81–G84.
 - **남은 틈:** 다음 판의 인덱서가 어떤 말로 답할지는 지금 볼 수 없어요. 지금 인덱서가 모르는 물음에 답하는 말로 시험했어요.
 
 ### I242. 읽을 수 없는 값은 "기기 비밀이 바뀜"이 아니라 망가진 값이고, 백업으로 되찾아요 (새로, 0.2.0)
 
 - **형식:** 봉투가 깨진 값 ⇒ `unreadable`. 백업을 복구하면 그 자리에 새 값을 쓰고, 일지의 깨진 항목 하나가 다른 요청을 막지 않음.
-- **지키는 곳:** `vault/vault.ts`, `portable/import.ts`. **검사:** `say.unit.ts` 2.
+- **지키는 곳:** `vault/vault.ts`, `portable/import.ts`, `src/guard.ts`(들어간 요청의 저장). **검사:** `sdk-errors.unit.ts` 4; 변이 G85.
 - **남은 틈:** 없음.
 
 ### I243. 복구가 가져온 값보다 뒤진 "들어감" 표시는 그 값을 되돌리지 않아요 (새로, 0.2.0)
 
 - **형식:** 복구한 상태가 `landed` 표시의 다음 상태를 이미 지났으면 표시만 지우고 값은 그대로.
-- **지키는 곳:** `portable/import.ts`. **검사:** `say.unit.ts` 2, `start.backup.prop.ts`.
+- **지키는 곳:** `portable/import.ts`. **검사:** `sdk-errors.unit.ts` 4, `start.backup.prop.ts`; 변이 G86.
 - **남은 틈:** 없음.
 
 ### I244. 이 기기가 스스로 못 끝내는 요청과 갈라진 백업에는 사람이 누를 버튼이 있어요 (새로, 0.2.0)
 
 - **형식:** 들어갔는데 상태가 바뀜, 두 번 들어감, 일부만 들어감 ⇒ `acknowledge`. 누르면 이 기기의 지금 데이터로 이어 가고, 요청이 만든 값은 `aside`에 남음. `backup-parted` ⇒ 한 번 더 복구하면 백업의 것으로. 아무것도 저절로 고르지 않음.
-- **지키는 곳:** `start/closing.ts`, `start/backup.ts` `takeBackup`. **검사:** `say.unit.ts` 3·4, `start.backup.prop.ts`.
+- **지키는 곳:** `start/closing.ts`, `start/backup.ts` `takeBackup`. **검사:** `say.unit.ts` 3·4, `start.backup.prop.ts`; 변이 G87–G89.
 - **남은 틈:** 어느 쪽이 맞는지는 앱의 뜻이에요. 문장은 무엇이 남고 무엇이 빠지는지만 말해요.
 
 ### I245. 열 수 없는 데이터는 지우지 않고 옆에 둔 채 새로 시작할 수 있어요 (새로, 0.2.0)
 
 - **형식:** 시작이 `device-secret-changed`, `unreadable`, 새로 만들어진 네트워크로 막힘 ⇒ `StartError.setAside`. 저장소 이름의 번호만 하나 올리고 예전 것은 그대로 둠. 저절로는 안 함. 예전 네트워크의 봉투는 제자리에, 새것은 옆 자리에.
-- **지키는 곳:** `start/aside.ts`, `start/node.ts`, `start/backup.ts` `noteBeside`. **검사:** `aside.unit.ts`, `vault.network.ts`, 상황표 `c-other`.
+- **지키는 곳:** `start/aside.ts`, `start/node.ts`, `start/backup.ts` `noteBeside`. **검사:** `aside.unit.ts`, `vault.network.ts`, 상황표 `c-other`; 변이 G90.
 - **남은 틈:** 앱이 저장소를 직접 준 때는 새 자리를 만들 수 없어서 문장만 있어요.
 
 ### I246. 노드가 거절하면 계약의 회로 키가 앱의 것과 같은지 봐요 (새로, 0.2.0)
 
 - **형식:** 노드가 거절함 ∧ 체인의 회로 키 ≠ 앱의 키 ⇒ `wrong-contract`, `sendAgain: false`. 5초 안에 못 물으면 전과 같음.
-- **지키는 곳:** `start/keycheck.ts`. **검사:** `say.unit.ts` 5.
+- **지키는 곳:** `start/keycheck.ts`. **검사:** `say.unit.ts` 5; 변이 G91.
 - **남은 틈:** 노드가 거절한 뒤에만 물어요. 그 전에 묻는 일은 midnight-js가 해요.
 
 ### I247. 지갑의 말은 어떤 코드로 와도 한 표에서 읽어요 (새로, 0.2.0)
 
 - **형식:** `WORDS` 표 하나: 잠김, 잔액 없음, 맞추는 중, 다른 네트워크, 끊김. 코드가 `Rejected`, `InternalError`, `InvalidRequest`, 모르는 코드여도 같음. 말은 문장만 고르고, 보냈는지는 정하지 않음.
-- **지키는 곳:** `start/wallet.ts` `WORDS`. **검사:** `say.unit.ts` 6, `wallet-window.unit.ts`.
+- **지키는 곳:** `start/wallet.ts` `WORDS`. **검사:** `say.unit.ts` 6, `wallet-window.unit.ts`; 변이 G92, G93.
 - **남은 틈:** 지갑이 다른 언어나 다른 말을 쓰면 전처럼 "보내지 않았어요"나 확인 중이에요.
 
 ### I248. 요청은 그것을 담은 백업이 쓰인 뒤에만 나가요. 못 쓰는 동안 사람이 고를 길이 있어요 (새로, 0.2.0)

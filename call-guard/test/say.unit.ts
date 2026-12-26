@@ -47,14 +47,14 @@ await part('2', async () => {
 
 /** A device with one request done, whose next one is in the way: the app wrote meanwhile (changed), it landed in part (part), or it was refused, landed, and another one before it (double). */
 const stuck = async (how: 'changed' | 'part' | 'double', hooks: Hooks = {}) => {
-  const io = memoryWorld(), me = new Person(io), d = new Device(io), s = await me.open(d, { hooks }), code = await me.ready(s), c = await fresh(s); assert.ok((await c.vote(0n)).ok);
+  const io = memoryWorld(), me = new Person(io), d = new Device(io), shown: any[] = [], s = await me.open(d, { hooks, opts: { onChange: (rs) => { shown.push(...rs); } } }), code = await me.ready(s), c = await fresh(s); assert.ok((await c.vote(0n)).ok);
   const ps = s.vault.forContract(SPEC.contractAddress), n = Object.keys(io.read().landed).length;
   if (how === 'double') hooks.refuse = 'after-relay';
   edit(io, (w) => { w.landOnSubmit = false; }); const r = await c.vote(1n); assert.ok(!r.ok); delete hooks.refuse; const tx = me.went.at(-1)!.tx;
   if (how === 'changed') { const was = await ps.get(PSID) as any; await ps.set(PSID, { ...was, note: 'written meanwhile' }); }
   if (how === 'double') { edit(io, (w) => { w.landOnSubmit = true; w.mempool = {}; }); hooks.nextState = (x) => ({ ...x, second: true, votes: x.votes + 1 }); const q = await c.vote(2n); assert.ok(q.ok, said(q)); delete hooks.nextState; edit(io, (w) => { w.landed[tx] = 99; }); }
   if (how === 'part') statuses.set(tx, 'FailFallible');
-  block(io); edit(io, (w) => { w.landOnSubmit = true; }); assert.ok(Object.keys(io.read().landed).length > n); return { io, me, d, s, c, code, tx, hooks };
+  block(io); edit(io, (w) => { w.landOnSubmit = true; }); assert.ok(Object.keys(io.read().landed).length > n); return { io, me, d, s, c, code, tx, hooks, shown };
 };
 const CODE = { changed: 'landed-but-changed', part: 'partly-landed', double: 'double-landing' } as const;
 
@@ -79,7 +79,7 @@ await part('3', async () => {
 });
 
 await part('3a', async () => { // what "OK" must never do: end a request that could still land, or on data the person was not shown, or when nobody can ask the chain
-  { const { s, io } = await stuck('changed'), row = (await s.recover()).find((r) => r.acknowledge && r.advice.code === 'landed-but-changed')!; edit(io, (w) => { w.offline = true; }); const n = s.notices.length; void n; await row.acknowledge!();
+  { const { s, io, shown } = await stuck('changed'), row = (await s.recover()).find((r) => r.acknowledge && r.advice.code === 'landed-but-changed')!; edit(io, (w) => { w.offline = true; }); shown.length = 0; await row.acknowledge!(); await wait(20); assert.deepEqual(shown.map((r) => r.advice.code), ['offline'], 'and it is said, not silent');
     edit(io, (w) => { w.offline = false; }); assert.equal((await s.recover()).filter((r) => r.advice.code === 'landed-but-changed').length, 1, 'no connection: nothing was ended, and it is shown again'); s.stop(); }
   // put back meanwhile: the request is saved, not dropped
   { const { s } = await stuck('changed'), row = (await s.recover()).find((r) => r.advice.code === 'landed-but-changed')!; assert.equal(await s.undoChange(SPEC), false); const votes = (await state(s) as any).votes; const ps = s.vault.forContract(SPEC.contractAddress), { note, ...was } = await ps.get(PSID) as any; void note; await ps.set(PSID, was);

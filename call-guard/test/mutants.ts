@@ -506,7 +506,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X99', name: 'REPORT §3 H9: callTx가 노드가 돌려준 tx id를 적지 않음 (inspect가 준 것만)', inv: 'I21', patches: [
     { file: G, from: 'nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!]', to: 'entry.txIds' }] },
   { id: 'X100', name: 'REPORT §3 H6: 착지 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음', inv: 'I7/I17', patches: [
-    { file: G, from: 'if (c.ok || !last?.ok) last = c;', to: 'last = c;' }] },
+    { file: G, from: 'if (c.ok || !last?.ok || c.fault) last = c;', to: 'last = c;' }] },
   { id: 'X101', name: "REPORT §3 H5b: confirmKept가 id를 비교하지 않음 (다른 호출의 항목도 'kept'; 런타임 검사도 뺌)", inv: 'I31', patches: [
     { file: G, from: 'now.id === e.id;\n    const wrote', to: 'true;\n    const wrote' },
     { file: G, from: "if (there) { checkCleanupClaim('kept', now, e.id); return wrote", to: 'if (there) { return wrote' }],

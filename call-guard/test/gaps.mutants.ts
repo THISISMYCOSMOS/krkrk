@@ -1,4 +1,4 @@
-// Mutants of the rules that closed the red cells of the situation table on the start path (docs/status/table.ts, INVARIANTS I199-I2xx). Same harness and
+// Mutants of the rules that closed the red cells of the situation table on the start path (docs/status/table.ts, INVARIANTS I199-I2xx), and of I240-I247. Same harness and
 // rules as test/more.mutants.ts; each mutation names the tests that are to catch it ("file arguments": only those cells of the table).
 //
 //   node test/gaps.mutants.ts [--ref HEAD] [--log test/logs/gaps-mutants.txt] [--only G1,G3 | --check-sites] [--jobs 1]
@@ -25,7 +25,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
-const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'];
+const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -112,6 +112,21 @@ const MUTATIONS: Mutation[] = [
   one('G74', 'I210', '고른 것을 적지 않아 또 물음', OLD, D2, "await noted(d, address, privateStateId, old); return true;", "return true;"),
   one('G75', 'I210', '물을 때마다 다른 답을 바뀐 것으로 침', OLD, D2, "|| H(printOf(twice)) !== H(is)) return null;", ") return null;"),
   one('G76', 'I210', '요청이 열려 있는데 고르게 함', OLD, D2, "if (await d.open()) {", "if (false) {"),
+  // I240-I247: what cannot pass by itself is not called fine to try again, and every stop has a way on
+  one('G80', 'I240', 'Midnight 패키지의 오류를 표에서 안 읽음', ['test/sdk-errors.unit.ts'], AD, "const sdk = meansOf(x);", "const sdk = undefined as ReturnType<typeof meansOf>;"),
+  one('G81', 'I241', '새 판의 인덱서를 "답 없음"으로 침', ['test/sdk-errors.unit.ts'], G, "...(fault ? { fault } : {}) }; } // I241", "}; void fault; } // I241"),
+  one('G82', 'I241', '넘긴 뒤 새 판이 된 인덱서보다 먼저 들은 답을 말함 ("확인 중"이 끝없음)', cells('b.call.c-new'), G, "if (c.ok || !last?.ok || c.fault) last = c;", "if (c.ok || !last?.ok) last = c;"),
+  one('G83', 'I241', '키 교체를 또 누르면 새 판의 인덱서를 연결 문제라고 함', cells('b.key.c-new'), A, "return before.outdated ? {", "return false ? {"),
+  one('G84', 'I241', '새 판의 인덱서인데 결제를 또 누르라고 함', cells('b.pay.c-new'), 'start/transfer.ts', "sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }", "sendAgain: before.outcome === 'offline' }"),
+  one('G85', 'I242', '깨진 값 자리에 백업을 안 들임 (막다른 길)', ['test/sdk-errors.unit.ts'], M, "if (!isDamaged(err) || !vault.dropDamaged ||", "if (true || !isDamaged(err) || !vault.dropDamaged ||"),
+  one('G86', 'I243', '뒤진 "들어감" 표시를 그대로 둠 (가져온 요청의 상태가 말없이 안 들어옴)', ['test/sdk-errors.unit.ts'], M, "await ctx.guard.acknowledge?.(m.key, { id: m.id });", "void m;"),
+  one('G87', 'I244', '체인에 못 물어 못 끝냈는데 다시 보이지 않음 (끝난 줄 앎)', SAY, 'start/closing.ts', "if (!forPerson(r)) return d.again(key, id);", "if (!forPerson(r)) return;"),
+  one('G88', 'I244', '요청이 만든 값을 옆에 안 둠', SAY, 'start/closing.ts', "if (e && made !== undefined && made !== null) await put(", "if (false as boolean) await put("),
+  one('G89', 'I244', '갈라진 백업을 한 번 더 복구해도 고르지 못함', SAY, B, "if (parted.length && toldParted === which)", "if (false as boolean)"),
+  one('G90', 'I245', '옆에 두기가 새 저장소로 안 감', ['test/aside.unit.ts'], 'start/aside.ts', "now: old === undefined ? next : Number(old)", "now: from"),
+  one('G91', 'I246', '노드가 거절한 뒤 회로 키를 안 봄 (끝없이 "다시 만들어 보세요")', SAY, S, "said.advice.code === 'node-refused' ? await keysChanged(given, press.contractAddress, circuits) : undefined", "undefined as Error | undefined"),
+  one('G92', 'I247', 'Rejected로 온 잔액 부족을 사람의 거절로 읽음', SAY, L, "case 'Rejected': return wordsOf(x) ?? 'no';", "case 'Rejected': return 'no';"),
+  one('G93', 'I247', 'InternalError의 말을 안 읽음', SAY, L, "default: return x && wordsOf(x);", "default: return undefined;"),
 ];
 
 
@@ -130,6 +145,7 @@ function makeCopy(): string {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
     for (const f of readdirSync(join(PKG, 'test')).filter((x) => x.endsWith('.ts'))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
+    symlinkSync(join(PKG, 'test/lace'), join(dir, 'test/lace'), 'dir'); // (real circuit keys: say.unit.ts)
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;
