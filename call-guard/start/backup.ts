@@ -53,7 +53,9 @@ interface Kept {
   /** continueWithout(): since when (ISO). */
   without?: string;
   /** I163: this device's name inside the envelopes, the number of the last one it wrote or met, and the hashes of what it put into the store, the last one first. */
-  device?: string; n?: number; sent?: string[];
+  device?: string; n?: number; sent?: string[]; /** Which of them `auto` tells about. */ of?: string;
+  /** I169: the ids of the requests that are open in the envelope there. */
+  open?: string[];
 }
 type Held = Record<string, string[]>;
 /** ok: show `code` as after makeBackup(); from now on the file is written whenever what is stored changes. */
@@ -218,7 +220,7 @@ export function createBackups(d: BackupDeps) {
   const stock: StoreFile | undefined = d.store && storeFile({
     store: d.store, ms: FILE_MS,
     id: async () => { const code = (await read())?.code; return code ? placeOf(code) : null; },
-    sent: async () => (await read())?.sent ?? [], sending: async (h) => { await keep((k) => ({ ...k, sent: [h, ...(k.sent ?? []).filter((x) => x !== h)].slice(0, 16) })); },
+    sent: async () => (await read())?.sent ?? [], known: async () => (await read())?.of, sending: async (h) => { await keep((k) => ({ ...k, sent: [h, ...(k.sent ?? []).filter((x) => x !== h)].slice(0, 16) })); },
     async whose(text) {
       const k = await read(); if (!k?.code) return 'other';
       try {
@@ -263,8 +265,17 @@ export function createBackups(d: BackupDeps) {
   // ---- the notice. Beside the calls, never in their way: started, not awaited; one look at a time; told again only when
   // what is stored or what to say changed.
   let told = '', looking = false, again = false, stopped = false, wrote = false, later: ReturnType<typeof setTimeout> | undefined, wait = 0;
-  /** The envelope there also holds a request that never went; it is written once more without it. behind: private states whose request went without its envelope. */
-  let ghost = false; const behind = new Set<string>();
+  /** Private states whose request went without its envelope. */
+  const behind = new Set<string>();
+  /**
+   * I169: the envelope there holds a request as open that is not open here any more: its person heard how it ended, or it never went. It is
+   * written once more without it, else another device tells of it again and holds the next request for it once (I50). Nothing is missing there, so nothing is said.
+   */
+  const leftover = async (k: Kept | null | undefined): Promise<boolean> => {
+    if (!d.first || !k?.open?.length) return false;
+    const deploys = await d.deploys.recorded(), now = new Set((await Promise.all([ahead(d.journal).list(), ...(deploys ? [ahead(deploys).list()] : [])])).flatMap((l) => l.entries).filter((e) => e.phase === 'submitting' || e.phase === 'submitted').map((e) => e.id));
+    return k.open.some((id) => !now.has(id));
+  };
   function look(): void {
     if ((!d.onBackup && !d.auto && !stock) || stopped) return;
     wrote = false;
@@ -279,15 +290,16 @@ export function createBackups(d: BackupDeps) {
           const auto: AutoState | 'stuck' = isCut || !f ? 'off' : await within(stateOf(f), () => 'stuck' as const).catch(() => 'stuck' as const).then((s) => (s === 'stuck' && !k?.auto && !store ? 'off' : s));
           // switched on: that file is the one that counts, also when another one was made by hand since
           const holds = auto === 'off' ? k?.holds : auto === 'empty' ? undefined : k?.auto;
-          let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) && (auto === 'off' || (!ghost && await holdsCalls(holds))) ? null : 'backup-stale';
-          if ((auto === 'on' || auto === 'empty') && code !== null && !wrote) {
+          let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) && (auto === 'off' || await holdsCalls(holds)) ? null : 'backup-stale';
+          const tidy = code === null && now.size > 0 && (auto === 'on' || auto === 'stuck') && await leftover(k);
+          if ((auto === 'on' || auto === 'empty') && (code !== null || tidy) && !wrote) {
             wrote = true; const w = writeAuto();
             const r = await within(w, () => 'stuck' as const); // a folder that went away may never answer: then it is said, and looked at again when it does
             if (r === 'stuck') void w.then((b) => { if (b?.ok) look(); }); else if (r?.ok) { again = true; continue; } // looked at once more
           }
           if (auto === 'paused' || auto === 'other') code = store ? 'changed-elsewhere' : auto === 'paused' ? 'auto-backup-paused' : 'auto-backup-other';
           // a write that failed, or one of another tab that is still on its way: looked at again by itself, less and less often
-          clearTimeout(later); if ((auto === 'on' || auto === 'empty' || auto === 'stuck') && code !== null && !stopped) { later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); (later as any).unref?.(); wait = Math.min(wait * 2, 300_000); } else wait = 0;
+          clearTimeout(later); if ((auto === 'on' || auto === 'empty' || auto === 'stuck') && (code !== null || tidy) && !stopped) { later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); (later as any).unref?.(); wait = Math.min(wait * 2, 300_000); } else wait = 0;
           const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false, s = notice(code, k, holds, now, auto !== 'off');
           const sig = s === null ? '' : `${s.code} ${[...now].flat().join(' ')}`;
           if (sig !== told && !stopped) { told = sig; try { d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
@@ -324,12 +336,12 @@ export function createBackups(d: BackupDeps) {
       next = null;
       try {
         return await locks.request(`${LOCK}:auto`, { mode: 'exclusive' }, async () => {
-          const had = ghost, b = await build(true); if (!b.ok) return b;
+          const b = await build(true); if (!b.ok) return b;
           // never less than the file holds now
           const k = await read(), f = target(k); if (!f || (b.left && Object.keys(k?.auto ?? {}).some((x) => !Object.hasOwn(b.holds, x)))) return null;
-          if (!await f.write(b.text)) { await stateOf(f); return null; }
-          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...c, holds: b.holds, auto: b.holds, n: b.n } : undefined));
-          if (had) ghost = false; behind.clear();
+          const hash = await hashOf(b.text); if (!await f.write(b.text)) { await stateOf(f); return null; }
+          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...c, holds: b.holds, auto: b.holds, n: b.n, open: b.open, of: hash } : undefined));
+          behind.clear();
           return b;
         });
       } catch { return null; }
@@ -435,9 +447,10 @@ export function createBackups(d: BackupDeps) {
     if (k!.place === 'hand') return;
     if (entry) going.set(entry.id, entry);
     const must = d.strict || fresh || lacks(k!.auto, await stored(), at.address), leads = at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
-    const b = await within(writeAuto(), () => null, must ? FILE_MS : d.laterMs ?? 3_000);
+    const w = writeAuto(), b = await within(w, () => null, must ? FILE_MS : d.laterMs ?? 3_000);
     if (b?.ok && !lacks(b.holds, await stored(), at.address) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (at.deploy || b.holds[leads].includes(entry!.nextHash!))))) return;
-    if (elsewhere || must) { if (entry) going.delete(entry.id); ghost = true; throw elsewhere ? stop({ code: 'changed-elsewhere', what: 'otherDevice' }) : stop({ code: 'backup-first', what: 'notWritten' }, false); }
+    if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
+    if (elsewhere || must) { if (entry) going.delete(entry.id); throw elsewhere ? stop({ code: 'changed-elsewhere', what: 'otherDevice' }) : stop({ code: 'backup-first', what: 'notWritten' }, false); }
     behind.add(lockKeyOf(entry!.key));
   }
   /** What a result carries beside its advice: for a request that was stopped here, what opens the app's backup screen; for one that went without its envelope, that it did. */
@@ -448,8 +461,7 @@ export function createBackups(d: BackupDeps) {
       held++; tellGate('held'); setTimeout(setUp, 0); // after the press has said how it ended: the last word is the one with the button
       return { setUp };
     }
-    if (wasNotSent(error)) { if (going.size) ghost = true; return {}; } // stopped by something else after its envelope was written
-    return behind.has(slot) ? { backup: 'behind' } : {};
+    return !wasNotSent(error) && behind.has(slot) ? { backup: 'behind' } : {};
   }
 
   let setting: Promise<SetUpResult> | null = null;
@@ -556,7 +568,7 @@ export function createBackups(d: BackupDeps) {
   }
 
   /** The text of a backup file of what this device has now, sealed with its code. */
-  type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; n: number };
+  type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; n: number; open: string[] };
   /** itself: written by itself (I90): also states whose request is being made, and the requests of hold() as they will stand in the journal. */
   async function build(itself = false): Promise<Built> {
       return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
@@ -575,7 +587,7 @@ export function createBackups(d: BackupDeps) {
           }
           k = await keep((c) => ((c.code && c.code !== code) || (c.device && c.device !== device) || (c.code && c.device) ? undefined : { ...c, code, device })); // the code is kept before a file sealed with it is handed out
         } while (k!.code !== code || k!.device !== device); // another tab made the first file meanwhile: once more, with its code
-        return { ok: true, text: r.file, code, holds: Object.fromEntries(r.held.map((h) => [h.key, [...h.hashes, ...(h.generation === undefined ? [] : [`#${h.generation}`])]])), was: k!.holds, left, held: r.held.map((h) => h.key), n: writer.n };
+        return { ok: true, text: r.file, code, holds: Object.fromEntries(r.held.map((h) => [h.key, [...h.hashes, ...(h.generation === undefined ? [] : [`#${h.generation}`])]])), was: k!.holds, left, held: r.held.map((h) => h.key), n: writer.n, open: r.open };
       });
   }
   async function makeBackup(): Promise<BackupResult> {
@@ -612,7 +624,7 @@ export function createBackups(d: BackupDeps) {
    * file null: from the store, with the code alone (I164). Whoever restored last goes on: the device puts its own envelope there at once,
    * and the one that wrote there before finds that out before its next request.
    */
-  async function restoreBackup(file: Blob | string | null, typed: string): Promise<RestoreResult> {
+  async function restoreBackup(file: Blob | string | null, typed: string, turn = 1): Promise<RestoreResult> {
     if (file !== null || !d.store) {
       const r = await restore(file as Blob, typed);
       // an app with a store: this device writes there from now on, after what is there already. Not reached: its next request asks for the backup
@@ -632,6 +644,8 @@ export function createBackups(d: BackupDeps) {
     if (w?.place !== id) return no({ code: 'backup-unreadable', what: 'storeDamaged' }, new StoreError('the envelope there was written for another place'));
     const r = await restore(there.text, code, keys, { n: w.n, hash: await hashOf(there.text) }); if (!r.ok) return r;
     elsewhere = false; stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
+    // the other device wrote while this one read (as a request of it ended): what it wrote is taken as well
+    if (elsewhere && turn < 3) { const newer = await restoreBackup(null, typed, turn + 1); if (!newer.ok) return newer; }
     return r;
   }
   async function restore(file: Blob | string, typed: string, known?: Keys, from?: { n: number; hash: string }): Promise<RestoreResult> {
@@ -683,7 +697,7 @@ export function createBackups(d: BackupDeps) {
   if (stock) { page.addEventListener?.('online', again_); page.document?.addEventListener?.('visibilitychange', seen); }
 
   return {
-    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, keepBackup, stopKeeping,
+    makeBackup, restoreBackup: (file: Blob | string | null, typed: string) => restoreBackup(file, typed), startedAnew, look, cut, beforeHandOver, keepBackup, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, hold, beside,
 /** For takeOver(): '' when there is none. */
     code: async (): Promise<string> => (await read().catch(() => null))?.code ?? '',

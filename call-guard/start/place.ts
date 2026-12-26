@@ -56,13 +56,15 @@ export interface StoreFileDeps {
   id: () => Promise<string | null>;
   /** The hashes of what this device put there, the last one first; and one more, written down before it is put. */
   sent: () => Promise<readonly string[]>; sending: (hash: string) => Promise<void>;
+  /** The hash of the one this device knows the contents of. */
+  known: () => Promise<string | undefined>;
   /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
   whose: (text: string) => Promise<'old' | 'other'>;
 }
 export type StoreFile = AutoFile & { /** Forget what this page knows of it: the next look asks the store. */ again(): void };
 /**
  * The store as an AutoFile. state() asks the store once per page and then goes by the answers to its own writes; again() makes
- * it ask once more. 'empty' is also a text of this device that is not the last one it wrote: the store lost or never got that one.
+ * it ask once more. 'empty' is also a text of this device that it does not know the contents of any more: an older one came back, or it died before it noted them.
  */
 export function storeFile(d: StoreFileDeps): StoreFile {
   const at = asked(d.store, d.ms);
@@ -72,7 +74,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
     const x = await at.get(id); if (!x) { seen = { version: null, state: 'empty' }; return 'empty'; }
     const h = await hashOf(x.text), sent = await d.sent();
     if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; return 'other'; }
-    return (seen = { version: x.version, state: sent[0] === h ? 'on' : 'empty' }).state;
+    return (seen = { version: x.version, state: await d.known() === h ? 'on' : 'empty' }).state;
   };
   return {
     able: true, choose: look, state: async () => (await d.id() === null ? 'off' : seen?.state ?? look()), again: () => { seen = null; },

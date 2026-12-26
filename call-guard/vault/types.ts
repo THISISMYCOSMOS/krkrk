@@ -11,7 +11,7 @@ import type { ChainReader, JournalEntry } from '../src/browser.ts';
 export interface NetworkIdentity { networkId: string; genesis: string; origin?: string }
 
 /** A place in a key's history. lineage = `${vaultId}.${uuid}`. */
-/** to (I167): the hash of the first value written after this point, by the device whose lineage follows it. */
+/** to (I167): what the first value written after this point came from, as `by` of a KeyMeta; none: not from a request the vault was told of. */
 export interface Point { lineage: string; generation: number; to?: string }
 
 export interface VaultHeader {
@@ -26,6 +26,8 @@ export type Via = 'write' | 'remove' | 'copy' | 'rollback';
 export interface KeyMeta {
   v: 2; root: string; lineage: string; generation: number;
   ancestry: Point[];          // most recent first, at most 16
+  /** I167: the request this value came from (stepOf(): its hash and the id of the journal entry), and `<generation> <by>` of the ones before it, most recent first, at most 16. Two devices that settled one request hold the same. Versions before 0.2.0 write neither, and leave what is there as it is. */
+  by?: string; past?: string[];
   stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
   tombstone?: true; outsideWrites?: number; updatedAt: string; // updatedAt: display only (0.8)
   /** REPORT §2 사: a tombstone portable's all-or-nothing put-back left on a key the device never held (CONTRACTS 3.3.6 ③). Judged as no record (fresh); any later write drops it. */
@@ -79,6 +81,8 @@ export interface VaultOptions {
   indexerUri?: string;
   chain?: ChainReader & { anchor?: () => Promise<{ height: number; blockHash: string; chainTime: string }> };
   /** 'off' (default): the six signing-key members go to `signingKeyDelegate` (required; `null` = this DApp never deploys). */
+  /** I167: which request of the journal leads this key to this value: its id. Read only, under the key lock of a write. */
+  because?: (key: string, hash: string) => Promise<string | undefined>;
   signingKeys?: 'off' | 'include';
   signingKeyDelegate?: SigningKeyMembers | null;
   /** Outside a browser: `() => new Level(folder)`. Any abstract-level store; a fresh object for each call may open the same folder, one after another. */

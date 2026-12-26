@@ -1,6 +1,6 @@
 // The state relation R (CONTRACTS 3.5) between the device's settled meta D (after 1.2.2 / 1.2.5, V-I11) and a backup
 // point B. Pure. Rows are tried from the top; 'unknown' is left only for clone traces (3.6).
-import { sameHash } from './format.ts';
+import { sameHash, stepHere } from './format.ts';
 import type { PortMeta } from './vault-port.ts';
 
 export type Relation = 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown';
@@ -12,10 +12,13 @@ const at = (ancestry: PortMeta['ancestry'], lineage: string): PortMeta['ancestry
   return at;
 };
 /**
- * m is still on the way the other one took from its point p of this lineage: at p or before it, or one step after it with the very value the other
- * one's first step led to (I167): two devices that settled the same request from the same state did not part, whoever goes on after it.
+ * m is still on the way the other one took from its point p of this lineage: at p or before it, or one step after it by the very request the other
+ * one left p with (I167): two devices that settled the same request from the same state did not part, whoever goes on after it. An equal value
+ * alone is not enough: two requests can lead to it.
  */
-const along = (m: PortMeta, p: PortMeta['ancestry'][number]): boolean => m.generation <= p.generation || (p.to !== undefined && m.generation === p.generation + 1 && sameHash(m.stateHash, p.to));
+const along = (m: PortMeta, p: PortMeta['ancestry'][number]): boolean => m.generation <= p.generation || (p.to !== undefined && m.generation === p.generation + 1 && stepHere(m) === p.to);
+/** The other way round: x left p by one request and stayed there, and m, which went on from p, settled that request too, at that step. */
+const passed = (m: PortMeta, x: PortMeta, p: PortMeta['ancestry'][number]): boolean => p.to !== undefined && x.generation === p.generation + 1 && !!m.past?.includes(`${x.generation} ${p.to}`);
 
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
   // REPORT 2026-12-22 §2 사: a put-back tombstone (`undone`) stands for "this device never held the key" (3.3.6 ③)
@@ -32,14 +35,14 @@ export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | '
   if (d.root !== b.root) return 'diverged';
   if (d.lineage === b.lineage) return b.generation > d.generation ? 'newer' : b.generation < d.generation ? 'older' : 'unknown';
   const inB = at(b.ancestry, d.lineage);
-  if (inB !== undefined) return along(d, inB) ? 'newer' : 'diverged';
+  if (inB !== undefined) return along(d, inB) ? 'newer' : passed(d, b, inB) ? 'older' : 'diverged';
   const inD = at(d.ancestry, b.lineage);
-  if (inD !== undefined) return along(b, inD) ? 'older' : 'diverged';
+  if (inD !== undefined) return along(b, inD) ? 'older' : passed(b, d, inD) ? 'newer' : 'diverged';
   for (const { lineage } of b.ancestry) {
     const ofD = at(d.ancestry, lineage), ofB = at(b.ancestry, lineage)!; if (ofD === undefined) continue;
     // both left it: at the same point, and one of them is no further than the first step they share?
     if (ofD.generation === ofB.generation) { if (along(d, ofB)) return 'newer'; if (along(b, ofD)) return 'older'; }
-    return 'diverged';
+    return passed(b, d, ofD) ? 'newer' : passed(d, b, ofB) ? 'older' : 'diverged';
   }
   return 'unknown';
 }

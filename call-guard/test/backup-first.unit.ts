@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { autoFile } from '../start/autofile.ts';
 import { NEXT_KEY } from '../start/authority.ts';
 import { startCallGuard, StartError, type StartOptions } from '../start/index.ts';
+import { openBox } from '../portable/index.ts';
 import { storeId } from '../start/place.ts';
 import { rc5 } from './rc5.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
@@ -110,6 +111,24 @@ ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice 
   ok('M4 (e) restoreBackup(null, code): not reached, nothing under this code, a damaged or foreign envelope: each its own sentence and nothing changed; then the code alone brings it back, and requests go on at once');
 }
 
+{ // I169: a request whose end was told leaves the envelope: another device does not tell of it again, and the same press goes there at once
+  const { io, p, d } = world(), s = await p.open(d, { more: QUICK }), code = await p.ready(s), call = await fresh(s), inside = async () => { const { payload } = await openBox(p.shelf.text, code); return [...payload.journal, ...(payload.deployments ?? [])].length; };
+  assert.equal(said(await call.vote('a')), 'ok'); await until('without the request', async () => await inside() === 0); await until('quiet', () => s.notices.at(-1) === null); const puts = p.shelf.puts.length; await wait(60); assert.equal(p.shelf.puts.length, puts, 'and is not written again and again');
+  const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(b.recovered.length, 0); assert.equal(said(await (await join(b)).vote('a')), 'ok', 'the very same request, and nothing is held'); assert.equal((await state(b)).votes, 2);
+  // a deployment likewise
+  assert.ok((await b.deploy(DEPLOY)).ok); await until('without the deployment', async () => await inside() === 0); const c = await p.open(new Device(io)); assert.ok((await c.restoreBackup(null, code)).ok); assert.ok((await c.deploy(DEPLOY)).ok, 'the next one is not held'); await p.allHeld(); s.stop(); b.stop(); c.stop();
+  // the device is lost right before that write: the request is in it as open, is told there and held once (I50)
+  const w = world(), t = await w.p.open(w.d), its = await w.p.ready(t), v = await fresh(t); let there = ''; assert.equal(said(await v.vote('a')), 'ok'); there = w.p.shelf.puts.at(-1)!.text; for (const x of w.p.shelf.puts) { const { payload } = await openBox(x.text, its); if (payload.journal.length) there = x.text; } t.stop();
+  w.p.shelf.data.set([...w.p.shelf.data.keys()][0], { text: there, version: 'cut' }); const e = await w.p.open(new Device(w.io)); assert.ok((await e.restoreBackup(null, its)).ok); const ce = await join(e); assert.match(said(await ce.vote('a')), /^already-done/); assert.equal(said(await ce.vote('a')), 'ok'); assert.equal((await state(e)).votes, 2); e.stop();
+  // the store does not answer just then: nothing is missing there, so nobody is told; it is written later
+  const q = world(), z = await q.p.open(q.d, { more: QUICK }); await q.p.ready(z); const cz = await fresh(z); const empty = async () => (await openBox(q.p.shelf.text, [...q.p.codes][0])).payload.journal.length === 0; assert.equal(said(await cz.vote('a')), 'ok'); await until('quiet', empty); q.p.shelf.during = () => { q.p.shelf.during = () => { throw new Error('503'); }; }; const told = z.notices.length; assert.equal(said(await cz.vote('a')), 'ok'); await wait(150);
+  assert.deepEqual(z.notices.slice(told).filter((n) => n !== null), []); q.p.shelf.during = undefined; assert.equal(await empty(), false); await until('later', empty); z.stop();
+  // the first envelope came too late: the request was not sent, but it is in there; it goes out of it as well
+  const g = world(), y = await g.p.open(g.d, { more: QUICK }); await g.p.ready(y); const cy = await fresh(y); g.p.shelf.slowMs = 180; assert.equal(said(await cy.vote('a')), 'not-sent backup-first again'); const kept = async () => (g.p.shelf.text ? (await openBox(g.p.shelf.text, [...g.p.codes][0])).payload.journal.length : 0);
+  await until('it arrives', async () => await kept() === 1); g.p.shelf.slowMs = 0; await until('without the one that never went', async () => await kept() === 0); assert.equal(sent(g.io).length, 0); assert.equal(said(await cy.vote('a')), 'ok'); await g.p.allHeld(); y.stop();
+  ok('I169: once a request ended and its person knows, the envelope is written again without it: on another device nothing is told twice and the same press goes at once; not written just then: no notice, tried again; a request that was not sent because its envelope came too late leaves it too');
+}
+
 // ---------------------------------------------------------------- M6: two devices
 for (const versions of [true, false]) {
   const { io, p, d } = world(); p.shelf.versions = versions; const a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
@@ -128,6 +147,17 @@ for (const versions of [true, false]) {
     assert.equal(said(await ca.vote('2')), strict ? 'not-sent backup-first again' : 'ok behind'); assert.equal(sent(io).length, n + (strict ? 0 : 1)); p.shelf.mode = 'up';
     await until('it finds out', () => a.notices.at(-1) === 'changed-elsewhere', 4_000); assert.equal(p.shelf.text, env, "B's envelope is not written over"); a.stop(); b.stop();
   }
+}
+for (const own of [false, true]) { // I167: the first device was cut off in a request; the new one settled it. The first goes on without the store (2 more), then takes over
+  const { io, p, d } = world(), a = await p.open(d, { more: QUICK }), code = await p.ready(a), ca = await fresh(a); let open = ''; assert.equal(said(await ca.vote('x')), 'ok');
+  for (const x of p.shelf.puts) if ((await openBox(x.text, code)).payload.journal.length) open = x.text; await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
+  if (!own) p.shelf.data.set([...p.shelf.data.keys()][0], { text: open, version: 'cut' }); // own: the envelope without it, and the new device then makes a request that leads to the very value the first one's next request leads to
+  const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal((await state(b)).votes, 1); if (own) { assert.equal(said(await (await join(b)).vote('x')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); } b.stop();
+  p.shelf.mode = 'silent'; assert.equal(said(await ca.vote('x')), 'ok behind'); assert.equal(said(await ca.vote('x')), 'ok behind'); p.shelf.mode = 'up'; await until('it finds out', () => a.notices.at(-1) === 'changed-elsewhere', 4_000);
+  const back = await a.takeOver(); assert.equal((await state(a)).votes, 3, 'nothing of the first device is lost');
+  if (own) { assert.ok(!back.ok); assert.equal(back.advice.code, 'backup-parted', 'two requests, one value: that is not one request'); a.stop(); continue; }
+  assert.ok(back.ok, `${back.advice.code}: ${back.advice.text}`); assert.equal(said(await ca.vote('x')), 'ok'); await p.allHeld().catch(() => {}); a.stop();
+  const c = await p.open(new Device(io)); assert.ok((await c.restoreBackup(null, code)).ok); assert.equal((await state(c)).votes, 4); c.stop();
 }
 { // the store gives back or lost something
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); const id = [...p.shelf.data.keys()][0], old = p.shelf.data.get(id)!;

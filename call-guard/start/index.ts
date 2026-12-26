@@ -360,10 +360,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   const password = env.password ?? deviceSecret(`${name}-call-guard`);
   const journalPassword = await stage('storage-unavailable', () => password());
+  const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   const made = await stage('start-failed', () => createVault({
     name: `${name}-call-guard`, accountId, password, networkId,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
-    signingKeys: 'include',
+    signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${name}-call-guard-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
@@ -379,7 +380,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
   const t = env.timing ?? {};
-  const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string, Recovery>(); let last: SettleResult[] = [];
   const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};

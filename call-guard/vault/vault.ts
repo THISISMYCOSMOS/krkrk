@@ -19,7 +19,7 @@ import { webLocks } from './locks.ts';
 import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
-import { entryFault } from '../portable/format.ts';
+import { entryFault, stepOf, stepHere } from '../portable/format.ts';
 import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry, StateCopy } from './types.ts';
 
@@ -281,15 +281,20 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const now = () => new Date().toISOString();       // display only, never compared (0.8, V-I18)
   const withHash = (m: KeyMeta, h: string): KeyMeta => { const o: KeyMeta = { ...m, stateHash: h, updatedAt: now() }; if (h === ABSENT) o.tombstone = true; else delete o.tombstone; delete o.next; delete o.undone; return o; }; // undone: only importRecord('copy') sets it
   const fresh = (h: string): KeyMeta => { const l = newLineage(); return withHash({ v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, updatedAt: '' }, h); };
-  const split = (m: KeyMeta, to: string): KeyMeta => ({ ...m, ancestry: [{ lineage: m.lineage, generation: m.generation, to }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage(), generation: m.generation + 1 });
+  /** One generation on, by this request (I167); the last one goes among the past ones. */
+  const after = (m: KeyMeta, by?: string): KeyMeta => {
+    const { by: _b, past, ...o } = m, was = stepHere(m), all = [...(was ? [`${m.generation} ${was}`] : []), ...(past ?? [])].slice(0, ANCESTRY_MAX);
+    return { ...o, generation: m.generation + 1, ...(by ? { by } : {}), ...(all.length ? { past: all } : {}) };
+  };
+  const split = (m: KeyMeta, by?: string): KeyMeta => ({ ...after(m, by), ancestry: [{ lineage: m.lineage, generation: m.generation, ...(by ? { to: by } : {}) }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage() });
   const ownLineage = (m: KeyMeta) => m.lineage.startsWith(vaultId + '.');
   /** The next meta after a vault write (or an import / detected outside write): +1, in our own lineage (V-I3). */
-  const bump = (m: KeyMeta, h: string, outside = false): KeyMeta => {
-    const o = withHash(ownLineage(m) ? { ...m, generation: m.generation + 1 } : split(m, h), h);
+  const bump = (m: KeyMeta, h: string, outside = false, by?: string): KeyMeta => {
+    const o = withHash(ownLineage(m) ? after(m, by) : split(m, by), h);
     if (outside) o.outsideWrites = (m.outsideWrites ?? 0) + 1;
     return o;
   };
-  const nextOf = (m: KeyMeta | null, h: string) => (m ? bump(m, h) : fresh(h));
+  const nextOf = (m: KeyMeta | null, h: string, by?: string) => (m ? bump(m, h, false, by) : fresh(h));
 
   /**
    * 1.2.2 + 1.2.5 for one slot. Caller holds the slot's key lock (or all-exclusive). Returns the settled meta (null =
@@ -405,7 +410,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     return withKey(slot, async () => {
       await assertNetwork();
       const { meta } = await settle(slot);
-      return writeSettled(slot, meta, nextOf(meta, H(value)), via, value);
+      const h = H(value), id = meta && opts.because ? await opts.because(slot.key, h).catch(() => undefined) : undefined;
+      return writeSettled(slot, meta, nextOf(meta, h, id && stepOf(h, id)), via, value);
     });
   };
 
@@ -501,7 +507,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const h = H(state);
       if (mode === 'copy') {
         if (h !== point.stateHash) throw new InvalidArgumentError(`call-guard vault: ${what} point.stateHash does not match the state`);
-        const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), stateHash: h, updatedAt: '' }, h);
+        const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), ...(point.by ? { by: point.by } : {}), ...(point.past ? { past: point.past.slice(0, ANCESTRY_MAX) } : {}), stateHash: h, updatedAt: '' }, h);
         // REPORT §2 사: portable's put-back of a key this device never held marks its tombstone, so the same backup is
         // judged fresh again (not older); a mark on a live state is the caller's mistake
         if (point.undone === true) { if (h !== ABSENT) throw new InvalidArgumentError(`call-guard vault: ${what} point.undone goes with a tombstone only`); nx.undone = true; }
@@ -509,7 +515,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       } else {
         if (!d) throw new InvalidArgumentError(`call-guard vault: ${what} 'rollback' needs a device record`);
         const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
-        const nx = withHash({ ...d, ancestry, lineage: newLineage(), generation: d.generation + 1, root: d.root }, h);
+        const nx = withHash({ ...after(d), ancestry, lineage: newLineage(), root: d.root }, h);
         delete nx.outsideWrites;
         await writeSettled(slot, d, nx, 'rollback', state);
       }

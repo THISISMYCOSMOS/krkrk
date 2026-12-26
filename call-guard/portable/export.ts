@@ -54,6 +54,8 @@ export interface ExportResult {
    * device holds.
    */
   held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
+  /** The ids of the requests and deployments that are in the file. In-app only. */
+  open: string[];
 }
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
@@ -61,7 +63,7 @@ export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] 
   ? [...('state' in e.nextPrivateState ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }] : []), { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
-const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
+const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), ...(m.by ? { by: m.by } : {}), ...(m.past ? { past: m.past } : {}), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
 
 /**
  * A settled point and the state it describes, read as one: meta, state, meta again; the two metas must agree and the
@@ -252,5 +254,5 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
-  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length, held };
+  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length, held, open: [...journal, ...deployments].map((e) => e.id) };
 }
