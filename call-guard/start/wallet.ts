@@ -6,45 +6,76 @@
 // and key changes too. Submitting does not: it opens no window in Lace, and Lace answers it when the block is final (18 s).
 //   - A tab that dies lets go by itself (the browser frees its lock); a request that was cancelled lets go at once.
 //   - A wallet that never answers keeps the line for HOLD_MS at most: then the next one asks. Its own request goes on waiting for its answer
-//     (with cancel, I54): nothing here ends it, and nothing here ever calls it refused.
-//   - Whoever waits asks all the same after WAIT_MS, and where the lock itself fails: the line only ever delays, it never stops a request.
+//     (with cancel, I54): nothing here ends it, and nothing here ever calls it refused. It is told that its window is another one's now.
+//   - Whoever waits does without its place in the queue after WAIT_MS, and where the lock itself fails: the line only ever delays, it never
+//     stops a request. A window younger than HOLD_MS is left alone all the same, also by those: each window has a lock of its own, whose name
+//     says until when (navigator.locks.query()). What ends a wait for good is the TTL of the transaction (I192, src/core/time.ts).
 import { NotSentError } from '../src/browser.ts';
+import type { Timed } from '../src/core/time.ts';
 import type { LockManagerLike } from '../vault/index.ts';
 
 /** One name for the whole site: Web Locks are per origin, and the wallet sees the origin, not the app's name. */
 export const LINE = 'call-guard:wallet-window';
+/** The short lock under which it is decided who asks, and the locks of the windows: "…:window <until, epoch ms> <any>". */
+const GATE = `${LINE}:gate`, WINDOW = `${LINE}:window `;
 /** Two minutes with one window is what a person gets while another request waits (the row that says so has cancel too). */
 export const HOLD_MS = 120_000;
-export const WAIT_MS = 10 * 60_000;
+/** At most this, and at most half the TTL in use: what waits longer would hardly be worth asking for. */
+export const WAIT_MS = 5 * 60_000;
 /** A wait shorter than this is not told: a wallet that opens no window (one inside the app) is through by then. */
 const TELL_MS = 700;
+/** The gate is held for moments. Longer: a page that sleeps has it, and it is done without. */
+const GATE_MS = 2_000;
 
-/** What a call tells the line: whether it is waiting for another one now, and when it is over (cancelled) before its turn came. */
-export interface Turn { waits(on: boolean): void; over: Promise<unknown> }
+/** What a call tells the line: whether it is waiting for another one now, that its window went to another one, and when it is over (cancelled). */
+export interface Turn { waits(on: boolean): void; passed?(): void; over: Promise<unknown> }
 export type WalletTurn = <T>(ask: () => Promise<T>, turn: Turn) => Promise<T>;
 
-export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: number; waitMs?: number; tellMs?: number } = {}): WalletTurn {
-  const holdMs = t.holdMs ?? HOLD_MS, waitMs = t.waitMs ?? WAIT_MS, tellMs = t.tellMs ?? TELL_MS;
+/** ttlMs: how long this app's transactions are good for (MidnightConfig.ttlSeconds). */
+export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: number; waitMs?: number; tellMs?: number; ttlMs?: number } = {}): WalletTurn {
+  const waitMs = t.waitMs ?? Math.min(WAIT_MS, (t.ttlMs ?? Infinity) / 2), holdMs = t.holdMs ?? Math.min(HOLD_MS, waitMs), tellMs = t.tellMs ?? TELL_MS;
   return <T>(ask: () => Promise<T>, turn: Turn): Promise<T> => new Promise<T>((ok, no) => {
-    let asked = false, over = false, told = false; let answered: Promise<unknown> = Promise.resolve();
+    let asked = false, over = false, told = false, since = 0, done!: () => void, lost!: () => void; /** The wallet has answered. */ const answered = new Promise<void>((r) => { done = r; }), /** Its window is another one's. */ passed = new Promise<void>((r) => { lost = r; });
     const timers: ReturnType<typeof setTimeout>[] = []; const later = (ms: number, f: () => void) => { const x = setTimeout(f, Math.min(ms, 2 ** 31 - 1)); timers.push(x); return x; };
     const clear = () => { for (const x of timers.splice(0)) clearTimeout(x); };
-    /** The wallet is asked, once: on its turn, or without one when the line cannot be had. */
+    /** f, or ms: whichever is first. hold: a page (a process) that has nothing else to do may end. */
+    const within = async (ms: number, hold: boolean, ...f: Promise<unknown>[]) => { let x: ReturnType<typeof setTimeout> | undefined; const long = new Promise<void>((r) => { x = setTimeout(r, Math.min(ms, 2 ** 31 - 1)); }); if (hold) (x as { unref?: () => void } | undefined)?.unref?.(); try { await Promise.race([...f, long]); } finally { clearTimeout(x); } };
+    /** The wallet is asked, once. */
     const go = () => {
-      if (asked || over) return; asked = true; clear();
+      if (asked || over) return; asked = true; since = performance.now(); clear();
       if (told) turn.waits(false);
       let p: Promise<T>; try { p = Promise.resolve(ask()); } catch (error) { p = Promise.reject(error); }
-      answered = p.then(ok, no);
+      p.then(ok, no).then(done);
     };
-    const gone = turn.over.then(() => { over = true; clear(); no(new Error('call-guard/start: this request ended while it waited for its turn at the wallet')); }, () => {});
-    /** Holds the lock until the wallet answered, the request is over, or it has had its time. */
-    const mine = async () => { if (asked || over) return; go(); let x: ReturnType<typeof setTimeout> | undefined; const long = new Promise((r) => { x = setTimeout(r, holdMs); }); (x as { unref?: () => void } | undefined)?.unref?.(); await Promise.race([answered, gone, long]); clearTimeout(x); };
+    // (asked already: the wallet's answer still has to come back, whenever it comes. It may have booked coins for this transaction: I120)
+    const gone = turn.over.then(() => { over = true; clear(); if (!asked) no(new Error('call-guard/start: this request ended while it waited for its turn at the wallet')); }, () => {});
+    /** The lock of this window, there when it resolves. Taken from it: another request has asked, and the wallet shows that one. */
+    const mark = () => new Promise<void>((there) => {
+      let ended = false; void locks!.request(`${WINDOW}${Date.now() + holdMs} ${globalThis.crypto.randomUUID()}`, { mode: 'exclusive' }, async () => { there(); await Promise.race([answered, gone]); ended = true; })
+        .catch((e) => { if (!ended && asked && !over && (e as Error | undefined)?.name === 'AbortError') { lost(); turn.passed?.(); } }).finally(there);
+    });
+    /** Asks when no other window of this site is younger than its time. Where the locks cannot say: at once. */
+    const open = async (): Promise<void> => {
+      if (!locks?.query) return go();
+      while (!asked && !over) {
+        const young = await new Promise<string | undefined>((said, fail) => {
+          void within(GATE_MS, false, locks.request(GATE, { mode: 'exclusive' }, async () => {
+            const all = ((await locks.query!()).held ?? []).map((x) => x.name ?? '').filter((x) => x.startsWith(WINDOW)), other = all.find((x) => timeOf(x) > 0); if (other || asked || over) return said(other);
+            await mark(); for (const x of all) void locks.request(x, { mode: 'exclusive', steal: true }, () => {}).catch(() => {});
+            go(); said(undefined);
+          })).then(() => said(undefined)).catch(fail);
+        });
+        if (young) await within(timeOf(young), false, gone, locks.request(young, { mode: 'shared' }, () => {}).catch(() => {})); else go(); // (nobody came to the gate in time)
+      }
+    };
+    const timeOf = (x: string) => { const left = Number(x.slice(WINDOW.length).split(' ')[0]) - Date.now(); return left > 0 && left <= HOLD_MS ? left : 0; }; // (more: a clock that was set back)
+    /** Holds the line until the wallet answered, the request is over, its window is another one's, or it has had its time. */
+    const mine = async () => { if (!over) await open(); if (!over) await within(holdMs - (performance.now() - since), true, answered, gone, passed); };
     void (async () => {
       if (!locks) return go();
+      later(tellMs, () => { if (!asked && !over) { told = true; turn.waits(true); } }); later(waitMs, () => { void open().catch(go); });
       if (await locks.request(LINE, { mode: 'exclusive', ifAvailable: true }, async (free) => { if (free) await mine(); return !!free; })) return;
-      if (over) return;
-      later(tellMs, () => { if (!asked && !over) { told = true; turn.waits(true); } }); later(waitMs, go);
-      await locks.request(LINE, { mode: 'exclusive' }, mine);
+      if (!over) await locks.request(LINE, { mode: 'exclusive' }, mine);
     })().catch(go);
   });
 }
@@ -53,18 +84,23 @@ export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: num
 export class TurnCancelledError extends NotSentError { constructor() { super('call-guard/start: cancelled while it waited for the wallet; not sent'); this.name = 'TurnCancelledError'; } }
 /**
  * walletProvider for what goes to the wallet outside a guarded call (a key change, the app's own deployContract() with cg.providers):
- * its balancing stands in the same line. waits: it does, with the way to give up; gives back what ends that row. said: what the wallet
- * threw last, itself: midnight-js passes on a copy without its code.
+ * its balancing stands in the same line. row: what it waits for now ('wallet' after stallMs), with the way to give up; gives back what ends
+ * that row. release: gets what the wallet balanced after all, once it was given up (I120). time: from when it was begun (I192). said: what the
+ * wallet threw last, itself: midnight-js passes on a copy without its code.
  */
-export function inLine(wallet: any, turn: WalletTurn, waits: (cancel: () => Promise<void>) => () => void): { wallet: any; said: () => unknown } {
+export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'passed' | 'wallet', cancel: () => Promise<void>) => () => void, o: { time?: () => Promise<Timed>; release?: ((tx: unknown) => unknown) | undefined; stallMs?: number } = {}): { wallet: any; said: () => unknown } {
   if (typeof wallet?.balanceTx !== 'function') return { wallet, said: () => undefined };
   let said: unknown;
   const balanceTx = async (...a: unknown[]) => {
-    said = undefined; let stop!: () => void, stopped = false, row: (() => void) | undefined; const over = new Promise<void>((r) => { stop = r; });
-    const waiting = (on: boolean) => { if (on) row = waits(async () => { stopped = true; stop(); }); else { row?.(); row = undefined; } };
-    try { return await turn(() => wallet.balanceTx(...a), { waits: waiting, over }); }
-    catch (error) { throw said = stopped ? new TurnCancelledError() : error; }
-    finally { waiting(false); }
+    said = undefined; let stop!: () => void, over = false, shown: (() => void) | undefined, slow: ReturnType<typeof setTimeout> | undefined; const stopped = new Promise<void>((r) => { stop = r; });
+    const show = (stage?: 'turn' | 'passed' | 'wallet') => { clearTimeout(slow); shown?.(); shown = stage && !over ? row(stage, async () => { stop(); }) : undefined; };
+    const ask = () => { if (o.stallMs) slow = setTimeout(() => show('wallet'), o.stallMs); return wallet.balanceTx(...a); }; let time: Timed | undefined, answer: Promise<unknown> | undefined;
+    const inTurn = (go: () => Promise<unknown>, late?: Promise<unknown>) => turn(go, { waits: (on) => show(on ? 'turn' : undefined), passed: () => show('passed'), over: late ? Promise.race([stopped, late]) : stopped });
+    try {
+      time = await o.time?.().catch(() => undefined); answer = time ? time.wallet(a[0], ask, inTurn) : inTurn(ask);
+      const tx = await Promise.race([answer, stopped.then(() => { throw new TurnCancelledError(); })]); time?.check('hand-over'); return tx;
+    } catch (error) { void answer?.then((tx) => o.release?.(tx)).catch(() => {}); throw said = error; }
+    finally { over = true; show(); }
   };
   // (its other methods run on itself: a class with private fields)
   return { wallet: new Proxy({}, { has: (_, k) => k in wallet, get: (_, k) => (k === 'balanceTx' ? balanceTx : typeof wallet[k] === 'function' ? wallet[k].bind(wallet) : wallet[k]) }), said: () => said };

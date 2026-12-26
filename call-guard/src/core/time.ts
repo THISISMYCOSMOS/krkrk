@@ -1,0 +1,52 @@
+/**
+ * I192: how long a transaction has until its TTL, counted from when its building began (midnight-js sets the TTL then, by this device's clock).
+ * Reckoned by what has passed since, on both clocks: the monotonic one stands still while some devices sleep, and the other can be set.
+ */
+import { NotSentError } from './errors.ts';
+
+export interface Began { mono: number; wall: number }
+/**
+ * ttl: epoch ms, as Sdk.inspect gives it. set: the TTL the app has set, in ms, for one that was over before its building began by this device's
+ * clock: another clock made it. undefined: it cannot be told, and nothing is held back for it.
+ */
+export function lifeOf(ttl: unknown, began: Began, set?: number): number | undefined {
+  if (typeof ttl !== 'number' || !Number.isFinite(ttl)) return undefined;
+  const own = ttl - began.wall; return own > 0 ? own : set;
+}
+export const leftOf = (life: number, began: Began, now: Began): number => life - Math.max(now.mono - began.mono, now.wall - began.wall);
+/**
+ * What must be left of a TTL: before the wallet is asked, a minute for the person to look at it and approve (of a short TTL a fifth); before the
+ * bytes go, a sixth of that: a block takes 6 s.
+ */
+export const needOf = (ttlMs: number, before: 'wallet' | 'hand-over'): number => { const x = Math.min(60_000, ttlMs / 5); return before === 'wallet' ? x : x / 6; };
+
+/** I192: its proof, the wallet or the line at the wallet took so long that the transaction would (nearly) be past its TTL. Nothing was sent: the next press makes a new one. */
+export class TooLateError extends NotSentError {
+  constructor(left: number, before: 'wallet' | 'hand-over') {
+    super(`call-guard: this transaction has ${left > 0 ? `only ${Math.round(left / 1000)} s left until its TTL` : 'passed its TTL'} (the proof, the wallet or another request at the wallet took that long); ${before === 'wallet' ? 'the wallet was not asked for it and ' : ''}nothing was sent (I192)`);
+    this.name = 'TooLateError';
+  }
+}
+
+export type Timed = ReturnType<typeof timed>;
+/**
+ * The time of one transaction from `began` on (now). inspect: Sdk.inspect. One whose TTL cannot be read before the wallet has it is not held to
+ * it (start/transfer.ts: the wallet itself makes that transaction, and the same bytes may have been handed over before). ttlSeconds:
+ * MidnightConfig.ttlSeconds. late: it was begun before this (nobody knows when), so one that is past its TTL now is past it.
+ */
+export function timed(clock: { mono(): number; wall(): number }, inspect: (tx: any) => { ttl?: number }, ttlSeconds: unknown, late = false) {
+  const now = (): Began => ({ mono: clock.mono(), wall: clock.wall() }), began = now(), set = Number(ttlSeconds) > 0 ? Number(ttlSeconds) * 1000 : undefined; let life: number | undefined;
+  const need = (before: 'wallet' | 'hand-over') => needOf(set ?? life!, before), left = () => leftOf(life!, began, now()), check = (before: 'wallet' | 'hand-over') => { if (life !== undefined && left() < need(before)) throw new TooLateError(left(), before); };
+  return {
+    check,
+    /** The one the wallet gave back: its TTL may be shorter. */
+    final(ttl: unknown) { const own = life === undefined ? undefined : lifeOf(ttl, began, late ? 0 : set); if (own !== undefined) life = Math.min(life!, own); },
+    /** ask() asks the wallet about tx, unless too little is left. turn: in its turn (GuardOptions.walletTurn); one whose time runs out while it waits ends then, not when its turn comes, and leaves the line (over). */
+    async wallet<T>(tx: unknown, ask: () => Promise<T>, turn?: (go: () => Promise<T>, over: Promise<unknown>) => Promise<T>): Promise<T> {
+      try { life = lifeOf(inspect(tx).ttl, began, late ? 0 : set); } catch { life = undefined; }
+      let asked = false, timer: ReturnType<typeof setTimeout> | undefined; const go = async () => { check('wallet'); asked = true; return ask(); }; if (!turn) return go();
+      const end = new Promise<never>((_, no) => { if (life !== undefined) timer = setTimeout(() => { if (!asked) no(new TooLateError(left(), 'wallet')); }, Math.min(Math.max(0, left() - need('wallet')), 2 ** 31 - 1)); });
+      const over = end.catch(() => {}); try { return await Promise.race([turn(go, over), end]); } finally { clearTimeout(timer); }
+    },
+  };
+}

@@ -10,7 +10,7 @@
 //   I102  it is removed only when its place is taken, or when its transaction can never land: the counter went on, or its TTL and
 //         the margin are over by the chain's clock and the contract, read after that, still has the old counter;
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain.
-import { type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
+import { TooLateError, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
@@ -180,7 +180,8 @@ export function createAuthority(d: AuthorityDeps) {
         let ended = false, failed: unknown;
         const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed]);
-        if (!given && held instanceof BackupFirstError) return { ok: false, contractAddress: address, ...adviceForError(held, ctx), error: held };
+        const own = held instanceof BackupFirstError ? held : failed instanceof TooLateError ? failed : undefined; // (I161, I192)
+        if (!given && own) return { ok: false, contractAddress: address, ...adviceForError(own, ctx), error: own };
         if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {

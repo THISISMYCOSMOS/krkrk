@@ -47,7 +47,9 @@ export interface VaultEvent { kind: 'warning'; code: VaultWarningCode; key?: str
 
 /** Minimal Web Locks surface (navigator.locks). Node has none: pass memoryLocks() there (one table per process). */
 export interface LockManagerLike {
-  request<T>(name: string, options: { mode?: 'shared' | 'exclusive'; ifAvailable?: boolean }, cb: (lock: unknown) => Promise<T> | T): Promise<T>;
+  request<T>(name: string, options: { mode?: 'shared' | 'exclusive'; ifAvailable?: boolean; /** As in navigator.locks: taken from whoever holds it, whose request() ends with an AbortError. Asked for only together with query(). */ steal?: boolean }, cb: (lock: unknown) => Promise<T> | T): Promise<T>;
+  /** As in navigator.locks; may be missing (then the wallet's line of ./start goes by its queue alone, I171). */
+  query?(): Promise<{ held?: { name?: string }[] }>;
 }
 
 /** The six signing-key members of PrivateStateProvider (used for `signingKeyDelegate`). */

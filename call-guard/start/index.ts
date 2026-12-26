@@ -22,7 +22,8 @@
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
-import { REFUSED_SETTLE_MS } from '../src/guard.ts';
+import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
+import { timed } from '../src/core/time.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
@@ -458,13 +459,14 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
-  const walletTurn = walletLine(env.locks ?? webLocks()); // I171
+  const walletTurn = walletLine(env.locks ?? webLocks(), { ttlMs: config.ttlSeconds * 1000 }); // I171
   const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn };
-  /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. */
-  const lined = () => inLine(given.walletProvider, walletTurn, (cancel) => {
-    const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: 'waits for another window of the wallet', sendAgain: false, advice: adviceForStall('turn', ctx), cancel }); tellRows();
+  /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. began: when it was begun, if that is known (I192). */
+  const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late); };
+  const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
+    const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
-  });
+  }, { time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
   const holding = (deploy?: true) => (backupFirst || !deploy ? { beforeHandOver: async (e: JournalEntry) => { // I162
     const run = backupFirst && e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
     if (backupFirst) await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) });
@@ -535,7 +537,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { const own = lined(); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { const own = lined(timing()); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);

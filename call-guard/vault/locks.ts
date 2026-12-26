@@ -26,7 +26,8 @@ type Mode = 'shared' | 'exclusive';
  * (REPORT §2 바); test/vault.unit.ts uses it only to pin that this is what memoryLocks() no longer does.
  */
 export function isolatedLocks(): LockManagerLike {
-  const names = new Map<string, { held: { mode: Mode }[]; queue: { h: { mode: Mode }; go: () => void }[] }>();
+  type Held = { mode: Mode; lose?: () => void };
+  const names = new Map<string, { held: Held[]; queue: { h: Held; go: () => void }[] }>();
   const slot = (n: string) => { let s = names.get(n); if (!s) names.set(n, (s = { held: [], queue: [] })); return s; };
   const fits = (s: ReturnType<typeof slot>, mode: Mode) => s.held.length === 0 || (mode === 'shared' && s.held.every((h) => h.mode === 'shared'));
   const pump = (n: string) => {
@@ -36,14 +37,17 @@ export function isolatedLocks(): LockManagerLike {
   };
   return {
     async request(name, opts, cb) {
-      const h = { mode: (opts.mode ?? 'exclusive') as Mode }; const s = slot(name);
-      if (opts.ifAvailable) {
+      const h: Held = { mode: (opts.mode ?? 'exclusive') as Mode }; const s = slot(name);
+      const lost = new Promise<never>((_, no) => { h.lose = () => no(Object.assign(new Error('The lock was stolen by another request.'), { name: 'AbortError' })); }); lost.catch(() => {});
+      if (opts.steal) { for (const x of s.held.splice(0)) x.lose!(); s.held.push(h); } // (what they run goes on, without the lock)
+      else if (opts.ifAvailable) {
         if (s.queue.length || !fits(s, h.mode)) return cb(null);
         s.held.push(h);
       } else {
         await new Promise<void>((go) => { s.queue.push({ h, go }); pump(name); });
       }
-      try { return await cb(h); } finally { s.held.splice(s.held.indexOf(h), 1); pump(name); }
+      try { return await Promise.race([cb(h), lost]); } finally { const i = s.held.indexOf(h); if (i >= 0) s.held.splice(i, 1); pump(name); }
     },
+    async query() { return { held: [...names].flatMap(([name, s]) => s.held.map(({ mode }) => ({ name, mode }))) }; },
   };
 }

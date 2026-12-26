@@ -7,7 +7,7 @@
 // bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
-import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 import { walletSaid } from './wallet.ts';
 
 export type Lang = 'ko' | 'en';
@@ -406,6 +406,16 @@ export const SAY = {
   walletTurn: {
     ko: '지갑 창이 하나 열려 있어요. 그것을 끝내면 이어서 물어요. 그만두면 이 요청은 보내지 않아요.',
     en: 'Your wallet has a window open for another request. Once you finish that one, it asks you about this one. If you cancel, this request will not be sent.',
+  },
+  /** 'not-sent-yet' (I171, stage 'passed'): this request's window went to another one. Measured with Lace 2.5.3 it is never answered; another wallet may show both. */
+  walletPassed: {
+    ko: '지갑이 다른 요청의 창을 열었어요. 지갑에 이 요청이 보이지 않으면 그만두고 다시 눌러 주세요. 이 요청은 아직 보내지 않았어요.',
+    en: 'Your wallet has opened a window for another request. If it no longer shows this one, cancel it and press again. This request has not been sent yet.',
+  },
+  /** 'not-sent' (I192): too little of the transaction's TTL was left. */
+  tooLate: {
+    ko: '준비하거나 지갑을 기다리는 동안 이 거래를 보낼 수 있는 시간이 지나서 보내지 않았어요. 다시 눌러 주세요.',
+    en: 'Preparing this or waiting for the wallet took longer than the transaction is good for, so it was not sent. Please press again.',
   },
   /** I172: 'wallet-refused' at balancing: nothing was handed over, so nothing can come of it. */
   notApproved: {
@@ -853,7 +863,7 @@ const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => 
 /** I54: a request that has handed nothing over yet (GuardEvent 'stalled'): what to do while it waits for that stage. */
 export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = false): Advice => {
   const a = show('not-sent-yet', c);
-  return failed ? saying(a, 'cancelAgain', c) : stage === 'turn' ? saying(a, 'walletTurn', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
+  return failed ? saying(a, 'cancelAgain', c) : stage === 'turn' ? saying(a, 'walletTurn', c) : stage === 'passed' ? saying(a, 'walletPassed', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
 };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number } = {}): Advice => {
@@ -1014,6 +1024,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
   if (e instanceof CallCancelledError) return pick({ advice: show('cancelled', c), sendAgain: true }); // I54: the person stopped it
+  if (e instanceof TooLateError) return pick({ advice: saying(show('not-sent', c), 'tooLate', c), sendAgain: true });
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
   // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked

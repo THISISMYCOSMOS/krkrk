@@ -55,7 +55,7 @@ const person = <T>(ms: number, answer: T) => async () => { await sleep(ms); if (
 }
 { // a tab that dies with its window open: the browser frees its lock
   const shared = isolatedLocks(); let die!: () => void; const dead = new Promise<void>((r) => { die = r; });
-  const mortal: LockManagerLike = { request: (name, o, cb) => shared.request(name, o, (l) => Promise.race([cb(l), dead]) as any) };
+  const mortal: LockManagerLike = { query: () => shared.query!(), request: (name, o, cb) => shared.request(name, o, (l) => Promise.race([cb(l), dead]) as any) };
   void walletLine(mortal)(() => never, quiet); await sleep(5); let asked = false; const next = walletLine(shared)(async () => { asked = true; return 'next'; }, quiet);
   await sleep(20); assert.equal(asked, false); die(); assert.equal(await next, 'next');
   ok('a tab that dies while the wallet asks: the next request goes on at once');
@@ -69,10 +69,11 @@ const person = <T>(ms: number, answer: T) => async () => { await sleep(ms); if (
 }
 { // cancelled: while it waits the wallet is never asked; while the wallet asks, the line goes on at once
   const locks = isolatedLocks(), line = walletLine(locks); let asked = 0, stop1!: () => void, stop2!: () => void;
-  const one = line(() => never, { waits: () => {}, over: new Promise<void>((r) => { stop1 = r; }) }); one.catch(() => {});
+  let late!: (x: string) => void; const one = line(() => new Promise<string>((r) => { late = r; }), { waits: () => {}, over: new Promise<void>((r) => { stop1 = r; }) });
   const two = line(async () => { asked++; }, { waits: () => {}, over: new Promise<void>((r) => { stop2 = r; }) }); two.catch(() => {}); const three = line(async () => 3, quiet);
-  await sleep(5); stop2(); await assert.rejects(two, /ended while it waited/); stop1(); assert.equal(await three, 3); await assert.rejects(one); assert.deepEqual([asked, await free(locks)], [0, true]);
-  ok('a request cancelled while it waits is never asked for in the wallet; one cancelled while the wallet asks lets the next go on');
+  await sleep(5); stop2(); await assert.rejects(two, /ended while it waited/); stop1(); assert.equal(await three, 3); assert.deepEqual([asked, await free(locks)], [0, true]);
+  late('after all'); assert.equal(await one, 'after all', 'what the wallet booked for it can be released (I120)');
+  ok('a request cancelled while it waits is never asked for in the wallet; one cancelled while the wallet asks lets the next go on, and the wallet\'s late answer still comes back');
 }
 { // the line only ever delays: no locks, locks that fail (at once, later, or without a word), and a lock somebody else never lets go
   for (const [name, locks] of [['none', undefined], ['throws', { request: () => { throw new Error('no locks here'); } }], ['rejects', { request: async () => { throw new Error('SecurityError'); } }],
@@ -85,6 +86,24 @@ const person = <T>(ms: number, answer: T) => async () => { await sleep(ms); if (
   let k = 0; assert.equal(await walletLine({ request: async (_: string, _o: any, cb: any) => { await cb({}); throw new Error('late failure'); } } as any)(async () => ++k, quiet), 1); await sleep(1); assert.equal(k, 1);
   ok('no locks, failing locks, a line that never moves: the wallet is asked all the same, once');
 }
+{ // whoever has waited its time does without its place in the queue, but no window is taken over before its own time
+  for (const query of [true, false]) {
+    const all = isolatedLocks(), locks: LockManagerLike = query ? all : { request: (n, o, cb) => all.request(n, o, cb) }, w = new Wallet(), t0 = performance.now(), at: Record<string, number> = {}, gone: string[] = [];
+    const ask = (name: string, waitMs: number) => void walletLine(locks, { holdMs: 200, waitMs })(() => { at[name] = performance.now() - t0; return w.ask(() => never); }, { waits: () => {}, passed: () => { gone.push(name); }, over: never });
+    ask('A', 5_000); await sleep(1); ask('B', 60); await sleep(1); ask('C', 5_000); await sleep(1); ask('D', 90); await until(() => Object.keys(at).length === 4, 'all four are asked');
+    // (without query() the queue is all there is: B asks after its 60 ms, D after its 90; the line then guards what is left of B's time)
+    if (query) { assert.deepEqual(w.lost.filter((ms) => ms < 190), [], `asked at ${JSON.stringify(at)}`); await until(() => gone.length === 3, 'each one that was passed hears it'); assert.equal(new Set(gone).size, 3); assert.equal(gone[0], 'A'); }
+    else assert.ok(at.C - at.D >= 100, JSON.stringify(at));
+  }
+  // the line stands still (a page that sleeps holds it): after its time a request asks, and its window has its time all the same
+  const locks = isolatedLocks(), w = new Wallet(); void locks.request(LINE, { mode: 'exclusive' }, () => never); const at: number[] = [], t0 = performance.now(); for (let i = 0; i < 3; i++) void walletLine(locks, { holdMs: 120, waitMs: 40 })(() => { at.push(performance.now() - t0); return w.ask(() => never); }, quiet);
+  await until(() => at.length === 3, 'all three'); assert.ok(at[0] >= 35 && at[1] - at[0] >= 110 && at[2] - at[1] >= 110, `${at}`);
+  // the gate is held by a page that sleeps: done without
+  const stuck = isolatedLocks(); void stuck.request(`${LINE}:gate`, { mode: 'exclusive' }, () => never); assert.equal(await walletLine(stuck)(async () => 'asked', quiet), 'asked');
+  // a clock that was set back, or a name nobody knows: no window is waited for longer than any may have
+  const odd = isolatedLocks(); for (const x of [`${LINE}:window ${Date.now() + 3_600_000} a`, `${LINE}:window x`]) odd.request(x, { mode: 'exclusive' }, () => never).catch(() => {}); const t1 = performance.now(); assert.equal(await walletLine(odd)(async () => 1, quiet), 1); assert.ok(performance.now() - t1 < 500);
+  ok('asked without its turn after its time: no window is taken over before its own time is up, also by those; the request whose window went to another one hears it');
+}
 { // any mix, any order
   const RUNS = Number(process.env.RUNS ?? 150), SEED = Number(process.env.SEED ?? Date.now() % 1e9); let s = SEED; const rnd = (k: number) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % k; };
   const HOLD = 60; let total = 0, silent = 0, cancelled = 0, died = 0, passed = 0;
@@ -92,7 +111,7 @@ const person = <T>(ms: number, answer: T) => async () => { await sleep(ms); if (
     const shared = isolatedLocks(), w = new Wallet();
     const all = plan.map(({ how, at, ms }) => {
       total++; let end!: () => void, die!: () => void; const over = new Promise<void>((r) => { end = r; }), dead = new Promise<void>((r) => { die = r; }); let gone = false;
-      const tab: LockManagerLike = { request: (name, o, cb) => shared.request(name, o, async (l) => (gone ? null : Promise.race([cb(l), dead]) as any)) };
+      const tab: LockManagerLike = { query: () => shared.query!(), request: (name, o, cb) => shared.request(name, o, async (l) => (gone ? null : Promise.race([cb(l), dead]) as any)) };
       const x = { how, asked: 0, end, got: undefined as string | undefined };
       const go = async () => { await sleep(at); await walletLine(tab, { holdMs: HOLD })(() => { x.asked++; return w.ask(how === 2 ? () => never : person(ms, how === 1 ? new Error('no') : 'yes')); }, { waits: () => {}, over }).then((y: any) => { x.got = y; }, (e) => { x.got = e.message; }); };
       void go(); if (how === 2) silent++;
