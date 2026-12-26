@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import type { StartSession } from '../start/node.ts';
+import type { NodeEnvironment, StartSession } from '../start/node.ts';
 import { CODE, SPEC, dirWorld, handed, openNode } from './node.fixture.ts';
 import { said } from './backup-first.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
@@ -18,7 +18,7 @@ import type { Hooks } from './start.fixture.ts';
 const HERE = fileURLToPath(import.meta.url), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), ok = (m: string) => console.log(`ok ${m}`);
 interface Place { world: string; dir: string; backupDir: string }
 
-const open = async (w: Place, hooks: Hooks = {}, code = CODE) => openNode({ world: w.world, dir: w.dir, hooks }, { backupDir: w.backupDir, recoveryCode: code });
+const open = async (w: Place, hooks: Hooks = {}, code = CODE, env: NodeEnvironment = {}) => openNode({ world: w.world, dir: w.dir, hooks, env }, { backupDir: w.backupDir, recoveryCode: code });
 const stateOf = async (s: StartSession) => await s.vault.forContract(SPEC.contractAddress).get('voter') as any;
 const contract = async (s: StartSession, first?: unknown) => { const j = first ? await s.joinAsNew(SPEC, first) : await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
 /** As an app that follows the advice: again when it may, and otherwise it waits for what onChange says. What it heard. */
@@ -45,9 +45,12 @@ else if (JOB.startsWith('child:')) {
     const s = await open(w), c = await contract(s), k = killAt(Number(arg)), r = await c.callTx.vote('the one'); untouched(path.join(path.dirname(w.dir), 'told'), said(r)); await s.close(); await tell({ n: k.n }); process.exit(0);
   } else if (JOB === 'child:cutstart') { const k = killAt(Number(arg)), s = await open(w); await tell({ n: k.n, votes: (await stateOf(s))?.votes }); process.exit(0); // (the start of a new machine, which takes over the backup)
   } else if (JOB === 'child:landed') { const s = await open(w, { afterSubmit: () => process.kill(process.pid, 'SIGKILL') }); await (await contract(s)).callTx.vote('the one'); }
-  else if (JOB === 'child:first') { const s = await open(w); await tell('ready'); await new Promise((r) => process.once('message', r));
-    { const r: any = fs.openSync; let n = 0; (fs as any).openSync = (...a: any[]) => { if (/copies/.test(String(a[0])) && /[wax]/.test(String(a[1])) && ++n <= 3) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); return r(...a); }; syncBuiltinESMExports(); } // (a slow disk, between "nothing is here" and the write)
-    const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, 'vote', arg), st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
+  else if (JOB === 'child:first') {
+    // between "nothing is here" and its first write of a state b and c wait until a has written its own and used it (2 s: with a lock between the processes a does not get that far)
+    const used = path.join(path.dirname(w.dir), 'a-has-voted'); let once = arg === 'a';
+    const slow = (made: any) => ({ ...made, copies: { ...made.copies, put: async (key: string, copy: any, kept: any) => { if (!once && copy.value?.secret) { once = true; for (const end = Date.now() + 2_000; !fs.existsSync(used) && Date.now() < end;) await sleep(5); } return made.copies.put(key, copy, kept); } } });
+    const s = await open(w, {}, CODE, { wrap: slow }); await tell('ready'); await new Promise((r) => process.once('message', r));
+    const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, 'vote', arg); if (arg === 'a') untouched(used, ''); const st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
   else if (JOB === 'child:crowd') { await crowd(w, arg, Number(process.argv[5]), tell as any); process.disconnect(); }
   else if (JOB === 'child:restore') { await tell('ready'); await new Promise((r) => process.once('message', r)); const s = await open(w), st = await stateOf(s); await s.close(); await tell({ secret: st?.secret, votes: st?.votes }); process.disconnect(); }
   else if (JOB === 'child:press') { // the restore button, twice at once, with a file
