@@ -2,7 +2,7 @@
 // guard.ts calls them right before an irreversible step (save, journal remove, handing bytes to the node).
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
-import { stateless, type JournalEntry } from './types.ts';
+import { stateless, wasTaken, type JournalEntry } from './types.ts';
 import { otherScope, otherEra, eraOf, short, type Decision, type Observation, type ChainAnswer } from './decide.ts';
 
 export class InvariantError extends Error {
@@ -294,7 +294,7 @@ export function checkTold(marks: ReadonlyArray<{ id: string; untold: boolean; sa
  * the refusal was of a later hand-over than the one its caller was answered about. One the node refused (I110) cannot land.
  */
 export function checkTaken(open: ReadonlyArray<Pick<JournalEntry, 'id' | 'noResend' | 'refusedBy'> & { same: boolean | undefined }>) {
-  const m = open.find((x) => !!x.noResend && x.refusedBy !== 'node' && x.same !== false);
+  const m = open.find((x) => wasTaken(x) && x.same !== false);
   invariant(!m, 'I174', `the wallet had taken the same request (journal ${String(m?.id).slice(0, 8)}) before it refused to hand it over again, and it can still land: a new transaction beside it could do it twice`);
 }
 

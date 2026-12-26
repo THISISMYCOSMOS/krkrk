@@ -54,7 +54,7 @@ const TELL_FIRST = 'on this device a call the wallet said it refused landed afte
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
-  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; privateStateId: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState: unknown; prevHash: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; taken?: true; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string }>>;
 }
 export interface ImportContext {
@@ -425,7 +425,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     for (const e of [...x.asides, ...(x.entry ? [x.entry] : [])]) {
       try {
         const rec = await ctx.guard.open({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash!, id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
-          ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
+          ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : e.noResend !== undefined ? { taken: true as const } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
           ...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
           ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}) }); // I144
         wrote ||= rec.opened;

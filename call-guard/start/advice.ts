@@ -477,6 +477,16 @@ export const SAY = {
     ko: '백업 파일에 있던 보내던 요청이 아직 끝나지 않아서 이번 요청은 보내지 않았어요. 그 요청을 다시 눌러 이어서 보내거나, 확인이 끝날 때까지 기다려 주세요(길면 15분쯤).',
     en: 'A request that was under way in the backup file is not finished, so this one was not sent. Press that earlier request again to go on with it, or wait until it is settled (up to about 15 minutes).',
   },
+  /** I174: the same request, that the wallet had taken before it refused it; another one went past it since, so it cannot be sent on. */
+  refusedMayLand: {
+    ko: '앞서 누른 같은 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤) 다시 눌러 주세요.',
+    en: 'The wallet took this same request before and refused it later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most).',
+  },
+  /** The same, but not known whether it had the same arguments. */
+  refusedMayLandUnknown: {
+    ko: '앞서 누른 비슷한 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤) 다시 눌러 주세요.',
+    en: 'The wallet took a similar request before and refused it later, so it can still get onto the chain. It is not known whether it was this same one, so this one was not sent; please press again once the check is done (about {min} minutes at most).',
+  },
   /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
   earlierGivenUp: {
     ko: '앞서 누른 요청은 거절돼서 더 보내지 않아요. 아직 원하면 그 요청을 다시 눌러 주세요.',
@@ -991,6 +1001,10 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     // I47 / I152: this very press sent its own earlier transaction on, or found it sent on: not "this one was not sent"
     if (s?.outcome === 'pending' && s.reason === 'resent' && s.sameRequest === true) return pick({ advice: saying(auto('checking', c), 'sentOn', c), sendAgain: false });
     if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) return pick({ advice: saying(show('previous-call-open', c), 'carriedUnsentOther', c), sendAgain: false }); // I152
+    if (s?.outcome === 'pending' && s.reason === 'refused-until-ttl' && s.sameRequest !== false) { // I174: until when it can still land
+      const a = saying(show('previous-call-open', c), s.sameRequest ? 'refusedMayLand' : 'refusedMayLandUnknown', c), left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? '');
+      return pick({ advice: { ...a, text: a.text.replaceAll('{min}', String(Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : c.minutes ?? 12)) }, sendAgain: false });
+    }
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));

@@ -199,6 +199,7 @@ export function entryFault(e: unknown, scope: string, genesis: string): string |
   // their marks: what guards a double landing is those marks and the entries beside the slot (all of them: exportBackup leaves the key out otherwise).
   if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof x.refused !== 'string' || !Number.isFinite(Date.parse(x.refused))) return 'an entry has a mark of a refused call (I35 S8) that does not fit';
   if ((x.refusedBy !== undefined && x.refusedBy !== 'node') || (x.passedBy !== undefined && (!beside || !isStr(x.passedBy))) || (x.passedRefused !== undefined && !(Array.isArray(x.passedRefused) && x.passedRefused.every(isStr)))) return 'an entry has a mark of a refused call (I35 S8) that does not fit';
+  if (x.noResend !== undefined && (typeof x.noResend !== 'string' || !Number.isFinite(Date.parse(x.noResend)))) return 'an entry has a mark of a refused call (I174) that does not fit';
   if (x.landed !== undefined) return 'an entry is a marker of a call that landed';
   if (x.fallibleIn !== undefined && !(Array.isArray(x.fallibleIn) && x.fallibleIn.every((n) => Number.isSafeInteger(n) && n > 0))) return 'an entry has bad segments (I150)';
   if (!Array.isArray(x.txIds) || !x.txIds.length || x.txIds.some((t) => typeof t !== 'string' || !/^[0-9a-fA-F]+$/.test(t))) return 'an entry has no tx ids';

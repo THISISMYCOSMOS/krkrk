@@ -9,6 +9,7 @@
 import { batchName, NotSentError, PendingCallError, type ChainReader, type EntryInfo, type JournalEntry, type JournalStore, type OpenSpec, type SettleResult } from '../src/browser.ts';
 import { batchArgs } from '../src/batch.ts';
 import { requestOf, sameRequest, type Request } from '../src/core/request.ts';
+import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForError, adviceForOutcome, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
@@ -117,16 +118,15 @@ export function createSteps(d: StepsDeps) {
     if (mine.length) me.run = await save(me.address, await filled({ ...me.run, going: [...me.run.going, ...mine] }));
   }
 
-  /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. lost: nobody does, and it could still land. part: it landed in part. run: with what the journal knew of it. */
-  async function stand(address: string, was: Run): Promise<{ run: Run } & ({ is: 'none' | 'open' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
+  /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. aside: the guard has it, and another request went past it: a press goes on with it (I174). lost: nobody has it, and it could still land. part: it landed in part. run: with what the journal knew of it. */
+  async function stand(address: string, was: Run): Promise<{ run: Run } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
     if (!was.going.length) return { is: 'none', run: was };
-    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'part' | 'offline'>(), lost: Sent[] = [];
+    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline'>(), lost: Sent[] = [];
     for (const by of run.going) {
       const r = rs.find((x) => x.entry && about(x.entry, by));
       if (r?.outcome === 'stored') return { is: 'landed', by, r, run };
       if (r) {
-        // the wallet took it, then refused to send its bytes once more, and another request went past it: so would this step, and both could land
-        if (r.outcome === 'pending' && r.entry!.slot && r.entry!.noResend && r.entry!.refusedBy !== 'node' && by.txIds) lost.push(by as Sent); else if (r.outcome !== 'dropped') left.add('open');
+        if (r.outcome !== 'dropped') left.add(r.outcome === 'pending' && r.entry!.slot && wasTaken(r.entry!) ? 'aside' : 'open');
         continue;
       }
       if (!by.txIds) continue; // the journal has let go of it, and it had not been handed over
@@ -138,7 +138,7 @@ export function createSteps(d: StepsDeps) {
         else if (found?.status === 'FailFallible' || (!found && !(time.getTime() > by.ttl! + d.ttlMarginMs))) lost.push(by as Sent);
       } catch { left.add('offline'); }
     }
-    return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : 'none', lost, run };
+    return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, run };
   }
   /** The step under way is done; only after that is written is the guard's mark of it taken away, or the next step could be taken for this one. */
   async function finish(address: string, run: Run, x: Done, r?: SettleResult): Promise<Run> {
@@ -175,21 +175,22 @@ export function createSteps(d: StepsDeps) {
     return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o)), batch: (calls, o) => { const list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o)); } };
   }
   /**
-   * I188 without private state: the guard lets different requests go side by side, so a step pressed with other arguments would pass
-   * its own open call. And what a backup brought here without its entry (I56) is given to this guard first, which then waits for it,
+   * I188: a step pressed with other arguments would pass its own open call: without private state the guard lets different requests go
+   * side by side, and with it one that the wallet took and then refused to send once more lets another request past (I47, I174). And
+   * without private state, what a backup brought here without its entry (I56) is given to this guard first, which then waits for it,
    * sends it again or goes past it as it would have on the other device. It is done at a press: the arguments name its place (they are not kept).
    */
   async function another(me: Press, args: readonly unknown[]): Promise<Failure | null> {
-    if (me.run.privateStateId !== undefined) return null;
     // (a refused one that a later one went past comes first, as when a backup carries them: I151)
-    for (const g of [...me.lost ?? []].sort((a, b) => Number(!!b.entry?.slot) - Number(!!a.entry?.slot))) {
+    for (const g of me.run.privateStateId !== undefined ? [] : [...me.lost ?? []].sort((a, b) => Number(!!b.entry?.slot) - Number(!!a.entry?.slot))) {
       const e = g.entry, bytes = e?.tx ?? e?.carriedTx; if (!e || sameRequest(e, me.call!) !== true) return stop(e ?? { id: g.id, circuitId: me.call!.circuitId }, 'this step was sent before, on another device, and it is not known yet whether it landed; not sent');
       try {
         await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
-          ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
+          ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}), ...(wasTaken(e) ? { taken: true as const } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
       } catch (error) { return failed(error); }
     }
-    const e = (await d.entries()).find((x) => !x.refused && x.landed === undefined && me.run.going.some((g) => about(x, g)) && sameRequest(x, me.call!) === false);
+    let es: readonly JournalEntry[]; try { es = await d.entries(); } catch (error) { return unsent(error); }
+    const e = es.find((x) => (!x.refused || wasTaken(x)) && x.landed === undefined && me.run.going.some((g) => about(x, g)) && sameRequest(x, me.call!) === false);
     return e ? stop(e, 'this step was sent before with other arguments and is not settled; not sent') : null;
   }
 

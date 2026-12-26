@@ -4,7 +4,7 @@
 //
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
-import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark } from './core/types.ts';
+import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
@@ -1308,12 +1308,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I110: the last answer was the node's, not the wallet's: a press must not hand the same bytes over again. */
   const byNode = (e: Pick<JournalEntry, 'id' | 'resent' | 'refusedBy'>) => e.refusedBy === 'node' || (refusedHere(e) && NODE_REFUSED.has(e.id));
   /**
-   * I174: the wallet refused the last hand-over of these bytes, and an earlier one it had not refused when its caller was answered: it
-   * may have taken them then, and they can land until their TTL. A call refused at once, each time the app was told so, has `refused` and
-   * no `noResend` (tellAgain()). Not one the node refused (I110): the node had these very bytes before it, and turns down neither a
-   * copy of what it holds (1012, 1013) nor of what landed (244) in the words turnedAway() reads.
+   * I174: the wallet may have taken these bytes before it refused them (wasTaken), and they can land until their TTL. Not once the node
+   * refused them (I110): it had these very bytes before it, and turns down neither a copy of what it holds (1012, 1013) nor of what
+   * landed (244) in the words turnedAway() reads.
    */
-  const tookOnce = (e: JournalEntry) => !!e.noResend && !byNode(e);
+  const tookOnce = (e: JournalEntry) => wasTaken(e) && !byNode(e);
   const noteNo = (id: string, nth: number, node = false) => {
     if (node) NODE_REFUSED.add(id); else NODE_REFUSED.delete(id);
     noteRefused(id, clock.mono(), nth); HAND_OVER_REFUSED.set(id, Math.max(nth, HAND_OVER_REFUSED.get(id) ?? 0));

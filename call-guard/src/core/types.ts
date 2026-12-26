@@ -98,7 +98,7 @@ export interface JournalEntry {
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
   fallibleIn?: number[];   // I150: the segments of its contract calls, when all they do is in the fallible part (Sdk.inspect): the chain saying these failed means that nothing of the call is on it. Absent: part of it may be
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
-  noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. (0.1.1-rc3 and earlier: never sent again)
+  noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. With `refused` it says that the wallet may have taken the bytes at an earlier hand-over (I174: wasTaken): the same request is not made anew while this one can land. (0.1.1-rc3 and earlier: never sent again)
   carriedTx?: string;      // I152: the bytes (hex, as `tx`) of a call that came here with a backup, still open, and that nobody pressed on this device: only a press (callTx / open()) of the same request hands them over here, and moves them to `tx` in the write that counts it in `resent`. Never by itself: the person may have refused the call, and made it anew, on the device it comes from. Not in `tx`, so that a version that does not know this field (0.1.1-rc4 and earlier) sends nothing
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
@@ -110,6 +110,13 @@ export interface JournalEntry {
   createdAt: string;
   updatedAt: string;
 }
+
+/**
+ * I174: the wallet's last word on these bytes was "no", and there was a hand-over before it that it had not refused when its caller was
+ * answered: it may have taken them, and they can land until their TTL. A refusal the app was told of each time leaves no `noResend`; one by
+ * the node (I110) is about the very bytes it had.
+ */
+export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy'>): boolean => !!e.noResend && e.refusedBy !== 'node';
 
 /**
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
