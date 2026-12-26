@@ -14,6 +14,7 @@ const ONLY = opt('--only')?.split(','), LOG = opt('--log'), TESTS = ['test/situa
 const say = (s: string) => { console.log(s); if (LOG) appendFileSync(resolve(PKG, LOG), `${s}\n`); };
 const D = 'src/core/decide.ts', G = 'src/guard.ts', V = 'vault/vault.ts', R = 'portable/relation.ts', S = 'start/index.ts', A = 'start/advice.ts';
 const M: [id: string, what: string, file: string, from: string, to: string][] = [
+  ['Q0', 'nothing is broken (no cell may differ)', D, 'const late = time.getTime() > deadline;', 'const late = time.getTime() > deadline;'],
   ['Q1', 'a landed request is not seen on the chain', D, 'const { time, found } = o.chain.answer;', 'const { time } = o.chain.answer, found = null as ChainAnswer[\'found\'];'],
   ['Q2', 'a request that is not on the chain yet is given up at once', D, 'const late = time.getTime() > deadline;', 'const late = true; void deadline;'],
   ['Q3', 'the same request pressed again is not held', G, 'const holdUntold = opts.holdUntold ?? true;', 'const holdUntold = opts.holdUntold ?? false;'],
@@ -31,7 +32,7 @@ const M: [id: string, what: string, file: string, from: string, to: string][] = 
 const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
 const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };
 function copy(): string { const dir = mkdtempSync(join(tmpdir(), 'cg-sit-mutant-')); for (const f of ['src', 'start', 'portable', 'vault', 'support', 'flow', 'compact', 'docs', 'test', 'package.json', 'README.md']) cpSync(join(PKG, f), join(dir, f), { recursive: true, filter: (s) => !/\/(logs|gate3|browser|lace)$/.test(s) }); symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir'); return dir; }
-const run = (dir: string, f: string) => new Promise<{ out: string; code: number | null }>((done) => { const p = spawn(process.execPath, [f], { cwd: dir, env: { ...process.env, MUTANT: '1', LANES: '4' }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; }); const t = setTimeout(() => p.kill('SIGKILL'), 280_000); p.on('close', (code) => { clearTimeout(t); done({ out, code }); }); });
+const run = (dir: string, f: string) => new Promise<{ out: string; code: number | null }>((done) => { const p = spawn(process.execPath, [f], { cwd: dir, env: { ...process.env, MUTANT: '1', LANES: '3', UPGRADE_GIT_DIR: PKG }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; }); const t = setTimeout(() => p.kill('SIGKILL'), 280_000); p.on('close', (code) => { clearTimeout(t); done({ out, code }); }); });
 
 if (opt('--left')) left(readFileSync(resolve(PKG, opt('--left')!), 'utf8')); else {
   const chosen = M.filter(([id]) => !ONLY || ONLY.includes(id)); let bad = 0;
@@ -39,7 +40,7 @@ if (opt('--left')) left(readFileSync(resolve(PKG, opt('--left')!), 'utf8')); els
     const text = readFileSync(join(PKG, file), 'utf8'), n = text.split(from).length - 1; if (n !== 1) { bad++; console.log(`${id}: ERROR the place is found ${n} times in ${file}`); continue; } if (args.includes('--check-sites')) { console.log(`${id}: ok`); continue; }
     const dir = copy(); try {
       writeFileSync(join(dir, file), text.replace(from, () => to)); const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
-      say(`${id} ${what}: ${cells.length} cells${cut ? ` (${cut} of 3 tests did not get to the end)` : ''}`); for (const c of cells) say(`REDDENS ${id} ${c}`); if (!cells.length) { bad++; say(`SURVIVED ${id}`); }
+      if (id === 'Q0') for (const g of got) for (const l of g.out.split('\n')) if (l.startsWith('NOT AS')) console.log(l.slice(0, 260)); say(`${id} ${what}: ${cells.length} cells${cut ? ` (${cut} of 3 tests did not get to the end)` : ''}`); if (cut) for (const g of got) if (!/^situations [bn]: /m.test(g.out)) console.log(`   exit ${g.code}: ${g.out.split('\n').filter((l) => !/^(ok|RED|LIMIT|DIFFERS)/.test(l)).slice(-14).join('\n   ').slice(0, 1500)}`); for (const c of cells) say(`${id === 'Q0' ? 'BASE' : 'REDDENS'} ${id} ${c}`); if (id === 'Q0' ? cells.length || cut : !cells.length) { bad++; say(id === 'Q0' ? 'ERROR the copy without a mutant is not as the table: nothing below counts' : `SURVIVED ${id}`); }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   if (LOG && !args.includes('--check-sites')) left(readFileSync(resolve(PKG, LOG), 'utf8')); process.exitCode = bad ? 1 : 0;

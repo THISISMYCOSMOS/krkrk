@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 export interface Cell { say(s: string): void; /** The same, for a cell that runs a scene many times: once each. */ also(s: string): void; world?: { hits: number; why: Record<string, number> }; hits: number; /** It is not kept, as docs/LIMITS.md says under this number (or heading). `what`: 'loss' or 'double' when private state is lost, or done twice, and nobody is told. */ limit(n: string, what?: 'loss' | 'double'): void }
 export interface Job { row: string; col: string; run: (c: Cell) => Promise<void> }
 /** MUTANT=1 (test/situations.mutants.ts): what is not as the table is said at once, a cell is run again once, and one that hangs is left sooner. */
-const MUTANT = !!process.env.MUTANT, CELL_MS = MUTANT ? 20_000 : 90_000;
+const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (col === 's-fail' ? 180_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write)
 const TABLE = new URL('../docs/status/cells.json', import.meta.url);
 
 export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process.env.LANES ?? 3)): Promise<void> {
@@ -13,7 +13,7 @@ export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process
   const table: Record<string, any> = existsSync(TABLE) ? JSON.parse(readFileSync(TABLE, 'utf8')).cells : {}, out: string[] = [], wrong: string[] = []; let red = 0, ok = 0;
   const go = async (j: (typeof todo)[number]) => {
     let limits = ''; const said: string[] = [], cell: Cell = { say: (s) => { said.push(s); }, also: (s) => { if (!said.includes(s)) said.push(s); }, hits: 0, limit: (n, what) => { limits = what ? `${n} ${what}` : n; } }; let error: any, timer: any;
-    try { await Promise.race([j.run(cell), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`it never ended (${CELL_MS / 1000} s)`)), CELL_MS); })]); } catch (e) { error = e; } finally { clearTimeout(timer); }
+    try { await Promise.race([j.run(cell), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`it never ended (${cellMs(j.col) / 1000} s)`)), cellMs(j.col)); })]); } catch (e) { error = e; } finally { clearTimeout(timer); }
     const hits = cell.world?.hits ?? cell.hits; if (!error && !hits) error = new Error('the situation never occurred');
     const why = error ? String(error.message ?? error).split('\n')[0].slice(0, 300) : '', is = error ? 'red' : limits ? 'limit' : 'kept'; return { error, why, is, limits, hits, said };
   };
