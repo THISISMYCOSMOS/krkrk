@@ -643,7 +643,7 @@ const stepA = fc.oneof(
   // I47 (independent review 2026-12-23): the wallet refuses a call late (its callTx had answered 'pending'), or refuses its send again by
   // reconcile(); time passes, the page may be another one by then; the person presses something: another request, that one again, or
   // one that cannot be compared (y.arg / y.circ). Expanded into the plain steps (expand)
-  { weight: 4, arbitrary: fc.record({ t: fc.constant('refusedThen' as const), x: callA, late: fc.boolean(), sec: fc.constantFrom(0, 0, 5, 45, 200), restart: fc.boolean(), rec: fc.boolean(), y: callA }) },
+  { weight: 4, arbitrary: fc.record({ t: fc.constant('refusedThen' as const), x: callA, late: fc.boolean(), sec: fc.constantFrom(0, 0, 5, 45, 200), restart: fc.boolean(), rec: fc.boolean(), y: callA, z: fc.option(callA, { nil: undefined, freq: 3 }) }) }, // z: I174, and then X once more
   { weight: 1, arbitrary: fc.record({ t: fc.constant('reset' as const) }) },
   // I14 / B1 (devnet 2026-12-21): the network is re-created with the SAME genesis (local devnet down + up): a new block 1
   { weight: 1, arbitrary: fc.record({ t: fc.constant('recreate' as const) }) },
@@ -685,7 +685,7 @@ const expand = (s: Step): Step[] => (s.t === 'carryThen' ? [
   { ...s.x, cut: null, sw: null, noTtl: false, node: s.late ? (s.x.node === 'silentLost' ? 'silentLost' : 'silent') : 'lost', again: 'refused', landSec: s.late && s.x.node !== 'silentLost' ? Math.max(1, s.x.landSec) : s.x.landSec },
   s.late ? { t: 'answer', how: 'refused', during: false, newest: true } : { t: 'reconcile', cut: null, sw: null },
   ...(s.sec ? [{ t: 'advance', sec: s.sec }] : []), ...(s.restart ? [{ t: 'restart' }] : []), ...(s.rec ? [{ t: 'reconcile', cut: null, sw: null }] : []),
-  { ...s.y, ps: s.x.ps },
+  { ...s.y, ps: s.x.ps }, ...(s.z ? [{ ...s.z, ps: s.x.ps, arg: s.x.arg, circ: s.x.circ }] : []),
 ]);
 /** ACCEPTANCE-RC3 #2: the settling window of a refused call in the scenarios that use it (virtual time). */
 const WINDOW = 30_000;
@@ -705,7 +705,7 @@ const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4;
 const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : returnOf(tx.tag) instanceof Map ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
-interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; hands?: number; noRun?: string; noRes?: boolean }
+interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; /** I174: a hand-over of it ended for its caller without the wallet refusing it. */ took?: boolean; hands?: number; noRun?: string; noRes?: boolean }
 /** I150: an 'empty' call does all it does in one fallible part, so recorded as FailFallible nothing of it is on chain. */
 const whole = (tx: { fate: Fate }) => tx.fate === 'empty';
 const partOf = (tx: { fate: Fate }, l: { status: St }) => l.status === 'SucceedEntirely' || (l.status === 'FailFallible' && !whole(tx));
@@ -855,7 +855,10 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const taken = !!(cur as any)?.refused && e.refused === undefined;
       if (taken) {
         const asked = W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its?.req!) === true);
-        if (!hold || !window || !asked || cur!.refusedBy || cur!.passedBy || cur!.slot || cur!.tx !== e.tx || (e.resent ?? 0) !== (cur!.resent ?? 0) + 1) bad(`I170 the refusal of ${its?.tag} (${its?.req}) was taken back ${!asked ? 'without a press of that request' : 'although it may not be'}`);
+        // I174: or one the wallet had taken before it refused it, at any time: a new transaction would never do for it
+        const took = !!cur!.noResend; if (took && !its?.took) bad(`I174 ${its?.tag} is journaled as taken by the wallet, which refused every hand-over of it`);
+        if (took && its) { if ((its as any).passedOver) count('I174 back into its slot: the wallet had taken it, and the same request is pressed again'); (its as any).passedOver = false; }
+        if (!hold || (!window && !took) || !asked || cur!.refusedBy || cur!.passedBy || cur!.slot || cur!.tx !== e.tx || (e.resent ?? 0) !== (cur!.resent ?? 0) + 1) bad(`I170 the refusal of ${its?.tag} (${its?.req}) was taken back ${!asked ? 'without a press of that request' : 'although it may not be'}`);
         if (its && landed(its) && listed(its, W.now).length && W.behind === 0 && !W.down) count('I170 taken back while the first copy lands');
       }
       if ((e.resent ?? 0) > ((cur as any)?.resent ?? 0)) W.lastHand.set(e.id, { known: taken || !!(cur as any)?.noResend || (!!its?.lastNo && its.noRun === by[0]), more: e.resent! > 3 && !its?.lastNo });
@@ -940,6 +943,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I49: the promise a silent wallet leaves behind; answered by a later step, or never
       const silent = (entryId: string | undefined) => new Promise((ok, no) => {
         W.waiting.push({ tx, run, entryId, again: !!f.resent, last: () => hand === tx.hands, answer: (how) => {
+          if (how !== 'refused' || !entryId || !calling.has(entryId)) tx.took = true; // (refused only after its callTx had answered 'pending')
           if (how === 'refused') { if (!f.resent) (tx as any).saidNo = true; if (hand === tx.hands) refusedNow(); no(rejected()); } else if (how === 'err') no(new Error('Remote API shut down'));
           else if (how === 'otherId') { const id = `ef${++W.n}`; W.byId.set(id, tx); ok(id); } else ok(tx.ids[0]);
         } }); W.onSilent?.();
@@ -978,7 +982,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         const again = tx.again ?? 'ok';
         if (again === 'refused') { saysNo(); if ((e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: the wallet refuses (locked, CE1)'); throw rejected(); } // (unlocked after the second refusal)
         if (again === 'silentLost') { count('I49 sent again: nothing left, and no answer'); return silent(e?.id); }
-        const said = () => { if (again === 'relayRefused') { saysNo(); if (mine && (e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: relayed, then "refused"'); throw rejected(); } if (again === 'err') throw new Error('Remote API shut down'); if (again === 'silent') { count('I49 sent again: relayed, no answer'); return silent(e?.id); } return tx.ids[0]; };
+        const said = () => { if (again === 'relayRefused') { saysNo(); if (mine && (e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: relayed, then "refused"'); throw rejected(); } tx.took = true; if (again === 'err') throw new Error('Remote API shut down'); if (again === 'silent') { count('I49 sent again: relayed, no answer'); return silent(e?.id); } return tx.ids[0]; };
         if (tx.arrived) { count('I47 sent again: already there (replay protection)'); return said(); }
         // the same bytes meet the same refusal: the node's 1010 is final for these bytes, and a wallet
         // that refused them asks again (here: refuses again)
@@ -1011,6 +1015,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I50, over the model's own record of what landed (not the journal's): no request goes out while the same one landed on
       // this private state and nobody was told. Refused calls are S8's and RC3#1's (their caller was told "refused")
       if (hold && !tx.carried && tx.req !== undefined) for (const t of W.txs) if (t !== tx && t.req !== undefined && sameReq(t.req, tx.req) !== false && t.ps === tx.ps && t.acct === tx.acct && t.scope === tx.scope && t.entryId !== undefined && !t.markedRefused && landed(t) && !W.told.has(t.tag) && !W.human.has(t.tag)) bad(`I50 ${tx.tag} went out (request ${tx.req}) although the same request ${t.tag} landed and nobody was told`);
+      // I174, over the model's own record of the wallet: no new transaction for a request whose earlier one the wallet took at some
+      // hand-over, whatever it said later, and which can still land here
+      if (!tx.carried && tx.req !== undefined) for (const t of W.txs) if (t !== tx && t.took && t.arrived && t.req !== undefined && sameReq(t.req, tx.req) !== false && t.ps === tx.ps && t.acct === tx.acct && t.scope === tx.scope && t.network === W.genesis && t.inst === W.inst && !W.human.has(t.tag) && t.lands.some((l) => l.status === 'SucceedEntirely' && l.at <= t.ttl && l.at > W.now)) bad(`I174 ${tx.tag} went out (request ${tx.req}) although the wallet had taken the same request ${t.tag} (${t.req}) and it lands later`);
       // (a carried call, opened 'submitted', is no new send: its bytes went out before, from another device)
       if (!W.down && !tx.carried) for (const x of (await inner.list()).entries) {
         const xt: any = x.refused && x.privateStateId === tx.ps && x.scope === tx.scope ? W.byId.get(x.txIds?.[0] ?? '') : undefined;
@@ -1040,6 +1047,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       }
       if (tx.node === 'reject') { W.nodeRejected = true; (tx as any).nodeNo = true; throw new Error('1010: Invalid Transaction: Custom error'); }
       if (tx.node === 'refused') { W.walletRefused = true; W.refusedEntry = e?.id; (tx as any).saidNo = true; refusedNow(); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+      if (tx.node !== 'relayRefused' && tx.node !== 'silent' && tx.node !== 'silentLost') tx.took = true;
       if (tx.node === 'lost') throw new Error('socket hang up ECONNRESET');
       if (tx.node === 'silentLost') { count('I49 no answer, nothing left the wallet'); return silent(e?.id); }
       tx.arrived = true; tx.entryId = e?.id;
@@ -2057,6 +2065,12 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   ...([['no', 'x'], ['yes', 'y'], ['yes', 'x'], ['?', 'x']] as const).flatMap(([arg, circ]) => [true, false].map((late): [boolean, Step[], boolean, boolean] => [late,
     [{ t: 'refusedThen', x: { ...landedCall, landSec: 900, ttlSec: 600, arg: 'yes', circ: 'x', node: late ? 'silentLost' : 'lost' }, late, sec: 5, restart: arg === 'no', rec: true, y: { ...landedCall, landSec: 0, arg, circ } }, { t: 'reconcile', cut: null }], false, false])),
   [false, [{ t: 'refusedThen', x: { ...landedCall, landSec: 60, ttlSec: 600, arg: 'yes', circ: 'x', node: 'silent' }, late: true, sec: 0, restart: false, rec: false, y: { ...landedCall, landSec: 0, arg: 'no', circ: 'x' } }, { t: 'advance', sec: 90 }, { t: 'reconcile', cut: null }], false, false],
+  // I174 (double send): the wallet had X, then refused to send it once more; Y went past it; X is pressed again while X can still land. Y
+  // landed (held), never lands and is refused aside too, or was cut off before it went (X's own bytes go again); the page dies on the way back
+  ...([['ok', null], ['refused', null], ['relayRefused', null], ['reject', null], ['ok', 'remove:before'], ['reject', 'create:after'], ['refused', 'remove:before'], ['refused', 'put:submitting:before']] as const).flatMap(([node, die]) => [true, false].flatMap((rec) => [true, false].map((win): [boolean, Step[], boolean, boolean] => [win,
+    [{ ...landedCall, landSec: 300, ttlSec: 600, arg: 'yes', circ: 'x', node: 'arrivedErr', again: 'refused' }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: rec ? 0 : 20, ttlSec: 600, arg: 'no', circ: 'x', node }, { t: 'advance', sec: 45 }, ...(rec ? [{ t: 'reconcile', cut: null }] : []),
+      { ...landedCall, landSec: 0, arg: 'yes', circ: 'x', cut: die ? { kind: 'crash', point: die, nth: 1 } : null }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false]))),
+  [false, [{ ...landedCall, landSec: 300, ttlSec: 600, arg: '?', circ: 'x', node: 'silent' }, { t: 'answer', how: 'refused', during: false }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'y' }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false],
   // I14 residual ①: an entry without origin on a re-created network, and again re-created after its TTL + margin
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'recreate' }, { t: 'reconcile', cut: null }], false, false],
