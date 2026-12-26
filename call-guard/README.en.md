@@ -11,11 +11,11 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. When someone is about to send the same request again without knowing, it stops once and says so.
 
-**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. It has never run with the real Lace wallet. More: [What was checked](#what-was-checked-and-what-was-not)
+**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
-**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (29 lines of code)
+**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (30 lines of code)
 
 ## Install
 
@@ -45,6 +45,7 @@ import { startCallGuard } from '@proof-kit/call-guard/start';
 
 let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
+  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // news of what was cut off last time
@@ -57,9 +58,10 @@ else {
   show(r.ok ? 'Done.' : r.advice.text);                 // one sentence per failure
   if (r.ok && r.earlier) show(r.earlier.advice.text);   // what became of the request pressed before
 }
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // chooses the place of the backup and shows the recovery code
 ```
 
-- `providers` are the midnight-js providers your app already makes. `show` and `sendButton` are your code. When `show` gets a second value, put an "OK" button beside the sentence that calls it: the same news then does not come back at the next start.
+- `providers` are the midnight-js providers your app already makes. `show`, `sendButton` and `choice` are your code; `showCode`, `ask` and `saveFile` are in [START](docs/START.en.md), ready to copy. When `show` gets a second value, put an "OK" button beside the sentence that calls it: the same news then does not come back at the next start.
 - A failed result has one `advice`: a sentence to show, or something the app can do by itself (look at the chain again). It never asks the person to choose.
 - Sending the same request again is safe only when `sendAgain` is true.
 - `already-done` means the earlier request already landed. This one was not sent. Whoever wants one more presses once more.
@@ -77,7 +79,7 @@ Other ways:
 Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](docs/LIMITS.en.md).
 
 **Outside this device**
-- It does not know what another device changed (limit 4). The same request pressed on another device can land as well (limit 27).
+- It does not know what another device changed. With a `backupStore` in the app it notices that another device goes on, and does not send (limit 4). The same request pressed on another device can land as well (limit 27).
 - Clearing the browser's data removes the private state and the journal together. A private window is cleared when it closes, and Safari may clear the storage of a site not used for a while.
 
 **Recognising the same request**
@@ -101,7 +103,11 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-The start path makes a backup file from one button and restores it on another device (`makeBackup`, `restoreBackup`). The file is encrypted and opens with a recovery code. Nothing is uploaded. **What changed after the last backup, and what was never backed up, cannot be brought back.** It has been run on a local devnet from Node and in Chromium, not yet with a real wallet ([details](docs/START-DETAILS.en.md)).
+On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down; from then on every request is in the backup before the wallet gets it. Payments (`cg.transfer`) too. The backup goes to a store of your app, a file the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
+
+- **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
+- **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.
+- Backup first was tested on a fake chain and in Chromium only, not yet with a real wallet ([details](docs/START.en.md#backup)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not
@@ -128,7 +134,7 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 **Not done yet**
 
 - The test of "the same protection as a well-written hand-made implementation". We do not claim "better than hand-written".
-- Running it with the real Lace wallet (limit 2). Firefox and Safari: in a browser it has been checked in Chromium only, on a local chain with a test wallet.
+- Running it with the real Lace wallet on Preview or mainnet (limit 2; on a local devnet it did run). Firefox and Safari: in a browser it has been checked in Chromium only, on a local chain with a test wallet.
 - Any record from real people using it.
 
 All tables, log files, and what we do not claim: [docs/EVIDENCE.en.md](docs/EVIDENCE.en.md)
