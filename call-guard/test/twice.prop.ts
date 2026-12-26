@@ -4,7 +4,9 @@
 // has the journal's calls from a backup (I151, I152). Calls and batches of one private state, and calls without one. The world keeps its
 // own record of what the wallet took. At every hand-over of a NEW transaction no earlier one of the same request that the wallet took at
 // some hand-over may still land, and none may have landed without anyone being told.
+// And the same question for the steps of steps() (I187-I191), through the start path: test/steps.search.ts.
 //   node test/twice.prop.ts          RUNS=2000 SEED=1 node test/twice.prop.ts
+//   PART=steps RUNS=300 (or PART=calls)          FEATURES=salt,refusals: only those of them (acks, lists, refusals, dies, salt)
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, wasRefused } from '../src/guard.ts';
@@ -15,6 +17,7 @@ import { stateHash } from '../src/core/hash.ts';
 import { walletLine } from '../start/wallet.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { pageLiveness } from './deploy.fixture.ts';
+import { FEATURES, history, seen as reached } from './steps.search.ts';
 
 const RUNS = Number(process.env.RUNS ?? 150), SEED = Number(process.env.SEED ?? ((Date.now() ^ (process.pid << 8)) >>> 0)), HOLD = 12, STEPS = 22;
 const TTL = 600_000, MARGIN = 120_000, FAST = 1_000, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -91,8 +94,14 @@ async function run(seed: number, script: (string | number)[][] = []) {
 const carried = (e: JournalEntry): any => ({ contractAddress: e.contractAddress, privateStateId: e.privateStateId, circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, nextPrivateState: e.nextPrivateState, prevHash: e.prevHash ?? stateHash(null), id: e.id, phase: 'submitted', era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}), createdAt: e.createdAt, ...(e.req ? { req: e.req } : {}),
   ...(e.refused !== undefined ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : e.noResend !== undefined ? { taken: true } : {}) } : { tx: e.tx || e.carriedTx }), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
 
-const t0 = performance.now(); process.on('unhandledRejection', (e) => { console.error(e); process.exit(1); });
-for (let i = 0; i < RUNS; i++) await run((SEED + i * 7919) >>> 0, i % 3 ? [] : PAST);
-for (const k of ['window', 'no in the window', 'the same bytes', 'cancelled', 'closed', 'moved', 'late answer', 'PendingCallError refused-until-ttl']) assert.ok(RUNS < 150 || seen.has(k), `the runs never reach: ${k}`);
-console.log(`ok ${RUNS} histories of two tabs, wallet windows, cancel, closed pages and another device (seed ${SEED}, ${((performance.now() - t0) / 1000).toFixed(1)} s): no request became two transactions that the wallet took\n   ${[...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+const PART = process.env.PART; const t0 = performance.now(); process.on('unhandledRejection', (e) => { console.error(e); process.exit(1); });
+for (let i = 0; i < RUNS && PART !== 'steps'; i++) await run((SEED + i * 7919) >>> 0, i % 3 ? [] : PAST);
+for (const k of ['window', 'no in the window', 'the same bytes', 'cancelled', 'closed', 'moved', 'late answer', 'PendingCallError refused-until-ttl']) assert.ok(PART === 'steps' || RUNS < 150 || seen.has(k), `the runs never reach: ${k}`);
+if (PART !== 'steps') console.log(`ok ${RUNS} histories of two tabs, wallet windows, cancel, closed pages and another device (seed ${SEED}, ${((performance.now() - t0) / 1000).toFixed(1)} s): no request became two transactions that the wallet took\n   ${[...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+if (PART !== 'calls') {
+  const N = PART === 'steps' ? RUNS : Math.ceil(RUNS / 4), on = new Set((process.env.FEATURES ?? FEATURES.join()).split(',')), t = performance.now();
+  for (let i = 0; i < N; i++) await history((SEED + i * 7919) >>> 0, on);
+  for (const k of ['a steps row closed', 'another list', 'StepsChangedError', 'died in a press', 'wallet-refused', 'goes: relayed', 'ok']) assert.ok(N < 150 || on.size < FEATURES.length || reached.has(k), `the runs never reach: ${k}`);
+  console.log(`ok ${N} histories of steps() in two tabs, with other lists, other arguments, rows closed late and dead pages (seed ${SEED}, ${((performance.now() - t) / 1000).toFixed(1)} s): every step landed once, in order, and "done" was true\n   ${[...reached].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+}
 process.exit(0);
