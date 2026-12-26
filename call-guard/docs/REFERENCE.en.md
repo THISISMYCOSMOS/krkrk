@@ -66,15 +66,15 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `advice.code` | When | `kind` | `sendAgain` |
 |---|---|---|---|
 | `saved` | an interrupted request was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
-| `not-sent` | an error before the hand-over to the node (`wasNotSent`) | `show` | yes |
+| `not-sent` | an error before the hand-over to the node (`wasNotSent`). Also when the proof or a wait took so long that the transaction is nearly past its time limit (I192) | `show` | yes |
 | `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
 | `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141) | `show` | yes |
 | `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
-| `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I189) | `show` | yes |
+| `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I191) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
 | `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
-| `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s) | `show` | no |
+| `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s), and when another request took its window | `show` | no |
 | `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes |
 | `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
 | `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
@@ -305,7 +305,7 @@ The sentences and tests are I50, I47 and the "R7" lines of I13, I18 and I35 in [
 
 The sentences and tests are I54–I56 in [docs/INVARIANTS.md](INVARIANTS.md) (Korean).
 
-- **No answer before the hand-over is said (I54).** When building, proving or balancing takes longer than `stallMs` (guard option, 60 s by default, 0 turns it off), `onEvent` gets `{ kind: 'stalled', entry, stage, ms }`. `stage` is `'building'`, `'proving'`, `'wallet'` or `'checking'`; it comes again at every change of stage after that, and `{ kind: 'stall-over', entry, ms }` when it is over. **Nothing is cut off by itself:** a proof can take minutes, and the person may be looking at the wallet's window.
+- **No answer before the hand-over is said (I54).** When building, proving or balancing takes longer than `stallMs` (guard option, 60 s by default, 0 turns it off), `onEvent` gets `{ kind: 'stalled', entry, stage, ms }`. `stage` is `'building'`, `'proving'`, `'turn'` (it waits for another wallet window), `'wallet'`, `'passed'` (another request took its window, I171) or `'checking'`; it comes again at every change of stage after that, and `{ kind: 'stall-over', entry, ms }` when it is over. **Nothing is cut off by itself:** a proof can take minutes, and the person may be looking at the wallet's window.
 - **`guard.cancel(key, { id })` (I54)** gives up a call that was not handed over yet. With `{ cancelled: true, freed }` that call **is never sent**, even if the proof or the wallet answers later; its `callTx` ends with `CallCancelledError` (`wasNotSent` true). `freed` true: press again at once. False: the tab that ran the call is frozen, and until it wakes up or is closed the next call is `PendingCallError`.
 - **When it cannot be cancelled it says why.** `reason` with `cancelled: false`: `'handed-over'` (the wallet has it: the chain decides, as before), `'gone'` (that call is over), `'not-cancellable'` (an older version, or `open()`, runs it and does not look at the mark), `'busy'` (being decided right now: call it again). When the journal does not answer it throws, and nothing was decided.
 - A call of another tab can be cancelled too, with the same journal. A call of another account is refused.

@@ -66,15 +66,15 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `advice.code` | 언제 | `kind` | `sendAgain` |
 |---|---|---|---|
 | `saved` | 앞서 끊긴 요청을 지금 정리해 저장함. 그 요청을 다시 눌러 한 번 멈춘 때도 이것이에요(`status: 'already-done'`: 이번 것은 안 보냄) | `show` | 아니요 |
-| `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`) | `show` | 예 |
+| `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`). 증명이나 기다림이 길어 유효 시간이 거의 끝난 것도 여기예요(I192) | `show` | 예 |
 | `contract-refused` | 회로의 `assert`가 막음(`failed assert`). 보내지 않았고, 그대로 다시 눌러도 같음(I142) | `show` | 아니요 |
 | `previous-done` | 먼저 눌러 둔 다른 탭의 요청이 끝남. 이 탭의 누름은 보내지 않았음(`onChange`로만, I141) | `show` | 예 |
 | `did-not-land` | 체인이 못 들어갔음을 증명함(`dropped`) | `show` | 예 |
-| `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I189) | `show` | 예 |
+| `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I191) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
 | `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
-| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
+| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 또는 그 창을 다른 요청이 가져감. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
 | `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
 | `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
@@ -305,7 +305,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 - `guard.discard(key, { id, force: true, reason })`: 파일 손상이나 다른 작성자 때문에 거래 번호·TTL이 빠지거나 깨져서 체인으로는 영원히 정할 수 없는 항목을 사람이 지우는 탈출구예요. `reason`(비지 않은 문자열)이 꼭 있어야 하고, 체인이 정할 수 있는 항목이나 체인이 착지를 보여 주는 항목은 거부해요. 다른 원장 시대의 멀쩡한 항목(아래 `era`)도 이 길로 나가지만, 체인 시간이 TTL + 여유를 넘고 착지가 안 보일 때만이에요(I38). 그 전에는 "can still land"로 거부해요. 지우면 `resolved` 사건과 같은 기록(`DiscardRecord`)을 돌려줘요. `doctor`가 이런 항목마다 `stuck:` 줄로 이 명령을 안내해요.
 - **`discard`와 `force` discard는 되돌릴 수 없어요.** 항목에 들어 있던 새 비공개 상태(예: 투표 비밀, 새 잔액 비밀)가 함께 영구히 사라져요. 그 호출이 이미 체인에 들어갔다면, 기기에는 옛 상태가 남아 이 상태로 하는 다음 호출이 계속 실패할 수 있어요. 최종 사용자에게 맡길 때는 이 결과를 그대로 적은 확인창을 거쳐요.
 - 기다림 상한: SDK는 블록까지 무한정 기다리지만 `callTx`는 `waitMs`(기본 120초) 뒤 `CallNotStoredError('pending')`를 던지고 일지를 지켜요. `waitMs`는 바이트를 지갑에 **넘긴 때부터** 세고, 그동안 지갑의 답과 상관없이 체인을 함께 봐요(I49). 지갑이 "받았다"고 답하면 그때부터 다시 `waitMs`예요.
-- 내보내는 오류 판별: `wasNotSent(e)`, `wasRefused(e)`, `NotSentError`(보내지 않은 오류의 부모 클래스), `WalletRefusedError`, `RefusedCallLandedError`, `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`. 클래스마다 `name`이 제 이름이에요.
+- 내보내는 오류 판별: `wasNotSent(e)`, `wasRefused(e)`, `NotSentError`(보내지 않은 오류의 부모 클래스), `TooLateError`(유효 시간이 거의 끝나 보내지 않음, I192), `WalletRefusedError`, `RefusedCallLandedError`, `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`. 클래스마다 `name`이 제 이름이에요.
 - 곁 검사(Node, 기본 꺼짐 `coinCheck: true`): 계약 호출의 코인은 증명 뒤 잔액 맞추기에서 정해져서 증명 시간은 못 아끼고, 노드 거부와 지갑 코인 잠김만 막아요.
 
 ### 0.1.1 B 묶음: 스스로 정리, `watch`, `wrap`, `open`
@@ -426,7 +426,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 문장과 시험은 [docs/INVARIANTS.md](INVARIANTS.md) I54–I56이에요.
 
-- **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'wallet'`·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
+- **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'turn'`(다른 지갑 창을 기다림)·`'wallet'`·`'passed'`(지갑 창을 다른 요청이 가져감, I171)·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
 - **`guard.cancel(key, { id })`(I54).** 아직 넘기지 않은 호출을 그만둬요. `{ cancelled: true, freed }`면 그 호출은 **보내지 않아요**, 증명이나 지갑의 답이 나중에 와도요. `callTx`는 `CallCancelledError`(`wasNotSent` 참)로 끝나요. `freed`가 참이면 바로 다시 눌러도 돼요. 거짓이면 그 호출을 돌리던 탭이 얼어 있는 것이라, 깨어나거나 닫힐 때까지 다음 호출은 `PendingCallError`예요.
 - **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(옛 판이나 `open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
 - 다른 탭의 호출도 같은 일지면 그만둘 수 있어요. 다른 계정의 것은 거부해요.

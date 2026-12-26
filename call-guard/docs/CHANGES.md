@@ -17,7 +17,7 @@
   - 앱의 저장소 `backupStore`(예시 서버 `examples/backup-store.mjs`): 코드만으로 복구해요(`restoreBackup(null, 코드)`, `forgetBackup()`). 다른 기기가 이어 쓰면 `changed-elsewhere`이고 `takeOver()`로 가져와요.
   - 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 기기를 옮길 때 call-guard가 쓰는 시간이 2.8초에서 0.7초가 됐어요(`test/backup-steps.ts`).
   - 사람이 코드의 한 부분을 다시 적어야 확인돼요(I165). 옛 판에서 만든 백업도 백업으로 쳐요(I166). 두 기기의 값을 요청 id로 비교해요(I167, `createVault({ because })`). 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요(I169).
-- **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+- **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. 0이라는 DUST는 30초까지만 막고 그 뒤에는 지갑이 정해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
 - **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
 - **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
 - **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.
@@ -25,6 +25,8 @@
 
 **고친 것**
 
+- **거절된 배포가 들어갔는데 또 배포하던 것(I63):** 그 사실을 다른 탭이 알리고 기록을 지운 사이에 증명하던 누름은 새 계약을 하나 더 만들었어요. 이제 기록이 없으면 거래 번호로 체인에 물어요.
+- **유효 시간이 끝난 거래의 승인을 받던 것(I192):** 증명이나 기다림이 길면 지갑에 묻기 전에 `not-sent`로 끝나요. 오류는 `TooLateError`예요.
 - **두 번 보냄 하나를 고쳤어요(I174):** 지갑이 받은 요청이 나중에 다시 넘길 때 거절되고, 다른 요청이 그것을 지나간 뒤 처음 요청을 다시 누르면 새 거래가 만들어졌어요. 이제 같은 거래를 이어 보내거나, 그럴 수 없으면 앞 거래가 더는 못 들어갈 때까지 `PendingCallError`로 기다려요. 전 판에도 있던 문제예요.
 - 배포가 들어간 것을 아직 못 들었을 때 다음 요청이 있으면 백업을 못 만들던 것(I168, rc5에도 있음). `stop()` 뒤에도 저장소를 읽던 것.
 - 관리 키 교체의 `recover()`: 감시가 같은 계약을 보고 있으면 그 계약을 건너뛰고 답했어요. 이제 기다렸다가 봐요.

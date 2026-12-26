@@ -98,7 +98,8 @@ if (r.ok) show(r.result.result);   // what each circuit returned, in order
 **The wallet's window (I171).** Given two approvals at once, Lace 2.5.3 **never answers the first one** (devnet, 12 of 12). So all tabs of this site ask the wallet one request at a time. There is nothing to turn on.
 
 - A request that waits shows in `onChange` after 0.7 s as `not-sent-yet` with `cancel()`: "Your wallet has a window open for another request. Once you finish that one, it asks you about this one."
-- A request the wallet does not answer passes the turn on after 2 minutes, and goes on waiting for its answer. A closed tab passes it on at once.
+- A request the wallet does not answer passes the turn on after 2 minutes, and goes on waiting for its answer. When another request takes the window, its sentence in `onChange` changes: cancel it and press again. A closed tab passes the turn on at once.
+- **The time limit (I192).** A transaction is good for 10 minutes from when it is made (`ttlSeconds`). When the proof or the wait took so long that less than a minute is left, the wallet is not asked and the request ends as `not-sent`. Pressing again makes a new one.
 - Key changes and your own `deployContract()` with `cg.providers` stand in the same line. What does not go through call-guard (a plain transfer) does not.
 
 **The check before sending (I173).** Give the connected wallet and it is asked before the proof, which takes seconds to minutes.
