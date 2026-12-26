@@ -32,7 +32,7 @@ if (q.get('v') === '1') {
   };
   const providers = { config: { networkId: 'undeployed' }, walletProvider: { getCoinPublicKey: () => account, getEncryptionPublicKey: () => 'e0'.repeat(32) }, publicDataProvider: { queryContractState: async () => ({}) }, midnightProvider: { submitTx: submit } };
   say('opening');
-  const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: `${location.origin}/graphql`, lang: 'en' }, { sdk: sdk as any, find });
+  const cg = await startCallGuard({ backup: 'remind', providers, name: 'my-dapp', indexerUri: `${location.origin}/graphql`, lang: 'en' }, { sdk: sdk as any, find });
   const spec = { contractAddress, privateStateId: PSID, compiledContract: {} };
   let asked = 0;
   say('moving');

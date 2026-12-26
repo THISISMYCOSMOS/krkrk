@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { bundle } from './browser-devnet/build.ts';
 import { openBox } from '../portable/index.ts';
+import { bech32m } from '../start/spelling.ts';
 import { backupStore } from '../examples/backup-store.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwright/index.js');
 
@@ -36,7 +37,7 @@ const shelf = path.join(root, 'shelf'), store = backupStore({ dir: shelf, perMin
 const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('`/backup/', `\`http://localhost:${(store.address() as any).port}/backup/`);
 assert.ok(client.includes('localhost') && client.includes('const backupStore'), 'the client of BACKUP-STORE.en.md');
 fs.writeFileSync(path.join(root, 'page.ts'), [
-  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
+  `import { providers, wallet, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
   "import type { BackupStore } from '../start/index.ts';", client, '(globalThis as any).backupStore = backupStore;',
   save, code.replace("'@proof-kit/call-guard/start'", app), 'wire(cg, { vote, onBackupButton, onRestoreButton, onNewParticipantButton });',
 ].join('\n'));
@@ -118,6 +119,8 @@ async function restore(p: any, file: string | null, code: string, wait = true) {
 }
 const MISSING = /restore your backup file first; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
 const chainOf = () => [...count.values()].join('+') || '0';
+/** I206: that a result was told is written down a moment after the page has it; a page closed before that starts the next one with the request as cut off. */
+const written = () => sleep(1_000);
 let passed = 0; const ok = (s: string) => { passed++; log(`ok ${s}`); };
 
 try {
@@ -133,7 +136,7 @@ try {
   assert.match(path.basename((await dl1).suggestedFilename()), /^my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);
   await press(A.page, 'vote'); assert.equal(await text(A.page, 'say'), 'Done.'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, STALE);
   const f1 = await backup(A); await notice(A.page, null); assert.equal(f1.box, '', 'the code was written down: not shown again'); assert.match(f1.said, /^A backup file for the wallet account connected now was made/);
-  await press(A.page, 'vote'); await notice(A.page, STALE);
+  await press(A.page, 'vote'); await notice(A.page, STALE); await written();
   await A.page.close(); A.page = await open(A); await notice(A.page, STALE); // kept across a reload, as is the code
   const f2 = await backup(A); await notice(A.page, null); assert.equal(f2.code, f1.code);
   ok(`1 new participant: the first vote is not sent; the button beside the sentence saves a file (${fs.statSync(f1.file).size} bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload`);
@@ -147,7 +150,7 @@ try {
   const careless = f2.code.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
   assert.match(await restore(B.page, f2.file, careless), RESTORED); assert.equal(await t(B.page, 'votes'), '2'); await notice(B.page, null);
   await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
-  B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
+  await written(); B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
   ok('2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code');
 
   // 3. the same file on the device it came from; the newer file; an older one; then both devices are used
@@ -223,6 +226,10 @@ try {
     const file = path.join(root, 'written.cgbackup'); fs.writeFileSync(file, await t(V.page, 'inFile')); await kill(V);
     const W = await boot('W', '?window'); assert.match(await restore(W.page, file, V.code), RESTORED); assert.equal(await t(W.page, 'votes'), '2'); await press(W.page, 'vote'); assert.equal(await t(W.page, 'votes'), '3'); await kill(W);
     ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code'); }
+
+  // the same account, spelled as the wallet spells it (I232): the same store, found by a real IndexedDB start
+  { const before = await t(A.page, 'votes'), q = await open(A, `?account=${bech32m('mn_shield-cpk_undeployed', 'c0'.repeat(32))}`); assert.equal(await t(q, 'votes'), before);
+    await press(q, 'vote'); assert.equal(await t(q, 'votes'), String(Number(before) + 1)); await q.close(); ok('the account key in another spelling: the same private data, and a vote goes'); }
 
   // 7. another account; then: is the code anywhere it should not be?
   { const q = await open(A, `?account=${'d1'.repeat(32)}`); assert.match(await restore(q, fB.file, fB.code), /belongs to another wallet account/); await q.close(); }
