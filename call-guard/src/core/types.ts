@@ -22,6 +22,7 @@ export interface Owner { pid: number; host: string; run: string }
  *    and none of its ids is on chain yet. Kept and asked again until chain time passes TTL + margin (a wallet that relayed
  *    before refusing would show it landing), but it does NOT block the next call on this private state: that call moves it
  *    aside (JournalEntry.slot) and asks the chain about its ids first and again right before its own bytes go.
+ *    On a PendingCallError (I174): this same request was once taken by the wallet and can still land, so it is not made anew.
  *  - 'node-refused' (pending, I110): the node refused these bytes, and the chain does not show them. On the CallNotStoredError of the call
  *    itself the entry is marked refused (refusedBy 'node'), so from then on it is 'refused-until-ttl' like one the wallet refused. On a
  *    result: the node refused the last hand-over after callTx had answered (noResend with refusedBy 'node'): the same bytes never go
@@ -92,7 +93,7 @@ export interface JournalEntry {
   origin?: string;         // I14: hash of block 1 of the chain the call was made on (a re-created network can keep its genesis, B1 2026-12-21). callTx and open() send and journal nothing on a chain that has no block 1 yet or an indexer that has lost it, so absent means: written by 0.1.1-rc1 or earlier, or through a chain reader without identity()
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an unscoped (rc3 or scope-less) entry
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent (0.1.1-rc1 and earlier): read as 'v9' (I37)
-  refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError) AND callTx reported that (WalletRefusedError), or a clearly different request went past a call whose last hand-over it had refused (then equal to noResend, and that request's result names it: CallResult.earlier). Kept until chain time passes TTL + margin; never sent again (I47); does not block the next call (it is moved aside)
+  refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError) AND callTx reported that (WalletRefusedError), or a clearly different request went past a call whose last hand-over it had refused (then equal to noResend, and that request's result names it: CallResult.earlier). Kept until chain time passes TTL + margin; sent again only by a press of the same request, with the same bytes (I170, I174); does not block another call (it is moved aside)
   refusedBy?: 'node';      // I110: with `refused` or `noResend`: not the wallet but the node said no (its pool turned these bytes away, or dropped them as invalid). Absent: the wallet, or the app
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL

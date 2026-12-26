@@ -369,6 +369,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 - **거절은 "안 보냄"이 아니에요.** `WalletRefusedError`는 `NotSentError`가 아니고 `wasNotSent`가 거짓, 새 `wasRefused`가 참이에요.
 - **거절 뒤 같은 요청을 바로 다시 누르면 같은 거래를 이어 보내요(`holdUntold`, 기본 켬, I170).** 앱이 거절을 들었고 거절부터 30초(`refusedSettleMs`)가 안 지났으면, 새 거래를 만들지 않고 적어 둔 그 바이트를 다시 넘겨요. 같은 거래는 한 번만 들어가니 기다릴 것이 없고, 증명도 다시 하지 않아요. 앞 것이 늦게 들어갔으면 그 결과가 이 누름의 결과예요. 지갑이 또 거절하면 `WalletRefusedError`예요.
+- **지갑이 받은 적 있는 요청은 새 거래로 만들지 않아요(I174).** 지갑이 받은 뒤 다시 넘긴 것만 거절했고 다른 요청이 그것을 지나갔으면, 앞 사본이 아직 들어갈 수 있어요. 그 요청을 다시 누르면 상태가 그대로일 때 같은 바이트를 다시 넘기고, 아니면 `PendingCallError`(`settled.reason: 'refused-until-ttl'`)로 `settlesAfter`까지 기다려요.
 - **거절 뒤 새 거래로 가면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 다른 요청, `holdUntold`를 끈 guard, 결과를 일지에 못 담는 요청이 이 길이에요. 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
 - **착지한 거절 호출은 표식으로 남아요.** 위 `reason: 'refused-landed'`와 `guard.acknowledge()`예요. `doctor`는 이런 항목을 "saved, the app has not told the user yet"이라고 말해요. 표식은 백업을 막지 않아요.
 - **노드의 `1010`을 보고 항목을 바로 지우던 선택 사항을 없앴어요.** 이미 착지한 거래의 사본에도 `1010`이 와서 상태를 잃었어요. 그 옵션을 넘기면 `createCallGuard`가 까닭을 말하고 던져요.
