@@ -45,7 +45,9 @@ else if (JOB.startsWith('child:')) {
     const s = await open(w), c = await contract(s), k = killAt(Number(arg)), r = await c.callTx.vote('the one'); untouched(path.join(path.dirname(w.dir), 'told'), said(r)); await s.close(); await tell({ n: k.n }); process.exit(0);
   } else if (JOB === 'child:cutstart') { const k = killAt(Number(arg)), s = await open(w); await tell({ n: k.n, votes: (await stateOf(s))?.votes }); process.exit(0); // (the start of a new machine, which takes over the backup)
   } else if (JOB === 'child:landed') { const s = await open(w, { afterSubmit: () => process.kill(process.pid, 'SIGKILL') }); await (await contract(s)).callTx.vote('the one'); }
-  else if (JOB === 'child:first') { const s = await open(w); await tell('ready'); await new Promise((r) => process.once('message', r)); const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, 'vote', arg), st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
+  else if (JOB === 'child:first') { const s = await open(w); await tell('ready'); await new Promise((r) => process.once('message', r));
+    { const r: any = fs.openSync; let n = 0; (fs as any).openSync = (...a: any[]) => { if (/copies/.test(String(a[0])) && /[wax]/.test(String(a[1])) && ++n <= 3) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); return r(...a); }; syncBuiltinESMExports(); } // (a slow disk, between "nothing is here" and the write)
+    const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, 'vote', arg), st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
   else if (JOB === 'child:crowd') { await crowd(w, arg, Number(process.argv[5]), tell as any); process.disconnect(); }
   else if (JOB === 'child:restore') { await tell('ready'); await new Promise((r) => process.once('message', r)); const s = await open(w), st = await stateOf(s); await s.close(); await tell({ secret: st?.secret, votes: st?.votes }); process.disconnect(); }
   else if (JOB === 'child:press') { // the restore button, twice at once, with a file
