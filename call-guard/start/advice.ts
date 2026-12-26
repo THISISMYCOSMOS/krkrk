@@ -8,6 +8,7 @@
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
 import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { AccountChangedError, WalletSilentError } from './account.ts';
 import { walletSaid } from './wallet.ts';
 
 export type Lang = 'ko' | 'en';
@@ -446,6 +447,15 @@ export const SAY = {
     ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 {network}(으)로 바꾼 뒤 다시 눌러 주세요.',
     en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to {network}, then press again.',
   },
+  /** I199: 'other-account' for a press, and 'wallet-locked' for a wallet that does not say which account it has. {account}: how the shielded address of the account this page is for begins. */
+  accountChanged: {
+    ko: '지갑이 지금 이 페이지를 열 때와 다른 계정이라서 아무것도 보내지 않았어요. 지갑을 비공개 주소가 {account}…로 시작하는 계정으로 바꾸고 다시 눌러 주세요. 지금 계정으로 하려면 이 페이지를 새로 고친 뒤 다시 해 주세요.',
+    en: 'Your wallet is on another account now than when this page was opened, so nothing was sent. Please switch your wallet to the account whose shielded address begins with {account}… and press again. To go on with the present account instead, reload this page first.',
+  },
+  accountUnknown: {
+    ko: '지갑이 지금 어느 계정인지 답하지 않아서 아무것도 보내지 않았어요. 지갑을 열어 확인하고 다시 눌러 주세요.',
+    en: 'Your wallet did not say which account it is on now, so nothing was sent. Please open your wallet, check it and press again.',
+  },
   /** 'network-down', by what could not be reached. */
   proverDown: {
     ko: '증명 서버에 연결할 수 없어서 이 요청은 보내지 않았어요. 증명 서버가 켜져 있는지 확인하고 다시 해 주세요.',
@@ -517,7 +527,7 @@ export const SAY = {
     ko: '거절됐다던 앞 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 방금 누른 요청은 보내지 않았으니 다시 눌러 주세요.',
     en: 'An earlier request that was said to be refused got onto the chain after all and is now saved on this device. The request you just made was not sent, so please make it again.',
   },
-  // deploy() (I60-I65). 'deployed' three times, 'checking', 'previous-call-open', 'did-not-land', 'wallet-refused', 'landed-but-changed', 'other-account'
+  // deploy() (I60-I65). 'deployed' three times, 'checking', 'previous-call-open', 'did-not-land', 'wallet-refused', 'landed-but-changed'
   /** The press that is held, once: the one before it landed and nobody had been told. */
   deployHeld: {
     ko: '앞서 누른 배포가 이미 끝나 있었어요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
@@ -554,10 +564,6 @@ export const SAY = {
   deployChanged: {
     ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 계약 주소: {address}',
     en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. Contract address: {address}',
-  },
-  accountChanged: {
-    ko: '이 페이지를 연 뒤에 지갑 계정이 바뀌어서 배포하지 않았어요. 배포할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
-    en: 'The wallet account changed after this page was opened, so nothing was deployed. Please choose the account to deploy with in your wallet, reload this page and try again.',
   },
   // makeBackup() and restoreBackup(): 'previous-call-open' three times, 'refused-landed', 'state-missing', 'backup-older', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
@@ -617,7 +623,7 @@ export const SAY = {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다시 하지 않아도 돼요.',
     en: 'This request is already done, so it was not done a second time. There is no need to make it again.',
   },
-  // transfer() (I183-I186): 'saved' twice, 'checking', 'previous-call-open', 'wallet-refused', 'node-refused', 'did-not-land', 'partly-landed', 'app-bug', 'other-account'
+  // transfer() (I183-I186): 'saved' twice, 'checking', 'previous-call-open', 'wallet-refused', 'node-refused', 'did-not-land', 'partly-landed', 'app-bug'
   payAlready: {
     ko: '이 결제는 이미 보냈어요. 두 번 나가지 않게 이번에는 보내지 않았으니, 더 하실 일은 없어요.',
     en: 'This payment has already been made. Nothing was sent this time, so it did not go out twice, and there is nothing more to do.',
@@ -653,10 +659,6 @@ export const SAY = {
   payMismatch: {
     ko: '이 결제 번호로 받는 사람이나 금액이 다른 결제를 이미 한 적이 있어서 보내지 않았어요. 앱 운영자에게 알려 주세요.',
     en: 'This payment number was used before with another recipient or amount, so nothing was sent. Please tell the app\'s team.',
-  },
-  payAccount: {
-    ko: '지갑 계정이 이 페이지를 열 때와 달라서 결제하지 않았어요. 결제할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
-    en: 'The wallet account is not the one this page was opened with, so nothing was paid. Please choose the account to pay with in your wallet, reload this page and try again.',
   },
   // contract.steps() (I187-I189): 'saved' when all of them were done with nobody looking, 'app-bug' for the same name with steps that do not begin with those that are done (I191)
   stepsDone: {
@@ -1031,6 +1033,8 @@ const atProver = (e: unknown): boolean => { let x = e as { name?: unknown; metho
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: true }; // I161
+  if (e instanceof AccountChangedError) { const a = saying(show('other-account', c), 'accountChanged', c); return { status: 'not-sent', advice: { ...a, text: a.text.replaceAll('{account}', e.needed) }, sendAgain: true }; } // I199
+  if (e instanceof WalletSilentError) return { status: 'not-sent', advice: saying(show('wallet-locked', c), 'accountUnknown', c), sendAgain: true };
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
   // I172: the wallet called the finished transaction invalid: a mistake of the app, but the chain has the last word on whether it went
   if (e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'not-on-chain' && walletSaid(e) === 'invalid') return { status: 'waiting', advice: saying(auto('app-bug', c), 'walletInvalid', c), sendAgain: false };
@@ -1162,7 +1166,6 @@ export function adviceForPaymentError(e: unknown, c: AdviceContext, minutes?: nu
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   const name = (x: any): unknown => (x?.name === 'NotSentError' && x.cause ? name(x.cause) : x?.name);
   if (name(e) === 'PaymentMismatchError') return pick({ advice: paymentAdvice('app-bug', c, 'payMismatch'), sendAgain: false });
-  if (name(e) === 'AccountChangedError') return { status: 'not-sent', advice: paymentAdvice('other-account', c, 'payAccount'), sendAgain: false };
   if (e instanceof CallNotStoredError) return pick(adviceForPayment({ outcome: e.outcome, minutes, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }, c));
   if (e instanceof PendingCallError) return pick({ advice: paymentAdvice('previous-call-open', c, 'payOpen'), sendAgain: false });
   if (wasRefused(e)) return pick(adviceForPayment({ outcome: 'pending', refused: true }, c));

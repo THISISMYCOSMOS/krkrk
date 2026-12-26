@@ -1,5 +1,5 @@
 // @proof-kit/call-guard/start: the default path for a browser DApp. One function, no choices:
-//   const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri });
+//   const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri });
 //   const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });
 //   if (voting.ok) { const r = await voting.contract.callTx.vote(choice); if (!r.ok) show(r.advice.text); }
 //   else show(voting.advice.text);
@@ -8,7 +8,7 @@
 //     signing keys kept with the state (signingKeys 'include': findDeployedContract / deployContract write one);
 //   - a device secret (vault deviceSecret) as the store and journal password: no password prompt, but no protection
 //     against code or people on this device (docs/START.md says so);
-//   - the guard (createCallGuard, ./browser) on an IndexedDB journal, scope = scopeNow = the wallet's coin public key;
+//   - the guard (createCallGuard, ./browser) on an IndexedDB journal, scope = the wallet's coin public key, asked for again at every request (./account.ts);
 //   - N1 by default: join() opens the stored state and never makes a fresh one; joinAsNew() is the only way to create;
 //   - recover() at start, then guard.watch() keeps settling open calls; navigator.storage.persist() is asked for once;
 //   - holdUntold (I50): a request that was cut off and landed is not sent a second time because nobody heard of it: the next
@@ -26,6 +26,7 @@ import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { timed } from '../src/core/time.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
+import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
@@ -104,8 +105,10 @@ export interface StartOptions {
   /**
    * The connected wallet (ConnectedAPI of the DApp connector: what connect() gave), when it pays the fee: asked before each proof, half a second at
    * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'wallet-locked', 'not-enough-funds' (no
-   * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173). Left out: not asked.
-   * Leave it out too when somebody else pays the fee: the DUST of this wallet says nothing then.
+   * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173).
+   * It is also what tells that the person switched the wallet to another account (I199): asked at each press, and before anything is balanced or handed
+   * over. Left out: only providers.walletProvider is asked, and one that keeps the keys it got when the page connected never tells.
+   * When somebody else pays the fee, give { getShieldedAddresses: () => wallet.getShieldedAddresses() } alone: the DUST of this wallet says nothing then.
    * transfer() needs its makeTransfer and submitTransaction.
    */
   wallet?: WalletToAsk & Partial<TransferWallet>;
@@ -150,7 +153,7 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -441,6 +444,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
   const t = env.timing ?? {};
+  const account = accountNow({ scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }); // I199
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
   const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};
@@ -476,7 +480,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
-  }, { time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
+  }, { first: () => account('wallet'), time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
   const holding = (deploy?: true) => (backupFirst || !deploy ? { beforeHandOver: async (e: JournalEntry) => { // I162
     const run = backupFirst && e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
     if (backupFirst) await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) });
@@ -499,7 +503,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     holdUntold: true,
     journal: noted(journal, (e) => steps.begun(e)), // I187
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
-    scope: vault.scope, scopeNow: () => vault.scope,
+    scope: vault.scope, scopeNow: account,
     onEvent: (e) => seen(guard, e),
     ...release, ...holding(),
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
@@ -546,7 +550,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
     ...release, ...holding(true),
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
     exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
@@ -557,12 +561,12 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); const own = lined(timing()); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); const own = lined(timing()); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
   const transfers = createTransfers({
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
     timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
@@ -675,6 +679,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0;
     mine.set(slot, others + 1); waitingFor.delete(slot);
     try {
+      await account('start'); // I199: before the state is read
       if (press.privateStateId !== undefined) await backups.gate({ address: press.contractAddress, slot, circuit: press.circuitId }); // first: the browser asks for a file's permission only right after a press
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
@@ -732,7 +737,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     return { ok: true, contract: joined };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
-  const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');
+  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : show(codeOfCause(error) ?? 'join-failed'));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
@@ -770,11 +775,12 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const keys = brought ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
-  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
+  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
 
   deploys.look();
-  /** A deployment of this very contract that is not settled here comes first (I65). */
+  /** The wallet has another account now (I199); and a deployment of this very contract that is not settled here comes first (I65). */
   const deploying = async (spec: JoinSpec): Promise<JoinResult | null> => {
+    try { await account('start'); } catch (error) { return { ok: false, advice: adviceForError(error, ctx).advice, error }; }
     try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
   };
 
@@ -794,7 +800,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
           if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
         const moved = adopt && error instanceof VaultStateMissingError
-          ? await adoptInto({ name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, waitMs: t.contractWaitMs ?? 30_000 }, spec.contractAddress, spec.privateStateId, adopt).catch((e) => ({ advice: joinAdvice(e), error: e }))
+          ? await adoptInto({ name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), waitMs: t.contractWaitMs ?? 30_000 }, spec.contractAddress, spec.privateStateId, adopt).catch((e) => ({ advice: joinAdvice(e), error: e }))
           : 'none';
         if (typeof moved === 'object') return { ok: false, ...moved };
         if (moved !== 'there') return { ok: false, advice: moved === 'cut' ? show('restore-unfinished') : joinAdvice(error), error };

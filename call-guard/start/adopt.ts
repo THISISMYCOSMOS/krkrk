@@ -23,6 +23,8 @@ export interface AdoptDeps {
   name: string; vault: Vault; locks: LockManagerLike; ctx: AdviceContext; tools: AuthorityTools;
   /** Runs beside calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** I199: throws when the wallet is on another account now. */
+  account: () => Promise<unknown>;
   /** A restore was cut off before its end. */
   cut: () => Promise<boolean>;
   /** How long the app's function may take. */
@@ -44,6 +46,7 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
     try {
       old = await Promise.race([Promise.resolve({ accountId: vault.scope }).then(adopt), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${d.waitMs} ms`)), d.waitMs); })]);
     } catch (error) { return { advice: adoptFailed(d.ctx), error }; } finally { clearTimeout(timer); }
+    await d.account(); // (an old store that follows the wallet gave the data of the account it has now)
     if (old === null || old === undefined) return 'none';
     // a signing key that was forgotten here is lost with the old store: null has to be said
     if (typeof old !== 'object' || !('state' in old) || !('signingKey' in old)) throw wrong('give { state, signingKey }, with null for what the old store does not have');

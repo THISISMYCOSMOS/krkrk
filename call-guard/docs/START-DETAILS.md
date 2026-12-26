@@ -57,7 +57,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 비공개 상태 저장소 | vault(공식 Level 저장소를 감쌈), 탭 사이 Web Locks, 서명 키도 같이 보관(`signingKeys: 'include'`) |
 | 비밀번호 | 기기 비밀(`deviceSecret`): 이 기기의 IndexedDB에 평문으로 둬요. 묻지 않아요 |
 | 일지 | IndexedDB(`<name>-call-guard-journal`), 같은 기기 비밀로 암호화 |
-| 계정 | `walletProvider.getCoinPublicKey()` = 저장소 계정 = 일지 `scope` = `scopeNow` |
+| 계정 | `walletProvider.getCoinPublicKey()` = 저장소 계정 = 일지 `scope`. 요청마다 세 번(누를 때, 지갑 창 앞, 넘기기 직전) 지갑에 지금 계정을 다시 물어요(I199) |
 | 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`, **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
 | TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요 |
 | 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요. 결과가 정해지지 않은 채 끝난 누름(`checking`·`unknown` 등) 뒤에는 정해졌을 때 불려요. `cg.recovered`를 읽었으면 같은 말을 `onChange`로 되풀이하지 않아요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
@@ -389,7 +389,7 @@ const voting = await cg.join(spec, {
 3. **다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 스스로 찾지 않아요.** `state-missing`으로 보여요. 옮기려면 `join`에 [`adopt`](#쓰던-데이터-옮겨-오기-adopt)를 주세요.
 4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 없어진 네트워크(다시 만든 테스트넷)의 `store-other-network`도 앱 쪽 일이에요: 저장소를 지우지 말고, 다른 `name`으로 시작해 `restoreBackup()`으로 백업을 가져오거나(다시 만든 테스트넷이면 옛 파일은 못 써요), `cg.vault`의 `archive()`·`rebaseNetwork()`를 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
-6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
+6. **페이지 하나는 계정 하나예요.** 지갑의 계정을 바꾸고 누르면 보내지 않고, 어느 계정으로 돌아가야 하는지 말해요(`other-account`, `sendAgain: true`). 바꾼 계정으로 하려면 새로 고치거나 `startCallGuard`를 다시 불러요. 지갑이 바꾼 것을 알려 주지 않아서 묻는 것이라, `wallet`을 주지 않고 `walletProvider`가 처음 받은 키를 그대로 돌려주면 알 수 없어요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
 7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요. 같은 일지에서도 거절된 요청이 30초보다 늦게 들어가면 둘 다 들어갈 수 있어요(그때는 `double-landing`; 잰 숫자는 [LIMITS](LIMITS.md) 24). **페이지가 하나도 열려 있지 않을 때 지갑에서 거절한 것은 아무도 못 들어요.** 다시 열면 그 요청을 한 번 더 지갑에 넘기니, 지갑이 또 물으면 다시 거절하면 돼요.
 8. **"같은 요청을 또 누른 것"은 이 기기, 이 일지에서, 인자가 그대로일 때만 알아봐요.** 아래에서는 앞 요청을 모르니 둘 다 보낼 수 있어요. 두 번 하면 안 되는 일은 계약이 막아야 해요: 회로에 [`once()`](#once-어느-기기에서든-한-번)를 넣거나 nullifier를 직접 만들어요. `once()`를 써도 남는 것: 인자가 달라도 이름이 같으면 같은 요청이에요. 동시에 눌러 진 쪽의 기록은 유효 시간 + 2분(약 12분)까지 남아서, 그동안 그 비공개 상태의 다른 요청과 백업 복구는 기다려야 해요.
    - 다른 기기나 다른 브라우저에서 누른 것, 저장소를 지운 뒤에 누른 것.

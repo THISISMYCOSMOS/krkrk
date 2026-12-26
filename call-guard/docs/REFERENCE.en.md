@@ -19,7 +19,7 @@ Why we name the app and not the developer: apps that AI developers wrote from a 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
@@ -80,6 +80,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
 | `partly-landed` | may have succeeded only in part (`undecidable`) | `show` | no |
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
+| `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes |
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
 | `unreadable` | the journal cannot be read (`unreadable`) | `show` | no |
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
@@ -160,7 +161,7 @@ Preconditions:
 - Pass `indexerUri`, the indexer's GraphQL v4 URL: call-guard asks it whether the transaction landed and reads chain time from it (or pass your own `chain`).
 - Set `providers.config.ttlSeconds`, the transaction's time-to-live: after it (plus the margin) a transaction not on chain can no longer land, so call-guard can decide `dropped`. Keep it short (e.g. 600) so an interrupted call is settled within minutes rather than staying `pending`. The TTL bounds only `pending`: an `offline` entry (chain unreachable) blocks the next call on that state until the connection is back, and `conflict` / `undecidable` until a person decides. For circuits with a deadline (vote reveal, auction close), keep TTL + margin shorter than the time left before the deadline.
 - Keep private state as plain values (no `Map`, `Set`, `Date`, class instances, `Buffer`; otherwise `callTx` throws `JournalValueError` before sending anything).
-- Pass `scope` if more than one account can see the same journal. The wallet, the submitter (`midnightProvider`) and the private-state store must all be bound to that account: **on an account switch, create new providers and a new guard.** If a store or submitter follows the wallet's current account instead, also pass `scopeNow` (returns the current account): then nothing is read or written while another account is current (`foreign`), and a call whose account changed while proving is not submitted (`NotSentError`).
+- Pass `scope` if more than one account can see the same journal. The wallet, the submitter (`midnightProvider`) and the private-state store must all be bound to that account: **on an account switch, create new providers and a new guard.** If a store or submitter follows the wallet's current account instead, also pass `scopeNow` (returns the current account; its argument says before what it is asked: `'start'`, `'wallet'`, `'hand-over'`, `'store'`): then nothing is read or written while another account is current (`foreign`), and a call whose account changed while proving is not submitted (`NotSentError`).
 
 The margin after the TTL is the `ttlMarginMs` option of `createCallGuard` (default 120 000 ms); `waitMs` (default 120 000 ms) bounds how long `callTx` waits, counted from the moment the bytes were **handed to the wallet**. The chain is watched all that time, whatever the wallet does (I49); when the wallet answers "accepted", `waitMs` starts again from there.
 

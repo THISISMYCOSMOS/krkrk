@@ -13,9 +13,10 @@
 //   I186  a paymentId whose record has another recipient, token or amount is never sent. One that is paid stays paid, for good.
 // Checked before it was built (test/devnet/transfer-check.ts): makeTransfer sends nothing by itself, every id read from its transaction
 // is found on the indexer, and its ttl can be read (an hour, in Lace 2.5.3).
-import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { sameAccount } from './account.ts';
 import { goingOn } from './again.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -58,15 +59,8 @@ export const transferTools: TransferTools = {
     for (const [id, x] of tx.intents ?? []) { if (x.guaranteedUnshieldedOffer) return undefined; if (x.fallibleUnshieldedOffer) on.push(id); }
     return on.length ? on : undefined;
   },
-  sameAccount(a, b) { const x = keyHex(a), y = keyHex(b); return x === undefined || y === undefined ? undefined : x === y; },
+  sameAccount,
 };
-/** The 32 bytes of a coin public key, given as hex or bech32m (its checksum is not looked at: the wallet made it). */
-function keyHex(k: string): string | undefined {
-  const s = k.trim().toLowerCase().replace(/^0x/, ''); if (/^[0-9a-f]{64}$/.test(s)) return s;
-  const five = [...s.slice(s.lastIndexOf('1') + 1, -6)].map((c) => 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.indexOf(c)); if (!s.includes('1') || five.includes(-1)) return undefined;
-  let bits = 0, n = 0, out = ''; for (const v of five) { bits = ((bits << 5) | v) & 0xfff; n += 5; if (n >= 8) { n -= 8; out += ((bits >> n) & 0xff).toString(16).padStart(2, '0'); } }
-  return out.length === 64 ? out : undefined;
-}
 
 export interface TransferDeps {
   name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike;
@@ -74,6 +68,8 @@ export interface TransferDeps {
   providers: any;
   /** StartOptions.wallet. */
   wallet: TransferWallet | undefined;
+  /** I199: which account the wallet has now (start/account.ts). */
+  account: (when: ScopeWhen) => Promise<string>;
   /** I171: makeTransfer opens a window of the wallet too. */
   walletTurn?: WalletTurn;
   /** I161: may a new transaction be asked for? Throws when the backup is not ready: before the wallet opens a window for it. */
@@ -165,7 +161,7 @@ export function createTransfers(d: TransferDeps) {
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, walletProvider: payer, midnightProvider: sender, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
+      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }), ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), beforeHandOver: held,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
@@ -238,16 +234,6 @@ export function createTransfers(d: TransferDeps) {
   }
 
   // ---- transfer()
-  async function accountHere(): Promise<void> {
-    const other = () => named('AccountChangedError', 'the wallet account is not the one this page was opened with; not sent');
-    if (String(await d.providers.walletProvider.getCoinPublicKey()) !== vault.scope) throw other();
-    if (!d.wallet!.getShieldedAddresses) return;
-    // most apps ask the wallet for its keys once: the connector itself says which account it would pay from now
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const now = await Promise.race([d.wallet!.getShieldedAddresses(), new Promise<never>((_, no) => { timer = setTimeout(() => no(named('WalletSilentError', 'the wallet did not say which account it has; not sent')), 10_000); })]).finally(() => clearTimeout(timer));
-    if (typeof now?.shieldedCoinPublicKey === 'string' && d.tools.sameAccount(now.shieldedCoinPublicKey, vault.scope) === false) throw other();
-  }
-
   async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string): Promise<TransferOutcome> {
     const { paymentId, outputs } = spec, key = keyAt(address), g = guardOf(journal);
     const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, txId?: string): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error, ...(txId ? { txId } : {}) });
@@ -259,7 +245,7 @@ export function createTransfers(d: TransferDeps) {
     };
     let ended: unknown, over = false; presses.set(key, () => over); // ended: what last() threw, as thrown
     try {
-      await accountHere(); await vault.checkNetwork();
+      await vault.checkNetwork();
       let was = await here();
       look();
       if (was?.going) { try { await enter(g, address, was); } catch (error) { was = await here(); if (was?.done === undefined) throw error; } }
@@ -276,7 +262,7 @@ export function createTransfers(d: TransferDeps) {
 
       /** Right before the bytes are journaled and handed over: the record of what goes. */
       const last = async (f: object) => {
-        await accountHere();
+        await d.account('hand-over'); // (the guard looks once more, after its record is in the backup)
         const entry = await seen!.journal.get(key), info = made! && given.get(f)!; if (!entry) throw new NotSentError('call-guard/start: the entry of this payment is gone; not sent');
         if (!on) await unsent(address, entry.id);
         await vault.update<Payment>(address, PAYMENT, (p) => {

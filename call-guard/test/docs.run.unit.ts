@@ -26,7 +26,7 @@ let passed = 0; const ok = (what: string) => { passed++; console.log(`ok ${what}
 { // types: what the docs say the app has already, and nothing more
   const dir = mkdtempSync(path.join(tmpdir(), 'cg-docs-run-')), at = JSON.stringify(path.join(root, 'start', 'index.ts'));
   try {
-    const has = 'declare const providers: any, INDEXER_GRAPHQL_URL: string, contractAddress: string, compiledContract: unknown, sendButton: HTMLButtonElement, choice: string; declare function show(s: string, seen?: () => unknown): void; declare const codeBox: HTMLElement;';
+    const has = 'declare const providers: any, wallet: any, INDEXER_GRAPHQL_URL: string, contractAddress: string, compiledContract: unknown, sendButton: HTMLButtonElement, choice: string; declare function show(s: string, seen?: () => unknown): void; declare const codeBox: HTMLElement;';
     const files = shorts.map((f, i) => { const n = `short${i}.ts`; writeFileSync(path.join(dir, n), `${has}\n${blocks('docs/START.md')[1]}\n${short(f).replace("'@proof-kit/call-guard/start'", at)}\nexport { cg };`); return n; });
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files }));
     const r = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout);
@@ -41,7 +41,7 @@ async function page(p: Person, d: Device, code: string, gives: string, given: Re
   const box: any = { hidden: true, p: {}, b: {}, button: {}, querySelector: (x: string) => box[x] };
   const names: Record<string, unknown> = {
     startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, onBackupGate: undefined, ...opts } as any }); },
-    providers: {}, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), sendButton: button, cancelButton: cancel,
+    providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), sendButton: button, cancelButton: cancel,
     show: (x: string) => { said.push(x); }, backupNotice: (x?: string) => { notices.push(x); }, codeBox: box,
     prompt: (q: string) => { asked.push(q); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return g < 0 || asked.length > 1 ? null : shown.at(-1)!.split('-')[g]; },
     document: { createElement: () => ({ click() {} }) }, URL: { createObjectURL: (f: File) => { files.push(f); return 'blob:x'; }, revokeObjectURL() {} }, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, ...given,

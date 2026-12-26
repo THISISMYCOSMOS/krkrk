@@ -6,6 +6,7 @@ import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { autoFile } from '../start/autofile.ts';
+import { addressBegins } from '../start/account.ts';
 import { ADVICE_CODES, SAY, type Advice } from '../start/advice.ts';
 import { PAYMENT, transferTools, type TransferOutcome, type TransferOutput } from '../start/transfer.ts';
 import type { Recovery, StartSession } from '../start/index.ts';
@@ -163,14 +164,14 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
   // the record changed while the window was open (nothing in here does that): what is there counts
   const c = world(), cs = await c.open(); c.ways.window = new Promise((r) => { late = r; }); const cp = pay(cs); await until(() => c.d.asked === 1); const [slot] = (await c.d.pays.list()).entries, theirs = { v: 1, paymentId: ORDER, outputs: SPEC.outputs, at: 'then', done: 'ab'.repeat(32) };
   await rawVault(cs.vault).forContract(slot.contractAddress).set(PAYMENT, theirs); late(0); assert.equal(said(await cp)[0], 'already-done'); assert.equal(c.d.handed.length, 0); assert.deepEqual(await record(cs), theirs); cs.stop();
-  const v = world(); v.ways.window = new Promise((r) => { late = r; }); const vs = await v.open(), q = pay(vs); await until(() => v.d.asked === 1); v.ways.account = 'ee'.repeat(32); late(0); assert.deepEqual(said(await q), ['not-sent', 'other-account', false]); assert.equal(v.d.handed.length, 0, 'another account by the time the wallet answered'); assert.equal(await record(vs), null); vs.stop();
+  const v = world(); v.ways.window = new Promise((r) => { late = r; }); const vs = await v.open(), q = pay(vs); await until(() => v.d.asked === 1); v.ways.account = 'ee'.repeat(32); late(0); assert.deepEqual(said(await q), ['not-sent', 'other-account', true]); assert.equal(v.d.handed.length, 0, 'another account by the time the wallet answered'); assert.equal(await record(vs), null); vs.stop();
   ok('stopped at the wallet\'s window: a transaction it gives after that is never handed over, and the next press pays once; the account changed in the meantime: not sent');
 }
 
 // ---- 9. the account, the network, the app
 {
-  const w = world(); w.ways.account = 'ee'.repeat(32); const s = await w.open(), r = await pay(s); assert.deepEqual([...said(r), w.d.asked], ['not-sent', 'other-account', false, 0]); assert.equal(no(r).advice.text, SAY.payAccount.en); w.ways.account = undefined; s.stop();
-  let coin = ACCOUNT; const t = await w.again({ coin: () => coin }); coin = 'dd'.repeat(32); assert.deepEqual([...said(await pay(t)), w.d.asked], ['not-sent', 'other-account', false, 0]); coin = ACCOUNT;
+  const w = world(); w.ways.account = 'ee'.repeat(32); const s = await w.open(), r = await pay(s); assert.deepEqual([...said(r), w.d.asked], ['not-sent', 'other-account', true, 0]); assert.equal(no(r).advice.text, SAY.accountChanged.en.replace('{account}', addressBegins(ACCOUNT, 'undeployed'))); w.ways.account = undefined; s.stop();
+  let coin = ACCOUNT; const t = await w.again({ coin: () => coin }); coin = 'dd'.repeat(32); assert.deepEqual([...said(await pay(t)), w.d.asked], ['not-sent', 'other-account', true, 0]); coin = ACCOUNT;
   edit(w.io, (x) => { x.offline = true; }); assert.deepEqual([...said(await pay(t)), w.d.handed.length].slice(1), ['network-down', true, 0]); edit(w.io, (x) => { x.offline = false; x.landOnSubmit = false; }); await pay(t);
   edit(w.io, (x) => { x.offline = true; }); assert.deepEqual([...said(await pay(t)), w.d.handed.length].slice(1), ['network-down', true, 1], 'whether it landed cannot be told: not sent'); edit(w.io, (x) => { x.offline = false; });
   edit(w.io, (x) => { x.genesis = 'cd'.repeat(32); }); const n = await pay(t); assert.equal(no(n).sendAgain, false); assert.equal(w.d.handed.length, 1, 'another network'); t.stop();

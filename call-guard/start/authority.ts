@@ -10,8 +10,9 @@
 //   I102  it is removed only when its place is taken, or when its transaction can never land: the counter went on, or its TTL and
 //         the margin are over by the chain's clock and the contract, read after that, still has the old counter;
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain.
-import { TooLateError, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
+import { TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { AccountChangedError, WalletSilentError } from './account.ts';
 import { adviceForError, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
 
@@ -60,6 +61,8 @@ const isNext = (x: any): x is Next => x?.v === 1 && x.signingKey !== undefined &
 export interface AuthorityDeps {
   vault: Vault; locks: LockManagerLike; name: string; ctx: AdviceContext; providers: any; chain: ChainReader; tools: AuthorityTools;
   sdk: () => Promise<Sdk>;
+  /** I199: which account the wallet has now (start/account.ts). */
+  account: (when: ScopeWhen) => Promise<string>;
   /** StartOptions.releaseUnsent (I120). */
   releaseUnsent?: (tx: unknown) => unknown;
   /** I162: the next key is in the backup before it goes; throws when it could not be written there. */
@@ -166,7 +169,7 @@ export function createAuthority(d: AuthorityDeps) {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
             was = { state: await vault.forContract(address).get(id) ?? null };
             await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
-            await d.hold?.(address);
+            await d.hold?.(address); await d.account('hand-over');
           } catch (error) {
             held = error; // (midnight-js wraps it)
             if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
@@ -180,7 +183,7 @@ export function createAuthority(d: AuthorityDeps) {
         let ended = false, failed: unknown;
         const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed]);
-        const stop = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError); // (I161, I192)
+        const stop = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
         if (!given && stop) return { ok: false, contractAddress: address, ...adviceForError(stop, ctx), error: stop };
         if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };

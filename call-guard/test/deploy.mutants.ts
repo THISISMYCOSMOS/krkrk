@@ -96,8 +96,8 @@ const MUTATIONS: Mutation[] = [
     "passed: [...new Set([...past, ...(k?.passed ?? [])])].slice(0, 64)", "passed: []"),
   one('D28', 'I63', "다른 비공개 상태 id의 배포까지 막음", S,
     "own(r.entry) && r.entry!.privateStateId === id), newest", "own(r.entry)), newest"),
-  one('D29', 'I63', "준비하는 동안 지갑 계정이 바뀌어도 보냄", S,
-    "        await accountHere();\n        // also the proof", "        // also the proof"),
+  one('D29', 'I199', "준비하는 동안 지갑 계정이 바뀌어도 보냄", S,
+    "scope: vault.scope, scopeNow: d.account,", "scope: vault.scope, scopeNow: () => vault.scope,"),
   one('D30', 'I63', "다른 계정이 하던 배포에 막힘", S,
     "const own = (e: { scope?: string } | undefined) => e?.scope === vault.scope;", "const own = (_e: { scope?: string } | undefined) => true;"),
   // ---- I64: a backup carries it

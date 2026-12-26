@@ -27,7 +27,7 @@ const backupStore: BackupStore = {
     answer(r); return { ok: true };
   },
 };
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
 ```
 
 `onBackupNeeded` and the backup button are those of [Getting started](START.en.md). call-guard does the rest: when to upload, what goes in, and whether another device wrote.

@@ -17,7 +17,7 @@
 import { startCallGuard } from '@proof-kit/call-guard/start';
 let joined = false, sending = false, checking = false;
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
@@ -46,7 +46,7 @@ async function onNewParticipantButton() {                   // 사람이 "처음
 }
 ```
 
-**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
+**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
 
 **화면에 둘 것:**
 

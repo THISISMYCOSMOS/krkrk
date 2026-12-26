@@ -17,7 +17,7 @@ The aim is the **same** protection as a well-written hand-made implementation, w
 import { startCallGuard } from '@proof-kit/call-guard/start';
 let joined = false, sending = false, checking = false;
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // off only while sending, while checking, and when not joined
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // no first request without a backup: the button beside the sentence sets it up
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of a request that had to wait; once for each
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
@@ -46,7 +46,7 @@ async function onNewParticipantButton() {                   // only when the per
 }
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+**What your app already has:** `providers` (the midnight-js providers as they are), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
 
 **What to put on the page:**
 

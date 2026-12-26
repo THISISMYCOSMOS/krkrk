@@ -44,7 +44,7 @@ npm install /tmp/proof-kit-call-guard-0.1.1-rc5.tgz @midnightntwrk/midnight-js-l
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
 let sending = false;
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않고 이 문장이 와요
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });

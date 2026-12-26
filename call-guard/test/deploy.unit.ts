@@ -2,6 +2,7 @@
 //   node test/deploy.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
+import { addressBegins } from '../start/account.ts';
 import { ADVICE_CODES, SAY, textOf, type Advice } from '../start/advice.ts';
 import type { DeployOutcome, Recovery, StartSession } from '../start/index.ts';
 import { keyOf, type JournalEntry } from '../src/browser.ts';
@@ -149,9 +150,9 @@ for (const lang of ['ko', 'en'] as const) {
 // ---- 7. accounts and networks
 {
   const { io, d } = world(true); let who = COIN; const other = 'd1'.repeat(32), coin = () => who; const s = await d.open({}, { coin });
-  who = other; assert.deepEqual(said(await press(s)), ['needs-person', 'show', 'other-account', false]); assert.equal(d.made.length, 0);
+  who = other; assert.deepEqual(said(await press(s)), ['not-sent', 'show', 'other-account', true]); assert.equal(d.made.length, 0);
   who = COIN; const build = buildDeploy(io, d.made); const s1 = await d.open({}, { coin, buildDeploy: async (p, o) => { const x = await build(p, o); who = other; return x; } });
-  const r = no(await press(s1)); assert.deepEqual([r.advice.code, r.advice.text], ['other-account', SAY.accountChanged.en]); assert.deepEqual([sent(io).length, d.deploys.m.size], [0, 0], 'changed while it was being proved'); s1.stop();
+  const r = no(await press(s1)); assert.deepEqual([r.advice.code, r.advice.text], ['other-account', SAY.accountChanged.en.replace('{account}', addressBegins(COIN, 'undeployed'))]); assert.deepEqual([sent(io).length, d.deploys.m.size], [0, 0], 'changed while it was being proved'); s1.stop();
   who = COIN; await press(s); const m = d.made.at(-1)!; block(io); who = other; s.stop(); const d2 = await d.died(), s2 = await d2.open({}, { coin });
   assert.deepEqual(rows(s2.recovered), [['foreign', 'show', 'other-account', false, m.address, false]]); await none(s2, m, 'the other account'); edit(io, (w) => { w.landOnSubmit = true; });
   const y = yes(await press(s2)); s2.stop(); who = COIN; const s3 = await d2.open({}, { coin }); assert.deepEqual(rows(s3.recovered), [['stored', 'show', 'deployed', false, m.address, true]]); await kept(s3, m); await none(s3, { ...m, address: y.contractAddress }, 'not the first account\'s'); s3.stop();

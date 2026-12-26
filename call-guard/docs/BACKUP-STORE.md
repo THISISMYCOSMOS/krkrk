@@ -27,7 +27,7 @@ const backupStore: BackupStore = {
     answer(r); return { ok: true };
   },
 };
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
 ```
 
 `onBackupNeeded`와 백업 버튼은 [시작하기](START.md)의 것을 그대로 써요. 나머지는 call-guard가 해요: 언제 올릴지, 무엇을 담을지, 다른 기기가 썼는지.

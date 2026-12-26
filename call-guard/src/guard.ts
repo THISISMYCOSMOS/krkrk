@@ -594,8 +594,14 @@ export interface GuardOptions {
    * nothing). Without it, the providers must be bound to the guard's account: on an account switch, create new providers
    * and a new guard (scope alone cannot see a store that follows the current account).
    */
-  scopeNow?: () => string | Promise<string>;
+  scopeNow?: (when: ScopeWhen) => string | Promise<string>;
 }
+/**
+ * What the account is asked for (scopeNow's argument; one that does not look at it is asked the same every time). 'start': a call begins. 'wallet': in its
+ * turn, right before the wallet is asked to balance. 'hand-over': right before the bytes go. 'store': the private-state store is about to be, or was just,
+ * read or written: for a store that is bound to its account this is always the guard's own. A NotSentError it throws for the first three is the call's error.
+ */
+export type ScopeWhen = 'start' | 'wallet' | 'hand-over' | 'store';
 
 /**
  * The node said the tx is invalid: it was not accepted and never will be. Transport errors are NOT this. REPORT §1
@@ -873,7 +879,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => {
         before.at('wallet'); let r: unknown;
         // (a late proof, or its turn after a cancel: no window to approve, no coins booked)
-        const ask = async () => { if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); return v.apply(wallet, a); };
+        const ask = async () => {
+          for (let looked = false; ; looked = true) {
+            if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)');
+            if (looked) return v.apply(wallet, a);
+            const acct = await scopeHere('right before the wallet is asked', 'wallet'); if (!acct.ok) throw otherAccount(acct, 'the wallet was not asked; not sent'); // I199
+          }
+        };
         try { r = await time.wallet(a[0], ask, opts.walletTurn && ((go, late) => opts.walletTurn!(go, { waits: (on) => before.turn(on), passed: () => before.passed(), over: Promise.race([before.ended, late]) }))); } // I192
         catch (err) { failed(err); throw err; } // I172: as the wallet threw it: midnight-js passes on a copy without its code
         balanced(r); before.at('checking'); return r;
@@ -921,19 +933,21 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * I28: is the store still this guard's account? Asked right before the private-state store is read or written.
    * { ok: false } carries what settle reports: 'foreign' (another account is current) or 'offline' (scopeNow threw).
    */
-  async function scopeHere(where: string): Promise<{ ok: true } | { ok: false; outcome: 'foreign' | 'offline'; detail: string }> {
+  async function scopeHere(where: string, when: ScopeWhen = 'store'): Promise<{ ok: true } | { ok: false; outcome: 'foreign' | 'offline'; detail: string; err?: unknown }> {
     if (!scopeNow) return { ok: true };
     let now: unknown;
-    try { now = await scopeNow(); }
-    catch (err) { return { ok: false, outcome: 'offline', detail: `cannot tell the wallet's current account ${where} (scopeNow threw: ${why(err)}): nothing read or written, journal entry kept` }; }
+    try { now = await scopeNow(when); }
+    catch (err) { return { ok: false, err, outcome: 'offline', detail: `cannot tell the wallet's current account ${where} (scopeNow threw: ${why(err)}): nothing read or written, journal entry kept` }; }
     if (now === scope) return { ok: true };
     return { ok: false, outcome: 'foreign', detail: `the wallet's current account (${short(now)}) is not this guard's (${short(scope)}) ${where}: nothing read or written, journal entry kept; it is settled when that account is current again (I28)` };
   }
+  /** I28, I199: what stops a call of an account that the wallet does not have now. */
+  const otherAccount = (x: { detail: string; err?: unknown }, then: string): NotSentError => (wasNotSent(x.err) ? x.err : new NotSentError(`call-guard: ${x.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; ${then}`));
   /** I28 after a store write: a throw -> 'offline' (entry kept); another account -> InvariantError('I28') (entry kept). */
   async function scopeAfterWrite(where: string): Promise<{ outcome: 'offline'; detail: string } | null> {
     if (!scopeNow) return null;
     let now: unknown;
-    try { now = await scopeNow(); }
+    try { now = await scopeNow('store'); }
     catch (err) { return { outcome: 'offline', detail: `${where}, but the wallet's current account cannot be told (scopeNow threw: ${why(err)}): journal entry kept; reconcile() finishes it` }; }
     checkStoreScope(scope, now, where);
     return null;
@@ -1418,7 +1432,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let s: Sdk;
     try { s = await sdkNow(); } catch (err) { if (err instanceof InvariantError) throw err; return null; }
     if (typeof s.fromBytes !== 'function' || typeof s.txBytes !== 'function') return null;
-    const gate = await scopeHere('before its journaled transaction is sent again'); if (!gate.ok) return null;
+    const gate = await scopeHere('before its journaled transaction is sent again', 'hand-over'); if (!gate.ok) return null;
     try { if (!stateless(e)) await storeNetwork(); } // the store cannot save it if it lands: not sent again
     catch (err) { return not(`the private-state store refused (${why(err)}), so its journaled transaction was not sent again`); }
     let f: any; let info: ReturnType<Sdk['inspect']>; let again: string;
@@ -2013,8 +2027,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const here = await identify(true); // before anything is reserved: no indexer (or one without block 1, I14), no call
     const network = here.network;
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
-    const acct = await scopeHere('when the call starts');
-    if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not sent (nothing journaled). Create the providers and the guard for the current account`);
+    const acct = await scopeHere('when the call starts', 'start');
+    if (!acct.ok) throw otherAccount(acct, 'not sent (nothing journaled). Create the providers and the guard for the current account');
     if (privateStateId !== '') await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
     else await allReadable();
     const entry: JournalEntry = {
@@ -2125,8 +2139,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const open = await recheckAside(aside, held, entry, began, request);
         await checkUntold(key, entry, request, open);
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
-        const acctNow = await scopeHere('right before submitting');
-        if (!acctNow.ok) throw new NotSentError(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
+        const acctNow = await scopeHere('right before submitting', 'hand-over');
+        if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');
         time.final(info.ttl); time.check('hand-over'); // I192: past it (a person who took long, a backup, the wait above) nothing would come of it, and "it can still land" would be said for minutes
         // I54: from this write on the call counts as handed over: a cancel() before it wins (nothing is sent), one after it is refused.
         // I35 (S8): in that same moment the refused calls still open are marked as passed by this call, and it journals them
@@ -2836,7 +2850,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const began = clock.mono();
         const here = await identify(true); // I14: no indexer (or one without block 1 below its head), no entry
         const network = here.network, origin = originField(here).origin;
-        const acct = await scopeHere('when open() starts'); // I28
+        const acct = await scopeHere('when open() starts', phase === 'submitting' ? 'hand-over' : 'store'); // I28 (a new send goes right after this)
         if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
         if (none) await allReadable(); else await storeNetwork(); // as callTx: a store of another network journals nothing, so the app sends nothing
         let prevHash = none ? NO_STATE : spec.prevHash;

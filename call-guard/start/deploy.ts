@@ -13,7 +13,7 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
-import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -62,6 +62,8 @@ export interface DeployDeps {
   exists: () => Promise<boolean>;
   sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I199: which account the wallet has now (start/account.ts). */
+  account: (when: ScopeWhen) => Promise<string>;
   /** I171: the line at the wallet (start/wallet.ts). */
   walletTurn?: WalletTurn;
   /** createUnprovenDeployTx of midnight-js-contracts. */
@@ -170,7 +172,7 @@ export function createDeploys(d: DeployDeps) {
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
+      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -238,10 +240,6 @@ export function createDeploys(d: DeployDeps) {
     return no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
       named('DeploymentOpenError', `an earlier deployment is not settled (${open.outcome}${open.reason ? `, ${open.reason}` : ''}); this one was not sent`), open.outcome === 'conflict' ? open.entry!.contractAddress : undefined);
   }
-  async function accountHere(): Promise<void> {
-    if (String(await d.providers.walletProvider.getCoinPublicKey()) !== vault.scope) throw new Stopped(no({ advice: deploymentAdvice('other-account', ctx, '', 'accountChanged'), sendAgain: false }, named('AccountChangedError', 'the wallet account is not the one this page was opened with; not sent')));
-  }
-
   /**
    * I73: the refused deployment that this press would make once more: the same first private state, code and first ledger, and no other
    * key asked for. Then this press goes on with that one, so the two can never be two contracts. null: there is none.
@@ -271,7 +269,6 @@ export function createDeploys(d: DeployDeps) {
     const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
     let address = '', ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
-      await accountHere();
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
       const before = await settle(), way = await inTheWay(before, id);
@@ -322,7 +319,6 @@ export function createDeploys(d: DeployDeps) {
           }
           await new Promise((r) => setTimeout(r, Math.min(left, pollMs)));
         }
-        await accountHere();
         // also the proof that the vault can write now: it has to when this lands
         await vault.record<Kept>('deploys', (k) => k ?? { v: 1, passed: [] });
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }

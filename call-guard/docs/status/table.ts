@@ -40,7 +40,6 @@ export const ABSENT: Record<string, { why: string; silent: 'loss' | 'double' }> 
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
-  { id: 'R1', sev: 1, what: '페이지가 열린 채 지갑의 계정을 바꾸면 요청이 바꾼 계정으로 나가고 "됐어요"라고 해요. 앞 계정의 비공개 상태로 만든 요청이에요. `start/index.ts`가 `scopeNow`에 처음 계정을 그대로 돌려줘서 비교가 늘 같아요. 배포와 이체는 지갑에 다시 물어서 막혀요', cells: ['b.call.p-account', 'b.plain.p-account', 'b.batch.p-account', 'b.key.p-account', 'b.steps.p-account', 'b.docs.p-account', 'b.first.p-account', 'b.adopt.p-account'] },
   { id: 'R2', sev: 1, what: '비공개 상태 없는 호출이 들어간 뒤 기기를 바꾸거나 저장소가 지워지면, 복구 코드가 있어도 같은 요청이 한 번 더 나가고 아무 말이 없어요. 백업에 그 요청의 기록이 없어요', cells: ['b.plain.p-device', 'b.plain.s-wiped'] },
   { id: 'R3', sev: 1, what: 'Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요', cells: ['n.call.p-device', 'n.plain.p-device', 'n.batch.p-device', 'n.restore.cut-before', 'n.restore.cut-after', 'n.restore.cut-landed', 'n.restore.c-index', 'n.restore.c-other', 'n.restore.p-device', 'n.restore.s-old', 'n.result.p-device'] },
   { id: 'R4', sev: 1, what: '앱이 `setSigningKey`로 계약의 관리 키를 덮으면 막지도 알리지도 않아요. 지금 계약이 받는 키가 기기에서 없어져요. 상태는 막혀요(I83)', cells: ['b.key.a-over'] },

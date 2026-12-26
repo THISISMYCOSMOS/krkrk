@@ -301,7 +301,7 @@ const MUTATIONS: Mutation[] = [
     { file: 'src/core/invariants.ts', from: "  invariant((status === 'SucceedEntirely' || status === 'FailFallible') && !settles, 'I32',", to: "  invariant(status === 'SucceedEntirely' || status === 'FailFallible', 'I32'," }],
     note: 'runtime checkSeen의 (나) 조건도 같이 뺌' },
   { id: 'X35', name: '제출 직전 scopeNow 확인 빼기 (증명 중 계정이 바뀌면 A의 호출이 B의 제출자로 나감)', inv: 'I28', patches: [
-    { file: G, from: '        if (!acctNow.ok) throw new NotSentError(', to: '        if (false) throw new NotSentError(' }] },
+    { file: G, from: '        if (!acctNow.ok) throw otherAccount(', to: '        if (false) throw otherAccount(' }] },
   // 0.1.1 B bundle: B1 callTx settles its slot first, reconcile({ deadlineMs, signal }), watch(); B3 beforeSubmit; B7 open(); B8 era (I37).
   { id: 'X36', name: '자리의 이전 항목을 판정 없이 지우고 새 호출 진행 (착지한 이전 호출의 후보 상태를 잃음)', inv: 'I1/B1', patches: [
     { file: G, from: '        const r = await settleOrKeep(other, () => settle(other, held));\n        healed = resultOf(other, r, performance.now() - t);', to: "        await journal.remove(entry.key, other.id); const r: Settled = { outcome: 'dropped', detail: 'removed', journal: 'removed' };\n        healed = resultOf(other, r, performance.now() - t);" }],

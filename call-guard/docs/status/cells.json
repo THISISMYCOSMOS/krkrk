@@ -107,12 +107,10 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.call.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.call.s-fail": {
    "status": "kept",
@@ -291,12 +289,10 @@
    "root": "R2"
   },
   "b.plain.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.plain.s-fail": {
    "status": "kept",
@@ -477,12 +473,10 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.batch.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.batch.s-fail": {
    "status": "kept",
@@ -666,7 +660,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.p-account]",
-   "says": "needs-person other-account > needs-person other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.deploy.s-fail": {
    "status": "kept",
@@ -846,12 +840,10 @@
    "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "b.key.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.key.s-fail": {
    "status": "red",
@@ -1043,7 +1035,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.p-account]",
-   "says": "not-sent other-account > not-sent other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.pay.s-fail": {
    "status": "kept",
@@ -1223,12 +1215,10 @@
    "says": "(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)"
   },
   "b.steps.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "1: not-sent other-account again > 1: not-sent other-account again > ok"
   },
   "b.steps.s-fail": {
    "status": "kept",
@@ -1758,12 +1748,10 @@
    "says": "ok > joined > (then restored: backup-parted)"
   },
   "b.adopt.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "b.adopt.s-fail": {
    "status": "kept",
@@ -1930,12 +1918,10 @@
    "says": "ok > joined > (then restored: restored)"
   },
   "b.first.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "b.first.s-fail": {
    "status": "kept",
@@ -2658,12 +2644,10 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.docs.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.docs.s-fail": {
    "status": "kept",

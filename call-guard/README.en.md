@@ -44,7 +44,7 @@ For a browser app, use the start path (`@proof-kit/call-guard/start`). There is 
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
 let sending = false;
-const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
+const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
