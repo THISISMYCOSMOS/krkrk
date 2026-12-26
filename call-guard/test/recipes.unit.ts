@@ -33,7 +33,7 @@ await recipe('secret-argument', 'the secret of a deployment is in the store and 
 
 await recipe('secret-in-a-call', 'the secret of a call is stored before anything is proved, once', async (page) => {
   if (!existsSync(new URL('../start/given.ts', import.meta.url))) { console.log('-- secret-in-a-call: callTxWith({ patchState }) (I231) is not in this tree: not run'); return 'not run'; }
-  const w = await world(), j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); edit(w.io, (x) => { x.landOnSubmit = false; });
+  const w = await world({ nextState: (x) => ({ ...x, votes: x.votes + 1 }) }), j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); edit(w.io, (x) => { x.landOnSubmit = false; });
   const { q } = await run(page, 'secret-in-a-call', ['q'], { contract: j.contract, commit, crypto }); assert.ok(!q.ok); assert.equal(await w.me.allHeld(), 1); w.d.life.dead = true;
   const t = await another(w); assert.equal((await state(t)).bid.amount, 900n); block(w.io); await t.recover(); await join(t); const s = await state(t); assert.deepEqual([s.bid.amount, s.votes], [900n, 1]); t.stop();
 });
