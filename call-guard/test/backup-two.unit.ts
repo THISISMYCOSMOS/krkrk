@@ -140,7 +140,7 @@ test('4 the envelope with the request is replaced before the hand-over (a tab wi
 });
 
 test('a state with bigints and bytes in it, as contracts have them: every request goes, with its envelope, and comes back as it was', async () => {
-  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), own = { votes: 0, secret: MARK, big: 5n, raw: new Uint8Array([1, 2, 255]), deep: { list: [7n, { b: new Uint8Array(3) }] } };
+  const { io, p, d } = world(), a = await p.open(d, { hooks: { nextState: (cur) => ({ ...cur, votes: cur.votes + 1 }) } }), code = await p.ready(a), own = { votes: 0, secret: MARK, big: 5n, raw: new Uint8Array([1, 2, 255]), deep: { list: [7n, { b: new Uint8Array(3) }] } };
   const j = await a.joinAsNew(SPEC, own); assert.ok(j.ok); const c = await join(a); for (const v of ['1', '2']) assert.equal(said(await c.vote(v)), 'ok'); await p.allHeld(); await quiet(p, code); a.stop();
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.deepEqual(await state(b), { ...own, votes: 2 }); b.stop();
 });

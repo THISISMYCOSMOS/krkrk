@@ -73,7 +73,7 @@ export function fakeSdk(io: WorldIo, hooks: Hooks = {}) {
       if (hooks.buildThrows) throw hooks.buildThrows;
       if ('privateStateId' in o && o.privateStateId === undefined) throw new Error("privateStateId is there but undefined"); // as midnight-js-contracts 6.0.0
       const cur = 'privateStateId' in o ? await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId) : undefined;
-      const next = !('privateStateId' in o) ? undefined : hooks.nextState ? hooks.nextState(cur) : { ...cur, votes: (cur?.votes ?? 0) + 1, secret: cur?.secret ?? 's' };
+      const next = !('privateStateId' in o) ? undefined : hooks.nextState ? hooks.nextState(cur) : { votes: (cur?.votes ?? 0) + 1, secret: cur?.secret ?? 's' };
       return { private: { nextPrivateState: next, result: hooks.returns ? hooks.returns.value : [o.circuitId], unprovenTx: { id: randomBytes(32).toString('hex'), ttl: io.read().chainTime + 600_000 } }, public: { nextContractState: 'cs' } };
     },
     async submitTxAsync(p: any, o: any) { if (hooks.prove) await hooks.prove; return p.midnightProvider.submitTx(await (p.walletProvider?.balanceTx?.(o.unprovenTx) ?? o.unprovenTx)); },
