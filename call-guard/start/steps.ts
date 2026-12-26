@@ -11,6 +11,7 @@
 import { batchName, NotSentError, PendingCallError, RefusedCallLandedError, type ChainReader, type EntryInfo, type JournalEntry, type JournalStore, type OpenSpec, type SettleResult } from '../src/browser.ts';
 import { batchArgs } from '../src/batch.ts';
 import { landedShown } from '../src/core/decide.ts';
+import { accountText } from '../src/core/account.ts';
 import { waitedSince } from '../src/guard.ts';
 import { requestOf, sameRequest, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
@@ -68,7 +69,7 @@ export const noted = (journal: JournalStore, before: (e: JournalEntry) => Promis
 export function createSteps(d: StepsDeps) {
   const { vault, ctx } = d;
   /** The same on every device of this account, so that a backup carries it over; does not show the name. */
-  const placeOf = (at: At, name: string) => H(['call-guard steps', vault.scope, at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
+  const placeOf = (at: At, name: string) => H(['call-guard steps', accountText(vault.scope), at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
   const lockOf = (address: string) => `call-guard-start:${d.name}:steps:${vault.scope}:${address}`;
   const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back. */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
 

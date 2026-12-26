@@ -5,7 +5,7 @@
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
 import assert from 'node:assert/strict';
-import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
+import { ACCOUNT, ACTS, DEPLOY, FRESH, pay, spelled, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { held, PW, pageLiveness, sdkOf } from './deploy.fixture.ts';
@@ -73,6 +73,17 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     await x.start(); const mine = x.f.account; x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); const r = await x.press(); assert.ok(!r.ok, `${codeOf(r)}: a request of one account went out through another one`); x.f.account = mine;
     x.f.window = { then: (a: any, b: any) => { x.w.hit('switched in the window'); x.f.account = 'c1'.repeat(32); return Promise.resolve().then(a, b); } } as any; const q = await x.press(); assert.ok(!q.ok, `${codeOf(q)}, switched while the wallet was asked: it went out through the other account`); x.calm(); x.f.account = mine; await x.follow();
   },
+  async 'p-spell'(x) { // the wallet writes the same key in another way from now on (hex, then bech32m), with a request under way: here, and on a new device
+    await x.start(); await x.cut('after'); x.w.hit('the same account, spelled in another way'); await x.again({ f: spelled() }); await x.follow(); x.f.account = ACCOUNT; const q = await x.press(x.p, 2); assert.ok(q.ok, codeOf(q)); await x.end(x.p, 1, 2);
+    const y = new X(x.a, x.cell); y.say = x.cell.also; await y.start(); await y.cut('after'); const b = await y.w.page(new PayDevice(y.w.bank), { f: spelled(), timing: x.a.timing }); y.w.disks.set(b.d, new Map()); const back = await b.s.restoreBackup(null, y.w.code); y.say(`(there: ${back.advice.code})`); x.w.hit('and on another device'); if (x.a.holds) assert.ok(back.ok, back.advice.text);
+    await y.a.prep(y.w, b, false); await y.follow(b); await y.again({ attach: false }); await y.a.prep(y.w, y.p, false); const r = await y.press(); assert.ok(y.sum() === y.a.labels(1).length, `in effect ${y.a.count(y.w, 1)}`); if (!r.ok && r.advice.code === 'changed-elsewhere') { const o = await y.p.s.takeOver(); y.say(`(taken over: ${o.advice.code})`); assert.ok(o.ok, o.advice.text); await y.a.prep(y.w, y.p, false); await y.a.kept(y.w, y.p); } y.w.stop();
+  },
+  async 'p-fresh'(x) { // an argument that is new at every press (a random nonce): cut off and pressed again, it is still that request
+    if (x.a.row === 'pay') { // (what a payment is, is its paymentId: with other values in it nothing goes)
+      await x.start(); await x.cut('after'); await x.again(); const again = () => pay(x.p.s, 'order-1', [{ kind: 'unshielded', type: '0'.repeat(64), value: 7n, recipient: 'mn_addr_undeployed1bob1' }]), n = x.w.all().length, r: any = await again(); x.w.hit('another amount under the same paymentId'); x.say(codeOf(r)); assert.ok(!r.ok); sentence(r.advice); assert.equal(x.w.all().length, n); return x.follow();
+    }
+    x.a = FRESH[x.a.row]; await x.start(); await x.cut('after'); x.w.hit('another argument at every press'); await x.again(); await x.follow(); await x.cut('landed', 2); x.w.hit('once more'); await x.again(); await x.follow(x.p, 2); await x.end(x.p, 1, 2);
+  },
   async 's-fail'(x) { // each write of a press fails, once or from there on; and each read
     const c = x.cell; for (const mode of ['once', 'from', 'read'] as const) for (let k = 1; k < 60; k++) {
       const y = new X(x.a, c); await y.start(); let i = 0; const { life } = y.p.d; let struck = 0;
@@ -139,6 +150,8 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   },
 };
 
-export const jobsOf = (acts: Act[]): Job[] => acts.flatMap((a) => Object.keys(SITUATIONS).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } })));
+/** Rows whose press takes nothing of the app that could be new (docs/status/table.ts says where the code shows it). */
+const NO_ARGUMENT = ['key', 'docs'];
+export const jobsOf = (acts: Act[]): Job[] => acts.flatMap((a) => Object.keys(SITUATIONS).filter((col) => col !== 'p-fresh' || !NO_ARGUMENT.includes(a.row)).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } })));
 if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', jobsOf([...ACTS, DOCS]));
 void GENESIS; void held; void sdkOf;

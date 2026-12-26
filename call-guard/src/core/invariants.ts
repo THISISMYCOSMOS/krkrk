@@ -3,6 +3,7 @@
 // A failed check throws InvariantError BEFORE that step, so nothing further changes; the journal entry stays
 // and a later reconcile() decides again from the chain.
 import { stateless, wasTaken, type JournalEntry } from './types.ts';
+import { sameScope } from './account.ts';
 import { otherScope, otherEra, eraOf, short, type Decision, type Observation, type ChainAnswer } from './decide.ts';
 
 export class InvariantError extends Error {
@@ -195,7 +196,7 @@ export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | '
  * is kept (no remove), so the account the call was made for loses nothing; the other store needs a human.
  */
 export function checkStoreScope(scope: string | undefined, now: unknown, where: string) {
-  invariant(now === scope, 'I28', `${where}: the wallet's current account changed to ${short(now)} (this guard: ${short(scope)}), so the value may have gone to that account's private-state store; journal entry kept`);
+  invariant(sameScope(now, scope), 'I28', `${where}: the wallet's current account changed to ${short(now)} (this guard: ${short(scope)}), so the value may have gone to that account's private-state store; journal entry kept`);
 }
 
 /** I31: the guard says a journal entry is 'kept' only about an entry it just read back with the same id. */

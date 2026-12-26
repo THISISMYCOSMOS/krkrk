@@ -1,13 +1,13 @@
 // For test/situations*.unit.ts: one cell at work on the start path: a world, a row, a page, and what is checked of every answer it gives.
 import assert from 'node:assert/strict';
-import { World, block, codeOf, edit, sentence, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
+import { World, block, codeOf, edit, sentence, until, wait, type Act, type Fault, type Page, type Rows } from './situations.fixture.ts';
 import type { Cell } from './situations.run.ts';
 
 export class X {
   w = new World(); a: Act; cell: Cell; p!: Page; constructor(a: Act, cell: Cell) { this.a = a; this.cell = cell; }
   told: string[] = []; /** What the answers that said ok gave back. */ values: unknown[] = []; say = (s: string) => { this.told.push(s); this.cell.say(s); }; get f() { return this.p.f; }
   /** A page of a person who has set the backup up, attached. */
-  async start() { this.p = await this.w.page(undefined, { timing: this.a.timing }); this.w.code = await this.w.p.ready(this.p.s); await this.a.prep(this.w, this.p, true); await wait(10); }
+  async start(f?: Fault) { this.p = await this.w.page(undefined, { timing: this.a.timing, ...(f ? { f } : {}) }); this.w.code = await this.w.p.ready(this.p.s); await this.a.prep(this.w, this.p, true); await wait(10); }
   sum = (n = 1) => this.a.count(this.w, n).reduce((s, c) => s + c, 0);
   /** One press, and whether its answer is true. */
   async press(p = this.p, n = 1, o: { alone?: boolean; quiet?: boolean } = {}): Promise<any> {
@@ -38,7 +38,7 @@ await this.a.ready?.(this.w, p); const read = this.a.told?.(this.w, p, n); if (r
     void a.press(w, p, n).catch(() => {}); await until('it was cut', () => life.dead, 10_000); await wait(5); w.later(false); if (at === 'after') block(w.io);
   }
   /** Opened again. */
-  async again(o: { level?: Rows; attach?: boolean } = {}) {
+  async again(o: { level?: Rows; attach?: boolean; f?: Fault } = {}) {
     this.p = await this.w.again(this.p, { ...o, timing: this.a.timing }); const rs = this.p.s.recovered; for (const r of rs) sentence(r.advice); this.say(`(opened: ${rs.map((r) => r.advice.code).join(', ') || 'nothing'})`);
     for (const r of rs) if (r.advice.code === 'saved') assert.ok(this.sum(1) + this.sum(2) >= 1, 'said saved, and nothing is there'); if (o.attach !== false) await this.a.prep(this.w, this.p, false); return this.p;
   }

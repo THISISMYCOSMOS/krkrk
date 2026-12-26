@@ -6,8 +6,8 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 378 | 37 | 9 | 0 | 26 | 0 |
-| Node 길 | 379 | 38 | 9 | 0 | 24 | 0 |
+| 브라우저 시작 길 | 406 | 39 | 9 | 0 | 26 | 0 |
+| Node 길 | 407 | 40 | 9 | 0 | 24 | 0 |
 | 문서·도구·API | 17 | 0 | 0 | 0 | 0 | 2 |
 
 ## 빨강: 시험이 보여 준 결함
@@ -16,15 +16,6 @@
 
 | # | 심함 | 무엇 | 칸 |
 |--|--|--|--|
-| R1 | 1 | 페이지가 열린 채 지갑의 계정을 바꾸면 요청이 바꾼 계정으로 나가고 "됐어요"라고 해요. 앞 계정의 비공개 상태로 만든 요청이에요. `start/index.ts`가 `scopeNow`에 처음 계정을 그대로 돌려줘서 비교가 늘 같아요. 배포와 이체는 지갑에 다시 물어서 막혀요 | `b.call.p-account` `b.plain.p-account` `b.batch.p-account` `b.key.p-account` `b.steps.p-account` `b.docs.p-account` `b.first.p-account` `b.adopt.p-account` `n.call.p-account` `n.plain.p-account` `n.batch.p-account` `n.key.p-account` `n.steps.p-account` `n.docs.p-account` `n.adopt.p-account` `n.first.p-account` |
-| R2 | 1 | 비공개 상태 없는 호출이 들어간 뒤 기기를 바꾸거나 저장소가 지워지면, 복구 코드가 있어도 같은 요청이 한 번 더 나가고 아무 말이 없어요. 백업에 그 요청의 기록이 없어요 | `b.plain.p-device` `b.plain.s-wiped` `n.plain.p-device` `n.plain.s-wiped` |
-| R4 | 1 | 앱이 `setSigningKey`로 계약의 관리 키를 덮으면 막지도 알리지도 않아요. 지금 계약이 받는 키가 기기에서 없어져요. 상태는 막혀요(I83) | `b.key.a-over` `n.key.a-over` |
-| R5 | 1 | 키를 바꾼 뒤 일지를 지우는 쓰기가 실패하면 "저장 공간이 부족해요"만 남아요. 새로 고친 뒤에도 바뀌었다는 말이 없어서, 다시 누르면 한 번 더 바꿔요 | `b.key.s-fail` `n.key.s-fail` |
-| R6 | 2 | 전원이 끊겨 저장소가 뒤로 가면 상태는 돌아오는데, 다음 요청이 "다른 기기가 이 데이터를 이어 가고 있어요"로 멈춰요. 다른 기기는 없어요. `takeOver()`를 누르면 풀려요. 백업 기록이 둘째 자리(I80)에 없어요 | `b.call.power` `b.batch.power` `b.deploy.power` `b.key.power` `b.pay.power` `b.steps.power` `b.docs.power` `n.call.power` `n.batch.power` `n.deploy.power` `n.key.power` `n.pay.power` `n.steps.power` `n.docs.power` |
-| R7 | 2 | 관리 키 교체에서 증명 서버나 지갑 창이 답하지 않으면 끝나지 않고, 줄도 그만두기도 없어요. 다시 누르면 보낸 적이 없는데 "확인하고 있어요"라고 해요. 새로 고쳐야 풀려요 | `b.key.w-silent` `b.key.v-silent` `b.key.t-late` `n.key.v-silent` |
-| R8 | 2 | 새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요 | `b.restore.c-other` `n.restore.c-other` |
-| R9 | 2 | 인덱서가 연결만 받고 답하지 않으면 참여가 끝나지 않고 아무 말도 없어요. `contractWaitMs`는 "없다"는 답만 기다리고, 답이 없는 것은 재지 않아요. | `b.first.t-over` `b.adopt.t-over` `n.first.t-over` `n.adopt.t-over` |
-| R10 | 2 | 단계 하나가 거절된 뒤 다시 눌러 들어가고, 거절됐다던 것이 늦게 또 들어가면 "다른 곳에서 바뀌었어요"라고 말해요. 두 번 됐다는 말이 아니에요 | `b.steps.w-lied-late` `n.steps.w-lied-late` |
 
 ## 브라우저 시작 길 한눈에
 
@@ -50,6 +41,8 @@
 | 사람: 두 번째 탭이나 프로세스 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 다른 기기 | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 바꿈 | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
+| 사람: 계정 표기가 바뀜 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -89,6 +82,8 @@
 | 사람: 두 번째 탭이나 프로세스 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 다른 기기 | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 바꿈 | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
+| 사람: 계정 표기가 바뀜 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
@@ -115,7 +110,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.call.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.call.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.call.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-gone]` |
@@ -129,7 +124,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.unit.ts` `[b.call.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.call.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.call.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.call.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.unit.ts` `[b.call.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again` | `situations.unit.ts` `[b.call.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.call.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.s-old]` |
@@ -163,10 +160,12 @@
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.plain.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.unit.ts` `[b.plain.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.plain.p-tab]` |
-| 사람: 다른 기기 | **빨강** R2 | `(there: backup-not-found) > ok` | `situations.unit.ts` `[b.plain.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.plain.p-account]` |
+| 사람: 다른 기기 | **빨강**  | `(there: backup-not-found) > ok` | `situations.unit.ts` `[b.plain.p-device]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.plain.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.unit.ts` `[b.plain.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok` | `situations.unit.ts` `[b.plain.s-fail]` |
-| 저장: 저장소 지워짐 | **빨강** R2 | `(opened: nothing) > ok` | `situations.unit.ts` `[b.plain.s-wiped]` |
+| 저장: 저장소 지워짐 | **빨강**  | `(opened: nothing) > ok` | `situations.unit.ts` `[b.plain.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.plain.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.plain.v-dust]` |
@@ -185,7 +184,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.batch.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.batch.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.batch.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-gone]` |
@@ -199,7 +198,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.unit.ts` `[b.batch.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.batch.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.batch.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.batch.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.unit.ts` `[b.batch.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again` | `situations.unit.ts` `[b.batch.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.batch.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.batch.s-old]` |
@@ -220,7 +221,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.unit.ts` `[b.deploy.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.unit.ts` `[b.deploy.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.deploy.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed` | `situations.unit.ts` `[b.deploy.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done deployed` | `situations.unit.ts` `[b.deploy.w-gone]` |
@@ -235,6 +236,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.deploy.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `needs-person other-account > needs-person other-account > ok` | `situations.unit.ts` `[b.deploy.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: deployed) > already-done deployed > ok > (there: restored)` | `situations.unit.ts` `[b.deploy.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again > waiting offline` | `situations.unit.ts` `[b.deploy.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed` | `situations.unit.ts` `[b.deploy.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.s-old]` |
@@ -255,9 +258,9 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: authority-checking) > ok` | `situations.unit.ts` `[b.key.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok` | `situations.unit.ts` `[b.key.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok` | `situations.unit.ts` `[b.key.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused authority-refused again > ok` | `situations.unit.ts` `[b.key.w-refuse]` |
-| 지갑: 답 없음 | **빨강** R7 |  | `situations.unit.ts` `[b.key.w-silent]` |
+| 지갑: 답 없음 | **빨강**  |  | `situations.unit.ts` `[b.key.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.key.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused authority-refused again > ok` | `situations.unit.ts` `[b.key.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused authority-refused again > ok > (once)` | `situations.unit.ts` `[b.key.w-lied-late]` |
@@ -269,18 +272,20 @@
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.unit.ts` `[b.key.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting authority-checking` | `situations.unit.ts` `[b.key.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.unit.ts` `[b.key.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.key.p-account]` |
-| 저장: 쓰기·읽기 실패 | **빨강** R5 | `ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)` | `situations.unit.ts` `[b.key.s-fail]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.key.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.unit.ts` `[b.key.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
+| 저장: 쓰기·읽기 실패 | **빨강**  | `ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)` | `situations.unit.ts` `[b.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.key.s-old]` |
-| 증명: 증명 서버 답 없음 | **빨강** R7 |  | `situations.unit.ts` `[b.key.v-silent]` |
+| 증명: 증명 서버 답 없음 | **빨강**  |  | `situations.unit.ts` `[b.key.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.unit.ts` `[b.key.v-dust]` |
-| 때: 늦게 온 옛 답 | **빨강** R7 |  | `situations.unit.ts` `[b.key.t-late]` |
+| 때: 늦게 온 옛 답 | **빨강**  |  | `situations.unit.ts` `[b.key.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.key.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.unit.ts` `[b.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
-| 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강** R4 | `ok` | `situations.unit.ts` `[b.key.a-over]` |
+| 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강**  | `ok` | `situations.unit.ts` `[b.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
 ### 브라우저 시작 길: 이체
@@ -290,7 +295,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > ok` | `situations.unit.ts` `[b.pay.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.pay.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.pay.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.pay.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved` | `situations.unit.ts` `[b.pay.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.pay.w-gone]` |
@@ -305,6 +310,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.pay.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account > not-sent other-account > ok` | `situations.unit.ts` `[b.pay.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.unit.ts` `[b.pay.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > not-sent app-bug > already-done saved` | `situations.unit.ts` `[b.pay.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.unit.ts` `[b.pay.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.pay.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.pay.s-old]` |
@@ -325,12 +332,12 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.steps.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.steps.power]` |
 | 지갑: 거절 | 지킴 | `1: not-sent wallet-refused again > 1: refused wallet-refused again > ok` | `situations.unit.ts` `[b.steps.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `1: refused wallet-refused again > ok` | `situations.unit.ts` `[b.steps.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | **빨강** R10 | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | **빨강**  | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
 | 체인: 노드 거절 | 지킴 | `1: refused node-refused again > ok` | `situations.unit.ts` `[b.steps.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed` | `situations.unit.ts` `[b.steps.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.c-index]` |
@@ -339,7 +346,9 @@
 | 사람: 다른 요청 | 지킴 | `1: waiting previous-call-open > ok > ok` | `situations.unit.ts` `[b.steps.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.unit.ts` `[b.steps.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.steps.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.steps.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.unit.ts` `[b.steps.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown` | `situations.unit.ts` `[b.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.unit.ts` `[b.steps.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > ok > ok` | `situations.unit.ts` `[b.steps.s-old]` |
@@ -375,6 +384,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file backup-failed > no file previous-call-open` | `situations.more.unit.ts` `[b.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.s-old]` |
@@ -404,12 +415,14 @@
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > restored` | `situations.more.unit.ts` `[b.restore.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting checking > network-down > (again: restored) > already-done saved` | `situations.more.unit.ts` `[b.restore.c-index]` |
-| 체인: 다른 망, 새로 만든 망 | **빨강** R8 | `(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)` | `situations.more.unit.ts` `[b.restore.c-other]` |
+| 체인: 다른 망, 새로 만든 망 | **빨강**  | `(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)` | `situations.more.unit.ts` `[b.restore.c-other]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.more.unit.ts` `[b.restore.p-same]` |
 | 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.more.unit.ts` `[b.restore.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > restored > restore-unfinished > backup-same` | `situations.more.unit.ts` `[b.restore.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.more.unit.ts` `[b.restore.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.s-old]` |
@@ -444,7 +457,9 @@
 | 사람: 다른 요청 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `ok > joined > (then restored: backup-parted)` | `situations.more.unit.ts` `[b.adopt.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `joined` | `situations.more.unit.ts` `[b.adopt.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `joined` | `situations.more.unit.ts` `[b.adopt.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `joined > (still there)` | `situations.more.unit.ts` `[b.adopt.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.more.unit.ts` `[b.adopt.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: backup-parted)` | `situations.more.unit.ts` `[b.adopt.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `joined > already-done saved` | `situations.more.unit.ts` `[b.adopt.s-old]` |
@@ -453,7 +468,7 @@
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: backup-parted)` | `situations.more.unit.ts` `[b.adopt.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.more.unit.ts` `[b.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.t-frozen]` |
-| 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.more.unit.ts` `[b.adopt.t-over]` |
+| 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.more.unit.ts` `[b.adopt.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `app-config > joined` | `situations.more.unit.ts` `[b.adopt.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.adopt.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
@@ -479,7 +494,9 @@
 | 사람: 다른 요청 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `ok > joined > (then restored: restored)` | `situations.more.unit.ts` `[b.first.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `joined` | `situations.more.unit.ts` `[b.first.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `joined` | `situations.more.unit.ts` `[b.first.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `joined > (still there)` | `situations.more.unit.ts` `[b.first.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.more.unit.ts` `[b.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.more.unit.ts` `[b.first.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `joined > already-done saved` | `situations.more.unit.ts` `[b.first.s-old]` |
@@ -488,7 +505,7 @@
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.more.unit.ts` `[b.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.more.unit.ts` `[b.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.t-frozen]` |
-| 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.more.unit.ts` `[b.first.t-over]` |
+| 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.more.unit.ts` `[b.first.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (backup: backup-failed) > not-sent backup-first again` | `situations.more.unit.ts` `[b.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.first.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
@@ -515,6 +532,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (saved, checking)` | `situations.more.unit.ts` `[b.recover.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (saved)` | `situations.more.unit.ts` `[b.recover.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (opened as the other account: other-account) > (saved)` | `situations.more.unit.ts` `[b.recover.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `saved > already-done saved > storage-full` | `situations.more.unit.ts` `[b.recover.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(nothing)` | `situations.more.unit.ts` `[b.recover.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(saved)` | `situations.more.unit.ts` `[b.recover.s-old]` |
@@ -550,6 +569,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (the value is there)` | `situations.more.unit.ts` `[b.result.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (the value is there)` | `situations.more.unit.ts` `[b.result.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 |  | `situations.more.unit.ts` `[b.result.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > (the value is there)` | `situations.more.unit.ts` `[b.result.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(the value is there)` | `situations.more.unit.ts` `[b.result.s-old]` |
@@ -585,6 +606,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(row: not-sent-yet) > ok` | `situations.more.unit.ts` `[b.cancel.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(row: not-sent-yet) > not-sent not-sent again` | `situations.more.unit.ts` `[b.cancel.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: checking) > waiting previous-call-open` | `situations.more.unit.ts` `[b.cancel.s-old]` |
@@ -605,7 +628,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.docs.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.docs.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.docs.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-gone]` |
@@ -619,7 +642,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting checking > ok` | `situations.unit.ts` `[b.docs.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.unit.ts` `[b.docs.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.docs.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.unit.ts` `[b.docs.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.unit.ts` `[b.docs.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved` | `situations.unit.ts` `[b.docs.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | START의 예시가 넘기는 값은 사람의 선택 하나예요. 누를 때마다 새로 만드는 값이 없어요 `docs/START.md :: callTx.vote(choice)` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again` | `situations.unit.ts` `[b.docs.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.docs.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.s-old]` |
@@ -640,7 +665,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.call.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.call.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.call.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.call.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.call.w-gone]` |
@@ -654,7 +679,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.call.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.call.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.call.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.call.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.call.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again` | `situations.node.unit.ts` `[n.call.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.call.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -688,10 +715,12 @@
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.node.unit.ts` `[n.plain.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-tab]` |
-| 사람: 다른 기기 | **빨강** R2 | `(there: backup-not-found) > ok` | `situations.node.unit.ts` `[n.plain.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.plain.p-account]` |
+| 사람: 다른 기기 | **빨강**  | `(there: backup-not-found) > ok` | `situations.node.unit.ts` `[n.plain.p-device]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.plain.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.plain.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok` | `situations.node.unit.ts` `[n.plain.s-fail]` |
-| 저장: 저장소 지워짐 | **빨강** R2 | `(opened: nothing) > ok` | `situations.node.unit.ts` `[n.plain.s-wiped]` |
+| 저장: 저장소 지워짐 | **빨강**  | `(opened: nothing) > ok` | `situations.node.unit.ts` `[n.plain.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.plain.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.plain.v-dust]` |
@@ -710,7 +739,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.batch.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.batch.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.batch.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.batch.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.batch.w-gone]` |
@@ -724,7 +753,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.batch.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.batch.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.batch.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.batch.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.batch.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again` | `situations.node.unit.ts` `[n.batch.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.batch.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -745,7 +776,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.node.unit.ts` `[n.deploy.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.node.unit.ts` `[n.deploy.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.deploy.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed` | `situations.node.unit.ts` `[n.deploy.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done deployed` | `situations.node.unit.ts` `[n.deploy.w-gone]` |
@@ -760,6 +791,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.deploy.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `needs-person other-account > needs-person other-account > ok` | `situations.node.unit.ts` `[n.deploy.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: deployed) > already-done deployed > ok > (there: restored)` | `situations.node.unit.ts` `[n.deploy.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again` | `situations.node.unit.ts` `[n.deploy.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -780,7 +813,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: authority-checking) > ok` | `situations.node.unit.ts` `[n.key.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok` | `situations.node.unit.ts` `[n.key.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok` | `situations.node.unit.ts` `[n.key.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused authority-refused again > ok` | `situations.node.unit.ts` `[n.key.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.w-gone]` |
@@ -794,18 +827,20 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting authority-checking` | `situations.node.unit.ts` `[n.key.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.node.unit.ts` `[n.key.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.key.p-account]` |
-| 저장: 쓰기·읽기 실패 | **빨강** R5 | `ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-fail]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.key.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.node.unit.ts` `[n.key.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
+| 저장: 쓰기·읽기 실패 | **빨강**  | `ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
-| 증명: 증명 서버 답 없음 | **빨강** R7 |  | `situations.node.unit.ts` `[n.key.v-silent]` |
+| 증명: 증명 서버 답 없음 | **빨강**  |  | `situations.node.unit.ts` `[n.key.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.node.unit.ts` `[n.key.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.node.unit.ts` `[n.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.node.unit.ts` `[n.key.a-types]` |
-| 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강** R4 | `ok` | `situations.node.unit.ts` `[n.key.a-over]` |
+| 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.a-nfc]` |
 
 ### Node 길: 이체
@@ -815,7 +850,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > ok` | `situations.node.unit.ts` `[n.pay.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.pay.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.pay.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.pay.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.pay.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.pay.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved` | `situations.node.unit.ts` `[n.pay.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.node.unit.ts` `[n.pay.w-gone]` |
@@ -830,6 +865,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.pay.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.pay.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account > not-sent other-account > ok` | `situations.node.unit.ts` `[n.pay.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.pay.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > not-sent app-bug > already-done saved` | `situations.node.unit.ts` `[n.pay.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.pay.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.pay.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -850,12 +887,12 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.steps.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.steps.power]` |
 | 지갑: 거절 | 지킴 | `1: not-sent wallet-refused again > 1: refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.steps.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `1: refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.steps.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | **빨강** R10 | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)` | `situations.node.unit.ts` `[n.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | **빨강**  | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)` | `situations.node.unit.ts` `[n.steps.w-lied-late]` |
 | 체인: 노드 거절 | 지킴 | `1: refused node-refused again > ok` | `situations.node.unit.ts` `[n.steps.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed` | `situations.node.unit.ts` `[n.steps.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.c-index]` |
@@ -864,7 +901,9 @@
 | 사람: 다른 요청 | 지킴 | `1: waiting previous-call-open > ok > ok` | `situations.node.unit.ts` `[n.steps.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.steps.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.node.unit.ts` `[n.steps.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.steps.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.steps.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.node.unit.ts` `[n.steps.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown` | `situations.node.unit.ts` `[n.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.node.unit.ts` `[n.steps.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -900,6 +939,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > no file storage-full > file backup-made > no file backup-failed > no file previous-call-open` | `situations.node.unit.ts` `[n.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -929,12 +970,14 @@
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > restored` | `situations.node.unit.ts` `[n.restore.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting checking > network-down > (again: restored) > already-done saved` | `situations.node.unit.ts` `[n.restore.c-index]` |
-| 체인: 다른 망, 새로 만든 망 | **빨강** R8 | `(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)` | `situations.node.unit.ts` `[n.restore.c-other]` |
+| 체인: 다른 망, 새로 만든 망 | **빨강**  | `(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)` | `situations.node.unit.ts` `[n.restore.c-other]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-same]` |
 | 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > restored > restore-unfinished > backup-same` | `situations.node.unit.ts` `[n.restore.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -969,7 +1012,9 @@
 | 사람: 다른 요청 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `ok > joined > (then restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `joined` | `situations.node.unit.ts` `[n.adopt.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `joined` | `situations.node.unit.ts` `[n.adopt.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `joined > (still there)` | `situations.node.unit.ts` `[n.adopt.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.node.unit.ts` `[n.adopt.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -978,7 +1023,7 @@
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.t-frozen]` |
-| 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.node.unit.ts` `[n.adopt.t-over]` |
+| 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.node.unit.ts` `[n.adopt.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `app-config > joined` | `situations.node.unit.ts` `[n.adopt.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.node.unit.ts` `[n.adopt.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.a-nfc]` |
@@ -1004,7 +1049,9 @@
 | 사람: 다른 요청 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `ok > joined > (then restored: restored)` | `situations.node.unit.ts` `[n.first.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `joined` | `situations.node.unit.ts` `[n.first.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `joined` | `situations.node.unit.ts` `[n.first.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `joined > (still there)` | `situations.node.unit.ts` `[n.first.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.node.unit.ts` `[n.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.node.unit.ts` `[n.first.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -1013,7 +1060,7 @@
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.node.unit.ts` `[n.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.node.unit.ts` `[n.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.t-frozen]` |
-| 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.node.unit.ts` `[n.first.t-over]` |
+| 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.node.unit.ts` `[n.first.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (backup: backup-failed) > not-sent backup-first again` | `situations.node.unit.ts` `[n.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.node.unit.ts` `[n.first.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.a-nfc]` |
@@ -1040,6 +1087,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (saved, checking)` | `situations.node.unit.ts` `[n.recover.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (saved)` | `situations.node.unit.ts` `[n.recover.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (opened as the other account: other-account) > (saved)` | `situations.node.unit.ts` `[n.recover.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `saved > already-done saved > storage-full` | `situations.node.unit.ts` `[n.recover.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(nothing)` | `situations.node.unit.ts` `[n.recover.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -1075,6 +1124,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (the value is there)` | `situations.node.unit.ts` `[n.result.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 |  | `situations.node.unit.ts` `[n.result.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > (the value is there)` | `situations.node.unit.ts` `[n.result.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -1110,6 +1161,8 @@
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(row: not-sent-yet) > ok` | `situations.node.unit.ts` `[n.cancel.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(row: not-sent-yet) > not-sent not-sent again` | `situations.node.unit.ts` `[n.cancel.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
@@ -1130,7 +1183,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.docs.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강**  | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.node.unit.ts` `[n.docs.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.docs.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.docs.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.docs.w-gone]` |
@@ -1144,7 +1197,9 @@
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.docs.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.docs.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-device]` |
-| 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.docs.p-account]` |
+| 사람: 계정 바꿈 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.docs.p-account]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-spell]` |
+| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요 `docs/START-NODE.md :: callTx.vote(choice)` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again` | `situations.node.unit.ts` `[n.docs.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |

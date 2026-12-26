@@ -9,6 +9,7 @@
 //     and stored there, whatever the wallet has now ('store' is never asked: the vault is bound to its account).
 //   - No answer: a press goes on at its start (a wallet may be silent while a window of it is open), but nothing is balanced or handed over without one.
 import { NotSentError, type ScopeWhen } from '../src/browser.ts';
+import { keyHex, sameAccount } from '../src/core/account.ts';
 
 export interface AccountToAsk { getShieldedAddresses?(): Promise<{ shieldedCoinPublicKey: string }> }
 /** needed: what a person sees of the account this page is for, the beginning of its shielded address. */
@@ -19,15 +20,7 @@ export class AccountChangedError extends NotSentError {
 export class WalletSilentError extends NotSentError { constructor() { super('call-guard/start: the wallet did not say which account it has; not sent'); this.name = 'WalletSilentError'; } }
 
 const FIVE = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'; // (bech32)
-/** The 32 bytes of a coin public key, given as hex or bech32m (its checksum is not looked at: the wallet made it). */
-function keyHex(k: string): string | undefined {
-  const s = k.trim().toLowerCase().replace(/^0x/, ''); if (/^[0-9a-f]{64}$/.test(s)) return s;
-  const five = [...s.slice(s.lastIndexOf('1') + 1, -6)].map((c) => FIVE.indexOf(c)); if (!s.includes('1') || five.includes(-1)) return undefined;
-  let bits = 0, n = 0, out = ''; for (const v of five) { bits = ((bits << 5) | v) & 0xfff; n += 5; if (n >= 8) { n -= 8; out += ((bits >> n) & 0xff).toString(16).padStart(2, '0'); } }
-  return out.length === 64 ? out : undefined;
-}
-/** Two coin public keys, hex or bech32m. undefined: not to be told. */
-export function sameAccount(a: string, b: string): boolean | undefined { const x = keyHex(a), y = keyHex(b); return x === undefined || y === undefined ? undefined : x === y; }
+export { sameAccount };
 /** A shielded address is the coin public key and then the encryption key (wallet-sdk-address-format): its beginning is known from the first alone. */
 export function addressBegins(coinPublicKey: string, networkId: string): string {
   const hex = keyHex(coinPublicKey); if (hex === undefined) return coinPublicKey.slice(0, 16);

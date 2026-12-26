@@ -11,6 +11,7 @@ import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors
 import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
+import { sameScope } from './core/account.ts';
 import { badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
@@ -953,7 +954,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let now: unknown;
     try { now = await scopeNow(when); }
     catch (err) { return { ok: false, err, outcome: 'offline', detail: `cannot tell the wallet's current account ${where} (scopeNow threw: ${why(err)}): nothing read or written, journal entry kept` }; }
-    if (now === scope) return { ok: true };
+    if (sameScope(now, scope)) return { ok: true };
     return { ok: false, outcome: 'foreign', detail: `the wallet's current account (${short(now)}) is not this guard's (${short(scope)}) ${where}: nothing read or written, journal entry kept; it is settled when that account is current again (I28)` };
   }
   /** I28, I199: what stops a call of an account that the wallet does not have now. */
@@ -1014,7 +1015,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * made them (tag()). Its arguments are not in the entry, so which slot it has here is only known when it is pressed.
    */
   const brought = async (key: string, contractAddress: string, next: Request): Promise<JournalEntry[]> => (await journal.list()).entries
-    .filter((e) => stateless(e) && e.scope === scope && lockKeyOf(e.key) !== key && e.contractAddress.toLowerCase() === contractAddress.toLowerCase() && (sameRequest(e, next) === true || (next.text === null && e.circuitId === next.circuitId && !isFingerprint(e.req))))
+    .filter((e) => stateless(e) && !otherScope(e, scope) && lockKeyOf(e.key) !== key && e.contractAddress.toLowerCase() === contractAddress.toLowerCase() && (sameRequest(e, next) === true || (next.text === null && e.circuitId === next.circuitId && !isFingerprint(e.req))))
     .sort((a, b) => Number(isSideKey(b.key)) - Number(isSideKey(a.key)));
   /**
    * I200: at a press, under this slot's lock: it moves into its slot here, the refused calls beside it first, and from then on everything is as if
@@ -1027,7 +1028,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const s = await journal.get(e.key); if (!s || s.id !== e.id) return; // settled meanwhile
         const side = isSideKey(s.key), to = side ? sideKey(key, s.id) : key;
         if (!held()) throw new PendingCallError(s, `${LOST}; nothing written, not sent (I34)`);
-        if (!(await journal.create({ ...s, key: to, ...(side ? { slot: key } : {}), updatedAt: iso() })) && (await journal.get(to))?.id !== s.id) return;
+        if (!(await journal.create({ ...s, key: to, ...(scope === undefined ? {} : { scope }), ...(side ? { slot: key } : {}), updatedAt: iso() })) && (await journal.get(to))?.id !== s.id) return;
         await journal.remove(s.key, s.id);
       });
       if (r === BUSY) throw new PendingCallError(e, 'this same request came here with a backup, and another tab or process is settling it right now; not sent');

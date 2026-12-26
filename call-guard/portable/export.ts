@@ -2,6 +2,7 @@
 // entries (submitting / submitted) carried whole (2.3.3); the states of each contract in an official export of their own
 // (official.ts); the payload checked as an import would (2.2.2) and sealed.
 import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { otherScope } from '../src/core/decide.ts';
 import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
@@ -165,7 +166,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   }
 
   // I200: calls without private state: no key of the vault leads to them. One that nothing was handed over of yet (reserved, built) has nothing to carry
-  const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => e.scope === scope && !requestFault(e, scope, network.genesis));
+  const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => !otherScope(e, scope)).map((e) => ({ ...e, scope })).filter((e) => !requestFault(e, scope, network.genesis));
   if (!o.keys) for (const key of first?.bad ?? ['requests']) if (!targets.some((t) => t.key === lockKeyOf(key) || keyOf(t.contractAddress, t.privateStateId) === key)) skipped.push({ key, reason: first ? 'unreadable' : 'busy' }); // (it may be one)
 
   // per key: journal first (2.3.2), then point and state

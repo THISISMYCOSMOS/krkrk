@@ -25,6 +25,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
 const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
+const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -50,6 +51,28 @@ const MUTATIONS: Mutation[] = [
     "r = await patch(decode(encode(x)));", "r = await patch(x);"),
   { id: 'P6', rule: 'I231', name: "잠금을 잃은 뒤에도 patchState의 결과를 씀", tests: ['test/invariants.prop.ts'], patches: [
     { file: G, from: "      still();\n", to: "" }, { file: G, from: "(now) => { still(); if", to: "(now) => { if" }] },
+  one('S1', 'I232', 'spelling.unit deployment', "지갑이 지금 쓰는 표기로만 저장소를 찾음", X,
+    "const accountId = await stage('start-failed', () => accountHere(", "const accountId = spelled; void (() => accountHere("),
+  { id: 'S2', rule: 'I232', name: "다른 표기에 데이터가 있으면 지금 표기의 데이터보다 먼저 씀", tests: ['test/spelling.unit.ts anew'], patches: [
+    { file: H, from: "if (held(given) === DATA) return given;", to: "" }, { file: H, from: "weigh(s) > weigh(best)", to: "weigh(s) >= weigh(best)" }] },
+  one('S3', 'I232', 'spelling.unit deployment', "진행 중인 배포를 보지 않고 표기를 고름", H,
+    "(open.has(s) ? DATA : held(s))", "held(s)"),
+  one('S4', 'I232', 'account.unit', "계정을 글자로 견줌", A,
+    "x === undefined || y === undefined ? undefined : x === y;", "a === b;"),
+  one('S5', 'I232', 'situations.unit b.call.p-spell', "다른 표기로 만든 백업을 다른 계정의 것으로 봄", E,
+    "if (!sameScope(p.source.scope, scope))", "if (p.source.scope !== scope)"),
+  one('S6', 'I232', 'situations.unit b.call.p-spell', "다른 표기로 만든 백업을 그 이름 그대로 넣음", E,
+    "p = respelled(p, scope); c = await verifyContents(p, password, keys);", ""),
+  one('S7', 'I232', 'situations.unit b.pay.p-spell', "결제의 자리 이름이 표기마다 다름", 'start/transfer.ts',
+    "H(['call-guard payment', accountText(vault.scope),", "H(['call-guard payment', vault.scope,"),
+  one('S8', 'I232', 'situations.unit b.steps.p-spell', "단계의 자리 이름이 표기마다 다름", S,
+    "H(['call-guard steps', accountText(vault.scope),", "H(['call-guard steps', vault.scope,"),
+  one('S9', 'I232', 'spelling.unit open', "비공개 상태 없는 요청을 표기가 다르다고 남의 것으로 봄", C,
+    " && !(e.privateStateId === '' && sameScope(e.scope, scope))", ""),
+  one('S10', 'I232', 'situations.more.unit b.adopt.p-spell', "예전 저장소를 지금 표기로만 찾음", 'start/adopt.ts',
+    "for (const accountId of d.accountIds)", "for (const accountId of d.accountIds.slice(0, 1))"),
+  one('S11', 'I232', 'spelling.unit look', "저장소를 못 읽어도 비었다고 봄", H,
+    "if (e !== looked) throw", "if (false) throw"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -71,7 +94,7 @@ interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: 
 function runOne(dir: string, file: string): Promise<Run> {
   return new Promise((res) => {
     const t = performance.now();
-    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', FC_RUNS: process.env.FC_RUNS ?? '60' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', MUTANT: '1', FC_RUNS: process.env.FC_RUNS ?? '60' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '';
     p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
     let timeout = false;

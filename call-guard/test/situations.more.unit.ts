@@ -3,7 +3,7 @@
 // open. The world, the lines and what every answer is checked for: test/situations.unit.ts.
 //   node test/situations.more.unit.ts [part of an id...]
 import assert from 'node:assert/strict';
-import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, rejected, sentence, stateKept, statuses, until, wait, type Page } from './situations.fixture.ts';
+import { ACCOUNT, ACTS, FRESH, HOUR, SPELLED, spelled, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, rejected, sentence, stateKept, statuses, until, wait, type Page } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { PW, pageLiveness } from './deploy.fixture.ts';
@@ -45,6 +45,8 @@ const STRUCK: Record<string, (x: X) => Promise<void | (() => Promise<unknown>)>>
   async 'p-tab'(x) { await x.start(); await x.cut('after'); await x.again(); x.w.hit('in two tabs at once'); },
   async 'p-device'(x) { await x.start(); await x.cut('after'); x.p.s.stop(); x.p.closed = true; const b = await fresh(x), r = await b.s.restoreBackup(null, x.w.code); x.say(`(there: ${r.advice.code})`); assert.ok(r.ok); x.p = b; await joined(b, false); x.w.hit('on another device'); },
   async 'p-account'(x) { x.w.waitMs = 60; await x.start(); x.w.later(); await x.press(); x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); },
+  async 'p-spell'(x) { await x.start(spelled()); await x.cut('after'); await x.again(); x.w.hit('the same account, spelled in another way since'); }, // (and the devices made after this have the new spelling: the backup has the old one)
+  async 'p-fresh'(x) { x.a = FRESH.call; await x.start(); await x.cut('after'); await x.again(); x.w.hit('another argument at every press'); },
   async 's-wiped'(x) { await x.start(); await x.cut('after'); x.p.s.stop(); x.p.closed = true; x.p = await fresh(x); x.w.d = x.p.d; x.w.hit('nothing is left on this device'); },
   async 's-old'(x) { await rc5Page(x); await joined(x.p, false); },
   async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(x.p, 1, { quiet: true }); await until('it is being proved', () => x.w.hits > 0); return async () => { const row = x.p.s.rows.findLast((r) => r.cancel); await until('a way to stop', () => !!x.p.s.rows.findLast((r) => r.cancel)); await (row ?? x.p.s.rows.findLast((r) => r.cancel))!.cancel!(); await p; }; },
@@ -115,6 +117,13 @@ const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
     await x.start(); assert.ok((await x.press()).ok); await wait(30); const b = await fresh(x), j = await go(x, r, b); x.w.hit('another device'); assert.ok(j.ok); const back = await b.s.restoreBackup(null, x.w.code); x.say(`(then restored: ${back.advice.code})`); await comesIn(x, r, b, back);
   },
   async 'p-account'(x, r) { x.p = await x.w.page(); x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); const j = await go(x, r); assert.ok(!j.ok, 'stored as the data of the account the page was opened with, while the wallet is on another one'); },
+  async 'p-spell'(x, r) { // it joined while the wallet wrote the key in another way; and the older store has the name of the account as it was written then
+    x.p = await x.w.page(undefined, { f: spelled() }); const asked: string[] = [], old = r === 'first' ? undefined : async ({ accountId }: any) => { asked.push(accountId); return accountId === ACCOUNT ? OLD : null; }; assert.ok((await go(x, r, x.p, old)).ok); await isThere(x, r); if (old) assert.deepEqual(asked, [SPELLED, ACCOUNT]); x.p = await x.w.again(x.p); x.w.hit('the same account, spelled in another way');
+    const j: any = await x.p.s.join(SPEC); x.say(j.ok ? '(still there)' : `(${j.advice.code})`); assert.ok(j.ok, 'what is stored under the other spelling is not found'); await isThere(x, r); assert.ok((await go(x, r)).ok); await isThere(x, r);
+  },
+  async 'p-fresh'(x, r) { // a first state (or an old value) that is made anew at every press: the first one stays
+    x.p = await x.w.page(); let n = 0; const make = () => ({ votes: 41, secret: `drawn ${++n}` }), v = () => (r === 'first' ? make() : async () => ({ state: make(), signingKey: KEY5 })); assert.ok((await go(x, r, x.p, v())).ok); const first = await stateOf(x.p); x.w.hit('pressed again with another value'); assert.ok((await go(x, r, x.p, v())).ok); x.p = await x.w.again(x.p); assert.ok((await go(x, r, x.p, v())).ok); assert.deepEqual(await stateOf(x.p), first);
+  },
   async 's-fail'(x, r) { // each write, once or from there on
     for (const all of [false, true]) for (let k = 1; k < 40; k++) { const y = new X(CALL, x.cell); y.p = await y.w.page(); let i = 0, struck = 0; y.p.d.life.on = (what) => { if (/store put|^key$/.test(what)) return; if (++i === k || (all && i > k)) { struck++; x.w.hit('a write failed'); throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); } }; const j = await go(x, r, y.p); y.calm(); if (!struck) { y.w.stop(); break; } if (!j.ok) { y.p = await y.w.again(y.p); const z = await go(x, r, y.p); assert.ok(z.ok, `write ${k}: ${z.advice?.code}`); } await isThere(y, r, y.p); y.w.stop(); }
   },
@@ -149,6 +158,8 @@ const STOP: Record<string, (x: X, s: { p: Promise<any>; answer(): void; refuse(e
   async 'p-tab'(x, s) { const t = await x.w.page(x.p.d); await joined(t, false); const r = await x.press(t, 2, { alone: false }); assert.ok(!r.ok); x.w.hit('another tab waits'); await s.row.cancel(); await s.p; const q = await x.press(t, 2, { alone: false }); assert.ok(q.ok, codeOf(q)); },
   async 'p-device'(x, s) { await s.row.cancel(); await s.p; x.calm(); await until('a backup is there', () => x.w.p.shelf.data.size > 0); const b = await fresh(x), r = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); assert.ok(r.ok, r.advice.code); await joined(b, false); await b.s.recover(); assert.equal(x.w.all().length, 0, 'the other device sent what was stopped here'); await x.follow(b); return 'done'; },
   async 'p-account'(x, s) { x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); await s.row.cancel(); await s.p; x.f.account = 'c0'.repeat(32); },
+  async 'p-spell'(x, s) { x.f.account = SPELLED; x.w.hit('the same account, spelled in another way'); await s.row.cancel(); },
+  async 'p-fresh'(x, s) { await s.row.cancel(); x.w.hit('pressed again with another argument'); }, // (stop() presses until it is done)
   async 's-fail'(x, s) { x.p.d.life.on = (what) => { if (/hand over|store put/.test(what)) return; x.w.hit('a write failed'); throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); }; await s.row.cancel(); x.p.d.life.on = undefined; if (!(await Promise.race([s.p.then(() => true), wait(200).then(() => false)]))) { const row: any = x.p.s.rows.findLast((r) => r.cancel); assert.ok(row, 'it could not be stopped, and nothing says so'); x.say(`(row: ${row.advice.code})`); await row.cancel(); } },
   async 's-wiped'(x, s) { x.p.d.journal.m = new Map(); await x.p.d.level.clear().catch(() => {}); x.w.hit('the browser cleared it all'); await s.row.cancel(); s.answer(); const r = await s.p; x.say(codeOf(r)); assert.ok(!r.ok); await wait(20); assert.equal(x.w.all().length, 0, 'stopped by the person, and it went'); return 'done'; },
   async 'v-silent'(x, s) { x.w.hit('no proof'); await s.row.cancel(); },
@@ -160,7 +171,7 @@ const STOP: Record<string, (x: X, s: { p: Promise<any>; answer(): void; refuse(e
   async 'a-over'(x, s) { const app = x.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress); const was = await app.get(SPEC.privateStateId); await app.set(SPEC.privateStateId, { ...was, note: 'of the app' }); x.w.hit('the app changed it, knowing it'); await s.row.cancel(); await s.p; assert.equal((await stateOf(x.p)).note, 'of the app'); },
 };
 const stop = (col: string) => async (x: X) => {
-  x.w.stallMs = 20; await x.start(); let answer!: () => void, refuse!: (e: Error) => void; const w = new Promise<void>((ok, no) => { answer = ok; refuse = no; }); w.catch(() => {}); if (col === 'v-silent') x.f.prove = w; else x.f.window = w;
+  x.w.stallMs = 20; if (col === 'p-fresh') x.a = FRESH.call; await x.start(); let answer!: () => void, refuse!: (e: Error) => void; const w = new Promise<void>((ok, no) => { answer = ok; refuse = no; }); w.catch(() => {}); if (col === 'v-silent') x.f.prove = w; else x.f.window = w;
   const p = x.press(x.p, 1, { quiet: true, alone: false }); p.catch(() => {}); let row: any; await until('a way to stop', () => !!(row = x.p.s.rows.findLast((r) => r.cancel))); sentence(row.advice); x.say(`(row: ${row.advice.code})`); const how = await STOP[col](x, { p, answer, refuse, row }); if (how === 'done') return;
   if (how === 'dead') return x.follow(); const r = await p; x.say(codeOf(r)); if (how === 'late') { const late = x.p.s.rows.findLast((y) => y.advice.code === 'cancel-too-late'); if (late) x.say('(cancel-too-late)'); x.calm(); block(x.w.io); return r.ok ? x.end() : x.follow(); }
   assert.ok(!r.ok); assert.equal(r.status, 'not-sent', codeOf(r)); x.calm(); answer(); await wait(10); assert.equal(x.w.landed('reveal(1)').length, 0, 'stopped, and it went'); await x.follow();

@@ -24,6 +24,8 @@
 import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { timed } from '../src/core/time.ts';
+import { otherScope } from '../src/core/decide.ts';
+import { accountHere, usual } from './spelling.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
 import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
@@ -421,7 +423,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try { return await run(); } catch (error) { throw new StartError(show(codeOfCause(error) ?? otherwise), error); }
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
-  const accountId = await stage('wallet-locked', async () => {
+  const spelled = await stage('wallet-locked', async () => {
     const k = await wallet.getCoinPublicKey();
     if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');
     return String(k);
@@ -434,6 +436,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const password = env.password ?? deviceSecret(`${name}-call-guard`);
   const journalPassword = await stage('storage-unavailable', () => password());
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
+  const there = async (db: string, store: JournalStore | null | undefined) => {
+    if (store !== undefined) return store !== null;
+    try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
+  };
+  const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
+  const deploysHere = () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal);
+  // I232: the account is the key, not the way this wallet writes it today: the spelling this device has data under
+  const accountId = await stage('start-failed', () => accountHere(spelled, networkId, { dbName: `${name}-call-guard`, ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
+    open: async () => (await there(deploysName, deployJournal) ? (await deploysHere()!.list()).entries : []).flatMap((e) => (e.scope === undefined || e.landed !== undefined ? [] : [e.scope])) }));
   let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
     name: `${name}-call-guard`, accountId, password, networkId,
@@ -568,16 +579,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
-  const there = async (db: string, store: JournalStore | null | undefined) => {
-    if (store !== undefined) return store !== null;
-    try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
-  };
-  const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
     ...release, ...holding(true),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
-    journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
-    exists: () => there(deploysName, deployJournal),
+    journal: deploysHere, exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
@@ -709,7 +714,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && e.scope === vault.scope && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) });
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
       const result = await backups.during(() => { begun = true; return fn(); }); telling.add(clears(result));
@@ -822,7 +827,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       if (adopt !== undefined && (typeof adopt !== 'function' || spec.privateStateId === undefined)) throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey } of the old store, for a spec with a privateStateId (a signing key alone: cg.vault.setSigningKey())');
       const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
-      const id = spec.privateStateId, looked = `${spec.contractAddress.toLowerCase()} ${id}`, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), waitMs: t.contractWaitMs ?? 30_000 };
+      const id = spec.privateStateId, looked = `${spec.contractAddress.toLowerCase()} ${id}`, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(vault.scope, networkId), waitMs: t.contractWaitMs ?? 30_000 };
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)

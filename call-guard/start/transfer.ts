@@ -16,7 +16,7 @@
 import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
-import { sameAccount } from './account.ts';
+import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -113,7 +113,7 @@ const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parse
 export function createTransfers(d: TransferDeps) {
   const { vault, ctx } = d, margin = d.timing.ttlMarginMs ?? 120_000;
   /** Names the payment on every device of this account (a backup has to be known by it), and does not show its number. */
-  const placeOf = (paymentId: string) => H(['call-guard payment', vault.scope, paymentId]);
+  const placeOf = (paymentId: string) => H(['call-guard payment', accountText(vault.scope), paymentId]);
   const keyAt = (address: string) => keyOf(address, PAYMENT, vault.scope);
   const read = async (address: string): Promise<Payment | null> => { const x: any = await vault.forContract(address).get(PAYMENT); return x?.v === 1 ? x : null; };
   /** Payments a press of this page is making now, by slot: that press says how they end. */

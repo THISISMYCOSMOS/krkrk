@@ -15,7 +15,8 @@
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
-import { openBox, verifyContents, type Contents } from './inner.ts';
+import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
+import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
 import { leadsTo, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
@@ -205,8 +206,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (!list || list.some((a) => !ADDRESS.test(a))) throw new PortableConfigError('ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
     allowed = new Set(list);
   }
-  let p: BackupPayload, c: Contents;
-  try { const keys = ctx.keys ?? keyring(), o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, o.password, keys); }
+  const keys = ctx.keys ?? keyring(); let p: BackupPayload, c: Contents, password: string;
+  try { const o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, password = o.password, keys); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
@@ -221,7 +222,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', 'restarted', head);
   }
   const vault = ctx.vault, scope = vault.scope;
-  if (p.source.scope !== scope) return wholeFile('foreign', 'a backup of another account', 'account', head);
+  if (!sameScope(p.source.scope, scope)) return wholeFile('foreign', 'a backup of another account', 'account', head);
+  if (p.source.scope !== scope) { p = respelled(p, scope); c = await verifyContents(p, password, keys); } // I232: checked as it was made, and once more under the names it has here
 
   // device facts for verdict 3
   const pend = await ctx.guard.pending();

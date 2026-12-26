@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { ShieldedCoinPublicKey } from '@midnightntwrk/wallet-sdk-address-format';
 import { ADVICE_CODES, SAY, textOf } from '../start/advice.ts';
 import { memoryCopies } from '../start/copies.ts';
 import { PAYMENT } from '../start/transfer.ts';
@@ -19,7 +20,7 @@ import { find } from './steps.fixture.ts';
 import { HOUR, rejected } from './transfer.fixture.ts';
 import { PayDevice, SPEC, Together, pay, record, type Opened } from './together.fixture.ts';
 
-export { rawVault, ACCOUNT, GENESIS, HOUR, PAYMENT, PayDevice, SPEC, block, edit, expire, record, rejected, statuses, until, wait };
+export { pay, rawVault, ACCOUNT, GENESIS, HOUR, PAYMENT, PayDevice, SPEC, block, edit, expire, record, rejected, statuses, until, wait };
 export const PLAIN = { contractAddress: 'cc'.repeat(32), compiledContract: SPEC.compiledContract }, OTHER = 'dd'.repeat(32), KEY = { tag: 'schnorr', value: 'fe'.repeat(32) };
 export const api = (code: string, reason: string) => Object.assign(new Error(reason), { type: 'DAppConnectorAPIError', code, reason });
 export const noDust = () => Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
@@ -79,7 +80,7 @@ export class World extends Together {
     return {
       copies: w.copies(d), find: (async (p: any, o: any) => { const r = await find(p, o); return { ...r, callTx: { ...r.callTx, vote: async () => { throw new Error('the unguarded handle was called'); } } }; }) as any, coin: () => f.account,
       sdk: { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-        const r = await sdk.createUnprovenCallTx(p, o), flat = (x: unknown): string => (Array.isArray(x) ? `[${x.map(flat)}]` : x instanceof Map ? 'Map' : String(x)), label = `${o.contractAddress === SPEC.contractAddress ? '' : 'plain '}${o.circuitId}(${(o.args ?? []).map(flat).join()})`;
+        const r = await sdk.createUnprovenCallTx(p, o), flat = (x: unknown): string => (Array.isArray(x) ? `[${x.map(flat)}]` : x instanceof Map ? 'Map' : String(x).replace(/#.*$/, '')) /* (FRESH: what is new at every press is no part of what the request is) */, label = `${o.contractAddress === SPEC.contractAddress ? '' : 'plain '}${o.circuitId}(${(o.args ?? []).map(flat).join()})`;
         w.made.set((r.private.unprovenTx as any).id, label); return { ...r, private: { ...r.private, result: f.returns ? f.returns.value : label } };
       } },
       buildDeploy: async (p: any, o: any) => { const n = w.deploys.length, r = await buildDeploy(w.io, w.deploys)(p, o), m = w.deploys[n]; w.made.set(m.tx, `deploy ${o.privateStateId}`); if (m.state?.secret) m.state.secret = 'of the app'; return r; }, // (a constructor that gives the same for the same)
@@ -149,6 +150,18 @@ export const ACTS: Act[] = [
     kept: async (w, p) => { for (const n of [1, 2]) if (w.landed(`pay ${n}`).length) { const r = await record(p.s, PAYMENT); assert.ok(r, 'the record of the payment is on the device'); } } }),
   act({ row: 'steps', nth: 2, prep: (_w, p, fresh) => joined(p, fresh), press: (_w, p, n = 1) => p.c!.steps(`settle:${n}`, Object.fromEntries(STEP.map((x) => [x, (c: any) => c.callTx[x](BigInt(n))]))), labels: (n) => STEP.map((x) => `${x}(${n})`) }),
 ];
+/** The same account as ACCOUNT, as another version of the wallet writes it. */
+export const SPELLED = ShieldedCoinPublicKey.codec.encode('undeployed', new ShieldedCoinPublicKey(Buffer.from(ACCOUNT, 'hex'))).asString();
+export const spelled = (f = new Fault()) => { f.account = SPELLED; return f; };
+/** The rows whose request takes a value of the app, with one that is new at every press (I230). */
+const nonce = (n: number) => `${n}#${randomBytes(6).toString('hex')}`, named = (row: string, press: Act['press'], more: Partial<Act> = {}): Act => ({ ...ACTS.find((a) => a.row === row)!, press, ...more });
+export const FRESH: Record<string, Act> = {
+  call: named('call', (_w, p, n = 1) => p.c!.callTxWith({ requestId: `press ${n}` }).reveal(nonce(n))),
+  plain: named('plain', (_w, p, n = 1) => p.plain!.callTxWith({ requestId: `press ${n}` }).reveal(nonce(n))),
+  batch: named('batch', (_w, p, n = 1) => p.c!.batch([{ circuit: 'reveal', args: [nonce(n)] }, { circuit: 'claimItem', args: [nonce(n)] }], { requestId: `press ${n}` })),
+  steps: named('steps', (_w, p, n = 1) => p.c!.steps(`settle:${n}`, Object.fromEntries(STEP.map((x) => [x, (c: any) => c.callTxWith({ requestId: x })[x](nonce(n))])))),
+  deploy: named('deploy', (_w, p, n = 1) => p.s.deploy({ ...DEPLOY, privateStateId: `owner${n}`, args: [nonce(n)] } as any)),
+};
 /** One word or two for what a press said. */
 export const codeOf = (r: any): string => (r.ok ? `ok${r.backup ? ' behind' : ''}` : `${r.step === undefined ? '' : `${r.step}: `}${r.status} ${r.advice.code}${r.sendAgain ? ' again' : ''}`);
 const TEXTS = new Map<string, string>(); for (const lang of ['ko', 'en'] as const) { for (const [k, v] of Object.entries(SAY)) TEXTS.set((v as any)[lang], k); for (const c of ADVICE_CODES) TEXTS.set(textOf(c, lang), c); }

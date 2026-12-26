@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import type { Recovery, StartSession } from '../start/index.ts';
 import type { StepsOutcome } from '../start/steps.ts';
 import type { TransferOutcome, TransferOutput } from '../start/transfer.ts';
+import { sameAccount } from '../start/account.ts';
 import { block, edit, memoryWorld, type More } from './deploy.fixture.ts';
 import { Paper, Person, type Page } from './backup-first.fixture.ts';
 import { rawVault, type Hooks } from './start.fixture.ts';
@@ -34,7 +35,7 @@ export class Together {
     if (o.windows) { const make = wallet.makeTransfer; wallet.makeTransfer = async (...x) => { await o.windows!.ask('payment'); return make(...x); }; let on: Promise<void> | undefined; Object.defineProperty(hooks, 'balance', { get: () => { const was = on; on = was ? undefined : o.windows!.ask('balance'); return was ?? on; } }); } // (read twice for one window: is there one, and then its answer)
     const { timing, ...more } = { ...this.more, ...o.more }, onChange = (rs: Recovery[]) => { rows.push(...rs); };
     const s = await this.p.open(d, { hooks, ...(paper ? { paper } : {}), ...(o.store === undefined ? {} : { store: o.store }), opts: { wallet: wallet as any, onChange, ...this.opts, ...o.opts },
-      more: { sdk: sdkFor(this.a, hooks) as any, find: find as any, transferJournal: d.pays, transferTools: { paidIn: async () => [1], sameAccount: (a, b) => a === b }, ...more, timing: { waitMs: 1_000, backupMs: 1_500, ...timing } } });
+      more: { sdk: sdkFor(this.a, hooks) as any, find: find as any, transferJournal: d.pays, transferTools: { paidIn: async () => [1], sameAccount }, ...more, timing: { waitMs: 1_000, backupMs: 1_500, ...timing } } });
     return Object.assign(s, { rows, told: () => rows.splice(0).filter((r) => r.payment || r.steps).map((r) => `${r.outcome} ${r.advice.code}`) });
   }
   /** The same device after its page died. */
