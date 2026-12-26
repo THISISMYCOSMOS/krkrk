@@ -1,7 +1,9 @@
-// The start path's backup in real Chromium (INVARIANTS I51-I53). The page is the code of docs/START.en.md as it is (both
+// The start path's backup in real Chromium (INVARIANTS I51-I53, I161-I166). The page is the code of docs/START.en.md as it is (both
 // code blocks), with an app around it (start.page.ts): IndexedDB, Web Locks, the device secret and the file are the browser's
 // own; the chain, the wallet and midnight-js are fakes. A "device" is a browser profile. Buttons are clicked, the backup file
-// is really downloaded, picked in the file dialog, and the code is typed.
+// is really downloaded, picked in the file dialog, and the code is typed. The backup comes first there: a browser without a file
+// window and an app without a store (a file by hand), then the store of examples/backup-store.mjs with the client of
+// docs/BACKUP-STORE.en.md, then a file the browser writes by itself. Times and kills of those two: test/backup-first.browser.ts.
 //   PLAYWRIGHT_PATH=/opt/node-tools/node_modules/playwright/index.js node test/start.browser.ts [--kills 10] [--log test/logs/start-browser.txt]
 import http from 'node:http';
 import fs from 'node:fs';
@@ -11,6 +13,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { bundle } from './browser-devnet/build.ts';
+import { backupStore } from '../examples/backup-store.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwright/index.js');
 
 const here = path.dirname(new URL(import.meta.url).pathname), args = process.argv.slice(2);
@@ -26,8 +29,12 @@ const doc = fs.readFileSync(path.join(here, '../docs/START.en.md'), 'utf8');
 const [code, save] = [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]);
 assert.ok(code.includes('@proof-kit/call-guard/start') && save.includes('function saveFile'), 'the two code blocks of START.en.md');
 const app = JSON.stringify(path.join(here, 'start.page.ts'));
+const shelf = path.join(root, 'shelf'), store = backupStore({ dir: shelf, perMinute: 10_000 }); await new Promise<void>((r) => store.listen(0, '127.0.0.1', () => r()));
+const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('https://my-dapp.example', `http://localhost:${(store.address() as any).port}`);
+assert.ok(client.includes('localhost') && client.includes('const backupStore'), 'the client of BACKUP-STORE.en.md');
 fs.writeFileSync(path.join(root, 'page.ts'), [
-  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, showCode, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
+  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
+  "import type { BackupStore } from '../start/index.ts';", client, '(globalThis as any).backupStore = backupStore;',
   save, code.replace("'@proof-kit/call-guard/start'", app), 'wire(cg, { vote, onBackupButton, onRestoreButton, onNewParticipantButton });',
 ].join('\n'));
 const b = await bundle(path.join(root, 'page.ts'));
@@ -60,19 +67,22 @@ await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const origin = `http://localhost:${(server.address() as any).port}/`;
 
 // ---- devices
-interface Device { name: string; dir: string; downloads: string; proc: ReturnType<typeof spawn>; ctx: any; page: any }
+interface Device { name: string; query: string; /** What the person wrote down. */ code: string; asked: string[]; dir: string; downloads: string; proc: ReturnType<typeof spawn>; ctx: any; page: any }
 const procs = new Set<ReturnType<typeof spawn>>();
 process.on('exit', () => { for (const p of procs) try { p.kill('SIGKILL'); } catch { /* gone */ } });
-async function boot(name: string): Promise<Device> {
+async function boot(name: string, query = ''): Promise<Device> {
   const dir = path.join(root, name), downloads = path.join(root, `${name}-downloads`); fs.mkdirSync(downloads, { recursive: true });
   const proc = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', `--user-data-dir=${dir}`, '--remote-debugging-port=0', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   procs.add(proc);
   const ws = await new Promise<string>((ok, bad) => { let err = ''; proc.stderr!.on('data', (d) => { err += d; const m = /DevTools listening on (ws:\S+)/.exec(err); if (m) ok(m[1]); }); proc.on('exit', () => bad(new Error('chromium exited: ' + err.slice(-300)))); });
   const browser = await chromium.connectOverCDP(ws), ctx = browser.contexts()[0];
-  const d: Device = { name, dir, downloads, proc, ctx, page: undefined }; d.page = await open(d); return d;
+  const d: Device = { name, query, code: '', asked: [], dir, downloads, proc, ctx, page: undefined }; d.page = await open(d); return d;
 }
-async function open(d: Device, query = ''): Promise<any> {
+/** Which part a question asks for: 1 to 6. */
+const partOf = (q: string) => ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((w) => q.includes(` ${w} `)) + 1;
+async function open(d: Device, query = d.query): Promise<any> {
   const page = await d.ctx.newPage();
+  page.on('dialog', (x: any) => { d.asked.push(x.message()); x.accept(d.code.split('-')[partOf(x.message()) - 1] ?? '').catch(() => {}); });
   page.on('pageerror', (e: Error) => log(`   [pageerror ${d.name}] ${e.message.slice(0, 200)}`));
   const ready = new Promise<void>((r) => page.on('console', (m: any) => { if (m.text().includes('[page] ready')) r(); }));
   await page.goto(origin + query); await ready; return page;
@@ -85,19 +95,25 @@ const t = (p: any, f: string) => p.evaluate((f: string) => { const x = (window a
 /** Presses a button and waits until its function came back. */
 async function press(p: any, id: string, wait = true) { const was = await text(p, 'done'); await p.click(`#${id}`); if (wait) await p.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was, { timeout: 60_000 }); }
 const notice = (p: any, re: RegExp | null) => p.waitForFunction((s: string | null) => { const n = document.getElementById('notice')!.textContent!; return s === null ? n === '' : new RegExp(s).test(n); }, re?.source ?? null, { timeout: 20_000 });
-/** The backup button: the file the browser downloaded (kept under the name the page gave it) and the code on the screen. */
-async function backup(d: Device, p = d.page): Promise<{ file: string; code: string; said: string }> {
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30_000 }), press(p, 'backup')]);
-  const file = path.join(d.downloads, `${fs.readdirSync(d.downloads).length}-${dl.suggestedFilename()}`); await dl.saveAs(file);
-  return { file, code: await text(p, 'code'), said: await text(p, 'say') };
+/** The code box: what it says and shows, kept as the person's note, then "I wrote it down". */
+async function note(d: Device, p = d.page): Promise<string> {
+  await p.waitForSelector('#codeBox:not([hidden])', { timeout: 30_000 }); d.code = await text(p, 'code'); const said = await p.locator('#codeBox p').textContent(); await p.click('#wrote'); return said;
 }
-/** Picks the file in the browser's file dialog, types the code, presses Restore. */
-async function restore(p: any, file: string, code: string, wait = true) {
-  const dialog = p.waitForEvent('filechooser'); await p.click('#file'); await (await dialog).setFiles(file);
+/** The backup button: the file the browser downloaded (kept under the name the page gave it), what was said, and what the code box said if it came. */
+async function backup(d: Device, p = d.page): Promise<{ file: string; code: string; said: string; box: string }> {
+  const was = await text(p, 'done'), dl = p.waitForEvent('download', { timeout: 30_000 }); await p.click('#backup');
+  await p.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w || !document.getElementById('codeBox')!.hidden, was, { timeout: 60_000 });
+  const box = await p.locator('#codeBox').isVisible() ? await note(d, p) : ''; await p.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was, { timeout: 60_000 });
+  const x = await dl, file = path.join(d.downloads, `${fs.readdirSync(d.downloads).length}-${x.suggestedFilename()}`); await x.saveAs(file);
+  return { file, code: d.code, said: await text(p, 'say'), box };
+}
+/** Picks the file in the browser's file dialog (none: from the app's store), types the code, presses Restore. */
+async function restore(p: any, file: string | null, code: string, wait = true) {
+  if (file) { const dialog = p.waitForEvent('filechooser'); await p.click('#file'); await (await dialog).setFiles(file); }
   await p.fill('#typed', ''); await p.type('#typed', code); await press(p, 'restore', wait);
   return wait ? text(p, 'say') : '';
 }
-const MISSING = /restore your backup file first; join as new only if/, NONE_YET = /There is no backup file/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
+const MISSING = /restore your backup file first; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
 const chainOf = () => [...count.values()].join('+') || '0';
 let passed = 0; const ok = (s: string) => { passed++; log(`ok ${s}`); };
 
@@ -107,13 +123,17 @@ try {
   assert.match(await text(A.page, 'say'), MISSING); assert.equal(await text(A.page, 'notice'), '');
   assert.equal(await A.page.locator('#vote').isDisabled(), true, 'not joined: the button is off, and the sentence says why'); assert.equal(submits, 0);
   await press(A.page, 'new'); assert.match(await text(A.page, 'say'), /^You have joined/); await notice(A.page, NONE_YET);
-  await press(A.page, 'vote'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, NONE_YET);
-  const f1 = await backup(A); await notice(A.page, null);
-  assert.match(f1.said, /^A backup file for the wallet account connected now was made\. Save the file, and write the recovery code down/); assert.match(f1.code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/); assert.match(path.basename(f1.file), /^0-my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);
+  await press(A.page, 'vote'); assert.match(await text(A.page, 'say'), FIRST); assert.equal(submits, 0, 'the backup comes first'); assert.equal(await t(A.page, 'votes'), '0');
+  await A.page.waitForSelector('#beside:not([hidden])'); // the button beside the sentence is the backup button
+  const dl1 = A.page.waitForEvent('download'), was1 = await text(A.page, 'done'); await A.page.click('#beside'); const box1 = await note(A); await A.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was1);
+  assert.match(box1, /write.*recovery code/i); assert.match(A.code, /^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$/); assert.equal(A.asked.length, 1); assert.ok(partOf(A.asked[0]) > 0, A.asked[0]); assert.equal(await text(A.page, 'code'), '', 'not on the screen any more');
+  assert.match(path.basename((await dl1).suggestedFilename()), /^my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);
+  await press(A.page, 'vote'); assert.equal(await text(A.page, 'say'), 'Done.'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, STALE);
+  const f1 = await backup(A); await notice(A.page, null); assert.equal(f1.box, '', 'the code was written down: not shown again'); assert.match(f1.said, /^A backup file for the wallet account connected now was made/);
   await press(A.page, 'vote'); await notice(A.page, STALE);
   await A.page.close(); A.page = await open(A); await notice(A.page, STALE); // kept across a reload, as is the code
   const f2 = await backup(A); await notice(A.page, null); assert.equal(f2.code, f1.code);
-  ok(`1 new participant: "no backup file yet" until the first file (${fs.statSync(f1.file).size} bytes, really downloaded), "does not hold all" after the next vote, also after a reload; the second file has the same code`);
+  ok(`1 new participant: the first vote is not sent; the button beside the sentence saves a file (${fs.statSync(f1.file).size} bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload`);
 
   // 2. the other device: typo, wrong file, another code, then the right ones, typed carelessly
   const B = await boot('B'); assert.match(await text(B.page, 'say'), MISSING);
@@ -124,7 +144,7 @@ try {
   const careless = f2.code.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
   assert.match(await restore(B.page, f2.file, careless), RESTORED); assert.equal(await t(B.page, 'votes'), '2'); await notice(B.page, null);
   await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
-  const fB = await backup(B); assert.equal(fB.code, f2.code, 'the new device goes on with the same code'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
+  B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
   ok('2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code');
 
   // 3. the same file on the device it came from; the newer file; an older one; then both devices are used
@@ -137,12 +157,12 @@ try {
   ok('3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten');
 
   // 4. the middle of a call: handed over, not in a block, backed up, the device is gone; it lands; another device finishes it
-  const C = await boot('C'); const mark = count.size; await press(C.page, 'new'); await press(C.page, 'vote');
+  const C = await boot('C'); const mark = count.size; await press(C.page, 'new'); await backup(C); await press(C.page, 'vote');
   hold = true; const n = submits; await press(C.page, 'vote', false); while (submits === n) await sleep(20); await sleep(200);
   const fC = await backup(C); assert.match(fC.said, /^A backup file for the wallet account connected now was made/);
   await kill(C); release(); await sleep(100);
   const D = await boot('D'); assert.match(await restore(D.page, fC.file, fC.code), RESTORED);
-  await D.page.waitForFunction(async () => (await (window as any).t.votes()) === '2', undefined, { timeout: 30_000 });
+  D.code = fC.code; await D.page.waitForFunction(async () => (await (window as any).t.votes()) === '2', undefined, { timeout: 30_000 });
   const mine = () => [...count.values()][mark]; assert.equal(mine(), 2);
   await press(D.page, 'vote'); assert.match(await text(D.page, 'say'), /^The request you made before is already done/); assert.deepEqual([await t(D.page, 'votes'), mine()], ['2', 2], 'nobody had heard of that vote: held once (I50)');
   await press(D.page, 'vote'); assert.deepEqual([await t(D.page, 'votes'), mine()], ['3', 3]); assert.equal(await t(D.page, 'pending'), 0);
@@ -168,15 +188,37 @@ try {
       await notice(K.page, null); await kill(K); drop(K);
     }
     ok(`6 SIGKILL ${KILLS} times within a restore (${Math.round(len)} ms): reopened, nothing was there yet ${seen.before}, told that the restore did not finish ${seen.cut}, already whole ${seen.whole}; the same file once more ends it every time`);
-    let F = await boot('F'); await press(F.page, 'new'); await press(F.page, 'vote'); let codeF = '';
+    let F = await boot('F'); await press(F.page, 'new'); let codeF = '';
     for (let i = 0; i < Math.ceil(KILLS / 2); i++) {
       F.page.on('download', (dl: any) => { dl.saveAs(path.join(F.downloads, `${i}-${dl.suggestedFilename()}`)).catch(() => {}); }); await press(F.page, 'backup', false); await sleep(100 + i * 400); const shown = await text(F.page, 'code'); if (shown) { if (codeF) assert.equal(shown, codeF); codeF = shown; } await kill(F);
-      F = await boot('F'); assert.equal(await t(F.page, 'votes'), '1');
+      F = await boot('F'); assert.equal(await t(F.page, 'votes'), '0'); const m = submits; await press(F.page, 'vote'); assert.match(await text(F.page, 'say'), FIRST); assert.equal(submits, m, 'a code nobody confirmed is no backup');
     }
-    const last = await backup(F); if (codeF) assert.equal(last.code, codeF, 'a code that was once on the screen stays the code');
+    const last = await backup(F); assert.ok(last.box); await press(F.page, 'vote'); assert.equal(await t(F.page, 'votes'), '1'); if (codeF) assert.equal(last.code, codeF, 'a code that was once on the screen stays the code');
     const files = fs.readdirSync(F.downloads).filter((x) => x.includes('.cgbackup')); await kill(F);
     const G = await boot('G'); for (const f of files) assert.match(await restore(G.page, path.join(F.downloads, f), last.code), /restored on this device|work together/); await kill(G);
     ok(`   and ${Math.ceil(KILLS / 2)} times within a backup: the data stays, a code once shown stays the code, all ${files.length} downloaded files open with it`); }
+
+  // 8. the app has a store: nothing to download, nothing to press again; another device with the code alone; then the first one again
+  { const P = await boot('P', '?store'); const mark = count.size, votes = () => [...count.values()][mark] ?? 0, n = submits; await press(P.page, 'new'); await press(P.page, 'vote'); assert.match(await text(P.page, 'say'), FIRST); assert.equal(submits, n);
+    const was = await text(P.page, 'done'); let files = 0; P.page.on('download', () => { files++; }); await P.page.click('#backup'); const box = await note(P); assert.match(box, /this code alone/i); await P.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);
+    await press(P.page, 'vote'); await press(P.page, 'vote'); assert.equal(await t(P.page, 'votes'), '2'); assert.equal(votes(), 2); await notice(P.page, null); assert.equal(files, 0); assert.equal(fs.readdirSync(shelf).length, 1);
+    const Q = await boot('Q', '?store'); assert.match(await text(Q.page, 'say'), /restore/i); assert.match(await restore(Q.page, null, `${P.code.slice(0, -1)}${P.code.endsWith('A') ? 'B' : 'A'}`), /typing mistake/);
+    assert.match(await restore(Q.page, null, P.code.toLowerCase()), RESTORED); assert.equal(await t(Q.page, 'votes'), '2'); await press(Q.page, 'vote'); assert.equal(votes(), 3); await notice(Q.page, null);
+    const m = submits; await press(P.page, 'vote'); assert.equal(submits, m, 'the first device sends nothing any more'); assert.match(await text(P.page, 'say'), /another device/i); await P.page.waitForSelector('#beside:not([hidden])');
+    await press(P.page, 'beside'); assert.equal(await t(P.page, 'votes'), '3', 'the same button brings what the other one did'); await press(P.page, 'vote'); assert.equal(votes(), 4); assert.equal(await t(P.page, 'votes'), '4');
+    const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [...P.code.split('-'), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
+    // the store is gone: a later vote goes and says so by the notice; the first request of somebody new does not
+    store.closeAllConnections(); await new Promise((r) => store.close(r)); await press(P.page, 'vote'); assert.equal(votes(), 5); await notice(P.page, /backup/i);
+    const R = await boot('R', '?store'); const k = submits; await press(R.page, 'new'); await press(R.page, 'backup'); assert.match(await text(R.page, 'say'), /could not be reached|try again/i); await press(R.page, 'vote'); assert.equal(submits, k); assert.match(await text(R.page, 'say'), FIRST);
+    await kill(P); await kill(Q); await kill(R);
+    ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote goes and the notice says so, a newcomer is not let through'); }
+
+  // 9. the browser writes the file by itself
+  { const V = await boot('V', '?window'); const n = submits; await press(V.page, 'new'); await press(V.page, 'vote'); assert.equal(submits, n); const was = await text(V.page, 'done'); await V.page.click('#beside'); await note(V); await V.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);
+    await press(V.page, 'vote'); await press(V.page, 'vote'); await notice(V.page, null); for (let was = '', now = await t(V.page, 'inFile'); was !== now;) { was = now; await sleep(500); now = await t(V.page, 'inFile'); } // written once more when the vote is told (I169)
+    const file = path.join(root, 'written.cgbackup'); fs.writeFileSync(file, await t(V.page, 'inFile')); await kill(V);
+    const W = await boot('W', '?window'); assert.match(await restore(W.page, file, V.code), RESTORED); assert.equal(await t(W.page, 'votes'), '2'); await press(W.page, 'vote'); assert.equal(await t(W.page, 'votes'), '3'); await kill(W);
+    ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code'); }
 
   // 7. another account; then: is the code anywhere it should not be?
   { const q = await open(A, `?account=${'d1'.repeat(32)}`); assert.match(await restore(q, fB.file, fB.code), /belongs to another wallet account/); await q.close(); }
@@ -192,7 +234,7 @@ try {
   log(`start browser: ${passed} ok (Chromium ${(chromium.executablePath() as string).match(/chromium[^/]*/)?.[0]}, chain and wallet fake)`);
 } finally {
   for (const p of procs) p.kill('SIGKILL');
-  server.close(); await sleep(200);
+  server.close(); store.close(); await sleep(200);
   if (!process.env.KEEP) try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp */ }
   if (LOG) { fs.mkdirSync(path.dirname(LOG), { recursive: true }); fs.writeFileSync(LOG, `$ node test/start.browser.ts --kills ${KILLS} --log ${LOG}\n${out.join('\n')}\n`); }
 }
