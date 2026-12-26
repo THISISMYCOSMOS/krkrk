@@ -23,6 +23,8 @@ import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index
 import { backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import type { AutoFile, AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
+import { STEPS } from './steps.ts';
+import { PAYMENT } from './transfer.ts';
 import { asked, hashOf, StoreError, storeFile, storeId, type BackupStore, type KeptKey, type KeyStore, type StoreFile } from './place.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
@@ -107,6 +109,8 @@ export interface BackupDeps {
   ctx: AdviceContext;
   /** Acknowledges the refused calls that landed on these slots (I35): the result of this restore tells the person. */
   tell: (slots: string[]) => Promise<void>;
+  /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
+  yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
   /** Contracts (lower-case addresses) this page asked for and found no state of. */
   missing: ReadonlySet<string>;
   onBackup?: (advice: Advice | null) => void;
@@ -442,19 +446,19 @@ export function createBackups(d: BackupDeps) {
    * holds it is written first. The first envelope of a contract, or with a new signing key, must be there: else nothing goes. A later one is
    * waited for LATER at most; then the request goes, its result says 'behind', and the write is tried again. Throws BackupFirstError.
    */
-  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true }): Promise<void> {
-    if (!d.first || entry?.privateStateId === '') return;
-    if (entry) behind.delete(lockKeyOf(entry.key));
+  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true }): Promise<void> {
+    if (!d.first || (entry?.privateStateId === '' && !at.steps)) return;
+    const slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
     const k = await read(); if (k?.without) return;
-    const fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh); if (why) throw stop(why);
+    const fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh || !!at.steps); if (why) throw stop(why);
     if (k!.place === 'hand') return;
-    if (entry) going.set(entry.id, entry);
-    const must = d.strict || fresh || lacks(k!.auto, await stored(), at.address), leads = at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
+    if (entry && !at.steps) going.set(entry.id, entry);
+    const must = d.strict || fresh || lacks(k!.auto, await stored(), at.address), leads = at.steps ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
     const w = writeAuto(), b = await within(w, () => null, must ? FILE_MS : d.laterMs ?? 3_000);
     if (b?.ok && !lacks(b.holds, await stored(), at.address) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (at.deploy || b.holds[leads].includes(entry!.nextHash!))))) return;
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
     if (elsewhere || must) { if (entry) going.delete(entry.id); throw elsewhere ? stop({ code: 'changed-elsewhere', what: 'otherDevice' }) : stop({ code: 'backup-first', what: 'notWritten' }, false); }
-    behind.add(lockKeyOf(entry!.key));
+    behind.add(slot!);
   }
   /** What a result carries beside its advice: for a request that was stopped here, what opens the app's backup screen; for one that went without its envelope, that it did. */
   function beside(error: unknown, slot = ''): { setUp?: () => void; backup?: 'behind' } {
@@ -625,6 +629,15 @@ export function createBackups(d: BackupDeps) {
     for (const r of states) { const was = await vault.forContract(r.target!.contractAddress).get(r.target!.privateStateId!); await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [r.key!]: { ...f!.made[r.key!], was } } })); }
     return Object.fromEntries([...states, ...apart.filter((r) => isKey(r) && at.has(r.target!.contractAddress.toLowerCase()))].map((r) => [r.key!, { take: 'backup' as const, seen: r.seen! }]));
   }
+  /** What parted and is taken from the backup all the same: a first state nobody used, and a record of a payment or of steps in which nothing went out here that the other device does not know of. */
+  async function takeTheirs(report: ImportReport, sides: Map<string, Partial<Record<'device' | 'backup', unknown>>>): Promise<Record<string, ImportChoice> | null> {
+    const out = { ...await neverUsed(report) };
+    for (const r of report.rows) {
+      const id = r.target?.privateStateId, s = id === undefined ? undefined : sides.get(`${r.target!.contractAddress} ${id}`);
+      if (s && r.key && r.seen && r.device && await d.yields({ contractAddress: r.target!.contractAddress, privateStateId: id! }, s.device, s.backup)) out[r.key] = { take: 'backup', seen: r.seen };
+    }
+    return Object.keys(out).length ? out : null;
+  }
   /**
    * file null: from the store, with the code alone (I164). Whoever restored last goes on: the device puts its own envelope there at once,
    * and the one that wrote there before finds that out before its next request.
@@ -669,8 +682,10 @@ export function createBackups(d: BackupDeps) {
           const keys = known ?? await ring(code), context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
             beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } };
-          let report = await importBackup(text, context);
-          const anew = await neverUsed(report);
+          const sides = new Map<string, Partial<Record<'device' | 'backup', unknown>>>(); // of what parted, for yields(): nothing of it stays in the report
+          let report = await importBackup(text, { ...context, verify: async (state, at) => { if (at.privateStateId === PAYMENT || at.privateStateId === STEPS) sides.set(`${at.contractAddress} ${at.privateStateId}`, { ...sides.get(`${at.contractAddress} ${at.privateStateId}`), [at.side]: state }); } });
+          for (const r of report.rows) delete r.verify;
+          const anew = await takeTheirs(report, sides);
           if (anew) report = await importBackup(text, context, anew);
           const had = new Set((await read())?.took);
           // what took the place of a first state nothing was ever done with came in as onto an empty device

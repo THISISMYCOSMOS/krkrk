@@ -13,7 +13,7 @@
 //   I186  a paymentId whose record has another recipient, token or amount is never sent. One that is paid stays paid, for good.
 // Checked before it was built (test/devnet/transfer-check.ts): makeTransfer sends nothing by itself, every id read from its transaction
 // is found on the indexer, and its ttl can be read (an hour, in Lace 2.5.3).
-import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
+import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn } from './again.ts';
@@ -76,6 +76,8 @@ export interface TransferDeps {
   wallet: TransferWallet | undefined;
   /** I171: makeTransfer opens a window of the wallet too. */
   walletTurn?: WalletTurn;
+  /** I161: may a new transaction be asked for? Throws when the backup is not ready: before the wallet opens a window for it. */
+  ready?: () => Promise<void>;
   /** I162: the backup that holds the record of this payment is written, or it throws and nothing goes out. */
   hold?: (address: string) => Promise<void>;
   chain: { chain: ChainReader } | { indexerUri: string };
@@ -97,8 +99,12 @@ export interface TransferDeps {
 
 /** The record of a payment. going: the one transaction there is for it. done: the id it landed under. */
 interface Payment { v: 1; paymentId?: string; outputs?: TransferOutput[]; at: string; going?: { id: string; tx: string; txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }; done?: string }
-/** Vault record 'payments': the ones that never landed, until the person was told (as I145). */
-interface Gone { v: 1; gone: { address: string; id: string }[] }
+/**
+ * Vault record 'payments', this device's own (no backup has it). gone: the ones that never landed, until the person was told (as I145). unsent: by
+ * place, the transaction that was made here and is with nobody yet: written down before the payment's record names it, and taken out
+ * once its envelope is written, right before it goes. So what is in it was never handed over from here, whenever the page died.
+ */
+interface Gone { v: 1; gone: { address: string; id: string }[]; unsent?: Record<string, string> }
 /** What the guard takes for the private state after a payment: that it is made. The payment itself is in the vault. */
 const MADE = { v: 1, paid: true };
 type No = Extract<TransferOutcome, { ok: false }>;
@@ -116,6 +122,8 @@ export function createTransfers(d: TransferDeps) {
   const read = async (address: string): Promise<Payment | null> => { const x: any = await vault.forContract(address).get(PAYMENT); return x?.v === 1 ? x : null; };
   /** Payments a press of this page is making now, by slot: that press says how they end. */
   const making = new Set<string>();
+  /** By slot: whether the press there has ended (cancelled, say) while something it waited for goes on. */
+  const presses = new Map<string, { over: boolean }>();
   /** By finalized transaction: its bytes as the wallet gave them, and the id this device knows it by. */
   const given = new WeakMap<object, { hex: string; id: string }>();
   let stopped = false, waiting: Recovery[] = [];
@@ -158,10 +166,15 @@ export function createTransfers(d: TransferDeps) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, walletProvider: payer, midnightProvider: sender, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
-      ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }), ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.hold ? { beforeHandOver: (e) => d.hold!(e.contractAddress) } : {}),
+      ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }), ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), beforeHandOver: held,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });
+  }
+  /** Right before the bytes go. What was with the wallet before waits for no backup: the envelope of its first time held it, and nobody else sends it on (I185). */
+  async function held({ id, key, contractAddress: address }: JournalEntry): Promise<void> {
+    const press = presses.get(key); if (await unsentAt(address) !== id) return;
+    await d.hold?.(address); if (!press?.over) await unsent(address);
   }
   /** The guard, when there can be a payment to settle on this device; else null. */
   const known = async () => { const j = made || await d.exists() ? d.journal() : null; return j ? guardOf(j) : null; };
@@ -178,7 +191,11 @@ export function createTransfers(d: TransferDeps) {
   // ---- what a person is told of payments nobody waits for
   const minutesLeft = (p: Payment | null) => (p?.going ? Math.max(1, Math.ceil((p.going.ttl + margin - Date.now()) / 60_000)) : undefined);
   const name = (r: Recovery) => `${r.key} ${r.pressedAt} ${r.advice.text}`;
-  const news = (fn?: (x: Gone['gone']) => Gone['gone']) => vault.record<Gone>('payments', fn && ((k) => { const was = k?.gone ?? [], next = fn(was); return next === was ? undefined : { v: 1, gone: next.slice(-20) }; })).then((k) => k?.gone ?? [], () => []);
+  const own = (fn?: (k: Gone) => Gone | undefined) => vault.record<Gone>('payments', fn && ((k) => fn(k ?? { v: 1, gone: [] })));
+  const news = (fn?: (x: Gone['gone']) => Gone['gone']) => own(fn && ((k) => { const next = fn(k.gone); return next === k.gone ? undefined : { ...k, gone: next.slice(-20) }; })).then((k) => k?.gone ?? [], () => []);
+  const unsentAt = async (address: string) => (await own())?.unsent?.[address];
+  /** With an id: this one is made and with nobody. Without: it goes now. */
+  const unsent = (address: string, id?: string) => own((k) => { if (k.unsent?.[address] === id) return undefined; const { [address]: _, ...others } = k.unsent ?? {}; return { ...k, unsent: { ...others, ...(id === undefined ? {} : { [address]: id }) } }; });
   const forget = (address: string) => news((l) => (l.some((x) => x.address === address) ? l.filter((x) => x.address !== address) : l));
   function row(key: string, p: Payment | null, r: Pick<SettleResult, 'outcome' | 'detail' | 'reason'>, said: { advice: Advice; sendAgain: boolean }, acknowledge?: () => Promise<void>): Recovery {
     return { key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), ...said, ...(p?.at ? { pressedAt: p.at } : {}), payment: { ...(p?.paymentId !== undefined ? { paymentId: p.paymentId } : {}), ...(p?.done ? { txId: p.done } : {}) }, ...(acknowledge ? { acknowledge } : {}) };
@@ -240,7 +257,7 @@ export function createTransfers(d: TransferDeps) {
       const p = await read(address); if (fits(p)) return p;
       throw named('PaymentMismatchError', 'this paymentId was used before with another recipient, token or amount; not sent. Give each payment a paymentId of its own');
     };
-    let ended: unknown, over = false; // ended: what last() threw, as thrown
+    let ended: unknown; const me = { over: false }; presses.set(key, me); // ended: what last() threw, as thrown
     try {
       await accountHere(); await vault.checkNetwork();
       let was = await here();
@@ -255,15 +272,16 @@ export function createTransfers(d: TransferDeps) {
         return no({ ...said, sendAgain: before.outcome === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`));
       }
       if (was?.going && before === undefined) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'the journal does not hold the transaction of this payment; nothing was sent'));
-      const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true);
+      const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await d.ready?.();
 
       /** Right before the bytes are journaled and handed over: the record of what goes. */
       const last = async (f: object) => {
         await accountHere();
         const entry = await seen!.journal.get(key), info = made! && given.get(f)!; if (!entry) throw new NotSentError('call-guard/start: the entry of this payment is gone; not sent');
+        if (!on) await unsent(address, entry.id);
         await vault.update<Payment>(address, PAYMENT, (p) => {
           // cancelled meanwhile, or another device's record came in: that one counts (I183: only what is written here is handed over)
-          if (over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
+          if (me.over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
           return on ? p! : { v: 1, paymentId, outputs, at: entry.createdAt, going: { id: entry.id, tx: info.hex, ...facts.get(f)! } };
         });
       };
@@ -277,7 +295,11 @@ export function createTransfers(d: TransferDeps) {
       const now = await read(address).catch(() => null); if (now?.done !== undefined && fits(now)) return paid(now); // another tab, or the watch, saw it land meanwhile
       const e = ended ?? (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
       return no(adviceForPaymentError(e, ctx, minutesLeft(now)), error);
-    } finally { over = true; }
+    } finally {
+      me.over = true; presses.delete(key);
+      // made, and with nobody: no entry says that it is on its way. The record keeps it: the next press takes it up, without another window of the wallet
+      const p = await read(address).catch(() => null); if (p?.going && await unsentAt(address).catch(() => undefined) === p.going.id) await journal.remove(key, p.going.id).catch(() => {});
+    }
   }
 
   /** Throws: a mistake of the app, for the developer. */
@@ -289,8 +311,10 @@ export function createTransfers(d: TransferDeps) {
 
   return {
     check,
-    /** There is a record of this payment here: it may be under way, or paid. */
-    begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
+    /** This payment may be under way, or it is paid. Not: it was only made here, and never went. */
+    begun: async (paymentId: string): Promise<boolean> => { const address = placeOf(paymentId), p = await read(address); return p !== null && (p.going === undefined || await unsentAt(address) !== p.going.id); },
+    /** Two devices each have a record of this payment. true: the one here is of a payment that never went, so the other one counts. */
+    yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
     async transfer(spec: TransferSpec): Promise<TransferOutcome> {
       check(spec);
       const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address);
@@ -313,7 +337,7 @@ export function createTransfers(d: TransferDeps) {
     /** After a restore: the payments that were under way on the device the file was made on are looked at here from now on. */
     async carried(): Promise<Recovery[]> {
       const ps: { address: string; p: Payment }[] = [];
-      for (const e of (await vault.list()).entries) if (e.privateStateId === PAYMENT) { const p = await read(e.contractAddress); if (p?.going) ps.push({ address: e.contractAddress, p }); }
+      for (const e of (await vault.list()).entries) if (e.privateStateId === PAYMENT) { const p = await read(e.contractAddress); if (p?.going && await unsentAt(e.contractAddress) !== p.going.id) ps.push({ address: e.contractAddress, p }); }
       const journal = ps.length ? d.journal() : null; if (!journal) return [];
       const g = guardOf(journal);
       for (const { address, p } of ps) await enter(g, address, p).catch(() => {}); // not now (the network is away): the next press does it

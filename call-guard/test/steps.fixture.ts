@@ -26,7 +26,7 @@ export function sdkFor(auction: Auction, hooks: Hooks) {
   return { ...sdk, async createUnprovenCallTx(p: any, o: any) { auction.check(o.circuitId); const r = await sdk.createUnprovenCallTx(p, o); auction.made.set((r.private.unprovenTx as any).id, o.circuitId); return { ...r, private: { ...r.private, result: `${o.circuitId}(${(o.args ?? []).join()})` } }; } };
 }
 /** midnight-js' findDeployedContract, for the circuits of this contract. */
-const find = async (p: any, o: any) => {
+export const find = async (p: any, o: any) => {
   const ps = p.privateStateProvider; let signingKey = await ps.getSigningKey(o.contractAddress); if (!signingKey) { signingKey = { tag: 'schnorr', value: 'fe'.repeat(32) }; await ps.setSigningKey(o.contractAddress, signingKey); }
   if ('initialPrivateState' in o) await ps.forContract(o.contractAddress).set(o.privateStateId, o.initialPrivateState); const no = async () => { throw new Error('the unguarded handle was called'); };
   return { era: 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: Object.fromEntries(STEPS.map((s) => [s, no])), deployTxData: { era: 'v9', private: { signingKey, initialPrivateState: await ps.forContract(o.contractAddress).get(o.privateStateId) }, public: { contractAddress: o.contractAddress } } };

@@ -418,7 +418,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const providers = { ...given, config, privateStateProvider: vault };
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = Object.create(given.midnightProvider);
-    providers.midnightProvider.submitTx = async (tx: unknown) => { await steps.handing(); await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
+    providers.midnightProvider.submitTx = async (tx: unknown) => {
+      // the record of the steps names its transactions now. With backup: 'first' the envelope that hold() wrote a moment ago has them already (in the
+      // journal's entry, or in the record itself): looked at before the record changes, so that one request is one write
+      const file = () => backups.beforeHandOver(t.backupMs ?? 1500);
+      if (backupFirst) { await file(); await steps.handing(); } else { await steps.handing(); await file(); }
+      return given.midnightProvider.submitTx(tx);
+    };
   }
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
@@ -456,7 +462,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: 'waits for another window of the wallet', sendAgain: false, advice: adviceForStall('turn', ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   });
-  const holding = (deploy?: true) => (backupFirst ? { beforeHandOver: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, ...(deploy ? { deploy } : {}) }) } : {}); // I162
+  const holding = (deploy?: true) => (backupFirst ? { beforeHandOver: async (e: JournalEntry) => { // I162
+    const run = e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
+    await backups.hold(e, { address: run ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run === undefined ? {} : { steps: true as const }) });
+  } } : {});
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -490,6 +499,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
+    yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(here, there)),
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
@@ -529,10 +539,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
-    timing: t, during: backups.during, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
+    timing: t, during: backups.during, ...(backupFirst ? { ready: () => backups.gate({ deploy: true }), hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
-    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }) });
+    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open }) } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -720,14 +730,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
-    const r = await backups.restoreBackup(file, code); await afterRestore(r.ok); return r;
+    const r = await backups.restoreBackup(file, code); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
   }
-  async function afterRestore(ok: boolean): Promise<void> {
+  /** brought: something came in, also where another part of the file did not. */
+  async function afterRestore(brought: boolean): Promise<void> {
     if (during) change(during);
     // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
     for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-    const keys = ok ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
+    const keys = brought ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
   const gated = async (at: Parameters<typeof backups.gate>[0]) => { try { await backups.gate(at); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
