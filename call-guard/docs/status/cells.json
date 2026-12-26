@@ -1,0 +1,5595 @@
+{
+ "made": "node docs/status/make.ts <logs of test/situations*.unit.ts>",
+ "cells": {
+  "b.call.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.cut-before]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.call.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.cut-after]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.call.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.cut-landed]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.call.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.power]",
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.call.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.call.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved"
+  },
+  "b.call.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-gone]",
+   "says": "not-sent wallet-disconnected again > waiting checking > already-done saved"
+  },
+  "b.call.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.call.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
+   "limit": "24"
+  },
+  "b.call.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.call.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.c-part]",
+   "says": "waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.call.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.c-index]",
+   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+  },
+  "b.call.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.c-other]",
+   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "b.call.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-same]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.call.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-diff]",
+   "says": "ok > waiting previous-call-open > ok"
+  },
+  "b.call.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.call.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-device]",
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
+  },
+  "b.call.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.call.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.s-fail]",
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again"
+  },
+  "b.call.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.s-wiped]",
+   "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
+  },
+  "b.call.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.s-old]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.call.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.call.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.v-dust]",
+   "says": "not-sent not-enough-funds again > not-sent not-enough-funds again > ok"
+  },
+  "b.call.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.call.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.t-both]",
+   "says": "ok > (file: previous-call-open)"
+  },
+  "b.call.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.call.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.t-over]",
+   "says": "waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.call.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.a-types]",
+   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+  },
+  "b.call.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.a-over]",
+   "says": "ok > (the write is refused) > ok"
+  },
+  "b.call.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.plain.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.cut-before]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.plain.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.cut-after]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.plain.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.cut-landed]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.plain.power": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.power]",
+   "says": "ok > (opened: nothing) > ok"
+  },
+  "b.plain.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.plain.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved"
+  },
+  "b.plain.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-gone]",
+   "says": "not-sent wallet-disconnected again > waiting checking > already-done saved"
+  },
+  "b.plain.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.plain.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
+   "limit": "24"
+  },
+  "b.plain.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.plain.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.c-part]",
+   "says": "waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.plain.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.c-index]",
+   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+  },
+  "b.plain.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.c-other]",
+   "says": "(opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+  },
+  "b.plain.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-same]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.plain.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-diff]",
+   "says": "ok"
+  },
+  "b.plain.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.plain.p-device": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-device]",
+   "says": "(there: backup-not-found) > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R2"
+  },
+  "b.plain.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.plain.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.s-fail]",
+   "says": "not-sent storage-full again > ok"
+  },
+  "b.plain.s-wiped": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.s-wiped]",
+   "says": "(opened: nothing) > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R2"
+  },
+  "b.plain.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.s-old]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.plain.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.plain.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.v-dust]",
+   "says": "not-sent not-enough-funds again > not-sent not-enough-funds again > ok"
+  },
+  "b.plain.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.plain.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.t-both]",
+   "says": "ok > (file: state-missing)"
+  },
+  "b.plain.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.plain.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.t-over]",
+   "says": "waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.plain.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.a-types]",
+   "says": "(as an argument: ok) > ok > (as an argument: ok) > ok > (as an argument: ok) > ok"
+  },
+  "b.plain.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.a-over]",
+   "says": "ok > (written beside it) > ok"
+  },
+  "b.plain.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.batch.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.cut-before]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.batch.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.cut-after]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.batch.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.cut-landed]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.batch.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.power]",
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.batch.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.batch.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved"
+  },
+  "b.batch.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-gone]",
+   "says": "not-sent wallet-disconnected again > waiting checking > already-done saved"
+  },
+  "b.batch.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.batch.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
+   "limit": "24"
+  },
+  "b.batch.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.batch.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.c-part]",
+   "says": "waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.batch.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.c-index]",
+   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+  },
+  "b.batch.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.c-other]",
+   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "b.batch.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-same]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.batch.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-diff]",
+   "says": "ok > waiting previous-call-open > ok"
+  },
+  "b.batch.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.batch.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-device]",
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
+  },
+  "b.batch.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.batch.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.s-fail]",
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again",
+   "also": [
+    "ok behind"
+   ]
+  },
+  "b.batch.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.s-wiped]",
+   "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
+  },
+  "b.batch.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.s-old]",
+   "says": "(opened: saved) > ok"
+  },
+  "b.batch.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.batch.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.v-dust]",
+   "says": "not-sent not-enough-funds again > not-sent not-enough-funds again > ok"
+  },
+  "b.batch.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.batch.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.t-both]",
+   "says": "ok > (file: previous-call-open)"
+  },
+  "b.batch.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.batch.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.t-over]",
+   "says": "waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.batch.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.a-types]",
+   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+  },
+  "b.batch.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.a-over]",
+   "says": "ok > (the write is refused) > ok"
+  },
+  "b.batch.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.deploy.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.cut-before]",
+   "says": "(opened: deployed) > already-done deployed"
+  },
+  "b.deploy.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.cut-after]",
+   "says": "(opened: deployed) > already-done deployed"
+  },
+  "b.deploy.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.cut-landed]",
+   "says": "(opened: deployed) > already-done deployed"
+  },
+  "b.deploy.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.power]",
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.deploy.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.deploy.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed"
+  },
+  "b.deploy.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-gone]",
+   "says": "not-sent wallet-disconnected again > waiting checking > already-done deployed"
+  },
+  "b.deploy.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.deploy.w-lied-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.deploy.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.deploy.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.c-part]",
+   "says": "waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.deploy.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.c-index]",
+   "says": "waiting checking > waiting offline > waiting previous-call-open > already-done deployed"
+  },
+  "b.deploy.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.c-other]",
+   "says": "(opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+  },
+  "b.deploy.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-same]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.deploy.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-diff]",
+   "says": "ok"
+  },
+  "b.deploy.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.deploy.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-device]",
+   "says": "(there: restored) > already-done deployed > (opened: deployed) > already-done deployed"
+  },
+  "b.deploy.p-account": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.p-account]",
+   "says": "needs-person other-account > needs-person other-account > ok"
+  },
+  "b.deploy.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.s-fail]",
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again > waiting offline"
+  },
+  "b.deploy.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.s-wiped]",
+   "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed"
+  },
+  "b.deploy.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.s-old]",
+   "says": "(opened: deployed) > already-done deployed"
+  },
+  "b.deploy.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.deploy.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.v-dust]",
+   "says": "not-sent not-enough-funds again > not-sent not-enough-funds again > ok"
+  },
+  "b.deploy.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.deploy.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.t-both]",
+   "says": "ok > (file: state-missing)"
+  },
+  "b.deploy.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.deploy.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.t-over]",
+   "says": "waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.deploy.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.a-types]",
+   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+  },
+  "b.deploy.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.a-over]",
+   "says": "ok > (opened: nothing)"
+  },
+  "b.deploy.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.key.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.cut-before]",
+   "says": "(opened: authority-checking) > ok"
+  },
+  "b.key.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.cut-after]",
+   "says": "(opened: authority-replaced) > (told: authority-replaced)"
+  },
+  "b.key.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.cut-landed]",
+   "says": "(opened: authority-replaced) > (told: authority-replaced)"
+  },
+  "b.key.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.power]",
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.key.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-refuse]",
+   "says": "not-sent wallet-refused again > refused authority-refused again > ok"
+  },
+  "b.key.w-silent": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-silent]",
+   "says": "",
+   "why": "never: a way to stop",
+   "root": "R7"
+  },
+  "b.key.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-gone]",
+   "says": "ok"
+  },
+  "b.key.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-lied]",
+   "says": "refused authority-refused again > ok"
+  },
+  "b.key.w-lied-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-lied-late]",
+   "says": "refused authority-refused again > ok > (once)"
+  },
+  "b.key.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.c-node]",
+   "says": "refused authority-refused again > ok"
+  },
+  "b.key.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.c-part]",
+   "says": "waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok"
+  },
+  "b.key.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.c-index]",
+   "says": "waiting authority-checking > not-sent network-down again > ok"
+  },
+  "b.key.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.c-other]",
+   "says": "(opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+  },
+  "b.key.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-same]",
+   "says": "ok > waiting authority-checking"
+  },
+  "b.key.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-diff]",
+   "says": "ok"
+  },
+  "b.key.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-tab]",
+   "says": "ok > waiting authority-checking"
+  },
+  "b.key.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-device]",
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
+  },
+  "b.key.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.key.s-fail": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.s-fail]",
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)",
+   "why": "from 18 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
+   "root": "R5"
+  },
+  "b.key.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.s-wiped]",
+   "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)"
+  },
+  "b.key.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.s-old]",
+   "says": "(opened: saved) > ok"
+  },
+  "b.key.v-silent": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.v-silent]",
+   "says": "",
+   "why": "never: a way to stop",
+   "root": "R7"
+  },
+  "b.key.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.v-dust]",
+   "says": "ok"
+  },
+  "b.key.t-late": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.t-late]",
+   "says": "",
+   "why": "never: a way to stop",
+   "root": "R7"
+  },
+  "b.key.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.t-both]",
+   "says": "ok > (file: backup-made)"
+  },
+  "b.key.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.t-frozen]",
+   "says": "waiting authority-checking > ok"
+  },
+  "b.key.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.t-over]",
+   "says": "waiting authority-checking > (its time is over: authority-not-replaced) > ok"
+  },
+  "b.key.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.a-types]",
+   "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
+  },
+  "b.key.a-over": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.a-over]",
+   "says": "ok",
+   "why": "the key the contract takes now is on the device",
+   "root": "R4"
+  },
+  "b.key.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.pay.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.cut-before]",
+   "says": "(opened: checking) > ok"
+  },
+  "b.pay.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.cut-after]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.pay.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.cut-landed]",
+   "says": "(opened: saved) > already-done saved"
+  },
+  "b.pay.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.power]",
+   "says": "ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "also": [
+    "(taken over: backup-same)"
+   ],
+   "root": "R6"
+  },
+  "b.pay.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.pay.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved"
+  },
+  "b.pay.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-gone]",
+   "says": "ok"
+  },
+  "b.pay.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.pay.w-lied-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.pay.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.pay.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.c-part]",
+   "says": "waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.pay.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.c-index]",
+   "says": "waiting checking again > not-sent network-down again > waiting offline again > already-done saved"
+  },
+  "b.pay.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.c-other]",
+   "says": "(opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+  },
+  "b.pay.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-same]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.pay.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-diff]",
+   "says": "ok"
+  },
+  "b.pay.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.pay.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-device]",
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
+  },
+  "b.pay.p-account": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.p-account]",
+   "says": "not-sent other-account > not-sent other-account > ok"
+  },
+  "b.pay.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.s-fail]",
+   "says": "not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+  },
+  "b.pay.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.s-wiped]",
+   "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
+  },
+  "b.pay.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.s-old]",
+   "says": "(opened: saved) > ok"
+  },
+  "b.pay.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.pay.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.v-dust]",
+   "says": "ok"
+  },
+  "b.pay.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.pay.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.t-both]",
+   "says": "ok > (file: state-missing)"
+  },
+  "b.pay.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.pay.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.t-over]",
+   "says": "waiting checking again > (its time is over: did-not-land) > ok"
+  },
+  "b.pay.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.a-types]",
+   "says": "(throws at once: Error) > ok > (throws at once: Error) > ok > (throws at once: Error) > ok"
+  },
+  "b.pay.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.a-over]",
+   "says": "ok > (written beside it) > ok"
+  },
+  "b.pay.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.steps.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.cut-before]",
+   "says": "(opened: steps-left) > ok"
+  },
+  "b.steps.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.cut-after]",
+   "says": "(opened: steps-left) > ok"
+  },
+  "b.steps.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.cut-landed]",
+   "says": "(opened: steps-left) > ok"
+  },
+  "b.steps.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.power]",
+   "says": "ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.steps.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-refuse]",
+   "says": "1: not-sent wallet-refused again > 1: refused wallet-refused again > ok"
+  },
+  "b.steps.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-silent]",
+   "says": "(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok"
+  },
+  "b.steps.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-gone]",
+   "says": "1: not-sent wallet-disconnected again > 1: waiting checking > ok"
+  },
+  "b.steps.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-lied]",
+   "says": "1: refused wallet-refused again > ok"
+  },
+  "b.steps.w-lied-late": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-lied-late]",
+   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)",
+   "why": "in effect twice, and the sentence says that the value of this device \"was changed elsewhere\": not that it was done twice",
+   "root": "R10"
+  },
+  "b.steps.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.c-node]",
+   "says": "1: refused node-refused again > ok"
+  },
+  "b.steps.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.c-part]",
+   "says": "1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed"
+  },
+  "b.steps.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.c-index]",
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
+  },
+  "b.steps.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.c-other]",
+   "says": "(opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+  },
+  "b.steps.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-same]",
+   "says": "1: waiting previous-call-open > ok"
+  },
+  "b.steps.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-diff]",
+   "says": "1: waiting previous-call-open > ok > ok"
+  },
+  "b.steps.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-tab]",
+   "says": "1: waiting previous-call-open > ok"
+  },
+  "b.steps.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-device]",
+   "says": "(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)"
+  },
+  "b.steps.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.steps.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.s-fail]",
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown"
+  },
+  "b.steps.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.s-wiped]",
+   "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > ok"
+  },
+  "b.steps.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.s-old]",
+   "says": "(opened: saved) > ok > ok"
+  },
+  "b.steps.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.v-silent]",
+   "says": "(row: not-sent-yet) > 1: not-sent cancelled again > ok"
+  },
+  "b.steps.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.v-dust]",
+   "says": "1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok"
+  },
+  "b.steps.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.t-late]",
+   "says": "(row: not-sent-yet) > 1: not-sent cancelled again > ok"
+  },
+  "b.steps.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.t-both]",
+   "says": "ok > (file: backup-made)"
+  },
+  "b.steps.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.t-frozen]",
+   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok"
+  },
+  "b.steps.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.t-over]",
+   "says": "1: waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.steps.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.a-types]",
+   "says": "1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok"
+  },
+  "b.steps.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.a-over]",
+   "says": "ok > (the write is refused) > ok"
+  },
+  "b.steps.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.backup.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.cut-before]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.cut-after": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.cut-after]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.cut-landed]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.power]",
+   "says": "ok > (opened: nothing) > file backup-made > (place: backup-older)"
+  },
+  "b.backup.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-refuse]",
+   "says": "refused wallet-refused again > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.w-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-silent]",
+   "says": "waiting checking > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.w-gone": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-gone]",
+   "says": "waiting checking > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.w-lied": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-lied]",
+   "says": "refused wallet-refused again > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-lied-late]",
+   "says": "refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)",
+   "limit": "24"
+  },
+  "b.backup.c-node": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.c-node]",
+   "says": "refused node-refused again > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.c-part": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.c-part]",
+   "says": "needs-person partly-landed > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.c-index]",
+   "says": "waiting checking > no file network-down > (place: backup-store-unreachable)"
+  },
+  "b.backup.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.c-other]",
+   "says": "(opened: other-network) > no file backup-failed > (place: backup-store-unreachable) > (opened: saved)"
+  },
+  "b.backup.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-same]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-diff]",
+   "says": "waiting checking > waiting previous-call-open > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-tab]",
+   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-device]",
+   "says": "(there: restored) > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.p-account": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.p-account]",
+   "says": "waiting checking > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.s-fail]",
+   "says": "(opened: saved) > file backup-made > no file backup-failed > no file previous-call-open"
+  },
+  "b.backup.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.s-wiped]",
+   "says": "no file state-missing > (place: backup-ready)"
+  },
+  "b.backup.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.s-old]",
+   "says": "file backup-made > (place: backup-ready)"
+  },
+  "b.backup.v-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.v-silent]",
+   "says": "no file previous-call-open > (place: backup-ready)"
+  },
+  "b.backup.v-dust": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.v-dust]",
+   "says": "not-sent not-enough-funds again > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.t-both]",
+   "says": "no file previous-call-open > (place: backup-ready)"
+  },
+  "b.backup.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.t-frozen]",
+   "says": "file backup-made > (place: backup-ready)"
+  },
+  "b.backup.t-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.t-over]",
+   "says": "waiting checking > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.a-types]",
+   "says": "not-sent app-bug > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.a-over]",
+   "says": "(the write is refused) > ok > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.restore.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.cut-before]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
+  "b.restore.cut-after": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.cut-after]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
+  "b.restore.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.cut-landed]",
+   "says": "(opened: saved) > restored > already-done saved"
+  },
+  "b.restore.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.power]",
+   "says": "restored > backup-same"
+  },
+  "b.restore.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-refuse]",
+   "says": "refused wallet-refused again > restored > already-done saved"
+  },
+  "b.restore.w-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-silent]",
+   "says": "waiting checking > restored > already-done saved"
+  },
+  "b.restore.w-gone": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-gone]",
+   "says": "waiting checking > restored > already-done saved"
+  },
+  "b.restore.w-lied": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-lied]",
+   "says": "refused wallet-refused again > restored > already-done saved"
+  },
+  "b.restore.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-lied-late]",
+   "says": "refused wallet-refused again > ok > restored > (double-landing)",
+   "limit": "24"
+  },
+  "b.restore.c-node": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.c-node]",
+   "says": "refused node-refused again > restored > already-done saved"
+  },
+  "b.restore.c-part": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.c-part]",
+   "says": "needs-person partly-landed > restored"
+  },
+  "b.restore.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.c-index]",
+   "says": "waiting checking > network-down > (again: restored) > already-done saved"
+  },
+  "b.restore.c-other": {
+   "status": "red",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.c-other]",
+   "says": "(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)",
+   "why": "The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.",
+   "root": "R8"
+  },
+  "b.restore.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-same]",
+   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
+  },
+  "b.restore.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-diff]",
+   "says": "waiting checking > waiting previous-call-open > restored > already-done saved"
+  },
+  "b.restore.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-tab]",
+   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
+  },
+  "b.restore.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-device]",
+   "says": "(there: restored) > restored > (it was said to be saved)"
+  },
+  "b.restore.p-account": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.p-account]",
+   "says": "waiting checking > restored > already-done saved"
+  },
+  "b.restore.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.s-fail]",
+   "says": "storage-full > restored > restore-unfinished > backup-same"
+  },
+  "b.restore.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.s-wiped]",
+   "says": "restored > already-done saved"
+  },
+  "b.restore.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.s-old]",
+   "says": "restored > (it was said to be saved)"
+  },
+  "b.restore.v-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.v-silent]",
+   "says": "restored > ok"
+  },
+  "b.restore.v-dust": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.v-dust]",
+   "says": "not-sent not-enough-funds again > restored > ok"
+  },
+  "b.restore.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)"
+  },
+  "b.restore.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.t-both]",
+   "says": "restored > already-done saved"
+  },
+  "b.restore.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.t-frozen]",
+   "says": "restored > already-done saved"
+  },
+  "b.restore.t-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.t-over]",
+   "says": "waiting checking > restored > ok"
+  },
+  "b.restore.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.a-types]",
+   "says": "not-sent app-bug > restored > ok"
+  },
+  "b.restore.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.a-over]",
+   "says": "(the write is refused) > ok > restored > (it was said to be saved)"
+  },
+  "b.restore.a-nfc": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.a-nfc]",
+   "says": "ok > restored"
+  },
+  "b.adopt.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.cut-before]",
+   "says": "joined"
+  },
+  "b.adopt.cut-after": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.cut-landed": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.power]",
+   "says": "joined > (still there)"
+  },
+  "b.adopt.w-refuse": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.w-silent": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.w-gone": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.w-lied": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.w-lied-late": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.c-node": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.c-part": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.c-index]",
+   "says": "network-down > joined"
+  },
+  "b.adopt.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.c-other]",
+   "says": "store-other-network > joined"
+  },
+  "b.adopt.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-same]",
+   "says": "joined"
+  },
+  "b.adopt.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-diff]",
+   "says": "joined"
+  },
+  "b.adopt.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-tab]",
+   "says": "joined"
+  },
+  "b.adopt.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-device]",
+   "says": "ok > joined > (then restored: backup-parted)"
+  },
+  "b.adopt.p-account": {
+   "status": "red",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.p-account]",
+   "says": "joined",
+   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
+   "root": "R1"
+  },
+  "b.adopt.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.s-fail]",
+   "says": "joined > storage-full"
+  },
+  "b.adopt.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.s-wiped]",
+   "says": "ok > (join: state-missing) > joined > (then restored: backup-parted)"
+  },
+  "b.adopt.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.s-old]",
+   "says": "joined > already-done saved"
+  },
+  "b.adopt.v-silent": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.v-dust": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.adopt.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.t-late]",
+   "says": "ok > joined > (restored: backup-parted)"
+  },
+  "b.adopt.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.t-both]",
+   "says": "ok > joined > (restored: previous-call-open) > (again: backup-parted)"
+  },
+  "b.adopt.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.t-frozen]",
+   "says": "joined"
+  },
+  "b.adopt.t-over": {
+   "status": "red",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.t-over]",
+   "says": "",
+   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
+   "root": "R9"
+  },
+  "b.adopt.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.a-types]",
+   "says": "app-config > joined"
+  },
+  "b.adopt.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.a-over]",
+   "says": "joined > (opened: nothing)"
+  },
+  "b.adopt.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.first.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.cut-before]",
+   "says": "joined"
+  },
+  "b.first.cut-after": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.cut-landed": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.power]",
+   "says": "joined > (still there)"
+  },
+  "b.first.w-refuse": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.w-silent": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.w-gone": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.w-lied": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.w-lied-late": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.c-node": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.c-part": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.c-index]",
+   "says": "network-down > joined"
+  },
+  "b.first.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.c-other]",
+   "says": "store-other-network > joined"
+  },
+  "b.first.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-same]",
+   "says": "joined"
+  },
+  "b.first.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-diff]",
+   "says": "joined"
+  },
+  "b.first.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-tab]",
+   "says": "joined"
+  },
+  "b.first.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-device]",
+   "says": "ok > joined > (then restored: restored)"
+  },
+  "b.first.p-account": {
+   "status": "red",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.p-account]",
+   "says": "joined",
+   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
+   "root": "R1"
+  },
+  "b.first.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.s-fail]",
+   "says": "joined > storage-full"
+  },
+  "b.first.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.s-wiped]",
+   "says": "ok > (join: state-missing) > joined > (then restored: restored)"
+  },
+  "b.first.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.s-old]",
+   "says": "joined > already-done saved"
+  },
+  "b.first.v-silent": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.v-dust": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.t-late]",
+   "says": "ok > joined > (restored: restored)"
+  },
+  "b.first.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.t-both]",
+   "says": "ok > joined > (restored: previous-call-open) > (again: restored)"
+  },
+  "b.first.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.t-frozen]",
+   "says": "joined"
+  },
+  "b.first.t-over": {
+   "status": "red",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.t-over]",
+   "says": "",
+   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
+   "root": "R9"
+  },
+  "b.first.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.a-types]",
+   "says": "joined > (backup: backup-failed) > not-sent backup-first again"
+  },
+  "b.first.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.a-over]",
+   "says": "joined > (opened: nothing)"
+  },
+  "b.first.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.recover.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.cut-before]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "b.recover.cut-after": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.cut-after]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "b.recover.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.cut-landed]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "b.recover.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.power]",
+   "says": "ok > (opened: nothing) > (nothing)"
+  },
+  "b.recover.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-refuse]",
+   "says": "refused wallet-refused again > (wallet-refused) > ok"
+  },
+  "b.recover.w-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-silent]",
+   "says": "waiting checking > (checking)"
+  },
+  "b.recover.w-gone": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-gone]",
+   "says": "waiting checking > (checking)"
+  },
+  "b.recover.w-lied": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-lied]",
+   "says": "refused wallet-refused again > (wallet-refused)"
+  },
+  "b.recover.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (double-landing) > (double-landing)",
+   "limit": "24"
+  },
+  "b.recover.c-node": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.c-node]",
+   "says": "refused node-refused again > (node-refused) > ok"
+  },
+  "b.recover.c-part": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.c-part]",
+   "says": "needs-person partly-landed > (partly-landed)"
+  },
+  "b.recover.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.c-index]",
+   "says": "waiting checking > (offline)"
+  },
+  "b.recover.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.c-other]",
+   "says": "(opened: other-network) > (other-network) > (opened: saved)"
+  },
+  "b.recover.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-same]",
+   "says": "(opened: saved) > (saved)"
+  },
+  "b.recover.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-diff]",
+   "says": "waiting checking > waiting previous-call-open > (checking)"
+  },
+  "b.recover.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-tab]",
+   "says": "(opened: saved) > (saved, checking)"
+  },
+  "b.recover.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-device]",
+   "says": "(there: restored) > (saved)"
+  },
+  "b.recover.p-account": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.p-account]",
+   "says": "waiting checking > (opened as the other account: other-account) > (saved)"
+  },
+  "b.recover.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.s-fail]",
+   "says": "saved > already-done saved > storage-full"
+  },
+  "b.recover.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.s-wiped]",
+   "says": "(nothing)"
+  },
+  "b.recover.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.s-old]",
+   "says": "(saved)"
+  },
+  "b.recover.v-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.v-silent]",
+   "says": "(checking) > ok"
+  },
+  "b.recover.v-dust": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.v-dust]",
+   "says": "not-sent not-enough-funds again > (nothing) > ok"
+  },
+  "b.recover.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok > (nothing)"
+  },
+  "b.recover.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.t-both]",
+   "says": "(checking)"
+  },
+  "b.recover.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.t-frozen]",
+   "says": "(checking)"
+  },
+  "b.recover.t-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.t-over]",
+   "says": "waiting checking > (did-not-land) > ok"
+  },
+  "b.recover.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.a-types]",
+   "says": "not-sent app-bug > (nothing) > ok"
+  },
+  "b.recover.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.a-over]",
+   "says": "(the write is refused) > ok > (nothing)"
+  },
+  "b.recover.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.result.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.cut-before]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.cut-after": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.cut-after]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.cut-landed]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.power]",
+   "says": "ok > (opened: nothing) > (the value is there)"
+  },
+  "b.result.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-refuse]",
+   "says": "refused wallet-refused again > ok > (the value is there)"
+  },
+  "b.result.w-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-silent]",
+   "says": "waiting checking > (the value is there)"
+  },
+  "b.result.w-gone": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-gone]",
+   "says": "waiting checking > (the value is there)"
+  },
+  "b.result.w-lied": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-lied]",
+   "says": "refused wallet-refused again > (the value is there)"
+  },
+  "b.result.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (double-landing)",
+   "limit": "24"
+  },
+  "b.result.c-node": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.c-node]",
+   "says": "refused node-refused again > ok > (the value is there)"
+  },
+  "b.result.c-part": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.c-part]",
+   "says": "needs-person partly-landed > (no value: it did not succeed)"
+  },
+  "b.result.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.c-index]",
+   "says": "waiting checking > (the value is there)"
+  },
+  "b.result.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.c-other]",
+   "says": "(opened: other-network) > (opened: saved) > (the value is there)"
+  },
+  "b.result.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-same]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-diff]",
+   "says": "waiting checking > waiting previous-call-open > (the value is there)"
+  },
+  "b.result.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-tab]",
+   "says": "(opened: saved) > (the value is there)"
+  },
+  "b.result.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-device]",
+   "says": "(there: restored) > (the value is there)"
+  },
+  "b.result.p-account": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.p-account]",
+   "says": "waiting checking > (the value is there)"
+  },
+  "b.result.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.s-fail]",
+   "says": ""
+  },
+  "b.result.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.s-wiped]",
+   "says": "restored > (the value is there)"
+  },
+  "b.result.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.s-old]",
+   "says": "(the value is there)"
+  },
+  "b.result.v-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.v-silent]",
+   "says": "ok > (the value is there)"
+  },
+  "b.result.v-dust": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.v-dust]",
+   "says": "not-sent not-enough-funds again > ok > (the value is there)"
+  },
+  "b.result.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok > (the value is there)"
+  },
+  "b.result.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.t-both]",
+   "says": "(the value is there)"
+  },
+  "b.result.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.t-frozen]",
+   "says": "(the value is there)"
+  },
+  "b.result.t-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.t-over]",
+   "says": "waiting checking > ok > (the value is there)"
+  },
+  "b.result.a-types": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.a-types]",
+   "says": "not-sent app-bug > ok > (the value is there)"
+  },
+  "b.result.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.a-over]",
+   "says": "(the write is refused) > ok > (the value is there)"
+  },
+  "b.result.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.cancel.cut-before": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.cut-before]",
+   "says": "(row: not-sent-yet) > (opened: did-not-land) > ok"
+  },
+  "b.cancel.cut-after": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.cut-after]",
+   "says": "(row: not-sent-yet) > waiting checking > (cancel-too-late) > already-done saved"
+  },
+  "b.cancel.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.cut-landed]",
+   "says": "(row: not-sent-yet) > ok > (cancel-too-late)"
+  },
+  "b.cancel.power": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.power]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > (opened: nothing) > ok"
+  },
+  "b.cancel.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.w-refuse]",
+   "says": "(row: not-sent-yet) > not-sent wallet-refused again > ok"
+  },
+  "b.cancel.w-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.w-gone": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.w-gone]",
+   "says": "(row: not-sent-yet) > not-sent wallet-disconnected again > ok"
+  },
+  "b.cancel.w-lied": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.w-lied]",
+   "says": "(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed"
+  },
+  "b.cancel.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
+   "limit": "24",
+   "same": "b.call.w-lied-late",
+   "why": "넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요"
+  },
+  "b.cancel.c-node": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.c-node]",
+   "says": "(row: not-sent-yet) > refused node-refused again > (cancel-too-late) > ok"
+  },
+  "b.cancel.c-part": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.c-part]",
+   "says": "(row: not-sent-yet) > waiting checking > (cancel-too-late) > ok"
+  },
+  "b.cancel.c-index": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.c-index]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.c-other": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.c-other]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.p-same": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-same]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.p-diff": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-diff]",
+   "says": "(row: not-sent-yet) > ok > not-sent cancelled again > ok"
+  },
+  "b.cancel.p-tab": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-tab]",
+   "says": "(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok"
+  },
+  "b.cancel.p-device": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-device]",
+   "says": "(row: not-sent-yet) > ok"
+  },
+  "b.cancel.p-account": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.p-account]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.s-fail": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.s-fail]",
+   "says": "(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.s-wiped]",
+   "says": "(row: not-sent-yet) > not-sent not-sent again",
+   "also": [
+    "not-sent backup-first again"
+   ]
+  },
+  "b.cancel.s-old": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.s-old]",
+   "says": "(opened: checking) > waiting previous-call-open"
+  },
+  "b.cancel.v-silent": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.v-dust": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.v-dust]",
+   "says": "(row: not-sent-yet) > not-sent not-enough-funds again > ok"
+  },
+  "b.cancel.t-late": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.t-both": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.t-both]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.t-frozen]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.t-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.t-over]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.a-types": {
+   "status": "never",
+   "why": "그만두기는 앱의 값을 받지도 저장하지도 않아요",
+   "at": "start/index.ts :: cancel"
+  },
+  "b.cancel.a-over": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.a-over]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "b.docs.cut-before": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.cut-before]",
+   "says": "(opened: saved) > (told: saved)"
+  },
+  "b.docs.cut-after": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.cut-after]",
+   "says": "(opened: saved) > (told: saved)"
+  },
+  "b.docs.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.cut-landed]",
+   "says": "(opened: saved) > (told: saved)"
+  },
+  "b.docs.power": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.power]",
+   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
+   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
+   "root": "R6"
+  },
+  "b.docs.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-refuse]",
+   "says": "not-sent wallet-refused again > refused wallet-refused again > ok"
+  },
+  "b.docs.w-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting checking > (told: saved)"
+  },
+  "b.docs.w-gone": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-gone]",
+   "says": "not-sent wallet-disconnected again > waiting checking > (told: saved)"
+  },
+  "b.docs.w-lied": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-lied]",
+   "says": "refused wallet-refused again > ok"
+  },
+  "b.docs.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
+   "limit": "24"
+  },
+  "b.docs.c-node": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.c-node]",
+   "says": "refused node-refused again > ok"
+  },
+  "b.docs.c-part": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.c-part]",
+   "says": "waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed"
+  },
+  "b.docs.c-index": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.c-index]",
+   "says": "waiting checking > waiting checking > waiting checking > (told: saved)"
+  },
+  "b.docs.c-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.c-other]",
+   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+  },
+  "b.docs.p-same": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-same]",
+   "says": "ok > waiting checking"
+  },
+  "b.docs.p-diff": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-diff]",
+   "says": "ok > waiting checking > ok"
+  },
+  "b.docs.p-tab": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-tab]",
+   "says": "ok > waiting previous-call-open"
+  },
+  "b.docs.p-device": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-device]",
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
+  },
+  "b.docs.p-account": {
+   "status": "red",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.p-account]",
+   "says": "ok",
+   "why": "ok: a request of one account went out through another one",
+   "root": "R1"
+  },
+  "b.docs.s-fail": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.s-fail]",
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again"
+  },
+  "b.docs.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.s-wiped]",
+   "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
+  },
+  "b.docs.s-old": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.s-old]",
+   "says": "(opened: saved) > (told: saved)"
+  },
+  "b.docs.v-silent": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.v-silent]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.docs.v-dust": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.v-dust]",
+   "says": "not-sent not-enough-funds again > not-sent not-enough-funds again > ok"
+  },
+  "b.docs.t-late": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.t-late]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.docs.t-both": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.t-both]",
+   "says": "ok > (file: previous-call-open)"
+  },
+  "b.docs.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.t-frozen]",
+   "says": "waiting previous-call-open > ok"
+  },
+  "b.docs.t-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.t-over]",
+   "says": "waiting checking > (its time is over: did-not-land) > ok"
+  },
+  "b.docs.a-types": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.a-types]",
+   "says": "not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok"
+  },
+  "b.docs.a-over": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.a-over]",
+   "says": "ok > (the write is refused) > ok"
+  },
+  "b.docs.a-nfc": {
+   "status": "never",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "at": "start/index.ts :: deviceSecret"
+  },
+  "n.call.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.cut-before]",
+   "says": "showDone stored"
+  },
+  "n.call.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.cut-after]",
+   "says": "showDone stored"
+  },
+  "n.call.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.cut-landed]",
+   "says": "showDone stored"
+  },
+  "n.call.power": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.power]",
+   "says": "ok > (after the power cut the state counts 0, the chain 1)",
+   "limit": "21",
+   "silent": "loss"
+  },
+  "n.call.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-refuse]",
+   "says": "showRefused WalletRefusedError > ok"
+  },
+  "n.call.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-silent]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.call.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-gone]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.call.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-lied]",
+   "says": "showRefused WalletRefusedError > showDone stored"
+  },
+  "n.call.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (double-landing, )",
+   "limit": "24"
+  },
+  "n.call.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.c-node]",
+   "says": "showPending pending > ok"
+  },
+  "n.call.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.c-part]",
+   "says": "showPending undecidable > showBusy undecidable"
+  },
+  "n.call.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > showDone stored"
+  },
+  "n.call.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.c-other]",
+   "says": "showNotSent NotSentError > showDone stored"
+  },
+  "n.call.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-same]",
+   "says": "ok > showBusy open"
+  },
+  "n.call.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-diff]",
+   "says": "showPending pending > showBusy pending > showDone stored > ok"
+  },
+  "n.call.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-tab]",
+   "says": "ok > showBusy open"
+  },
+  "n.call.p-device": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-device]",
+   "says": "(2개를 썼어요 (all).) > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.call.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.p-account]",
+   "says": "ok > showNotSent NotSentError > (the first one went out through the other account; with scopeNow it does not)",
+   "limit": "REFERENCE I28"
+  },
+  "n.call.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.s-fail]",
+   "says": "showNotSent NotSentError > ok > showPending offline > showDone stored"
+  },
+  "n.call.s-wiped": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.s-wiped]",
+   "says": "(the state is that of the file: 0 requests, the chain has 1)",
+   "limit": "본체가 안 하는 일",
+   "silent": "loss"
+  },
+  "n.call.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.s-old]",
+   "says": "showDone stored"
+  },
+  "n.call.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.v-silent]",
+   "says": "(event: stalled, proving) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.call.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.v-dust]",
+   "says": "showNotSent NotSentError > ok"
+  },
+  "n.call.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.call.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.t-both]",
+   "says": "ok"
+  },
+  "n.call.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.t-frozen]",
+   "says": "showDone stored > (the one that woke up: showPending busy)"
+  },
+  "n.call.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.t-over]",
+   "says": "showPending pending > ok"
+  },
+  "n.call.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok"
+  },
+  "n.call.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-over]",
+   "says": "ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it)",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.call.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)",
+   "limit": "28"
+  },
+  "n.plain.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.cut-before]",
+   "says": "showDone stored"
+  },
+  "n.plain.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.cut-after]",
+   "says": "showDone stored"
+  },
+  "n.plain.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.cut-landed]",
+   "says": "showDone stored"
+  },
+  "n.plain.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.power]",
+   "says": "ok"
+  },
+  "n.plain.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-refuse]",
+   "says": "showRefused WalletRefusedError > ok"
+  },
+  "n.plain.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-silent]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.plain.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-gone]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.plain.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-lied]",
+   "says": "showRefused WalletRefusedError > showDone stored"
+  },
+  "n.plain.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (refused-landed, )",
+   "limit": "24"
+  },
+  "n.plain.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.c-node]",
+   "says": "showPending pending > ok"
+  },
+  "n.plain.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.c-part]",
+   "says": "showPending undecidable > showBusy undecidable"
+  },
+  "n.plain.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > showDone stored"
+  },
+  "n.plain.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.c-other]",
+   "says": "showBusy foreign > showDone stored"
+  },
+  "n.plain.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-same]",
+   "says": "ok > showBusy open"
+  },
+  "n.plain.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-diff]",
+   "says": "showPending pending > showPending pending > showDone stored > showDone stored"
+  },
+  "n.plain.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-tab]",
+   "says": "ok > showBusy open"
+  },
+  "n.plain.p-device": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-device]",
+   "says": "(2개를 썼어요 (all).) > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.plain.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.p-account]",
+   "says": "ok > showNotSent NotSentError > (the first one went out through the other account; with scopeNow it does not)",
+   "limit": "REFERENCE I28"
+  },
+  "n.plain.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.s-fail]",
+   "says": "showNotSent NotSentError > ok"
+  },
+  "n.plain.s-wiped": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.s-wiped]",
+   "says": "ok",
+   "limit": "30",
+   "silent": "double"
+  },
+  "n.plain.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.s-old]",
+   "says": "showDone stored"
+  },
+  "n.plain.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.v-silent]",
+   "says": "(event: stalled, proving) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.plain.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.v-dust]",
+   "says": "showNotSent NotSentError > ok"
+  },
+  "n.plain.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.plain.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.t-both]",
+   "says": "ok"
+  },
+  "n.plain.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.t-frozen]",
+   "says": "showBusy open > (the one that woke up: ok)",
+   "also": [
+    "showDone stored",
+    "(the one that woke up: showPending busy)"
+   ]
+  },
+  "n.plain.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.t-over]",
+   "says": "showPending pending > ok"
+  },
+  "n.plain.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.a-types]",
+   "says": "ok"
+  },
+  "n.plain.a-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.a-over]",
+   "says": "ok"
+  },
+  "n.plain.a-nfc": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)"
+  },
+  "n.batch.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.cut-before]",
+   "says": "showDone stored"
+  },
+  "n.batch.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.cut-after]",
+   "says": "showDone stored"
+  },
+  "n.batch.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.cut-landed]",
+   "says": "showDone stored"
+  },
+  "n.batch.power": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.power]",
+   "says": "ok > (after the power cut the state counts 0, the chain 1)",
+   "limit": "21",
+   "silent": "loss"
+  },
+  "n.batch.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-refuse]",
+   "says": "showRefused WalletRefusedError > ok"
+  },
+  "n.batch.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-silent]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.batch.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-gone]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.batch.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-lied]",
+   "says": "showRefused WalletRefusedError > showDone stored"
+  },
+  "n.batch.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (double-landing, )",
+   "limit": "24"
+  },
+  "n.batch.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.c-node]",
+   "says": "showPending pending > ok"
+  },
+  "n.batch.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.c-part]",
+   "says": "showPending undecidable > showBusy undecidable"
+  },
+  "n.batch.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > showDone stored"
+  },
+  "n.batch.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.c-other]",
+   "says": "showNotSent NotSentError > showDone stored"
+  },
+  "n.batch.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-same]",
+   "says": "ok > showBusy open"
+  },
+  "n.batch.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-diff]",
+   "says": "showPending pending > showBusy pending > showDone stored > ok"
+  },
+  "n.batch.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-tab]",
+   "says": "ok > showBusy open"
+  },
+  "n.batch.p-device": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-device]",
+   "says": "(2개를 썼어요 (all).) > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.batch.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.p-account]",
+   "says": "ok > showNotSent NotSentError > (the first one went out through the other account; with scopeNow it does not)",
+   "limit": "REFERENCE I28"
+  },
+  "n.batch.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.s-fail]",
+   "says": "showNotSent NotSentError > ok > showPending offline > showDone stored"
+  },
+  "n.batch.s-wiped": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.s-wiped]",
+   "says": "(the state is that of the file: 0 requests, the chain has 1)",
+   "limit": "본체가 안 하는 일",
+   "silent": "loss"
+  },
+  "n.batch.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.s-old]",
+   "says": "showDone stored"
+  },
+  "n.batch.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.v-silent]",
+   "says": "(event: stalled, proving) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.batch.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.v-dust]",
+   "says": "showNotSent NotSentError > ok"
+  },
+  "n.batch.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.batch.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.t-both]",
+   "says": "ok"
+  },
+  "n.batch.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.t-frozen]",
+   "says": "showDone stored > (the one that woke up: showPending busy)"
+  },
+  "n.batch.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.t-over]",
+   "says": "showPending pending > ok"
+  },
+  "n.batch.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok"
+  },
+  "n.batch.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.a-over]",
+   "says": "ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it)",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.batch.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)",
+   "limit": "28"
+  },
+  "n.deploy.cut-before": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.cut-after": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.cut-landed": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.power": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.w-refuse": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.w-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.w-gone": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.w-lied": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.w-lied-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.c-node": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.c-part": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.c-index": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.c-other": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.p-same": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.p-diff": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.p-tab": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.p-device": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.p-account": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.s-fail": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.s-wiped": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.s-old": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.v-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.v-dust": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.t-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.t-both": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.t-frozen": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.t-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.a-types": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.a-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.deploy.a-nfc": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.cut-before": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.cut-after": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.cut-landed": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.power": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.w-refuse": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.w-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.w-gone": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.w-lied": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.w-lied-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.c-node": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.c-part": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.c-index": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.c-other": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.p-same": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.p-diff": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.p-tab": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.p-device": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.p-account": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.s-fail": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.s-wiped": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.s-old": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.v-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.v-dust": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.t-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.t-both": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.t-frozen": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.t-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.a-types": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.a-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.key.a-nfc": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요",
+   "silent": "loss"
+  },
+  "n.pay.cut-before": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.cut-after": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.cut-landed": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.power": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.w-refuse": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.w-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.w-gone": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.w-lied": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.w-lied-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.c-node": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.c-part": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.c-index": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.c-other": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.p-same": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.p-diff": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.p-tab": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.p-device": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.p-account": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.s-fail": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.s-wiped": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.s-old": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.v-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.v-dust": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.t-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.t-both": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.t-frozen": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.t-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.a-types": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.a-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.pay.a-nfc": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요",
+   "silent": "double"
+  },
+  "n.steps.cut-before": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.cut-after": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.cut-landed": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.power": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.w-refuse": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.w-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.w-gone": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.w-lied": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.w-lied-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.c-node": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.c-part": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.c-index": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.c-other": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.p-same": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.p-diff": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.p-tab": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.p-device": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.p-account": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.s-fail": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.s-wiped": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.s-old": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.v-silent": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.v-dust": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.t-late": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.t-both": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.t-frozen": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.t-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.a-types": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.a-over": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.steps.a-nfc": {
+   "status": "limit",
+   "limit": "본체가 안 하는 일",
+   "why": "`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요",
+   "silent": "double"
+  },
+  "n.backup.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.cut-before]",
+   "says": "file > file"
+  },
+  "n.backup.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.cut-after]",
+   "says": "file > file"
+  },
+  "n.backup.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.cut-landed]",
+   "says": "file > file"
+  },
+  "n.backup.power": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.power]",
+   "says": "ok > file",
+   "limit": "21",
+   "silent": "loss"
+  },
+  "n.backup.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-refuse]",
+   "says": "showRefused WalletRefusedError > file > file"
+  },
+  "n.backup.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-silent]",
+   "says": "showPending pending > file > file"
+  },
+  "n.backup.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-gone]",
+   "says": "showPending pending > file > file"
+  },
+  "n.backup.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-lied]",
+   "says": "showRefused WalletRefusedError > file > file"
+  },
+  "n.backup.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > file",
+   "limit": "24"
+  },
+  "n.backup.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.c-node]",
+   "says": "showPending pending > file > file"
+  },
+  "n.backup.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.c-part]",
+   "says": "showPending undecidable > file"
+  },
+  "n.backup.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > (throws: ExportOfflineError) > no file > file"
+  },
+  "n.backup.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.c-other]",
+   "says": "(throws: BackupExportError) > no file > file"
+  },
+  "n.backup.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-same]",
+   "says": "ok > showBusy open > file > file"
+  },
+  "n.backup.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-diff]",
+   "says": "showPending pending > showBusy pending > file > file"
+  },
+  "n.backup.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-tab]",
+   "says": "ok > showBusy open > file > file"
+  },
+  "n.backup.p-device": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-device]",
+   "says": "(2개를 썼어요 (all).) > file > file"
+  },
+  "n.backup.p-account": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.p-account]",
+   "says": "file > file"
+  },
+  "n.backup.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.s-fail]",
+   "says": "(throws: Error ENOSPC)"
+  },
+  "n.backup.s-wiped": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.s-wiped]",
+   "says": "file > (the state is that of the file: 0 requests, the chain has 1)",
+   "limit": "본체가 안 하는 일",
+   "silent": "loss"
+  },
+  "n.backup.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.s-old]",
+   "says": "file > file"
+  },
+  "n.backup.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.v-silent]",
+   "says": "(event: stalled, proving) > no file (1 sentence) > (cancel: true) > showNotSent CallCancelledError > file"
+  },
+  "n.backup.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.v-dust]",
+   "says": "showNotSent NotSentError > file > file"
+  },
+  "n.backup.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok > file > file"
+  },
+  "n.backup.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.t-both]",
+   "says": "no file (2 sentence) > ok > file"
+  },
+  "n.backup.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.t-frozen]",
+   "says": "file > showDone stored > (the one that woke up: showPending busy) > file"
+  },
+  "n.backup.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.t-over]",
+   "says": "showPending pending > file > file"
+  },
+  "n.backup.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > file > file"
+  },
+  "n.backup.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.a-over]",
+   "says": "ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it) > file",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.backup.a-nfc": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.a-nfc]",
+   "says": "ok > (2개를 썼어요 (all).) > (a wrong one: 안 바꾼 것: file (unreadable). wrong password or damaged file)",
+   "same": "n.restore.a-nfc",
+   "why": "백업 파일의 비밀번호는 복구할 때 두 꼴이 다 맞는지로 봐요"
+  },
+  "n.restore.cut-before": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.cut-before]",
+   "says": "2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.cut-after": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.cut-after]",
+   "says": "2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.cut-landed": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.cut-landed]",
+   "says": "2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.power]",
+   "says": "2개를 썼어요 (all). > 1개를 썼어요 (all). > 0개를 썼어요 (all)."
+  },
+  "n.restore.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-refuse]",
+   "says": "showRefused WalletRefusedError > 2개를 썼어요 (all). > reveal: pending > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > ok"
+  },
+  "n.restore.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-silent]",
+   "says": "showPending pending > 2개를 썼어요 (all). > reveal: pending > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > reveal: stored > showDone stored"
+  },
+  "n.restore.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-gone]",
+   "says": "showPending pending > 2개를 썼어요 (all). > reveal: pending > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > reveal: stored > showDone stored"
+  },
+  "n.restore.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-lied]",
+   "says": "showRefused WalletRefusedError > 2개를 썼어요 (all). > reveal: stored > 0개를 썼어요 (all). > 안 바꾼 것: … (busy). on this device a call the wallet > showDone stored"
+  },
+  "n.restore.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > 2개를 썼어요 (all). > reveal: conflict > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source ",
+   "limit": "24"
+  },
+  "n.restore.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.c-node]",
+   "says": "showPending pending > 2개를 썼어요 (all). > reveal: pending > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > ok"
+  },
+  "n.restore.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.c-part]",
+   "says": "showPending undecidable > 2개를 썼어요 (all). > reveal: undecidable > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source "
+  },
+  "n.restore.c-index": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > 2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.c-other": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.c-other]",
+   "says": "2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.p-same": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-same]",
+   "says": "ok > showBusy open",
+   "why": "restore pressed twice at once throws the error of the file system at the app",
+   "root": "R11"
+  },
+  "n.restore.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-diff]",
+   "says": "showPending pending > showBusy pending > 2개를 썼어요 (all). > reveal: pending > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > reveal: stored > showDone stored"
+  },
+  "n.restore.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-tab]",
+   "says": "ok > showBusy open > 2개를 썼어요 (all). > 0개를 썼어요 (all)."
+  },
+  "n.restore.p-device": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-device]",
+   "says": "(2개를 썼어요 (all).) > 2개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.p-account": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.p-account]",
+   "says": "2개를 썼어요 (all). > 0개를 썼어요 (all). > ok"
+  },
+  "n.restore.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.s-fail]",
+   "says": "(throws: Error ENOSPC) > 0개를 썼어요 (none). > 안 바꾼 것: … (fresh). the device holds nothing for th > 안 바꾼 것: signing-key:… (fresh). the device holds no > 1개를 썼어요 (none). > 2개를 썼어요 (all). > 1개를 썼어요 (partial)."
+  },
+  "n.restore.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.s-wiped]",
+   "says": "ok > (2개를 썼어요 (all).) > (a broken file: 안 바꾼 것: file (unreadable). the file is not JSON)"
+  },
+  "n.restore.s-old": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.s-old]",
+   "says": "1개를 썼어요 (all). > 0개를 썼어요 (all). > ok",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.restore.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.v-silent]",
+   "says": "(event: stalled, proving) > (cancel: true) > showNotSent CallCancelledError > 2개를 썼어요 (all). > 0개를 썼어요 (all). > ok"
+  },
+  "n.restore.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.v-dust]",
+   "says": "showNotSent NotSentError > 2개를 썼어요 (all). > 0개를 썼어요 (all). > ok"
+  },
+  "n.restore.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok > 2개를 썼어요 (all). > 0개를 썼어요 (all)."
+  },
+  "n.restore.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.t-both]",
+   "says": "2개를 썼어요 (all). > reveal: stored > ok > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source "
+  },
+  "n.restore.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.t-frozen]",
+   "says": "2개를 썼어요 (all). > reveal: pending > showDone stored > (the one that woke up: showPending busy) > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source  > reveal: stored > showDone stored"
+  },
+  "n.restore.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.t-over]",
+   "says": "showPending pending > 2개를 썼어요 (all). > 1개를 썼어요 (all). > ok"
+  },
+  "n.restore.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > 2개를 썼어요 (all). > 0개를 썼어요 (all). > ok"
+  },
+  "n.restore.a-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.a-over]",
+   "says": "ok > ok > (0개를 썼어요 (all).) > (안 바꾼 것: … (older). the backup is an earlier point )"
+  },
+  "n.restore.a-nfc": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.a-nfc]",
+   "says": "ok > (2개를 썼어요 (all).) > (a wrong one: 안 바꾼 것: file (unreadable). wrong password or damaged file)"
+  },
+  "n.adopt.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.cut-before]",
+   "says": "joined"
+  },
+  "n.adopt.cut-after": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.cut-landed": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.power]",
+   "says": "joined"
+  },
+  "n.adopt.w-refuse": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.w-silent": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.w-gone": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.w-lied": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.w-lied-late": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.c-node": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.c-part": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.c-index]",
+   "says": "joined"
+  },
+  "n.adopt.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.c-other]",
+   "says": "joined > (throws: VaultNetworkError CALL_GUARD_VAULT_FOREIGN_NETWORK) > (VaultNetworkError)"
+  },
+  "n.adopt.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-same]",
+   "says": "joined"
+  },
+  "n.adopt.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-diff]",
+   "says": "joined"
+  },
+  "n.adopt.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-tab]",
+   "says": "joined"
+  },
+  "n.adopt.p-device": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-device]",
+   "says": "ok > joined > (0개를 썼어요 (all).) > (안 바꾼 것: … (diverged). the device and the backup went separat)"
+  },
+  "n.adopt.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.p-account]",
+   "says": "joined > (stored for the account the app was started with)",
+   "limit": "REFERENCE I28"
+  },
+  "n.adopt.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.s-fail]",
+   "says": "(start throws: Error ENOSPC) > joined > (throws: Error ENOSPC)"
+  },
+  "n.adopt.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.s-wiped]",
+   "says": "ok > (이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세)"
+  },
+  "n.adopt.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.s-old]",
+   "says": "joined"
+  },
+  "n.adopt.v-silent": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.v-dust": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.adopt.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.t-late]",
+   "says": "ok > joined > (1개를 썼어요 (all).) > (안 바꾼 것: … (diverged). the device and the backup went separat)"
+  },
+  "n.adopt.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.t-both]",
+   "says": "joined"
+  },
+  "n.adopt.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.t-frozen]",
+   "says": "joined"
+  },
+  "n.adopt.t-over": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.t-over]",
+   "says": "",
+   "why": "the network never answers, and join() of the example neither ends nor says anything",
+   "root": "R9"
+  },
+  "n.adopt.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.a-types]",
+   "says": "joined > (joined; no backup can be made of it, and the backup says so)"
+  },
+  "n.adopt.a-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.a-over]",
+   "says": "joined > (VaultStateExistsError)"
+  },
+  "n.adopt.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.a-nfc]",
+   "says": "joined > (PrivateStateDecryptionError)",
+   "limit": "28"
+  },
+  "n.first.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.cut-before]",
+   "says": "joined > (throws: Error) > (throws: VaultStateExistsError CALL_GUARD_VAULT_STATE_EXISTS)"
+  },
+  "n.first.cut-after": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.cut-landed": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.power": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.power]",
+   "says": "joined > (이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세) > (이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세)",
+   "limit": "21",
+   "silent": "loss"
+  },
+  "n.first.w-refuse": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.w-silent": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.w-gone": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.w-lied": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.w-lied-late": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.c-node": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.c-part": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.c-index]",
+   "says": "joined > (throws: VaultStateExistsError CALL_GUARD_VAULT_STATE_EXISTS)"
+  },
+  "n.first.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.c-other]",
+   "says": "joined > (throws: VaultNetworkError CALL_GUARD_VAULT_FOREIGN_NETWORK) > (VaultNetworkError)"
+  },
+  "n.first.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-same]",
+   "says": "(throws: VaultStateExistsError CALL_GUARD_VAULT_STATE_EXISTS) > joined"
+  },
+  "n.first.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-diff]",
+   "says": "joined"
+  },
+  "n.first.p-tab": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-tab]",
+   "says": "joined > (both are told that theirs is stored; what is there is the second one)",
+   "limit": "vault/README 12",
+   "silent": "loss"
+  },
+  "n.first.p-device": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-device]",
+   "says": "ok > joined > (0개를 썼어요 (all).) > (안 바꾼 것: … (diverged). the device and the backup went separat)"
+  },
+  "n.first.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.p-account]",
+   "says": "joined > (stored for the account the app was started with)",
+   "limit": "REFERENCE I28"
+  },
+  "n.first.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.s-fail]",
+   "says": "(start throws: Error ENOSPC) > joined > (throws: Error ENOSPC) > (throws: VaultStateExistsError CALL_GUARD_VAULT_STATE_EXISTS)"
+  },
+  "n.first.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.s-wiped]",
+   "says": "ok > (이 기기에는 비공개 상태가 없어요. 백업 파일이 있으면 먼저 복구해 주세) > joined > (0개를 썼어요 (all).) > (안 바꾼 것: … (diverged). the device and the backup went separat)"
+  },
+  "n.first.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.s-old]",
+   "says": "joined > (throws: VaultStateExistsError CALL_GUARD_VAULT_STATE_EXISTS)"
+  },
+  "n.first.v-silent": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.v-dust": {
+   "status": "never",
+   "why": "`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "vault/index.ts :: create"
+  },
+  "n.first.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.t-late]",
+   "says": "ok > joined > (1개를 썼어요 (all).) > (안 바꾼 것: … (diverged). the device and the backup went separat)"
+  },
+  "n.first.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.t-both]",
+   "says": "joined"
+  },
+  "n.first.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.t-frozen]",
+   "says": "joined"
+  },
+  "n.first.t-over": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.t-over]",
+   "says": "",
+   "why": "the network never answers, and join() of the example neither ends nor says anything",
+   "root": "R9"
+  },
+  "n.first.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.a-types]",
+   "says": "joined > (joined; no backup can be made of it, and the backup says so)"
+  },
+  "n.first.a-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.a-over]",
+   "says": "joined > (VaultStateExistsError)"
+  },
+  "n.first.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.a-nfc]",
+   "says": "joined > (PrivateStateDecryptionError)",
+   "limit": "28"
+  },
+  "n.recover.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.cut-before]",
+   "says": "(landed-untold)"
+  },
+  "n.recover.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.cut-after]",
+   "says": "(landed-untold)"
+  },
+  "n.recover.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.cut-landed]",
+   "says": "(landed-untold)"
+  },
+  "n.recover.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.power]",
+   "says": "ok > (nothing)"
+  },
+  "n.recover.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-refuse]",
+   "says": "showRefused WalletRefusedError > (refused-until-ttl) > ok"
+  },
+  "n.recover.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-silent]",
+   "says": "showPending pending > (resent)"
+  },
+  "n.recover.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-gone]",
+   "says": "showPending pending > (resent)"
+  },
+  "n.recover.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-lied]",
+   "says": "showRefused WalletRefusedError > (refused-landed)"
+  },
+  "n.recover.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (double-landing)",
+   "limit": "24"
+  },
+  "n.recover.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.c-node]",
+   "says": "showPending pending > (refused-until-ttl) > ok"
+  },
+  "n.recover.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.c-part]",
+   "says": "showPending undecidable > (fail-fallible)"
+  },
+  "n.recover.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > (offline)"
+  },
+  "n.recover.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.c-other]",
+   "says": "(foreign)"
+  },
+  "n.recover.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-same]",
+   "says": "ok > showBusy open > (nothing) > (nothing) > (nothing)"
+  },
+  "n.recover.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-diff]",
+   "says": "showPending pending > showBusy pending > (resent)"
+  },
+  "n.recover.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-tab]",
+   "says": "ok > showBusy open > (nothing)"
+  },
+  "n.recover.p-device": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-device]",
+   "says": "(2개를 썼어요 (all).) > (nothing)"
+  },
+  "n.recover.p-account": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.p-account]",
+   "says": "showPending pending > (as the other account: foreign) > showDone stored"
+  },
+  "n.recover.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.s-fail]",
+   "says": ""
+  },
+  "n.recover.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.s-wiped]",
+   "says": "(nothing)"
+  },
+  "n.recover.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.s-old]",
+   "says": "(landed-untold)"
+  },
+  "n.recover.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.v-silent]",
+   "says": "(event: stalled, proving) > (busy) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.recover.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.v-dust]",
+   "says": "showNotSent NotSentError > (nothing) > ok"
+  },
+  "n.recover.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok > (nothing)"
+  },
+  "n.recover.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.t-both]",
+   "says": "(busy) > ok"
+  },
+  "n.recover.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.t-frozen]",
+   "says": "(resent) > showDone stored > (the one that woke up: showPending busy)"
+  },
+  "n.recover.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.t-over]",
+   "says": "showPending pending > (expired) > ok"
+  },
+  "n.recover.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > (nothing) > ok"
+  },
+  "n.recover.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.a-over]",
+   "says": "ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it) > (nothing)",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.recover.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)",
+   "limit": "28",
+   "same": "n.call.a-nfc",
+   "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
+  },
+  "n.result.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.cut-before]",
+   "says": "(the value is there)"
+  },
+  "n.result.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.cut-after]",
+   "says": "(the value is there)"
+  },
+  "n.result.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.cut-landed]",
+   "says": "(the value is there)"
+  },
+  "n.result.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.power]",
+   "says": "ok"
+  },
+  "n.result.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-refuse]",
+   "says": "showRefused WalletRefusedError > ok > (the value is there)"
+  },
+  "n.result.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-silent]",
+   "says": "showPending pending > (the value is there)"
+  },
+  "n.result.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-gone]",
+   "says": "showPending pending > (the value is there)"
+  },
+  "n.result.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-lied]",
+   "says": "showRefused WalletRefusedError > (the value is there)"
+  },
+  "n.result.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok",
+   "limit": "24"
+  },
+  "n.result.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.c-node]",
+   "says": "showPending pending > ok > (the value is there)"
+  },
+  "n.result.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.c-part]",
+   "says": "showPending undecidable > (no value: it did not succeed)"
+  },
+  "n.result.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > (the value is there)"
+  },
+  "n.result.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.c-other]",
+   "says": "(the value is there)"
+  },
+  "n.result.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-same]",
+   "says": "ok > showBusy open > (the value is there)"
+  },
+  "n.result.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-diff]",
+   "says": "showPending pending > showBusy pending > (the value is there)"
+  },
+  "n.result.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-tab]",
+   "says": "ok > showBusy open > (the value is there)"
+  },
+  "n.result.p-device": {
+   "status": "red",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-device]",
+   "says": "(2개를 썼어요 (all).)",
+   "why": "in effect 2 times (after \"ok\")",
+   "root": "R3"
+  },
+  "n.result.p-account": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.p-account]",
+   "says": "ok > (the value is there)"
+  },
+  "n.result.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.s-fail]",
+   "says": ""
+  },
+  "n.result.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.s-wiped]",
+   "says": ""
+  },
+  "n.result.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.s-old]",
+   "says": "(the value is there)"
+  },
+  "n.result.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.v-silent]",
+   "says": "(event: stalled, proving) > (cancel: true) > showNotSent CallCancelledError > ok > (the value is there)"
+  },
+  "n.result.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.v-dust]",
+   "says": "showNotSent NotSentError > ok > (the value is there)"
+  },
+  "n.result.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok > (the value is there)"
+  },
+  "n.result.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.t-both]",
+   "says": "ok > (the value is there)"
+  },
+  "n.result.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.t-frozen]",
+   "says": "showDone stored > (the one that woke up: showPending busy) > (the value is there)"
+  },
+  "n.result.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.t-over]",
+   "says": "showPending pending > ok > (the value is there)"
+  },
+  "n.result.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok > (the value is there)"
+  },
+  "n.result.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.a-over]",
+   "says": "ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it) > (the value is there)",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.result.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)",
+   "limit": "28",
+   "same": "n.call.a-nfc",
+   "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
+  },
+  "n.cancel.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.cut-before]",
+   "says": "ok"
+  },
+  "n.cancel.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.cut-after]",
+   "says": "(cancel: handed-over) > showPending pending > showDone stored"
+  },
+  "n.cancel.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.cut-landed]",
+   "says": "(cancel: handed-over) > ok"
+  },
+  "n.cancel.power": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.power]",
+   "says": "(cancel: true) > ok"
+  },
+  "n.cancel.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.w-refuse]",
+   "says": "(cancel: true) > showNotSent NotSentError > ok"
+  },
+  "n.cancel.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.w-silent]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.w-gone]",
+   "says": "(cancel: true) > showNotSent NotSentError > ok"
+  },
+  "n.cancel.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.w-lied]",
+   "says": "(cancel: handed-over) > showPending pending > showDone stored"
+  },
+  "n.cancel.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (double-landing, )",
+   "limit": "24",
+   "same": "n.call.w-lied-late",
+   "why": "넘긴 뒤에는 그만둘 수 없어서(`handed-over`) 보통 호출과 같아요"
+  },
+  "n.cancel.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.c-node]",
+   "says": "showPending pending > ok"
+  },
+  "n.cancel.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.c-part]",
+   "says": "(cancel: handed-over) > showPending pending > ok"
+  },
+  "n.cancel.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.c-index]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.c-other]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-same]",
+   "says": "(cancel: true) > (cancel: true) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-diff]",
+   "says": "(cancel: true) > ok > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-tab]",
+   "says": "showBusy open > (cancel: true) > ok > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.p-device": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-device]",
+   "says": "(cancel: true) > ok"
+  },
+  "n.cancel.p-account": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.p-account]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.s-fail]",
+   "says": "(cancel throws: Error) > (cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.s-wiped": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.s-wiped]",
+   "says": "(pending() throws: Error ENOENT) > showBusy open > showNotSent NotSentError > (started again) > ok"
+  },
+  "n.cancel.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.s-old]",
+   "says": "(cancel: true) > (rc5: not sent) > ok"
+  },
+  "n.cancel.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.v-silent]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.v-dust]",
+   "says": "(cancel: true) > showNotSent NotSentError > ok"
+  },
+  "n.cancel.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.t-late]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.t-both]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.t-frozen]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.t-over]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.a-types": {
+   "status": "never",
+   "why": "`guard.cancel(key, { id })`은 앱의 값을 받지도 저장하지도 않아요",
+   "at": "src/guard.ts :: cancel("
+  },
+  "n.cancel.a-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.a-over]",
+   "says": "(cancel: true) > showNotSent CallCancelledError > ok"
+  },
+  "n.cancel.a-nfc": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.a-nfc]",
+   "says": "ok > (start: PrivateStateDecryptionError)",
+   "limit": "28",
+   "same": "n.call.a-nfc",
+   "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
+  },
+  "n.docs.cut-before": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.cut-before]",
+   "says": "showDone stored"
+  },
+  "n.docs.cut-after": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.cut-after]",
+   "says": "showDone stored"
+  },
+  "n.docs.cut-landed": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.cut-landed]",
+   "says": "showDone stored"
+  },
+  "n.docs.power": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.power]",
+   "says": "ok > (after the power cut the state counts 0, the chain 1)",
+   "limit": "21",
+   "silent": "loss"
+  },
+  "n.docs.w-refuse": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-refuse]",
+   "says": "showRefused WalletRefusedError > ok"
+  },
+  "n.docs.w-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-silent]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.docs.w-gone": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-gone]",
+   "says": "showPending pending > showDone stored"
+  },
+  "n.docs.w-lied": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-lied]",
+   "says": "showRefused WalletRefusedError > showDone stored"
+  },
+  "n.docs.w-lied-late": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-lied-late]",
+   "says": "showRefused WalletRefusedError > ok > (double-landing)",
+   "limit": "24"
+  },
+  "n.docs.c-node": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.c-node]",
+   "says": "showPending pending > ok"
+  },
+  "n.docs.c-part": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.c-part]",
+   "says": "showPending undecidable > showBusy undecidable"
+  },
+  "n.docs.c-index": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.c-index]",
+   "says": "showPending offline > showNotSent NotSentError > showDone stored"
+  },
+  "n.docs.c-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.c-other]",
+   "says": "showBusy foreign > showDone stored"
+  },
+  "n.docs.p-same": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-same]",
+   "says": "ok > showBusy open"
+  },
+  "n.docs.p-diff": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-diff]",
+   "says": "showPending pending > showBusy pending > showDone stored > ok"
+  },
+  "n.docs.p-tab": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-tab]",
+   "says": "ok > showBusy open"
+  },
+  "n.docs.p-device": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-device]",
+   "says": "",
+   "limit": "본체가 안 하는 일",
+   "silent": "loss"
+  },
+  "n.docs.p-account": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.p-account]",
+   "says": "ok > (it went out through the other account)",
+   "limit": "REFERENCE I28"
+  },
+  "n.docs.s-fail": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.s-fail]",
+   "says": "showNotSent NotSentError > ok > showPending offline > showDone stored"
+  },
+  "n.docs.s-wiped": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.s-wiped]",
+   "says": "(the state is gone)",
+   "limit": "본체가 안 하는 일",
+   "silent": "loss"
+  },
+  "n.docs.s-old": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.s-old]",
+   "says": "showDone stored"
+  },
+  "n.docs.v-silent": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.v-silent]",
+   "says": "(event: stalled, proving) > (Ctrl-C) > ok"
+  },
+  "n.docs.v-dust": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.v-dust]",
+   "says": "showNotSent NotSentError > ok"
+  },
+  "n.docs.t-late": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.t-late]",
+   "says": "(Ctrl-C) > ok"
+  },
+  "n.docs.t-both": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.t-both]",
+   "says": "ok"
+  },
+  "n.docs.t-frozen": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.t-frozen]",
+   "says": "showBusy open > (the one that woke up: ok)"
+  },
+  "n.docs.t-over": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.t-over]",
+   "says": "showPending pending > ok"
+  },
+  "n.docs.a-types": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.a-types]",
+   "says": "showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok"
+  },
+  "n.docs.a-over": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.a-over]",
+   "says": "ok > (written over, as the example has it)",
+   "limit": "27",
+   "silent": "loss"
+  },
+  "n.docs.a-nfc": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.a-nfc]",
+   "says": "(the journal reads both forms)"
+  },
+  "x.docs.claims": {
+   "status": "kept",
+   "test": "test/docs.check.ts",
+   "line": "console.log("
+  },
+  "x.docs.run": {
+   "status": "kept",
+   "test": "test/docs.run.unit.ts",
+   "line": "console.log("
+  },
+  "x.docs.brag": {
+   "status": "blank",
+   "why": "사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요"
+  },
+  "x.tool.audit": {
+   "status": "kept",
+   "test": "test/audit.unit.ts",
+   "line": "C-call-no-journal"
+  },
+  "x.tool.flow": {
+   "status": "kept",
+   "test": "test/flow.run.ts",
+   "line": "console.log("
+  },
+  "x.tool.lab": {
+   "status": "kept",
+   "test": "test/lab/injection.unit.ts",
+   "line": "console.log("
+  },
+  "x.harness.models": {
+   "status": "blank",
+   "why": "변이가 시험을 빨갛게 하는지(기준 9)로만 봐요. 저장소의 모양이나 \"값 없음\"을 0으로 세는지 보는 검사는 없어요"
+  },
+  "x.api.recipient": {
+   "status": "kept",
+   "test": "test/start.unit.ts",
+   "line": "callTxWith: the recipient key is passed on"
+  },
+  "x.api.assert": {
+   "status": "kept",
+   "test": "test/accept.unit.ts",
+   "line": "I142: a failed assert is contract-refused"
+  },
+  "x.api.release": {
+   "status": "kept",
+   "test": "test/release.unit.ts",
+   "line": "cancelled while the wallet was asked: released"
+  },
+  "x.api.window": {
+   "status": "kept",
+   "test": "test/wallet-window.unit.ts",
+   "line": "two tabs, two contracts, pressed together"
+  },
+  "x.api.scope": {
+   "status": "kept",
+   "test": "test/upgrade.unit.ts",
+   "line": "ok("
+  },
+  "x.api.resolve": {
+   "status": "kept",
+   "test": "test/settle.unit.ts",
+   "line": "resolve"
+  },
+  "x.api.block1": {
+   "status": "kept",
+   "test": "test/silent.unit.ts",
+   "line": "no block 1 yet"
+  },
+  "x.api.open": {
+   "status": "kept",
+   "test": "test/told.unit.ts",
+   "line": "open({ id }) with the id of a call that landed"
+  },
+  "x.api.kdf": {
+   "status": "kept",
+   "test": "test/backup-first.unit.ts",
+   "line": "I160: one key derivation per account"
+  }
+ }
+}
