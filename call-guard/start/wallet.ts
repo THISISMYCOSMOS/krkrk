@@ -38,7 +38,7 @@ export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: num
     };
     const gone = turn.over.then(() => { over = true; clear(); no(new Error('call-guard/start: this request ended while it waited for its turn at the wallet')); }, () => {});
     /** Holds the lock until the wallet answered, the request is over, or it has had its time. */
-    const mine = async () => { if (asked || over) return; go(); let x: ReturnType<typeof setTimeout> | undefined; await Promise.race([answered, gone, new Promise((r) => { x = setTimeout(r, holdMs); (x as { unref?: () => void }).unref?.(); })]); clearTimeout(x); };
+    const mine = async () => { if (asked || over) return; go(); let x: ReturnType<typeof setTimeout> | undefined; const long = new Promise((r) => { x = setTimeout(r, holdMs); }); (x as { unref?: () => void } | undefined)?.unref?.(); await Promise.race([answered, gone, long]); clearTimeout(x); };
     void (async () => {
       if (!locks) return go();
       if (await locks.request(LINE, { mode: 'exclusive', ifAvailable: true }, async (free) => { if (free) await mine(); return !!free; })) return;

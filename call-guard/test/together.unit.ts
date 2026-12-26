@@ -67,11 +67,11 @@ await scene(async () => {
 
 // ---- 4. stopped by the person while the envelope is being written
 await scene(async () => {
-  for (const what of ['payment', 'call', 'steps'] as const) {
-    const w = new Together(); w.more = { timing: { stallMs: 10 } }; const s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); await wait(40); w.p.shelf.slowMs = 250; const n = w.p.shelf.asked, press = (): Promise<any> => (what === 'payment' ? pay(s) : what === 'call' ? c.callTx.reveal(1n) : c.steps(NAME, THREE));
+  for (const what of ['payment', 'payment, reloaded', 'call', 'steps'] as const) {
+    const w = new Together(), paid = what.startsWith('payment'); w.more = { timing: { stallMs: 10 } }; let s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); await wait(40); w.p.shelf.slowMs = 250; const n = w.p.shelf.asked, press = (): Promise<any> => (paid ? pay(s) : what === 'call' ? c.callTx.reveal(1n) : c.steps(NAME, THREE));
     const p = press(); await until('the envelope is on its way', () => w.p.shelf.asked > n); let row: Recovery | undefined; await until('a way to stop', () => !!(row = s.rows.findLast((x) => x.cancel))); await row!.cancel!(); const r = plain(await p); assert.equal(said(r).replace(/^1: /, ''), 'not-sent cancelled again', what);
-    w.p.shelf.slowMs = 0; await wait(300); assert.equal(sent(w.io).length + w.d.handed.length, 0, `${what}: the envelope came, and nothing goes`); assert.deepEqual([...s.told(), ...about(await s.recover())], [], what);
-    const again = await press(); assert.equal(said(again), 'ok'); assert.deepEqual(what === 'payment' ? [w.bob(), w.d.asked, w.d.handed.length] : [w.a.times().join()], what === 'payment' ? [5n, 1, 1] : [what === 'call' ? '1,0,0' : '1,1,1']); s.stop();
+    w.p.shelf.slowMs = 0; await wait(300); assert.equal(sent(w.io).length + w.d.handed.length, 0, `${what}: the envelope came, and nothing goes`); assert.deepEqual([...s.told(), ...about(await s.recover())], [], what); if (what === 'payment, reloaded') { s.stop(); s = await w.again(); assert.deepEqual(about(s.recovered), [], 'nor by the next page'); }
+    const again = await press(); assert.equal(said(again), 'ok'); assert.deepEqual(paid ? [w.bob(), w.d.asked, w.d.handed.length] : [w.a.times().join()], paid ? [5n, 1, 1] : [what === 'call' ? '1,0,0' : '1,1,1']); s.stop();
   }
   return 'cancelled while the envelope is being written: a payment, a call, a step are not sent, also when the envelope is there after all; pressed again each goes once';
 });
@@ -83,7 +83,10 @@ await scene(async () => {
   const o = await w.other(b.code, { store: false, text: await f.file.text() }); assert.ok(o.r.ok); assert.equal(said(await pay(o.s)), 'already-done saved'); assert.equal(w.bob(), 5n); o.s.stop();
   // steps of a contract without private state alike; with private state the file has to hold it first
   const c = await room(s, { plain: true }); assert.equal(said(await c.steps(NAME, THREE)), 'ok'); const v = await room(s, { fresh: true }); const r = plain(await v.steps('b', THREE)); assert.equal(said(r), `1: ${STOPPED}`); assert.equal(typeof r.setUp, 'function', 'steps give the button too'); assert.match(r.advice.text, /in no backup file yet/); s.stop();
-  return 'files saved by hand: a payment and steps without private state wait for the code to be asked back, not for a file; the notice asks for the file, and it knows the payment';
+  { // the file window, whose permission ended with the last tab: the press asks for it, and a "no" costs no second transaction
+    const v = new Together({ paper: true }), p = v.paper!; v.more = QUICK; const t = await v.open(); await v.p.ready(t); t.stop(); p.permission = 'prompt'; p.onAsk = 'denied'; const u = await v.again(); assert.equal(said(await pay(u)), STOPPED); assert.deepEqual([p.asked, v.d.asked, v.d.handed.length], [1, 1, 0]); p.permission = 'prompt'; p.onAsk = 'granted'; assert.equal(said(await pay(u)), 'ok'); assert.deepEqual([p.asked, v.d.asked, v.d.handed.length, v.bob()], [2, 1, 1, 5n]); u.stop();
+  }
+  return 'files saved by hand: a payment and steps without private state wait for the code to be asked back, not for a file; the notice asks for the file, and it knows the payment; a file window whose permission ended is asked for by the press of a payment too';
 });
 
 // ---- 6. two devices
@@ -92,7 +95,7 @@ await scene(async () => {
     for (const same of [true, false]) {
       const w = new Together(), s = await w.open(), code = await w.p.ready(s); await room(s, { fresh: true }); await until('there', () => w.puts > 0); await wait(30); const b = await w.other(code); assert.ok(b.r.ok, b.r.advice.text); assert.equal(said(await pay(b.s, same ? ORDER : 'theirs')), 'ok');
       const r = plain(await pay(s)); assert.equal(said(r), ELSEWHERE); assert.equal(typeof r.setUp, 'function'); assert.equal(w.d.handed.length, 0); await wait(10); assert.deepEqual(s.told(), []); assert.equal(said(await pay(s)), ELSEWHERE); assert.equal(w.d.asked, 1, 'known by now: the wallet is not asked again');
-      const back = await s.takeOver(); assert.ok(back.ok, `${back.advice.code}: what was never sent does not make two histories`); await wait(10); assert.deepEqual(s.told().filter((x) => x.startsWith('pending')), [], 'and is not said to be on its way'); assert.equal(said(await pay(s)), same ? 'already-done saved' : 'ok'); assert.deepEqual([w.bob(), w.d.handed.length], same ? [5n, 0] : [10n, 1]);
+      const back = await s.takeOver(); assert.ok(back.ok, `${back.advice.code}: what was never sent does not make two histories`); assert.ok(back.report!.rows.every((x) => !('verify' in x)), 'and the report holds nothing of what was compared'); await wait(10); assert.deepEqual(s.told().filter((x) => x.startsWith('pending')), [], 'and is not said to be on its way'); assert.equal(said(await pay(s)), same ? 'already-done saved' : 'ok'); assert.deepEqual([w.bob(), w.d.handed.length], same ? [5n, 0] : [10n, 1]);
       assert.equal(said(await pay(b.s, 'third')), ELSEWHERE, 'now the other one is behind'); s.stop(); b.s.stop();
     }
   }
@@ -111,7 +114,10 @@ await scene(async () => {
   }
   { // what did go on both sides is still two histories: said, and nothing is taken away
     const w = new Together(); w.more = { timing: { ...QUICK.timing, fileMs: 300 } }; const s = await w.open(), code = await w.p.ready(s), c = await room(s, { fresh: true }); await assert.rejects(c.steps(NAME, [THREE[0], async () => { throw new Error('stop'); }, THREE[2]])); await wait(40); const b = await w.other(code, { hooks: { nextState: (x: any) => ({ ...x, votes: x.votes + 1, by: 'the other one' }) } }), bc = await room(b.s);
-    w.p.shelf.mode = 'silent'; const list: Step[] = [THREE[0], THREE[1], async () => { throw new Error('stop'); }]; await assert.rejects(c.steps(NAME, list)); w.p.shelf.mode = 'up'; await assert.rejects(bc.steps(NAME, [THREE[0], async () => { throw new Error('stop'); }, THREE[2]])); assert.equal(said(await bc.callTx.claimProceeds(1n)), 'ok'); const back = await s.takeOver(); assert.ok(!back.ok); assert.equal(back.advice.code, 'backup-parted'); s.stop(); b.s.stop();
+    w.p.shelf.mode = 'silent'; const list: Step[] = [THREE[0], THREE[1], async () => { throw new Error('stop'); }]; await assert.rejects(c.steps(NAME, list)); w.p.shelf.mode = 'up'; await assert.rejects(bc.steps(NAME, [THREE[0], async () => { throw new Error('stop'); }, THREE[2]])); assert.equal(said(await bc.callTx.claimProceeds(1n)), 'ok'); const back = await s.takeOver(); assert.ok(!back.ok); assert.equal(back.advice.code, 'backup-parted'); assert.ok(back.report!.rows.every((x) => !('verify' in x))); assert.equal((await record(s, RECORD)).done.length, 2, 'what is done here stays known'); s.stop(); b.s.stop();
+    // steps that went from both, and a payment that went from both (files saved by hand: no place that both write to)
+    const v = new Together(), a = await v.open(undefined, { more: { timing: { ...QUICK.timing, fileMs: 300, waitMs: 60 } } }), vcode = await v.p.ready(a), ac = await room(a, { fresh: true }); await assert.rejects(ac.steps(NAME, [THREE[0], async () => { throw new Error('stop'); }, THREE[2]])); await wait(40); const o = await v.other(vcode, { more: { timing: { waitMs: 60 } } }), oc = await room(o.s); v.later(); v.p.shelf.mode = 'silent'; const waits: any = await ac.steps(NAME, THREE); assert.equal(said(waits), '2: waiting checking'); assert.equal(waits.backup, 'behind', 'and that no backup knows it'); v.p.shelf.mode = 'up'; assert.equal(said(await oc.steps(NAME, THREE)), '2: waiting checking'); const mine = (await record(a, RECORD)).going[0].id, over = await a.takeOver(); assert.ok(!over.ok); assert.equal((await record(a, RECORD)).going[0].id, mine, 'the one that went from here is looked for on'); a.stop(); o.s.stop();
+    const f = new Together({ later: true }), hand = { store: false, more: { timing: { waitMs: 60 } } }, x = await f.open(undefined, hand), fcode = await f.p.ready(x); await room(x, { fresh: true }); const first = await x.makeBackup(); if (!first.ok) throw 0; const y = await f.other(fcode, { ...hand, text: await first.file.text() }); assert.ok(y.r.ok); for (const z of [x, y.s]) assert.equal(said(await pay(z)), 'waiting checking again'); const theirs = await y.s.makeBackup(); if (!theirs.ok) throw 0; const id = (await record(x, PAYMENT)).going.id, r = await x.restoreBackup(theirs.file, fcode); assert.ok(!r.ok); assert.equal(r.advice.code, 'backup-parted'); assert.equal((await record(x, PAYMENT)).going.id, id); x.stop(); y.s.stop();
   }
   return 'two devices: the one that was left behind finds out before a payment or a step goes; takeOver() then brings the other one\'s, also where this one had made (or begun) the same thing without sending it; what really went on both stays "parted"';
 });
@@ -141,6 +147,9 @@ await scene(async () => {
     s.stop();
     // stopped, reloaded, and the store back: nothing is taken for a step that is on its way
     if (!plainly) continue; const v = new Together(); v.more = QUICK; const t = await v.open(); await v.p.ready(t); v.p.shelf.mode = mode; const vc = await room(t, { plain: true }); assert.equal(said(await vc.steps(NAME, THREE)), `1: ${STOPPED}`); t.stop(); v.p.shelf.mode = 'up'; const u = await v.again(); assert.deepEqual(about(u.recovered), []); assert.equal(said(await (await room(u, { plain: true })).steps(NAME, THREE)), 'ok'); assert.deepEqual(v.a.times(), [1, 1, 1]); u.stop();
+  }
+  { // no backup at all: stopped at the press, before anything is built
+    const w = new Together(), s = await w.open(), c = await room(s, { plain: true }), calls = () => w.d.life.steps.filter((x) => x.startsWith('calls')).length, n = calls(), r = plain(await c.steps(NAME, THREE)); assert.equal(said(r), `1: ${STOPPED}`); assert.equal(typeof r.setUp, 'function'); assert.equal(calls(), n); s.stop();
   }
   return 'steps while the store does not answer: without private state the first one is not sent and is not taken for one that is on its way; with it they go as any later request does, and the notice says what is missing';
 });
@@ -235,12 +244,16 @@ await scene(async () => {
       if (when === 'never') w.lands(); w.later(false); w.more = {}; const landed = w.a.times();
       const text = w.there; if (!text) assert.deepEqual(landed, [0, 0, 0], `${what}: nothing went without an envelope`);
       else { const b = await w.other(code); assert.ok(b.r.ok, `${what}: ${b.r.advice.text}`); const bc = plainly ? await room(b.s, { plain: true }) : await room(b.s); for (const r of b.s.recovered) await r.acknowledge?.(); let r = await bc.steps(NAME, THREE); if (!r.ok && r.sendAgain) { twice++; r = await bc.steps(NAME, THREE); } assert.equal(said(r), 'ok', what); assert.deepEqual(w.a.times(), [1, 1, 1], what); b.s.stop(); }
+      if (plainly || cut % 4 === 0) { // the same cut, and the device is not lost: what it wrote for itself alone is there too
+        const v = new Together({ later: when === 'never' }); v.more = { timing: { waitMs: when === 'now' ? 1_000 : 40, laterMs: 1_000 } }; const t = await v.open(); await v.p.ready(t); const tc = await room(t, { fresh: true, plain: plainly }); if (plainly) await t.vault.forContract(SPEC.contractAddress).get('x'); await wait(5); const l = v.d.life; l.at = l.steps.length + cut; let over = false; tc.steps(NAME, THREE).catch(() => null).then(() => { over = true; }); await until('it ended or died', () => over || l.dead, 20_000); await wait(2); t.stop(); if (when === 'never') v.lands(); v.later(false); v.more = {};
+        const u = await v.again(), uc = await room(u, plainly ? { plain: true } : {}); for (const r of u.recovered) await r.acknowledge?.(); let r = await uc.steps(NAME, THREE); if (!r.ok && r.sendAgain) r = await uc.steps(NAME, THREE); assert.equal(said(r), 'ok', `${what}, opened again`); assert.deepEqual(v.a.times(), [1, 1, 1], `${what}, opened again`); u.stop();
+      }
       if (!dead) break; cuts++;
     }
     assert.ok(cuts > 15, `${cuts}`); lines.push(`${plainly ? 'no private state' : 'private state'}, ${when}: ${cuts} cuts${twice ? `, ${twice} took a second press` : ''}`);
   }
   // the nine points of steps.fixture.ts, on another device each
   for (const plainly of [false, true]) for (const point of POINTS) { const w = new Together(), s = await w.open(), code = await w.p.ready(s), c = await room(s, { fresh: true, plain: plainly }); await wait(5); await cutAt(w.d, w.a, point, () => c.steps(NAME, THREE)); s.stop(); w.lands(); const b = await w.other(code); assert.ok(b.r.ok); assert.equal(said(await (await room(b.s, { plain: plainly })).steps(NAME, THREE)), 'ok', point.name); assert.deepEqual(w.a.times(), [1, 1, 1], point.name); b.s.stop(); }
-  return `three steps, killed before each write or at nine points, and gone on with on another device with the code: each step landed once (${lines.join('; ')})`;
+  return `three steps, killed before each write or at nine points, and gone on with on another device with the code, or by the same one: each step landed once (${lines.join('; ')})`;
 });
 console.log(`together unit: ${passed} ok`);

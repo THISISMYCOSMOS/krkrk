@@ -422,7 +422,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       // the record of the steps names its transactions now. With backup: 'first' the envelope that hold() wrote a moment ago has them already (in the
       // journal's entry, or in the record itself): looked at before the record changes, so that one request is one write
       const file = () => backups.beforeHandOver(t.backupMs ?? 1500);
-      if (backupFirst) { await file(); await steps.handing(); } else { await steps.handing(); await file(); }
+      if (backupFirst) await file();
+      await steps.handing(); if (!backupFirst) await file();
       return given.midnightProvider.submitTx(tx);
     };
   }
@@ -539,7 +540,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
-    timing: t, during: backups.during, ...(backupFirst ? { ready: () => backups.gate({ deploy: true }), hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
+    timing: t, during: backups.during, ...(backupFirst ? { ready: () => backups.gate({ deploy: true, again: true }), hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
     entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open }) } : {}) });

@@ -123,7 +123,7 @@ export function createTransfers(d: TransferDeps) {
   /** Payments a press of this page is making now, by slot: that press says how they end. */
   const making = new Set<string>();
   /** By slot: whether the press there has ended (cancelled, say) while something it waited for goes on. */
-  const presses = new Map<string, { over: boolean }>();
+  const presses = new Map<string, () => boolean>();
   /** By finalized transaction: its bytes as the wallet gave them, and the id this device knows it by. */
   const given = new WeakMap<object, { hex: string; id: string }>();
   let stopped = false, waiting: Recovery[] = [];
@@ -173,8 +173,8 @@ export function createTransfers(d: TransferDeps) {
   }
   /** Right before the bytes go. What was with the wallet before waits for no backup: the envelope of its first time held it, and nobody else sends it on (I185). */
   async function held({ id, key, contractAddress: address }: JournalEntry): Promise<void> {
-    const press = presses.get(key); if (await unsentAt(address) !== id) return;
-    await d.hold?.(address); if (!press?.over) await unsent(address);
+    const over = presses.get(key); if (await unsentAt(address) !== id) return;
+    await d.hold?.(address); if (!over?.()) await unsent(address);
   }
   /** The guard, when there can be a payment to settle on this device; else null. */
   const known = async () => { const j = made || await d.exists() ? d.journal() : null; return j ? guardOf(j) : null; };
@@ -257,7 +257,7 @@ export function createTransfers(d: TransferDeps) {
       const p = await read(address); if (fits(p)) return p;
       throw named('PaymentMismatchError', 'this paymentId was used before with another recipient, token or amount; not sent. Give each payment a paymentId of its own');
     };
-    let ended: unknown; const me = { over: false }; presses.set(key, me); // ended: what last() threw, as thrown
+    let ended: unknown, over = false; presses.set(key, () => over); // ended: what last() threw, as thrown
     try {
       await accountHere(); await vault.checkNetwork();
       let was = await here();
@@ -281,7 +281,7 @@ export function createTransfers(d: TransferDeps) {
         if (!on) await unsent(address, entry.id);
         await vault.update<Payment>(address, PAYMENT, (p) => {
           // cancelled meanwhile, or another device's record came in: that one counts (I183: only what is written here is handed over)
-          if (me.over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
+          if (over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
           return on ? p! : { v: 1, paymentId, outputs, at: entry.createdAt, going: { id: entry.id, tx: info.hex, ...facts.get(f)! } };
         });
       };
@@ -296,7 +296,7 @@ export function createTransfers(d: TransferDeps) {
       const e = ended ?? (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
       return no(adviceForPaymentError(e, ctx, minutesLeft(now)), error);
     } finally {
-      me.over = true; presses.delete(key);
+      over = true; presses.delete(key);
       // made, and with nobody: no entry says that it is on its way. The record keeps it: the next press takes it up, without another window of the wallet
       const p = await read(address).catch(() => null); if (p?.going && await unsentAt(address).catch(() => undefined) === p.going.id) await journal.remove(key, p.going.id).catch(() => {});
     }
@@ -311,8 +311,8 @@ export function createTransfers(d: TransferDeps) {
 
   return {
     check,
-    /** This payment may be under way, or it is paid. Not: it was only made here, and never went. */
-    begun: async (paymentId: string): Promise<boolean> => { const address = placeOf(paymentId), p = await read(address); return p !== null && (p.going === undefined || await unsentAt(address) !== p.going.id); },
+    /** There is a record of this payment here: it may be under way, or paid. (Or it was only made: then hold() stops it.) */
+    begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
     /** Two devices each have a record of this payment. true: the one here is of a payment that never went, so the other one counts. */
     yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
     async transfer(spec: TransferSpec): Promise<TransferOutcome> {

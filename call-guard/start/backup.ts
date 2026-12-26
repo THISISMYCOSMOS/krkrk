@@ -425,11 +425,11 @@ export function createBackups(d: BackupDeps) {
    * I161: at a press, before anything is built or the wallet asked. A request that is open there is never stopped here: this press may be
    * the one that settles it or sends it on, or hears that it landed (what it would send anew, hold() stops). Throws BackupFirstError.
    */
-  async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean> }): Promise<void> {
+  async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean>; /** The same press came by before: it is not asked for the permission twice. */ again?: true }): Promise<void> {
     if (!d.first) return;
     await adopt();
     // the permission of the file ends with the last tab of the site: this press may ask for it (a "no" does not stop the request)
-    if (d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await d.auto.ask().catch(() => {});
+    if (!at.again && d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await d.auto.ask().catch(() => {});
     const why = await notReady(at.address, !!at.deploy); if (!why) return;
     const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => e.scope === vault.scope) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why);
@@ -679,14 +679,15 @@ export function createBackups(d: BackupDeps) {
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
         try {
+          const sides = new Map<string, Partial<Record<'device' | 'backup', unknown>>>(); // of what parted, for yields(): nothing of it stays in the report
           const keys = known ?? await ring(code), context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
-            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); } };
-          const sides = new Map<string, Partial<Record<'device' | 'backup', unknown>>>(); // of what parted, for yields(): nothing of it stays in the report
-          let report = await importBackup(text, { ...context, verify: async (state, at) => { if (at.privateStateId === PAYMENT || at.privateStateId === STEPS) sides.set(`${at.contractAddress} ${at.privateStateId}`, { ...sides.get(`${at.contractAddress} ${at.privateStateId}`), [at.side]: state }); } });
-          for (const r of report.rows) delete r.verify;
+            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); },
+            verify: async (state, at) => { const slot = `${at.contractAddress} ${at.privateStateId}`; if (at.privateStateId === PAYMENT || at.privateStateId === STEPS) sides.set(slot, { ...sides.get(slot), [at.side]: state }); } };
+          let report = await importBackup(text, context);
           const anew = await takeTheirs(report, sides);
           if (anew) report = await importBackup(text, context, anew);
+          for (const r of report.rows) delete r.verify;
           const had = new Set((await read())?.took);
           // what took the place of a first state nothing was ever done with came in as onto an empty device
           const s = sayOfReport(anew ? { ...report, rows: report.rows.map((r) => (r.key && Object.hasOwn(anew, r.key) && r.changed ? { ...r, verdict: r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) } : report, (hash) => had.has(hash));
