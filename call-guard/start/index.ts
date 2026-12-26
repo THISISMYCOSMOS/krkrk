@@ -148,6 +148,8 @@ export interface StartEnvironment {
   autoFile?: AutoFile;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
+  /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
+  code?: string;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
   timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
@@ -350,6 +352,8 @@ export interface StartSession {
   readonly deployGuard: ReturnType<typeof createCallGuard> | undefined;
   /** Stops the built-in watch. */
   stop(): void;
+  /** For a program that ends by itself (Node): what is still to be written into the backup is written, 10 seconds at most, then stop(). Never throws. */
+  close(): Promise<void>;
 }
 
 /**
@@ -528,7 +532,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
-    keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
+    ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
@@ -778,6 +782,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
   };
 
+  const stop = () => { ended = true; watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); };
   return {
     async join(spec, { adopt } = {}) {
       checkSpec(spec);
@@ -847,6 +852,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { ended = true; watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); },
+    stop, close: async () => { await backups.finish(); stop(); },
   };
 }

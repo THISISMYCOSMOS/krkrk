@@ -1,0 +1,142 @@
+// call-guard/start/node: startCallGuard() for a Node app (a server, a worker, a script, CI). The same start path as in the browser, not
+// a second one (INVARIANTS I222-I225): what a tab finds in the browser is made of files under one folder, for every process and worker
+// thread that shares it. What differs is who "the person" is. In a browser somebody reads a code, writes it down and gives a part of it
+// back. Here that is the operator, once: at a terminal, or as a secret the app is started with (recoveryCode). The rule stays the same:
+// no request on private state leaves before a backup of it is somewhere else and somebody has the code.
+//   <dir>/<name>-call-guard/journal, deploys, payments   the open requests          level    the official private state store
+//                          /copies                       the second place of every value     locks    see filelocks.ts
+import { mkdirSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { FileJournalStore } from '../src/journal/file.ts';
+import { thisOwner } from '../src/lock/owner.ts';
+import { BUSY, type Liveness } from '../src/core/types.ts';
+import { passwordOk } from '../portable/index.ts';
+import type { LockManagerLike, Vault } from '../vault/index.ts';
+import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNeed, type BackupScreen, type BackupStore, type Lang, type StartEnvironment, type StartOptions, type StartSession } from './index.ts';
+import { drawCode, readCode } from './code.ts';
+import { fileLocks } from './filelocks.ts';
+import { fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
+import { terminalScreen } from './terminal.ts';
+
+export * from './index.ts';
+export { folderStore, terminalScreen, drawCode as newRecoveryCode };
+
+type Given = string | (() => string | Promise<string>);
+export interface NodeStartOptions extends StartOptions {
+  /** Where everything of this app is kept on this machine. A folder of its own on a disk that stays (not a container's own layer), shared by the processes of one app. */
+  dir: string;
+  /** What everything in `dir` is locked with: 16 characters or more, from a secret of the machine. Never changes for the same folder. The same letters typed in another Unicode form are the same password. */
+  password: Given;
+  /** Where the backups go: a folder on another disk, a mounted share. Or give backupStore. The folder it is in must be there. */
+  backupDir?: string;
+  /**
+   * The recovery code from a secret, for a program that has nobody to show one to. Make it once with `npx call-guard code` and keep it where the
+   * backups are not. A new machine that is given the same code and the same backups goes on from the newest one by itself, before its first
+   * request; a machine that was in use before never takes over from another one by itself (takeOver()).
+   */
+  recoveryCode?: Given;
+  /** Where a code is shown once and asked back when there is no recoveryCode. Default: the terminal, when there is one. false: nowhere. */
+  screen?: BackupScreen | false;
+}
+/** For tests and tools: StartEnvironment, and a look at the pieces before they are used. */
+export type NodeEnvironment = StartEnvironment & { wrap?: (made: StartEnvironment) => StartEnvironment };
+
+const SAYS = {
+  noPlace: {
+    ko: "보내기 전에 백업을 둘 곳이 필요해요. backupDir에 다른 디스크의 폴더를 주거나 backupStore를 주세요. 잃어도 되는 데이터면 backup: 'remind'를 적으세요.",
+    en: "Requests wait for a backup, and there is no place for one. Give backupDir (a folder on another disk) or backupStore. For data you can lose write backup: 'remind'.",
+  },
+  noCode: {
+    ko: '복구 코드를 보여 줄 화면이 없어요. `npx call-guard code`로 코드를 한 번 만들어 비밀 저장소에 넣고 recoveryCode로 주세요. 터미널에서 한 번 켜서 적어 두어도 돼요.',
+    en: 'There is no screen to show the recovery code on. Make one with `npx call-guard code`, keep it with your secrets and give it as recoveryCode. Or start the app once at a terminal and write the code down there.',
+  },
+  notACode: {
+    ko: 'recoveryCode가 복구 코드가 아니에요. `npx call-guard code`가 준 것을 그대로 넣어 주세요.',
+    en: 'recoveryCode is not a recovery code. Give exactly what `npx call-guard code` printed.',
+  },
+  otherCode: {
+    ko: '이 폴더의 백업은 다른 복구 코드로 잠겨 있어요. 처음에 쓰던 코드를 recoveryCode로 주세요. 코드는 바꿀 수 없어요.',
+    en: 'The backups of this folder are locked with another recovery code. Give the one it was started with as recoveryCode. A code cannot be changed.',
+  },
+  otherPassword: {
+    ko: '이 폴더는 다른 비밀번호로 잠겨 있어요. 처음에 쓰던 비밀번호를 주세요. 지운 것은 없어요.',
+    en: 'This folder is locked with another password. Give the one it was started with. Nothing was removed.',
+  },
+  weakPassword: {
+    ko: '비밀번호가 약해요. 16자 이상으로, 대문자·소문자·숫자·기호 가운데 셋 이상을 섞고, 같은 글자나 이어지는 글자를 넷 이상 잇지 마세요.',
+    en: 'The password is too weak: 16 characters or more, three of upper case, lower case, digits and signs, and no four equal or consecutive ones in a row.',
+  },
+} satisfies Record<string, Record<Lang, string>>;
+
+/** One lock per private state, held by whoever is at work on it (as lock/weblocks.ts): who gets it knows that nobody else is. */
+const livenessOf = (locks: LockManagerLike): Liveness => ({
+  me: thisOwner, alive: () => false,
+  withLock: (key, fn) => locks.request(`call-guard:${key}`, { ifAvailable: true }, (lock): any => (lock ? fn() : BUSY)),
+});
+const inside = (a: string, b: string) => { const r = path.relative(b, a); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+const valueOf = async (g: Given | undefined): Promise<string | undefined> => (typeof g === 'function' ? g() : g);
+
+/**
+ * startCallGuard() in Node: `const cg = await startCallGuardNode({ providers, name, indexerUri, dir, password, backupDir, recoveryCode })`. The
+ * session is the same one. A program that ends by itself calls `await cg.close()` at its end.
+ */
+export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnvironment = {}): Promise<StartSession> {
+  if (!opts || typeof opts !== 'object') throw new Error('call-guard/start/node: startCallGuardNode({ providers, name, indexerUri, dir, password })');
+  const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, ...own } = env;
+  if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
+  if (typeof opts.name !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(opts.name)) throw new Error('call-guard/start: name must be 1-64 letters, digits, ".", "_" or "-"');
+  if (backupDir !== undefined && (typeof backupDir !== 'string' || !backupDir)) throw new Error('call-guard/start/node: backupDir must be a folder');
+  if (backupDir !== undefined && opts.backupStore) throw new Error('call-guard/start/node: give backupDir or backupStore, not both');
+  const lang: Lang = opts.lang ?? (String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
+  const no = (what: keyof typeof SAYS, why: string, code: AdviceCode = 'app-config', cause?: unknown) => new StartError({ kind: 'show', code, text: SAYS[what][lang] }, new Error(why, { cause }));
+  const typed = await valueOf(given);
+  if (typeof typed !== 'string' || !typed) throw new Error('call-guard/start/node: password is required (from a secret of this machine)');
+  const password = typed.normalize('NFC'); if (!(await passwordOk(password))) throw no('weakPassword', 'the password is refused by the policy of the official private state store');
+  const first = opts.backup !== 'remind', wanted = await valueOf(recoveryCode), code = wanted === undefined || wanted === '' ? undefined : await readCode(wanted);
+  if (code === null) throw no('notACode', 'recoveryCode cannot be read');
+  if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
+
+  const root = path.join(path.resolve(dir), `${opts.name}-call-guard`), at = (x: string) => path.join(root, x); mkdirSync(root, { recursive: true, mode: 0o700 });
+  let store: BackupStore | undefined = opts.backupStore;
+  if (backupDir !== undefined) {
+    const b = path.resolve(backupDir);
+    try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw new Error(`call-guard/start/node: backupDir ${b} cannot be made (is the disk or the share it is on there?)`, { cause: e }); }
+    if (inside(realpathSync(b), realpathSync(path.resolve(dir)))) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other');
+    store = folderStore(b);
+  }
+  const locks = own.locks ?? fileLocks(at('locks')), copies = fileCopies(at('copies'), password);
+  try { await copies.ready(); } catch (e) { if (e instanceof WrongPasswordError) throw no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e); throw e; }
+  const made: StartEnvironment = {
+    journal: new FileJournalStore(at('journal'), password), deployJournal: new FileJournalStore(at('deploys'), password), transferJournal: new FileJournalStore(at('payments'), password),
+    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, ...(code ? { code } : {}), ...own,
+  };
+  const pieces = wrap ? wrap(made) : made;
+
+  let vault!: Vault, cg!: StartSession;
+  /** What start/backup.ts keeps (Kept): only read here. */
+  const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; confirmed?: unknown; other?: string; without?: string }>('backup');
+  const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
+  const terminal = asked === undefined && process.stdin.isTTY && process.stdout.isTTY ? terminalScreen({ lang }) : undefined, screen = asked || terminal;
+  const byItself = !!store && (!!code || !!(screen?.showCode && screen.ask));
+  let running: Promise<Advice | null> | undefined;
+  /** Does what the button of a backup screen does, with the code of the secret or at the terminal. null: a request can go. */
+  const prepare = (): Promise<Advice | null> => (running ??= (async () => {
+    const k = await kept(); if (isReady(k) && !k?.other) return null;
+    if (k?.other) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice; // a machine that was in use: only takeOver() goes on here
+    const r = await cg.setUpBackup({ with: 'store', ...(code ? {} : screen as BackupScreen) }); if (!r.ok) return r.advice;
+    if (r.confirmed) return null; if (!code) return r.advice;
+    const c = await cg.confirmCode(code); return c.ok ? null : c.advice;
+  })().finally(() => { running = undefined; }));
+  const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
+
+  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
+  try {
+    const k = await kept(), has = k?.code ?? k?.restoring?.code;
+    if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
+    if (!isReady(k) && !k?.other) {
+      if (byItself) { const why = await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
+      else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
+    }
+  } catch (e) { cg.stop(); throw e; }
+  return cg;
+}
