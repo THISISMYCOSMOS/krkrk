@@ -8,14 +8,14 @@
 // somewhere else, and a page that cannot reach an address may be kept from it by the browser alone. The proof itself says so instead, before
 // any wallet window opens ('network-down', its sentence names the proof server).
 import { NotSentError } from '../src/browser.ts';
-import { connectorError } from './wallet.ts';
+import { connectorError, walletSaid } from './wallet.ts';
 
 /** What is asked of the ConnectedAPI of the DApp connector. Every method may be missing. */
 export interface WalletToAsk {
   getConnectionStatus?(): Promise<unknown>;
   getDustBalance?(): Promise<unknown>;
 }
-export type PrecheckStop = 'disconnected' | 'network' | 'no-dust' | 'indexer';
+export type PrecheckStop = 'disconnected' | 'locked' | 'network' | 'no-dust' | 'indexer';
 /** The request was stopped before anything of it was made; `stop` says by what. */
 export class PrecheckError extends NotSentError {
   readonly stop: PrecheckStop;
@@ -29,8 +29,8 @@ type Said = readonly [PrecheckStop, string] | null;
 export async function precheck(d: { wallet: WalletToAsk; networkId: string; indexerUri?: string; ms?: number; fetch?: typeof globalThis.fetch }): Promise<PrecheckError | null> {
   const { wallet } = d; let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<Said>((r) => { timer = setTimeout(() => r(null), d.ms ?? PRECHECK_MS); });
-  /** One question: what it proves, or nothing. The connector's own "connection lost" is proof, whichever question it answers. */
-  const ask = (run: () => Promise<Said> | undefined): Promise<Said> => Promise.race([late, (async () => run())().then((x) => x ?? null, (e): Said => (connectorError(e)?.code === 'Disconnected' ? ['disconnected', 'the connection to the wallet was lost'] : null))]);
+  /** One question: what it proves, or nothing. The connector's own "connection lost" is proof, whichever question it answers; and so is "Wallet is locked" (Lace 2.5.3 answers getDustBalance() so, at once and without a window). */
+  const ask = (run: () => Promise<Said> | undefined): Promise<Said> => Promise.race([late, (async () => run())().then((x) => x ?? null, (e): Said => (connectorError(e)?.code === 'Disconnected' ? ['disconnected', 'the connection to the wallet was lost'] : walletSaid(e) === 'locked' ? ['locked', 'the wallet says it is locked'] : null))]);
   try {
     const said = await Promise.all([
       ask(() => wallet.getConnectionStatus?.().then((x): Said => {
@@ -43,7 +43,7 @@ export async function precheck(d: { wallet: WalletToAsk; networkId: string; inde
       // the very address the guard reads first, from this very page: what fails here fails there
       ask(() => { const f = d.fetch ?? globalThis.fetch; return d.indexerUri === undefined ? undefined : f(d.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"query":"{ __typename }"}' }).then((): Said => null, (): Said => ['indexer', 'the indexer cannot be reached']); }),
     ]);
-    const first = (['disconnected', 'network', 'no-dust', 'indexer'] as const).map((s) => said.find((x) => x?.[0] === s)).find((x) => x);
+    const first = (['disconnected', 'locked', 'network', 'no-dust', 'indexer'] as const).map((s) => said.find((x) => x?.[0] === s)).find((x) => x);
     return first ? new PrecheckError(...first) : null;
   } finally { clearTimeout(timer); }
 }

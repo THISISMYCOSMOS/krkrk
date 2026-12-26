@@ -23,12 +23,12 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // the one that is about this first
-const TESTS = ['test/together.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
+const TESTS = ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
-const B = 'start/backup.ts', I = 'start/index.ts', T = 'start/transfer.ts', S = 'start/steps.ts';
+const P = 'start/precheck.ts', B = 'start/backup.ts', I = 'start/index.ts', T = 'start/transfer.ts', S = 'start/steps.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -90,6 +90,8 @@ const MUTATIONS: Mutation[] = [
     "const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d", "const no = await stoppedFirst(deploys.guard, () => true) ?? await gated({ deploy: true }); if (no) return no; const d"),
   one('J29', 'I173', "배포가 될 수 없는데 증명까지 함", I,
     " ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d", "; if (no) return no; const d"),
+  one('J35', 'I173', "잠긴 지갑을 증명한 뒤에야 말함", P,
+    "walletSaid(e) === 'locked' ?", "false ?"),
   one('J30', 'I162', "넘기기 바로 전에 봉투를 기다리지 않음 (backup-first.mutants F8 자리)", I,
     "await backups.hold(e, { address", "void backups.hold(e, { address"),
   one('J31', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음 (backup-first.mutants F7 자리)", B,

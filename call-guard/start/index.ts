@@ -77,7 +77,7 @@ export interface StartOptions {
    * 'first' (default): a request on a contract with private state goes to the wallet only once a backup that holds that state
    * is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
    * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it, and a contract without
-   * private state never waits. Needs onBackupNeeded. 'remind': only the notice (onBackup), as before 0.2.0.
+   * private state never waits, except for steps(): how far they are is kept on this device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup), as before 0.2.0.
    */
   backup?: 'first' | 'remind';
   /** Open the app's backup screen, with need.advice.text: its button calls setUpBackup(). Called after a press that was stopped for the backup, once per press. */
@@ -101,7 +101,7 @@ export interface StartOptions {
   releaseUnsent?: (tx: unknown) => unknown;
   /**
    * The connected wallet (ConnectedAPI of the DApp connector: what connect() gave), when it pays the fee: asked before each proof, half a second at
-   * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'not-enough-funds' (no
+   * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'wallet-locked', 'not-enough-funds' (no
    * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173). Left out: not asked.
    * Leave it out too when somebody else pays the fee: the DUST of this wallet says nothing then.
    * transfer() needs its makeTransfer and submitTransaction.
