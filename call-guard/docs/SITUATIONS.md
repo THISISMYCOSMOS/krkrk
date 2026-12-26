@@ -791,7 +791,7 @@
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting authority-checking > not-sent network-down again > ok` | `situations.node.unit.ts` `[n.key.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.c-other]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting authority-checking` | `situations.node.unit.ts` `[n.key.p-same]` |
-| 사람: 다른 요청 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.p-diff]` |
+| 사람: 다른 요청 | 지킴 | `ok > waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting authority-checking` | `situations.node.unit.ts` `[n.key.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.node.unit.ts` `[n.key.p-device]` |
 | 사람: 계정 바꿈 | **빨강** R1 | `ok` | `situations.node.unit.ts` `[n.key.p-account]` |
@@ -802,7 +802,7 @@
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.node.unit.ts` `[n.key.t-both]` |
-| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > waiting authority-checking` | `situations.node.unit.ts` `[n.key.t-frozen]` |
+| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.node.unit.ts` `[n.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.node.unit.ts` `[n.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강** R4 | `ok` | `situations.node.unit.ts` `[n.key.a-over]` |
@@ -872,8 +872,8 @@
 | 증명: DUST 부족 | 지킴 | `1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.steps.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.node.unit.ts` `[n.steps.t-both]` |
-| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.t-frozen]` |
-| 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > 2: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.t-over]` |
+| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.t-frozen]` |
+| 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.steps.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok` | `situations.node.unit.ts` `[n.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.node.unit.ts` `[n.steps.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.a-nfc]` |
@@ -939,7 +939,7 @@
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: -call-guard`` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `restored > ok` | `situations.node.unit.ts` `[n.restore.v-silent]` |
-| 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > restored > ok` | `situations.node.unit.ts` `[n.restore.v-dust]` |
+| 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > backup-not-found > (again: restored) > ok` | `situations.node.unit.ts` `[n.restore.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.t-frozen]` |

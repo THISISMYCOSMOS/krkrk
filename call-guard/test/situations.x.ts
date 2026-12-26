@@ -11,7 +11,7 @@ export class X {
   sum = (n = 1) => this.a.count(this.w, n).reduce((s, c) => s + c, 0);
   /** One press, and whether its answer is true. */
   async press(p = this.p, n = 1, o: { alone?: boolean; quiet?: boolean } = {}): Promise<any> {
-    const { w, a } = this, before = new Set(w.all()), r = await a.press(w, p, n); if (!o.quiet) this.say(codeOf(r)); this.check(r, n, o.alone === false ? undefined : before); if (r.ok) { this.values.push(r.result?.result); await a.kept(w, p); } return r;
+    const { w, a } = this, before = new Set(w.all()), r = await a.press(w, p, n); if (!o.quiet) this.say(codeOf(r)); this.check(r, n, o.alone === false ? undefined : before); if (r.ok) { this.values.push(r.result?.result); if (o.alone !== false) await a.kept(w, p); /* (what is pressed beside it may be in a block and not over: end() looks) */ } return r;
   }
   check(r: any, n = 1, before?: Set<string>) {
     const { w, a } = this, count = a.count(w, n), code = codeOf(r); if (!r.ok) sentence(r.advice); else if (r.advice) sentence(r.advice);

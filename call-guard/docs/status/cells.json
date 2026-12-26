@@ -3561,7 +3561,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-diff]",
-   "says": "ok"
+   "says": "ok > waiting authority-checking > ok"
   },
   "n.key.p-tab": {
    "status": "kept",
@@ -3632,7 +3632,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.t-frozen]",
-   "says": "waiting authority-checking > waiting authority-checking"
+   "says": "waiting authority-checking > ok"
   },
   "n.key.t-over": {
    "status": "kept",
@@ -4000,13 +4000,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-frozen]",
-   "says": "1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok"
   },
   "n.steps.t-over": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-over]",
-   "says": "1: waiting checking > (its time is over: did-not-land) > 2: waiting checking > ok"
+   "says": "1: waiting checking > (its time is over: did-not-land) > ok"
   },
   "n.steps.a-types": {
    "status": "kept",
@@ -4344,7 +4344,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.v-dust]",
-   "says": "not-sent not-enough-funds again > restored > ok"
+   "says": "not-sent not-enough-funds again > backup-not-found > (again: restored) > ok"
   },
   "n.restore.t-late": {
    "status": "kept",
