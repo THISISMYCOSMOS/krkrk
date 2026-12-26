@@ -464,7 +464,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
   const holding = (deploy?: true) => (backupFirst ? { beforeHandOver: async (e: JournalEntry) => { // I162
     const run = e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
-    await backups.hold(e, { address: run ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run === undefined ? {} : { steps: true as const }) });
+    await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) }); await run?.goes();
   } } : {});
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
@@ -499,7 +499,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     deploys: { recorded: () => deploys.recorded(), journal: () => deploys.journal(), reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
-    yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(here, there)),
+    yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),

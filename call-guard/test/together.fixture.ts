@@ -27,10 +27,11 @@ export class Together {
   bob() { return this.bank.got(BOB); }
   /** What is on chain or may still get there. */
   sent(ids: Iterable<string>) { const w = this.io.read(); return [...new Set(ids)].filter((id) => w.landed[id] !== undefined || w.mempool[id]).length; }
-  async open(d = this.d, o: { store?: boolean; paper?: Paper | null; ways?: Ways; hooks?: Hooks; opts?: Record<string, unknown>; more?: More } = {}): Promise<Opened> {
+  async open(d = this.d, o: { store?: boolean; paper?: Paper | null; ways?: Ways; hooks?: Hooks; opts?: Record<string, unknown>; more?: More; windows?: Windows } = {}): Promise<Opened> {
     const rows: Recovery[] = [], hooks: Hooks = o.hooks ?? { ...this.hooks }, ways = o.ways ?? this.ways, paper = o.paper === null ? undefined : o.paper ?? this.paper, before = hooks.beforeSubmit, handing = ways.handing;
     hooks.beforeSubmit = () => { this.went.push({ what: 'call', id: d.life.handing, text: this.there, puts: this.puts }); before?.(); };
     const wallet = d.wallet({ get window() { return ways.window; }, get submit() { return ways.submit; }, get account() { return ways.account; }, get ttlMs() { return ways.ttlMs; }, handing: () => { this.went.push({ what: 'payment', id: d.handed.at(-1)!, text: this.there, puts: this.puts }); return handing?.(); } } as Ways);
+    if (o.windows) { const make = wallet.makeTransfer; wallet.makeTransfer = async (...x) => { await o.windows!.ask('payment'); return make(...x); }; let on: Promise<void> | undefined; Object.defineProperty(hooks, 'balance', { get: () => { const was = on; on = was ? undefined : o.windows!.ask('balance'); return was ?? on; } }); } // (read twice for one window: is there one, and then its answer)
     const { timing, ...more } = { ...this.more, ...o.more }, onChange = (rs: Recovery[]) => { rows.push(...rs); };
     const s = await this.p.open(d, { hooks, ...(paper ? { paper } : {}), ...(o.store === undefined ? {} : { store: o.store }), opts: { wallet: wallet as any, onChange, ...this.opts, ...o.opts },
       more: { sdk: sdkFor(this.a, hooks) as any, find: find as any, transferJournal: d.pays, transferTools: { paidIn: async () => [1], sameAccount: (a, b) => a === b }, ...more, timing: { waitMs: 1_000, backupMs: 1_500, ...timing } } });
@@ -43,6 +44,8 @@ export class Together {
     const { text = this.paper?.text, ...rest } = o, d = new PayDevice(this.bank), s = await this.open(d, { ...(this.paper ? { paper: new Paper() } : {}), ...rest }); return { s, d, r: await s.restoreBackup(text ?? null, code) };
   }
 }
+/** One window of the wallet at a time is all it can have (I171): counts them. */
+export class Windows { open = 0; most = 0; order: string[] = []; async ask(who: string) { this.order.push(who); this.most = Math.max(this.most, ++this.open); await new Promise((r) => setTimeout(r, 25)); this.open--; } }
 export const pay = (s: StartSession, paymentId = ORDER, outputs = [out()]) => s.transfer({ paymentId, outputs });
 export const said = (r: TransferOutcome | StepsOutcome | { ok: boolean }): string => { const x = r as any; return x.ok ? 'ok' : `${x.step === undefined ? '' : `${x.step}: `}${x.status} ${x.advice.code}${x.sendAgain ? ' again' : ''}`; };
 export const room = async (s: StartSession, o: { fresh?: boolean; plain?: boolean } = {}) => { const j = o.plain ? await s.join(PLAIN) : o.fresh ? await s.joinAsNew(SPEC, { votes: 0, secret: 's' }) : await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${String((j as any).error)}`); if (!j.ok) throw 0; return j.contract; };
