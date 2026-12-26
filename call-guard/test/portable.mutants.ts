@@ -137,9 +137,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X22', name: '안쪽 v와 겉 v 비교 빼기', rule: '2.1.2', patches: [
     { file: F, from: "  if (p.v !== outerV) bad('inner v differs from outer v');\n", to: '' }] },
   { id: 'X23', name: '공식 가져오기 개수 = points 수 검사 빼기', rule: '2.2.2, must-fix 1-3', patches: [
-    { file: N, from: '          if (r.imported !== want) throw new Unreadable(', to: '          if (false) throw new Unreadable(' }] },
+    { file: N, from: '      if (held.size !== want) throw new Unreadable(', to: '      if (false) throw new Unreadable(' }] },
   { id: 'X24', name: '상태 해시 = point.stateHash 검사 빼기', rule: '2.2.2', patches: [
-    { file: N, from: '          if (H(v) !== pt.stateHash) throw new Unreadable(', to: '          if (false) throw new Unreadable(' }] },
+    { file: N, from: '      if (H(v) !== pt.stateHash) throw new Unreadable(', to: '      if (false) throw new Unreadable(' }] },
   { id: 'X25', name: '가져올 때 실린 항목 검사 빼기 (조작된 항목을 받음)', rule: '2.2.2, must-fix 4-4', patches: [
     { file: N, from: '    const fault = entryFault(e, p.source.scope, p.network.genesis);', to: '    const fault = null;' }] },
   { id: 'X26', name: '실린 항목의 nextHash 검사 빼기', rule: '2.2.2', patches: [
@@ -163,7 +163,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X28', name: "'opaque' 키를 outside-range로 빼지 않음", rule: '2.3.1', patches: [
     { file: E, from: "    if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }\n", to: '' }] },
   { id: 'X29', name: '백업 비밀번호 정책 검사 빼기', rule: '1.5.2', patches: [
-    { file: E, from: '  try { await withStaging(o.password, async () => {}); }', to: '  try { /* no policy check */ }' }] },
+    { file: E, from: '  if (!await passwordOk(o.password)) throw', to: '  if (false) throw' }] },
 
   // ---------------------------------------------------------------- extra probes: secrets (V-I16)
   { id: 'X30', name: '임시 저장소의 유도 키 캐시를 비우지 않음', rule: '1.3.4, V-I16, must-fix 8', patches: [

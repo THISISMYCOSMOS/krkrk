@@ -1,17 +1,20 @@
 // exportBackup (CONTRACTS 2.3): per key the journal first, then the vault point and state (2.3.2, V-I13); pending
-// entries (submitting / submitted) carried whole (2.3.3); states moved into the in-memory staging store and exported
-// with the official exportPrivateStates per contract; the payload checked as an import would (2.2.2) and sealed.
+// entries (submitting / submitted) carried whole (2.3.3); the states of each contract in an official export of their own
+// (official.ts); the payload checked as an import would (2.2.2) and sealed.
 import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type PrivateStateExport, type SigningKeyExport } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
-import { withStaging } from './staging.ts';
+import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
+import { passwordOk } from './staging.ts';
 import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
 import type { PortMeta, Slot, VaultPort } from './vault-port.ts';
 
 export interface ExportOptions {
   /** The backup password (1.5.2): asked for each export, not the vault's; must pass Level's policy. */
   password: string;
+  /** The key of this very password, derived before (newBackupKey(password)): the file is then made without a derivation, and its salt is the one of that key. Not checked: with another password's key the file opens with that password. */
+  sealKey?: BackupKey;
   vault: VaultPort;
   /** The guard's own journal store: entries are read from it, first, key by key (2.3.2). */
   journal: JournalStore;
@@ -93,9 +96,8 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const kind = o.kind ?? 'backup';
   if (kind !== 'backup' && kind !== 'archive') throw new BackupExportError('kind is backup or archive');
   if (kind === 'archive' && o.keys) throw new BackupExportError('an archive holds every key');
-  // 1.5.2: the outer seal checks no policy, so Level's is run first (a staging store's first read validates it)
-  try { await withStaging(o.password, async () => {}); }
-  catch (err) { throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name }); }
+  // 1.5.2: the outer seal checks no policy, so Level's is asked first
+  if (!await passwordOk(o.password)) throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: 'PasswordValidationError' });
 
   let anchor: AnchorRead;
   try { anchor = await anchorOf(o).read(); } catch (err) { throw new ExportOfflineError(String((err as Error)?.message ?? err)); }
@@ -209,28 +211,20 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     if (!taken.length && !signing.length && !deployments.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
   }
 
-  // group per contract, official exports from the staging store
+  // group per contract, one official export each
   const byAddr = new Map<string, Taken[]>();
   for (const t of taken) { const l = byAddr.get(t.slot.contractAddress) ?? []; l.push(t); byAddr.set(t.slot.contractAddress, l); }
   for (const l of byAddr.values()) if (l.length > MAX_STATES) throw new BackupExportError(`one contract holds more than ${MAX_STATES} states (the official export's limit)`);
   const contracts: BackupPayload['contracts'] = [];
   let signingKeys: BackupPayload['signingKeys'];
-  if (taken.length || signing.length) {
-    await withStaging(o.password, async (st) => {
-      for (const [addr, l] of byAddr) {
-        const view = st.forContract(addr);
-        const live = l.filter((t) => !t.point.tombstone);
-        for (const t of live) await view.set(t.slot.privateStateId, t.state);
-        const exp = live.length ? await view.exportPrivateStates({ password: o.password, maxStates: MAX_STATES }) as unknown as PrivateStateExport : null;
-        contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: 2, ...t.point, privateStateId: t.slot.privateStateId })) });
-      }
-      if (signing.length) {
-        for (const s of signing) await st.setSigningKey(s.addr, s.key as never);
-        const exp = await st.exportSigningKeys({ password: o.password }) as unknown as SigningKeyExport;
-        signingKeys = { export: exp, points: signing.map((s): SigningPoint => ({ v: 2, ...s.point, contractAddress: s.addr })) };
-      }
-    });
+  // one key for the exports and the box around them (official.ts)
+  const by = o.sealKey ?? await newBackupKey(o.password), keys = keyring([{ ...by, password: o.password }]);
+  for (const [addr, l] of byAddr) {
+    const live = l.filter((t) => !t.point.tombstone);
+    const exp = live.length ? await writeStates(by, live.map((t) => [t.slot.privateStateId, t.state])) : null;
+    contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: 2, ...t.point, privateStateId: t.slot.privateStateId })) });
   }
+  if (signing.length) signingKeys = { export: await writeSigningKeys(by, signing.map((s) => [s.addr, s.key])), points: signing.map((s): SigningPoint => ({ v: 2, ...s.point, contractAddress: s.addr })) };
 
   const backupId = globalThis.crypto.randomUUID();
   const payload: BackupPayload = {
@@ -243,7 +237,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     ...(skipped.length ? { missing: skipped.length } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
-  try { await verifyContents(payload, o.password); }
+  try { await verifyContents(payload, o.password, keys); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
   const nextOf = new Map(journal.filter((e) => e.slot === undefined).map((e) => [e.key, e.nextHash]));
   const held: ExportResult['held'] = [
@@ -252,5 +246,5 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
-  return { file: await sealPayload(payload, o.password), backupId, skipped, carried: journal.length, held };
+  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length, held };
 }

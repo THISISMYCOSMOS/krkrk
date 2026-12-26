@@ -14,6 +14,7 @@
 import { keyOf, eraOf, isSideKey, lockKeyOf, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, verifyContents, type Contents } from './inner.ts';
+import { keyring, type Keys } from './official.ts';
 import { leadsTo } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
@@ -58,6 +59,8 @@ export interface GuardLike {
 }
 export interface ImportContext {
   password: string;
+  /** keyring(): the keys derived so far, for a caller that reads one file twice, or has its key. Default: a new one per call. */
+  keys?: Keys;
   vault: VaultPort;
   guard: GuardLike;
   /**
@@ -193,7 +196,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     allowed = new Set(list);
   }
   let p: BackupPayload, c: Contents;
-  try { const o = await openBox(text, ctx.password); p = o.payload; c = await verifyContents(p, o.password); }
+  try { const keys = ctx.keys ?? keyring(), o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, o.password, keys); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
