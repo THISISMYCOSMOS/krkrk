@@ -1,0 +1,41 @@
+   5.4s WRONG round 1: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  14.7s WRONG round 2: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  24.0s WRONG round 3: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  28.3s WRONG round 4: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  32.3s WRONG round 5: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  42.0s WRONG round 6: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  45.3s WRONG round 7: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  48.8s WRONG round 8: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  52.4s WRONG round 9: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  56.4s WRONG round 10: call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  60.4s WRONG round 11, killed 0 ms into it (opening): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  65.0s WRONG round 12, killed 61 ms into it (moving): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  70.0s WRONG round 13, killed 843 ms into it (ready): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  75.0s WRONG round 14, killed 643 ms into it (ready): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  80.6s WRONG round 15, killed 1358 ms into it (ready): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  85.0s WRONG round 16, killed 137 ms into it (moving): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  89.5s WRONG round 17, killed 722 ms into it (moving): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  94.4s WRONG round 18, killed 287 ms into it (moving): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+  98.9s WRONG round 19, killed 369 ms into it (moving): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+ 104.8s WRONG round 20, killed 537 ms into it (ready): call ok with votes 2, signing key LOST, asked 0 time(s) by two tabs
+ 104.9s round 1: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 2: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 3: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 4: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 5: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 6: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 7: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 8: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 9: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 10: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 11: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 12: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 13: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 14: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 15: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 16: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 17: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 18: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 19: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s round 20: call ok, votes 2, secret the old one, signing key ANOTHER
+ 104.9s way new: 0/20 right, 10 of them with the browser killed (5 inside join, 1 while call-guard was opening, 4 just after); opening and moving takes 1066 ms, join alone 534 ms (median)

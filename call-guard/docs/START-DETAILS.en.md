@@ -193,6 +193,28 @@ A name is text (up to 32 bytes of UTF-8, as `pad(32, …)` in Compact) or 32 byt
 
 `done-elsewhere` changes nothing in this device's private data. Data that changed on the other device has to come over with a backup file made there.
 
+## Moving the data people already have: `adopt`
+
+When an app that has users adds call-guard, their private data is still in the old store. With `adopt`, `join` asks for it, only when this device never held that data, and moves it. `old` is the store the app used (here the `levelPrivateStateProvider` of midnight-js 6).
+
+```ts
+const voting = await cg.join(spec, {
+  adopt: async ({ accountId }) => {
+    const at = old.forContract(spec.contractAddress);
+    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress) };
+  },
+});
+```
+
+- **When it is asked.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
+- **What it gives.** `{ state, signingKey }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
+- **`accountId`.** The coin public key of the wallet account in use. If the old store did not keep accounts apart, check here that the data is this person's.
+- **When reading fails.** If it throws, or gives no answer in 30 s, that is `join-failed` and nothing is written. The person is not told to join as new. It is asked again the next time.
+- **Order of writing.** The signing key, then the state. A tab closed in between asks again and ends the same. A different signing key already on this device is replaced only when the chain takes the old one and not this one (I181).
+- **`joinAsNew(spec, <the old value>)` does not do it.** The signing key does not come along (the official SDK draws a new one), restoring a backup can replace the moved data without a word, and data the app removed comes back. In 20 rounds in real Chromium `joinAsNew` lost the signing key 20 times; with `adopt` it was there 20 times (10 of them with the browser killed, `test/logs/adopt-browser.txt`).
+- **The old store is not touched.** Removing it is the app's decision; do it once there is a backup. Left there, a device whose storage was cleared starts again from the value before the move (a backup file can still be restored over it, I182).
+- **If the app is rolled back to its older version,** requests made there are only in the old store, and `adopt` is not asked again by the newer version. An app that may be rolled back has to compare the two stores itself.
+
 ## Backup and restore
 
 `makeBackup()` gives `{ ok: true, file, code, advice }` or `{ ok: false, advice }`; `restoreBackup(file, code)` gives `{ ok, advice, report? }`. Neither throws, and nothing is sent to a server. `report` is for a developer's log (keys and state hashes; no data, no code).
@@ -278,7 +300,7 @@ All this path knows is that a file with everything stored now was made on this d
    - When a refused one is deployed again with other data, arguments, code or key and lands more than 30 s later, there are two contracts. Both addresses are told. Pressed again as it was, there is one (I73).
    - A deployment record that cannot be read blocks new deployments; the app's team has to look at it through `cg.deployGuard`.
 2. **The device secret gives no protection against code or people on this device.** Whoever can run code on this site or read this browser profile can read the private data and the recovery code. Clearing browser data removes the private state, the journal, the secret and the recovery code together; only the backup file is left. Private windows are cleared on close; Safari can clear storage of sites not used for a while.
-3. **Private state already in another store (e.g. the app's own `levelPrivateStateProvider`) is not moved.** The start path shows `state-missing` for it.
+3. **Private state in another store (e.g. the app's own `levelPrivateStateProvider`) is not looked for.** The start path shows `state-missing`. To move it, give `join` an [`adopt`](#moving-the-data-people-already-have-adopt).
 4. **A person's decision is not made for them.** Only a sentence is shown; choosing (`cg.guard.resolve`) is outside the start path. So are `device-secret-changed` and a `store-other-network` whose network no longer exists (a re-created testnet): do not clear the store; start with another `name` and bring a backup in with `restoreBackup()` (after a re-created testnet an old file cannot be used), or use `archive()` and `rebaseNetwork()` of `cg.vault`.
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
 6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).

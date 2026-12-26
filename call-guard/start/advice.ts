@@ -498,6 +498,11 @@ export const SAY = {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다시 하지 않아도 돼요.',
     en: 'This request is already done, so it was not done a second time. There is no need to make it again.',
   },
+  /** 'join-failed', from join({ adopt }): the app's function for the old store threw or did not answer (I180): never "no data here". */
+  adoptFailed: {
+    ko: '이 기기에 있던 예전 데이터를 읽지 못해서 멈췄고, 아무것도 지우거나 바꾸지 않았어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'The data you had here before could not be read, so this was stopped; nothing was removed or changed. Please reload this page, and if it says the same again, tell the app\'s team.',
+  },
   networkRestarted: {
     ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
     en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
@@ -737,6 +742,9 @@ export function aboutWhen(a: Advice, createdAt: string | undefined, lang: Lang, 
   const day = d.toDateString() === now.toDateString() ? '' : lang === 'ko' ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : `${d.toLocaleString('en', { month: 'short' })} ${d.getDate()}, `;
   return { ...a, text: `${a.text} ${lang === 'ko' ? `(${day}${time}에 누른 요청)` : `(the request of ${day}${time})`}` };
 }
+
+/** I180: the old store could not be read (start/adopt.ts). */
+export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

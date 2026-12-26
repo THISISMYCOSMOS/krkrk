@@ -1,0 +1,37 @@
+the state and the deployer's signing key are here, and the next call goes with them
+  new      WRONG {"votes":6,"secret":"old","key":"fe"}
+  new+key  ok    {"votes":6,"secret":"old","key":"aa"}
+  adopt    ok    {"votes":6,"secret":"old","key":"aa"}
+the same tab closed at every write of the move, opened again
+  new      WRONG 6 cuts, 6 wrong joined {"votes":6,"secret":"old","key":"fe"}
+  new+key  ok    5 cuts, 0 wrong 
+  adopt    ok    7 cuts, 0 wrong 
+two tabs at once, and one of them calls
+  new      WRONG {"votes":6,"secret":"old","key":"fe"}
+  new+key  ok    {"votes":6,"secret":"old","key":"aa"}
+  adopt    ok    {"votes":6,"secret":"old","key":"aa"}
+an empty old store: "no data here", and nothing is written
+  new      ok    state-missing, 0 stored
+  new+key  ok    state-missing, 0 stored
+  adopt    ok    state-missing, 0 stored
+an old store that throws: said, nothing thrown at the app, not "join as new"
+  new      WRONG thrown: the old store is damaged
+  new+key  WRONG thrown: the old store is damaged
+  adopt    ok    join-failed
+a restore that was cut off, then the page: the file ends it, not the old value
+  new      ok    restore-unfinished {"votes":null,"secret":null,"key":null}
+  new+key  ok    restore-unfinished {"votes":null,"secret":null,"key":null}
+  adopt    ok    restore-unfinished {"votes":null,"secret":null,"key":null}
+data another device went on with, restored over moved data that is not its past: not replaced in silence
+  new      WRONG restored {"votes":9,"secret":"other device","key":"fe"}
+  new+key  WRONG restored {"votes":9,"secret":"other device","key":"fe"}
+  adopt    ok    backup-parted {"votes":5,"secret":"old","key":"aa"}
+the store was lost, the old one was not: the person's own backup still comes in over the old value
+  new      ok    restored {"votes":7,"secret":"old","key":"fe"}
+  new+key  ok    restored {"votes":7,"secret":"old","key":"aa"}
+  adopt    ok    restored {"votes":7,"secret":"old","key":"aa"}
+data the app removed on purpose does not come back from the old store
+  new      WRONG joined {"votes":5,"secret":"old","key":"fe"}
+  new+key  WRONG joined {"votes":5,"secret":"old","key":"aa"}
+  adopt    ok    state-missing {"votes":null,"secret":null,"key":"aa"}
+wrong cells of 9: new 6, new+key 3, adopt 0

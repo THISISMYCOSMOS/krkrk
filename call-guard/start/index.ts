@@ -27,6 +27,7 @@ import { createBackups, type BackupResult, type KeepResult, type RestoreResult }
 import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
+import { adoptInto, type Adopt } from './adopt.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
@@ -36,6 +37,7 @@ export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
+export type { Adopt, OldData } from './adopt.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {
@@ -187,8 +189,12 @@ export interface Joined {
 export type JoinResult = { ok: true; contract: Joined } | { ok: false; advice: Advice; error: unknown };
 
 export interface StartSession {
-  /** Attach to a deployed contract. Opens the state this device holds; never makes a new one (N1). */
-  join(spec: JoinSpec): Promise<JoinResult>;
+  /**
+   * Attach to a deployed contract. Opens the state this device holds; never makes a new one (N1).
+   * adopt (I180-I182): for an app that had users before call-guard. Asked once, when this device never held anything for this key:
+   * what it gives (the state and the signing key of the old store) is moved in, and the old store is left as it is.
+   */
+  join(spec: JoinSpec, options?: { adopt?: Adopt }): Promise<JoinResult>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
   joinAsNew(spec: JoinSpec, initialPrivateState: unknown): Promise<JoinResult>;
   /**
@@ -408,9 +414,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
+  const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release,
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: keyTools,
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
@@ -592,8 +599,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   return {
-    async join(spec) {
+    async join(spec, { adopt } = {}) {
       checkSpec(spec);
+      if (adopt !== undefined && (typeof adopt !== 'function' || spec.privateStateId === undefined)) throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey } of the old store, for a spec with a privateStateId (a signing key alone: cg.vault.setSigningKey())');
       const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
@@ -601,11 +609,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)
         if (error instanceof VaultStateMissingError) {
           try { await contractThere(spec.contractAddress); }
-          catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: show('wrong-contract'), error: other }; }
+          catch (other) { if (adopt || codeOfCause(other) === 'wrong-contract') return { ok: false, advice: joinAdvice(other), error: other }; }
           missing.add(spec.contractAddress.toLowerCase());
           if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
-        return { ok: false, advice: joinAdvice(error), error };
+        const moved = adopt && error instanceof VaultStateMissingError
+          ? await adoptInto({ name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, waitMs: t.contractWaitMs ?? 30_000 }, spec.contractAddress, spec.privateStateId, adopt).catch((e) => ({ advice: joinAdvice(e), error: e }))
+          : 'none';
+        if (typeof moved === 'object') return { ok: false, ...moved };
+        if (moved !== 'there') return { ok: false, advice: moved === 'cut' ? show('restore-unfinished') : joinAdvice(error), error };
       }
       // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
       if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };

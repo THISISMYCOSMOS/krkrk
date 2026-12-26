@@ -193,6 +193,28 @@ await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) =
 
 `done-elsewhere`는 이 기기의 비공개 데이터를 바꾸지 않아요. 다른 기기에서 바뀐 데이터는 그 기기의 백업 파일로 가져와야 해요.
 
+## 쓰던 데이터 옮겨 오기: `adopt`
+
+이미 사용자가 있는 앱에 call-guard를 넣으면 사용자의 비공개 데이터는 예전 저장소에 남아 있어요. `join`에 `adopt`를 주면 이 기기에 그 데이터가 한 번도 없었을 때만 불러서 옮겨요. `old`는 앱이 쓰던 저장소예요(여기서는 midnight-js 6의 `levelPrivateStateProvider`).
+
+```ts
+const voting = await cg.join(spec, {
+  adopt: async ({ accountId }) => {
+    const at = old.forContract(spec.contractAddress);
+    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress) };
+  },
+});
+```
+
+- **언제 묻나.** 이 기기가 그 계약·그 이름의 데이터를 한 번도 가진 적이 없고, 끊긴 복구도 없을 때만이에요. 두 탭이 함께 열려도 한 탭만 묻고, 복구가 도는 동안에는 기다려요([INVARIANTS](INVARIANTS.md) I180). 계약이 그 주소에 있는지 먼저 봐요.
+- **무엇을 주나.** `{ state, signingKey }`. 예전 저장소에 서명 키가 없으면 `signingKey: null`이라고 적어야 해요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 배포한 사람이 계약의 관리 키를 잃어요. 데이터가 없으면 `null`을 돌려주세요. 그러면 `state-missing` 그대로예요.
+- **`accountId`.** 지금 지갑 계정의 코인 공개키예요. 예전 저장소가 계정을 나누지 않았다면 다른 사람의 데이터인지 여기서 확인하세요.
+- **읽다가 실패하면.** 던지거나 30초 안에 답하지 않으면 `join-failed`이고 아무것도 쓰지 않아요. "처음 참여"를 권하지 않아요. 다시 열면 또 물어요.
+- **적는 순서.** 서명 키 다음에 상태예요. 도중에 탭이 닫히면 다시 물어서 똑같이 끝나요. 이 기기에 다른 서명 키가 이미 있으면 체인이 예전 키를 받고 지금 키를 안 받을 때만 바꿔요(I181).
+- **`joinAsNew(spec, 예전 값)`으로는 안 돼요.** 서명 키가 따라오지 않고(공식 SDK가 새 키를 뽑아요), 옮긴 데이터를 백업 복구가 말없이 덮을 수 있고, 앱이 지운 데이터가 되살아나요. 실제 Chromium 20회에서 `joinAsNew`는 20회 모두 서명 키를 잃었고 `adopt`는 20회 모두 그대로였어요(브라우저를 죽인 10회 포함, `test/logs/adopt-browser.txt`).
+- **예전 저장소는 건드리지 않아요.** 지우는 것은 앱이 정해요. 백업이 생긴 뒤에 지우세요. 남겨 두면 이 기기의 저장소가 지워졌을 때 옮기기 전의 옛 값에서 다시 시작해요(그 위에 백업 파일은 복구돼요, I182).
+- **앱을 예전 판으로 되돌렸다면.** 예전 판에서 한 요청은 예전 저장소에만 있어요. 다시 새 판을 열어도 `adopt`는 또 묻지 않아요. 되돌릴 일이 있으면 앱이 두 저장소를 견줘야 해요.
+
 ## 백업과 복구
 
 `makeBackup()`은 `{ ok: true, file, code, advice }` 또는 `{ ok: false, advice }`, `restoreBackup(file, code)`는 `{ ok, advice, report? }`를 줘요. 둘 다 던지지 않고, 아무것도 서버로 보내지 않아요. `report`는 개발자 로그용이에요(키와 상태 해시, 데이터와 코드는 없음).
@@ -278,7 +300,7 @@ await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) =
    - 거절한 배포를 다른 데이터·인자·코드·키로 다시 배포했는데, 거절한 것이 30초보다 늦게 들어가면 계약이 둘 생겨요. 둘 다 주소를 알려 줘요. 그대로 다시 누른 것이면 하나예요(I73).
    - 읽을 수 없는 배포 기록이 있으면 새 배포를 막아요. 앱 쪽에서 `cg.deployGuard`로 살펴야 해요.
 2. **기기 비밀은 이 기기의 코드·사람에게 보호가 없어요.** 이 사이트에서 코드를 돌릴 수 있거나 이 브라우저 프로필을 읽을 수 있는 사람은 비공개 데이터와 복구 코드를 다 읽을 수 있어요. 브라우저 데이터를 지우면 비공개 상태·일지·비밀·복구 코드가 함께 사라지고, 남는 것은 백업 파일뿐이에요. 시크릿 창은 닫으면 지워지고, Safari는 한동안 안 쓴 사이트 저장소를 지울 수 있어요.
-3. **이미 다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 옮기지 않아요.** 시작 길에서는 `state-missing`으로 보여요.
+3. **다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 스스로 찾지 않아요.** `state-missing`으로 보여요. 옮기려면 `join`에 [`adopt`](#쓰던-데이터-옮겨-오기-adopt)를 주세요.
 4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 없어진 네트워크(다시 만든 테스트넷)의 `store-other-network`도 앱 쪽 일이에요: 저장소를 지우지 말고, 다른 `name`으로 시작해 `restoreBackup()`으로 백업을 가져오거나(다시 만든 테스트넷이면 옛 파일은 못 써요), `cg.vault`의 `archive()`·`rebaseNetwork()`를 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. 계정을 바꾸면 그 계정으로 `startCallGuard`를 다시 불러요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
