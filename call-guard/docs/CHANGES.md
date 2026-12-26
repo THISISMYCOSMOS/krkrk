@@ -5,6 +5,7 @@
 ## 0.2.0 (만드는 중)
 
 - **쓰던 데이터 옮겨 오기:** 새 조건 I180–I182. 새로 생긴 것: `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요. 안 주면 달라지는 것이 없어요.
+- **지갑에서 보내기 한 번만:** 새 조건 I183–I186. 새로 생긴 것: `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요. 안 쓰면 달라지는 것이 없어요.
 
 ## 0.1.1까지
 

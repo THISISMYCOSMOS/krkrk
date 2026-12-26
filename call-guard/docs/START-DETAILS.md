@@ -193,6 +193,34 @@ await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) =
 
 `done-elsewhere`는 이 기기의 비공개 데이터를 바꾸지 않아요. 다른 기기에서 바뀐 데이터는 그 기기의 백업 파일로 가져와야 해요.
 
+## 지갑에서 보내기 한 번만: `transfer`
+
+`cg.transfer({ paymentId, outputs })`. 지갑의 `makeTransfer`와 `submitTransaction`을 대신 불러요. `submitTransaction`은 답으로 아무것도 주지 않아서, 답이 없을 때 앱이 `makeTransfer`부터 다시 부르면 거래가 둘이 되고 돈이 두 번 나갈 수 있어요. `transfer`는 받은 거래를 먼저 적어 두고, 다시 눌러도 **같은 거래**만 보내요.
+
+```ts
+const cg = await startCallGuard({ providers, name, indexerUri, wallet: connectedApi });
+const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded', type, value: 5_000_000n, recipient }] });
+if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
+```
+
+`wallet`은 connector가 준 연결된 API예요(`await window.midnight.<지갑>.connect(networkId)`). `paymentId`는 앱이 정하는 이 결제의 이름이에요(주문 번호). 같은 결제면 누를 때마다 같은 것을 주고, 다른 결제면 다른 것을 주세요. 같은 사람에게 같은 금액을 두 번 보내는 일이 정상일 수 있어서 이 이름 없이는 구별할 수 없어요.
+
+| 끊긴 곳 | 다시 열거나 다시 누르면 |
+|---|---|
+| 지갑이 거래를 주기 전(창에서 거절 포함) | 보낸 것이 없어요. `not-sent`, 다시 누르면 지갑이 새로 만들어요 |
+| 받은 뒤, 넘기기 전 | 적어 둔 거래를 다시 눌렀을 때 보내요. 지갑 창은 다시 안 떠요 |
+| 넘긴 뒤 답이 없음, 지갑이 잠김, 노드가 거절 | 체인에 있으면 `already-done`과 `txId`. 없으면 `checking`·`wallet-refused`·`node-refused`이고 `sendAgain: true`: 같은 거래를 이어서 보내요 |
+| 유효 시간과 2분이 지나도 체인에 없음 | `did-not-land`. 다시 누르면 새 거래예요 |
+| 같은 `paymentId`인데 받는 사람·토큰·금액이 다름 | 보내지 않아요. `app-bug` |
+
+- **저절로 보내지 않아요.** 끊긴 결제는 다시 눌러야 나가요. 사람이 그만두려고 창을 닫았을 수 있어서예요. 다시 열면 `cg.recovered`와 `onChange`의 `Recovery`에 `payment: { paymentId, txId? }`가 있어요.
+- **한 번 낸 결제는 계속 낸 결제예요.** 몇 달 뒤에 같은 `paymentId`를 눌러도 `already-done`이에요.
+- **백업.** 누구에게 얼마를 왜 보냈는지는 암호화해서 비공개 데이터와 함께 두고, 백업 파일에도 들어가요. 보내던 도중에 만든 파일을 다른 기기에서 복구하면 그 기기가 같은 거래를 이어 보내요. 결제 하나가 백업의 데이터 하나로 세어져요(파일 하나에 만 개까지).
+- **노드가 거절했을 때** 호출(I110)과 달리 새 거래를 바로 만들지 않아요. 같은 거래를 다시 보내고, 유효 시간이 끝나야 새로 만들어요(Lace 2.5.3은 한 시간). 돈이 두 번 나가는 것보다 기다리는 것이 나아서예요.
+- **못 알아보는 것.** 백업이 없는 다른 기기, 다른 지갑 계정, 저장소를 지운 뒤에는 앞 결제를 몰라요. 백업이 있어도 파일을 만든 뒤의 일은 몰라요. 두 기기가 같은 파일을 복구해 두고 그 거래의 유효 시간이 지난 뒤 저마다 누르면 거래가 둘이 돼요. 큰돈이면 서버에도 `paymentId`와 `txId`를 적으세요.
+- **지갑이 묶어 둔 코인.** 거래를 받자마자 탭이 닫히면 그 거래는 버려져요. 지갑은 그 코인을 유효 시간이 끝날 때까지 묶어 둘 수 있고, connector에는 풀어 달라는 길이 없어요.
+- **확인한 것.** 로컬 devnet에서 열 가지로 끊어 3번씩, 결제 30건을 받는 쪽 잔액으로 쟀어요. 30건 모두 거래가 하나만 들어갔고 금액이 맞았어요. 끊긴 뒤 한 번 더 누르면 끝났고, 답이 없는 동안 몇 초마다 계속 누른 경우만 6~7번이었어요(`test/logs/transfer-devnet.txt`). 지갑은 공식 testkit의 어댑터에 Lace 2.5.3의 `makeTransfer`와 같은 순서를 더한 것이에요. 실제 Lace 확장으로는 아직 안 해 봤어요.
+
 ## 쓰던 데이터 옮겨 오기: `adopt`
 
 이미 사용자가 있는 앱에 call-guard를 넣으면 사용자의 비공개 데이터는 예전 저장소에 남아 있어요. `join`에 `adopt`를 주면 이 기기에 그 데이터가 한 번도 없었을 때만 불러서 옮겨요. `old`는 앱이 쓰던 저장소예요(여기서는 midnight-js 6의 `levelPrivateStateProvider`).

@@ -193,6 +193,34 @@ A name is text (up to 32 bytes of UTF-8, as `pad(32, …)` in Compact) or 32 byt
 
 `done-elsewhere` changes nothing in this device's private data. Data that changed on the other device has to come over with a backup file made there.
 
+## Paying out of the wallet, once: `transfer`
+
+`cg.transfer({ paymentId, outputs })` calls the wallet's `makeTransfer` and `submitTransaction` for the app. `submitTransaction` answers nothing, so an app that starts again from `makeTransfer` when no answer came makes a second transaction, and the money can go out twice. `transfer` writes the transaction down first and, however often it is pressed, sends **the same one**.
+
+```ts
+const cg = await startCallGuard({ providers, name, indexerUri, wallet: connectedApi });
+const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded', type, value: 5_000_000n, recipient }] });
+if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
+```
+
+`wallet` is the connected API the connector gave (`await window.midnight.<wallet>.connect(networkId)`). `paymentId` is the app's own name for this payment (an order number): the same at every press of one payment, another one for another payment. Paying one person the same amount twice can be right, so without that name the two cannot be told apart.
+
+| Cut off | Opened or pressed again |
+|---|---|
+| Before the wallet gave a transaction (refused in its window too) | Nothing was sent. `not-sent`; the next press has the wallet make a new one |
+| After that, before it was handed over | The transaction that was written down goes at the next press. The wallet's window does not open again |
+| Handed over and no answer, the wallet locked, refused by the node | On chain: `already-done` with its `txId`. If not: `checking`, `wallet-refused` or `node-refused` with `sendAgain: true`, and the same transaction is sent on |
+| Not on chain when its time to live and two minutes are over | `did-not-land`. The next press makes a new one |
+| The same `paymentId` with another recipient, token or amount | Not sent. `app-bug` |
+
+- **Nothing goes by itself.** A payment that was cut off goes at the next press only: the person may have closed the page to stop it. Opened again, `cg.recovered` and `onChange` have a `Recovery` with `payment: { paymentId, txId? }`.
+- **Paid stays paid.** The same `paymentId` pressed months later is `already-done`.
+- **Backups.** Who got how much, and for what, is kept encrypted beside the private data and is in the backup file. A file made while a payment was on its way lets the other device send the same transaction on. One payment counts as one piece of data in a backup (up to ten thousand in one file).
+- **When the node refuses it,** no new transaction is made at once, unlike for a call (I110). The same one is sent again, and a new one is made only when its time to live is over (an hour in Lace 2.5.3): waiting is better than paying twice.
+- **What it cannot know.** Another device without the backup, another wallet account and a device whose storage was cleared do not know the earlier payment. With a backup, what happened after the file was made is not known either: two devices that restored one file and each press after that transaction's time is over make two. For large sums keep `paymentId` and `txId` on a server too.
+- **Coins the wallet holds.** When the tab closes right after the wallet gave the transaction, that transaction is lost. The wallet may hold its coins until its time to live is over, and the connector has no way to let them go.
+- **What was checked.** On a local devnet, ten kinds of cut, three times each: 30 payments, judged by the recipient's balance. In all 30 one transaction landed and the amount was right. One more press after the cut was enough; only where the person kept pressing every few seconds while nothing answered was it 6 or 7 (`test/logs/transfer-devnet.txt`). The wallet was the official testkit's adapter with a `makeTransfer` that takes the steps of Lace 2.5.3. The real Lace extension has not been tried yet.
+
 ## Moving the data people already have: `adopt`
 
 When an app that has users adds call-guard, their private data is still in the old store. With `adopt`, `join` asks for it, only when this device never held that data, and moves it. `old` is the store the app used (here the `levelPrivateStateProvider` of midnight-js 6).

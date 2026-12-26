@@ -498,6 +498,47 @@ export const SAY = {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다시 하지 않아도 돼요.',
     en: 'This request is already done, so it was not done a second time. There is no need to make it again.',
   },
+  // transfer() (I183-I186): 'saved' twice, 'checking', 'previous-call-open', 'wallet-refused', 'node-refused', 'did-not-land', 'partly-landed', 'app-bug', 'other-account'
+  payAlready: {
+    ko: '이 결제는 이미 보냈어요. 두 번 나가지 않게 이번에는 보내지 않았으니, 더 하실 일은 없어요.',
+    en: 'This payment has already been made. Nothing was sent this time, so it did not go out twice, and there is nothing more to do.',
+  },
+  payLanded: {
+    ko: '끊겼던 결제가 체인에 들어갔어요. 다시 결제하지 않아도 돼요.',
+    en: 'A payment that was interrupted got onto the chain. There is no need to pay again.',
+  },
+  payOpen: {
+    ko: '이 결제를 지금 보내고 있어서 이번에 누른 것은 보내지 않았어요. 앞의 것이 끝날 때까지 기다려 주세요.',
+    en: 'This payment is being made right now, so this press sent nothing. Please wait until the earlier one is done.',
+  },
+  paySendOn: {
+    ko: '결제가 아직 체인에 보이지 않아요. 잠시 기다리거나 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
+    en: 'The payment is not on the chain yet. Please wait a little or press the same payment again; the same transaction is sent on, so it does not go out twice.',
+  },
+  payRefused: {
+    ko: '지갑이 잠겨 있거나 보내기를 거절해서 결제가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
+    en: 'The wallet is locked or refused to send it, so the payment is not on the chain yet. To go on, open your wallet and press the same payment again; the same transaction is sent on, so it does not go out twice.',
+  },
+  payNodeRefused: {
+    ko: '네트워크가 결제를 받지 않았어요. 같은 결제를 다시 누르면 같은 거래를 한 번 더 보내고, 그래도 안 되면 {min}분쯤 뒤에 새로 결제할 수 있어요.',
+    en: 'The network did not accept the payment. Press the same payment again to send the same transaction once more; if that does not work either, you can make it anew in about {min} minutes.',
+  },
+  payGone: {
+    ko: '결제가 이루어지지 않았어요. 받는 사람에게 나간 것이 없으니 다시 결제해도 괜찮아요.',
+    en: 'The payment was not made. Nothing went to the recipient, so it is fine to pay again.',
+  },
+  payPart: {
+    ko: '결제 가운데 일부만 체인에 들어갔을 수 있어요. 다시 결제하지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Only part of the payment may have reached the chain. Please do not pay again and tell the app\'s team.',
+  },
+  payMismatch: {
+    ko: '이 결제 번호로 받는 사람이나 금액이 다른 결제를 이미 한 적이 있어서 보내지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'This payment number was used before with another recipient or amount, so nothing was sent. Please tell the app\'s team.',
+  },
+  payAccount: {
+    ko: '지갑 계정이 이 페이지를 열 때와 달라서 결제하지 않았어요. 결제할 계정으로 지갑을 맞추고 이 페이지를 새로 고친 뒤 다시 해 주세요.',
+    en: 'The wallet account is not the one this page was opened with, so nothing was paid. Please choose the account to pay with in your wallet, reload this page and try again.',
+  },
   /** 'join-failed', from join({ adopt }): the app's function for the old store threw or did not answer (I180): never "no data here". */
   adoptFailed: {
     ko: '이 기기에 있던 예전 데이터를 읽지 못해서 멈췄고, 아무것도 지우거나 바꾸지 않았어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
@@ -779,5 +820,37 @@ export function adviceForDeployError(e: unknown, c: AdviceContext, address: stri
   if (e instanceof CallNotStoredError) return pick(adviceForDeployment({ outcome: e.outcome, address, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}) }, c));
   if (e instanceof PendingCallError) return pick({ advice: deploymentAdvice('previous-call-open', c, address, 'deployOpen'), sendAgain: false });
   if (wasRefused(e)) return pick(adviceForDeployment({ outcome: 'pending', address, refused: true }, c));
+  return adviceForError(e, c);
+}
+
+/** What is known of one payment: its settle result. minutes: until its transaction can never land any more. */
+export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number }
+export const paymentAdvice = (code: AdviceCode, c: AdviceContext, what: keyof typeof SAY, minutes?: number): Advice => {
+  const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
+  return { ...a, text: SAY[what][c.lang].replaceAll('{min}', String(minutes ?? 60)) };
+};
+/**
+ * adviceForOutcome for a payment. sendAgain is true while it is open too: the press sends the same transaction on (I184), and nobody else
+ * does (I185), so "wait" alone could wait for ever.
+ */
+export function adviceForPayment(d: PaymentFacts, c: AdviceContext): { advice: Advice; sendAgain: boolean } {
+  const say = (code: AdviceCode, what: keyof typeof SAY, sendAgain = false) => ({ advice: paymentAdvice(code, c, what, d.minutes), sendAgain });
+  if (d.reason !== 'invariant') switch (d.outcome) {
+    case 'stored': return say('saved', 'payLanded');
+    case 'dropped': return say('did-not-land', 'payGone', true);
+    case 'pending': return d.node || d.reason === 'node-refused' ? say('node-refused', 'payNodeRefused', true) : d.refused ? say('wallet-refused', 'payRefused', true) : say('checking', 'paySendOn', true);
+    case 'conflict': case 'undecidable': return say('partly-landed', 'payPart');
+  }
+  return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });
+}
+/** adviceForError for what a payment threw. */
+export function adviceForPaymentError(e: unknown, c: AdviceContext, minutes?: number): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+  const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
+  const name = (x: any): unknown => (x?.name === 'NotSentError' && x.cause ? name(x.cause) : x?.name);
+  if (name(e) === 'PaymentMismatchError') return pick({ advice: paymentAdvice('app-bug', c, 'payMismatch'), sendAgain: false });
+  if (name(e) === 'AccountChangedError') return { status: 'not-sent', advice: paymentAdvice('other-account', c, 'payAccount'), sendAgain: false };
+  if (e instanceof CallNotStoredError) return pick(adviceForPayment({ outcome: e.outcome, minutes, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }, c));
+  if (e instanceof PendingCallError) return pick({ advice: paymentAdvice('previous-call-open', c, 'payOpen'), sendAgain: false });
+  if (wasRefused(e)) return pick(adviceForPayment({ outcome: 'pending', refused: true }, c));
   return adviceForError(e, c);
 }

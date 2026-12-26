@@ -1,0 +1,40 @@
+   0.0s wallets: starting
+  24.3s wallets: ready
+  24.3s shielded token of the sender: 0000000000000000000000000000000000000000000000000000000000000000
+  25.3s unshielded 1: made in 1.0 s, 3826 bytes, 2 id(s), ttl 3599.5 s from asking; segment 1: fallible unshielded 2; segment 2: dust
+  45.3s   20 s later, not submitted: not on chain
+  61.5s   submitted: on the indexer after 16.2 s; by each id: SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 15.7 s
+  68.4s shielded 1: made in 6.9 s, 18528 bytes, 4 id(s), ttl 3599.4 s from asking; segment 1: dust; guaranteed shielded 2
+  88.4s   20 s later, not submitted: not on chain
+ 104.1s   submitted: on the indexer after 15.7 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 15.3 s
+ 111.8s both 1: made in 7.7 s, 19066 bytes, 5 id(s), ttl 3599.8 s from asking; segment 1: fallible unshielded 2; segment 2: dust; guaranteed shielded 2
+ 131.8s   20 s later, not submitted: not on chain
+ 145.5s   submitted: on the indexer after 13.7 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 13.2 s
+ 152.8s shielded, payFees false 1: made in 7.3 s, 15362 bytes; no intent in it, so no ttl (without the fee only; cg.transfer always asks for the fee)
+ 152.8s unshielded, payFees false 1: made in 0.0 s, 639 bytes, 1 id(s), ttl 3599.1 s from asking; segment 1: fallible unshielded 2
+ 152.8s   not submitted (no fee in it)
+ 153.5s unshielded 2: made in 0.6 s, 3826 bytes, 2 id(s), ttl 3599.1 s from asking; segment 1: fallible unshielded 2; segment 2: dust
+ 173.5s   20 s later, not submitted: not on chain
+ 188.1s   submitted: on the indexer after 14.7 s; by each id: SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 14.2 s
+ 195.6s shielded 2: made in 7.5 s, 18529 bytes, 4 id(s), ttl 3599.7 s from asking; segment 1: dust; guaranteed shielded 2
+ 215.6s   20 s later, not submitted: not on chain
+ 229.3s   submitted: on the indexer after 13.7 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 13.4 s
+ 236.3s both 2: made in 7.0 s, 19066 bytes, 5 id(s), ttl 3599.6 s from asking; segment 1: fallible unshielded 2; segment 2: dust; guaranteed shielded 2
+ 256.3s   20 s later, not submitted: not on chain
+ 272.0s   submitted: on the indexer after 15.7 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 15.4 s
+ 278.9s shielded, payFees false 2: made in 6.9 s, 15362 bytes; no intent in it, so no ttl (without the fee only; cg.transfer always asks for the fee)
+ 278.9s unshielded, payFees false 2: made in 0.0 s, 638 bytes, 1 id(s), ttl 3599.9 s from asking; segment 1: fallible unshielded 2
+ 278.9s   not submitted (no fee in it)
+ 279.7s unshielded 3: made in 0.7 s, 3826 bytes, 2 id(s), ttl 3599.9 s from asking; segment 1: fallible unshielded 2; segment 2: dust
+ 299.7s   20 s later, not submitted: not on chain
+ 313.3s   submitted: on the indexer after 13.6 s; by each id: SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 13.4 s
+ 320.5s shielded 3: made in 7.2 s, 18529 bytes, 4 id(s), ttl 3599.6 s from asking; segment 1: dust; guaranteed shielded 2
+ 340.5s   20 s later, not submitted: not on chain
+ 356.2s   submitted: on the indexer after 15.7 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 15.2 s
+ 363.8s both 3: made in 7.6 s, 19066 bytes, 5 id(s), ttl 3599.7 s from asking; segment 1: fallible unshielded 2; segment 2: dust; guaranteed shielded 2
+ 383.8s   20 s later, not submitted: not on chain
+ 404.0s   submitted: on the indexer after 20.2 s; by each id: SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely, SucceedEntirely; segments undefined; the wallet answered after 19.9 s
+ 410.4s shielded, payFees false 3: made in 6.4 s, 15362 bytes; no intent in it, so no ttl (without the fee only; cg.transfer always asks for the fee)
+ 410.4s unshielded, payFees false 3: made in 0.0 s, 639 bytes, 1 id(s), ttl 3599.5 s from asking; segment 1: fallible unshielded 2
+ 410.4s   not submitted (no fee in it)
+ 410.4s checks: {"made":15,"sentByItself":0,"submitted":9,"foundByEveryId":9,"ttlRead":12,"ttlRight":12}

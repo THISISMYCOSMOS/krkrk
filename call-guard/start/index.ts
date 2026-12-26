@@ -28,6 +28,7 @@ import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts'
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { adoptInto, type Adopt } from './adopt.ts';
+import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
@@ -38,6 +39,7 @@ export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
+export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {
@@ -71,6 +73,8 @@ export interface StartOptions {
    * Wallets behind the DApp connector (Lace) have no such call: leave it out. What it throws changes nothing for the request.
    */
   releaseUnsent?: (tx: unknown) => unknown;
+  /** The connected API of the wallet (await window.midnight.<wallet>.connect(networkId)). Only transfer() needs it here. */
+  wallet?: TransferWallet;
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -83,6 +87,10 @@ export interface StartEnvironment {
   journal?: JournalStore;
   /** The journal of deployments: another store than `journal`. With `journal` and without it, deploy() sends nothing. */
   deployJournal?: JournalStore;
+  /** The journal of payments: a third store. With `journal` and without it, transfer() sends nothing. */
+  transferJournal?: JournalStore;
+  /** What transfer() reads of the wallet's transaction (default: the ledger package). */
+  transferTools?: TransferTools;
   /** The second place of every stored value (I80). With `journal` or `levelFactory` and without it: none. */
   copies?: CopyStore;
   /** Wraps the vault for the guard and everything else in here (not for the app's own view): for a test that cuts between its steps. */
@@ -133,6 +141,8 @@ export interface Recovery {
   deployment?: { contractAddress: string; privateStateId?: string; kind?: string; onChain: boolean };
   /** Only on a replacement of a contract's signing key (replaceAuthority()) that was cut off. outcome 'stored': the new key counts, and it is on this device. */
   authority?: { contractAddress: string };
+  /** Only on a payment (transfer()) that was cut off. outcome 'stored': the chain shows it, under txId. sendAgain: pressing this payment again sends the same transaction on. */
+  payment?: { paymentId?: string; txId?: string };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -212,6 +222,13 @@ export interface StartSession {
    * throws, except for a spec that is wrong before any person sees the page.
    */
   replaceAuthority(spec: AuthoritySpec): Promise<AuthorityOutcome>;
+  /**
+   * Pays out of the person's wallet, once per paymentId (I183-I186): the connector's makeTransfer, then submitTransaction, with the
+   * transaction written down on this device (and in its backups) in between. Pressed again after no answer, a closed tab or a refusal it
+   * sends the same transaction, never a second one; pressed again when it is paid it says so ('already-done', txId). Needs
+   * StartOptions.wallet. Never throws, except for a spec that is wrong before any person sees the page.
+   */
+  transfer(spec: TransferSpec): Promise<TransferOutcome>;
   /** Look at the chain for every open call now (also run at start and by the built-in watch). */
   recover(): Promise<Recovery[]>;
   /**
@@ -336,7 +353,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
-    const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
+    const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT || circuitId === PAYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
     const cancel = async () => {
       const c = await g.cancel(key, { id }).catch(() => null);
       if (c === null || c.reason === 'busy') { if (stalled.has(id)) { stalled.set(id, row(adviceForStall(e.stage, ctx, true))); tellRows(); } }
@@ -400,15 +417,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
+  const there = async (db: string, store: JournalStore | null | undefined) => {
+    if (store !== undefined) return store !== null;
+    try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
+  };
   const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
     ...release,
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
-    exists: async () => {
-      if (deployJournal !== undefined) return deployJournal !== null;
-      try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === deploysName); } catch { return true; } // not to be told: opened, which makes an empty one
-    },
+    exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
@@ -419,6 +437,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...release,
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: keyTools,
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
+  });
+  const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
+  const transfers = createTransfers({
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
+    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
+    timing: t, during: backups.during, beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
@@ -454,10 +479,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
-    const rs = await settleEvery(), keys = await authority.settleAll(); backups.look();
+    const rs = await settleEvery(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
     return [...keys, ...(await withNews(rs)).map((r) => view(r))];
   }
-  const first = await withNews(await stage('start-failed', settleEvery)), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
+  const first = await withNews(await stage('start-failed', settleEvery)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r))];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
@@ -467,7 +492,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     during = null; last = rs; if (rs.some(isNews)) void keepNews(rs);
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...extra]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    const paying = transfers.waiting();
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -642,14 +668,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
     async deploy(spec) { try { const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
+    async transfer(spec) { try { return await transfers.transfer(spec); } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
       // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
       // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
       for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-      const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
-    get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
+      const keys = r.ok ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+    get recovered() { transfers.heard(firstKeys); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
@@ -657,6 +684,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { ended = true; watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
+    stop: () => { ended = true; watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); },
   };
 }

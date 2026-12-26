@@ -22,12 +22,12 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/adopt.unit.ts'];
+const TESTS = ['test/adopt.unit.ts', 'test/transfer.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
-const A = 'start/adopt.ts', I = 'start/index.ts';
+const A = 'start/adopt.ts', I = 'start/index.ts', T = 'start/transfer.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -62,6 +62,44 @@ const MUTATIONS: Mutation[] = [
     "root: `adopted.${address}.${h}`, lineage: `adopted.${address}.${h}`", "root: crypto.randomUUID(), lineage: crypto.randomUUID()"),
   one('M15', 'I181', "잊은 서명 키의 자리에 예전 키를 안 적음", A,
     "had.stateHash === ABSENT || ", ""),
+  one('M16', 'I183', "기록보다 먼저 넘김", T,
+    "await (unprovenTx as Made).last(f); return p.midnightProvider.submitTx(f);", "const id = await p.midnightProvider.submitTx(f); await (unprovenTx as Made).last(f); return id;"),
+  one('M17', 'I183', "자동 백업 파일보다 먼저 넘김", T,
+    "await d.beforeHandOver(); ", ""),
+  one('M18', 'I183', "그만둔 뒤 늦게 온 거래도 넘김", T,
+    "if (over || H(p) !== H(was))", "if (H(p) !== H(was))"),
+  one('M19', 'I183', "그 사이 바뀐 기록을 덮음", T,
+    "if (over || H(p) !== H(was))", "if (over)"),
+  one('M20', 'I184', "거절된 결제를 새 거래로 다시 만듦", T,
+    "const on = open ? was : null;", "const on = open && !before.entry?.refused ? was : null;"),
+  one('M21', 'I184', "답 없는 결제를 새 거래로 다시 만듦", T,
+    "const hex = on ? on.going!.tx : String(", "const hex = on && on.going!.id === '' ? on.going!.tx : String("),
+  one('M22', 'I184', "일부만 들어간 결제를 이어서 보냄", T,
+    "if (open && (before.outcome !== 'pending' || ", "if (open && (before.outcome === 'offline' || "),
+  one('M23', 'I184', "유효 시간을 못 읽은 거래를 보냄", T,
+    "if (!info.txIds.length || !Number.isFinite(info.ttl)) throw", "if (!info.txIds.length) throw"),
+  one('M24', 'I185', "누르지 않아도 저절로 다시 보냄", T,
+    "inspect: (f) => ({ ...s.inspect(f), fallibleIn: segments.get(f) }),", "inspect: (f) => ({ ...s.inspect(f), fallibleIn: segments.get(f) }), ...(s.txBytes ? { txBytes: s.txBytes, fromBytes: s.fromBytes } : {}),"),
+  one('M25', 'I186', "같은 번호로 받는 사람이나 금액이 달라도 보냄", T,
+    "const fits = (p: Payment | null) => !p?.outputs || same(p.outputs, outputs),", "const fits = (_p: Payment | null) => true,"),
+  one('M26', 'I186', "다른 결제인데 이미 보냈다고 말함", T,
+    "if (now?.done !== undefined && fits(now)) return paid(now);", "if (now?.done !== undefined) return paid(now);"),
+  one('M27', 'I186', "보낸 뒤 누구에게 얼마였는지 잊음", T,
+    "return { ...rest, done: going?.txIds[0] ?? '' };", "return { v: 1, at: rest.at, done: going?.txIds[0] ?? '' };"),
+  one('M28', 'I186', "순서만 다른 같은 결제를 다른 결제로 봄", T,
+    "H(plain(a).map(H).sort()) === H(plain(b).map(H).sort())", "H(plain(a)) === H(plain(b))"),
+  one('M29', 'I183', "지갑의 계정이 바뀐 것을 안 봄", T,
+    "=== false) throw other();", "=== false && !d.wallet) throw other();"),
+  one('M30', 'I183', "창이 열린 사이 바뀐 계정을 안 봄", T,
+    "const last = async (f: object) => {\n        await accountHere();", "const last = async (f: object) => {"),
+  one('M31', 'I184', "안 들어간 결제를 한 번만 말함", T,
+    "await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));", ""),
+  one('M32', 'I185', "아직 보낼 수 있는 결제를 안 들어갔다고 말함", T,
+    " || e.phase === 'reserved' || e.phase === 'built') continue;", ") continue;"),
+  one('M33', 'I183', "백업에 실려 온 결제를 말하지 않음", I,
+    "...await transfers.carried().catch(() => [])", "...await transfers.settleAll().catch(() => [])"),
+  one('M34', 'I183', "결제 기록을 평문 메모에만 둠 (백업에 안 실림)", T,
+    "going: { id: entry.id, tx: info.hex, ...facts.get(f)! }", "going: { id: entry.id, tx: '', ...facts.get(f)! }"),
 ];
 
 
@@ -78,7 +116,7 @@ function makeCopy(): string {
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;
@@ -88,7 +126,7 @@ interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: 
 function runOne(dir: string, file: string): Promise<Run> {
   return new Promise((res) => {
     const t = performance.now();
-    const p = spawn(process.execPath, [file], { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [file], { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', FC_FAST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '';
     p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
     let timeout = false;
