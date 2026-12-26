@@ -22,7 +22,7 @@ export class Together {
   constructor(o: { later?: boolean; paper?: boolean } = {}) { if (o.later) this.later(); if (o.paper) this.paper = new Paper(); }
   later(on = true) { edit(this.io, (w) => { w.landOnSubmit = !on; }); }
   lands() { block(this.io); this.later(false); }
-  get there() { return this.paper ? this.paper.text : this.p.shelf.text; }
+  get there() { return this.paper ? this.paper.text : this.p.files.at(-1) ?? this.p.shelf.text; }
   get puts() { return this.p.shelf.puts.length; }
   bob() { return this.bank.got(BOB); }
   /** What is on chain or may still get there. */

@@ -212,16 +212,16 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   assert.equal(said(await call.vote('a')), 'ok'); await until('stale', () => s.notices.at(-1) === 'backup-stale'); assert.match(s.texts.at(-1)!, /Changes since that file: 1\./); assert.equal(said(await call.vote('b')), 'ok', 'S3: not stopped again for a file that is behind'); await until('two', () => /that file: 2\./.test(s.texts.at(-1)!));
   const other = await fresh(s, SPEC2); const r = await other.vote('a'); assert.equal(said(r), 'not-sent backup-first again'); assert.match(plain(r.advice.text), /data of this contract is in no backup file/);
   const f = await s.setUpBackup(); assert.ok(f.ok && f.confirmed && f.file); await wait(5); assert.equal(said(await other.vote('a')), 'ok');
-  // a deployment makes its state in the press: it goes, and the next request on that contract waits for a file
-  const dep = await s.deploy(DEPLOY); assert.ok(dep.ok); if (!dep.ok) throw 0; const on = dep.contract.callTx as any; assert.equal(said(await on.vote('x')), 'not-sent backup-first again'); const m = await s.makeBackup(); assert.ok(m.ok); await wait(5); assert.equal(said(await on.vote('x')), 'ok', 'makeBackup() is such a file as well'); s.stop();
+  // a deployment makes its state in the press: it goes once the file that holds it is saved (I205), and the contract is in a file by then
+  const dep = await s.deploy(DEPLOY); assert.ok(dep.ok); if (!dep.ok) throw 0; assert.equal(p.files.length, 1); const on = dep.contract.callTx as any; assert.equal(said(await on.vote('x')), 'ok'); const m = await s.makeBackup(); assert.ok(m.ok); await wait(5); s.stop();
   const x = await p.open(new Device(io), { store: false }); assert.ok((await x.restoreBackup((m as any).file, b.code)).ok); assert.equal((await state(x)).votes, 2); assert.equal(said(await (await join(x)).vote('c')), 'ok'); x.stop();
   // a restore with another code does not make this device's own code a known one
   const y = world(), t = await y.p.open(y.d, { store: false }), ty = await t.setUpBackup(); assert.ok(ty.ok); assert.ok((await t.restoreBackup((m as any).file, b.code)).ok); assert.equal(said(await (await join(t)).vote('d')), 'not-sent backup-first again'); t.stop();
   // nothing stored yet: ready with the code alone, and the file comes with the data
   const z = world(), u = await z.p.open(z.d, { store: false }), uz = await u.setUpBackup(); assert.ok(uz.ok && !uz.file); const c = await u.confirmCode((uz as any).code); assert.ok(c.ok); assert.match(c.advice.text, /Once there is data/); assert.equal(said(await (await fresh(u)).vote('a')), 'not-sent backup-first again'); assert.equal(sent(z.io).length, 0);
-  assert.ok((await u.deploy(DEPLOY)).ok, 'by hand a deployment waits for the code only'); u.stop();
-  const strict = world(), v = await strict.p.open(strict.d, { store: false, opts: { strict: true } }), cv = await fresh(v); await strict.p.ready(v); await wait(5); assert.equal(said(await cv.vote('a')), 'ok'); assert.equal(said(await cv.vote('b')), 'not-sent backup-first again', 'strict: a new file after each change'); v.stop();
-  ok('a file by hand: the code, and one file that holds something of the contract; later changes are counted in the notice; a deployment goes and its contract waits for a file');
+  assert.ok((await u.deploy(DEPLOY)).ok, 'nothing was there to save, and now there is'); assert.equal(z.p.files.length, 1); u.stop();
+  const strict = world(), v = await strict.p.open(strict.d, { store: false, opts: { strict: true } }), cv = await fresh(v); await strict.p.ready(v); await wait(5); assert.equal(said(await cv.vote('a')), 'ok'); assert.equal(said(await cv.vote('b')), 'ok'); assert.equal(strict.p.files.length, 2, 'strict: a new file before each request'); assert.equal(await strict.p.allHeld(), 2); v.stop();
+  ok('a file by hand: the code, and one file that holds something of the contract; later changes are counted in the notice; a deployment goes with the file that holds it');
 }
 { // S1
   const { p, d } = world(); const got: File[] = []; let answer: 'shared' | 'closed' | 'no' = 'closed'; const s = await p.open(d, { store: false, more: { share: { phone: true, send: async (f) => { got.push(f); return answer; } } } }), call = await fresh(s);

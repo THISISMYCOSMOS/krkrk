@@ -84,14 +84,14 @@ await scene(async () => {
 // ---- 5. files the person saves
 await scene(async () => {
   const w = new Together(), s = await w.open(undefined, { store: false }); assert.equal(said(await pay(s)), STOPPED); const b = await s.setUpBackup(); assert.ok(b.ok); if (!b.ok) throw 0; assert.equal(b.how, 'file'); assert.equal(said(await pay(s)), STOPPED, 'the code was not asked back'); assert.ok((await s.confirmCode(b.code)).ok);
-  assert.equal(said(await pay(s)), 'ok', 'as a deployment: no file can hold it before it is made'); await until('and the notice asks for a file', () => s.notices.at(-1) === 'backup-missing' || s.notices.at(-1) === 'backup-stale'); const f = await s.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0;
-  const o = await w.other(b.code, { store: false, text: await f.file.text() }); assert.ok(o.r.ok); assert.equal(said(await pay(o.s)), 'already-done saved'); assert.equal(w.bob(), 5n); o.s.stop();
+  assert.equal(said(await pay(s)), 'ok', 'its file is made in the press'); assert.equal(w.p.files.length, 1); assert.equal(w.went[0].text, w.p.files[0]);
+  const o = await w.other(b.code, { store: false, text: w.p.files[0] }); assert.ok(o.r.ok); assert.equal(said(await pay(o.s)), 'already-done saved'); assert.equal(w.bob(), 5n); o.s.stop();
   // steps of a contract without private state alike; with private state the file has to hold it first
-  const c = await room(s, { plain: true }); assert.equal(said(await c.steps(NAME, THREE)), 'ok'); const v = await room(s, { fresh: true }); const r = plain(await v.steps('b', THREE)); assert.equal(said(r), `1: ${STOPPED}`); assert.equal(typeof r.setUp, 'function', 'steps give the button too'); assert.match(r.advice.text, /in no backup file yet/); s.stop();
+  const c = await room(s, { plain: true }); assert.equal(said(await c.steps(NAME, THREE)), 'ok'); assert.equal(w.p.files.length, 4, 'one for each step'); const v = await room(s, { fresh: true }); const r = plain(await v.steps('b', THREE)); assert.equal(said(r), `1: ${STOPPED}`); assert.equal(typeof r.setUp, 'function', 'steps give the button too'); assert.match(r.advice.text, /in no backup file yet/); s.stop();
   { // the file window, whose permission ended with the last tab: the press asks for it, and a "no" costs no second transaction
     const v = new Together({ paper: true }), p = v.paper!; v.more = QUICK; const t = await v.open(); await v.p.ready(t); t.stop(); p.permission = 'prompt'; p.onAsk = 'denied'; const u = await v.again(); assert.equal(said(await pay(u)), STOPPED); assert.deepEqual([p.asked, v.d.asked, v.d.handed.length], [1, 0, 0]); p.permission = 'prompt'; p.onAsk = 'granted'; assert.equal(said(await pay(u)), 'ok'); assert.deepEqual([p.asked, v.d.asked, v.d.handed.length, v.bob()], [2, 1, 1, 5n]); u.stop();
   }
-  return 'files saved by hand: a payment and steps without private state wait for the code to be asked back, not for a file; the notice asks for the file, and it knows the payment; a file window whose permission ended is asked for by the press of a payment too';
+  return 'files saved by hand: a payment and each step go once the file that holds them is saved, and that file knows the payment; a file window whose permission ended is asked for by the press of a payment too';
 });
 
 // ---- 6. two devices

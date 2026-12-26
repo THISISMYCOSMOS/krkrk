@@ -71,7 +71,7 @@ const MUTATIONS: Mutation[] = [
   one('C19', 'I91', "느린 파일을 끝까지 기다림", B,
     "new Promise<false>((r) => { t = setTimeout(() => r(false), ms); })]);", "new Promise<false>(() => { t = setTimeout(() => {}, ms); })]);"),
   one('C20', 'I91', "다른 요청이 증명 중이면 파일을 못 씀", B,
-    "await build(true)", "await build()"),
+    "const b = await build(true); if (!b.ok) return b;", "const b = await build(); if (!b.ok) return b;"),
   one('C21', 'I92', "다른 기기가 쓴 파일을 덮어씀", A,
     "if (now !== '' && !r.wrote.includes(now)) return false;", ""),
   one('C22', 'I92', "쓰다 죽으면 제 파일을 남의 것으로 봄", A,

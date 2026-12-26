@@ -86,7 +86,11 @@ export interface StartOptions {
    * private state never waits, except for steps(): how far they are is kept on this device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup), as before 0.2.0.
    */
   backup?: 'first' | 'remind';
-  /** Open the app's backup screen, with need.advice.text: its button calls setUpBackup(). Called after a press that was stopped for the backup, once per press. */
+  /**
+   * Open the app's backup screen, with need.advice.text: its button calls setUpBackup(). Called after a press that was stopped for the backup, once
+   * per press. Where the person saves the file by hand (Firefox, Safari), also while a deployment, a payment, a step or a key replacement waits right
+   * before it is sent (I205): the same button gives the file that holds it, and it goes. need.cancel is there then: close the screen without sending.
+   */
   onBackupNeeded?: (need: BackupNeed) => void;
   /**
    * Where the app keeps its users' backups (docs/START.md has a server of 60 lines): sealed text under an id made from the
@@ -156,7 +160,7 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -461,7 +465,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       else if (c.reason === 'handed-over') { stalled.delete(id); const { cancel: _, ...late } = row(show('cancel-too-late')); tellRows([late]); }
       // cancelled: its own press says so; gone: its own press has said how it ended
     };
-    stalled.set(id, row(adviceForStall(e.stage, ctx))); tellRows();
+    stalled.set(id, row(backups.waitsAtHand() ?? adviceForStall(e.stage, ctx))); tellRows();
   };
   const dust = zeroDust(t.zeroMs); // I173
   /** I54 and what onChange still shows, for calls and deployments alike. */
@@ -536,7 +540,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
-    ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}),
+    ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
   await backups.cut(); await backups.adopt();

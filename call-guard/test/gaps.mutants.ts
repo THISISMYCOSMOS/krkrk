@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
-const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
+const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -38,7 +38,7 @@ const MUTATIONS: Mutation[] = [
   one('G7', 'I200', '제 자리에 다른 호출이 있으면, 따라온 같은 요청 옆으로 보냄', PLAIN, G, "        if (privateStateId === '') await checkBrought(key, contractAddress, request);\n", ""),
   one('G8', 'I200', '옮기다 끊긴 사본을 치우지 않음', PLAIN, G, "        await journal.remove(s.key, s.id);\n      });\n      if (r === BUSY) throw new PendingCallError(e, 'this same", "      });\n      if (r === BUSY) throw new PendingCallError(e, 'this same"),
   one('G9', 'I200', '비켜 있던 거절 호출을 제 자리 옆으로 안 데려옴', PLAIN, G, "...(side ? { slot: key } : {}), updatedAt: iso() }))", "updatedAt: iso() }))"),
-  one('G10', 'I200', '비공개 데이터가 없는 요청이 첫 백업을 안 기다림', FIRST, B, "(plain ? !k.auto : lacks(", "(plain ? false : lacks("),
+  one('G10', 'I200', '비공개 데이터가 없는 요청이 첫 백업을 안 기다림', FIRST, B, "(plain ? !(byItself ? k.auto : k.holds) : byItself", "(plain ? false : byItself"),
   one('G11', 'I200', '백업 준비를 묻지 않고 비공개 데이터가 없는 요청을 보냄', FIRST, S, "await backups.gate(slot ? {", "if (slot) await backups.gate(slot ? {"),
   { id: 'G12', rule: 'I200', name: '봉투에 그 요청이 없는데, 있는지 안 봄', tests: FIRST, patches: [{ file: B, from: "if (entry) going.set(entry.id, entry);", to: "if (entry && !plain) going.set(entry.id, entry);" }, { file: B, from: "(!plain || b.open.includes(entry!.id))", to: "true" }] },
   { id: 'G13', rule: 'I200', name: "봉투 없이 간 요청의 결과에 'behind'가 없음", tests: FIRST, patches: [{ file: B, from: "if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);", to: "if (!plain) behind.add(slot!);" }, { file: B, from: "plainBehind.set(e.id, e); }", to: "; }" }] },
@@ -62,6 +62,12 @@ const MUTATIONS: Mutation[] = [
   one('G30', 'I204', '덮어쓰는 가져오기는 안 읽었어도 됨', COPIES, V, "if (o?.conflictStrategy === 'overwrite') over?.(slot, r);", "void r;"),
   one('G31', 'I204', '앱의 비우기가 우리 기록까지 지움', COPIES, V, "&& !own(e.privateStateId)) await change", ") await change"),
   one('G32', 'I204', '앱이 덮은 키를 다시 쓰지 않음', KEY, A, "if (!await takes(kept).catch(() => false)) return null;", "return null;"),
+  // I205: files the person saves
+  one('G33', 'I205', '손으로 받는 자리에서 배포·결제·단계가 파일보다 먼저 감', HAND, B, "if (!byItself && !must) return;", "if (!byItself) return;"),
+  one('G34', 'I205', '받은 파일에 그 요청이 있는지 안 봄', HAND, B, "      if (await inIt(how)) return; // (else", "      return; // (else"),
+  one('G35', 'I205', '그만두기가 듣지 않음', HAND, B, "cancel: () => end('no') }", "cancel: () => {} }"),
+  one('G36', 'I205', '파일을 안 받아도 시간이 지나면 보냄', HAND, B, "if (how === 'no') {", "if (how === 'no') return; if (how === 'no') {"),
+  one('G37', 'I205', '백업 버튼이 기다리는 요청이 없는 파일을 줌', HAND, B, "if (atHand) { // I205: the file that the request waits for", "if (null as typeof atHand) { // I205: the file that the request waits for"),
 ];
 
 

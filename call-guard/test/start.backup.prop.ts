@@ -52,7 +52,8 @@ async function run(ops: Op[]) {
   for (const i of [0, 1, 2]) { opens.push(await device(io, M[i].name, (c) => { notice[i] = c; }, next)); S.push(await opens[i]()); }
   const txs = () => { const w = io.read(); return [...Object.keys(w.landed), ...Object.keys(w.mempool)]; };
   /** What looking at the chain does to a device with an open call: the value is stored, or the call is given up. */
-  const settle = (m: Dev) => { if (!m.open) return; const w = io.read(); if (w.landed[m.open.tx] !== undefined) { m.now = { value: m.open.next, up: m.now }; m.open = null; } else if (w.mempool[m.open.tx] === undefined) m.open = null; };
+  const byTx = new Map<string, Node>(); // the same call settled on two devices (one of them from a file made mid-call) is one point, not two
+  const settle = (m: Dev) => { if (!m.open) return; const w = io.read(), { tx, next } = m.open; if (w.landed[tx] !== undefined) { const known = byTx.get(tx), n = known && known.up === m.now ? known : { value: next, up: m.now }; byTx.set(tx, n); m.now = n; m.open = null; } else if (w.mempool[m.open.tx] === undefined) m.open = null; };
   const join = async (i: number) => { const j = await S[i].join(SPEC); if (j.ok) { C[i] = j.contract; M[i].key ??= M[i].name; } else { assert.equal(j.advice.code, 'state-missing'); C[i] = null; } assert.equal(j.ok, M[i].now !== null); };
   try {
     for (const [step, o] of ops.entries()) {

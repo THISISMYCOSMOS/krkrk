@@ -687,6 +687,20 @@ export const SAY = {
     ko: '이 계약의 데이터가 아직 백업 파일에 없어서 보내지 않았어요. 백업 파일을 만들어 저장하고, 다시 눌러 주세요.',
     en: 'This request was not sent, because the data of this contract is in no backup file yet. Please make a backup file, save it, and then press again.',
   },
+  /** I205: while the request waits. */
+  fileNow: {
+    ko: '이 요청이 담긴 백업 파일을 먼저 저장해 주세요. 백업 버튼을 눌러 저장하면 바로 보내고, 그 전에는 아무것도 보내지 않아요.',
+    en: 'Please save the backup file that holds this request first. Press the backup button: it is sent as soon as you have the file, and nothing is sent before.',
+  },
+  fileNotSaved: {
+    ko: '이 요청이 담긴 백업 파일을 저장하지 않아서 보내지 않았어요. 필요하면 다시 눌러 주세요.',
+    en: 'This request was not sent, because the backup file that holds it was not saved. Press again if you still want it.',
+  },
+  /** 'backup-made': the file a request waited for. */
+  fileGoes: {
+    ko: '백업 파일을 저장했으니 이제 요청을 보내요. 예전 파일 말고 이 파일을 두세요.',
+    en: 'Now that you have the backup file, the request is sent. Keep this file instead of the older one.',
+  },
   notWritten: {
     ko: '백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요.',
     en: 'This request was not sent, because the backup could not be written first. Please press again.',
