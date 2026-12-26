@@ -11,7 +11,7 @@
 //     ("'prove' returned an error: ProofServerError: Failed Proof Server response: ... code="400"", measured 2026-12-26), and so may a wallet's connector.
 // Never by a sentence that somebody else may write another way tomorrow, except the few in WORDS (failures that have no name in a browser).
 import { SCHEMA_HTTP, SCHEMA_WORDS } from '../src/chain/schema.ts';
-import { isDamaged } from '../src/core/errors.ts';
+import { causesOf, isDamaged } from '../src/core/errors.ts';
 import type { AdviceCode, SAY } from './advice.ts';
 
 /** say: a sentence of its own (SAY) for the code. */
@@ -124,9 +124,10 @@ export function meansOf(e: Facts & { _tag?: unknown }): Means | undefined {
 }
 /** What a person or the app's team may be told of an error: its name or code, never its words (V-I16). The first one, from the outside in, that says something. */
 export function nameOfError(e: unknown): string | undefined {
-  const ok = (n: unknown) => { const k = short(n); return k !== undefined && /^[A-Za-z][A-Za-z0-9_-]{1,63}$/.test(k) && !/^(Error|NotSentError|TypeError|ProviderFailedError|BackupFirstError)$/.test(k) ? k : undefined; };
-  let weak: string | undefined, x = e as { name?: unknown; _tag?: unknown; code?: unknown; message?: unknown; cause?: unknown } | null | undefined;
-  for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
+  const ok = (n: unknown) => { const k = short(n); return k !== undefined && /^[A-Za-z][A-Za-z0-9_-]{1,63}$/.test(k) && !/^(Error|NotSentError|TypeError|ProviderFailedError|BackupFirstError|Fail|Die|Sequential|Parallel)$/.test(k) ? k : undefined; };
+  let weak: string | undefined;
+  for (const x of causesOf(e) as ({ name?: unknown; _tag?: unknown; code?: unknown; message?: unknown } | null | undefined)[]) {
+    if (!x || typeof x !== 'object') continue;
     const n = ok(x.name) ?? ok(x._tag) ?? ok(x.code) ?? (typeof x.message === 'string' ? ok(inWords(x.message)) : undefined); if (n !== undefined) return n;
     if (weak === undefined && (x.name === 'TypeError' || x.name === 'ProviderFailedError')) weak = x.name;
   }

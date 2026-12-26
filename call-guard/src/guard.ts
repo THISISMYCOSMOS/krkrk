@@ -7,7 +7,7 @@
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
-import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged } from './core/errors.ts';
+import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged, causesOf } from './core/errors.ts';
 import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
@@ -621,7 +621,7 @@ export type ScopeWhen = 'start' | 'wallet' | 'hand-over' | 'store';
  * settled from the chain like after any submit error.
  */
 export const isNodeRejection = (e: any): boolean => {
-  for (const x of wrapped(e)) {
+  for (const x of causesOf(e)) {
     const m = typeof x === 'object' && x !== null ? String((x as any).message ?? '') : String(x);
     if (/Invalid Transaction|(?:^|[\s(["'`])1010\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m)) return true;
     if (POOL_REFUSALS.has((x as any)?.code) || POOL_DROPS.has((x as any)?._tag)) return true;
@@ -636,23 +636,12 @@ export const isNodeRejection = (e: any): boolean => {
  */
 const POOL_REFUSALS = new Set<unknown>([1001, 1002, 1010, 1011, 1014, 1015, 1016, 1018, 1019, 1020, 1021]);
 const POOL_DROPS = new Set<unknown>(['TransactionInvalidError', 'TransactionUsurpedError']);
-/** What the wallet SDK's promise rejects with keeps its cause under this symbol only (effect's FiberFailure): `cause` is not set. */
-const FIBER_CAUSE = Symbol.for('effect/Runtime/FiberFailure/Cause');
-/** An error and what it wraps, at most 12 of them. */
-function wrapped(e: unknown): unknown[] {
-  const out: unknown[] = [e];
-  for (let i = 0; i < out.length && out.length < 12; i++) {
-    const x = out[i] as any; if (typeof x !== 'object' || x === null) continue;
-    for (const y of [x.cause, x[FIBER_CAUSE], ...(x._tag === 'Fail' ? [x.error] : x._tag === 'Die' ? [x.defect] : []), x.left, x.right]) if (y !== undefined && y !== null && !out.includes(y)) out.push(y);
-  }
-  return out;
-}
 /**
  * I110: the node refused these bytes, and not because it has them already. Custom error 244 (IntentAlreadyExists) is what it
  * answers for a copy of a transaction that is in a block: that call landed, so it is waited for as any sent one.
  * Any other refusal is no proof that nothing landed either (an earlier hand-over by the wallet itself may have): the entry is kept.
  */
-const turnedAway = (e: unknown): boolean => isNodeRejection(e) && !wrapped(e).some((x) => /custom error:?\s*244\b/i.test(`${(x as any)?.message ?? (typeof x === 'string' ? x : '')} ${String((x as any)?.data ?? '')}`));
+const turnedAway = (e: unknown): boolean => isNodeRejection(e) && !causesOf(e).some((x) => /custom error:?\s*244\b/i.test(`${(x as any)?.message ?? (typeof x === 'string' ? x : '')} ${String((x as any)?.data ?? '')}`));
 /**
  * I35 (F1, 2026-12-21): the wallet itself refused to send, before anything reached the node: a DApp connector APIError
  * (@midnightntwrk/dapp-connector-api 4.x ErrorCodes) with code 'Rejected' ("the user rejected the request") or
@@ -2353,8 +2342,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const reasonOf = (r: { reason?: SettleReason; fault?: string }) => ({ ...(r.reason !== undefined ? { reason: r.reason } : {}), ...(r.fault !== undefined ? { fault: r.fault } : {}) });
   /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). "(malformed)" behind it: a stored value that is damaged (I242). */
   const faultOf = (err: unknown): { fault?: string } => {
-    for (let x = err as { name?: unknown; cause?: unknown } | null | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
-      if (typeof x.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
+    for (const x of causesOf(err) as ({ name?: unknown } | null | undefined)[]) {
+      if (typeof x?.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
     }
     return {};
   };

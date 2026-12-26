@@ -14,8 +14,10 @@ import { connectorError, walletSaid } from './wallet.ts';
 export interface WalletToAsk {
   getConnectionStatus?(): Promise<unknown>;
   getDustBalance?(): Promise<unknown>;
+  /** Where the wallet's node is: asked only when the wallet cannot say why a transaction was not taken (I253). */
+  getConfiguration?(): Promise<unknown>;
 }
-export type PrecheckStop = 'disconnected' | 'locked' | 'network' | 'no-dust' | 'indexer';
+export type PrecheckStop = 'disconnected' | 'lost' | 'removed' | 'locked' | 'network' | 'no-dust' | 'indexer';
 /** The request was stopped before anything of it was made; `stop` says by what. */
 export class PrecheckError extends NotSentError {
   readonly stop: PrecheckStop;
@@ -43,12 +45,13 @@ export function zeroDust(ms = ZERO_MS, now: () => number = () => performance.now
 
 const zero = (x: unknown) => (typeof x === 'bigint' || typeof x === 'number') && Number(x) === 0;
 type Said = readonly [PrecheckStop, string] | null;
+const SAID: Partial<Record<string, Said>> = { locked: ['locked', 'the wallet says it is locked'], lost: ['lost', 'the wallet has forgotten this page'], removed: ['removed', 'the wallet does not know this site any more'] };
 
 export async function precheck(d: { wallet: WalletToAsk; networkId: string; indexerUri?: string; ms?: number; fetch?: typeof globalThis.fetch; dust?: Pick<ReturnType<typeof zeroDust>, 'stops' | 'some'> }): Promise<PrecheckError | null> {
   const { wallet } = d; let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<Said>((r) => { timer = setTimeout(() => r(null), d.ms ?? PRECHECK_MS); });
   /** One question: what it proves, or nothing. The connector's own "connection lost" is proof, whichever question it answers; and so is "Wallet is locked" (Lace 2.5.3 answers getDustBalance() so, at once and without a window). */
-  const ask = (run: () => Promise<Said> | undefined): Promise<Said> => Promise.race([late, (async () => run())().then((x) => x ?? null, (e): Said => (connectorError(e)?.code === 'Disconnected' ? ['disconnected', 'the connection to the wallet was lost'] : walletSaid(e) === 'locked' ? ['locked', 'the wallet says it is locked'] : null))]);
+  const ask = (run: () => Promise<Said> | undefined): Promise<Said> => Promise.race([late, (async () => run())().then((x) => x ?? null, (e): Said => (connectorError(e)?.code === 'Disconnected' ? ['disconnected', 'the connection to the wallet was lost'] : SAID[walletSaid(e) as 'locked'] ?? null))]);
   try {
     const said = await Promise.all([
       ask(() => wallet.getConnectionStatus?.().then((x): Said => {
@@ -61,7 +64,7 @@ export async function precheck(d: { wallet: WalletToAsk; networkId: string; inde
       // the very address the guard reads first, from this very page: what fails here fails there
       ask(() => { const f = d.fetch ?? globalThis.fetch; return d.indexerUri === undefined ? undefined : f(d.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"query":"{ __typename }"}' }).then((): Said => null, (): Said => ['indexer', 'the indexer cannot be reached']); }),
     ]);
-    const first = (['disconnected', 'locked', 'network', 'no-dust', 'indexer'] as const).map((s) => said.find((x) => x?.[0] === s)).find((x) => x);
+    const first = (['disconnected', 'lost', 'removed', 'locked', 'network', 'no-dust', 'indexer'] as const).map((s) => said.find((x) => x?.[0] === s)).find((x) => x);
     return first ? new PrecheckError(...first) : null;
   } finally { clearTimeout(timer); }
 }

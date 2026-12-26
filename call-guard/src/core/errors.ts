@@ -50,3 +50,19 @@ export function wasRefused(e: unknown): boolean {
  * shape, and "wrong-key" for one whose bytes changed ("was modified"); a key that really is another one fails at the store's key check, which has words of its own.
  */
 export const isDamaged = (e: unknown): boolean => { const x = e as { name?: unknown; reason?: unknown; message?: unknown } | null | undefined; return x?.name === 'PrivateStateDecryptionError' && (x.reason === 'malformed' || /^(Decryption failed: |Salt mismatch: )/.test(String(x.message))); };
+
+/** What the wallet SDK's promise rejects with keeps its cause under this symbol only (effect's FiberFailure): `cause` is not set. */
+const FIBER_CAUSE = Symbol.for('effect/Runtime/FiberFailure/Cause');
+/**
+ * I251: an error and what it wraps, from the outside in, at most 12 of them: the one place that knows how errors are nested. `cause`; and what effect puts
+ * between them, as an object of its own or as the plain data a wallet passes on (Lace 2.5.3: { _tag: 'Fail', error }). Only under those tags: an `error` anywhere else is not a cause.
+ */
+export function causesOf(e: unknown): unknown[] {
+  const out: unknown[] = [e];
+  for (let i = 0; i < out.length && out.length < 12; i++) {
+    const x = out[i] as any; if (typeof x !== 'object' || x === null) continue;
+    const inside = x._tag === 'Fail' ? [x.error ?? x.failure] : x._tag === 'Die' ? [x.defect] : x._tag === 'Sequential' || x._tag === 'Parallel' ? [x.left, x.right] : [];
+    for (const y of [x.cause, x[FIBER_CAUSE], ...inside]) if (y !== undefined && y !== null && !out.includes(y)) out.push(y);
+  }
+  return out;
+}

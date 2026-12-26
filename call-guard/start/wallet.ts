@@ -11,6 +11,7 @@
 //     stops a request. A window younger than HOLD_MS is left alone all the same, also by those: each window has a lock of its own, whose name
 //     says until when (navigator.locks.query()). What ends a wait for good is the TTL of the transaction (I192, src/core/time.ts).
 import { NotSentError } from '../src/browser.ts';
+import { causesOf } from '../src/core/errors.ts';
 import type { Timed } from '../src/core/time.ts';
 import type { LockManagerLike } from '../vault/index.ts';
 
@@ -106,13 +107,13 @@ export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'pas
   return { wallet: new Proxy({}, { has: (_, k) => k in wallet, get: (_, k) => (k === 'balanceTx' ? balanceTx : typeof wallet[k] === 'function' ? wallet[k].bind(wallet) : wallet[k]) }), said: () => said, stop: () => quit() };
 }
 
-/** The error of the DApp connector (@midnightntwrk/dapp-connector-api 4.x APIError) behind `e`: itself or one of its causes, at most 5 deep. */
+/** The error of the DApp connector (@midnightntwrk/dapp-connector-api 4.x APIError) behind `e`: itself or one of its causes (I251). */
 export function connectorError(e: unknown): { code: string; words: string } | undefined {
-  let x = e as { type?: unknown; code?: unknown; reason?: unknown; message?: unknown; cause?: unknown } | null | undefined;
-  for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) if (x.type === 'DAppConnectorAPIError' && typeof x.code === 'string') return { code: x.code, words: `${String(x.reason ?? '')} ${String(x.message ?? '')}` };
-  return undefined;
+  const x = (causesOf(e) as ({ type?: unknown; code?: unknown; reason?: unknown; message?: unknown } | null | undefined)[]).find((y) => y?.type === 'DAppConnectorAPIError' && typeof y.code === 'string');
+  return x ? { code: x.code as string, words: `${String(x.reason ?? '')} ${String(x.message ?? '')}` } : undefined;
 }
-export type WalletSaid = 'no' | 'locked' | 'not-allowed' | 'disconnected' | 'invalid' | 'no-funds' | 'syncing' | 'network';
+/** 'lost': it was restarted and knows this page no more, connecting again helps (I252). 'removed': the person took this site off its list. */
+export type WalletSaid = 'no' | 'locked' | 'not-allowed' | 'removed' | 'lost' | 'disconnected' | 'invalid' | 'no-funds' | 'syncing' | 'network';
 /**
  * I247, the one place for a wallet's words. Lace puts most of what goes wrong inside it under InternalError or Rejected, and once under InvalidRequest (lace #2243, #2254, #2256,
  * #2274): by its code alone, a wallet without DUST reads "you did not approve it". Tolerant on purpose, the first that fits; a person's own no ("User rejected transaction") fits none.
@@ -120,6 +121,7 @@ export type WalletSaid = 'no' | 'locked' | 'not-allowed' | 'disconnected' | 'inv
  */
 const WORDS: readonly (readonly [WalletSaid, RegExp])[] = [
   ['locked', /\b(un)?lock(ed)?\b/i],
+  ['lost', /\bno account (is )?connected\b|\bplease re-?connect\b/i],
   ['no-funds', /insufficient[\s_-]*(funds|dust|night|balance|fees?)|not enough (dust|night|funds|balance|tokens?)|could not balance (dust|the fee)|\bno (spendable )?dust\b/i],
   // the wallet's own DUST proof is made on a state the chain does not have (lace #2254): it has to catch up, the app did nothing wrong
   ['syncing', /not (yet )?(fully )?(synced|synchroni[sz]ed)|still (syncing|synchroni[sz]ing)|\b(is|while) (syncing|synchroni[sz]ing)\b|InvalidDustSpendProof/i],
@@ -137,7 +139,7 @@ export function walletSaid(e: unknown): WalletSaid | undefined {
     case 'Rejected': return wordsOf(x) ?? 'no';
     case 'PermissionRejected': return 'not-allowed';
     case 'Disconnected': return 'disconnected';
-    case 'InvalidRequest': return /\bun-?authori[sz]ed\b|\bnot authori[sz]ed\b/i.test(x.words) ? 'not-allowed' : wordsOf(x) ?? 'invalid';
+    case 'InvalidRequest': return /\bun-?authori[sz]ed\b|\bnot authori[sz]ed\b/i.test(x.words) ? 'removed' : wordsOf(x) ?? 'invalid';
     case 'InsufficientFunds': return 'no-funds';
     default: return x && wordsOf(x);
   }

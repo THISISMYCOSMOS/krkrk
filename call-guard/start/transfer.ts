@@ -21,6 +21,7 @@ import { goingOn } from './again.ts';
 import { forPerson, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
+import type { HandOver } from './nodesays.ts';
 
 /** circuitId of a payment in its journal, and the id of its record in the vault. */
 export const PAYMENT = '(payment)';
@@ -71,6 +72,8 @@ export interface TransferDeps {
   wallet: TransferWallet | undefined;
   /** I199: which account the wallet has now (start/account.ts). */
   account: (when: ScopeWhen) => Promise<string>;
+  /** I252, I253: what every hand-over goes through (start/nodesays.ts). */
+  send: HandOver;
   /** I171: makeTransfer opens a window of the wallet too. */
   walletTurn?: WalletTurn;
   /** I161: may a new transaction be asked for? Throws when the backup is not ready: before the wallet opens a window for it. */
@@ -159,7 +162,7 @@ export function createTransfers(d: TransferDeps) {
       return f;
     },
   };
-  const sender = { async submitTx(f: object) { const x = given.get(f)!; await d.beforeHandOver(); await d.wallet!.submitTransaction(x.hex); return x.id; } };
+  const sender = { async submitTx(f: object) { const x = given.get(f)!; await d.beforeHandOver(); await d.send(() => d.wallet!.submitTransaction(x.hex), () => x.hex); return x.id; } };
   let seen: ReturnType<typeof goingOn> | undefined, made: ReturnType<typeof createCallGuard> | undefined, watch: ReturnType<ReturnType<typeof createCallGuard>['watch']> | undefined;
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
