@@ -261,3 +261,4 @@ ok(`${RUNS} random histories (seed ${SEED}): nobody was paid twice, and one pres
   ok(`no recipient and no transaction bytes in any result, row or error (${parts.length} strings)`);
 }
 console.log(`transfer unit: ${passed} ok`);
+process.exit(0); // (the turn of a wallet that never answers is still held: start/wallet.ts HOLD_MS)
