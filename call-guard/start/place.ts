@@ -6,8 +6,8 @@ import type { AutoFile, AutoState } from './autofile.ts';
 
 /**
  * What an app gives: two functions over its own server (docs/START.md has one of 20 lines). version: anything that changes with every write (an ETag). With it a write that comes
- * too late is refused by the store (put: ifVersion; null: nothing may be there yet). Without it call-guard reads right before
- * it writes, and two devices that write in the same moment can still meet in between.
+ * too late is refused by the store (put: ifVersion; null: nothing may be there yet). I209: a store whose get() gives none, or whose put() writes all the same, is refused at the first
+ * backup ('app-config', the error says which): two devices that write in the same moment would lose one of the two, and nobody would know. put() may leave it out: get() is asked then.
  */
 export interface BackupStore {
   get(id: string): Promise<{ text: string; version?: string } | null>;
@@ -28,6 +28,8 @@ export async function storeId(app: string, networkId: string, code: string): Pro
 
 /** The store did not answer in time, or answered something that is no answer. */
 export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
+/** I209: the store does not keep two devices apart. For the app's developer, not for later. */
+export class StoreUnfitError extends StoreError { constructor(why: string) { super(`${why}: two devices that write at the same moment would lose one backup, unseen (docs/BACKUP-STORE.md)`); this.name = 'StoreUnfitError'; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
 export function asked(store: BackupStore, ms: number) {
   /** after: an answer came all the same, after it was given up. */
@@ -67,8 +69,8 @@ export interface StoreFileDeps {
   there: (now?: boolean) => Promise<boolean>;
   /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
   whose: (text: string) => Promise<'old' | 'other'>;
-  /** What is there can be older than what was written last: look again now, or (soon: false) after a while. */
-  late: (soon: boolean) => void;
+  /** A write that was given up came in all the same: look again. */
+  late: () => void;
 }
 export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
   state(): Promise<StoreState>;
@@ -78,6 +80,8 @@ export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
   again(): void;
   /** The hash of what the last 'other' was said of. */
   found(): string | undefined;
+  /** I209: why this store cannot be used at all. */
+  unfit(): StoreUnfitError | undefined;
   /** Takes away what is there when it is not another device's. undefined: the app gave no delete(). */
   drop?(): Promise<true | 'other' | 'gone'>;
 };
@@ -87,12 +91,17 @@ export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
  */
 export function storeFile(d: StoreFileDeps): StoreFile {
   const at = asked(d.store, d.ms);
+  /** The store was asked whether it compares versions. */
+  let heeds = false;
   type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
-  let seen: Seen | null = null, other: string | undefined, doubt = false;
+  let seen: Seen | null = null, other: string | undefined, unfit: StoreUnfitError | undefined;
+  const refuse = (why: string) => (unfit = new StoreUnfitError(why));
   const look = async (): Promise<Seen | 'off' | 'other' | 'gone'> => {
+    if (unfit) throw unfit; // (for as long as the page is open)
     const id = await d.id(); if (id === null) return 'off';
     const there = await d.there(); // before the store is asked: what another tab puts there meanwhile was not lost
     const x = await at.get(id); if (!x) { if (there) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); }
+    if (x.version === undefined) throw refuse('get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)');
     const h = await hashOf(x.text), sent = await d.sent();
     if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; other = h; return 'other'; }
     if (!there && sent.includes(h)) await d.there(true);
@@ -100,21 +109,24 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   };
   const del = at.delete;
   return {
-    able: true, again: () => { seen = null; }, found: () => other,
+    able: true, again: () => { seen = null; }, found: () => other, unfit: () => unfit,
     async state() { if (await d.id() === null) return 'off'; const s = seen ?? await look(); return typeof s === 'string' ? s : s.state; },
     async write(text, n) {
-      const id = await d.id(); if (id === null) return false;
+      const id = await d.id(); if (id === null) return false; if (unfit) throw unfit;
       const h = await hashOf(text);
       for (let i = 0; i < 3; i++) {
         const now = seen && seen.version !== undefined ? seen : await look(); if (typeof now === 'string') return now === 'off' ? false : now;
         const { version } = now; seen = null; // whatever happens now, only an answer says what is there
         await d.sending(h, n);
         try {
-          const r = await at.put(id, text, version, () => d.late(true));
+          const r = await at.put(id, text, version, () => d.late());
           if (!r.ok) continue;
-          seen = { version: r.version, state: 'on' }; if (doubt && r.version === undefined) d.late(false); // without versions a write that failed can still come in after this one
-          doubt = false; if (!(await d.there())) await d.there(true); return true;
-        } catch (e) { doubt = true; throw e; }
+          let is = r.version; if (is === undefined) { const x = await look(); if (typeof x === 'string') return x === 'off' ? false : x; is = x.version ?? undefined; }
+          // I209: the same text once more, with what is not true any more: a store that compares says no. Once here for "nothing is there", and once in each page for the version just replaced (nobody waits for that one)
+          if (version === null) { if ((await at.put(id, text, null).catch(() => null))?.ok) throw refuse('put() wrote although ifVersion was null and something was there'); }
+          else if (!heeds && version !== is) { heeds = true; void at.put(id, text, version).then((x) => { if (x.ok) refuse('put() wrote although ifVersion was an older one'); }, () => { heeds = false; }); }
+          seen = { version: is, state: 'on' }; if (!(await d.there())) await d.there(true); return true;
+        } catch (e) { seen = null; throw e; }
       }
       return false;
     },

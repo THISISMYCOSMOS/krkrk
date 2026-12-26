@@ -23,7 +23,7 @@ export class Together {
   later(on = true) { edit(this.io, (w) => { w.landOnSubmit = !on; }); }
   lands() { block(this.io); this.later(false); }
   get there() { return this.paper ? this.paper.text : this.p.files.at(-1) ?? this.p.shelf.text; }
-  get puts() { return this.p.shelf.puts.length; }
+  get puts() { return this.p.shelf.puts.filter((x) => x.ok).length; }
   bob() { return this.bank.got(BOB); }
   /** What is on chain or may still get there. */
   sent(ids: Iterable<string>) { const w = this.io.read(); return [...new Set(ids)].filter((id) => w.landed[id] !== undefined || w.mempool[id]).length; }

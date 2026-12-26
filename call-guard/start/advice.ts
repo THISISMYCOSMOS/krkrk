@@ -936,7 +936,7 @@ const NTH: Record<Lang, string[]> = { ko: ['첫째', '둘째', '셋째', '넷째
 /** I161: a request stopped for the backup: nothing of it was sent. needs: the person has something to do first (the app's backup screen); else pressing again is enough. */
 export class BackupFirstError extends NotSentError {
   readonly advice: Advice; readonly needs: boolean;
-  constructor(advice: Advice, needs: boolean) { super(`call-guard/start: ${advice.code}: stopped for the backup; not sent`); this.name = 'BackupFirstError'; this.advice = advice; this.needs = needs; }
+  constructor(advice: Advice, needs: boolean, cause?: unknown) { super(`call-guard/start: ${advice.code}: stopped for the backup; not sent${cause ? ` (${String((cause as Error).message ?? cause)})` : ''}`, cause === undefined ? undefined : { cause }); this.name = 'BackupFirstError'; this.advice = advice; this.needs = needs; }
 }
 /**
  * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one.
@@ -1050,7 +1050,7 @@ const atProver = (e: unknown): boolean => { let x = e as { name?: unknown; metho
 /** One advice for anything callTx threw. Order matters: the most specific class first. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
-  if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: true }; // I161
+  if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: e.advice.code !== 'app-config' }; // I161, I209
   if (e instanceof AccountChangedError) { const a = saying(show('other-account', c), 'accountChanged', c); return { status: 'not-sent', advice: { ...a, text: a.text.replaceAll('{account}', e.needed) }, sendAgain: true }; } // I199
   if (e instanceof WalletSilentError) return { status: 'not-sent', advice: saying(show('wallet-locked', c), 'accountUnknown', c), sendAgain: true };
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });

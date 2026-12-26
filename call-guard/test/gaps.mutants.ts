@@ -25,6 +25,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
+const P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -103,6 +104,9 @@ const MUTATIONS: Mutation[] = [
   one('G66', 'I35 8', '두 번 됐는데 "다른 곳에서 바뀌었다"고 함', cells('b.steps.w-lied-late'), 'src/core/decide.ts', "if (passed && o.storedHash !== e.prevHash) return twice(", "if (false) return twice("),
   one('G67', '한계 15', '인덱서가 준 글자를 그대로 실음', ['test/settle.unit.ts'], 'src/core/decide.ts', "const t = String(s); return (t.length > n ?", "const t = String(s); if (n) return t; return (t.length > n ?"),
   one('G68', '한계 15', '구간과 호출을 다 늘어놓음', ['test/settle.unit.ts'], G, "(all.length > 8 ?", "(all.length > 1e9 ?"),
+  one('G69', 'I209', '버전 없는 저장소를 받음', TWO, P, "if (x.version === undefined) throw refuse(", "if (false) throw refuse("),
+  one('G70', 'I209', '"아무것도 없을 때만"을 듣지 않는 저장소를 받음', TWO, P, "if (version === null) { if (", "if (version === null) { if (false && "),
+  one('G71', 'I209', '옛 버전을 듣지 않는 저장소를 받음', TWO, P, "if (x.ok) refuse('put() wrote although", "if (false) refuse('put() wrote although"),
 ];
 
 

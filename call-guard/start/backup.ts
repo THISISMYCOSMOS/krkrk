@@ -257,7 +257,7 @@ export function createBackups(d: BackupDeps) {
     sent: async () => ((await read())?.sent ?? []).map(hashIn), known: async () => (await read())?.of,
     there: async (now) => isThere(now === undefined ? await read() : await keep((k) => ({ ...k, there: now }))),
     sending: async (h, n) => { await keep((k) => ({ ...k, sent: [`${h} ${n}`, ...(k.sent ?? []).filter((x) => hashIn(x) !== h)].slice(0, SENT) })); },
-    late: (soon) => { if (soon) void recheck(); else (setTimeout(() => void recheck(), RETRY_MS) as any)?.unref?.(); },
+    late: () => void recheck(),
     async whose(text) {
       const k = await read(); if (!k?.code) return 'other';
       try {
@@ -416,7 +416,7 @@ export function createBackups(d: BackupDeps) {
     if (bare !== undefined && (code === null || code === 'backup-stale' || code === 'backup-missing')) return codeOfCause(bare) === 'storage-full' ? { code: 'storage-full', what: 'copyFull' } : { code: 'storage-unavailable', what: 'copyFailed' };
     if (code !== 'restore-unfinished' && d.first && k?.without && now.size) return { code: 'backup-without' };
     if (code === null) return d.first && k?.confirmed === 'later' && now.size ? { code: 'backup-code-unconfirmed' } : null;
-    if ((code === 'backup-stale' || code === 'backup-missing') && itself && (d.first || k?.place === 'store')) return { code: 'backup-behind' };
+    if ((code === 'backup-stale' || code === 'backup-missing') && itself && (d.first || k?.place === 'store')) return { code: k?.place === 'store' && stock?.unfit() ? 'app-config' : 'backup-behind' };
     if (code === 'backup-stale' && d.first && holds) return { code, notes: ['changedSince'], n: since(holds, now) };
     return { code };
   }
@@ -531,7 +531,7 @@ export function createBackups(d: BackupDeps) {
   }
   let held = 0;
   const tellGate = (step: BackupGateEvent['step']) => { if (step === 'held' || held || step === 'without') try { d.onGate?.({ kind: 'backup-gate', step, held }); } catch { /* an app handler must not stop this */ } if (step !== 'held') held = 0; };
-  const stop = (s: Say, needs = true) => new BackupFirstError(say(s), needs);
+  const stop = (s: Say, needs = true, cause?: unknown) => new BackupFirstError(say(s), needs, cause);
   /**
    * I161: at a press, before anything is built or the wallet asked. A request that is open there is never stopped here: this press may be
    * the one that settles it or sends it on, or hears that it landed (what it would send anew, hold() stops). Throws BackupFirstError.
@@ -548,6 +548,7 @@ export function createBackups(d: BackupDeps) {
   }
   /** Why nothing could be written, for a request that does not go without it. */
   const notThere = async (k: Kept): Promise<BackupFirstError> => {
+    if (k.place === 'store' && stock?.unfit()) return stop({ code: 'app-config' }, false, stock.unfit());
     const s = k.place === 'window' && d.auto ? await within(d.auto.state(), () => 'off' as const).catch(() => 'off' as const) : 'off';
     return s === 'paused' ? stop({ code: 'backup-first', what: 'fileFirstAllow' }) : s === 'other' ? stop({ code: 'backup-first', what: 'fileTaken' }) : stop({ code: 'backup-first', what: 'notWritten' }, false);
   };
@@ -663,7 +664,7 @@ export function createBackups(d: BackupDeps) {
     }
   }
   async function setUp(o: { with?: BackupPlace }): Promise<SetUpResult> {
-    const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s) });
+    const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s), ...(s.code === 'app-config' && stock?.unfit() ? { error: stock.unfit() } : {}) });
     const yes = async (how: BackupPlace, advice?: Advice, file?: File): Promise<SetUpResult> => {
       const k = (await keep((c) => without(c, 'without')))!, confirmed = !!k.confirmed && k.confirmed !== 'later'; if (confirmed) tellGate('opened');
       return { ok: true, how, code: k.code!, confirmed, ...(file ? { file } : {}), advice: advice ?? say({ code: 'backup-ready', ...(confirmed ? {} : { what: how === 'store' ? 'writeDownStore' as const : how === 'window' ? 'writeDownWindow' as const : file ? 'writeDown' as const : 'writeDownNoFile' as const }) }) };
@@ -695,14 +696,14 @@ export function createBackups(d: BackupDeps) {
   }
   /** The store takes this device's envelopes from now on; null. Else why not, and the place is what it was. */
   async function intoStore(): Promise<Say | null> {
-    let s: StoreState; try { s = await askStore(); } catch { return { code: 'backup-store-unreachable' }; }
+    let s: StoreState; try { s = await askStore(); } catch { return stock?.unfit() ? { code: 'app-config' } : { code: 'backup-store-unreachable' }; }
     if (s === 'other') return SAYS.device;
     const k = await read(), was = k?.place, first = warn(k, k?.other === 'device'); if (first) return first;
     if (was !== 'store' || k?.other) await keep((c) => ({ ...without(decided(c), 'auto'), place: 'store' })); // nothing of this device is known to be there
     if (!(await stored()).size) return null;
     const b = await within(writeAuto(), () => null); if (b?.ok) return null;
     if (was !== 'store') await keep((c) => ({ ...without(c, 'auto', 'place'), ...(was ? { place: was } : {}) }));
-    const now = await read(); return now?.other ? elsewhere(now) : b ? b.why : { code: 'backup-store-unreachable' };
+    const now = await read(); return now?.other ? elsewhere(now) : b ? b.why : { code: stock?.unfit() ? 'app-config' : 'backup-store-unreachable' };
   }
   /** What is kept, after the store was asked once more when there is a reason to (not reached: what is known has to do). */
   async function known(ms = FILE_MS): Promise<Kept | null> { const k = await read(); if (asks(k) && (!k!.other || k!.other === 'gone')) await within(askStore(), () => null, ms).catch(() => null); return read(); }
@@ -740,7 +741,7 @@ export function createBackups(d: BackupDeps) {
       // (what was in the envelope is in no backup any more, but for what a file holds)
       if (s !== 'other') await keep((k) => ({ ...(k.place === 'store' ? { ...without(k, 'auto', 'of', 'open', 'going', 'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) } : without(k, 'of', 'left')), ...(k.other ? {} : { there: false }) }));
       return s;
-    }); } catch { return say({ code: 'backup-store-unreachable', what: 'notForgotten' }); } finally { stock?.again(); told = '\0'; look(); }
+    }); } catch { return say(stock?.unfit() ? { code: 'app-config' } : { code: 'backup-store-unreachable', what: 'notForgotten' }); } finally { stock?.again(); told = '\0'; look(); }
     return say(there === 'other' ? { code: 'changed-elsewhere', what: 'notYours' } : there === 'gone' ? { code: 'backup-not-found', what: 'nothingStored' } : { code: 'backup-forgotten' });
   }
 

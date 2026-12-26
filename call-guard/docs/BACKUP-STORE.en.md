@@ -54,7 +54,7 @@ If you write your own, keep to this.
 
 One request is two writes: one right before it is sent, and one about a second after its result was told. The second only leaves the finished request out, so when it fails nobody is told and it is tried again.
 
-A store without `version` works as well. call-guard then reads and compares right before it writes. **If two devices write at that very moment, one backup can be lost.** A write that was given up because its answer was late can also arrive afterwards and cover a newer backup. While the page is open call-guard reads again and repairs that; if the page is closed first, it is repaired the next time it is opened. With `version` neither happens.
+**`version` is required (I209).** If `get()` gives none, or `put()` writes although `ifVersion` is another one, the first backup stops with `app-config` and no request is sent; the result's `error` says why. In such a store one of two backups written at the same moment is lost and nobody is told. When the store is on another address than the app, the server has to send `Access-Control-Expose-Headers: ETag`, or the browser cannot read the `ETag`. The answer of `put()` may leave `version` out: `get()` is asked then. Restoring a backup that is already there works without it. To check this the same text is sent once more: once when a new place is made and once in each page. 412 is the right answer to it.
 
 ## This code alone is everything
 

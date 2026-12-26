@@ -144,15 +144,14 @@ ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice 
 }
 
 // ---------------------------------------------------------------- M6: two devices
-for (const versions of [true, false]) {
-  const { io, p, d } = world(); p.shelf.versions = versions; const a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
-  if (!versions) await until('A is quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); // without versions two writes at one moment are not told apart (docs/BACKUP-STORE.md)
+{
+  const { io, p, d } = world(); const a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b); assert.equal(said(await cb.vote('2')), 'ok');
   const n = sent(io).length, r = await ca.vote('3'); assert.equal(said(r), 'not-sent changed-elsewhere again', 'A finds out before anything goes'); assert.match(plain(r.advice.text), /Another device goes on/); assert.ok(r.setUp); assert.equal(sent(io).length, n);
   const built = d.life.steps.filter((x) => x.startsWith('calls')).length, r2 = await ca.vote('3'); assert.equal(said(r2), 'not-sent changed-elsewhere again'); assert.equal(d.life.steps.filter((x) => x.startsWith('calls')).length, built, 'known by now: nothing is built or proved for it'); assert.equal(sent(io).length, n); await until('A says so', () => a.notices.at(-1) === 'changed-elsewhere');
   assert.equal((await a.deploy(DEPLOY) as any).advice.code, 'changed-elsewhere'); a.stop();
   const a2 = await p.open(d); await until('at the start too', () => a2.notices.at(-1) === 'changed-elsewhere'); const ca2 = await join(a2); assert.equal(said(await ca2.vote('3')), 'not-sent changed-elsewhere again'); assert.equal(sent(io).length, n);
-  const back = versions ? await a2.takeOver() : await a2.setUpBackup(); assert.ok(back.ok, back.advice.text); assert.deepEqual(await state(a2), await state(b)); assert.equal(said(await (await join(a2)).vote('3')), 'ok'); assert.equal((await state(a2)).votes, 3);
+  const back = await a2.takeOver(); assert.ok(back.ok, back.advice.text); assert.deepEqual(await state(a2), await state(b)); assert.equal(said(await (await join(a2)).vote('3')), 'ok'); assert.equal((await state(a2)).votes, 3);
   assert.equal(said(await cb.vote('4')), 'not-sent changed-elsewhere again', 'now B is the old one'); await p.allHeld(); a2.stop(); b.stop();
 }
 { // the old one is offline and does not know: a later request goes ('behind'); strict: not even that one
