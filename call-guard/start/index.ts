@@ -36,10 +36,11 @@ import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './pla
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { adoptInto, type Adopt } from './adopt.ts';
-import { createSteps, noted, type Steps, type StepsOutcome } from './steps.ts';
+import { answered } from './soon.ts';
+import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
-import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
+import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
@@ -155,7 +156,7 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -444,7 +445,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     };
   }
   // I83: the app gets the same store, but not a way to write over a state it has not seen
-  const appVault = vault.forApp();
+  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT });
   const t = env.timing ?? {};
   const account = accountNow({ scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }); // I199
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -563,7 +564,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
-    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); const own = lined(timing()); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: keyTools, wallet: () => lined(timing()), ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),
+    waits: (row) => { const id = {}; stalled.set(id, row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
@@ -717,7 +719,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       await contractThere(spec.contractAddress);
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
-      deployed = await find(psid.privateStateId === undefined ? { ...providers, privateStateProvider: noNewKey } : providers, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) });
+      deployed = await answered(Promise.resolve(find(psid.privateStateId === undefined ? { ...providers, privateStateProvider: noNewKey } : providers, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', 2 * (t.contractWaitMs ?? 30_000)); // I203
       callTx = of();
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
@@ -747,7 +749,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
-   * 30 s: a contract deployed moments ago is not indexed yet). Throws ContractNotFoundError, or what the read threw.
+   * 30 s: a contract deployed moments ago is not indexed yet), and no answer at all as long (I203). Throws ContractNotFoundError, or what the read threw.
    */
   async function contractThere(address: string): Promise<void> {
     const pdp = given.publicDataProvider;
@@ -755,7 +757,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const named = (why: string, cause?: unknown) => Object.assign(new Error(`call-guard/start: ${why}`, cause === undefined ? undefined : { cause }), { name: 'ContractNotFoundError' });
     for (const end = performance.now() + (t.contractWaitMs ?? 30_000); ;) {
       let state: unknown;
-      try { state = await pdp.queryContractState(address); }
+      try { state = await answered(Promise.resolve(pdp.queryContractState(address)), 'whether the contract is there', Math.max(1, end - performance.now())); }
       catch (error) { if ((error as Error | undefined)?.name === 'InvalidArgumentError') throw named(`contractAddress is not a contract address (${String((error as Error).message).slice(0, 80)})`, error); throw error; }
       if (state !== null && state !== undefined) return;
       const left = end - performance.now(); if (left <= 0) throw named('no contract is deployed at contractAddress on this network');

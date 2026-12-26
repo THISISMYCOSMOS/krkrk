@@ -79,9 +79,12 @@ export interface Vault extends SigningKeyMembers {
   meta(contractAddress: string, privateStateId: string): Promise<(KeyMeta & { key: string }) | null>;
   /**
    * I83, I84: this vault for code that is not the guard's (what ./start hands to the app): set() over a state this view has not
-   * read as it is stored now -> VaultUnreadOverwriteError, nothing written; every value it replaces or removes is kept.
+   * read as it is stored now -> VaultUnreadOverwriteError, nothing written; every value it replaces or removes is kept. The same for a
+   * contract's signing key, and for an import that overwrites (I204). own: ids that are not the app's: it cannot write or clear them.
    */
-  forApp(): Vault;
+  forApp(o?: { own?: (privateStateId: string) => boolean }): Vault;
+  /** I204: the signing key the app last replaced or removed here, or null. */
+  keptSigningKey(contractAddress: string): Promise<unknown | null>;
   /** I84: the value the app last replaced or removed here, or null. */
   keptState(contractAddress: string, privateStateId: string): Promise<unknown | null>;
   /** I84: puts the kept value back, and keeps the one it replaces: calling it twice changes nothing. Nothing kept, or something else was written since (a call landed) -> false. */
@@ -431,8 +434,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const contractSlots = (idx: IndexRow, addr: string) => idx.keys.filter((e) => e.contractAddress === addr).map((e) => stateSlot(e.contractAddress, e.privateStateId));
   const lineOf = (key: string, m: KeyMeta) => `${key}:${m.lineage}:${m.generation}:${m.stateHash}`;
 
-  // ---- per-contract view (1.3 table)
-  const view = (contractAddress: string): ContractPrivateStates<string, unknown> => {
+  // ---- per-contract view (1.3 table). over: asked for every state an import may write over (I204).
+  const view = (contractAddress: string, over?: (slot: Slot, r: { meta: KeyMeta | null; state: unknown }) => void): ContractPrivateStates<string, unknown> => {
     const addr = addrOf(contractAddress);
     const lv = lvl.forContract(addr);
     return {
@@ -450,7 +453,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         return allExcl(async () => {
           await assertNetwork();
           const slots = contractSlots(await readIndex(), addr);
-          for (const slot of slots) await settle(slot);                        // ①
+          for (const slot of slots) { const r = await settle(slot); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
           try { return await lv.importPrivateStates(d, o); }                      // ② official, as is
           finally { for (const slot of slots) await settle(slot, 'import'); }    // ③ +1 where the hash moved; new ids: first access
         });
@@ -564,8 +567,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return { state: initial, meta: await writeSettled(slot, meta, nextOf(meta, H(initial)), 'write', initial) };   // after a removal: the same lineage, +1
     });
   };
-  const updateIn = async (contractAddress: string, privateStateId: string, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions): Promise<{ state: unknown; meta: KeyMeta }> => {
-    const slot = stateSlot(addrOf(contractAddress), privateStateId);
+  const updateIn = (contractAddress: string, privateStateId: string, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions) => updateSlot(stateSlot(addrOf(contractAddress), privateStateId), fn, o);
+  const updateSlot = async (slot: Slot, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions): Promise<{ state: unknown; meta: KeyMeta }> => {
     await beforeWrite();
     return withKey(slot, async () => {
       await assertNetwork();
@@ -607,6 +610,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       return copies ? withKey(slot, async () => { await settle(slot); return (await copies.kept(copyKey(slot)))?.value ?? null; }) : null;
     },
+    keptSigningKey: async (contractAddress) => {
+      const slot = signingSlot(addrOf(contractAddress));
+      return copies && signingMode === 'include' ? withKey(slot, async () => { await settle(slot); return (await copies.kept(copyKey(slot)))?.value ?? null; }) : null;
+    },
     putBack: async (contractAddress, privateStateId) => {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       if (!copies) return false;
@@ -622,31 +629,39 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         return true;
       });
     },
-    forApp: () => {
-      // key -> what this view last read or wrote: the hash, or, for a value that has none (a Map, a Date), its point in the history
-      const read = new Map<string, string>();
-      const mark = (v: unknown, m: KeyMeta | null) => { const h = H(v); return h === OPAQUE ? `${h} ${m?.lineage} ${m?.generation}` : h; };
-      const saw = <T>(addr: string, id: string, v: T, m: KeyMeta | null): T => { read.set(keyOf(addrOf(addr), id, scope), mark(v, m)); return v; };
-      const look = async (a: string, id: string) => { const slot = stateSlot(addrOf(a), id), { meta, state } = await withKey(slot, () => settle(slot)); return saw(a, id, state === undefined ? null : state, meta); };
-      const change = async (a: string, id: string, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const r = await updateIn(a, id, fn, { ...o, keep: true }); return saw(a, id, r.state, r.meta); };
+    forApp: (given) => {
+      // key -> the point this view last read or wrote there: its place in the history, and the hash (F15: a value that came back is another point)
+      const read = new Map<string, string>(), own = given?.own ?? (() => false);
+      const mark = (v: unknown, m: KeyMeta | null) => `${H(v)} ${m?.lineage} ${m?.generation}`;
+      const saw = <T>(key: string, v: T, m: KeyMeta | null): T => { read.set(key, mark(v, m)); return v; };
+      const over = (slot: Slot, { meta, state }: { meta: KeyMeta | null; state: unknown }) => { if (state !== null && state !== undefined && read.get(slot.key) !== mark(state, meta)) throw new VaultUnreadOverwriteError(slot.key); };
+      const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
+      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const r = await updateSlot(slot, fn, { ...o, keep: true }); return saw(slot.key, r.state, r.meta); };
+      /** A value put where one may be: only over the one this view knows, or the same one again. */
+      const put = (slot: Slot, v: unknown) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
+      const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };
+      const clear = async (a?: string) => { for (const e of (await vault.list()).entries) if ((a === undefined || e.contractAddress === a) && !own(e.privateStateId)) await change(stateSlot(e.contractAddress, e.privateStateId), () => null); };
       const app: Vault = Object.create(vault, {
         forContract: { value: (a: string) => {
-          const v = view(a), addr = addrOf(a);
-          return { ...v,
-            get: (id: string) => look(addr, id),
-            set: async (id: string, state: unknown) => {
-              const key = keyOf(addr, id, scope);
-              await change(addr, id, (cur, meta) => {
-                if (cur !== null && cur !== undefined && read.get(key) !== mark(cur, meta) && (H(cur) === OPAQUE || H(cur) !== H(state))) throw new VaultUnreadOverwriteError(key);
-                return state;
-              });
-            },
-            remove: async (id: string) => { await change(addr, id, () => null); },
+          const addr = addrOf(a);
+          return { ...view(addr, over),
+            get: (id: string) => look(stateSlot(addr, id)),
+            set: async (id: string, state: unknown) => { await put(at(addr, id), state); },
+            remove: async (id: string) => { await change(at(addr, id), () => null); },
+            clear: () => clear(addr), // one by one: each can be put back (I84)
           };
         } },
-        open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { const v = await vault.open(a, id, o); return H(v) === OPAQUE ? look(a, id) : saw(a, id, v, null); } },
-        create: { value: async (a: string, id: string, x: unknown) => { const r = await createIn(a, id, x); return saw(a, id, r.state, r.meta); } },
-        update: { value: (a: string, id: string, fn: (cur: any) => any, o?: UpdateOptions) => change(a, id, (cur) => fn(cur), o) },
+        clearAll: { value: () => clear() },
+        open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { await vault.open(a, id, o); return look(stateSlot(addrOf(a), id)); } },
+        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x); return saw(slot.key, r.state, r.meta); } },
+        update: { value: async (a: string, id: string, fn: (cur: any) => any, o?: UpdateOptions) => change(at(a, id), (cur) => fn(cur), o) },
+        ...(signingMode === 'include' ? { // I204
+          getSigningKey: { value: (a: string) => look(signingSlot(addrOf(a))) },
+          setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), k); } },
+          removeSigningKey: { value: async (a: string) => { await change(signingSlot(addrOf(a)), (state, meta) => { over(signingSlot(addrOf(a)), { meta, state }); return null; }); } },
+          clearSigningKeys: { value: async () => { for (const a of await vault.listSigningKeys()) await app.removeSigningKey(a as any); } },
+          importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return vault.importSigningKeys(d, o); } },
+        } : {}),
         forApp: { value: () => app },
       });
       return app;

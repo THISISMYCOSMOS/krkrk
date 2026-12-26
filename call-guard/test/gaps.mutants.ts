@@ -22,9 +22,9 @@ const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; tests: string[]; note?: string }
 
-const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts';
+const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
-const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'];
+const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -44,6 +44,24 @@ const MUTATIONS: Mutation[] = [
   { id: 'G13', rule: 'I200', name: "봉투 없이 간 요청의 결과에 'behind'가 없음", tests: FIRST, patches: [{ file: B, from: "if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);", to: "if (!plain) behind.add(slot!);" }, { file: B, from: "plainBehind.set(e.id, e); }", to: "; }" }] },
   one('G14', 'I169, I200', '알린 뒤에도 봉투에 남겨 둠', FIRST, B, "(r.held.length || (itself && k?.open?.length) ? null", "(r.held.length ? null"),
   one('G15', 'I161', '보내기 전에 기록을 못 읽었는데 "보냈는지 모름"이라 함', ['test/situations.unit.ts b.plain.s-fail'], S, "const error = begun ? thrown : unsent(thrown);", "const error = thrown;"),
+  // I199: the account is asked again
+  one('G17', 'I199', '지갑에 묻기 직전에 계정을 안 봄', ACCOUNT, G, "if (!acct.ok) throw otherAccount(acct, 'the wallet was not asked; not sent'); // I199", ""),
+  one('G18', 'I199', '키 교체와 앱이 직접 쓰는 지갑에서 묻기 직전에 계정을 안 봄', ACCOUNT, S, "{ first: () => account('wallet'), time:", "{ time:"),
+  one('G19', 'I199', '키 교체를 넘기기 직전에 계정을 안 봄', cells('b.key.p-account'), A, " await d.account('hand-over');", ""),
+  // I201-I204: the signing key
+  one('G20', 'I201', '바꾼 키의 기록을 말하기 전에 지움 (지우지 못하면 바뀐 줄 모름)', cells('b.key.s-fail'), A, "last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);", "last = await settle(address); await drop(address, last.over);"),
+  one('G21', 'I201', '이미 말한 교체를 다음 누름의 답으로 씀', KEY, A, "before.is === 'replaced' && heard.get(address) !== before.hash && (", "before.is === 'replaced' && ("),
+  one('G22', 'I201', '이미 말한 교체를 또 말함', KEY, A, "if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push", "rows.push"),
+  one('G23', 'I202', '증명 서버가 말이 없어도 줄이 없음', cells('b.key.v-silent'), A, "if (!given && !over) end = d.waits(waits());", ""),
+  { id: 'G24', rule: 'I202', name: '그만둔 뒤 늦게 온 증명으로 넘김', tests: KEY, patches: [{ file: A, from: "{ cancelled(); quiet(); return", to: "{ quiet(); return" }, { file: A, from: "await d.account('hand-over'); cancelled();", to: "await d.account('hand-over');" }] },
+  one('G25', 'I202', '그만두기가 지갑 줄을 안 놓음 (다음 누름이 끝없이 기다림)', cells('b.key.w-silent'), A, " void stopped.then(asked.stop);", ""),
+  one('G26', 'I203', '인덱서가 말이 없으면 끝없이 기다림: 참여', ['test/situations.more.unit.ts b.first.t-over'], 'start/soon.ts', "t = setTimeout(() => no(new NoAnswerError(what, ms)), ms);", "void no; void ms;"),
+  one('G27', 'I203', '인덱서가 말이 없으면 끝없이 기다림: 계약이 있는지', ['test/adopt.unit.ts'], S, "await answered(Promise.resolve(pdp.queryContractState(address)), 'whether the contract is there', Math.max(1, end - performance.now()));", "await pdp.queryContractState(address);"),
+  one('G28', 'I204', '앱이 안 읽은 서명 키를 덮어씀', cells('b.key.a-over'), V, "{ await put(signingSlot(addrOf(a)), k); }", "{ await change(signingSlot(addrOf(a)), () => k); }"),
+  one('G29', 'I204', '앱이 안 읽은 서명 키를 지움', COPIES, V, "{ over(signingSlot(addrOf(a)), { meta, state }); return null; }", "{ void state; void meta; return null; }"),
+  one('G30', 'I204', '덮어쓰는 가져오기는 안 읽었어도 됨', COPIES, V, "if (o?.conflictStrategy === 'overwrite') over?.(slot, r);", "void r;"),
+  one('G31', 'I204', '앱의 비우기가 우리 기록까지 지움', COPIES, V, "&& !own(e.privateStateId)) await change", ") await change"),
+  one('G32', 'I204', '앱이 덮은 키를 다시 쓰지 않음', KEY, A, "if (!await takes(kept).catch(() => false)) return null;", "return null;"),
 ];
 
 

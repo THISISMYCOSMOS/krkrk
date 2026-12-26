@@ -761,12 +761,10 @@
    "says": "not-sent wallet-refused again > refused authority-refused again > ok"
   },
   "b.key.w-silent": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.w-silent]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok"
   },
   "b.key.w-gone": {
    "status": "kept",
@@ -841,12 +839,10 @@
    "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.key.s-fail": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.s-fail]",
-   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)",
-   "why": "from 18 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
-   "root": "R5"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
   },
   "b.key.s-wiped": {
    "status": "kept",
@@ -861,12 +857,10 @@
    "says": "(opened: saved) > ok"
   },
   "b.key.v-silent": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.v-silent]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.key.v-dust": {
    "status": "kept",
@@ -875,12 +869,10 @@
    "says": "ok"
   },
   "b.key.t-late": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.t-late]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.key.t-both": {
    "status": "kept",
@@ -907,12 +899,10 @@
    "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
   },
   "b.key.a-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.a-over]",
-   "says": "ok",
-   "why": "the key the contract takes now is on the device",
-   "root": "R4"
+   "says": "ok > (opened: nothing) > (the write is refused)"
   },
   "b.key.a-nfc": {
    "status": "never",
@@ -1795,12 +1785,10 @@
    "says": "joined"
   },
   "b.adopt.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "b.adopt.a-types": {
    "status": "kept",
@@ -1965,12 +1953,10 @@
    "says": "joined"
   },
   "b.first.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "b.first.a-types": {
    "status": "kept",

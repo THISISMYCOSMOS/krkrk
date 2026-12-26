@@ -9,6 +9,7 @@
 //   I182  the point in history is made from the value: the same old value moved again (a store that was lost) is the past of the
 //         backups made after the first move, and another value is a stranger to them.
 // The old store is not written to, and not removed: that is the app's to decide.
+import { answered } from './soon.ts';
 import { assertJournalable, keyOf } from '../src/browser.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adoptFailed, type Advice, type AdviceContext } from './advice.ts';
@@ -66,7 +67,7 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
   }));
   /** Another key is stored for this contract (joining it with another private state id draws one): the chain says which one it takes. */
   async function better(address: string, theirs: unknown): Promise<boolean> {
-    const { keys } = await d.tools.now(address), ours = await vault.getSigningKey(address as never);
+    const { keys } = await answered(d.tools.now(address), 'which key the contract takes', d.waitMs), ours = await vault.getSigningKey(address as never);
     return keys.includes(await d.tools.nameOf(theirs)) && !keys.includes(await d.tools.nameOf(ours));
   }
 }

@@ -5,6 +5,7 @@ import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { NEXT_KEY, type AuthorityOutcome } from '../start/authority.ts';
+import { memoryCopies } from '../start/copies.ts';
 import type { StartSession } from '../start/index.ts';
 import type { Hooks } from './start.fixture.ts';
 import { Contracts, drawKey, nameOf } from './authority.fixture.ts';
@@ -19,9 +20,9 @@ const code = (r: AuthorityOutcome) => `${r.ok} ${r.advice.code} ${r.ok ? '' : r.
 const T = { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 5, refusedSettleMs: 1 };
 
 /** A device that has deployed one contract. */
-async function world(o: Parameters<Contracts['tools']>[0] = {}) {
+async function world(o: Parameters<Contracts['tools']>[0] = {}, timing: Record<string, number> = {}, more_: Record<string, unknown> = {}) {
   const io = memoryWorld(), chain = new Contracts(io), hooks: Hooks = {}, rows: any[] = [], d = { on: new Device(io) };
-  const more = { authority: chain.tools(o), timing: T, opts: { onChange: (rs: any[]) => { rows.push(...rs.filter((r) => r.authority)); } } };
+  const more = { ...more_, authority: chain.tools(o), timing: { ...T, ...timing }, opts: { onChange: (rs: any[]) => { rows.push(...rs.filter((r) => r.authority)); } } };
   const s = await d.on.open(hooks, more), r = await s.deploy(SPEC); assert.ok(r.ok, JSON.stringify(r)); const a = r.contractAddress!, first = await key(s, a);
   chain.at.set(a, { key: nameOf(first), counter: 0n });
   const all: unknown[] = [];
@@ -36,7 +37,7 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   const w = await world(), before = sent(w.io).length; let there: any[] = [];
   w.hooks.beforeSubmit = () => { void live(w.s, w.a).then((x) => { there = x; }); };
   assert.equal(code(await w.press(w.s)), 'true authority-replaced'); const k = await key(w.s, w.a);
-  assert.equal(there.length, 1); assert.deepEqual(there[0].signingKey, k); assert.notDeepEqual(k, w.first); assert.equal(w.chain.now(w.a).key, nameOf(k)); assert.deepEqual(await live(w.s, w.a), []); assert.equal(sent(w.io).length, before + 1);
+  assert.equal(there.length, 1); assert.deepEqual(there[0].signingKey, k); assert.notDeepEqual(k, w.first); assert.equal(w.chain.now(w.a).key, nameOf(k)); await until(async () => !(await live(w.s, w.a)).length); assert.equal(sent(w.io).length, before + 1);
   const mine = drawKey(); assert.equal(code(await w.press(w.s, mine)), 'true authority-replaced'); assert.deepEqual(await key(w.s, w.a), mine); assert.equal(w.chain.now(w.a).counter, 2n);
   assert.equal(code(await w.press(w.s, mine)), 'true authority-replaced'); assert.equal(w.chain.now(w.a).counter, 2n, 'the key it has already');
   assert.ok((await w.s.join({ contractAddress: w.a, compiledContract: SPEC.compiledContract, privateStateId: PSID })).ok); await w.quiet(w.s); w.s.stop();
@@ -53,6 +54,27 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   const n = sent(v.io).length; assert.equal(code(await v.press(t)), 'false network-down true'); block(v.io); edit(v.io, (x) => { x.offline = false; });
   assert.equal(code(await v.press(t)), 'true authority-replaced'); assert.equal(sent(v.io).length, n); assert.equal(nameOf(await key(t, v.a)), v.chain.now(v.a).key); t.stop();
   ok('I101: cut off after the hand-over: opened again it waits, stores the new key when it lands and says so once; pressed again first: nothing more is sent');
+}
+{ // I201: the store takes no writes any more, right when the new key is in its place: it says so, and says it again when it is opened next; and a press after that is another replacement
+  const w = await world(), { life } = w.d.on; let full = false;
+  life.on = (what) => { if (full && what === 'store') throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); };
+  const r = await w.press(w.s); full = true; assert.equal(code(r), 'true authority-replaced'); await new Promise((r) => setTimeout(r, 20)); const k = await key(w.s, w.a); assert.equal(nameOf(k), w.chain.now(w.a).key); assert.equal((await live(w.s, w.a)).length, 1, 'its record could not be removed'); w.rows.length = 0; assert.deepEqual([...await w.s.recover(), ...w.rows].filter((r) => r.authority), [], 'said already');
+  assert.equal(code(await w.press(w.s)), 'false storage-full true'); life.on = undefined; full = false; w.s.stop();
+  const s = await w.again(), told = () => [...s.recovered, ...w.rows].filter((r) => r.authority && r.advice.code === 'authority-replaced').length; await until(() => told() === 1); await until(async () => !(await live(s, w.a)).length); await s.recover(); assert.equal(told(), 1);
+  assert.equal(w.chain.now(w.a).counter, 1n); assert.equal(code(await w.press(s)), 'true authority-replaced'); assert.equal(w.chain.now(w.a).counter, 2n, 'this one is meant'); await w.quiet(s); s.stop();
+  ok('I201: a store that takes no writes after the key was replaced: it is said, and once more when opened again; the next press is a new one');
+}
+{ // I202, I203: nothing answers
+  let prove!: () => void, proof: Promise<void> | undefined = new Promise<void>((r) => { prove = r; }); const w = await world({ prove: () => proof }, { stallMs: 10 }), n = sent(w.io).length, p = w.press(w.s); await until(() => w.rows.some((r) => r.cancel)); const row = w.rows.findLast((r) => r.cancel);
+  assert.equal(row.advice.code, 'not-sent-yet'); assert.equal(row.authority.contractAddress, w.a); await row.cancel(); assert.equal(code(await p), 'false cancelled true'); proof = undefined; prove(); await new Promise((r) => setTimeout(r, 20)); assert.equal(sent(w.io).length, n, 'the proof came after all: nothing goes'); assert.deepEqual(await live(w.s, w.a), []);
+  assert.equal(code(await w.press(w.s)), 'true authority-replaced'); w.rows.length = 0; await row.cancel(); assert.deepEqual(w.rows.map((r) => r.advice.code), ['cancel-too-late'].slice(0, w.rows.length)); w.s.stop();
+  const v = await world({ silent: () => true }, { chainMs: 20 }), t = performance.now(); assert.equal(code(await v.press(v.s)), 'false network-down true'); assert.ok(performance.now() - t < 2_000); v.s.stop();
+  ok('I202, I203: a proof server that says nothing: a row with a way to stop, and nothing goes later; an indexer that says nothing: network-down, nothing was sent');
+}
+{ // I204: the app has put another key over the one the contract takes: it is kept, and is back at the next replacement
+  const w = await world({}, {}, { copies: memoryCopies(new Map()) }); w.s.stop(); const s = await w.again(), app2 = s.providers.privateStateProvider as any; await assert.rejects(app2.setSigningKey(w.a, drawKey()), /has not read it/); await app2.getSigningKey(w.a); await app2.setSigningKey(w.a, drawKey());
+  assert.equal(code(await w.press(s)), 'true authority-replaced'); assert.equal(nameOf(await key(s, w.a)), w.chain.now(w.a).key); assert.equal(w.chain.now(w.a).counter, 1n); s.stop();
+  ok('I204: a key the app wrote over is kept, and the contract can still be given a new one');
 }
 { // never lands
   const w = await world({ sent: 'waits' }); edit(w.io, (x) => { x.landOnSubmit = false; }); await w.press(w.s); assert.equal((await live(w.s, w.a)).length, 1);

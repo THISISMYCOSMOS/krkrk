@@ -55,7 +55,7 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
 {
   const io = memoryWorld(), d = device(io); let asked = 0; const adopt = () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null }; };
   const at = async (query: () => Promise<unknown>) => { const cg = await d.open({ timing: { contractWaitMs: 5 } }, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: query } } }), j = await cg.join(SPEC, { adopt }); await nothing(cg); cg.stop(); return j; };
-  failed(await at(async () => null), 'wrong-contract'); failed(await at(async () => { throw new TypeError('fetch failed'); }), 'network-down'); assert.equal(asked, 0);
+  failed(await at(async () => null), 'wrong-contract'); failed(await at(async () => { throw new TypeError('fetch failed'); }), 'network-down'); failed(await at(() => new Promise(() => {})), 'network-down'); assert.equal(asked, 0); // (I203: it takes the question and says nothing)
   const cg = await d.open(); for (const bad of [[SPEC, { adopt: 1 }], [{ contractAddress: ADDR, compiledContract: {} }, { adopt }]] as any[]) await assert.rejects(cg.join(bad[0], bad[1]), /adopt is a function/); cg.stop();
   ok('an address nobody deployed at, or a network that does not answer: the old store is not asked and nothing is written; a wrong option throws at the developer');
 }

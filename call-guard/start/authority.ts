@@ -9,12 +9,17 @@
 //   I101  it takes the place of the old key only when the chain shows it, and until then the old one stays as it is;
 //   I102  it is removed only when its place is taken, or when its transaction can never land: the counter went on, or its TTL and
 //         the margin are over by the chain's clock and the contract, read after that, still has the old counter;
-//   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain.
+//   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain;
+//   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
+//         takes no writes just then, says it again when it is opened, and never goes silent;
+//   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests).
 import { TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
-import { adviceForError, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForStall, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
+import { TurnCancelledError } from './wallet.ts';
+import { answered } from './soon.ts';
 
 export const NEXT_KEY = '(next signing key) ';
 
@@ -67,19 +72,28 @@ export interface AuthorityDeps {
   releaseUnsent?: (tx: unknown) => unknown;
   /** I162: the next key is in the backup before it goes; throws when it could not be written there. */
   hold?: (address: string) => Promise<void>;
-  timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number };
+  /** I197: throws, before anything is made, what hold() would stop for certain. */
+  sure?: (address: string) => Promise<void>;
+  /** The wallet in this site's line (inLine, start/wallet.ts), for one press. */
+  wallet: () => { wallet: any; said: () => unknown; stop: () => void };
+  timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; stallMs?: number; chainMs?: number };
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Rows for onChange: how a replacement that was cut off, or whose press stopped waiting, ended. */
   onRows: (rows: Recovery[]) => void;
+  /** I202: a row that stands until the function it gives back is called: nothing was handed over yet, and cancel() stops it. */
+  waits: (row: Recovery) => () => void;
 }
-/** How the keys on their way for one contract stand. none: there is nothing on its way. */
-type Stand = { is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string };
+/** How the keys on their way for one contract stand. none: there is nothing on its way. over: the records that are done with once this was said (I201). */
+type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: string[] };
 
 export function createAuthority(d: AuthorityDeps) {
   const { vault, ctx } = d, pollMs = d.timing.pollMs ?? 1_000, waitMs = d.timing.waitMs ?? 120_000, margin = d.timing.ttlMarginMs ?? 120_000;
   const lockOf = (address: string) => `call-guard-start:${d.name}:authority:${vault.scope}:${address}`;
   const say = (code: AdviceCode) => authorityAdvice(code, ctx);
   let stopped = false, timer: ReturnType<typeof setTimeout> | undefined, wait = 0;
+  /** By contract: the new key this page has already said is in place. */
+  const heard = new Map<string, string>();
+  const now_ = (address: string) => answered(d.tools.now(address), 'what the contract is now', d.timing.chainMs);
 
   async function nexts(address?: string): Promise<{ address: string; id: string; next: Next }[]> {
     const out = [];
@@ -91,26 +105,35 @@ export function createAuthority(d: AuthorityDeps) {
     return out;
   }
   const stored = async (address: string) => { const k = await vault.getSigningKey(address as any) as unknown; return k ?? null; };
+  /** The key here that the contract takes, or null. One the app put another one over is kept (I204), and takes its place again. */
+  const taken = async (address: string, now: AuthorityNow): Promise<unknown | null> => {
+    const takes = async (k: unknown) => k !== null && now.keys.includes(await d.tools.nameOf(k)), key = await stored(address); if (await takes(key)) return key;
+    const kept = await vault.keptSigningKey(address); if (!await takes(kept).catch(() => false)) return null;
+    await vault.setSigningKey(address as any, kept as any); return kept;
+  };
 
-  /** Under the contract's lock. Writes a key only when the chain shows it, and drops one only when it cannot come any more. */
+  const drop = async (address: string, ids: string[] = []) => { for (const id of ids) await vault.forContract(address).remove(id); };
+  /** I201: once what was said is out. It stays when the store takes no writes now, and is said again when the page is opened next. */
+  const leave = (address: string, s: Stand) => {
+    if (s.is === 'replaced') heard.set(address, s.hash); if (!s.over?.length) return;
+    setTimeout(() => { void d.locks.request(lockOf(address), { mode: 'exclusive' }, () => drop(address, s.over)).catch(() => {}); }, 0);
+  };
+  /** Under the contract's lock. Writes a key only when the chain shows it, and names the ones that cannot come any more. */
   async function settle(address: string): Promise<Stand> {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
     let seen: Awaited<ReturnType<ChainReader['observe']>>, now: AuthorityNow;
-    try { await vault.checkNetwork(); seen = await d.chain.observe(mine.flatMap((x) => x.next.txIds)); now = await d.tools.now(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline' }; }
+    try { await vault.checkNetwork(); seen = await d.chain.observe(mine.flatMap((x) => x.next.txIds)); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline' }; }
     for (const x of mine) {
       if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
       if (had === null || H(had) !== hash) await vault.setSigningKey(address as any, x.next.signingKey as any);
-      for (const y of mine) if (y === x || BigInt(y.next.counter) < now.counter) await vault.forContract(address).remove(y.id);
-      return { is: 'replaced', hash };
+      return { is: 'replaced', hash, over: mine.filter((y) => y === x || BigInt(y.next.counter) < now.counter).map((y) => y.id) };
     }
     const late = seen.time.getTime();
     const done = mine.filter((x) => now.counter > BigInt(x.next.counter) || (late > x.next.ttl + margin && seen.found?.status !== 'SucceedEntirely'));
-    for (const x of done) await vault.forContract(address).remove(x.id);
-    if (done.length < mine.length) return { is: 'open' };
-    const key = await stored(address);
-    return { is: key !== null && now.keys.includes(await d.tools.nameOf(key)) ? 'gone' : 'elsewhere' };
+    const over = done.map((x) => x.id); if (done.length < mine.length) return { is: 'open', over };
+    return { is: await taken(address, now) !== null ? 'gone' : 'elsewhere', over };
   }
 
   const CODE = { replaced: 'authority-replaced', gone: 'authority-not-replaced', elsewhere: 'authority-elsewhere', open: 'authority-checking', offline: 'authority-checking' } as const;
@@ -125,7 +148,8 @@ export function createAuthority(d: AuthorityDeps) {
     const rows: Recovery[] = [];
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
-      if (s && s.is !== 'none') rows.push(row(address, s.is));
+      if (!s || s.is === 'none') continue;
+      if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push(row(address, s.is)); leave(address, s);
     }
     if (rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline')) look();
     return rows;
@@ -146,16 +170,23 @@ export function createAuthority(d: AuthorityDeps) {
     const no = (code: AdviceCode, sendAgain: boolean, error: unknown, status: CallStatus = statusOf(code)): AuthorityOutcome => ({ ok: false, contractAddress: address, status, sendAgain, advice: say(code), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
     const why = (m: string) => new Error(`call-guard/start: ${m}`);
-    let given = false, held: unknown;
+    let given = false, held: unknown, over = false, stop = () => {}; const stopped = new Promise<void>((r) => { stop = () => { over = true; r(); }; });
+    // I202: until the wallet is asked (it has rows of its own, start/wallet.ts): the chain, the proof server
+    let end = () => {}, slow: ReturnType<typeof setTimeout> | undefined; const quiet = () => { clearTimeout(slow); end(); end = () => {}; };
+    const waits = (): Recovery => ({ key: `authority:${address}`, outcome: 'busy', detail: 'nothing handed over yet', sendAgain: false, advice: adviceForStall('proving', ctx), authority: { contractAddress: address }, cancel: async () => {
+      if (!given) stop(); else d.onRows([{ key: `authority:${address}`, outcome: 'busy', detail: 'handed over already', sendAgain: false, advice: say('cancel-too-late'), authority: { contractAddress: address } }]);
+    } });
+    slow = setTimeout(() => { if (!given && !over) end = d.waits(waits()); }, d.timing.stallMs ?? 60_000); (slow as any)?.unref?.();
     try {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
         if (before.is === 'offline') return no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
-        if (before.is === 'replaced' && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) return yes();
-        const now = await d.tools.now(address), key = await stored(address);
-        if (key === null || !now.keys.includes(await d.tools.nameOf(key))) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
+        if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { leave(address, before); return yes(); }
+        await drop(address, before.over); // what is left of it would be taken for this one
+        const now = await now_(address), key = await taken(address, now);
+        if (key === null) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
         // pressed again while one is open: the same new key, so whichever transaction lands, it is that one
         const open = (await nexts(address)).filter((x) => x.next.counter === String(now.counter));
         const fresh = spec.signingKey ?? open[0]?.next.signingKey ?? await d.tools.draw(), hash = H(fresh), id = `${NEXT_KEY}${hash.slice(0, 16)}`;
@@ -169,7 +200,7 @@ export function createAuthority(d: AuthorityDeps) {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
             was = { state: await vault.forContract(address).get(id) ?? null };
             await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
-            await d.hold?.(address); await d.account('hand-over');
+            await d.hold?.(address); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)
             if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
@@ -179,25 +210,27 @@ export function createAuthority(d: AuthorityDeps) {
           return d.providers.midnightProvider.submitTx(tx);
         };
         // midnight-js would store the new key by itself, over the old one: only settle() does that
+        const asked = d.wallet(), cancelled = () => { if (over) throw new TurnCancelledError(); }; void stopped.then(asked.stop);
+        const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
         let ended = false, failed: unknown;
-        const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
-        await Promise.race([sent, handed]);
-        const stop = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
-        if (!given && stop) return { ok: false, contractAddress: address, ...adviceForError(stop, ctx), error: stop };
+        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...d.providers, walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, (error) => { ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
+        await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = new TurnCancelledError();
+        const why_ = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
+        if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
         if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
-          const over = ended; last = await settle(address);
+          const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);
           if (last.is === 'replaced') return last.hash === hash ? yes() : no('authority-replaced', false, why('an earlier replacement landed first; the key given now was not used'));
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
-          if (over && failed !== undefined && last.is === 'open') { look(); return no('authority-refused', true, failed); }
+          if (back && failed !== undefined && last.is === 'open') { look(); return no('authority-refused', true, failed); }
           if (performance.now() > until) { look(); return no('authority-checking', false, failed ?? why('not on chain yet')); }
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error, given ? undefined : 'not-sent'); }
+    } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error, given ? undefined : 'not-sent'); } finally { quiet(); }
   }
 
   return { replace, settleAll, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };

@@ -39,7 +39,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 
 ## 한계 (번호를 붙여 숨기지 않아요)
 
-1. 앱 코드가 `get` 뒤 `set`을 따로 부르는 읽고-쓰기 경주는 못 막아요. 막으려면 `update()`를 써요.
+1. 앱 코드가 `get` 뒤 `set`을 따로 부르는 읽고-쓰기 경주는 `vault.forApp()`이 거부해요(I83). 한 페이지의 두 코드가 저마다 읽고 쓰는 것과, `createVault()`의 `set()`을 바로 쓰는 것은 못 막아요. 막으려면 `update()`를 써요.
 2. `copies`를 주지 않으면 OS 크래시·전원 차단이 마지막 쓰기를 잃을 수 있어요(공식 Level 저장소는 엄격 내구성을 쓰지 않아요). `copies`를 주면(시작 길은 기본) 값을 둘째 자리에 먼저 적고, 저장소가 뒤로 갔으면 되돌려요(I80·I81, `test/powercut.ts`). V1의 80/80(새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료)은 `copies` 없이 잰 것이에요.
 3. vault를 거치지 않은 쓰기(맨 Level, 다른 코드)는 다음 접근에서 **감지만** 해요(`outsideWrites + 1`, 세대 +1, `warning`, 지우지 않음). 그런 쓰기끼리의 직렬화는 없고, `'opaque'` 값에서 `'opaque'` 값으로 바뀐 밖 쓰기는 해시가 같아 감지하지 못해요.
 4. 소금 경주는 vault가 여는 저장소만 막아요. 같은 저장소를 vault 밖 코드가 처음 쓰면 Level 그대로의 경주가 남아요.
@@ -54,7 +54,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 
 13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
 14. **비밀번호는 vault 저장소에서는 글자 그대로 견줘요.** 같은 한글·악센트 글자를 NFC와 NFD로 쳐서 넣으면 Level이 다른 비밀번호로 봐요(`PrivateStateDecryptionError`, 지우는 것 없음). 앱이 `password`에서 `.normalize('NFC')`를 하세요. 백업 파일을 열 때는 portable이 두 꼴을 다 시도해요.
-15. **`set()`은 언제나 써요. 앱 코드에는 `vault.forApp()`을 넘기세요(장면 H13).** 앱 보기의 `set()`은 앱이 읽지 않은 저장된 상태를 덮으면 `VaultUnreadOverwriteError`를 던지고, 바꾸거나 지운 바로 앞 값을 남겨요(`keptState()`, `putBack()`, `copies`가 있어야 해요). 시작 길의 `cg.vault`가 이 보기예요. 첫 값은 `create()`로 쓰세요. guard와 `deployContract`에는 원래 vault를 줘요(I83·I84).
+15. **`set()`은 언제나 써요. 앱 코드에는 `vault.forApp()`을 넘기세요(장면 H13).** 앱 보기의 `set()`은 앱이 읽지 않은 저장된 상태를 덮으면 `VaultUnreadOverwriteError`를 던지고, 바꾸거나 지운 바로 앞 값을 남겨요(`keptState()`, `putBack()`, `copies`가 있어야 해요). 서명 키의 쓰기·지우기와 덮어쓰는 가져오기도 같아요(I204). 시작 길의 `cg.vault`가 이 보기예요. 첫 값은 `create()`로 쓰세요. guard와 `deployContract`에는 원래 vault를 줘요(I83·I84).
 
 ## 시험
 

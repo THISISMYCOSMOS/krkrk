@@ -866,7 +866,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   PrivateStateDecryptionError: 'device-secret-changed',
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
-  InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
+  NoAnswerError: 'network-down', InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
   OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',

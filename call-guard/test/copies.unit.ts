@@ -59,6 +59,23 @@ await check('I83: a value without a hash (a Map) is told by its point in the his
   await app.create(A, ID, m('first')); await c.set(ID, m('mine')); await c.set(ID, m('mine too')); await p.v.forContract(A).set(ID, m('landed'));
   await assert.rejects(c.set(ID, m('stale')), VaultUnreadOverwriteError); assert.deepEqual(await app.open(A, ID), m('landed')); await c.set(ID, m('knowing')); await c.get(ID); await c.set(ID, m('again'));
 });
+await check('I83: a value that came back is another point: what was derived from the first one is not written over the last; the app can still write what is there', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A), g = p.v.forContract(A);
+  await p.v.create(A, ID, at(1)); await c.get(ID); await g.set(ID, at(2)); await g.set(ID, at(1)); await assert.rejects(c.set(ID, at(5)), VaultUnreadOverwriteError); await c.set(ID, at(1)); await c.set(ID, at(5)); assert.deepEqual(await g.get(ID), at(5));
+});
+await check('I204: a signing key the app has not read is not replaced, removed, cleared or imported over; one it replaces knowingly is kept', async () => {
+  const K2 = { tag: 'schnorr', value: '66'.repeat(32) }, B = 'cd'.repeat(32), d = new Disk(), p = await d.open(), own = p.v as any, app = p.v.forApp() as any; await own.setSigningKey(A, K1); const file = await own.exportSigningKeys({ password: PW });
+  for (const f of [() => app.setSigningKey(A, K2), () => app.removeSigningKey(A), () => app.clearSigningKeys(), () => app.importSigningKeys(file, { password: PW, conflictStrategy: 'overwrite' })]) await assert.rejects(f(), (e: any) => e instanceof VaultUnreadOverwriteError && /signing key/.test(e.message) && !e.message.includes('55'));
+  assert.deepEqual(await own.getSigningKey(A), K1); await app.setSigningKey(A, K1); await app.setSigningKey(B, K2); assert.deepEqual(await own.getSigningKey(B), K2, 'a contract that has none: a deployment of the app');
+  // midnight-js reads the key, sends, and stores the new one: that goes on working, and the one before is kept
+  assert.equal(await own.keptSigningKey(A), null); await app.getSigningKey(A); await app.setSigningKey(A, K2); assert.deepEqual(await own.getSigningKey(A), K2); assert.deepEqual(await own.keptSigningKey(A), K1); await app.clearSigningKeys(); assert.equal(await own.getSigningKey(A), null);
+});
+await check('I84, I204: clear() of the app: each value can be put back; what is not the app\'s stays, and is not written; an import that overwrites needs to have read', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp({ own: (id) => id.startsWith('(') }), c = app.forContract(A), B = 'cd'.repeat(32); await p.v.create(A, ID, at(1)); await p.v.create(A, '(mine)', at(2)); await p.v.create(B, ID, at(3));
+  const file = await p.v.forContract(A).exportPrivateStates({ password: PW }); await p.v.forContract(A).set(ID, at(4)); await assert.rejects(c.importPrivateStates(file, { password: PW, conflictStrategy: 'overwrite' }), VaultUnreadOverwriteError); assert.deepEqual(await p.v.open(A, ID), at(4));
+  await c.clear(); assert.equal(await c.get(ID), null); assert.deepEqual(await p.v.open(A, '(mine)'), at(2)); assert.deepEqual(await p.v.open(B, ID), at(3)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(4));
+  for (const f of [() => c.set('(mine)', at(9)), () => c.remove('(mine)'), () => app.update(A, '(mine)', () => at(9)), () => app.create(A, '(new)', at(9))]) await assert.rejects(f(), /not the app's/); assert.deepEqual(await c.get('(mine)'), at(2)); await app.clearAll(); assert.equal(await p.v.forContract(B).get(ID), null); assert.deepEqual(await p.v.open(A, '(mine)'), at(2));
+});
 await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);
   await app.create(A, ID, at(1)); assert.equal(await p.v.putBack(A, ID), false); await c.set(ID, at(2)); await c.set(ID, at(2));

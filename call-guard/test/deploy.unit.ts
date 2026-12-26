@@ -186,7 +186,7 @@ for (const [what, when] of [['the journal takes no new entry', 'deploys create r
 // ---- 9. nothing that is stored is replaced (I61)
 {
   const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made, wrong = { tag: 'schnorr', value: '99'.repeat(32) }; block(io);
-  await s.vault.setSigningKey(m.address as any, wrong as any); // what findDeployedContract does at such an address
+  await s.vault.getSigningKey(m.address as any); await s.vault.setSigningKey(m.address as any, wrong as any); // what findDeployedContract does at such an address
   const r = await s.recover(); assert.deepEqual(rows(r), [['conflict', 'show', 'landed-but-changed', false, m.address, true]]); assert.equal(r[0].advice.text, at(SAY.deployChanged.en, m.address)); assert.deepEqual(await held(s, m.address), { key: wrong, state: null });
   const p = no(await press(s)); assert.deepEqual([p.status, p.advice.code, p.contractAddress], ['needs-person', 'landed-but-changed', m.address]); assert.equal(sent(io).length, 1);
   const j = await s.join({ ...SPEC, contractAddress: m.address }); assert.ok(!j.ok); assert.equal(j.advice.code, 'landed-but-changed');
@@ -315,7 +315,7 @@ for (const step of ['prove', 'balance'] as const) {
     assert.deepEqual(rows(s2.recovered), [['stored', 'show', 'deployed', false, m.address, true]]); assert.equal('privateStateId' in s2.recovered[0].deployment!, false); await keyOnly(s2, m);
     assert.deepEqual([no(await press(s2, plain)).status, sent(io).length], ['already-done', 1]); const j = await s2.join({ compiledContract: SPEC.compiledContract, contractAddress: m.address }); assert.ok(j.ok); assert.deepEqual(j.contract.deployed.deployTxData.private.signingKey, m.key); s2.stop(); }
   { const { io, d } = world(true); const s = await d.open(); await press(s, plain); const [m] = d.made; s.stop(); expire(io); const s2 = await (await d.died()).open(); assert.equal(s2.recovered[0].advice.code, 'did-not-land'); assert.equal(await s2.vault.getSigningKey(m.address as any), null); s2.stop(); }
-  { const { io, d } = world(true); const s = await d.open(); await press(s, plain); const [m] = d.made, other = { tag: 'schnorr', value: '55'.repeat(32) }; await s.vault.setSigningKey(m.address as any, other as any); block(io);
+  { const { io, d } = world(true); const s = await d.open(); await press(s, plain); const [m] = d.made, other = { tag: 'schnorr', value: '55'.repeat(32) }; await s.vault.getSigningKey(m.address as any); await s.vault.setSigningKey(m.address as any, other as any); block(io);
     const [r] = await s.recover(); assert.deepEqual([r.outcome, r.advice.code, r.deployment!.onChain], ['conflict', 'landed-but-changed', true]); assert.deepEqual(await s.vault.getSigningKey(m.address as any), other, 'not replaced'); assert.equal(d.deploys.m.size, 1); everything.push(r); s.stop(); }
   ok('without private state: the key is kept and the contract joined; cut off and landed: told with the address, the key is the contract\'s own, the next press is held once; never landed: no key is left; a constructor that makes a state is not sent');
 }

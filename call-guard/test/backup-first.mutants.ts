@@ -71,7 +71,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'F39', rule: 'I195', name: "누구의 봉투인지 보지 않고 지움", patches: [{ file: P, from: "return now === 'off' ? true : now;\n        seen = null; if", to: "{ await del(id, undefined); return true; }\n        seen = null; if" }, { file: B, from: "if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });", to: "" }] },
   one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if", "if (o?.privateStateId !== undefined) {} else if"),
   one('F41', 'I197', "배포가 증명과 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy", "return (env.buildDeploy"),
-  one('F42', 'I197', "서명 키 바꾸기가 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); ", ""),
+  one('F42', 'I197', "서명 키 바꾸기가 지갑 창 뒤에야 멈춤", S, ", ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),", ","),
   one('F43', 'I197', "이체가 지갑 창 뒤에야 멈춤", S, "await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true });", "await backups.gate({ deploy: true, again: true });"),
   one('F44', 'I197', "쓰기를 안 받는 저장소를 지갑 창 뒤에야 앎", B, "(!failing && !none)", "!none"),
   one('F45', 'I197', "열린 배포가 있으면 서명 키 바꾸기가 백업 없이 지나감", S, ", open: () => authority.begun(spec.contractAddress) }", " }"),

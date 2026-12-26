@@ -199,7 +199,7 @@ test('8 a store that takes no writes although it can be read: known from the las
 });
 test('8 a signing key that came while the window of the wallet was open, and the store went down: it is in no backup, so the request does not go', async () => {
   const { io, p, d } = world(), hooks: Hooks = {}, a = await p.open(d, { hooks }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); const n = sent(io).length;
-  let go = () => {}; hooks.balance = new Promise<void>((r) => { go = r; }); hooks.asked = () => { hooks.asked = undefined; void a.vault.setSigningKey(ADDR as any, '7'.repeat(64) as any).then(() => { p.shelf.mode = 'error'; go(); }); };
+  let go = () => {}; hooks.balance = new Promise<void>((r) => { go = r; }); hooks.asked = () => { hooks.asked = undefined; void a.vault.getSigningKey(ADDR as any).then(() => a.vault.setSigningKey(ADDR as any, '7'.repeat(64) as any)).then(() => { p.shelf.mode = 'error'; go(); }); };
   const r = await ca.vote('2'); assert.match(said(r), /^not-sent backup-first/); assert.equal(sent(io).length, n); p.shelf.mode = 'up'; hooks.balance = undefined; assert.equal(said(await ca.vote('2')), 'ok'); a.stop();
 });
 test('8 a step on a contract without private data whose earlier call was refused, pressed with another value, is a new transaction: with the store down the wallet is not asked for it', async () => {
@@ -225,7 +225,7 @@ test('9 a look that starts while a request asks what is in no backup does not em
   const { p, d } = world(), heard: (() => void)[] = [], g = globalThis as any, had = g.addEventListener; g.addEventListener = (n: string, f: () => void) => { if (n === 'online') heard.push(f); };
   try {
     let hook: (() => void) | undefined; const hooks: Hooks = {}, s = await p.open(d, { hooks, more: { timing: { fileMs: 300, laterMs: 60, retryMs: 60_000 }, store: (v) => new Proxy(v as any, { get: (t, k) => (k === 'signingKeyMeta' ? async (a: any) => { const r = await t.signingKeyMeta(a); hook?.(); return r; } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) } });
-    assert.ok(heard.length); const code = await p.ready(s); p.shelf.during = () => { throw new Error('507'); }; const c = await fresh(s); await s.vault.removeSigningKey(ADDR as any); await wait(60);
+    assert.ok(heard.length); const code = await p.ready(s); p.shelf.during = () => { throw new Error('507'); }; const c = await fresh(s); await s.vault.getSigningKey(ADDR as any); await s.vault.removeSigningKey(ADDR as any); await wait(60);
     // the store takes no writes; right after what is stored was read for the envelope, another reading of it begins (the network came back)
     hooks.asked = () => { hook = () => { hook = undefined; for (const f of heard) f(); }; };
     const it = await c.vote('1'), inside = p.shelf.text && (await openBox(p.shelf.text, code)).payload.contracts.some((x: any) => JSON.stringify(x).toLowerCase().includes(ADDR.toLowerCase())); assert.ok(inside || said(it) === STOP.gone, `in no envelope yet, and the store is down: ${said(it)}`); s.stop();

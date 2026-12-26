@@ -86,13 +86,13 @@ export class TurnCancelledError extends NotSentError { constructor() { super('ca
  * walletProvider for what goes to the wallet outside a guarded call (a key change, the app's own deployContract() with cg.providers):
  * its balancing stands in the same line. first: before the wallet is asked, in its turn; what it throws ends it (I199). row: what it waits for now ('wallet' after stallMs), with the way to give up; gives back what ends
  * that row. release: gets what the wallet balanced after all, once it was given up (I120). time: from when it was begun (I192). said: what the
- * wallet threw last, itself: midnight-js passes on a copy without its code.
+ * wallet threw last, itself: midnight-js passes on a copy without its code. stop: gives up what waits now, as cancel does (I202).
  */
-export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'passed' | 'wallet', cancel: () => Promise<void>) => () => void, o: { first?: () => Promise<unknown>; time?: () => Promise<Timed>; release?: ((tx: unknown) => unknown) | undefined; stallMs?: number } = {}): { wallet: any; said: () => unknown } {
-  if (typeof wallet?.balanceTx !== 'function') return { wallet, said: () => undefined };
+export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'passed' | 'wallet', cancel: () => Promise<void>) => () => void, o: { first?: () => Promise<unknown>; time?: () => Promise<Timed>; release?: ((tx: unknown) => unknown) | undefined; stallMs?: number } = {}): { wallet: any; said: () => unknown; stop: () => void } {
+  let quit = () => {}; if (typeof wallet?.balanceTx !== 'function') return { wallet, said: () => undefined, stop: () => {} };
   let said: unknown;
   const balanceTx = async (...a: unknown[]) => {
-    said = undefined; let stop!: () => void, over = false, shown: (() => void) | undefined, slow: ReturnType<typeof setTimeout> | undefined; const stopped = new Promise<void>((r) => { stop = r; });
+    said = undefined; let stop!: () => void, over = false, shown: (() => void) | undefined, slow: ReturnType<typeof setTimeout> | undefined; const stopped = new Promise<void>((r) => { stop = r; }); quit = stop;
     const show = (stage?: 'turn' | 'passed' | 'wallet') => { clearTimeout(slow); shown?.(); shown = stage && !over ? row(stage, async () => { stop(); }) : undefined; };
     const ask = async () => { await o.first?.(); if (over) throw new TurnCancelledError(); if (o.stallMs) slow = setTimeout(() => show('wallet'), o.stallMs); return wallet.balanceTx(...a); }; let time: Timed | undefined, answer: Promise<unknown> | undefined;
     const inTurn = (go: () => Promise<unknown>, late?: Promise<unknown>) => turn(go, { waits: (on) => show(on ? 'turn' : undefined), passed: () => show('passed'), over: late ? Promise.race([stopped, late]) : stopped });
@@ -103,7 +103,7 @@ export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'pas
     finally { over = true; show(); }
   };
   // (its other methods run on itself: a class with private fields)
-  return { wallet: new Proxy({}, { has: (_, k) => k in wallet, get: (_, k) => (k === 'balanceTx' ? balanceTx : typeof wallet[k] === 'function' ? wallet[k].bind(wallet) : wallet[k]) }), said: () => said };
+  return { wallet: new Proxy({}, { has: (_, k) => k in wallet, get: (_, k) => (k === 'balanceTx' ? balanceTx : typeof wallet[k] === 'function' ? wallet[k].bind(wallet) : wallet[k]) }), said: () => said, stop: () => quit() };
 }
 
 /** The error of the DApp connector (@midnightntwrk/dapp-connector-api 4.x APIError) behind `e`: itself or one of its causes, at most 5 deep. */

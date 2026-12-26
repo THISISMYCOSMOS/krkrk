@@ -29,7 +29,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     x.f.submit = refuse(x, rejected, 'refused at the hand-over'); assert.ok(!(await x.press()).ok); assert.equal(x.sum(), 0); x.calm(); await x.follow();
   },
   async 'w-silent'(x) { // the window never answers: a way to stop. Then the hand-over does not: the chain is asked
-    x.w.stallMs = 20; await x.start(); x.f.window = x.w.never('no answer in the window'); const p = x.press(); await x.cancel(); assert.ok(!(await p).ok); x.calm(); assert.equal(x.sum(), 0);
+    x.w.stallMs = 20; await x.start(); x.f.window = x.w.never('no answer in the window'); const p = x.press(); p.catch(() => {}); await until('the window is asked for', () => x.w.hits > 0); await x.cancel(); assert.ok(!(await p).ok); x.calm(); assert.equal(x.sum(), 0);
     x.f.answer = x.w.never('no answer to the hand-over'); x.w.later(); const t = performance.now(), r = await x.press(); assert.ok(!r.ok); assert.ok(performance.now() - t < x.w.waitMs + 3_000, 'it ends'); x.calm(); block(x.w.io); await x.follow();
   },
   async 'w-gone'(x) {
@@ -102,7 +102,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     x.f.window = { then: (a: any, b: any) => { x.w.hit('too little'); return Promise.reject(noDust()).then(a, b); } } as any; const q = await x.press(); assert.equal(q.advice?.code, 'not-enough-funds', codeOf(q)); assert.equal(x.sum(), 0); x.calm(); await x.follow();
   },
   async 't-late'(x) { // stopped by the person; the same is pressed again and goes; and now the old answer comes
-    x.w.stallMs = 20; await x.start(); let answer!: () => void; x.f.window = x.w.counted('asked, no answer yet', new Promise<void>((r) => { answer = r; })); const p = x.press(); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); await x.follow(); const n = x.w.all().length; answer(); x.w.hit('the old answer came'); await wait(40); assert.equal(x.w.all().length, n, 'nothing more went'); await x.p.s.recover(); await x.end();
+    x.w.stallMs = 20; await x.start(); let answer!: () => void; x.f.window = x.w.counted('asked, no answer yet', new Promise<void>((r) => { answer = r; })); const p = x.press(); p.catch(() => {}); await until('the window is asked for', () => x.w.hits > 0); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); await x.follow(); const n = x.w.all().length; answer(); x.w.hit('the old answer came'); await wait(40); assert.equal(x.w.all().length, n, 'nothing more went'); await x.p.s.recover(); await x.end();
   },
   async 't-both'(x) { // everything else that can run beside it, at once
     await x.start(); const r = x.press(x.p, 1, { alone: false }), more = await Promise.all([r, x.p.s.recover(), x.p.s.makeBackup(), x.p.s.setUpBackup(), x.p.s.recover()]); x.w.hit('beside two recoveries, a backup file and the backup screen'); const f = more[2]; x.say(`(file: ${f.advice.code})`); sentence(f.advice); if (!more[0].ok) await x.follow(); await x.end();
@@ -132,7 +132,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   async 'a-over'(x) { // the app writes a new value over a state it has not read (a "start fresh" of its own), before the press and while one is under way
     await x.start(); const { p, w, a } = x, over = async (address: string, id: string, v: unknown) => { let e: any; try { await x.p.s.providers.privateStateProvider.forContract(address).set(id, v); } catch (y) { e = y; } return e; };
     const first = await x.press(); assert.ok(first.ok, codeOf(first)); if (a.row === 'deploy') { const m = w.deploys[0]; x.p = await x.again(); const e = await over(m.address, 'owner1', { count: 0 }); assert.ok(e instanceof VaultUnreadOverwriteError, `the app wrote over it: ${e}`); w.hit('refused'); await a.kept(w, x.p); return x.end(); }
-    if (a.row === 'key') { const app2 = p.s.providers.privateStateProvider; await app2.setSigningKey(SPEC.contractAddress, { tag: 'schnorr', value: '00'.repeat(32) }).catch(() => {}); w.hit('another signing key'); await a.kept(w, p); return x.end(); }
+    if (a.row === 'key') { x.p = await x.again(); const app2 = x.p.s.providers.privateStateProvider as any; let e: any; try { await app2.setSigningKey(SPEC.contractAddress, { tag: 'schnorr', value: '00'.repeat(32) }); } catch (y) { e = y; } w.hit('another signing key'); x.say(e ? '(the write is refused)' : '(written)'); await a.kept(w, x.p); return x.end(); }
     if (a.row === 'plain' || a.row === 'pay') { const e = await over(a.row === 'pay' ? 'ee'.repeat(32) : 'cc'.repeat(32), 'mine', { a: 1 }); w.hit('a value of the app beside it'); x.say(e ? `(${e.name})` : '(written beside it)'); return x.follow(p, 2); }
     let e = await over(SPEC.contractAddress, x.a.id, { votes: 0, secret: 'fresh' }); assert.ok(e instanceof VaultUnreadOverwriteError, `the app wrote over it: ${e}`); w.hit('refused before'); x.say('(the write is refused)');
     p.f.relayed = () => { void over(SPEC.contractAddress, x.a.id, { votes: 0, secret: 'fresh' }).then((y) => { e = y; w.hit('tried while one is under way'); }); }; const second = await x.press(p, 2); await wait(5); p.f.relayed = undefined; assert.ok(second.ok, codeOf(second)); assert.ok(e instanceof VaultUnreadOverwriteError); await x.end(p, 1, 2);

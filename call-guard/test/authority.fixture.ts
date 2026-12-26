@@ -23,14 +23,14 @@ export class Contracts {
     return this.at.get(address)!;
   }
   /** sent: what midnight-js does once the wallet has answered: waits for the block (looked for a while, then for ever), and stores the key itself. */
-  tools(o: { onBuild?: () => void; sent?: 'waits' } = {}): AuthorityTools {
+  tools(o: { onBuild?: () => void; sent?: 'waits'; /** The indexer says nothing. */ silent?: () => boolean; prove?: () => Promise<void> | undefined } = {}): AuthorityTools {
     return {
-      now: async (a) => { if (this.io.read().offline) throw new Error('fetch failed'); const c = this.now(a); return { keys: [c.key], counter: c.counter }; },
+      now: async (a) => { if (o.silent?.()) await new Promise(() => {}); if (this.io.read().offline) throw new Error('fetch failed'); const c = this.now(a); return { keys: [c.key], counter: c.counter }; },
       nameOf: async (k) => nameOf(k), draw: async () => drawKey(),
       replace: async (p, _compiled, address, to) => {
         const by = await p.privateStateProvider.getSigningKey(address), c = this.now(address); o.onBuild?.();
         const tx = { id: randomBytes(32).toString('hex'), ttl: this.io.read().chainTime + 600_000 }; this.made.set(tx.id, { address, by: nameOf(by), to: nameOf(to), counter: c.counter });
-        await p.midnightProvider.submitTx(await p.walletProvider.balanceTx(tx));
+        await o.prove?.(); await p.midnightProvider.submitTx(await p.walletProvider.balanceTx(tx));
         for (let i = 0; this.io.read().landed[tx.id] === undefined; i++) { if (o.sent === 'waits' || i > 150) await new Promise(() => {}); await new Promise((r) => setTimeout(r, 2)); }
         this.now(address); if (this.failed.has(tx.id)) throw Object.assign(new Error('replace-authority failed'), { name: 'TxFailedError' });
         await p.privateStateProvider.setSigningKey(address, to);
