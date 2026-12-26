@@ -497,7 +497,7 @@ export const SAY = {
     ko: '앱에 필요한 파일을 받지 못해서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     en: 'A file this app needs could not be loaded, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
   },
-  /** 'wrong-contract' (I240, I245): the contract is there and takes other proofs than the ones this page makes. */
+  /** 'wrong-contract' (I240, I246): the contract is there and takes other proofs than the ones this page makes. */
   contractUpdated: {
     ko: '이 계약이 지금 받는 증명과 이 페이지가 만드는 증명이 달라서 멈췄고, 아무것도 바꾸지 않았어요. 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 주세요. 또 같으면 앱 운영자에게 알려 주세요.',
     en: 'The contract now takes other proofs than the ones this page makes, so this was stopped and nothing changed. The app may have been updated: please reload this page, and if it says the same, tell the app\'s team.',

@@ -4,15 +4,17 @@
 //  3. A14 (I244): a request that landed and that this device cannot finish by itself (the app changed the data meanwhile, a refused one landed after the next one, it
 //     landed in part): the person ends it and goes on with what is here; what the request made is put aside, and is offered when the contract refuses the next one;
 //  4. A14: a backup that parted from this device: the same press once more takes the backup's side, and this device's is put aside.
+//  5. B5 (I246): a contract whose proofs changed while the page is open.
 //   node test/say.unit.ts [1|2|...]
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ADVICE_CODES, NOTE, SAY, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
 import { Person, PSID, SPEC, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, block, statuses } from './deploy.fixture.ts';
 import { PAYMENT } from '../start/transfer.ts';
 import { STEPS } from '../start/steps.ts';
-import { edit, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
+import { edit, fakeProviders, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 
 const only = process.argv[2]; let passed = 0; const ok = (msg: string) => { passed++; console.log(`ok ${msg}`); };
 const part = async (n: string, f: () => Promise<void> | void) => { if (!only || only === n) await f(); };
@@ -110,6 +112,24 @@ await part('4', async () => {
     assert.equal((await state(x) as any).who, 'y'); assert.equal((await rawVault(x.vault).forContract(A).get(PAYMENT)).done, here.done ?? there.done); assert.equal((await rawVault(x.vault).forContract(A).get(STEPS)).done.length, 2); x.stop(); y.stop();
   }
   ok('a backup that parted: the same press once more goes on with the backup, and this device\'s data is put aside');
+});
+
+await part('5', async () => { // B5: the verifier key of a circuit was replaced while the page is open: the node turns every request away
+  const { ContractState, ContractOperation } = await import('@midnightntwrk/ledger-v9') as any, { SerializedContractState } = await import('@midnightntwrk/midnight-js-types') as any;
+  const key = new Uint8Array(readFileSync(new URL('./lace/contract/rolling/keys/use.verifier', import.meta.url))); // a real one
+  const chainHas = (circuits: string[]) => { const s = new ContractState(); for (const c of circuits) { const o = new ContractOperation(); o.verifierKey = key; s.setOperation(c, o); } return { contractState: SerializedContractState.fromBytes('v9', s.serialize()) }; };
+  const other = key.slice(); other[other.length - 1] ^= 1; const nodeSaid = () => Object.assign(new Error('Transaction submission error'), { name: 'SubmissionError', _tag: 'SubmissionError', cause: Object.assign(new Error('1010: Invalid Transaction: Custom error: 196'), { name: 'RpcError', code: 1010 }) });
+  for (const [what, mine, there, code] of [['the same keys', key, ['vote', 'reveal'], 'node-refused'], ['another key', other, ['vote', 'reveal'], 'wrong-contract'], ['the circuit is gone', key, ['reveal'], 'wrong-contract'], ['nobody can say', undefined, ['vote'], 'node-refused'], ['the indexer says nothing', key, null, 'node-refused']] as const) for (const lang of ['ko', 'en'] as const) {
+    const io = memoryWorld(), d = new Device(io), hooks: Hooks = {}, providers = fakeProviders(io, hooks), submit = providers.midnightProvider.submitTx; let no = false, asked: string[][] = [], open = true;
+    providers.midnightProvider.submitTx = async (tx: any) => { if (no) throw nodeSaid(); return submit(tx); };
+    providers.publicDataProvider = { queryContractState: async () => (open ? {} : there === null ? { contractState: undefined } : chainHas([...there])) };
+    providers.zkConfigProvider = { getVerifierKeys: async (ids: string[]) => { asked.push(ids); if (!mine) throw new Error('404'); return ids.map((i) => [i, mine]); } };
+    const s = await d.open(hooks, { opts: { providers, lang } }), c = await fresh(s); assert.ok((await c.vote(1n)).ok); assert.deepEqual(asked, [], 'only after a refusal'); no = true; open = false;
+    for (let i = 0; i < 2; i++) { const r = await c.vote(2n); assert.deepEqual([r.ok, r.status, r.advice.code, r.sendAgain], [false, 'refused', code, code === 'node-refused'], what); if (code === 'wrong-contract') assert.equal(r.advice.text, SAY.contractUpdated[lang]); }
+    assert.deepEqual(asked, [['vote'], ['vote']]);
+    const all = await s.guard.pending(); assert.equal(all.entries.length > 0, true, 'and what was refused is still looked at'); s.stop();
+  }
+  ok('a node that refuses because the contract takes other proofs now: "reload the page", and not "make it again" for ever; the same keys, or no answer, leave it as it was');
 });
 
 console.log(`say unit: ${passed} ok`);

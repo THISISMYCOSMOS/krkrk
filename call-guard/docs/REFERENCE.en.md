@@ -98,7 +98,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `store-other-network` | the store belongs to another network (`VaultNetworkError`): `join` and `joinAsNew` do not open it, and a call stops before proving when the network changed after opening (nothing sent). Also the reason a call already sent could not be saved | `show` | no |
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
-| `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
+| `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |

@@ -98,7 +98,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `store-other-network` | 저장소가 다른 망의 것(`VaultNetworkError`). `join`·`joinAsNew`는 열지 않고, 연 뒤에 망이 바뀌었으면 호출이 증명하기 전에 멈춰요(아무것도 안 보냄). 이미 보낸 호출을 저장하지 못한 까닭일 때도 있어요 | `show` | 아니요 |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
-| `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
+| `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음. 노드가 거절한 뒤 계약의 검증 키가 이 페이지의 것과 다르면 "페이지를 새로 고쳐 주세요"예요(I246) | `show` | – |
 | `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 파일), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |

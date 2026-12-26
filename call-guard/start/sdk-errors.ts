@@ -74,7 +74,7 @@ export const SDK_ERRORS: Record<string, Row> = {
   Ledger8CallUnsupportedError: row((e) => (e.reason === 'unmappable-recipient' ? 'recipient-key-missing' : 'app-bug'), `${C}LEDGER8_CALL_UNSUPPORTED`),
   ProviderFailedError: row('unsure', `${C}PROVIDER_FAILED`), // (which provider, and a copy of what it threw as its cause)
   // the contract
-  ContractNotFoundError: row('wrong-contract', `${C}CONTRACT_NOT_FOUND`), ContractTypeError: row('wrong-contract', `${C}CONTRACT_TYPE_MISMATCH`), Ledger8AmbiguousEntryPointError: row('wrong-contract', `${C}LEDGER8_AMBIGUOUS_ENTRY_POINT`),
+  ContractNotFoundError: row('wrong-contract', `${C}CONTRACT_NOT_FOUND`), ContractTypeError: row(KEYS, `${C}CONTRACT_TYPE_MISMATCH`), Ledger8AmbiguousEntryPointError: row('wrong-contract', `${C}LEDGER8_AMBIGUOUS_ENTRY_POINT`),
   VerifierKeyMismatchError: row(KEYS, `${C}VERIFIER_KEY_MISMATCH`), BlankVerifierKeySlotError: row(KEYS, `${C}BLANK_VERIFIER_KEY_SLOT`),
   MaintenanceAuthorityMismatchError: row('authority-elsewhere', `${P}MAINTENANCE_AUTHORITY_MISMATCH`), Ledger8SigningKeyError: row((e) => (e.reason === 'unavailable' ? 'authority-elsewhere' : 'app-bug'), `${C}LEDGER8_SIGNING_KEY`),
   // what is stored here

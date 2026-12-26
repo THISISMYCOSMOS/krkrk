@@ -32,6 +32,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
+import { keysChanged } from './keycheck.ts';
 import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
@@ -739,7 +740,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
   const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
-  const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
+  const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0], circuits = [press.circuitId]): Promise<CallOutcome> => {
     const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args) };
     mine.set(slot, others + 1); waitingFor.delete(slot); let begun = false;
     try {
@@ -756,6 +757,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const error = begun ? thrown : unsent(thrown);
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
       const said = adviceForError(error, ctx);
+      const other = said.advice.code === 'node-refused' ? await keysChanged(given, press.contractAddress, circuits) : undefined; if (other) { said.advice = joinAdvice(other); said.sendAgain = false; } // I246
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
@@ -793,7 +795,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const keys = options.additionalCoinEncPublicKeyMappings;
       if (keys !== undefined && !(keys instanceof Map)) throw new Error('call-guard/start: batch: additionalCoinEncPublicKeyMappings must be a Map');
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: batchArgs(given) });
+      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...(keys === undefined ? {} : { additionalCoinEncPublicKeyMappings: new Map(keys) }) }), { ...at, circuitId: batchName(given), args: batchArgs(given) }, given.map((c: { circuitId: string }) => c.circuitId));
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
