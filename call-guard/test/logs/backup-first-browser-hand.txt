@@ -1,0 +1,4 @@
+$ node test/backup-first.browser.ts --runs 40 --presses 30 --seed 1 --part hand
+   1.7s ok 1 no screen for the backup wired: the start says app-config
+   4.3s ok 1 a file by hand: 20 presses before there was one: 0 handed over; the first after it goes
+   4.3s backup first browser: ok (Chromium chromium-1243, seed 1)

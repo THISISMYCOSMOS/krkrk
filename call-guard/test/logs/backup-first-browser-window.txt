@@ -1,0 +1,4 @@
+$ node test/backup-first.browser.ts --runs 40 --presses 30 --seed 12 --part window
+   1.4s ok 1 no screen for the backup wired: the start says app-config
+ 238.1s ok 1 window: 40 runs (first calls and first deployments by turns, 20 ended with SIGKILL in the press): 33 requests handed over, before their envelope was there: 0 (the envelope was there 27 to 69 ms before, median 41); a new device with the file and the code: data back 40 of 40, next request done 40 of 40 (7 runs died before anything went; told once that the cut-off one is done: 8)
+ 238.1s backup first browser: ok (Chromium chromium-1243, seed 12)
