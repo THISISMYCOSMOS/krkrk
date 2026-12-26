@@ -8,7 +8,7 @@ export const ROWS: Record<string, string> = {
 export const COLS: Record<string, [string, string]> = {
   'cut-before': ['끊김', '넘기기 전에 끊김'], 'cut-after': ['끊김', '넘긴 직후에 끊김'], 'cut-landed': ['끊김', '들어간 뒤 저장 전에 끊김'], power: ['끊김', '전원 끊김(저장소가 뒤로 감)'],
   'w-refuse': ['지갑', '거절'], 'w-silent': ['지갑', '답 없음'], 'w-gone': ['지갑', '연결 끊김'], 'w-lied': ['지갑', '거절이라 했는데 들어감'], 'w-lied-late': ['지갑', '거절이라 했는데 30초가 지난 뒤에 들어감'],
-  'c-node': ['체인', '노드 거절'], 'c-part': ['체인', '일부만 성공'], 'c-index': ['체인', '인덱서 멈춤이나 틀린 답'], 'c-other': ['체인', '다른 망, 새로 만든 망'],
+  'c-node': ['체인', '노드 거절'], 'c-part': ['체인', '일부만 성공'], 'c-index': ['체인', '인덱서 멈춤이나 틀린 답'], 'c-other': ['체인', '다른 망, 새로 만든 망'], 'c-new': ['체인', 'SDK나 네트워크가 새 판'],
   'p-same': ['사람', '같은 요청 다시'], 'p-diff': ['사람', '다른 요청'], 'p-tab': ['사람', '두 번째 탭이나 프로세스'], 'p-device': ['사람', '다른 기기'], 'p-account': ['사람', '계정 바꿈'],
   's-fail': ['저장', '쓰기·읽기 실패'], 's-wiped': ['저장', '저장소 지워짐'], 's-old': ['저장', '옛 판(0.1.1-rc5)의 데이터'], 'v-silent': ['증명', '증명 서버 답 없음'], 'v-dust': ['증명', 'DUST 부족'],
   't-late': ['때', '늦게 온 옛 답'], 't-both': ['때', '두 작업이 동시에'], 't-frozen': ['때', '멈췄다 깬 탭이나 프로세스'], 't-over': ['때', '약속한 기다림을 넘김'],
@@ -16,16 +16,16 @@ export const COLS: Record<string, [string, string]> = {
 };
 /** Which test prints the line of a cell. */
 export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-silent', 'w-gone', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'adopt', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요)', at: 'start/index.ts :: deviceSecret' },
+  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요', at: 'start/index.ts :: deviceSecret' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: -call-guard`' },
+  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: <name>-call-guard/journal' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {

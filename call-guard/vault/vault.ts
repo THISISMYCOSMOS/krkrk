@@ -12,6 +12,8 @@ import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-
 import type { ContractPrivateStates, ExportPrivateStatesOptions, ImportPrivateStatesOptions, ImportPrivateStatesResult, PrivateStateExport, ExportSigningKeysOptions, ImportSigningKeysOptions, ImportSigningKeysResult, SigningKeyExport } from '@midnightntwrk/midnight-js-types';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
+import { graphqlError, httpError } from '../src/chain/schema.ts';
+import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
@@ -92,6 +94,8 @@ export interface Vault extends SigningKeyMembers {
   putBack(contractAddress: string, privateStateId: string): Promise<boolean>;
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   adopt(keys: KeyRef[]): Promise<void>;
+  /** I242: removes a value that cannot be opened (damaged) and has no copy, so that a backup of it can come in. Without privateStateId: the contract's signing key. False: it can be read, nothing was done. */
+  dropDamaged(ref: KeyRef | { contractAddress: string }): Promise<boolean>;
   importRecord(ref: KeyRef, state: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
   // Signing keys with points (1.4.2 'include', portable only): the same 1.2 meta, 1.2.4 write order, 1.2.6 locks and
   // 1.3.2 expect check as the state members above, on the slot `cg~s~<address>`. signingKeys: 'off' -> VaultSigningKeysOffError.
@@ -183,7 +187,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const FORMS = [(p: string) => p, (p: string) => p.normalize('NFC'), (p: string) => p.normalize('NFD')];
   /** The form this store was made with. Its canary cannot be read with any: the first error, and nothing is written. */
   const findForm = async (): Promise<unknown> => {
-    form = FORMS[0]; let first: unknown; try { return await readRow(ROW.canary); } catch (e) { first = e; }
+    form = FORMS[0]; let first: unknown; try { return await readRow(ROW.canary); } catch (e) { first = e; if (isDamaged(e)) return null; /* I242: it holds nothing; it is written anew, which midnight-js refuses with a wrong key */ }
     const typed = await opts.password(), tried = new Set([typed]);
     for (const f of FORMS) { if (tried.has(f(typed))) continue; tried.add(f(typed)); form = f; try { return await readRow(ROW.canary); } catch { /* not this one */ } }
     form = FORMS[0]; throw first;
@@ -195,7 +199,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     ...(opts.levelFactory ? { levelFactory: naming(opts.levelFactory) } : {}),
   });
   const metaView = lvl.forContract(META);
-  const readRow = <T>(r: string) => metaView.get(r) as Promise<T | null>;
+  /** I242: midnight-js takes a value that is cut short for one of before its encryption, and fails over the JSON of it: damaged like the others. */
+  const whole = async <T>(ask: Promise<T>): Promise<T> => { try { return await ask; } catch (e) { throw (e as Error | undefined)?.name === 'SyntaxError' ? Object.assign(new Error('call-guard vault: a stored value is not whole', { cause: e }), { name: 'PrivateStateDecryptionError', reason: 'malformed' }) : e; } };
+  const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
   const writeRow = (r: string, v: unknown) => metaView.set(r, v);
   const delRow = (r: string) => metaView.remove(r);
   const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
@@ -312,7 +318,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
 
   // ---- index (V-I5: index ⊇ keys with meta; it only grows, so a positive cache is safe across tabs).
   const known = new Set<string>();
-  const readIndex = async (): Promise<IndexRow> => (await readRow<IndexRow>(ROW.index)) ?? { v: 2, keys: [], signing: [] };
+  const readIndex = async (): Promise<IndexRow> => {
+    try { return (await readRow<IndexRow>(ROW.index)) ?? { v: 2, keys: [], signing: [] }; }
+    catch (e) { const is = await ofCopy<IndexRow>(ROW.index, e); await writeRow(ROW.index, is); return is; }
+  };
+  /** I242: a row of the vault's own that is damaged, as its copy has it; none: the error. */
+  const ofCopy = async <T>(row: string, e: unknown): Promise<T> => {
+    const c = isDamaged(e) && opts.copies ? await opts.copies.get(asideKey(row)).catch(() => null) : null, is = (c?.value as { is?: T } | undefined)?.is, net = whose();
+    if (is === undefined || is === null || (c!.network && net && !sameNet(c!.network, net))) throw e;
+    emit({ kind: 'warning', code: 'damaged', detail: `the row ${row} could not be opened although the key is right (damaged); it was put back from its copy` }); return is;
+  };
   /** I207: the names go to the second place as well: a value the store lost with its name is found by nobody who asks for all of them. */
   const writeIndex = async (idx: IndexRow) => { if (opts.copies) await copyAside(ROW.index, 1, idx); await writeRow(ROW.index, idx); };
   const ensureIndexed = (e: IndexEntry) => known.has(e.key) ? Promise.resolve() : indexLock(async () => {
@@ -341,11 +356,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   };
   const stateSlot = (addr: string, id: string): Slot => {
     const key = keyOf(addr, id, scope); const view = lvl.forContract(addr);
-    return { key, metaRow: ROW.m(key), lock: key, read: () => view.get(id), write: (v) => view.set(id, v), del: () => view.remove(id), index: () => ensureIndexed({ key, contractAddress: addr, privateStateId: id }) };
+    return { key, metaRow: ROW.m(key), lock: key, read: () => whole(view.get(id)), write: (v) => view.set(id, v), del: () => view.remove(id), index: () => ensureIndexed({ key, contractAddress: addr, privateStateId: id }) };
   };
   const signingSlot = (addr: string): Slot => ({
     key: 's~' + addr, metaRow: ROW.s(addr), lock: 's~' + addr,
-    read: () => lvl.getSigningKey(addr), write: (v) => lvl.setSigningKey(addr, v as any), del: () => lvl.removeSigningKey(addr), index: () => ensureSigningIndexed(addr),
+    read: () => whole(lvl.getSigningKey(addr)), write: (v) => lvl.setSigningKey(addr, v as any), del: () => lvl.removeSigningKey(addr), index: () => ensureSigningIndexed(addr),
   });
 
   // ---- meta arithmetic (1.2.1–1.2.3)
@@ -428,7 +443,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * copy (an older version's tab, an import) and is copied as it is.
    */
   const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
-    const was = await settleStored(slot, how);
+    let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     let c: StateCopy | null;
@@ -452,6 +467,31 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     looked.add(slot.key);
     if (was.meta) await putCopy(slot, was.meta, was.state, usable && c.meta.stateHash !== ABSENT ? c : undefined);
     return was;
+  };
+
+  /** The row of a slot as far as it can be read: its point now, and the one that was being written. */
+  const pointsOf = async (slot: Slot): Promise<KeyMeta[] | undefined> => { try { const m = await readRow<AnyMeta>(slot.metaRow); return m === null ? [] : [...(isProv(m) ? [] : [strip(m)]), ...(m.next ? [m.next.meta] : [])]; } catch (e) { if (isDamaged(e)) return undefined; throw e; } };
+  /**
+   * I242: the value, or its row, cannot be opened although the key is right: it is damaged. The copy takes its place when it is the value of that very point, or of a
+   * later one (it is written first, I80); with a damaged row, when there is no readable value that says otherwise. Else the error: nothing is guessed.
+   */
+  const mended = async (slot: Slot, e: unknown): Promise<{ meta: KeyMeta | null; state: unknown }> => {
+    const c = copies ? await copies.get(copyKey(slot)).catch(() => null) : null, net = whose();
+    if (!c || c.meta.stateHash === OPAQUE || (c.meta.stateHash !== ABSENT && H(c.value) !== c.meta.stateHash) || (c.network && (!net || !sameNet(c.network, net)))) throw e;
+    const points = await pointsOf(slot), h = points === undefined ? await slot.read().then(H, (x) => { if (isDamaged(x)) return undefined; throw x; }) : undefined;
+    if (points === undefined ? h !== undefined && h !== c.meta.stateHash : points.length > 0 && !points.some((m) => (m.lineage === c.meta.lineage && m.generation === c.meta.generation && m.stateHash === c.meta.stateHash) || behind(m, c.meta))) throw e;
+    const value = c.meta.stateHash === ABSENT ? null : c.value, meta = await writeStored(slot, null, strip(c.meta), 'copy', value); looked.add(slot.key);
+    emit({ kind: 'warning', code: 'damaged', key: slot.key, generation: meta.generation, detail: 'what was stored could not be opened although the key is right (damaged); the same value was put back from its copy' });
+    return { meta, state: value };
+  };
+  /** I242: a value that cannot be opened and has no copy makes room for a backup of it: as on a device that never had it. False: it can be read, nothing is done. */
+  const dropDamaged = async (slot: Slot): Promise<boolean> => {
+    await beforeWrite();
+    return withKey(slot, async () => {
+      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; }
+      await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
+      emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'a value that could not be opened (damaged) was removed, because a backup of it is being brought in' }); return true;
+    });
   };
 
   /**
@@ -491,8 +531,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     await beforeWrite();
     carried(slot, value, true); // (set() of the official provider: midnight-js calls it after the call is on chain)
     return withKey(slot, async () => {
-      await assertNetwork();
-      const { meta } = await settle(slot);
+      await assertNetwork(); let meta: KeyMeta | null;
+      try { ({ meta } = await settle(slot)); } catch (e) { if (!isDamaged(e)) throw e; meta = (await pointsOf(slot))?.[0] ?? null; emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'the stored value could not be opened (damaged); the new one is written over it' }); } // I242
       const h = H(value), id = meta && opts.because ? await opts.because(slot.key, h).catch(() => undefined) : undefined;
       return writeSettled(slot, meta, nextOf(meta, h, id && stepOf(h, id)), via, value);
     });
@@ -625,8 +665,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     try {
       if (opts.indexerUri) {
         const r = await fetch(opts.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ block { height timestamp hash } g: block(offset: { height: 0 }) { hash } }' }), signal: AbortSignal.timeout(10_000) });
-        const j = await r.json(); const b = j?.data?.block;
-        if (!r.ok || !Number.isSafeInteger(b?.height) || typeof b?.hash !== 'string' || typeof b?.timestamp !== 'number') throw new Error('no block');
+        if (!r.ok) throw httpError(r.status);
+        const j = await r.json(), no = graphqlError(j?.errors); if (no) throw no; const b = j?.data?.block; // (I241)
+        if (!Number.isSafeInteger(b?.height) || typeof b?.hash !== 'string' || typeof b?.timestamp !== 'number') throw new Error('no block');
         return { height: b.height, blockHash: normGenesis(b.hash), chainTime: new Date(b.timestamp < 1e12 ? b.timestamp * 1000 : b.timestamp).toISOString() };
       }
       if (typeof opts.chain?.anchor === 'function') return await opts.chain.anchor();
@@ -664,7 +705,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   };
   // ---- records (I207): copied like a value (I80), counted by a number of their own beside the row. The row goes first: a page that dies between the two
   // finds the copy ahead and takes it, the same value; a version that knows no copies writes the row alone, so at an equal number the row is the newer one.
-  const countOf = async (name: string) => Number(await readRow<number>(ROW.n(name))) || 0;
+  const countOf = async (name: string) => Number(await readRow<number>(ROW.n(name)).catch((e) => { if (isDamaged(e)) return 0; throw e; })) || 0; // (damaged: the copy is ahead then, or the row is copied anew)
   const sameRecord = (a: unknown, b: unknown) => encode({ a }) === encode({ a: b });
   const copyRecord = (name: string, n: number, value: unknown) => copyAside(ROW.r(name), n, value);
   /** Once per record and page (a power cut comes between two): the row as it is, or put back from a copy that is ahead of it. n: the number to count on from. */
@@ -795,6 +836,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     adopt: async (keys) => {
       for (const k of keys) { const slot = stateSlot(addrOf(k.contractAddress), k.privateStateId); await withKey(slot, () => settle(slot)); }
     },
+    dropDamaged: (ref) => dropDamaged('privateStateId' in ref ? stateSlot(addrOf(ref.contractAddress), ref.privateStateId) : signingSlot(addrOf(ref.contractAddress))),
     importRecord: (ref, state, point, expect, mode) => importInto(stateSlot(addrOf(ref.contractAddress), ref.privateStateId), state, point, expect, mode, 'importRecord'),
     ...signingRecords,
     checkNetwork: async () => { await refreshNet(); await allShared(() => assertNetwork()); },
@@ -898,7 +940,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     record: async <T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null> => {
       if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
       return allShared(() => keyLock(`r~${name}`, async () => {
-        let cur = await readRow<T>(ROW.r(name)), n = 0;
+        let n = 0, cur = await readRow<T>(ROW.r(name)).catch(async (e) => { const is = await ofCopy<T>(ROW.r(name), e); await writeRow(ROW.r(name), is); return is; });
         if (copies && (fn || !looked.has(`r~${name}`))) ({ cur, n } = await settleRecord(name, cur));
         const next = fn?.(cur);
         if (next === undefined) return cur;

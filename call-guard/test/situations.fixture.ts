@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { EraMismatchError } from '@midnightntwrk/midnight-js-contracts';
+import { UnknownLedgerEraError } from '@midnightntwrk/midnight-js-protocol';
+import { ProviderEraUnsupportedError } from '@midnightntwrk/midnight-js-types';
+import { TagParseError } from '@midnightntwrk/midnight-js-utils';
+import { IndexerSchemaError } from '../src/chain/schema.ts';
 import { ADVICE_CODES, SAY, textOf } from '../start/advice.ts';
 import { memoryCopies } from '../start/copies.ts';
 import { PAYMENT } from '../start/transfer.ts';
@@ -115,6 +120,10 @@ export class World extends Together {
   /** Everything a node has. */
   all() { const w = this.io.read(); return [...Object.keys(w.landed), ...Object.keys(w.mempool)]; }
 }
+
+/** The network or an SDK package was upgraded and this app was not: what the installed packages throw then (I240), and what the reader of an indexer of another version says (I241). */
+export const upgraded = (): Error[] => [new UnknownLedgerEraError('v10' as any), new ProviderEraUnsupportedError('proveTx', 'v10' as any, ['v8', 'v9'] as any), new EraMismatchError('ledger8-transaction-on-ledger9-network' as any), new TagParseError('The serialized state does not start with a contract-state version tag from a supported ledger runtime.')];
+export const otherSchema = () => new IndexerSchemaError('Unknown field "timestamp" on type "Block". Did you mean "time"?');
 
 // ---------------------------------------------------------------- what a person can press
 export interface Act {

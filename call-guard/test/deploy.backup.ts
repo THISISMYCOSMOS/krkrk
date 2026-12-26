@@ -2,7 +2,7 @@
 // start/backup.ts and portable together, through the fake world of deploy.fixture.ts.      node test/deploy.backup.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import { NOTE, SAY, textOf, type Advice } from '../start/advice.ts';
+import { inMinutes, NOTE, SAY, textOf, type Advice } from '../start/advice.ts';
 import type { BackupResult, DeployOutcome, Recovery, RestoreResult, StartSession } from '../start/index.ts';
 import { exportBackup, fromVault, importBackup, isDeploymentState } from '../portable/index.ts';
 import { deploymentFault, type BackupPayload } from '../portable/format.ts';
@@ -54,7 +54,7 @@ for (const lang of ['ko', 'en'] as const) {
   const io = memoryWorld(), a = new Device(io); let s!: StartSession, during: BackupResult | undefined; const inside = async () => { during = await s.makeBackup(); };
   const sdk = sdkOf(io, {});
   s = await a.open({}, { sdk: { ...sdk, submitTxAsync: async (p: any, o: any) => { await inside(); return sdk.submitTxAsync(p, o); } } as any }); yes(await s.deploy(SPEC)); secrets.push(...a.made);
-  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.ok(during!.advice.text === SAY.backupHeld.en.replace('{min}', '11'), during!.advice.text);
+  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.ok(during!.advice.text === inMinutes(SAY.backupHeld.en, 11), during!.advice.text);
   yes(await s.deploy(SPEC)); const f = made(during!, 'backup-partial'); assert.equal((await payloadOf(f)).deployments, undefined); assert.equal((await payloadOf(f)).contracts.length, 1); s.stop();
   ok('made while one is being proved: no file when there is nothing else, else a file that says what is not in it');
 }

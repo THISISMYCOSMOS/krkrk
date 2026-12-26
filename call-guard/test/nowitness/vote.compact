@@ -1,0 +1,5 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+export ledger n: Counter;
+export ledger last: Bytes<32>;
+export circuit vote(k: Bytes<32>): [] { n.increment(1); last = disclose(k); }

@@ -7,6 +7,7 @@
 //   c  while the backups go to the store, every request that goes is in the envelope that is there, or at the latest when its result is told, or that says 'behind' (I162, I196)
 //   d  the wallet is not asked for a request that is stopped for the backup, when the store answered and nothing changed while it was made (I197)
 //   f  the envelope of a device that keeps its backups somewhere else since says so (I198)
+//   g  as it comes (without strict: false, which one history in four has), nothing goes that its envelope could not be written for; only what is lost between that and the hand-over goes, and says so (I248)
 //   e  there is a way on: from wherever it ended, the buttons the sentences name lead to a request that goes
 //   node test/backup-two.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/backup-two.prop.ts          SURVEY=1 node test/backup-two.prop.ts
 import './fast-kdf.ts';
@@ -38,7 +39,7 @@ const count = new Map<string, number>(); const saw = (k: string) => { count.set(
 const IDS = /#[AB]\d+#/g, SPECS = [SPEC, SPEC2], TELLS = /press the same button once more|press the backup button once more|There is no backup of this device in the app's store/;
 const TIMING = { waitMs: 400, fileMs: 120, laterMs: 40, retryMs: 25, tidyMs: 5, backupMs: 80 };
 
-async function run(ops: Op[]): Promise<void> {
+async function run(ops: Op[], strict: boolean): Promise<void> {
   const io = memoryWorld(), p = new Person(io), log: string[] = [], went: Went[] = [], states = new Map<string, string[]>(), of = new Map<string, { c: number; led: string[] }>(); let n = 0;
   const sides: Side[] = [0, 1].map(() => ({ dev: new Device(io), pages: [undefined, undefined], calls: new Map(), code: '', told: false, apart: false, without: false, place: null, paper: new Paper(), older: false, darkMove: false }));
   const name: (string | undefined)[] = [undefined, undefined]; /* in the envelopes */ const doing: Press[] = []; /** What was asked of the store while it was away is given up by then. */ let awake = 0; const dark = () => p.shelf.mode === 'error' || p.shelf.mode === 'silent' || p.shelf.slowMs > 0;
@@ -58,7 +59,7 @@ async function run(ops: Op[]): Promise<void> {
       asked: () => { for (const x of doing) if (x.d === d) x.asked++; hooks.balance = inMiddle('asked', d); },
       beforeSubmit: () => { const tx = s.dev.life.handing, x = of.get(tx)!, press = doing.filter((y) => y.d === d).at(-1)!; went.push({ d, ...x, id: x.led.at(-1)!, apart: s.apart, without: s.without, dark: press.dark || dark(), press, held: p.holds(p.shelf.text, tx), alone: s.place !== 'store' && s.darkMove }); },
     };
-    const y = await p.open(s.dev, { hooks, more: { timing: TIMING, autoFile: s.paper.file(s.dev.life) } }); s.pages[tab] = y; return y;
+    const y = await p.open(s.dev, { hooks, opts: strict ? {} : { strict: false }, more: { timing: TIMING, autoFile: s.paper.file(s.dev.life) } }); s.pages[tab] = y; return y;
   };
   const hear = (d: number, text: string | undefined) => { if (text && TELLS.test(text)) sides[d].told = true; if (text && /is an old one/.test(text)) sides[d].older = true; };
   const heard = (d: number) => { for (const y of sides[d].pages) for (const t of y?.texts ?? []) hear(d, t); };
@@ -68,7 +69,8 @@ async function run(ops: Op[]): Promise<void> {
     const at = `${x.id} (${log.join('; ')})`;
     if (x.dark) saw('went with the store away'); if (x.apart) saw('went beside the other device, knowingly');
     if (!x.apart && !x.dark) for (const y of went) { if (y === x) break; if (y.d !== x.d && y.c === x.c && !x.led.includes(y.id) && !y.apart && !y.without && !y.press.behind && !y.alone) assert.fail(`a: two devices from one state: ${x.id} does not come after ${y.id}, and nobody was told: ${at}`); }
-    if (sides[x.d].place === 'store' && !x.without && !x.apart) { if (!(await x.held) && !x.press.behind && !x.press.lost && !(await inside(p.shelf.text)).all.has(x.id)) assert.fail(`c: it went without its envelope, and its result does not say so: ${at}`); saw(x.press.behind ? 'went behind' : 'went in its envelope'); }
+    if (sides[x.d].place === 'store' && !x.without && !x.apart) { if (!(await x.held) && !x.press.behind && !x.press.lost && !(await inside(p.shelf.text)).all.has(x.id)) assert.fail(`c: it went without its envelope, and its result does not say so: ${at}`); saw(`${x.press.behind ? 'went behind' : 'went in its envelope'}${strict ? '' : ' (strict: false)'}`);
+      if (strict && x.press.behind && !x.press.mid) assert.fail(`g: it went without its envelope: ${at}`); }
   };
   const vote = async (d: number, tab: number, c: number, nested = false): Promise<any> => {
     const s = sides[d]; if (!s.code) return null; const y = await page(d, tab); let calls = s.calls.get(y); if (!calls) s.calls.set(y, calls = new Map());
@@ -119,7 +121,7 @@ async function run(ops: Op[]): Promise<void> {
 let steps = 0; const t = performance.now(), found = new Map<string, string[]>();
 /** SURVEY=1: goes on after a failure and lists them (for code that is known to be wrong). */
 const survey = async (go: Promise<void>) => { try { await go; } catch (e) { if (!process.env.SURVEY) throw e; const m = String((e as Error).message), k = m.slice(0, 2); found.set(k, [...(found.get(k) ?? []), m]); } };
-try { await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 3, maxLength: 14, size: 'max' }), async (ops) => { steps += ops.length; await survey(run(ops)); }), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_NO_SHRINK }); }
+try { await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 3, maxLength: 14, size: 'max' }), fc.integer({ min: 0, max: 3 }), async (ops, loose) => { steps += ops.length; await survey(run(ops, loose !== 0)); }), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_NO_SHRINK }); }
 catch (e) { console.error(`FC_SEED=${SEED}`); throw e; }
 console.log(`ok two devices, two tabs, one store: ${RUNS} histories, ${steps} events (FC_SEED=${SEED}, ${Math.round((performance.now() - t) / 1000)} s): ${[...count].sort().map(([k, v]) => `${k} ${v}`).join(', ')}`);
 for (const [k, v] of found) console.log(`${k} ${v.length} histories, the shortest: ${v.sort((a, b) => a.length - b.length)[0]}`);

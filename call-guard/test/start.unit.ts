@@ -81,7 +81,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   const keys = new Map([['bob', 'key']]), withKey = j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }); keys.clear(); // what was given counts, not what the app does with its Map later
   assert.ok((await withKey.vote('bob', 5n)).ok); assert.deepEqual(seen, [undefined, new Map([['bob', 'key']])]);
   assert.throws(() => j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: { bob: 'key' } as any }), /must be a Map/);
-  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), undefined);
+  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), 'app-bug'); // (I240)
   s.stop();
   ok('callTxWith: the recipient key is passed on, guarded as callTx; without it recipient-key-missing, nothing kept');
 }
@@ -490,9 +490,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   let s = await d.start();
   await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' });
   s.stop();
-  let home = '';
-  edit(io, (w) => { home = w.genesis; w.genesis = 'cd'.repeat(32); });
-  s = await d.start();
+  s = await d.start({}, { networkId: 'preview' }); // the wallet is on another one
   const j = await s.join(SPEC);
   assert.equal(j.ok, false, 'a state of another network is not attached: a call sent on this network could never be saved');
   if (!j.ok) { assert.equal(j.advice.code, 'store-other-network'); assert.equal(j.advice.kind, 'show'); oneSentence(j.advice); }
@@ -502,10 +500,13 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   if (!n.ok) { assert.equal(n.advice.code, 'store-other-network'); assert.equal(n.advice.kind, 'show'); oneSentence(n.advice); }
   assert.equal(await s.vault.forContract(OTHER.contractAddress).get(PSID), null, 'nothing written');
   s.stop();
-  edit(io, (w) => { w.genesis = home; });
   s = await d.start();
   assert.equal((await s.join(SPEC)).ok, true, 'back on its own network the stored state opens');
   s.stop();
+  // I245: the network itself was made anew under its name: no wallet can be switched back, so the start says it (test/aside.unit.ts has the way on)
+  edit(io, (w) => { w.genesis = 'cd'.repeat(32); });
+  await assert.rejects(d.start(), (e: any) => { oneSentence(e.advice); return e instanceof StartError && e.advice.code === 'store-other-network' && e.advice.text.startsWith(SAY.networkReset.en); });
+  edit(io, (w) => { delete w.genesis; }); s = await d.start(); assert.equal((await s.join(SPEC)).ok, true); s.stop();
   ok('another network: join -> store-other-network (show), opens again on its own network; joinAsNew -> store-other-network (show), nothing written');
 }
 
@@ -692,6 +693,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   assert.deepEqual([e(cns).advice.code, e(cns).sendAgain, e(cns).status], ['did-not-land', true, 'did-not-land']);
   const und = new CallNotStoredError({ id: 'i1', circuitId: 'vote', scope: COIN }, 'undecidable', 'FailFallible');
   assert.deepEqual([e(und).advice.code, e(und).status], ['partly-landed', 'needs-person']);
+  assert.equal(adviceForOutcome('undecidable', COIN, { lang: 'en', scope: COIN, recover: async () => {} }, { reason: 'cross-era' }).advice.text, SAY.beforeUpgrade.en); // I244: from before an upgrade: nothing says "in part"
   // S8 rows of the table
   const o = (x: Outcome, d: any) => { const r = adviceForOutcome(x, COIN, ctx('en'), d); return [r.advice.code, r.sendAgain]; };
   assert.deepEqual(o('stored', { refused: true }), ['refused-landed', false]);

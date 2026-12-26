@@ -20,12 +20,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "b.call.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "b.call.w-refuse": {
    "status": "kept",
@@ -80,7 +78,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "b.call.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "b.call.p-same": {
    "status": "kept",
@@ -107,18 +111,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.call.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.call.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -182,7 +184,7 @@
   },
   "b.call.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.plain.cut-before": {
@@ -207,7 +209,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.power]",
-   "says": "ok > (opened: nothing) > ok"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "b.plain.w-refuse": {
    "status": "kept",
@@ -262,7 +264,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.c-other]",
-   "says": "(opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+  },
+  "b.plain.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "b.plain.p-same": {
    "status": "kept",
@@ -283,34 +291,28 @@
    "says": "ok > waiting previous-call-open"
   },
   "b.plain.p-device": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-device]",
-   "says": "(there: backup-not-found) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.plain.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.plain.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.s-fail]",
-   "says": "not-sent storage-full again > ok"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again"
   },
   "b.plain.s-wiped": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.s-wiped]",
-   "says": "(opened: nothing) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "b.plain.s-old": {
    "status": "kept",
@@ -368,7 +370,7 @@
   },
   "b.plain.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.batch.cut-before": {
@@ -390,12 +392,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "b.batch.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "b.batch.w-refuse": {
    "status": "kept",
@@ -450,7 +450,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "b.batch.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "b.batch.p-same": {
    "status": "kept",
@@ -477,21 +483,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.batch.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.batch.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again",
-   "also": [
-    "ok behind"
-   ]
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.batch.s-wiped": {
    "status": "kept",
@@ -527,7 +528,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.batch.t-frozen": {
    "status": "kept",
@@ -555,7 +556,7 @@
   },
   "b.batch.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.deploy.cut-before": {
@@ -577,12 +578,10 @@
    "says": "(opened: deployed) > already-done deployed"
   },
   "b.deploy.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed"
   },
   "b.deploy.w-refuse": {
    "status": "kept",
@@ -636,7 +635,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.c-other]",
-   "says": "(opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+   "says": "(start: store-other-network) > (opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+  },
+  "b.deploy.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed"
   },
   "b.deploy.p-same": {
    "status": "kept",
@@ -666,13 +671,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.p-account]",
-   "says": "needs-person other-account > needs-person other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.deploy.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again > waiting offline"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again"
   },
   "b.deploy.s-wiped": {
    "status": "kept",
@@ -732,11 +737,11 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.a-over]",
-   "says": "ok > (opened: nothing)"
+   "says": "ok > (opened: deployed)"
   },
   "b.deploy.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.key.cut-before": {
@@ -758,12 +763,10 @@
    "says": "(opened: authority-replaced) > (told: authority-replaced)"
   },
   "b.key.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)"
   },
   "b.key.w-refuse": {
    "status": "kept",
@@ -772,12 +775,10 @@
    "says": "not-sent wallet-refused again > refused authority-refused again > ok"
   },
   "b.key.w-silent": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.w-silent]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok"
   },
   "b.key.w-gone": {
    "status": "kept",
@@ -819,7 +820,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.c-other]",
-   "says": "(opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+   "says": "(start: store-other-network) > (opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+  },
+  "b.key.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok"
   },
   "b.key.p-same": {
    "status": "kept",
@@ -831,7 +838,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-diff]",
-   "says": "ok"
+   "says": "ok > waiting authority-checking > ok"
   },
   "b.key.p-tab": {
    "status": "kept",
@@ -846,20 +853,16 @@
    "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "b.key.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.key.s-fail": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.s-fail]",
-   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced)",
-   "why": "from 18 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
-   "root": "R5"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
   },
   "b.key.s-wiped": {
    "status": "kept",
@@ -874,12 +877,10 @@
    "says": "(opened: saved) > ok"
   },
   "b.key.v-silent": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.v-silent]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.key.v-dust": {
    "status": "kept",
@@ -888,12 +889,10 @@
    "says": "ok"
   },
   "b.key.t-late": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.t-late]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.key.t-both": {
    "status": "kept",
@@ -905,7 +904,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.t-frozen]",
-   "says": "waiting authority-checking > ok"
+   "says": "waiting authority-checking > waiting authority-checking"
   },
   "b.key.t-over": {
    "status": "kept",
@@ -920,16 +919,14 @@
    "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
   },
   "b.key.a-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.a-over]",
-   "says": "ok",
-   "why": "the key the contract takes now is on the device",
-   "root": "R4"
+   "says": "ok > (opened: nothing) > (the write is refused)"
   },
   "b.key.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.pay.cut-before": {
@@ -951,15 +948,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "b.pay.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.power]",
-   "says": "ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "also": [
-    "(taken over: backup-same)"
-   ],
-   "root": "R6"
+   "says": "ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.pay.w-refuse": {
    "status": "kept",
@@ -1013,7 +1005,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.c-other]",
-   "says": "(opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+  },
+  "b.pay.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "b.pay.p-same": {
    "status": "kept",
@@ -1043,13 +1041,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.p-account]",
-   "says": "not-sent other-account > not-sent other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.pay.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.s-fail]",
-   "says": "not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.pay.s-wiped": {
    "status": "kept",
@@ -1113,7 +1111,7 @@
   },
   "b.pay.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.steps.cut-before": {
@@ -1135,12 +1133,10 @@
    "says": "(opened: steps-left) > ok"
   },
   "b.steps.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.power]",
-   "says": "ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: nothing) > (opened: steps-left) > ok"
   },
   "b.steps.w-refuse": {
    "status": "kept",
@@ -1167,12 +1163,11 @@
    "says": "1: refused wallet-refused again > ok"
   },
   "b.steps.w-lied-late": {
-   "status": "red",
+   "status": "limit",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.w-lied-late]",
-   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)",
-   "why": "in effect twice, and the sentence says that the value of this device \"was changed elsewhere\": not that it was done twice",
-   "root": "R10"
+   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
+   "limit": "24"
   },
   "b.steps.c-node": {
    "status": "kept",
@@ -1196,7 +1191,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+  },
+  "b.steps.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.c-new]",
+   "says": "1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok"
   },
   "b.steps.p-same": {
    "status": "kept",
@@ -1223,18 +1224,16 @@
    "says": "(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)"
   },
   "b.steps.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "1: not-sent other-account again > 1: not-sent other-account again > ok"
   },
   "b.steps.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1276,7 +1275,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -1298,7 +1297,7 @@
   },
   "b.steps.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.backup.cut-before": {
@@ -1323,7 +1322,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.power]",
-   "says": "ok > (opened: nothing) > file backup-made > (place: backup-older)"
+   "says": "ok > (opened: saved) > file backup-made > (place: backup-ready)"
   },
   "b.backup.w-refuse": {
    "status": "kept",
@@ -1378,7 +1377,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.c-other]",
-   "says": "(opened: other-network) > no file backup-failed > (place: backup-store-unreachable) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > no file backup-failed > (place: backup-first) > (opened: saved)"
+  },
+  "b.backup.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.c-new]",
+   "says": "needs-person app-outdated > file backup-made > (place: backup-ready)"
   },
   "b.backup.p-same": {
    "status": "kept",
@@ -1414,7 +1419,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.s-fail]",
-   "says": "(opened: saved) > file backup-made > no file backup-failed > no file previous-call-open"
+   "says": "(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open"
   },
   "b.backup.s-wiped": {
    "status": "kept",
@@ -1478,7 +1483,7 @@
   },
   "b.backup.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.restore.cut-before": {
@@ -1555,12 +1560,16 @@
    "says": "waiting checking > network-down > (again: restored) > already-done saved"
   },
   "b.restore.c-other": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.c-other]",
-   "says": "(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)",
-   "why": "The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.",
-   "root": "R8"
+   "says": "(start: store-other-network) > (opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
+  },
+  "b.restore.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.c-new]",
+   "says": "needs-person app-outdated > restored > already-done saved"
   },
   "b.restore.p-same": {
    "status": "kept",
@@ -1672,12 +1681,12 @@
   },
   "b.adopt.cut-after": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.cut-landed": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.power": {
@@ -1688,37 +1697,39 @@
   },
   "b.adopt.w-refuse": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.w-silent": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.w-silent]",
+   "says": "joined"
   },
   "b.adopt.w-gone": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.w-gone]",
+   "says": "joined"
   },
   "b.adopt.w-lied": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.w-lied-late": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.c-node": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.c-part": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.c-index": {
@@ -1731,7 +1742,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.c-other]",
-   "says": "store-other-network > joined"
+   "says": "(start: store-other-network) > store-other-network > joined"
+  },
+  "b.adopt.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.c-new]",
+   "says": "app-outdated > joined"
   },
   "b.adopt.p-same": {
    "status": "kept",
@@ -1758,18 +1775,16 @@
    "says": "ok > joined > (then restored: backup-parted)"
   },
   "b.adopt.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "b.adopt.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "b.adopt.s-wiped": {
    "status": "kept",
@@ -1785,12 +1800,12 @@
   },
   "b.adopt.v-silent": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.v-dust": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.adopt.t-late": {
@@ -1812,12 +1827,10 @@
    "says": "joined"
   },
   "b.adopt.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "b.adopt.a-types": {
    "status": "kept",
@@ -1829,12 +1842,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.a-over]",
-   "says": "joined > (opened: nothing)"
+   "says": "joined > (opened: nothing) > changed-elsewhere"
   },
   "b.adopt.a-nfc": {
-   "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
-   "at": "start/index.ts :: deviceSecret"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.adopt.a-nfc]",
+   "says": "join-failed > joined"
   },
   "b.first.cut-before": {
    "status": "kept",
@@ -1844,12 +1858,12 @@
   },
   "b.first.cut-after": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.cut-landed": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.power": {
@@ -1860,37 +1874,39 @@
   },
   "b.first.w-refuse": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.w-silent": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.w-silent]",
+   "says": "joined"
   },
   "b.first.w-gone": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.w-gone]",
+   "says": "joined"
   },
   "b.first.w-lied": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.w-lied-late": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.c-node": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.c-part": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.c-index": {
@@ -1903,7 +1919,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.c-other]",
-   "says": "store-other-network > joined"
+   "says": "(start: store-other-network) > store-other-network > joined"
+  },
+  "b.first.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.c-new]",
+   "says": "app-outdated > joined"
   },
   "b.first.p-same": {
    "status": "kept",
@@ -1930,18 +1952,16 @@
    "says": "ok > joined > (then restored: restored)"
   },
   "b.first.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "b.first.s-fail": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "b.first.s-wiped": {
    "status": "kept",
@@ -1957,12 +1977,12 @@
   },
   "b.first.v-silent": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.v-dust": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.t-late": {
@@ -1984,18 +2004,16 @@
    "says": "joined"
   },
   "b.first.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "b.first.a-types": {
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.a-types]",
-   "says": "joined > (backup: backup-failed) > not-sent backup-first again"
+   "says": "app-config > joined"
   },
   "b.first.a-over": {
    "status": "kept",
@@ -2005,7 +2023,7 @@
   },
   "b.first.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.recover.cut-before": {
@@ -2030,7 +2048,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.power]",
-   "says": "ok > (opened: nothing) > (nothing)"
+   "says": "ok > (opened: saved) > (saved)"
   },
   "b.recover.w-refuse": {
    "status": "kept",
@@ -2085,7 +2103,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.c-other]",
-   "says": "(opened: other-network) > (other-network) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > (other-network) > (opened: saved)"
+  },
+  "b.recover.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.c-new]",
+   "says": "needs-person app-outdated > (app-outdated)"
   },
   "b.recover.p-same": {
    "status": "kept",
@@ -2185,7 +2209,7 @@
   },
   "b.recover.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.result.cut-before": {
@@ -2210,7 +2234,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.power]",
-   "says": "ok > (opened: nothing) > (the value is there)"
+   "says": "ok > (opened: saved) > (the value is there)"
   },
   "b.result.w-refuse": {
    "status": "kept",
@@ -2265,7 +2289,13 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.c-other]",
-   "says": "(opened: other-network) > (opened: saved) > (the value is there)"
+   "says": "(start: store-other-network) > (opened: other-network) > (opened: saved) > (the value is there)"
+  },
+  "b.result.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.c-new]",
+   "says": "needs-person app-outdated > (the value is there)"
   },
   "b.result.p-same": {
    "status": "kept",
@@ -2365,7 +2395,7 @@
   },
   "b.result.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.cancel.cut-before": {
@@ -2396,7 +2426,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-refuse]",
-   "says": "(row: not-sent-yet) > not-sent wallet-refused again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.w-silent": {
    "status": "kept",
@@ -2408,7 +2438,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-gone]",
-   "says": "(row: not-sent-yet) > not-sent wallet-disconnected again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.w-lied": {
    "status": "kept",
@@ -2447,6 +2477,12 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.c-other]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
+  "b.cancel.c-new": {
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.c-new]",
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.p-same": {
@@ -2489,10 +2525,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent not-sent again",
-   "also": [
-    "not-sent backup-first again"
-   ]
+   "says": "(row: not-sent-yet) > not-sent backup-first again"
   },
   "b.cancel.s-old": {
    "status": "kept",
@@ -2510,7 +2543,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.v-dust]",
-   "says": "(row: not-sent-yet) > not-sent not-enough-funds again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.t-late": {
    "status": "kept",
@@ -2549,7 +2582,7 @@
   },
   "b.cancel.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "b.docs.cut-before": {
@@ -2571,12 +2604,10 @@
    "says": "(opened: saved) > (told: saved)"
   },
   "b.docs.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > (told: saved)"
   },
   "b.docs.w-refuse": {
    "status": "kept",
@@ -2631,7 +2662,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+  },
+  "b.docs.c-new": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "b.docs.p-same": {
    "status": "kept",
@@ -2658,18 +2695,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.docs.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "b.docs.s-fail": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "b.docs.s-wiped": {
    "status": "kept",
@@ -2705,7 +2740,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.docs.t-frozen": {
    "status": "kept",
@@ -2733,7 +2768,7 @@
   },
   "b.docs.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요)",
+   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 \"옮겨 오기\" 줄에서 봐요",
    "at": "start/index.ts :: deviceSecret"
   },
   "n.call.cut-before": {
@@ -2755,12 +2790,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "n.call.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "n.call.w-refuse": {
    "status": "kept",
@@ -2815,7 +2848,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "n.call.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "n.call.p-same": {
    "status": "kept",
@@ -2842,18 +2881,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "n.call.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.call.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.call.s-wiped": {
    "status": "kept",
@@ -2864,7 +2901,7 @@
   "n.call.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.call.v-silent": {
    "status": "kept",
@@ -2888,7 +2925,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "n.call.t-frozen": {
    "status": "kept",
@@ -2942,7 +2979,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.power]",
-   "says": "ok > (opened: nothing) > ok"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "n.plain.w-refuse": {
    "status": "kept",
@@ -2997,7 +3034,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.c-other]",
-   "says": "(opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+  },
+  "n.plain.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "n.plain.p-same": {
    "status": "kept",
@@ -3018,39 +3061,33 @@
    "says": "ok > waiting previous-call-open"
   },
   "n.plain.p-device": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-device]",
-   "says": "(there: backup-not-found) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "n.plain.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.plain.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.s-fail]",
-   "says": "not-sent storage-full again > ok"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again"
   },
   "n.plain.s-wiped": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.s-wiped]",
-   "says": "(opened: nothing) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R2"
+   "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "n.plain.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.plain.v-silent": {
    "status": "kept",
@@ -3080,7 +3117,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.t-frozen]",
-   "says": "waiting checking > waiting checking"
+   "says": "waiting previous-call-open > ok"
   },
   "n.plain.t-over": {
    "status": "kept",
@@ -3125,12 +3162,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "n.batch.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > already-done saved"
   },
   "n.batch.w-refuse": {
    "status": "kept",
@@ -3185,7 +3220,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+  },
+  "n.batch.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "n.batch.p-same": {
    "status": "kept",
@@ -3212,18 +3253,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "n.batch.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.batch.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.batch.s-wiped": {
    "status": "kept",
@@ -3234,7 +3273,7 @@
   "n.batch.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.batch.v-silent": {
    "status": "kept",
@@ -3258,7 +3297,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "n.batch.t-frozen": {
    "status": "kept",
@@ -3309,12 +3348,10 @@
    "says": "(opened: deployed) > already-done deployed"
   },
   "n.deploy.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed"
   },
   "n.deploy.w-refuse": {
    "status": "kept",
@@ -3368,7 +3405,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.c-other]",
-   "says": "(opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+   "says": "(start: store-other-network) > (opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+  },
+  "n.deploy.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.deploy.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed"
   },
   "n.deploy.p-same": {
    "status": "kept",
@@ -3398,13 +3441,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.p-account]",
-   "says": "needs-person other-account > needs-person other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.deploy.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again"
   },
   "n.deploy.s-wiped": {
    "status": "kept",
@@ -3415,7 +3458,7 @@
   "n.deploy.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.deploy.v-silent": {
    "status": "kept",
@@ -3463,7 +3506,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.a-over]",
-   "says": "ok > (opened: nothing)"
+   "says": "ok > (opened: deployed)"
   },
   "n.deploy.a-nfc": {
    "status": "kept",
@@ -3490,12 +3533,10 @@
    "says": "(opened: authority-replaced) > (told: authority-replaced)"
   },
   "n.key.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)"
   },
   "n.key.w-refuse": {
    "status": "kept",
@@ -3549,7 +3590,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.c-other]",
-   "says": "(opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+   "says": "(start: store-other-network) > (opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+  },
+  "n.key.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.key.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok"
   },
   "n.key.p-same": {
    "status": "kept",
@@ -3576,20 +3623,16 @@
    "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "n.key.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.key.s-fail": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced)",
-   "why": "once 23 (first said: needs-person storage-full): in effect 2 times (after \"ok\")",
-   "root": "R5"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
   },
   "n.key.s-wiped": {
    "status": "kept",
@@ -3600,15 +3643,13 @@
   "n.key.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.key.v-silent": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.v-silent]",
-   "says": "",
-   "why": "never: a way to stop",
-   "root": "R7"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "n.key.v-dust": {
    "status": "kept",
@@ -3647,12 +3688,10 @@
    "says": "not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok"
   },
   "n.key.a-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.a-over]",
-   "says": "ok",
-   "why": "the key the contract takes now is on the device",
-   "root": "R4"
+   "says": "ok > (opened: nothing) > (the write is refused)"
   },
   "n.key.a-nfc": {
    "status": "kept",
@@ -3679,12 +3718,10 @@
    "says": "(opened: saved) > already-done saved"
   },
   "n.pay.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.power]",
-   "says": "ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved"
   },
   "n.pay.w-refuse": {
    "status": "kept",
@@ -3738,7 +3775,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.c-other]",
-   "says": "(opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+  },
+  "n.pay.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.pay.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "n.pay.p-same": {
    "status": "kept",
@@ -3750,7 +3793,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.p-diff]",
-   "says": "ok"
+   "says": "ok > waiting checking again > ok"
   },
   "n.pay.p-tab": {
    "status": "kept",
@@ -3768,13 +3811,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.p-account]",
-   "says": "not-sent other-account > not-sent other-account > ok"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.pay.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.s-fail]",
-   "says": "not-sent storage-full again > ok > unknown unknown > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.pay.s-wiped": {
    "status": "kept",
@@ -3785,7 +3828,7 @@
   "n.pay.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.pay.v-silent": {
    "status": "kept",
@@ -3860,12 +3903,10 @@
    "says": "(opened: steps-left) > ok"
   },
   "n.steps.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.power]",
-   "says": "ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: nothing) > (opened: steps-left) > ok"
   },
   "n.steps.w-refuse": {
    "status": "kept",
@@ -3892,12 +3933,11 @@
    "says": "1: refused wallet-refused again > ok"
   },
   "n.steps.w-lied-late": {
-   "status": "red",
+   "status": "limit",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied-late]",
-   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)",
-   "why": "in effect twice, and the sentence says that the value of this device \"was changed elsewhere\": not that it was done twice",
-   "root": "R10"
+   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
+   "limit": "24"
   },
   "n.steps.c-node": {
    "status": "kept",
@@ -3915,13 +3955,19 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok"
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
   },
   "n.steps.c-other": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+  },
+  "n.steps.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.steps.c-new]",
+   "says": "1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok"
   },
   "n.steps.p-same": {
    "status": "kept",
@@ -3948,18 +3994,16 @@
    "says": "(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)"
   },
   "n.steps.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "1: not-sent other-account again > 1: not-sent other-account again > ok"
   },
   "n.steps.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again > 1: unknown unknown"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 3: waiting previous-call-open > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again"
   },
   "n.steps.s-wiped": {
    "status": "kept",
@@ -3970,7 +4014,7 @@
   "n.steps.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.steps.v-silent": {
    "status": "kept",
@@ -4000,7 +4044,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok"
+   "says": "1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok"
   },
   "n.steps.t-over": {
    "status": "kept",
@@ -4048,7 +4092,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.power]",
-   "says": "ok > (opened: nothing) > file backup-made > (place: backup-older)"
+   "says": "ok > (opened: saved) > file backup-made > (place: backup-ready)"
   },
   "n.backup.w-refuse": {
    "status": "kept",
@@ -4103,7 +4147,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.c-other]",
-   "says": "(opened: other-network) > no file backup-failed > (place: backup-store-unreachable) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > no file backup-failed > (place: backup-first) > (opened: saved)"
+  },
+  "n.backup.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.c-new]",
+   "says": "needs-person app-outdated > file backup-made > (place: backup-ready)"
   },
   "n.backup.p-same": {
    "status": "kept",
@@ -4139,7 +4189,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.s-fail]",
-   "says": "(opened: saved) > no file storage-full > file backup-made > no file backup-failed > no file previous-call-open"
+   "says": "(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open"
   },
   "n.backup.s-wiped": {
    "status": "kept",
@@ -4150,7 +4200,7 @@
   "n.backup.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.backup.v-silent": {
    "status": "kept",
@@ -4280,12 +4330,16 @@
    "says": "waiting checking > network-down > (again: restored) > already-done saved"
   },
   "n.restore.c-other": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.c-other]",
-   "says": "(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)",
-   "why": "The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.",
-   "root": "R8"
+   "says": "(start: store-other-network) > (opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
+  },
+  "n.restore.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.c-new]",
+   "says": "needs-person app-outdated > restored > already-done saved"
   },
   "n.restore.p-same": {
    "status": "kept",
@@ -4332,7 +4386,7 @@
   "n.restore.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.restore.v-silent": {
    "status": "kept",
@@ -4344,7 +4398,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.v-dust]",
-   "says": "not-sent not-enough-funds again > backup-not-found > (again: restored) > ok"
+   "says": "not-sent not-enough-funds again > restored > ok"
   },
   "n.restore.t-late": {
    "status": "kept",
@@ -4396,12 +4450,12 @@
   },
   "n.adopt.cut-after": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.cut-landed": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.power": {
@@ -4412,37 +4466,39 @@
   },
   "n.adopt.w-refuse": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.w-silent": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.w-silent]",
+   "says": "joined"
   },
   "n.adopt.w-gone": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.w-gone]",
+   "says": "joined"
   },
   "n.adopt.w-lied": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.w-lied-late": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.c-node": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.c-part": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.c-index": {
@@ -4455,7 +4511,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.c-other]",
-   "says": "store-other-network > joined"
+   "says": "(start: store-other-network) > store-other-network > joined"
+  },
+  "n.adopt.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.c-new]",
+   "says": "app-outdated > joined"
   },
   "n.adopt.p-same": {
    "status": "kept",
@@ -4482,18 +4544,16 @@
    "says": "ok > joined > (then restored: backup-parted)"
   },
   "n.adopt.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "n.adopt.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "n.adopt.s-wiped": {
    "status": "kept",
@@ -4504,16 +4564,16 @@
   "n.adopt.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.adopt.v-silent": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.v-dust": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.adopt.t-late": {
@@ -4535,12 +4595,10 @@
    "says": "joined"
   },
   "n.adopt.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "n.adopt.a-types": {
    "status": "kept",
@@ -4552,13 +4610,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.a-over]",
-   "says": "joined > (opened: nothing)"
+   "says": "joined > (opened: nothing) > changed-elsewhere"
   },
   "n.adopt.a-nfc": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.a-nfc]",
-   "says": "joined"
+   "says": "joined > join-failed"
   },
   "n.first.cut-before": {
    "status": "kept",
@@ -4568,12 +4626,12 @@
   },
   "n.first.cut-after": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.cut-landed": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.power": {
@@ -4584,37 +4642,39 @@
   },
   "n.first.w-refuse": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.w-silent": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.w-silent]",
+   "says": "joined"
   },
   "n.first.w-gone": {
-   "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/adopt.ts :: adoptInto"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.w-gone]",
+   "says": "joined"
   },
   "n.first.w-lied": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.w-lied-late": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.c-node": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.c-part": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.c-index": {
@@ -4627,7 +4687,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.c-other]",
-   "says": "store-other-network > joined"
+   "says": "(start: store-other-network) > store-other-network > joined"
+  },
+  "n.first.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.c-new]",
+   "says": "app-outdated > joined"
   },
   "n.first.p-same": {
    "status": "kept",
@@ -4654,18 +4720,16 @@
    "says": "ok > joined > (then restored: restored)"
   },
   "n.first.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.p-account]",
-   "says": "joined",
-   "why": "stored as the data of the account the page was opened with, while the wallet is on another one",
-   "root": "R1"
+   "says": "other-account"
   },
   "n.first.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "n.first.s-wiped": {
    "status": "kept",
@@ -4676,16 +4740,16 @@
   "n.first.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.first.v-silent": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.v-dust": {
    "status": "never",
-   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"답 없음\"과 \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.t-late": {
@@ -4707,18 +4771,16 @@
    "says": "joined"
   },
   "n.first.t-over": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.t-over]",
-   "says": "",
-   "why": "the network never answers, and neither does this: no sentence after 5 s where the limit is 0.1 s",
-   "root": "R9"
+   "says": "network-down > (in time)"
   },
   "n.first.a-types": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.a-types]",
-   "says": "joined > (backup: backup-failed) > not-sent backup-first again"
+   "says": "app-config > joined"
   },
   "n.first.a-over": {
    "status": "kept",
@@ -4754,7 +4816,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.power]",
-   "says": "ok > (opened: nothing) > (nothing)"
+   "says": "ok > (opened: saved) > (saved)"
   },
   "n.recover.w-refuse": {
    "status": "kept",
@@ -4809,7 +4871,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.c-other]",
-   "says": "(opened: other-network) > (other-network) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > (other-network) > (opened: saved)"
+  },
+  "n.recover.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.c-new]",
+   "says": "needs-person app-outdated > (app-outdated)"
   },
   "n.recover.p-same": {
    "status": "kept",
@@ -4856,7 +4924,7 @@
   "n.recover.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.recover.v-silent": {
    "status": "kept",
@@ -4934,7 +5002,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.power]",
-   "says": "ok > (opened: nothing) > (the value is there)"
+   "says": "ok > (opened: saved) > (the value is there)"
   },
   "n.result.w-refuse": {
    "status": "kept",
@@ -4989,7 +5057,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.c-other]",
-   "says": "(opened: other-network) > (opened: saved) > (the value is there)"
+   "says": "(start: store-other-network) > (opened: other-network) > (opened: saved) > (the value is there)"
+  },
+  "n.result.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.c-new]",
+   "says": "needs-person app-outdated > (the value is there)"
   },
   "n.result.p-same": {
    "status": "kept",
@@ -5036,7 +5110,7 @@
   "n.result.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.result.v-silent": {
    "status": "kept",
@@ -5173,6 +5247,12 @@
    "line": "[n.cancel.c-other]",
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
+  "n.cancel.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.c-new]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+  },
   "n.cancel.p-same": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -5218,7 +5298,7 @@
   "n.cancel.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5292,12 +5372,10 @@
    "says": "(opened: saved) > (told: saved)"
   },
   "n.docs.power": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.power]",
-   "says": "ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok",
-   "why": "after a power cut the next request is stopped with \"another device goes on with this data\": there is no other device",
-   "root": "R6"
+   "says": "ok > (opened: saved) > (opened: saved, saved) > (told: saved)"
   },
   "n.docs.w-refuse": {
    "status": "kept",
@@ -5352,7 +5430,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.c-other]",
-   "says": "(opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+  },
+  "n.docs.c-new": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.c-new]",
+   "says": "not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved"
   },
   "n.docs.p-same": {
    "status": "kept",
@@ -5379,18 +5463,16 @@
    "says": "(there: restored) > already-done saved > (opened: saved) > already-done saved"
   },
   "n.docs.p-account": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.p-account]",
-   "says": "ok",
-   "why": "ok: a request of one account went out through another one",
-   "root": "R1"
+   "says": "not-sent other-account again > not-sent other-account again > ok"
   },
   "n.docs.s-fail": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > (told: saved) > unknown unknown > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "n.docs.s-wiped": {
    "status": "kept",
@@ -5401,7 +5483,7 @@
   "n.docs.s-old": {
    "status": "never",
    "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: -call-guard`"
+   "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.docs.v-silent": {
    "status": "kept",
@@ -5425,7 +5507,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "n.docs.t-frozen": {
    "status": "kept",

@@ -20,7 +20,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // fastest first
-const TESTS = ['test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
+const TESTS = ['test/strict.unit.ts', 'test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -33,8 +33,8 @@ const MUTATIONS: Mutation[] = [
   one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    await adopt();", "    return;\n    await adopt();"),
   one('F3', 'I161', "코드를 확인하지 않아도 준비됐다고 봄", B, "if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };", ""),
   one('F4', 'I161', "열린 요청을 이어 가는 누름까지 막음", B, "if (!open) throw stop(why, why.what !== 'notWritten');", "throw stop(why, why.what !== 'notWritten');"),
-  one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "d.strict || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address))", "d.strict"),
-  one('F6', 'I162', "strict인데도 뒤의 요청을 봉투 없이 보냄", B, "must = d.strict || fresh", "must = fresh"),
+  one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "(byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address))", "d.strict !== false"),
+  one('F6', 'I162', "뒤의 요청을 봉투 없이 보냄", B, "must = (byItself ? d.strict !== false : !!d.strict) || fresh", "must = fresh"),
   one('F7', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음", B, "if (entry) going.set(entry.id, entry);", ""),
   one('F8', 'I162', "넘기기 바로 전에 기다리지 않음", S, "await backups.hold(e, { address: run", "void backups.hold(e, { address: run"),
   one('F9', 'I162', "새 서명 키를 봉투 없이 넘김", A, "await d.hold?.(address);", ""),
@@ -79,7 +79,7 @@ const MUTATIONS: Mutation[] = [
   one('F47', 'I195', "지운 뒤에 도착한 쓰기를 치우지 않음", B, "if (stock!.drop && over(", "if (false && over("),
   one('F48', 'I166', "답 없는 옛 파일을 '백업 없음'으로 봄", B, "await within(d.auto.state(), () => null), now", "await within(d.auto.state(), () => 'off' as const), now"),
   one('F49', 'I198', "저장소를 떠나면서 남긴 봉투가 옛것이라고 적지 않음", B, "const b = await build(true, true); if (!b.ok) return;", "return; const b = await build(true, true); if (!b.ok) return;"),
-  one('F50', 'I198', "옛것이라고 적힌 봉투를 말없이 가져옴", B, "if (w.left && w.device !== mine?.device && toldLeft !== there.text)", "if (false)"),
+  one('F50', 'I198', "옛것이라고 적힌 봉투를 말없이 가져옴", B, "if (w.left && w.device !== mine?.device && toldLeft !== there.text && !hadFile)", "if (false)"),
   one('F51', 'I195', "답을 못 받은 첫 쓰기를 '있었다'고 적음 (없어졌다고 잘못 말함)", B, "await keep((k) => ({ ...k, sent: [`${h} ${n}`", "await keep((k) => ({ ...k, there: true, sent: [`${h} ${n}`"),
   one('F52', 'I195', "백업 파일에 다른 기기가 쓴 것을 적어 두지 않음", B, "(c.place === 'window' && !c.other ? { ...c, other: 'file' } : undefined)", "undefined"),
   one('F53', 'I195', "다른 파일을 고르면 말없이 다른 기기 곁에서 이어 감", B, "if (twice) return { ok: false, advice: say(twice) };", ""),
@@ -90,9 +90,20 @@ const MUTATIONS: Mutation[] = [
   one('F58', 'I195', "거절된 쓰기가 본 것을 적어 두지 않음", B, "if (put) await verdict(put); else if (f !== stock)", "if (f !== stock)"),
   one('F59', 'I195', "다른 탭이 쓰는 사이의 빈자리를 없어진 백업으로 봄", B, "if (s === 'gone') return alone(async () => { const now = await ask(); await verdict(now); return now; });", ""),
   one('F60', 'I51', "지운 백업에 다 들어 있다고 봄", B, "'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) }", "'left', 'place') }"),
-  one('F61', 'I162', "비공개 데이터가 없는 단계가 백업보다 먼저 감", B, "d.strict || fresh || !!at.steps || (plain", "d.strict || fresh || (plain"),
+  one('F61', 'I162', "비공개 데이터가 없는 단계가 백업보다 먼저 감", B, "!!d.strict) || fresh || !!at.steps || (plain", "!!d.strict) || fresh || (plain"),
   one('F62', 'I197', "다시 누른 단계의 새 거래가 지갑 창 뒤에야 멈춤", S, "else if (openStep) await backups.sure({ deploy: true });", ""),
   one('F63', 'I162', "단계의 결과가 백업이 밀렸다고 말하지 않음", S, "return r.ok && last?.backup ? { ...r, backup: last.backup } : r;", "return r;"),
+  // a request waits for its envelope unless the app says strict: false (I248, I249)
+  one('F65', 'I248', "저장소가 없어도 지갑에 먼저 물음", B, "must = itself && (d.strict !== false || !!at.deploy || none);", "must = itself && (!!d.strict || !!at.deploy || none);"),
+  one('F66', 'I248', "저장소가 답하지 않으면 다른 길을 묻지 않음", B, "return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;", "return b;"),
+  one('F67', 'I248', "저장소가 돌아와도 '백업 없이'가 끝나지 않음", B, "...(c.confirmed ? ['without' as const] : [])", ""),
+  one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed ? ['without' as const] : [])", "'without' as const"),
+  one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "'otherWayProgram' : 'otherWay'] });", "'otherWayProgram' : 'otherWay'] }, false);"),
+  one('F70', 'I248', "못 쓰는 저장소를 알림이 말하지 않음", B, "now.size && stock?.unfit()) return { code: 'app-config' };", "false) return { code: 'app-config' };"),
+  one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms"),
+  one('F72', 'I249', "봉투를 쓰는 사이 새것이 들어오면 저장하지 못했다고 함", B, "|| round === 4 ||", "|| round === 0 ||"),
+  one('F73', 'I249', "새것이 자꾸 들어오면 쉬지 않고 씀", B, "|| round === 4 ||", "||"),
+  one('F74', 'I198', "방금 파일로 복구한 사람에게 파일을 찾으라고 함", B, "toldLeft !== there.text && !hadFile)", "toldLeft !== there.text)"),
   one('F64', 'I162', "큰 정수나 바이트가 든 요청을 봉투에 적지 못함", B, "encode(v) !== encode(was)", "JSON.stringify(v) !== JSON.stringify(was)"),
 ];
 

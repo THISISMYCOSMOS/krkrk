@@ -88,27 +88,27 @@ for (const mode of down) { // (a)
   assert.equal(said(await call.vote('a')), 'not-sent backup-first again', 'not ready, and nothing took its place'); p.shelf.mode = 'up'; p.shelf.data.clear(); await p.ready(s); assert.equal(said(await call.vote('a')), 'ok'); await p.allHeld(); s.stop();
 }
 ok('M4 (a) setUpBackup() with a store that is silent, fails, or answers nonsense: not ready, says so, no other place is taken by itself; once it answers, the same button does it');
-for (const mode of down) { // (b)
-  const { io, p, d } = world(), s = await p.open(d, { more: QUICK }); await p.ready(s); await fresh(s); await until('written', () => s.notices.at(-1) === null && p.shelf.puts.length > 0); p.shelf.mode = mode;
+for (const mode of down) for (const opts of [{}, { strict: false }]) { // (b)
+  const { io, p, d } = world(), s = await p.open(d, { more: QUICK, opts }); await p.ready(s); await fresh(s); await until('written', () => s.notices.at(-1) === null && p.shelf.puts.length > 0); p.shelf.mode = mode;
   // a contract of its own that is in no envelope yet
-  const other = await fresh(s, SPEC2), t = performance.now(), r = await other.vote('a'), ms = performance.now() - t; assert.equal(said(r), 'not-sent backup-first again', mode); assert.match(plain(r.advice.text), /could not be written first/); assert.equal(r.setUp, undefined, 'pressing again is all there is to do');
+  const other = await fresh(s, SPEC2), t = performance.now(), r = await other.vote('a'), ms = performance.now() - t; assert.equal(said(r), 'not-sent backup-first again', mode); assert.match(plain(r.advice.text), /could not be saved first.*choose another way/); assert.equal(typeof r.setUp, 'function', 'the button that leads on when waiting does not help (I248)');
   if (mode === 'silent') assert.ok(ms >= 495, `${ms}`); assert.equal(sent(io).length, 0); assert.deepEqual((await s.guard.pending()).entries.length, 0, 'and nothing stays open');
   const dep = await s.deploy(DEPLOY); assert.equal(said(dep), 'not-sent backup-first again', `deploy, ${mode}`); assert.equal(sent(io).length, 0); assert.equal((await s.deployGuard!.pending()).entries.length, 0);
   p.shelf.mode = 'up'; assert.equal(said(await other.vote('a')), 'ok'); assert.ok((await s.deploy(DEPLOY)).ok); assert.equal(await p.allHeld(), 2); s.stop();
 }
-ok('M4 (b) the first envelope of a contract, a deployment: not written within fileMs -> not sent, sendAgain, nothing left open; pressed again with the store back -> written, then sent');
+ok('M4 (b) also with strict: false: the first envelope of a contract, a deployment: not written within fileMs -> not sent, sendAgain, nothing left open; pressed again with the store back -> written, then sent');
 for (const mode of down) { // (c), (d)
-  for (const strict of [false, true]) {
-    const { io, p, d } = world(), s = await p.open(d, { more: QUICK, opts: strict ? { strict } : {} }); await p.ready(s); const call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); await until('quiet', () => s.notices.at(-1) === null);
+  for (const strict of [false, true, undefined]) {
+    const { io, p, d } = world(), s = await p.open(d, { more: QUICK, opts: strict === undefined ? {} : { strict } }); await p.ready(s); const call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); await until('quiet', () => s.notices.at(-1) === null);
     p.shelf.mode = mode; const n = sent(io).length, t = performance.now(), r = await call.vote('b'), ms = performance.now() - t;
-    if (strict) { assert.equal(said(r), 'not-sent backup-first again'); assert.equal(sent(io).length, n); p.shelf.mode = 'up'; assert.equal(said(await call.vote('b')), 'ok'); s.stop(); continue; }
+    if (strict !== false) { assert.equal(said(r), 'not-sent backup-first again'); assert.equal(sent(io).length, n); p.shelf.mode = 'up'; assert.equal(said(await call.vote('b')), 'ok'); s.stop(); continue; }
     assert.equal(said(r), 'ok behind'); if (mode === 'silent') assert.ok(ms >= 55 && ms < 1_500, `${ms}`); assert.equal(sent(io).length, n + 1);
     await until('the notice', () => s.notices.at(-1) === 'backup-behind'); assert.match(plain(s.texts.at(-1)!), /not in the backup yet/);
     p.shelf.mode = 'up'; await until('caught up by itself', () => s.notices.at(-1) === null, 4_000); assert.equal(said(await call.vote('c')), 'ok', 'and the next one is not behind'); s.stop();
     const b = new Device(io), x = await p.open(b); assert.ok((await x.restoreBackup(null, [...p.codes][0])).ok); assert.equal((await state(x)).votes, 3); x.stop();
   }
 }
-ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice stays until the store has it, which is tried by itself; (d) strict: never sent without");
+ok("M4 (c) strict: false, later requests: laterMs, then sent with backup: 'behind', the notice stays until the store has it, which is tried by itself; (d) without it, and with strict: true: never sent without");
 { // (e)
   const { io, p, d } = world(), s = await p.open(d); const code = await p.ready(s), call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); s.stop();
   const b = new Device(io), x = await p.open(b, { more: QUICK }); const texts = new Set<string>(), before = b.life.steps.filter((q) => q === 'store').length;
@@ -154,17 +154,17 @@ ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice 
   const back = await a2.takeOver(); assert.ok(back.ok, back.advice.text); assert.deepEqual(await state(a2), await state(b)); assert.equal(said(await (await join(a2)).vote('3')), 'ok'); assert.equal((await state(a2)).votes, 3);
   assert.equal(said(await cb.vote('4')), 'not-sent changed-elsewhere again', 'now B is the old one'); await p.allHeld(); a2.stop(); b.stop();
 }
-{ // the old one is offline and does not know: a later request goes ('behind'); strict: not even that one
-  for (const strict of [false, true]) {
-    const { io, p, d } = world(), a = await p.open(d, { more: QUICK, opts: { strict } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+{ // the old one is offline and does not know: not even a later request goes; strict: false: it does ('behind')
+  for (const strict of [false, true, undefined]) {
+    const { io, p, d } = world(), a = await p.open(d, { more: QUICK, opts: strict === undefined ? {} : { strict } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
     await until('A is quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); // else its write without the told request (I169) finds B's envelope, and A knows
     const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const env = p.shelf.text; p.shelf.mode = 'silent'; const n = sent(io).length;
-    assert.equal(said(await ca.vote('2')), strict ? 'not-sent backup-first again' : 'ok behind'); assert.equal(sent(io).length, n + (strict ? 0 : 1)); p.shelf.mode = 'up';
+    assert.equal(said(await ca.vote('2')), strict !== false ? 'not-sent backup-first again' : 'ok behind'); assert.equal(sent(io).length, n + (strict !== false ? 0 : 1)); p.shelf.mode = 'up';
     await until('it finds out', () => a.notices.at(-1) === 'changed-elsewhere', 4_000); assert.equal(p.shelf.text, env, "B's envelope is not written over"); a.stop(); b.stop();
   }
 }
-for (const own of [false, true]) { // I167: the first device was cut off in a request; the new one settled it. The first goes on without the store (2 more), then takes over
-  const { io, p, d } = world(), a = await p.open(d, { more: QUICK }), code = await p.ready(a), ca = await fresh(a); let open = ''; assert.equal(said(await ca.vote('x')), 'ok');
+for (const own of [false, true]) { // I167: the first device was cut off in a request; the new one settled it. The first goes on without the store (2 more; strict: false), then takes over
+  const { io, p, d } = world(), a = await p.open(d, { more: QUICK, opts: { strict: false } }), code = await p.ready(a), ca = await fresh(a); let open = ''; assert.equal(said(await ca.vote('x')), 'ok');
   for (const x of p.shelf.puts) if ((await openBox(x.text, code)).payload.journal.length) open = x.text; await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0);
   if (!own) p.shelf.data.set([...p.shelf.data.keys()][0], { text: open, version: 'cut' }); // own: the envelope without it, and the new device then makes a request that leads to the very value the first one's next request leads to
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal((await state(b)).votes, 1); if (own) { assert.equal(said(await (await join(b)).vote('x')), 'ok'); await until('quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); } b.stop();
@@ -193,7 +193,7 @@ for (const own of [false, true]) { // I167: the first device was cut off in a re
   // B restores and writes between A's look and A's put
   const x = p.shelf.data.get(id)!; assert.ok((await b.restoreBackup(null, code)).ok); assert.notEqual(p.shelf.data.get(id)!.version, x.version); const r = await ca.vote('2'); assert.equal(said(r), 'not-sent changed-elsewhere again'); assert.equal(sent(io).length, n); void other; a.stop(); b.stop();
 }
-ok('M6: whoever restored last goes on; the other device is told before its next request, at its start too, sends nothing, and takes over with one button; offline it goes behind (strict: not at all) and never writes over the other; an older or lost envelope of its own is written again');
+ok('M6: whoever restored last goes on; the other device is told before its next request, at its start too, sends nothing, and takes over with one button; offline it sends nothing (strict: false: goes behind) and never writes over the other; an older or lost envelope of its own is written again');
 
 // ---------------------------------------------------------------- the file window, a file by hand, a phone
 {
@@ -201,10 +201,11 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   const [one, two] = await Promise.all([s.setUpBackup(), s.setUpBackup()]); assert.ok(one.ok && two.ok); assert.equal(paper.picked, 2, 'pressed twice: one window'); const code = await p.ready(s); assert.equal(paper.picked, 2, 'the same file');
   assert.equal(said(await call.vote('a')), 'ok'); assert.equal(await p.allHeld(), 1); assert.equal(said(await (await fresh(s, SPEC2)).vote('a')), 'ok'); assert.ok((await s.deploy(DEPLOY)).ok); assert.equal(await p.allHeld(), 3); s.stop();
   const b = await p.open(new Device(io), { store: false }); assert.ok((await b.restoreBackup(paper.text, code)).ok); assert.equal((await state(b)).votes, 1); assert.equal(said(await (await join(b)).vote('b')), 'ok', 'restored from the file: that file holds it'); b.stop();
-  // the permission ends with the last tab: the press asks for it; "no" lets a later request go, not the first of a contract
-  paper.permission = 'prompt'; const n = paper.asked, t = await p.open(d, { paper }), ct = await join(t); assert.equal(said(await ct.vote('c')), 'ok'); assert.equal(paper.asked, n + 1); await p.allHeld().catch(() => {}); paper.permission = 'prompt'; paper.onAsk = 'denied';
-  const r = await ct.vote('d'); assert.equal(said(r), 'ok behind'); await until('paused', () => t.notices.at(-1) === 'auto-backup-paused'); assert.equal(said(await (await fresh(t, { ...SPEC, contractAddress: 'd4'.repeat(32) })).vote('e')), 'not-sent backup-first again'); t.stop();
-  ok('the file window: chosen in setUpBackup(), then as with a store; the press asks for a permission that ended, and "no" stops only what is in no backup at all');
+  // the permission ends with the last tab: the press asks for it; "no": nothing goes, and the sentence says what to press; strict: false: a later request goes, not the first of a contract
+  paper.permission = 'prompt'; const n = paper.asked; let t = await p.open(d, { paper }), ct = await join(t); assert.equal(said(await ct.vote('c')), 'ok'); assert.equal(paper.asked, n + 1); await p.allHeld().catch(() => {}); paper.permission = 'prompt'; paper.onAsk = 'denied';
+  const many = sent(io).length, held = await ct.vote('d'); assert.equal(said(held), 'not-sent backup-first again'); assert.match(plain(held.advice.text), /press the backup button and allow it/); assert.ok(held.setUp); assert.equal(sent(io).length, many); paper.permission = 'granted'; assert.equal(said(await ct.vote('d')), 'ok'); await p.allHeld().catch(() => {}); t.stop();
+  paper.permission = 'prompt'; t = await p.open(d, { paper, opts: { strict: false } }); ct = await join(t); const r = await ct.vote('d2'); assert.equal(said(r), 'ok behind'); await until('paused', () => t.notices.at(-1) === 'auto-backup-paused'); assert.equal(said(await (await fresh(t, { ...SPEC, contractAddress: 'd4'.repeat(32) })).vote('e')), 'not-sent backup-first again'); t.stop();
+  ok('the file window: chosen in setUpBackup(), then as with a store; the press asks for a permission that ended, and "no" stops the request; with strict: false only what is in no backup at all');
 }
 { // by hand
   const { io, p, d } = world(), s = await p.open(d, { store: false }), call = await fresh(s); const b = await s.setUpBackup(); assert.ok(b.ok); if (!b.ok) throw 0; assert.equal(b.how, 'file'); assert.ok(b.file); p.codes.add(b.code); assert.equal(said(await call.vote('a')), 'not-sent backup-first again'); assert.ok((await s.confirmCode(b.code)).ok);
@@ -261,13 +262,13 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
     const t = await e.p.open(e.d); assert.equal(said(await (await join(t)).vote('b')), 'ok'); assert.equal(e.p.shelf.data.size, 0); e.p.went.length = 0; await e.p.ready(t); assert.equal(e.p.shelf.data.size, 1); assert.equal(said(await (await join(t)).vote('c')), 'ok'); assert.equal(await e.p.allHeld(), 1); t.stop();
   }
   ok('M9 a file with everything, made by rc5: requests go on; the code is asked for by the notice; with a store the button moves the backup there');
-  for (const onAsk of ['granted', 'denied']) { // the automatic file: on, then paused
+  for (const [onAsk, opts] of [['granted', {}], ['denied', {}], ['denied', { strict: false }]] as const) { // the automatic file: on, then paused
     const { io, p, d } = world(), paper = new Paper(), o = await old(io, d, paper), c = await fresh(o); const k = await o.keepBackup(); assert.ok(k.ok); if (!k.ok) throw 0; p.codes.add(k.code); assert.ok((await c.vote('a')).ok); await wait(60); o.stop();
     if (onAsk === 'granted') { const s = await p.open(d, { paper }); await until('the notice', () => s.notices.at(-1) === 'backup-code-unconfirmed'); assert.equal(said(await (await join(s)).vote('b')), 'ok'); assert.equal(await p.allHeld(), 1); assert.equal(s.needs.length, 0); assert.equal(paper.asked, 0); s.stop(); p.went.length = 0; }
-    paper.permission = 'prompt'; paper.onAsk = onAsk; const t = await p.open(d, { paper }); await until('paused', () => t.notices.at(-1) === 'auto-backup-paused'); const r = await (await join(t)).vote('c'); assert.equal(paper.asked, 1, 'asked with that press');
-    assert.equal(said(r), onAsk === 'granted' ? 'ok' : 'ok behind'); if (onAsk === 'granted') assert.equal(await p.allHeld(), 1); else await until('it stays said', () => t.notices.at(-1) === 'auto-backup-paused'); t.stop();
+    paper.permission = 'prompt'; paper.onAsk = onAsk; const t = await p.open(d, { paper, opts }); await until('paused', () => t.notices.at(-1) === 'auto-backup-paused'); const r = await (await join(t)).vote('c'); assert.equal(paper.asked, 1, 'asked with that press');
+    assert.equal(said(r), onAsk === 'granted' ? 'ok' : 'strict' in opts ? 'ok behind' : 'not-sent backup-first again'); if (onAsk === 'granted') assert.equal(await p.allHeld(), 1); else await until('it stays said', () => t.notices.at(-1) === 'auto-backup-paused'); t.stop();
   }
-  ok('M9 the automatic file of rc5: on -> requests go, in the file first; paused -> the press asks for the permission; refused -> the request goes and the notice stays');
+  ok('M9 the automatic file of rc5: on -> requests go, in the file first; paused -> the press asks for the permission; refused -> nothing goes (strict: false: it does) and the notice stays');
   { // a state and never a backup
     const { io, p, d } = world(), o = await old(io, d), c = await fresh(o); assert.ok((await c.vote('a')).ok); o.stop(); const n = sent(io).length;
     const s = await p.open(d), v = await join(s); assert.equal(said(await v.vote('b')), 'not-sent backup-first again'); assert.equal(sent(io).length, n); await p.ready(s); assert.equal(said(await v.vote('b')), 'ok'); assert.equal(await p.allHeld(), 1); s.stop();

@@ -159,7 +159,7 @@ for (const lang of ['ko', 'en'] as const) {
   ok('another wallet account: not sent when it changed before or while proving; what one account deployed is not stored for, told as done to, or in the way of another, and is settled when the first is back');
 }
 {
-  const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; block(io); s.stop(); edit(io, (w) => { w.genesis = 'cd'.repeat(32); }); const d2 = await d.died(), s2 = await d2.open();
+  const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; block(io); s.stop(); edit(io, (w) => { w.genesis = 'cd'.repeat(32); }); const d2 = await d.died(), s2 = await d2.open({}, { networkId: 'preview' });
   assert.deepEqual(rows(s2.recovered), [['foreign', 'show', 'other-network', false, m.address, false]]); await none(s2, m, 'another network'); const n = d.made.length;
   assert.deepEqual(said(await press(s2)), ['not-sent', 'show', 'store-other-network', false]); assert.equal(d.made.length, n); s2.stop();
   edit(io, (w) => { delete w.genesis; }); const s3 = await (await d2.died()).open(); assert.deepEqual(rows(s3.recovered), [['stored', 'show', 'deployed', false, m.address, true]]); await kept(s3, m); s3.stop();
@@ -196,6 +196,14 @@ for (const [what, when] of [['the journal takes no new entry', 'deploys create r
 {
   const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; block(io); await s.vault.forContract(m.address).set(PSID, { other: 1 });
   assert.deepEqual(rows(await s.recover()), [['conflict', 'show', 'landed-but-changed', false, m.address, true]]); assert.deepEqual(await held(s, m.address), { key: null, state: { other: 1 } }); s.stop();
+  // I244: the person goes on with what is here: a first state where there is none, and the key the contract takes; data that is here stays
+  for (const [key, state] of [['x', null], [null, { other: 1 }], ['x', { other: 1 }], ['newer', { other: 1 }]] as const) {
+    const w = world(true), other = { tag: 'schnorr', value: '77'.repeat(32) }; let its: any; const nameOf = async (k: any) => String(k?.value); const x = await w.d.open({}, { authority: { now: async () => ({ keys: [key === 'newer' ? other.value : its.value] }), nameOf } as any });
+    await press(x); const [m] = w.d.made; its = m.key; block(w.io); if (key) { await x.vault.getSigningKey(m.address as any); await x.vault.setSigningKey(m.address as any, other as any); } if (state) await x.vault.forContract(m.address).set(PSID, state);
+    const r = (await x.recover())[0]; assert.equal(r.advice.code, 'landed-but-changed'); const p = no(await press(x)); assert.equal(typeof (p as any).acknowledge, 'function'); await r.acknowledge!(); await new Promise((q) => setTimeout(q, 20));
+    assert.deepEqual(await held(x, m.address), { key: key === 'newer' ? other : m.key, state: state ?? m.state }, `${key} ${JSON.stringify(state)}`);
+    const j = await x.join({ ...SPEC, contractAddress: m.address }); assert.ok(j.ok, `${key} ${JSON.stringify(state)}: ${(j as any).advice?.text}`); for (const y of await x.recover()) await y.acknowledge?.(); assert.equal(w.d.deploys.m.size, 0); x.stop();
+  }
   // another state id's data at the same address is not in the way
   const w = world(true); const x = await w.d.open(); await press(x); await x.vault.forContract(w.d.made[0].address).set('else', { z: 1 }); block(w.io); assert.equal((await x.recover())[0].outcome, 'stored'); await kept(x, w.d.made[0]); assert.deepEqual((await held(x, w.d.made[0].address, 'else')).state, { z: 1 }); x.stop();
   // and one that is stored in the very moment between the look and the write (another tab, another program)

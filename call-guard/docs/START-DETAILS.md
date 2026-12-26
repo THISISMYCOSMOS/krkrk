@@ -18,11 +18,12 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
   - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`. 앞서 거절된 **다른** 요청이 뒤늦게 들어가서 이번 것을 보내지 않은 때도 이것이에요) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 그리고 지갑이 거절했을 때(`wallet-refused`)만 참이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`). `already-done`은 거짓이에요: 이미 반영됐으니 앱이 스스로 다시 보내면 안 돼요. 하지만 사람이 하나 더 원할 수 있으니 버튼은 켜 둬요(START.md 코드의 `sendButton.disabled` 줄).
   - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(앞 요청이 이미 반영돼 있었고 아무도 그 말을 못 들었음: 끊긴 **같은 요청**, 또는 지갑이 거절됐다던 것. 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
   - `earlier`(있을 때만): 이번 누름이 같은 비공개 상태에서 아직 열려 있던 **앞 요청**을 만났고, 그것이 어떻게 됐는지(`Recovery` 하나). `ok: true`이고 `earlier.advice.code === 'saved'`면 앞 요청과 이번 요청이 **둘 다** 들어간 것이에요(이 길에서는 서로 다른 요청일 때만 그래요. 같은 요청이면 이번 것을 한 번 멈춰요). 앞 요청을 지갑이 거절했었다면 `earlier.advice.code === 'wallet-refused'`이고, 앞 요청은 다시 보내지 않아요. START.md의 20줄이 이미 보여 줘요.
-- **시작을 못 하면** `startCallGuard`가 `StartError`를 던져요. 이때도 `advice`가 하나 있어요: `wallet-locked`(지갑이 잠겼거나 연결 안 됨), `device-secret-changed`(기기 비밀이 바뀌어 저장된 것을 못 엶), `storage-unavailable`(이 창에 저장할 수 없음), `store-other-network`, `network-down`, `app-config`, 그 밖은 `start-failed`. 아무것도 보내거나 지우지 않았고, 원래 오류는 `cause`에 있어요. 옵션을 잘못 준 것(`name`·`indexerUri`가 없음 등)은 개발자 몫이라 보통 `Error`예요.
+- **시작을 못 하면** `startCallGuard`가 `StartError`를 던져요. 이때도 `advice`가 하나 있어요: `wallet-locked`(지갑이 잠겼거나 연결 안 됨), `device-secret-changed`(기기 비밀이 바뀌어 저장된 것을 못 엶), `storage-unavailable`(이 창에 저장할 수 없음), `store-other-network`, `network-down`, `app-config`, `app-outdated`(네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜), `unreadable`(저장된 기록이 깨져 읽을 수 없음), 그 밖은 `start-failed`. 아무것도 보내거나 지우지 않았고, 원래 오류는 `cause`에 있어요. 옵션을 잘못 준 것(`name`·`indexerUri`가 없음 등)은 개발자 몫이라 보통 `Error`예요.
+- **이 기기의 데이터를 다시는 열 수 없을 때**는 `StartError`에 `setAside()`가 있어요(I245). 세 가지예요: 데이터를 여는 열쇠가 바뀜, 저장된 기록이 깨짐, 네트워크가 같은 이름으로 새로 만들어짐(다시 만든 데브넷·테스트넷). START의 `show(문장, e.setAside)`처럼 문장 옆 "확인"에 이으면 돼요. 누르면 예전 데이터는 그대로 두고 이름이 다른 저장소로 새로 시작하고(페이지를 다시 열어요), 사람은 백업으로 복구해요. 스스로는 절대 하지 않아요: `indexerUri`가 잠깐 틀렸다고 사람이 처음부터 시작하면 안 되니까요. 예전 네트워크로 돌아오면 같은 자리에서 예전 데이터로 돌아가는 "확인"이 나와요. 일지의 기록 하나만 깨졌으면 시작은 되고, 그 줄과 막힌 요청에 같은 일을 하는 `acknowledge`가 있어요. `StartEnvironment`로 저장소를 직접 준 앱에는 없어요.
 
 ### `advice.code`
 
-`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `steps-left`([`steps()`](#이어지는-여러-단계-steps)로 하던 일이 도중까지 됨. 다시 누르면 이어 함), `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`(지갑이 잠김), `wallet-disconnected`(지갑 연결이 끊겨 보내지 않음), `wallet-permission`(지갑이 이 사이트를 허용하지 않음: 허용하기 전에는 다시 눌러도 같아서 `sendAgain`이 거짓), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음. `status`가 `not-sent`면 보내지 않은 것이 확실하고, `refused`면 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
+`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `steps-left`([`steps()`](#이어지는-여러-단계-steps)로 하던 일이 도중까지 됨. 다시 누르면 이어 함), `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `app-outdated`(네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜: 앱을 올려야 하고, 사람은 새로 고쳐 봐요. 보내기 전이면 보내지 않은 것이에요), `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`(지갑이 잠김), `wallet-disconnected`(지갑 연결이 끊겨 보내지 않음), `wallet-permission`(지갑이 이 사이트를 허용하지 않음: 허용하기 전에는 다시 눌러도 같아서 `sendAgain`이 거짓), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음. `status`가 `not-sent`면 보내지 않은 것이 확실하고, `refused`면 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
 자동 백업: `auto-backup-on`·`auto-backup-off`·`auto-backup-unavailable`은 `keepBackup()`·`stopKeepingBackup()`의 결과이고, `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-other`(다른 기기가 쓴 파일)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
 
@@ -30,7 +31,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
-백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요(다시 누르기만 하면 되는 때는 없어요). `backup-ready`·`backup-store-unreachable`은 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-code-unconfirmed`(0.2.0 전부터 쓰던 사람에게 코드를 물음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요. 이 기기는 그것을 적어 두고, 사람이 백업 버튼이나 `takeOver()`를 누를 때까지 보내지 않아요. 올려 둔 백업이 저장소에서 없어졌으면 `backup-missing`(알림)과 `backup-first`(요청)가 와요: 그동안 다른 기기가 이어 썼는지 알 수 없어서, 백업 버튼을 한 번 눌러야 이어 가요([두 기기](BACKUP-STORE.md#기기가-둘일-때)).
+백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요. 요청은 늘 백업에 담긴 뒤에 나가요. 앱이 `strict: false`를 적었을 때만 첫 요청 뒤의 것이 먼저 나갈 수 있어요(I248). `backup-ready`·`backup-store-unreachable`은 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-code-unconfirmed`(0.2.0 전부터 쓰던 사람에게 코드를 물음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요. 이 기기는 그것을 적어 두고, 사람이 백업 버튼이나 `takeOver()`를 누를 때까지 보내지 않아요. 올려 둔 백업이 저장소에서 없어졌으면 `backup-missing`(알림)과 `backup-first`(요청)가 와요: 그동안 다른 기기가 이어 썼는지 알 수 없어서, 백업 버튼을 한 번 눌러야 이어 가요([두 기기](BACKUP-STORE.md#기기가-둘일-때)).
 
 - **0.2.0 전부터 쓰던 사람:** 지금 데이터가 든 파일을 만들었거나 자동 백업을 켰으면 요청이 막히지 않고, 코드를 적었는지만 알림으로 물어요. 백업한 적이 없으면 다음 요청 전에 준비하라고 해요. 이미 보낸 요청을 확인하고 이어 가는 일은 막지 않아요.
 - **넘기기 전의 쓰기:** 계약의 첫 백업, 배포, 새 서명 키는 10초(`fileMs`)까지 기다리고 못 쓰면 보내지 않아요. 그 뒤의 요청은 3초예요. 앱이 스스로 재고 싶으면 `onBackupGate`가 몇 번 멈췄고 몇 번 이어졌는지 말해요. 어디로도 보내지 않아요.
@@ -40,6 +41,8 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 소식은 누른 순서대로 와요: 오래된 것부터, 새것이 마지막이에요. 문장 끝에 누른 시각이 붙고(다른 날이면 날짜도), `pressedAt`에 그 시각(ISO)이 있어요. 배포의 소식에는 시각 대신 주소가 있어요.
 
 `Recovery`에는 guard의 이유(`reason`)도 실려요. 아무도 결과를 못 들은 착지(`reason`이 `landed-untold`: 끊긴 요청이 들어감, 또는 `refused-landed`)의 `Recovery`에는 `acknowledge()`가 있어요: 그 문장을 **사람이 본 것이 확실할 때**(알림을 닫음 등) 불러요. `onChange` 안에서 바로 부르지는 마세요. 안 불러도 안전해요: 같은 요청의 다음 누름이 `already-done`으로 한 번 멈추고, 열 때마다 `cg.recovered`에 다시 와요. START.md의 코드는 이것을 "확인" 버튼에 달아요.
+
+이 기기가 스스로 못 끝내는 요청(`landed-but-changed`: 그사이 앱이 데이터를 바꿈, `double-landing`: 거절됐다던 것까지 둘 다 들어감, `partly-landed`: 일부만 들어감)에도 `acknowledge()`가 있어요(I244). 줄에도, 그것을 만난 누름의 결과(`r.acknowledge`)에도 있어요. 뜻은 **"이 기기의 데이터로 계속하기"** 예요. 누르면 체인에 다시 묻고, 여전히 그런 요청일 때만 끝내요. 이 기기의 데이터는 건드리지 않고, 그 요청이 만든 데이터는 vault에 따로 둬요(값마다 넷까지, 백업에는 안 들어가요). 그 뒤 계약이 요청을 막으면(`contract-refused`) 그 결과에 `acknowledge`가 있어요: 누르면 따로 둔 데이터로 바꾸고 지금 것을 따로 둬요. 또 막히면 다시 바꿀 수 있어요. 앱을 운영하는 팀이 있으면 팀에 먼저 묻는 편이 나아요: 두 데이터를 합치는 것은 앱만 할 수 있어요.
 
 #### 회로가 돌려준 값
 
@@ -68,7 +71,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 결과를 못 들은 요청을 또 눌렀을 때(새로 고친 뒤에도) | **같은 요청**(회로와 인자가 같음)이 이미 들어갔는데 그 누름이 결과를 못 돌려받았으면, 다음 누름을 한 번 멈추고 말해요(`already-done`, "앞서 누른 요청이 이미 반영됐어요 …"). 한 번 더 누르면 보내요. 아직 안 들어갔으면 새로 보내지 않고 앞 거래의 결과를 기다려요(`checking`·`previous-call-open`). 다른 요청(회로나 인자가 다름)은 이 때문에 멈추지 않아요(결과에 `earlier`). "들었다"로 치는 것은 둘뿐이에요: 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `acknowledge()`를 불렀을 때. `cg.recovered`와 `onChange`로 넘긴 것은 치지 않아요(사람이 봤는지 알 수 없어서요) |
 | 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 그대로 이어 보내요. 같은 거래는 한 번만 들어가니 기다리지 않아요(I170). 승인 창에서 거절한 것은 아직 아무것도 넘기지 않은 때라 새 거래로 바로 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(0.1.1-rc3 이하가 적은 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
 | 네트워크(노드)가 거절한 뒤 | 같은 요청이든 다른 요청이든 앞 거래는 다시 보내지 않아요. 거절부터 30초 동안 앞 거래가 들어갔는지 묻고, 안 보이면 새 거래로 보내요. 지갑이 노드의 번호를 넘기지 않으면 거절인지 알 수 없어서, 앞 거래의 유효 시간이 끝날 때까지(약 12분) 기다려요 |
-| 사람이 정할 결과 | `conflict`·`undecidable`·`foreign`·`unreadable`에는 고를 것을 주지 않고 문장 하나만 줘요. 아무것도 덮어쓰거나 지우지 않아요 |
+| 사람이 정할 결과 | `conflict`·`undecidable`은 문장 하나와 `acknowledge()`(이 기기의 데이터로 계속하기, I244)를 줘요. `foreign`·`unreadable`은 문장 하나예요. 스스로는 아무것도 덮어쓰거나 지우지 않아요 |
 | 백업 파일 | `.cgbackup` 파일 하나([형식](BACKUP-FORMAT.md)). 안쪽은 공식 내보내기 형식 그대로이고, 복구 코드로 봉인해요(PBKDF2-SHA256 600,000회, AES-256-GCM). 어디로도 올리지 않아요. 이름은 `<name>-네 글자-연-월-일-시분.cgbackup`이에요(네 글자는 아래 [복구 코드](#복구-코드)) |
 | 복구 코드 | 기기와 지갑 계정마다 하나, 처음 파일을 만들 때 뽑아요. 이 기기의 저장소에 암호화해 두고 파일마다 같은 코드를 써요. 기기 비밀에서 만들지 않아요 |
 | 복구 | 새것이거나 갈라진 데이터는 덮어쓰지 않아요. 결과마다 권고 하나. 고를 것은 없어요 |
@@ -296,11 +299,73 @@ const voting = await cg.join(spec, {
 - **무엇을 주나.** `{ state, signingKey }`. 예전 저장소에 서명 키가 없으면 `signingKey: null`이라고 적어야 해요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 배포한 사람이 계약의 관리 키를 잃어요. 데이터가 없으면 `null`을 돌려주세요. 그러면 `state-missing` 그대로예요.
 - **`accountId`.** 지금 지갑 계정의 코인 공개키예요. 예전 저장소가 계정을 나누지 않았다면 다른 사람의 데이터인지 여기서 확인하세요.
 - **읽다가 실패하면.** 던지거나 30초 안에 답하지 않으면 `join-failed`이고 아무것도 쓰지 않아요. "처음 참여"를 권하지 않아요. 다시 열면 또 물어요.
+- **예전 저장소의 비밀번호를 사람이 친다면.** 한글·악센트 글자는 키보드마다 다른 꼴(NFC·NFD)로 들어와서, 맞게 쳐도 공식 저장소가 안 열릴 수 있어요. `adopt` 안에서 친 그대로, `normalize('NFC')`, `normalize('NFD')`를 차례로 열어 보세요. 안 열리면 던지세요: `join-failed`이고 아무것도 쓰지 않아요.
 - **적는 순서.** 서명 키 다음에 상태예요. 도중에 탭이 닫히면 다시 물어서 똑같이 끝나요. 이 기기에 다른 서명 키가 이미 있으면 체인이 예전 키를 받고 지금 키를 안 받을 때만 바꿔요(I181).
 - **`joinAsNew(spec, 예전 값)`으로는 안 돼요.** 서명 키가 따라오지 않고(공식 SDK가 새 키를 뽑아요), 옮긴 데이터를 백업 복구가 말없이 덮을 수 있고, 앱이 지운 데이터가 되살아나요. 실제 Chromium 20회에서 `joinAsNew`는 20회 모두 서명 키를 잃었고 `adopt`는 20회 모두 그대로였어요(브라우저를 죽인 10회 포함, `test/logs/adopt-browser.txt`).
 - **예전 저장소는 건드리지 않아요.** 지우는 것은 앱이 정해요. 백업이 생긴 뒤에 지우세요. 남겨 두면 이 기기의 저장소가 지워졌을 때 옮기기 전의 옛 값에서 다시 시작해요(그 위에 백업 파일은 복구돼요, I182).
 - **앱을 예전 판으로 되돌려 쓴 뒤에는 사람에게 물어요(I210).** 새 판의 `join`은 페이지마다 한 번 예전 저장소를 다시 읽어요. 옮긴 뒤에 바뀌었으면 `ok: false`(`changed-elsewhere`)이고 아무것도 바꾸지 않아요. 결과에 `choose`가 있으니 버튼 둘을 보여 주세요: `r.choose('old')`는 예전 판의 데이터로, `r.choose('here')`는 이 판의 데이터로 이어 가고, 둘 다 `join`의 결과를 돌려줘요. `'old'`를 골라도 `cg.undoChange(spec)`으로 되돌릴 수 있어요. 예전 저장소가 답하지 않거나 없으면 전처럼 붙어요.
 - **`state`를 다른 모양으로 바꿔서 준다면** `raw`에 예전 저장소의 값을 그대로 넣으세요(`{ state: convert(s), signingKey, raw: s }`). 앱의 다음 판이 모양을 바꿔도 "예전 저장소가 바뀌었다"로 보지 않아요. 해시만 남겨요.
+
+## 앱이 만드는 비밀을 잃지 않기
+
+call-guard가 지키는 것은 **비공개 상태**예요. 앱이 만든 비밀(입찰 금액, 방의 열쇠, 신분 비밀)을 `localStorage`나 화면의 변수에 두면 백업에도 없고, 탭이 닫히면 사라져요. 그래서 비밀은 비공개 상태 안에 넣어요. 그러면 지갑에 넘기기 전에 암호화되어 저장되고 백업에 들어가요. 아래 코드는 시험(`node test/recipes.unit.ts`)이 이 글에서 꺼내 그대로 돌려요.
+
+**비밀이 배포나 회로의 인자로 들어갈 때.** 보내기 **전에** 비공개 상태에 넣어요. 호출이 돌아온 뒤에 저장하면, 그 사이에 탭이 닫혔을 때 계약에는 약속만 있고 비밀은 없어요.
+
+```ts
+// recipe: secret-argument
+const bid = { amount: 700n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPrivateState: bid, args: [await commit(bid)] });
+if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // 탭이 닫혔어도, 다른 기기에서 복구했어도 여기 있어요
+```
+
+회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 두 번 돌아도 같은 값이어야 해요(그래서 `??`).
+
+```ts
+// recipe: secret-in-a-call
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+```
+
+**witness가 없는 계약인데 사람마다 비밀이 있을 때.** 그래도 `privateStateId`를 주고 비밀을 그 안에 넣어요. witness가 없는 회로는 비공개 상태를 그대로 돌려주니, 호출해도 비밀은 그대로예요(진짜 midnight-js로 확인했어요).
+
+```ts
+// recipe: no-witness
+const j = await cg.joinAsNew({ contractAddress, privateStateId: 'me', compiledContract }, { secret: newSecret() }); // "처음 참여하기" 버튼에서만
+const me = await cg.vault.open(contractAddress, 'me');
+if (j.ok) await j.contract.callTx.vote(await commit(me)); // 비밀에서 만든 값을 인자로
+```
+
+**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. 백업에 함께 들어가요.
+
+```ts
+// recipe: shared-secret
+const HOME = 'ab'.repeat(32);                                    // 이 앱이 늘 쓰는 자리. 바꾸지 마세요
+const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // 없으면 undefined
+const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요
+```
+
+**방이나 게임마다 새 계약일 때.** 새 방이라고 `joinAsNew`를 스스로 부르지 마세요. 같은 방에 둘째 기기로 온 사람은 아무 말 없이 새 비밀로 시작하게 돼요. 먼저 `join`을 부르고, `state-missing`이면 "이 방에 처음이에요"와 "다른 기기에서 하던 방이에요" 두 버튼을 보여요(`askNewOrBefore`).
+
+```ts
+// recipe: rooms
+const enter = async (room) => {
+  const spec = { contractAddress: room, privateStateId: 'player', compiledContract }, j = await cg.join(spec);
+  if (j.ok || j.advice.code !== 'state-missing') return j;
+  return (await askNewOrBefore()) === 'new' ? cg.joinAsNew(spec, { secret: newSecret() })
+    : (await cg.restoreBackup(null, await askCode())).ok ? cg.join(spec) : j;   // backupStore를 준 앱. 아니면 null 대신 파일
+};
+```
+
+**계약을 새로 배포해 주소가 바뀌었을 때.** 사람의 비밀은 예전 주소 아래에 있어요. `adopt`로 옮겨요. 예전 것은 그대로 남아요. 서명 키는 예전 계약의 것이라 `null`이에요.
+
+```ts
+// recipe: redeployed
+const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
+  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null }) });
+```
+
+새 계약의 원장은 비어 있으니, 원장과 맞아야 하는 칸(이미 투표함 같은 표시)은 앱이 첫 값으로 바꿔서 줘야 해요.
 
 ## 백업과 복구
 
@@ -347,7 +412,7 @@ const voting = await cg.join(spec, {
 | `restored` | 예 | 새로 넣었거나 더 새 상태로 바꿈. 가던 요청이 있으면 이어서 확인함 | 바뀜 |
 | `backup-same` | 예 | 파일에 든 것이 이미 다 있음 | 그대로 |
 | `backup-older` | 예, 하나만 아니요 | 이 기기가 파일보다 새것임. 파일에 요청이 실려 있는데 그 결과를 이 기기가 모르면 `ok: false`이고, 그 요청을 다시 하기 전에 앱에서 확인하라고 말함 | 그대로 |
-| `backup-parted` | 아니요 | 둘이 갈라졌거나 어느 쪽이 새것인지 알 수 없음. 나머지를 복구했으면 그것도 말함 | 갈라진 것은 그대로, 나머지는 바뀜 |
+| `backup-parted` | 아니요 | 둘이 갈라졌거나 어느 쪽이 새것인지 알 수 없음. 나머지를 복구했으면 그것도 말함. **같은 복구를 한 번 더 누르면** 백업의 것으로 바꾸고(`restored`) 이 기기의 것은 따로 둬요(I244). 결제와 단계의 기록은 끝난 것을 아는 쪽을 남겨요 | 갈라진 것은 그대로, 나머지는 바뀜 |
 | `restore-unfinished` | 아니요 | 도중에 끊기거나 쓰지 못함. 같은 파일로 한 번 더 | 값마다 원래 것이거나 파일의 것(반만 써진 값은 없음) |
 | `backup-unreadable` | 아니요 | 백업 파일이 아니거나 손상됨 | 그대로 |
 | `backup-code-typo`, `backup-code-other` | 아니요 | 위 "복구 코드" | 그대로 |
@@ -388,7 +453,7 @@ const voting = await cg.join(spec, {
    - 읽을 수 없는 배포 기록이 있으면 새 배포를 막아요. 앱 쪽에서 `cg.deployGuard`로 살펴야 해요.
 2. **기기 비밀은 이 기기의 코드·사람에게 보호가 없어요.** 이 사이트에서 코드를 돌릴 수 있거나 이 브라우저 프로필을 읽을 수 있는 사람은 비공개 데이터와 복구 코드를 다 읽을 수 있어요. 브라우저 데이터를 지우면 비공개 상태·일지·비밀·복구 코드가 함께 사라지고, 남는 것은 백업 파일뿐이에요. 시크릿 창은 닫으면 지워지고, Safari는 한동안 안 쓴 사이트 저장소를 지울 수 있어요.
 3. **다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 스스로 찾지 않아요.** `state-missing`으로 보여요. 옮기려면 `join`에 [`adopt`](#쓰던-데이터-옮겨-오기-adopt)를 주세요.
-4. **사람이 정할 결과를 대신 정하지 않아요.** 문장만 보이고, 고르는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 없어진 네트워크(다시 만든 테스트넷)의 `store-other-network`도 앱 쪽 일이에요: 저장소를 지우지 말고, 다른 `name`으로 시작해 `restoreBackup()`으로 백업을 가져오거나(다시 만든 테스트넷이면 옛 파일은 못 써요), `cg.vault`의 `archive()`·`rebaseNetwork()`를 써요.
+4. **사람이 정할 결과를 대신 정하지 않아요.** 문장과 "이 기기의 데이터로 계속하기"(`acknowledge()`)만 줘요. 체인의 것에 맞춰 데이터를 바꾸는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 새로 만들어진 네트워크의 `store-other-network`는 사람이 `setAside()`로 넘어가요(위의 "시작을 못 하면"). 새로 만들어진 네트워크에서는 옛 백업을 못 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. **페이지 하나는 계정 하나예요.** 지갑의 계정을 바꾸고 누르면 보내지 않고, 어느 계정으로 돌아가야 하는지 말해요(`other-account`, `sendAgain: true`). 바꾼 계정으로 하려면 새로 고치거나 `startCallGuard`를 다시 불러요. 지갑이 바꾼 것을 알려 주지 않아서 묻는 것이라, `wallet`을 주지 않고 `walletProvider`가 처음 받은 키를 그대로 돌려주면 알 수 없어요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).
 7. **지갑 거절의 `sendAgain: true`는 이 기기, 이 일지에서만 맞아요.** 0.1.1-rc2 적대적 검토(2026-12-22) 1번(지갑이 "거절"이라고 답한 뒤 그 요청이 들어갈 수 있음)은 S8에서 고쳤어요(`not-sent` 대신 `wallet-refused`). 다른 기기·다른 도구·지운 일지로 다시 보내면 앞 요청을 묻지 못해 두 번 들어갈 수 있어요. `type` 없는 `{ code: 'Rejected' }`(진짜 DApp connector 오류가 아님)는 거절로 읽지 않고 `checking`(기다림, `sendAgain: false`)이에요. 앱이 확실히 안 보낸 것을 알면 `NotSentError`를 던지면 돼요. 같은 일지에서도 거절된 요청이 30초보다 늦게 들어가면 둘 다 들어갈 수 있어요(그때는 `double-landing`; 잰 숫자는 [LIMITS](LIMITS.md) 24). **페이지가 하나도 열려 있지 않을 때 지갑에서 거절한 것은 아무도 못 들어요.** 다시 열면 그 요청을 한 번 더 지갑에 넘기니, 지갑이 또 물으면 다시 거절하면 돼요.
@@ -397,13 +462,13 @@ const voting = await cg.join(spec, {
    - 앱이 누를 때마다 새로 만드는 인자(임의 수, 지금 시각)가 섞인 요청: 매번 다른 요청으로 보여요. 같은 뜻의 재시도라면 앱이 그 값을 다시 써야 해요.
    - `createCallGuard`에 `holdUntold: false`를 준 앱(보내고 `earlier.sameRequest`로 말해요), 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청.
    - 거꾸로, **일부러 똑같은 요청을 하나 더 하려는 사람**은 앞 요청의 결과를 못 들었을 때 한 번 더 눌러야 해요. 인자가 아니라 비공개 상태나 witness로만 달라지는 요청도 같아 보여서 한 번 멈춰요.
-9. **그만둔 요청의 뒷정리는 지갑 몫이에요.** 그만두면 보내지 않지만, 증명 서버는 하던 증명을 끝까지 하고, 지갑 창은 저절로 닫히지 않아요. 지갑이 그 거래에 쓰려고 잡아 둔 코인을 바로 놓지 않으면 다음 요청이 잔액 부족으로 멈출 수 있어요(midnight-wallet#705). 얼어 있는 다른 탭의 요청은 그만둘 수는 있어도, 그 탭이 깨어나거나 닫힐 때까지 다음 요청을 누를 수 없어요.
+9. **그만둔 요청의 뒷정리는 지갑 몫이에요.** 그만두면 보내지 않지만, 증명 서버는 하던 증명을 끝까지 하고, 지갑 창은 저절로 닫히지 않아요. 지갑이 그 거래에 쓰려고 잡아 둔 코인을 바로 놓지 않으면 다음 요청이 잔액 부족으로 멈출 수 있어요(midnight-wallet#705). 풀리는 때는 지갑이 정해요. 몇 시간이 걸릴 수도 있어요: 원장의 기본값으로 잡아 둔 DUST의 유예가 3시간(`dustGracePeriodSeconds` 10800, ledger-v9에서 읽은 값)이고, 진짜 지갑으로 재지는 않았어요. 그때까지 `not-enough-funds`는 돈이 없다는 뜻이 아닐 수 있어요. 데이터는 그대로이고, 풀린 뒤에 다시 누르면 돼요. 얼어 있는 다른 탭의 요청은 그만둘 수는 있어도, 그 탭이 깨어나거나 닫힐 때까지 다음 요청을 누를 수 없어요.
 10. **백업이 되찾지 못하는 것.**
    - 마지막 백업 파일 뒤에 바뀐 데이터와 그 뒤에 보낸 요청, 백업한 적 없는 데이터. 그 뒤에 보낸 요청은 새 기기가 모르니 또 누르면 두 번 갈 수 있어요(8번과 같이 계약이 막아야 해요).
    - 새 기기는 받은 파일이 가장 새것인지 늘 알지 못해요. 옛 파일을 복구해도 그 뒤의 일은 `restored`가 말해 주지 못해요. 체인과 안 맞으면 붙을 때나 호출할 때 드러날 수도 있지만, 늘 그렇지는 않아요.
-   - 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라져요. 합치는 길은 없고, 그 뒤 서로의 파일은 `backup-parted`예요. 요청 도중에 만든 파일은 두 기기가 그 요청을 따로 끝낸 것만으로도 그렇게 돼요.
+   - 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라져요. 합치는 길은 없고, 그 뒤 서로의 파일은 `backup-parted`예요. 한 번 더 복구하면 그 파일의 것으로 이어 써요. 요청 도중에 만든 파일은 두 기기가 그 요청을 따로 끝낸 것만으로도 그렇게 돼요.
    - **요청 도중에 만든 파일로 새 기기에서 쓰다가 옛 기기로 돌아오면, 새 기기의 파일은 옛 기기에서 `backup-parted`가 돼요.** 어느 쪽도 고장 난 것이 아니에요. 한 기기를 골라 거기서만 이어 쓰세요: 보통은 새 기기예요. 옛 기기로는 돌아가지 말고, 새 기기에서 백업 파일을 새로 만드세요. 꼭 기기를 오가야 하면 요청이 다 끝난 뒤에(`checking`이 없을 때) 파일을 만드세요
-   - 전에 참여한 사람이 `joinAsNew()`를 누르고 **요청까지 보낸 뒤에** 복구하면 `backup-parted`예요. 앱 운영자가 도와야 해요. 요청을 보내기 전이면 복구가 파일의 데이터로 바꿔요.
+   - 전에 참여한 사람이 `joinAsNew()`를 누르고 **요청까지 보낸 뒤에** 복구하면 `backup-parted`예요. 한 번 더 복구하면 백업의 데이터로 바꿔요. 요청을 보내기 전이면 복구가 파일의 데이터로 바꿔요.
    - (호출만의 이야기예요. 배포는 표시도 거절한 것도 파일에 들어가요.) 아직 확인 중이던 요청은 어느 요청인지와 누른 시각까지 실려요. 복구한 기기는 그 요청이 끝날 때까지 이어서 확인해요. 체인에 아직 없으면 **같은 요청을 다시 눌러** 같은 거래를 이어서 보낼 수 있어요(I152. 스스로는 안 보내요). 들어간 뒤에는 그 요청만 한 번 멈추고 다른 요청은 보내요(0.1.1-rc3 이하가 만든 파일은 어느 요청인지 몰라 같은 회로를 한 번 멈추고, 모른다고 말해요). 지갑이 거절한 요청도 실려서, 복구한 기기가 똑같이 지켜봐요(I151). "결과를 아무도 못 들은 요청"이라는 표시(I50)는 파일에 싣지 않아요. 표시만 있으면 데이터는 싣고(그 요청이 돌려준 값은 안 실려요), 어느 데이터에 그런 요청이 있었는지만 적어서(`untold`) 만든 기기와 복구한 기기의 문장이 둘 다 말해요. **그래도 복구한 기기는 그 요청을 모르니, 같은 요청을 누르면 멈추지 않고 한 번 더 가요.** 데이터를 싣지 못하는 것은 이 기기에서 요청을 만들고 있는 동안(지갑에 넘기기 전)뿐이고, 그렇게 말해요(`previous-call-open`·`backup-partial`).
    - 실린 요청은 새 기기가 다시 보내지 않아요. 체인에 보이면 저장하고, 기한이 지나면 버려요.
 11. **복구 코드를 바꾸는 길이 없어요.** 코드가 새면 그 코드로 만든 파일을 지우게 하세요. 잃은 기기를 주운 사람은 그 기기의 코드를 알 수 있지만, 데이터를 보려면 그 기기나 파일이 있어야 해요. 코드를 잊었어도 파일을 만든 기기가 있으면 백업 버튼을 눌러 다시 볼 수 있어요. 파일만 남고 코드가 없으면 아무도 못 열어요.

@@ -167,7 +167,7 @@ async function stoppedOnce(w: ReturnType<typeof world>, id: string) {
   const w = world(); w.relay = false; const g = w.guard({}); const { e } = await g.press(); const id = e.refusedEntry.id; w.refuse = false;
   await g.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'pay', txIds: ['ab77'], ttl: Date.now() + 600_000, nextPrivateState: { total: 9n }, prevPrivateState: { total: 0n }, phase: 'submitted', id: 'carried' } as any);
   w.landed.add('ab02'); await g.reconcile(); const slot: any = await w.jj.get(K); await w.jj.put({ ...slot, tx: 'aa' }); const n = w.submits;
-  const side = (await w.guard().reconcile()).find((r) => r.entry?.id === 'carried')!; assert.equal(side.outcome, 'pending'); assert.match(side.detail, /landed \(it was relayed\), and that is not acknowledged yet, so its journaled transaction was not sent again/); assert.equal(w.submits, n); assert.ok(id);
+  const side = (await w.guard().reconcile()).find((r) => r.entry?.id === 'carried')!; assert.equal(side.outcome, 'pending'); assert.match(side.detail, /(shows )?landed \(it was relayed\).*so its journaled transaction was not sent again/); assert.equal(w.submits, n); assert.ok(id);
   console.log('ok #1 / I47 a call beside a marker is not sent again by itself');
 }
 { // I13 / I35: the mark never comes off, and only a refused, sent call that no later call went past carries it

@@ -51,6 +51,8 @@ export interface VaultPort {
   read(slot: Slot): Promise<unknown>;
   /** Throws PortRaceError (nothing written) when (generation, H(S)) is not `expect` under the key lock. */
   importRecord(slot: Slot, state: unknown, point: PortMeta, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
+  /** I242: makes room for a backup of a value that is damaged on this device. */
+  dropDamaged?(slot: Slot): Promise<boolean>;
   network(): Promise<PortNetwork>;
   /** Contract addresses whose signing key the vault keeps (signingKeys: 'include'). Throws when the vault cannot say. */
   signingKeySlots(): Promise<string[]>;
@@ -64,6 +66,7 @@ export interface Vault13 {
   meta(addr: string, id: string): Promise<(PortMeta & { key: string }) | null>;
   list(): Promise<{ entries: Array<{ key: string; contractAddress: string; privateStateId: string }>; unreadable: string[] }>;
   importRecord(key: unknown, state: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
+  dropDamaged?(ref: { contractAddress: string; privateStateId?: string }): Promise<boolean>;
   network(): Promise<PortNetwork>;
   getSigningKey?(addr: string): Promise<unknown>;
   // Signing keys with points (1.4.2 'include'), vault/vault.ts beside the 1.3 members. Optional: older vault copies lack them.
@@ -109,6 +112,7 @@ export function fromVault(v: Vault13): VaultPort {
         return await v.importSigningKeyRecord(slot.contractAddress, state, keyMeta(point), expect, mode);
       } catch (err) { throw race(err); }
     },
+    ...(v.dropDamaged ? { dropDamaged: (slot: Slot) => v.dropDamaged!(slot.kind === 'state' ? { contractAddress: slot.contractAddress, privateStateId: slot.privateStateId } : { contractAddress: slot.contractAddress }) } : {}),
     network: () => v.network(),
     async signingKeySlots() {
       if (!v.listSigningKeys) throw noSigning('listSigningKeys');

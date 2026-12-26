@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
-  .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
+  .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
@@ -31,7 +31,7 @@ async function vote(choice: number) {
   sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // 다른 것을 눌러도 될 때는 켜져 있어요
-  if (!r.ok) return show(r.advice.text);                    // 결과마다 문장 하나
+  if (!r.ok) return show(r.advice.text, r.acknowledge);     // 결과마다 문장 하나
   show(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result;                                          // 체인에 들어갔고 저장까지 끝남
 }
@@ -94,14 +94,14 @@ function saveFile(file: File) {
 |---|---|---|
 | 앱이 `backupStore`를 줘요 | 앱의 저장소. 저절로 올라가요 ([붙이기, 서버 예시 52줄](BACKUP-STORE.md)) | 코드 |
 | 저장소가 없고 Chrome·Edge | 사람이 고른 파일 하나. 저절로 다시 써요 | 파일과 코드 |
-| 저장소가 없고 나머지 브라우저 | 휴대폰은 공유 창, 아니면 내려받기. 계약마다 첫 요청, 그리고 배포·결제·단계·키 교체는 그것을 담은 파일을 받아야 나가요. 다른 호출이 바꾼 것은 `backupNotice`가 몇 번인지 말해요 | 파일과 코드 |
+| 저장소가 없고 나머지 브라우저 | 휴대폰은 공유 창(휴대폰 지갑은 아직 없어요. 나왔을 때의 길이에요), 아니면 내려받기. 계약마다 첫 요청, 그리고 배포·결제·단계·키 교체는 그것을 담은 파일을 받아야 나가요. 다른 호출이 바꾼 것은 `backupNotice`가 몇 번인지 말해요 | 파일과 코드 |
 
 - **백업에는 다 들어가요:** 지금 계정의 비공개 데이터, 계약 관리용 서명 키, 아직 끝나지 않은 요청. 복구한 기기가 체인에 물어 그 요청을 이어서 끝내요. 새 데이터를 덮어쓰지 않아요.
 - **저장소를 쓰면 이 코드 하나가 전부예요.** 코드를 다른 사이트에 넣지 말라고 알려 주세요. 이 코드만으로 데이터와 서명 키를 다 쓸 수 있어요. 파일로 할 때는 파일과 코드를 서로 다른 곳에 두게 하세요.
 - **저장소를 돌리는 쪽은 내용을 못 읽지만, 언제 어느 인터넷 주소에서 썼는지는 봐요.** 체인에 올라간 거래와 시각을 맞춰 볼 수 있어요. 비공개가 가장 중요한 앱이면 저장소를 주지 말고 파일을 쓰게 하세요. 저장소는 내용에는 믿음이 필요 없고, 새것인지에는 믿음이 필요해요.
 - **네 글자를 묻는 것은 적어 뒀을 가능성을 높일 뿐이에요.** 증명은 아니에요. 계정마다 한 번만 묻고, 복구해서 들어온 기기에는 묻지 않아요.
 - **백업과 코드는 지갑 계정마다 따로예요.** 한 계정에서는 늘 같은 코드가 나오고, 새 기기는 복구에 쓴 코드를 이어 써요. 이름의 네 글자가 같은 파일은 같은 코드로 열려요(`my-dapp-7QK2-…`).
-- **저장소가 멈췄을 때:** 새 계약의 첫 요청과 배포는 보내지 않아요(비공개 데이터가 없는 계약은 이 기기의 첫 백업 전의 요청만). 그 뒤의 요청은 3초 기다렸다 보내고 결과에 `backup: 'behind'`를 실어요. 결제와, 비공개 데이터가 없는 계약의 단계는 늘 기다려요. 보내지 않을 것이 분명하면 지갑 창도 열지 않아요. 값이 큰 데이터면 `strict: true`로 늘 멈추게 하세요.
+- **저장소가 멈췄을 때:** 요청을 보내지 않고, 보내지 않을 것이 분명하면 지갑 창도 열지 않아요. 답이 없으면 10초까지 기다려요. 오래 멈춰 있으면 백업 버튼이 `ask`로 한 번 물어요: 파일로 저장할지, 백업 없이 계속할지. 저장소가 멈춰도 요청이 나가야 하는 앱만 `strict: false`를 적으세요. 그러면 3초 기다렸다 보내고 결과에 `backup: 'behind'`를 실어요(첫 요청과 배포, 결제는 그래도 기다려요).
 - 아무 데도 저장할 수 없는 사람에게는 `cg.continueWithout()`을 부르는 버튼을 하나 주세요. 그 뒤로는 백업 없이 나가고, 알림이 계속 말해요. 다른 기기가 이 데이터로 이어 쓰고 있으면 첫 누름은 그 뜻만 말하고(`changed-elsewhere`), 한 번 더 눌러야 이어 써요. 그러니 돌려준 문장을 꼭 보여 주세요.
 - 예전처럼 알리기만 하려면 `backup: 'remind'`를 적어요. 그때는 `makeBackup()`과 `keepBackup()`을 버튼에 두면 돼요([자세히](START-DETAILS.md#자동-백업)).
 

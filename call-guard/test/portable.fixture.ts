@@ -224,7 +224,7 @@ export async function makeDevice(label: string, net: FakeNet, o: { accountId?: s
   const name = o.name ?? `vault-${label}-${seq++}`;
   const vault = await createFakeVault({ db, name, accountId, net, crash: o.crash });
   const sdk = o.era ? { era: o.era, createUnprovenCallTx: async () => { throw new Error('no'); }, submitTxAsync: async () => { throw new Error('no'); }, inspect: () => ({ txIds: [], zswap: [], dust: [] }) } : undefined;
-  const guard = createCallGuard({ privateStateProvider: vault }, { holdUntold: false, journal: o.wrapJournal ? o.wrapJournal(journal) : journal, chain: net, scope: accountId, ttlMarginMs: 60_000, ...(sdk ? { sdk } : {}) });
+  const guard = createCallGuard({ privateStateProvider: vault }, { holdUntold: false, oneProcess: true, journal: o.wrapJournal ? o.wrapJournal(journal) : journal, chain: net, scope: accountId, ttlMarginMs: 60_000, ...(sdk ? { sdk } : {}) });
   const dev: Device = {
     label, net, db, journal, vault, port: fromVault(vault as never), guard, accountId, era: o.era,
     restart: (crash, wrapJournal?: (j: MemoryJournalStore) => any) => makeDevice(label, net, { accountId, db, journal, crash, era: o.era, name, wrapJournal }),

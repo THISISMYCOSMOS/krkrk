@@ -16,8 +16,11 @@ const world = () => { const io = memoryWorld(), p = new Person(io); return { io,
   hooks.asked = () => { p.shelf.mode = 'error'; }; assert.equal(said(await c.vote('a')), 'not-sent backup-first again', 'the store went down while the wallet was asked'); assert.equal(sent(io).length, 0); hooks.asked = undefined; p.shelf.mode = 'up';
   assert.equal(said(await c.vote('a')), 'ok'); assert.equal(await p.allHeld(), 1); const requests = async () => (await openBox(p.shelf.text, [...p.codes][0])).payload.requests?.length ?? 0;
   await until('the envelope is written once more without it, its person knows', async () => await requests() === 0); await until('no notice', () => (s.notices.at(-1) ?? null) === null);
-  // a later one goes without its envelope after a while, and says so; two at once are both in it
-  p.shelf.mode = 'silent'; const late = await c.vote('b'); assert.equal(said(late), 'ok behind'); p.shelf.mode = 'up'; await until('it caught up', async () => said(await c.vote('b')) === 'ok'); p.went.length = 0; assert.deepEqual((await Promise.all([c.vote('c'), c.vote('d'), c.vote('e')])).map(said), ['ok', 'ok', 'ok']); assert.equal(await p.allHeld(), 3); s.stop();
+  // a later one does not go either (I248); two at once are both in it
+  p.shelf.mode = 'silent'; const n = sent(io).length; assert.equal(said(await c.vote('b')), 'not-sent backup-first again'); assert.equal(sent(io).length, n); p.shelf.mode = 'up'; assert.equal(said(await c.vote('b')), 'ok'); p.went.length = 0; assert.deepEqual((await Promise.all([c.vote('c'), c.vote('d'), c.vote('e')])).map(said), ['ok', 'ok', 'ok']); assert.equal(await p.allHeld(), 3); s.stop();
+  { // strict: false: it goes without its envelope after a while, and says so
+    const w = world(), t = await w.p.open(w.d, { more: { timing: { fileMs: 300, laterMs: 60 } }, opts: { strict: false } }); await w.p.ready(t); const ct = await plainly(t); assert.equal(said(await ct.vote('a')), 'ok'); w.p.shelf.mode = 'silent'; assert.equal(said(await ct.vote('b')), 'ok behind'); w.p.shelf.mode = 'up'; await until('it caught up', async () => said(await ct.vote('b')) === 'ok'); t.stop();
+  }
   // this device is lost while one is under way: another one (or this one, emptied) holds the same request once, and lets another one through
   for (const lands of [true, false]) for (const again of [false, true]) {
     const w = world(), a = await w.p.open(w.d, { more: { timing: { waitMs: 60 } } }), code = await w.p.ready(a), ac = await plainly(a); edit(w.io, (x) => { x.landOnSubmit = false; }); assert.equal(said(await ac.vote('x')), 'waiting checking'); assert.equal(await w.p.allHeld(), 1); a.stop(); if (lands) block(w.io); else edit(w.io, (x) => { x.mempool = {}; x.chainTime += 2 * 3_600_000; });

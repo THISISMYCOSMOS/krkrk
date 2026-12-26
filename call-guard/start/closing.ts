@@ -1,0 +1,80 @@
+// call-guard/start: the end of a request that landed and that this device cannot finish by itself, for a person whose app has no team to ask (I244).
+// Three of them: the data here was changed while it was under way ('landed-but-changed'), it and the request after it both landed ('double-landing'), or it
+// landed in part ('partly-landed'). Nobody but the app can say what the data should be now. So nothing is chosen for the person; "OK" (acknowledge) means "go on
+// with what this device has":
+//  - it ends only a request the chain shows (or one that can never land any more); without an answer nothing is ended, and it is said again;
+//  - the data that is here is not touched. Is it by then what the request was made on again, the request is saved as ever;
+//  - what the request made is put aside FIRST, in a record of the vault, and is not thrown away: when the contract refuses a later request, the person may go
+//    on with it instead, and back again (other()). undoChange() is the app's; this is the person's.
+import { keyOf, type EntryInfo, type SettleResult } from '../src/browser.ts';
+import type { JournalEntry, JournalStore } from '../src/core/types.ts';
+import { ABSENT, H, OPAQUE } from '../vault/hash.ts';
+import type { Vault } from '../vault/index.ts';
+
+/** vault.record('closed'), by the key of a private state: what was put aside there, the next to be offered first. id: the request that made it. */
+interface Aside { hash: string; value: unknown; id?: string; at: string }
+interface Closed { v: 1; by: Record<string, Aside[]> }
+const KEPT = 4;
+
+export interface ClosingDeps {
+  vault: Vault;
+  /** The app's view: what is put back is a change like the app's own (undoChange() takes it back). */
+  app: Vault;
+  /** A request is open on this private state. */
+  open: (address: string, id: string) => Promise<boolean>;
+  /** Nothing was ended: said once more. key, id: of its entry. */
+  again: (key: string, id: string) => void;
+  /** It is over. */
+  over: (id: string) => Promise<unknown> | void;
+}
+/** The guard that has the entry (calls, deployments and payments have one each). */
+export interface ClosingGuard {
+  journal: Pick<JournalStore, 'get'>;
+  settle: () => Promise<SettleResult[]>;
+  resolve: (key: string, action: 'drop', seen: { id: string; storedHash: string }, o: { allowLanded: true }) => Promise<unknown>;
+  discard: (key: string, o: { id: string; force: true; reason: string }) => Promise<unknown>;
+  /** The private state this entry leads to; undefined: none. */
+  made: (e: JournalEntry) => unknown;
+  /** What of it belongs on this device in any case, because nothing is there (a deployment: start/deploy.ts). */
+  fill?: (e: JournalEntry) => Promise<unknown>;
+}
+/** The person's: 'conflict' and 'undecidable', except what the guard says is broken ('stopped'). */
+export const forPerson = (r: Pick<SettleResult, 'outcome' | 'reason'> | undefined): boolean => (r?.outcome === 'conflict' || r?.outcome === 'undecidable') && r.reason !== 'invariant';
+
+export function createClosing(d: ClosingDeps) {
+  const change = (key: string, fn: (l: Aside[]) => Aside[]) => d.vault.record<Closed>('closed', (c) => ({ v: 1, by: { ...c?.by, [key]: fn(c?.by[key] ?? []) } }));
+  const as = (value: unknown, id?: string): Aside => ({ hash: H(value), value, ...(id === undefined ? {} : { id }), at: new Date().toISOString() });
+  const put = (key: string, x: Aside) => change(key, (l) => [x, ...l.filter((y) => y.hash !== x.hash)].slice(0, KEPT));
+
+  /** Recovery.acknowledge of such a request. The rows are asked for again: "what this device has" is what it has when the person says so. */
+  const end = (g: () => ClosingGuard, { key, id }: Pick<EntryInfo, 'key' | 'id'>) => async (): Promise<void> => {
+    const now = async () => (await g().settle()).find((x) => x.key === key && x.entry?.id === id);
+    try {
+      let r = await now(); if (!r) return; // over by now: another press or tab
+      const e = await g().journal.get(key); if (forPerson(r) && e?.id === id && g().fill) { await g().fill!(e); r = await now(); if (!r) return; }
+      if (!forPerson(r)) return d.again(key, id); // (saved as ever, or nobody can tell now: that is said)
+      const made = e?.id === id ? g().made(e) : undefined;
+      if (e && made !== undefined && made !== null) await put(keyOf(e.contractAddress, e.privateStateId, d.vault.scope), as(made, id));
+      if (r.outcome === 'conflict' || r.reason === 'fail-fallible') await g().resolve(key, 'drop', { id, storedHash: r.storedHash! }, { allowLanded: true });
+      else await g().discard(key, { id, force: true, reason: 'the person goes on with the data of this device' });
+      await d.over(id);
+    } catch { d.again(key, id); } // held by another tab, or changed that very moment: nothing was ended
+  };
+
+  /** The contract refused a request made with what is here, and something was put aside for this private state: what puts that in its place (and this aside). */
+  async function other(address: string, id: string): Promise<(() => Promise<void>) | undefined> {
+    const key = keyOf(address, id, d.vault.scope);
+    const look = async () => { const cur: unknown = await d.app.forContract(address).get(id), h = H(cur); return { cur, h, pick: h === ABSENT || h === OPAQUE ? undefined : (await d.vault.record<Closed>('closed'))?.by[key]?.find((x) => x.hash !== h) }; };
+    if (!(await look()).pick) return undefined;
+    return async () => {
+      try {
+        const { cur, h, pick } = await look(); if (!pick || await d.open(address, id)) return;
+        // aside before it is replaced; both to the end, so that the one offered next is the one that was not tried longest
+        await change(key, (l) => [...l.filter((x) => x.hash !== h && x.hash !== pick.hash).slice(0, KEPT - 2), as(cur), pick]);
+        await d.app.update(address, id, (x) => { if (H(x) !== h) throw new Error('call-guard/start: the data changed that very moment'); return pick.value; });
+      } catch { /* as it was: the next refusal offers it again */ }
+    };
+  }
+  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: (address: string, id: string, value: unknown) => put(keyOf(address, id, d.vault.scope), as(value)) };
+}
+export type Closing = ReturnType<typeof createClosing>;

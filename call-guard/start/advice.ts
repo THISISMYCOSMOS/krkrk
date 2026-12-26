@@ -10,6 +10,7 @@
 import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { walletSaid } from './wallet.ts';
+import { meansOf, nameOfError, type Why } from './sdk-errors.ts';
 
 export type Lang = 'ko' | 'en';
 export type AdviceCode =
@@ -26,6 +27,8 @@ export type AdviceCode =
   // ACCEPTANCE-RC3: what stopped startCallGuard(), join() or a call before anything was sent, each with its own recommendation
   | 'wallet-locked' | 'device-secret-changed' | 'storage-unavailable' | 'start-failed' | 'network-down'
   | 'state-mismatch' | 'changed-elsewhere' | 'app-config' | 'signing-keys-off' | 'wrong-contract'
+  // I240, I241: the network, or the server that reads it, is another version than this app was made for
+  | 'app-outdated'
   // I71: a request with once() that the ledger shows done, and this device has no record of having done it
   | 'done-elsewhere'
   // I60-I65: a contract deployment (deploy()) that landed: where, and that its key and first state are on this device
@@ -87,12 +90,12 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.',
   },
   'landed-but-changed': {
-    ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The request reached the chain, but the value saved on this device was changed elsewhere meanwhile, so nothing was overwritten. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'The request reached the chain, but the value saved on this device was changed elsewhere meanwhile, so nothing was overwritten. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'partly-landed': {
-    ko: '요청이 체인에 일부만 반영됐을 수 있어서, 이 기기의 데이터를 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the request may have reached the chain, so this device\'s data was left as it is. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '요청이 체인에 일부만 반영됐을 수 있어서, 이 기기의 데이터를 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'Only part of the request may have reached the chain, so this device\'s data was left as it is. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'other-account': {
     ko: '다른 계정으로 하던 요청이 남아 있어요. 그 계정으로 다시 연결하면 저절로 정리돼요.',
@@ -151,8 +154,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The earlier request that was refused never got onto the chain. The request made after it is not affected.',
   },
   'double-landing': {
-    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'done-elsewhere': {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
@@ -199,8 +202,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The wallet is locked or not connected to this page, so nothing was started. Please unlock the wallet and reload this page.',
   },
   'device-secret-changed': {
-    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed; please do not clear this device\'s data and tell the app\'s team.',
+    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니 이 기기의 데이터를 지우지 말고, 앱을 다시 열어 주세요. 그러면 어떻게 하면 되는지 알려 드려요.',
+    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed; please do not clear this device\'s data, and open the app again: it tells you what to do.',
   },
   'storage-unavailable': {
     ko: '이 브라우저 창에는 데이터를 저장할 수 없어서 시작하지 않았어요. 시크릿 창이 아닌 보통 창에서 이 페이지를 다시 열어 주세요.',
@@ -225,6 +228,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'app-config': {
     ko: '앱 설정이 잘못되어 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
     en: 'A setting of this app is wrong, so this was stopped and nothing changed. Trying again will not help; please tell the app\'s team.',
+  },
+  'app-outdated': {
+    ko: '이 앱이 지금 네트워크의 판과 맞지 않아서 멈췄어요. 보낸 것은 없고 이 기기의 데이터도 그대로예요. 이 페이지를 새로 고쳐 보고, 또 같으면 앱이 업데이트돼야 하니 앱 운영자에게 알려 주세요.',
+    en: 'This app does not fit the version the network runs now, so this was stopped. Nothing was sent, and the data on this device is as it was. Please reload this page; if it says the same, the app needs an update, so please tell the app\'s team.',
   },
   'signing-keys-off': {
     ko: '이 앱은 계약 관리용 서명 열쇠를 이 기기에 두지 않게 설정되어 있어서 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
@@ -253,8 +260,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'A backup file for the wallet account connected now was made. Save the file, and write the recovery code down somewhere else together with the file\'s name; you need both the file and the code to get your data back.',
   },
   'backup-partial': {
-    ko: '확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 확인이 끝나면(길어도 {min}분쯤) 백업 파일을 하나 더 만들어 주세요.',
-    en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one once the check is done (about {min} minutes at most).',
+    ko: '확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 백업 파일을 하나 더 만들어 주세요.',
+    en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one once the check is done (about {min} minutes at most, until {at}).',
   },
   'backup-failed': {
     ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
@@ -345,8 +352,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device\'s data is newer than the backup file, so nothing was changed. Just go on using this device.',
   },
   'backup-parted': {
-    ko: '이 기기의 데이터와 백업 파일의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 둘 다 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The data on this device and the data in the backup file went separate ways, so it was not overwritten. Please keep both and tell the app\'s team.',
+    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요.',
+    en: 'The data on this device and the data in the backup went separate ways, so it was not overwritten. To go on with the data of this device, just use it. To go on with the backup instead, restore it once more. The one used last is usually the right one.',
   },
   'restore-unfinished': {
     ko: '복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요.',
@@ -420,8 +427,8 @@ export const SAY = {
   },
   /** 'not-enough-funds' before the proof (I173): the wallet says 0 DUST. True both ways: it has none, or it does not know yet. */
   noDustNow: {
-    ko: '지갑이 지금 수수료로 쓸 DUST가 0이라고 해서 이 요청은 보내지 않았어요. 지갑이 아직 동기화 중이면 끝난 뒤에, DUST가 없으면 마련한 뒤에 다시 해 주세요.',
-    en: 'Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise get some DUST first. Then try again.',
+    ko: '지갑이 지금 수수료로 쓸 DUST가 0이라고 해서 이 요청은 보내지 않았어요. 지갑이 아직 동기화 중이면 끝난 뒤에, DUST가 없으면 지갑에서 NIGHT로 DUST를 만들기 시작하고 조금 쌓인 뒤에 다시 해 주세요.',
+    en: 'Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise start generating DUST from your NIGHT in the wallet, and let some build up. Then try again.',
   },
   /** I172: 'wallet-refused' at balancing: nothing was handed over, so nothing can come of it. */
   notApproved: {
@@ -443,6 +450,15 @@ export const SAY = {
     en: 'Your wallet says it cannot handle this request. Whether it got onto the chain is being checked, so please do not press again, and tell the app\'s team.',
   },
   /** I173: 'other-network' for a wallet that is on another network than the app. */
+  /** I247: the wallet said so when it was asked for the transaction. */
+  walletOtherNetwork: {
+    ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 이 앱의 것으로 바꾼 뒤 다시 눌러 주세요.',
+    en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to the network of this app, then press again.',
+  },
+  walletSyncing: {
+    ko: '지갑이 아직 네트워크와 다 맞춰지지 않아서 이 요청은 보내지 않았어요. 지갑을 열어 다 맞춰졌는지 보고 다시 눌러 주세요. 또 같으면 지갑을 껐다 켜 주세요.',
+    en: 'Your wallet has not caught up with the network yet, so this request was not sent. Please open it, wait until it is synced, and press again. If it says the same, close and reopen the wallet.',
+  },
   walletNetwork: {
     ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 {network}(으)로 바꾼 뒤 다시 눌러 주세요.',
     en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to {network}, then press again.',
@@ -464,6 +480,61 @@ export const SAY = {
   indexerDown: {
     ko: '체인을 읽어 주는 서버(인덱서)에 연결할 수 없어서 이 요청은 보내지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     en: 'The server that reads the chain (the indexer) cannot be reached, so this request was not sent. Please check your internet connection and try again.',
+  },
+  /** 'network-down' for the proof: the server is there and cannot do it now. */
+  proverBusy: {
+    ko: '증명 서버가 지금은 답을 주지 못해서 이 요청은 보내지 않았어요. 잠시 뒤 다시 해 주세요.',
+    en: 'The proof server is there but cannot answer right now, so this request was not sent. Please try again in a moment.',
+  },
+  /** 'app-config' (I240): it answered, and does not take the request: another version of it, or of the app. */
+  proverRefused: {
+    ko: '증명 서버가 이 요청을 받아 주지 않아서 보내지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
+    en: 'The proof server does not accept this request, so it was not sent. Trying again will not help; please tell the app\'s team.',
+  },
+  /** 'not-sent' (I240), when nobody can tell why, or whether it passes. {name}: what the error is called. */
+  notSentWhy: {
+    ko: '이 요청은 체인에 보내지 않았어요. 아무것도 바뀌지 않았으니 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
+    en: 'This request was not sent to the chain. Nothing changed, so please try once more; if it says the same, tell the app\'s team. (error: {name})',
+  },
+  /** 'app-config' (I240): a file of the app (the proof keys, a part of the page) is not on its server any more. Mostly a page that was open while a new version was put up. */
+  filesGone: {
+    ko: '앱에 필요한 파일이 서버에 없어서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 그사이 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 보고, 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A file this app needs is not on its server, so this was stopped and nothing was sent or changed. The app may have been updated meanwhile: please reload this page, and if it says the same, tell the app\'s team.',
+  },
+  /** 'network-down': the same files, and no answer. */
+  filesDown: {
+    ko: '앱에 필요한 파일을 받지 못해서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'A file this app needs could not be loaded, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
+  },
+  /** 'wrong-contract' (I240, I246): the contract is there and takes other proofs than the ones this page makes. */
+  contractUpdated: {
+    ko: '이 계약이 지금 받는 증명과 이 페이지가 만드는 증명이 달라서 멈췄고, 아무것도 바꾸지 않았어요. 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 주세요. 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'The contract now takes other proofs than the ones this page makes, so this was stopped and nothing changed. The app may have been updated: please reload this page, and if it says the same, tell the app\'s team.',
+  },
+  /** 'unreadable' for the private data itself (I242): not the key, the data. */
+  stateDamaged: {
+    ko: '이 기기에 저장된 비공개 데이터가 손상돼서 읽을 수 없어요. 아무것도 지우지 않았으니 이 기기의 데이터를 지우지 말고, 백업이 있으면 그것으로 복구해 주세요. 없으면 앱 운영자에게 알려 주세요.',
+    en: 'The private data saved on this device is damaged and cannot be read. Nothing was removed: please do not clear this device\'s data, and restore your backup if you have one. If you have none, tell the app\'s team.',
+  },
+  /** 'storage-unavailable' for a store that worked before. */
+  storeFailed: {
+    ko: '이 기기의 저장소가 답하지 않아서 멈췄고, 아무것도 보내지 않았어요. 이 사이트의 데이터는 지우지 말고, 이 페이지를 새로 고친 뒤 다시 해 주세요. 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'The storage of this device did not work, so this was stopped and nothing was sent. Please do not clear this site\'s data; reload this page and try again. If it says the same, tell the app\'s team.',
+  },
+  /** 'app-config': a browser without what the SDK needs. */
+  oldBrowser: {
+    ko: '이 브라우저에는 이 앱에 필요한 기능이 없어서 멈췄고, 아무것도 바꾸지 않았어요. 브라우저를 업데이트하거나 다른 브라우저에서 이 페이지를 열어 주세요.',
+    en: 'This browser lacks something this app needs, so this was stopped and nothing changed. Please update the browser, or open this page in another one.',
+  },
+  /** 'network-down' for a wallet that is not through with the chain yet. */
+  walletSyncs: {
+    ko: '지갑이 아직 네트워크와 맞추는 중이라 멈췄고, 아무것도 보내지 않았어요. 지갑의 동기화가 끝나면 다시 해 주세요.',
+    en: 'Your wallet is still catching up with the network, so this was stopped and nothing was sent. Please try again once the wallet is in sync.',
+  },
+  /** 'app-outdated' for a request that went before (I241): what became of it cannot be read now. */
+  outdatedOpen: {
+    ko: '앞서 보낸 요청이 어떻게 됐는지 이 앱이 읽지 못해요. 네트워크나 체인을 읽어 주는 서버가 새 판으로 바뀐 것 같아요. 기록은 그대로 두었으니 같은 요청을 다시 하거나 이 기기의 데이터를 지우지 마세요. 이 페이지를 새로 고쳐 보고, 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'This app cannot read what became of a request that was sent. The network, or the server that reads the chain, seems to run a new version. The record is kept: please do not make the same request again and do not clear this device\'s data. Reload this page, and if it says the same, tell the app\'s team.',
   },
   /** 'not-sent-yet' after a cancel() that could not be decided (the journal did not answer): the request is as it was. */
   cancelAgain: {
@@ -499,18 +570,18 @@ export const SAY = {
   },
   /** I152: something else was pressed meanwhile. */
   carriedUnsentOther: {
-    ko: '백업 파일에 있던 보내던 요청이 아직 끝나지 않아서 이번 요청은 보내지 않았어요. 그 요청을 다시 눌러 이어서 보내거나, 확인이 끝날 때까지 기다려 주세요(길면 15분쯤).',
-    en: 'A request that was under way in the backup file is not finished, so this one was not sent. Press that earlier request again to go on with it, or wait until it is settled (up to about 15 minutes).',
+    ko: '백업 파일에 있던 보내던 요청이 아직 끝나지 않아서 이번 요청은 보내지 않았어요. 그 요청을 다시 눌러 이어서 보내거나, 확인이 끝날 때까지 기다려 주세요(길어도 {min}분쯤, {at}까지).',
+    en: 'A request that was under way in the backup file is not finished, so this one was not sent. Press that earlier request again to go on with it, or wait until it is settled (about {min} minutes at most, until {at}).',
   },
   /** I174: the same request, that the wallet had taken before it refused it; another one went past it since, so it cannot be sent on. */
   refusedMayLand: {
-    ko: '앞서 누른 같은 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤) 다시 눌러 주세요.',
-    en: 'The wallet took this same request before and refused it later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most).',
+    ko: '앞서 누른 같은 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
+    en: 'The wallet took this same request before and refused it later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most, until {at}).',
   },
   /** The same, but not known whether it had the same arguments. */
   refusedMayLandUnknown: {
-    ko: '앞서 누른 비슷한 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤) 다시 눌러 주세요.',
-    en: 'The wallet took a similar request before and refused it later, so it can still get onto the chain. It is not known whether it was this same one, so this one was not sent; please press again once the check is done (about {min} minutes at most).',
+    ko: '앞서 누른 비슷한 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
+    en: 'The wallet took a similar request before and refused it later, so it can still get onto the chain. It is not known whether it was this same one, so this one was not sent; please press again once the check is done (about {min} minutes at most, until {at}).',
   },
   /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
   earlierGivenUp: {
@@ -562,13 +633,13 @@ export const SAY = {
     en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
   },
   deployChanged: {
-    ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 계약 주소: {address}',
-    en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. Contract address: {address}',
+    ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 계약 주소: {address}',
+    en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. Contract address: {address}',
   },
   // makeBackup() and restoreBackup(): 'previous-call-open' three times, 'refused-landed', 'state-missing', 'backup-older', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
-    ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤) 다시 해 주세요.',
-    en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most).',
+    ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most, until {at}).',
   },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
@@ -614,9 +685,41 @@ export const SAY = {
     ko: '거절됐다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
     en: 'The request that was said to be refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
   },
+  // StartError with setAside (I245): what is so, then NOTE.aside or NOTE.asideReset
+  keyGone: {
+    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았어요.',
+    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed.',
+  },
+  recordGone: {
+    ko: '이 기기에 저장된 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요.',
+    en: 'A record saved on this device is damaged and cannot be read. Nothing was removed.',
+  },
+  /** One entry of a journal: the rest can be read, so the person without a backup is told not to leave it. */
+  entryGone: {
+    ko: '이 기기에 적어 둔 지난 요청의 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요. 백업이 있으면 이 앱의 다른 탭을 닫고 "확인"을 누른 다음 백업으로 복구해 주세요. 예전 데이터는 그대로 두고 새로 시작해요. 백업이 없으면 누르지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s record of an earlier request is damaged and cannot be read. Nothing was removed. If you have a backup, close the other tabs of this app, press "OK" and then restore the backup: the old data stays where it is and the app starts afresh. Without a backup do not press it, and tell the app\'s team.',
+  },
+  networkReset: {
+    ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 새 네트워크에서 쓸 수 없고, 아무것도 지우지 않았어요.',
+    en: 'The network this app is connected to was made anew or is another one. The data on this device belongs to the network before, so it cannot be used on the new one. Nothing was removed.',
+  },
+  asideBack: {
+    ko: '이 기기에서 지금 쓰는 데이터는 다른 네트워크의 것이에요. 이 네트워크에서 쓰던 예전 데이터가 이 기기에 남아 있어요.',
+    en: 'The data this device uses now belongs to another network. The data you had on this network is still on this device.',
+  },
+  /** The same network name and another chain, noticed by a page that is open: the start that follows has the way out. */
+  networkMoved: {
+    ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 여기서 쓸 수 없어요. 보낸 것도 지운 것도 없어요. 앱을 다시 열면 어떻게 하면 되는지 알려 드려요.',
+    en: 'The network this app is connected to was made anew or is another one. The data on this device belongs to the network before, so it cannot be used here. Nothing was sent and nothing was removed. Open the app again and it tells you what to do.',
+  },
+  /** 'undecidable' of an entry from before an upgrade of the network ('cross-era', I37): the chain does not say any more. */
+  beforeUpgrade: {
+    ko: '네트워크가 새 판으로 바뀌기 전에 보낸 요청이라, 체인에 들어갔는지 이제 확인할 수 없어요. 들어갔는지 화면에서 보고, "확인"을 누르면 이 기기의 데이터로 계속해요.',
+    en: 'This request was sent before the network moved to a new version, and nobody can tell now whether it got onto the chain. Look at whether it was done, and press "OK" to go on with the data of this device.',
+  },
   partlyPlain: {
-    ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team.',
+    ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 무엇이 반영됐는지 화면에서 보고, "확인"을 눌러 계속하세요.',
+    en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team. If there is no team, look at what was done, and press "OK" to go on.',
   },
   /** 'done-elsewhere' of a request without private state: there is nothing to bring over. */
   donePlain: {
@@ -645,16 +748,16 @@ export const SAY = {
     en: 'The wallet is locked or refused to send it, so the payment is not on the chain yet. To go on, open your wallet and press the same payment again; the same transaction is sent on, so it does not go out twice.',
   },
   payNodeRefused: {
-    ko: '네트워크가 결제를 받지 않았어요. 같은 결제를 다시 누르면 같은 거래를 한 번 더 보내고, 그래도 안 되면 {min}분쯤 뒤에 새로 결제할 수 있어요.',
-    en: 'The network did not accept the payment. Press the same payment again to send the same transaction once more; if that does not work either, you can make it anew in about {min} minutes.',
+    ko: '네트워크가 결제를 받지 않았어요. 같은 결제를 다시 누르면 같은 거래를 한 번 더 보내고, 그래도 안 되면 {min}분쯤 뒤({at})에 새로 결제할 수 있어요.',
+    en: 'The network did not accept the payment. Press the same payment again to send the same transaction once more; if that does not work either, you can make it anew in about {min} minutes (at {at}).',
   },
   payGone: {
     ko: '결제가 이루어지지 않았어요. 받는 사람에게 나간 것이 없으니 다시 결제해도 괜찮아요.',
     en: 'The payment was not made. Nothing went to the recipient, so it is fine to pay again.',
   },
   payPart: {
-    ko: '결제 가운데 일부만 체인에 들어갔을 수 있어요. 다시 결제하지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the payment may have reached the chain. Please do not pay again and tell the app\'s team.',
+    ko: '결제 가운데 일부만 체인에 들어갔을 수 있어요. 다시 결제하지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 지갑의 내역에서 무엇이 나갔는지 보고, "확인"을 누르세요. 이 결제는 다시 눌러도 또 보내지 않아요.',
+    en: 'Only part of the payment may have reached the chain. Please do not pay again and tell the app\'s team. If there is no team, look in your wallet at what went out and press "OK". This payment is not sent again, whatever is pressed.',
   },
   payMismatch: {
     ko: '이 결제 번호로 받는 사람이나 금액이 다른 결제를 이미 한 적이 있어서 보내지 않았어요. 앱 운영자에게 알려 주세요.',
@@ -680,8 +783,8 @@ export const SAY = {
     en: 'What was done later in the older version of this app is stored apart on this device. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
   },
   networkRestarted: {
-    ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
-    en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
+    ko: '이 백업은 네트워크가 새로 시작되기 전의 것이라 지금 네트워크에서는 쓸 수 없고, 아무것도 바꾸지 않았어요. 버리지는 말고, 지금 네트워크에서는 처음부터 새로 시작해 주세요.',
+    en: 'This backup is from before the network was started over, so it cannot be used on the network of now, and nothing was changed. Keep it, and start from the beginning on this network.',
   },
   // I161-I166. 'backup-first' five times
   confirmFirst: {
@@ -707,8 +810,17 @@ export const SAY = {
     en: 'Now that you have the backup file, the request is sent. Keep this file instead of the older one.',
   },
   notWritten: {
-    ko: '백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요.',
-    en: 'This request was not sent, because the backup could not be written first. Please press again.',
+    ko: '백업을 먼저 저장하지 못해서 이 요청은 보내지 않았어요. 잠시 뒤에 다시 눌러 주세요.',
+    en: 'This request was not sent, because the backup could not be saved first. Please press again in a little while.',
+  },
+  /** 'backup-store-unreachable' (I248): the backup screen asks, with a field for one line of text. */
+  storeWays: {
+    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 지금 계속하려면 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now, type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+  },
+  storeWait: {
+    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
   fileFirstAllow: {
     ko: '브라우저가 백업 파일에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
@@ -876,6 +988,42 @@ export const NOTE = {
     ko: '이 지갑 계정으로 이 기기가 만드는 백업 파일은 앞으로도 이 기기에서 전에 나온 복구 코드를 쓰고, 방금 넣은 코드는 방금 쓴 파일에 계속 필요해요.',
     en: 'Backup files made on this device for this wallet account keep using the recovery code this device showed before; the code you just entered is still needed for the file you just used.',
   },
+  /** 'contract-refused', and the person had ended a request that landed (I244). */
+  closedData: {
+    ko: '이 기기에는 전에 "확인"으로 끝낸 요청의 데이터가 따로 남아 있어요. 그 데이터로 바꿔 다시 해 보려면 "확인"을 누르고 다시 눌러 주세요. 지금 데이터도 남겨 둬요.',
+    en: 'This device still has the data of a request you ended with "OK" before. To try with that data instead, press "OK" and then make the request again. The data you have now is kept too.',
+  },
+  /** I245: what "OK" does beside keyGone, recordGone, networkReset and asideBack. */
+  aside: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 그다음 백업으로 복구해 주세요.',
+    en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. Then please restore your backup.',
+  },
+  asideReset: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 네트워크가 바뀐다는 말을 못 들었으면 누르지 말고 나중에 다시 열어 보세요.',
+    en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. If you were not told of a new network, do not press it and open this page again later.',
+  },
+  asideBack: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 그 데이터로 돌아가요. 지우는 것은 없어요.',
+    en: 'Close the other tabs of this app and press "OK" to go back to it. Nothing is removed.',
+  },
+  /** Stores the app put together itself: nothing here could begin beside them. */
+  asideTeam: { ko: '이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.', en: 'Please do not clear this device\'s data, and tell the app\'s team.' },
+  /** I248: after 'notWritten': a place that stays away must not hold a person for ever. The second one: a program, with nobody at a button. */
+  otherWay: { ko: '계속 이러면 백업 버튼을 눌러 다른 방법을 골라 주세요.', en: 'If this goes on, press the backup button and choose another way.' },
+  otherWayProgram: {
+    ko: '계속 이러면 백업을 두는 곳(backupDir이나 backupStore)이 붙어 있고 자리가 남았는지 봐 주세요. 백업 없이 보내려면 continueWithout()을 불러요.',
+    en: 'If this goes on, check that the place of the backups (backupDir or backupStore) is there and has room. To send without a backup, call continueWithout().',
+  },
+  /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
+  usedElsewhere: {
+    ko: '다른 기기에서 이 앱을 썼다면 새로 만들지 말고, 그 기기의 복구 코드로 먼저 복구해 주세요.',
+    en: 'If you used this app on another device, do not start over here: first restore with that device\'s recovery code.',
+  },
+  /** After "please try again" where nobody can tell why it failed (I240): who to turn to, and the name of the error. */
+  tellIfAgain: {
+    ko: '또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
+    en: 'If it says the same, please tell the app\'s team. (error: {name})',
+  },
   /** restoreBackup(): the device has another signing key for the contract, which was not replaced. */
   otherKey: {
     ko: '계약 관리용 서명 열쇠는 이 기기에 다른 것이 있어서 바꾸지 않았으니 백업 파일을 버리지 마세요.',
@@ -883,40 +1031,62 @@ export const NOTE = {
   },
 } satisfies Record<string, Record<Lang, string>>;
 
-// ACCEPTANCE-RC3 (F9 and the missing advice): what an error says about itself, by the class name (its own or a cause's), so
-// that any copy of the vault or of midnight-js counts. Never by its message, except a failed connection: those have no
-// class of their own in a browser (TypeError 'Failed to fetch' / 'Load failed').
+// ACCEPTANCE-RC3 (F9 and the missing advice): what an error says about itself, by the class name (its own or a cause's), so that any copy of the vault
+// counts. These are this package's and the browser's; the ones of the Midnight packages are in start/sdk-errors.ts (I240). Never by its message, except
+// what has no name of its own: a failed connection in a browser (TypeError 'Failed to fetch' / 'Load failed'), a part of the page that is gone, the
+// ledger's own words for bytes of another version.
 const BY_NAME: Record<string, AdviceCode> = {
   VaultNetworkError: 'store-other-network', VaultForeignNetworkError: 'store-other-network',
-  VaultStateMissingError: 'state-missing', PrivateStateNotFoundError: 'state-missing',
+  VaultStateMissingError: 'state-missing',
   VaultStateMismatchError: 'state-mismatch', VaultRaceError: 'changed-elsewhere', VaultOfflineError: 'network-down',
   VaultConfigError: 'app-config', PrivateStateIdMissingError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
-  PrivateStateDecryptionError: 'device-secret-changed',
-  ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
-  NoAnswerError: 'network-down', InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
+  NoAnswerError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
   OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
+/** They only say that a read or a write failed: a cause that says why wins (I240). */
+const WEAK = new Set(['VaultOfflineError', 'ExportOfflineError', 'ImportOfflineError', 'PrivateStateStorageError']);
 // (Proof Server request failed: the words midnight-js 6 has for it; the ledger's wasm passes them on as text, without the fetch error behind them)
 const NO_CONNECTION = /proof server request failed|fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
-/** The code for an error's own kind, or undefined when neither it nor its causes (at most 5 deep) say. */
-export function codeOfCause(err: unknown): AdviceCode | undefined {
-  let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined;
-  for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
-    if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];
-    if (typeof x.message === 'string' && /\bfailed assert\b/i.test(x.message)) return 'contract-refused'; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold
-    // the recipient of a shielded coin has no encryption key here (additionalCoinEncPublicKeyMappings); the same class also says other things
-    if (x.name === 'ZswapOutputResolutionError' && typeof x.message === 'string' && /encryption public key for recipient/.test(x.message)) return 'recipient-key-missing';
-    if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return 'wallet-locked';
-    if ([x.name, (x as any)._tag, x.code].some((n) => typeof n === 'string' && /\bInsufficientFunds(Error)?$/.test(n)) || (typeof x.message === 'string' && /\binsufficient (funds|dust|balance)\b/i.test(x.message))) return 'not-enough-funds'; // the wallet SDK's tag, a connector's words
-    if (typeof x.message === 'string' && NO_CONNECTION.test(x.message)) return 'network-down';
+/** A part of the page that its server does not have any more (Chrome, Firefox, Safari, webpack): before the words above, which one of them holds too. */
+const PAGE_GONE = /dynamically imported module|importing a module script failed|loading (css )?chunk\b.*\bfailed/i;
+/** The ledger's words for bytes of another version. */
+const OTHER_BYTES = /\bexpected header tag\b|\bunsupported (ledger|transaction|protocol) version\b/i;
+/** I240: what is known of an error, from the outside in, at most 8 causes deep. 'again': it passes by itself. undefined: nobody can tell. */
+/** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). */
+const sameName = (e: any): boolean => typeof e.storedNetwork?.networkId === 'string' && e.storedNetwork.networkId === e.currentNetwork?.networkId;
+export function whyOf(err: unknown): Why | 'again' | undefined {
+  let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined, weak: Why | undefined;
+  for (let i = 0; x && typeof x === 'object' && i < 8; x = x.cause as typeof x, i++) {
+    const words = typeof x.message === 'string' ? x.message : '';
+    if (x.name === 'VaultNetworkError' && sameName(x)) return { code: 'store-other-network', say: 'networkMoved' };
+    if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) { const code = BY_NAME[x.name]; if (!WEAK.has(x.name)) return { code }; weak ??= { code }; continue; }
+    if (/\bfailed assert\b/i.test(words)) return { code: 'contract-refused' }; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold
+    const sdk = meansOf(x); // (by code, class name, tag, or the name inside the ledger's words)
+    if (sdk === 'again') return 'again';
+    if (sdk !== undefined && sdk !== 'unsure' && sdk !== 'after') { const why: Why = typeof sdk === 'string' ? { code: sdk } : { code: sdk[0], say: sdk[1] }; if (!WEAK.has(String(x.name))) return why; weak ??= why; continue; }
+    if (x.type === 'DAppConnectorAPIError' && x.code === 'Disconnected') return { code: 'wallet-locked' };
+    if ([x.name, (x as any)._tag, x.code].some((n) => typeof n === 'string' && /\bInsufficientFunds(Error)?$/.test(n)) || /\binsufficient (funds|dust|balance)\b/i.test(words)) return { code: 'not-enough-funds' }; // the wallet SDK's tag, a connector's words
+    if (x.name === 'ChunkLoadError' || PAGE_GONE.test(words)) return { code: 'app-config', say: 'filesGone' };
+    if (OTHER_BYTES.test(words)) return { code: 'app-outdated' };
+    if (NO_CONNECTION.test(words)) return weak ?? { code: 'network-down' };
   }
-  return undefined;
+  return weak;
+}
+/** The code for an error's own kind, or undefined when neither it nor its causes say. */
+export function codeOfCause(err: unknown): AdviceCode | undefined { const why = whyOf(err); return why === 'again' ? undefined : why?.code; }
+/** Texts that speak of "this request": not for a join, a start or a backup that failed. */
+const PRESS_ONLY = new Set<keyof typeof SAY>(['indexerDown', 'proverRefused', 'proverBusy']);
+const named = (text: string, e: unknown): string => { const n = nameOfError(e); return n === undefined ? text.replace(/ ?\([^()]*\{name\}\)/, '') : text.replaceAll('{name}', n); };
+/** What failed and is no request (start, join, a backup): its own recommendation, or `otherwise` with who to turn to if it happens again. */
+export function adviceForFailure(err: unknown, otherwise: AdviceCode, lang: Lang): Advice {
+  const why = whyOf(err); if (why === undefined || why === 'again') return { kind: 'show', code: otherwise, text: why === 'again' || !['join-failed', 'start-failed', 'backup-failed', 'restore-unfinished'].includes(otherwise) ? textOf(otherwise, lang) : `${textOf(otherwise, lang)} ${named(NOTE.tellIfAgain[lang], err)}` };
+  const code = why.code === 'app-bug' ? 'app-config' : why.code; return { kind: 'show', code, text: why.say && !PRESS_ONLY.has(why.say) ? SAY[why.say][lang] : textOf(code, lang) };
 }
 /** A settle that threw (SettleResult.fault): waiting for the chain will not end these; the others stay 'offline'. */
-const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed', 'state-missing', 'state-mismatch', 'app-config', 'signing-keys-off', 'storage-full']);
+const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed', 'state-missing', 'state-mismatch', 'app-config', 'signing-keys-off', 'storage-full', 'app-outdated', 'unreadable']);
 
 export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
@@ -932,10 +1102,14 @@ export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = fals
   const a = show('not-sent-yet', c);
   return failed ? saying(a, 'cancelAgain', c) : stage === 'turn' ? saying(a, 'walletTurn', c) : stage === 'passed' ? saying(a, 'walletPassed', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
 };
+/** {min} and {at}: how long at most, and until when by this device's clock (an app may give its transactions an hour, and nobody counts 62 minutes). */
+export const inMinutes = (text: string, minutes: number, now = new Date()): string => { const d = new Date(now.getTime() + minutes * 60_000); return text.replaceAll('{min}', String(minutes)).replaceAll('{at}', `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
+/** Until when an open request can still land (I174), in minutes; undefined: its entry does not say. */
+const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number } = {}): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ').replaceAll('{min}', String(c.minutes ?? 12)).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)) };
+  return { ...a, text: inMinutes([what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)) };
 };
 const NTH: Record<Lang, string[]> = { ko: ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'], en: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'] };
 /** I161: a request stopped for the backup: nothing of it was sent. needs: the person has something to do first (the app's backup screen); else pressing again is enough. */
@@ -958,6 +1132,8 @@ export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: A
  */
 /** plain (I56): a call without private state; passed: a later press of the same request went past it. */
 export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boolean; fault?: string; plain?: boolean; passed?: boolean; /** I110: the node refused it, not the wallet. */ node?: boolean }
+/** SettleResult.fault as an error again: "Name", or "Name(reason)" for one whose reason decides (I242). */
+const faultError = (fault: string) => { const m = /^([^()]+)(?:\(([^()]*)\))?$/.exec(fault); return { name: m?.[1] ?? fault, ...(m?.[2] ? { reason: m[2] } : {}) }; };
 /** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
 export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; refusedBy?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
   ...(r.reason !== undefined ? { reason: r.reason } : {}),
@@ -992,8 +1168,8 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   // a broken invariant stopped it (I23): the watch will not get past it; the entry is kept
   if (d.reason === 'invariant') return { advice: show('stopped', c), sendAgain: false };
   // ACCEPTANCE-RC3 #9: not the chain but the store (or the app) stopped it: "it goes on by itself" would be untrue
-  const fault = outcome === 'offline' && d.fault !== undefined && Object.hasOwn(BY_NAME, d.fault) ? BY_NAME[d.fault] : undefined;
-  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };
+  const fault = outcome === 'offline' && d.fault !== undefined ? whyOf(faultError(d.fault)) : undefined;
+  if (fault !== undefined && fault !== 'again' && STAYS.has(fault.code)) return { advice: fault.code === 'app-outdated' ? saying(show(fault.code, c), 'outdatedOpen', c) : fault.say ? saying(show(fault.code, c), fault.say, c) : show(fault.code, c), sendAgain: false };
   switch (outcome) {
     case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };
     case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
@@ -1002,7 +1178,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
     case 'offline': return { advice: auto('offline', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
-    case 'undecidable': return { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
+    case 'undecidable': return d.reason === 'cross-era' ? { advice: saying(show('partly-landed', c), 'beforeUpgrade', c), sendAgain: false } : { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
     case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };
     case 'unreadable': return { advice: show('unreadable', c), sendAgain: false };
     default: return { advice: auto('unknown', c), sendAgain: false };
@@ -1037,6 +1213,9 @@ export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false
     case 'not-allowed': return a('not-sent', 'wallet-permission', false);
     case 'disconnected': return a('not-sent', 'wallet-disconnected', true);
     case 'invalid': return a('not-sent', 'app-bug', false);
+    case 'no-funds': return a('not-sent', 'not-enough-funds', true);
+    case 'syncing': return a('not-sent', 'not-sent', true, 'walletSyncing');
+    case 'network': return a('not-sent', 'other-network', true, 'walletOtherNetwork');
     default: return undefined;
   }
 }
@@ -1080,10 +1259,10 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
     // I47 / I152: this very press sent its own earlier transaction on, or found it sent on: not "this one was not sent"
     if (s?.outcome === 'pending' && s.reason === 'resent' && s.sameRequest === true) return pick({ advice: saying(auto('checking', c), 'sentOn', c), sendAgain: false });
-    if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) return pick({ advice: saying(show('previous-call-open', c), 'carriedUnsentOther', c), sendAgain: false }); // I152
+    if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) { const a = saying(show('previous-call-open', c), 'carriedUnsentOther', c); return pick({ advice: { ...a, text: inMinutes(a.text, minutesOf(s) ?? c.minutes ?? 12) }, sendAgain: false }); } // I152
     if (s?.outcome === 'pending' && s.reason === 'refused-until-ttl' && s.sameRequest !== false) { // I174: until when it can still land
-      const a = saying(show('previous-call-open', c), s.sameRequest ? 'refusedMayLand' : 'refusedMayLandUnknown', c), left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? '');
-      return pick({ advice: { ...a, text: a.text.replaceAll('{min}', String(Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : c.minutes ?? 12)) }, sendAgain: false });
+      const a = saying(show('previous-call-open', c), s.sameRequest ? 'refusedMayLand' : 'refusedMayLandUnknown', c);
+      return pick({ advice: { ...a, text: inMinutes(a.text, minutesOf(s) ?? c.minutes ?? 12) }, sendAgain: false });
     }
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {
@@ -1101,9 +1280,11 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (wasNotSent(e)) {
     const said = adviceForWallet(e, c); if (said) return said;
     // nothing was sent; why decides what to do: try again, or first something else (ACCEPTANCE-RC3: one recommendation each)
-    const why = codeOfCause(e);
-    if (why === undefined) return pick({ advice: show('not-sent', c), sendAgain: true });
-    return { status: 'not-sent', advice: why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : why === 'network-down' && atProver(e) ? saying(show(why, c), 'proverDown', c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
+    const known = whyOf(e);
+    if (known === 'again') return pick({ advice: show('not-sent', c), sendAgain: true });
+    if (known === undefined) return pick({ advice: { ...show('not-sent', c), text: named(SAY.notSentWhy[c.lang], e) }, sendAgain: true }); // I240: once more is safe; whether it helps nobody can say
+    const { code: why, say = why === 'storage-full' ? 'fullNotSent' : why === 'network-down' && atProver(e) ? 'proverDown' : undefined } = known;
+    return { status: 'not-sent', advice: say ? saying(show(why, c), say, c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' || why === 'cancelled' };
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
@@ -1169,7 +1350,7 @@ export const stepsAdvice = (c: AdviceContext, what: 'left' | 'done' | 'changed',
 export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number }
 export const paymentAdvice = (code: AdviceCode, c: AdviceContext, what: keyof typeof SAY, minutes?: number): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: SAY[what][c.lang].replaceAll('{min}', String(minutes ?? 60)) };
+  return { ...a, text: inMinutes(SAY[what][c.lang], minutes ?? 60) };
 };
 /**
  * adviceForOutcome for a payment. sendAgain is true while it is open too: the press sends the same transaction on (I184), and nobody else

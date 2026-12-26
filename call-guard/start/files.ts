@@ -9,6 +9,7 @@ import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal
 import { syncDir } from '../src/journal/file.ts';
 import { linkNew, readOrNull } from '../src/lock/lockfile.ts';
 import type { CopyStore, LockManagerLike, StateCopy } from '../vault/index.ts';
+import type { Aside, AsideStore } from './aside.ts';
 import type { BackupStore } from './place.ts';
 
 const any = () => globalThis.crypto.randomUUID();
@@ -54,6 +55,17 @@ export function fileCopies(dir: string, password: string): CopyStore & { ready()
     },
   };
 }
+
+/** Which folder of a `dir` counts (aside.ts, I245). A file that cannot be read stops the start: the wrong one of two folders must not be opened by a guess. */
+export const asideFile = (f: string, how: NonNullable<AsideStore['how']>): AsideStore => ({
+  how,
+  async get() {
+    const raw = readOrNull(f); if (raw === null) return null; let r: Aside | undefined; try { r = JSON.parse(raw); } catch { /* said below */ }
+    if (r?.v !== 1 || !Number.isInteger(r.now) || typeof r.nets !== 'object' || !r.nets) throw new Error(`call-guard/start/node: ${f} cannot be read. It says which folder beside it counts: put it back, or remove it to go on with the first one`);
+    return r;
+  },
+  async set(r) { const tmp = beside(f, JSON.stringify(r)); try { renameSync(tmp, f); } catch (e) { drop(tmp); throw e; } syncDir(path.dirname(f)); },
+});
 
 /**
  * The database of the official private state store in a folder, for everybody who shares it. That store opens it for every operation

@@ -2,6 +2,7 @@
 // hash), the genesis hash and block 1 (the chain instance, I14: a re-created devnet keeps its genesis). No indexer ids or cursors are kept (0.9). Read fresh every time, never cached.
 import { normGenesis } from './format.ts';
 import { PortableConfigError } from './errors.ts';
+import { graphqlError, httpError } from '../src/chain/schema.ts';
 
 export interface AnchorRead { genesis: string; height: number; blockHash: string; chainTime: string; /** Block 1: its hash and time. Absent: the chain has none yet, or the reader does not give it (then not compared). */ origin?: { hash: string; time: string } }
 export interface AnchorReader { read(): Promise<AnchorRead> }
@@ -12,9 +13,8 @@ export function indexerAnchor(uri: string, timeoutMs = 10_000, fetchImpl: Fetch 
   return {
     async read() {
       const r = await fetchImpl(uri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ block { height timestamp hash } g: block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } }' }), signal: AbortSignal.timeout(timeoutMs) });
-      if (!r.ok) throw new Error(`indexer HTTP ${r.status}`);
-      const j = await r.json();
-      if (j?.errors?.length) throw new Error(`indexer error: ${String(j.errors[0]?.message ?? 'unknown').slice(0, 120)}`);
+      if (!r.ok) throw httpError(r.status);
+      const j = await r.json(), no = graphqlError(j?.errors); if (no) throw no; // (I241)
       const b = j?.data?.block, g = j?.data?.g, b1 = j?.data?.b1;
       if (!Number.isSafeInteger(b?.height) || b.height < 0 || typeof b?.hash !== 'string' || !b.hash || typeof b?.timestamp !== 'number' || !Number.isFinite(b.timestamp)) throw new Error('indexer returned no head block');
       if (typeof g?.hash !== 'string' || !g.hash) throw new Error('indexer returned no genesis hash');

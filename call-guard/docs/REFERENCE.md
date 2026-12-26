@@ -50,14 +50,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 비공개 데이터가 있는 계약의 요청, 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
 | `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요. 파일을 손으로 받는 브라우저에서는 배포, 결제, 단계, 키 교체가 보내기 직전에 이것을 부르고 파일을 받을 때까지(5분) 기다려요. 이때 `need.cancel`이 있어요: 부르면 보내지 않고 끝나요 |
 | `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 파일이에요 |
-| `strict` | `true`면 뒤의 요청도 백업에 담기기 전에는 안 보내요 |
+| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 파일)에서는 모든 요청이 백업에 담긴 뒤에 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
 | `onBackupGate(e)` | 백업 때문에 멈춘 수를 앱이 셀 때만 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
 
-멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
+멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청(`strict: false`)에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
 
@@ -82,7 +82,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
 | `other-account` | 누를 때 지갑이 다른 계정임(I199): 보내지 않았고, 필요한 계정의 주소 앞부분을 말해요 | `show` | 예 |
 | `other-network` | 다른 망의 요청이 남아 있음(`foreign`). 또는 지갑이 앱과 다른 망에 있어 보내지 않음(`wallet`을 준 때, I173: `status: 'not-sent'`, 다시 눌러도 됨) | `show` | 아니요 |
-| `unreadable` | 일지를 읽을 수 없음(`unreadable`) | `show` | 아니요 |
+| `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242) | `show` | 아니요 |
+| `app-outdated` | 네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜(프로토콜 판, 증명 자료의 판, 모양이 다른 인덱서. I240, I241). 보내기 전이면 보내지 않았고, 보낸 뒤면 앱을 올린 다음 확인해요 | `show` | 아니요 |
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
@@ -97,7 +98,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `store-other-network` | 저장소가 다른 망의 것(`VaultNetworkError`). `join`·`joinAsNew`는 열지 않고, 연 뒤에 망이 바뀌었으면 호출이 증명하기 전에 멈춰요(아무것도 안 보냄). 이미 보낸 호출을 저장하지 못한 까닭일 때도 있어요 | `show` | 아니요 |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
-| `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
+| `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음. 노드가 거절한 뒤 계약의 검증 키가 이 페이지의 것과 다르면 "페이지를 새로 고쳐 주세요"예요(I246) | `show` | – |
 | `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 파일), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
@@ -399,7 +400,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **노드의 `1010`을 보고 항목을 바로 지우던 선택 사항을 없앴어요.** 이미 착지한 거래의 사본에도 `1010`이 와서 상태를 잃었어요. 그 옵션을 넘기면 `createCallGuard`가 까닭을 말하고 던져요.
 - **알림은 한 번이에요.** 거절된 호출을 옆으로 옮기다 페이지가 죽으면 같은 호출의 항목이 둘 남는데, 이제 `acknowledge()`나 다음 누름이 표식을 둘 다 지워요. 그리고 `open()`이 앞 거절된 호출의 상태를 저장하지 못해 던질 때 제 항목을 남기지 않아요(보내지 않은 호출을 TTL까지 지켜봤어요). 둘 다 무작위 모델이 찾았어요.
 - **다른 망의 저장소로는 보내지 않아요(I48).** `callTx`·`open()`은 증명·일지 전에, 끊긴 호출을 다시 보내기 전에도 `privateStateProvider.checkNetwork?.()`를 불러요(vault에 있어요). 던지면 아무것도 보내지 않고 `NotSentError`(`cause`가 그 오류)예요. 이 메서드가 없는 저장소는 묻지 않아요.
-- **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등).
+- **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등). 이 기기의 데이터를 다시는 열 수 없으면 `setAside()`도 있어요([START-DETAILS](START-DETAILS.md)).
 - **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.
 - **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 예전 일지도 그대로 열려요. 봉투의 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 "unsupported journal envelope"라고 말해요.
 

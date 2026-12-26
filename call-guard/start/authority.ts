@@ -13,10 +13,10 @@
 //   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
 //         takes no writes just then, says it again when it is opened, and never goes silent;
 //   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests).
-import { TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
+import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
-import { adviceForError, adviceForStall, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
 import { TurnCancelledError } from './wallet.ts';
 import { answered } from './soon.ts';
@@ -84,7 +84,9 @@ export interface AuthorityDeps {
   waits: (row: Recovery) => () => void;
 }
 /** How the keys on their way for one contract stand. none: there is nothing on its way. over: the records that are done with once this was said (I201). */
-type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: string[] };
+type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: string[]; outdated?: boolean };
+/** What may be said after the hand-over: their sentences do not say that nothing was sent. */
+const AFTER = new Set<AdviceCode>(['storage-full', 'store-other-network', 'device-secret-changed']);
 
 export function createAuthority(d: AuthorityDeps) {
   const { vault, ctx } = d, pollMs = d.timing.pollMs ?? 1_000, waitMs = d.timing.waitMs ?? 120_000, margin = d.timing.ttlMarginMs ?? 120_000;
@@ -123,7 +125,7 @@ export function createAuthority(d: AuthorityDeps) {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
     let seen: Awaited<ReturnType<ChainReader['observe']>>, now: AuthorityNow;
-    try { await vault.checkNetwork(); seen = await d.chain.observe(mine.flatMap((x) => x.next.txIds)); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline' }; }
+    try { await vault.checkNetwork(); seen = await d.chain.observe(mine.flatMap((x) => x.next.txIds)); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
@@ -138,7 +140,9 @@ export function createAuthority(d: AuthorityDeps) {
 
   const CODE = { replaced: 'authority-replaced', gone: 'authority-not-replaced', elsewhere: 'authority-elsewhere', open: 'authority-checking', offline: 'authority-checking' } as const;
   const OUTCOME: Record<keyof typeof CODE, Outcome> = { replaced: 'stored', gone: 'dropped', elsewhere: 'conflict', open: 'pending', offline: 'offline' };
-  const row = (address: string, is: keyof typeof CODE): Recovery => ({ key: `authority:${address}`, outcome: OUTCOME[is], detail: `maintenance signing key of ${address}: ${is}`, sendAgain: is === 'gone', advice: say(CODE[is]), authority: { contractAddress: address } });
+  const row = (address: string, is: keyof typeof CODE, outdated = false): Recovery => ({ key: `authority:${address}`, outcome: OUTCOME[is], detail: `maintenance signing key of ${address}: ${is}`, sendAgain: is === 'gone', advice: outdated ? unread() : say(CODE[is]), authority: { contractAddress: address } });
+  /** I241: the chain, or what reads it, is another version now: waiting does not end that. */
+  const unread = (): Advice => ({ ...say('app-outdated'), text: SAY.outdatedOpen[ctx.lang] });
 
   /** Every contract with a key on its way: [] when there is none. A contract being replaced right now, in any tab, is left to that press. */
   /** One at a time: recover() while the watch is looking waits for it and looks itself, or it would pass over that contract and answer too early. */
@@ -149,7 +153,7 @@ export function createAuthority(d: AuthorityDeps) {
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
       if (!s || s.is === 'none') continue;
-      if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push(row(address, s.is)); leave(address, s);
+      if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push(row(address, s.is, s.outdated)); leave(address, s);
     }
     if (rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline')) look();
     return rows;
@@ -168,6 +172,8 @@ export function createAuthority(d: AuthorityDeps) {
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || !spec.compiledContract) throw new Error('call-guard/start: replaceAuthority({ contractAddress, compiledContract })');
     const address = spec.contractAddress.toLowerCase();
     const no = (code: AdviceCode, sendAgain: boolean, error: unknown, status: CallStatus = statusOf(code)): AuthorityOutcome => ({ ok: false, contractAddress: address, status, sendAgain, advice: say(code), error });
+    /** Nothing of it was handed over: the words of any other press (I240). */
+    const notSent = (error: unknown): AuthorityOutcome => ({ ok: false, contractAddress: address, ...adviceForError(error instanceof NotSentError ? error : new NotSentError(String((error as Error)?.message ?? error), { cause: error }), ctx), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
     const why = (m: string) => new Error(`call-guard/start: ${m}`);
     let given = false, held: unknown, over = false, stop = () => {}; const stopped = new Promise<void>((r) => { stop = () => { over = true; r(); }; });
@@ -181,7 +187,7 @@ export function createAuthority(d: AuthorityDeps) {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
-        if (before.is === 'offline') return no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
+        if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
         if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { leave(address, before); return yes(); }
         await drop(address, before.over); // what is left of it would be taken for this one
@@ -218,7 +224,7 @@ export function createAuthority(d: AuthorityDeps) {
         await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = new TurnCancelledError();
         const why_ = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
-        if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
+        if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
           const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);
@@ -226,11 +232,11 @@ export function createAuthority(d: AuthorityDeps) {
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
           if (back && failed !== undefined && last.is === 'open') { look(); return no('authority-refused', true, failed); }
-          if (performance.now() > until) { look(); return no('authority-checking', false, failed ?? why('not on chain yet')); }
+          if (performance.now() > until) { look(); const r = no('authority-checking', false, failed ?? why('not on chain yet')); return last.outdated ? { ...r, status: 'needs-person', advice: unread() } as AuthorityOutcome : r; }
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error, given ? undefined : 'not-sent'); } finally { quiet(); }
+    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { quiet(); }
   }
 
   return { replace, settleAll, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };

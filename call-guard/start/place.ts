@@ -67,8 +67,8 @@ export interface StoreFileDeps {
   known: () => Promise<string | undefined>;
   /** Something of this device was seen there, or the store said that it has it. now: that has changed. */
   there: (now?: boolean) => Promise<boolean>;
-  /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
-  whose: (text: string) => Promise<'old' | 'other'>;
+  /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. 'moved': id() names another place now. */
+  whose: (text: string) => Promise<'old' | 'other' | 'moved'>;
   /** A write that was given up came in all the same: look again. */
   late: () => void;
 }
@@ -103,7 +103,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
     const x = await at.get(id); if (!x) { if (there) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); }
     if (x.version === undefined) throw refuse('get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)');
     const h = await hashOf(x.text), sent = await d.sent();
-    if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; other = h; return 'other'; }
+    if (!sent.includes(h)) { const w = await d.whose(x.text); if (w === 'moved') return look(); if (w === 'other') { seen = null; other = h; return 'other'; } }
     if (!there && sent.includes(h)) await d.there(true);
     return (seen = { version: x.version, state: await d.known() === h ? 'on' : 'empty' });
   };

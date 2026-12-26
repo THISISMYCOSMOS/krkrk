@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of a request that had to wait; once for each
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // nothing is being checked any more: the button is back
-  .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // cannot start, e.g. the wallet is locked
+  .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // with the private data stored here. None: "… restore your backup file first …"
@@ -31,7 +31,7 @@ async function vote(choice: number) {
   sending = true; button(); show('Sending. Approve it in your wallet when it asks.');
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // on whenever pressing something else is fine
-  if (!r.ok) return show(r.advice.text);                    // one sentence per result
+  if (!r.ok) return show(r.advice.text, r.acknowledge);     // one sentence per result
   show(r.earlier ? `Done. ${r.earlier.advice.text}` : 'Done.'); // earlier: what became of the one pressed before
   return r.result;                                          // on chain and saved
 }
@@ -94,14 +94,14 @@ function saveFile(file: File) {
 |---|---|---|
 | Your app gives a `backupStore` | The app's store, by itself ([how, with a server of 52 lines](BACKUP-STORE.en.md)) | The code |
 | No store, Chrome or Edge | One file the person chooses. It is written again by itself | The file and the code |
-| No store, other browsers | The share sheet on a phone, else a download. The first request on a contract, and every deployment, payment, step and key replacement, waits until the file that holds it is saved. For other calls `backupNotice` says how often the data changed since | The file and the code |
+| No store, other browsers | The share sheet on a phone (there is no phone wallet yet; this is for when there is), else a download. The first request on a contract, and every deployment, payment, step and key replacement, waits until the file that holds it is saved. For other calls `backupNotice` says how often the data changed since | The file and the code |
 
 - **Everything is in the backup:** the private data of the account in use, contract signing keys and requests that are not finished. The device that restores it asks the chain and finishes them. It never overwrites newer data.
 - **With a store, this code alone is everything.** Tell people not to enter it on another site: the code is enough to use the data and the signing keys. With a file, have people keep the file and the code in different places.
 - **Whoever runs the store cannot read the content, but sees when it was written and from which internet address.** That can be matched with the transactions on chain. If privacy matters most in your app, give no store and let people use a file. The store need not be trusted with the content; it has to be trusted for being up to date.
 - **Asking for four characters only makes it more likely that the code was written down.** It is no proof. It is asked once per account, and not on a device that was restored.
 - **Backups and codes are separate for each wallet account.** Within one account the code is always the same, and a new device goes on with the code it was restored with. Files whose names have the same four characters open with the same code (`my-dapp-7QK2-…`).
-- **When the store is down:** the first request of a new contract, and a deployment, are not sent (on contracts without private data: only a request before this device's first backup). Later ones wait 3 seconds, go, and the result has `backup: 'behind'`. A payment, and steps on a contract without private data, always wait. When it is certain that a request will not be sent, the wallet's window is not opened either. If the data is worth much, `strict: true` stops those too.
+- **When the store is down:** requests are not sent, and when that is certain the wallet's window is not opened either. A store that says nothing is waited for up to 10 seconds. If it stays away, the backup button asks once through `ask`: save a file, or go on without a backup. Only an app whose requests must go although the store is down writes `strict: false`: they wait 3 seconds, go, and the result has `backup: 'behind'` (a first request, a deployment and a payment still wait).
 - For a person who can save nothing anywhere, give one button that calls `cg.continueWithout()`. Requests then go without a backup, and the notice keeps saying so. When another device goes on with this data, the first press only says what that means (`changed-elsewhere`), and it takes one more to go on. So do show the sentence it gives back.
 - To be reminded only, as before, write `backup: 'remind'` and put `makeBackup()` and `keepBackup()` on buttons ([more](START-DETAILS.en.md#automatic-backup)).
 

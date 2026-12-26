@@ -7,7 +7,7 @@
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
-import { NotSentError, wasNotSent, wasRefused, markRefused } from './core/errors.ts';
+import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged } from './core/errors.ts';
 import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
@@ -15,6 +15,7 @@ import { requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Requ
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
+import { schemaFault } from './chain/schema.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkRelease, checkTold, checkTaken, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
@@ -1050,7 +1051,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const answer = await chain.observe(e.txIds!);
       if (e.network && !answer.network) return { ok: false, why: 'the chain reader gave no network (genesis hash) with its answer' };
       return { ok: true, answer, network: answer.network };
-    } catch (err) { return { ok: false, why: why(err) }; }
+    } catch (err) { const fault = schemaFault(err); return { ok: false, why: why(err), ...(fault ? { fault } : {}) }; } // I241
   }
 
   /**
@@ -1160,7 +1161,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function readStored(e: JournalEntry, what: string): Promise<{ ok: true; hash: string; outOfRange?: JournalValueError } | { ok: false; outcome: 'foreign' | 'offline'; detail: string }> {
     if (stateless(e)) return { ok: true, hash: NO_STATE }; // I56: there is none, and the store is not asked
     const gate = await scopeHere(`before ${what} reads its private state`); if (!gate.ok) return gate;
-    const stored = await ps(e.contractAddress).get(e.privateStateId);
+    // I242: a value that is damaged says nothing against the state this very call was made on: a call that landed is saved over it, or nothing would ever end it
+    let stored: unknown; try { stored = await ps(e.contractAddress).get(e.privateStateId); } catch (err) { if (what !== 'settling' || !isDamaged(err) || typeof e.prevHash !== 'string') throw err; const g = await scopeHere(`while ${what} read its private state`); return g.ok ? { ok: true, hash: e.prevHash } : g; }
     const gate2 = await scopeHere(`while ${what} read its private state`); if (!gate2.ok) return gate2;
     try { assertJournalable(stored, 'stored private state'); return { ok: true, hash: stateHash(stored) }; }
     catch (err) { if (!(err instanceof JournalValueError)) throw err; return { ok: true, hash: `out-of-range:${err.path}`, outOfRange: err }; }
@@ -1250,7 +1252,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const reason = after ? 'refused-landed' as const : mark && isUntoldMark(e) ? 'landed-untold' as const : reasonNow(e, d); // (not marked: the write failed, the next pass does it)
     const retryAfterMs = (!mayResend || e.carriedTx) && d.reason === 'not-on-chain' && !o.pre && o.chain.ok ? askSoon(e, o.chain.answer.time, d.retryAfterMs) : d.retryAfterMs;
     return { outcome: d.outcome, detail: pre + d.detail + callInfo(found) + rm.note, journal: rm.journal, retryAfterMs, found,
-      ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(reason !== undefined ? { reason } : {}) };
+      ...(!o.pre && !o.chain.ok && o.chain.fault ? { fault: o.chain.fault } : {}), ...(d.outcome === 'conflict' || d.outcome === 'undecidable' ? { storedHash: shown } : {}), ...(chainTime !== undefined ? { chainTime } : {}), ...(reason !== undefined ? { reason } : {}) };
   }
   /** I47: a call whose last hand-over the wallet refused after callTx had answered. */
   const refusedLast = (e: JournalEntry) => !!e.noResend || refusedHere(e);
@@ -1363,7 +1365,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         end = Math.max(end, performance.now() + waitMs);
       }
       const c: Look = await within(end - performance.now() + lookupMs, look(e)) ?? { ok: false, why: 'no answer from the chain before the wait ended' };
-      if (c.ok || !last?.ok) last = c; // keep the latest explicit answer over a later failure
+      if (c.ok || !last?.ok || c.fault) last = c; // keep the latest explicit answer over a later failure, except one that no waiting ends (I241)
       if (c.ok && c.answer.found) return { seen: c, answer };
       if (performance.now() + pollMs >= end && (told || !answer)) return { seen: last, answer };
     }
@@ -1689,14 +1691,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     for (;;) {
       const at = clock.mono(), wall = clock.wall();
       const open: string[] = [];
-      let left = 0; let noAnswer: string | undefined;
+      let left = 0; let noAnswer: string | undefined, fault: string | undefined;
       for (const k of keys) {
         const s = await journal.get(k);
         if (!s) continue;
         open.push(k);
         const c = await look(s);
         left = Math.max(left, refusedSettleMs - waitedSince(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined));
-        if (!c.ok) { noAnswer = c.why; continue; }
+        if (!c.ok) { noAnswer = c.why; fault = c.fault; continue; }
         if (!landedShown(s, c.answer.found)) continue;
         const t = performance.now();
         const r = heard(past, s, await reopened(s, await settleOrKeep(s, () => settle(s, held, c, false, !past.told)))); // told: it stops this call right below
@@ -1705,7 +1707,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         throw new RefusedCallLandedError(s, x);
       }
       if (left <= 0) {
-        if (noAnswer !== undefined) throw new NotSentError(`call-guard: cannot ask the chain about the earlier call on this private state that the wallet refused, right before this call's bytes go (${noAnswer}); not submitted, try again`);
+        if (noAnswer !== undefined) throw new NotSentError(`call-guard: cannot ask the chain about the earlier call on this private state that the wallet refused, right before this call's bytes go (${noAnswer}); not submitted, try again`, fault ? { cause: Object.assign(new Error(noAnswer), { name: fault }) } : undefined);
         return open;
       }
       await clock.sleep(Math.min(pollMs, left));
@@ -2347,10 +2349,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   const shownHash = (r: Settled) => (r.storedHash !== undefined ? { storedHash: r.storedHash } : {});
   const reasonOf = (r: { reason?: SettleReason; fault?: string }) => ({ ...(r.reason !== undefined ? { reason: r.reason } : {}), ...(r.fault !== undefined ? { fault: r.fault } : {}) });
-  /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). */
+  /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). "(malformed)" behind it: a stored value that is damaged (I242). */
   const faultOf = (err: unknown): { fault?: string } => {
     for (let x = err as { name?: unknown; cause?: unknown } | null | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
-      if (typeof x.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: x.name };
+      if (typeof x.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
     }
     return {};
   };

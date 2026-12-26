@@ -200,6 +200,13 @@ ok('I187: another device with the backup knows the steps that are done, says how
   // without private state, on another device
   const v = world({ later: true, plain: true }), p = await v.page(true); await p.c.steps(NAME, THREE); const f = await p.s.makeBackup(); if (!f.ok) throw 0; p.s.stop(); for (const id of v.a.made.keys()) statuses.set(id, 'FailFallible'); lands(v.io); edit(v.io, (x) => { x.landOnSubmit = true; });
   v.d = new Device(v.io); const b = await openOn(v.d, v.a); assert.ok((await b.restoreBackup(f.file, f.code)).ok); b.stop(); const q = await v.again(); for (let i = 0; i < 2; i++) { const r = no(await q.c.steps(NAME, THREE)); assert.deepEqual([r.step, r.advice.code, r.sendAgain], [1, 'partly-landed', false]); } assert.equal(v.a.made.size, 1); statuses.clear(); q.s.stop();
+  // I244: the person ends it ("OK"): the step is made anew at the next press, once. Where the guard has it, where only the record of the steps does, and without private state
+  for (const how of ['row', 'press', 'record', 'plain'] as const) {
+    const y = world({ later: true, ...(how === 'plain' ? { plain: true } : {}) }), one = await y.page(true); await one.c.steps(NAME, THREE); for (const id of y.a.made.keys()) statuses.set(id, 'FailFallible'); lands(y.io); edit(y.io, (x) => { x.landOnSubmit = true; });
+    let page = one; if (how === 'record') { one.s.stop(); y.d.journal.m.clear(); page = await y.again(); }
+    const r = no(await page.c.steps(NAME, THREE)); assert.deepEqual([r.advice.code, typeof r.acknowledge], ['partly-landed', 'function'], how); const row = (await page.s.recover()).find((x) => x.advice.code === 'partly-landed'); assert.equal(!!row, how !== 'record', how);
+    await (how === 'row' ? row!.acknowledge! : r.acknowledge!)(); assert.deepEqual((await page.s.recover()).map((x) => x.advice.code), [], how); assert.equal(y.a.made.size, 1); const all = await page.c.steps(NAME, THREE); assert.ok(all.ok, `${how}: ${(all as any).advice?.code} ${(all as any).error}`); assert.equal(y.a.made.size, 4, how); page.s.stop(); statuses.clear();
+  }
   ok('a step that landed in part stops there, and nothing after it is called; also where only the record of the steps knows it');
 }
 

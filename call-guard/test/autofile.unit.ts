@@ -101,7 +101,7 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Disk(); let code = '';
 }
 { // what the wallet or the disk is short of
   const w = memoryWorld(); const hooks: Hooks = {}; const s = await device(w, 'F').open(hooks); const call = await begin(s);
-  for (const [e, c] of [[Object.assign(new Error('x'), { name: '(FiberFailure) Wallet.InsufficientFunds' }), 'not-enough-funds'], [Object.assign(new Error('Insufficient Funds: could not balance dust'), { code: 'InternalError', type: 'DAppConnectorAPIError' }), 'not-enough-funds'], [Object.assign(new Error('x'), { name: 'QuotaExceededError' }), 'storage-full']] as const) {
+  for (const [e, c] of [[new Error('insufficient dust to pay the fee'), 'not-enough-funds'], [Object.assign(new Error('x'), { name: '(FiberFailure) Wallet.InsufficientFunds' }), 'not-enough-funds'], [Object.assign(new Error('Insufficient Funds: could not balance dust'), { code: 'InternalError', type: 'DAppConnectorAPIError' }), 'not-enough-funds'], [Object.assign(new Error('x'), { name: 'QuotaExceededError' }), 'storage-full']] as const) {
     hooks.balance = Promise.reject(e); hooks.balance.catch(() => {}); const r = await call.vote('a'); assert.deepEqual([r.ok, r.status, r.advice?.code, r.sendAgain], [false, 'not-sent', c, true]); assert.match(r.advice.text, /not sent/);
   }
   hooks.balance = undefined; assert.ok((await call.vote('a')).ok); s.stop();

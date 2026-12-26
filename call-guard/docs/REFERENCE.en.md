@@ -50,14 +50,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a file |
-| `strict` | `true`: later requests do not go either before the backup holds them |
+| `strict` | not given: where the page writes the backup itself (a store, a chosen file) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
 | `onBackupGate(e)` | Only for an app that counts how often the backup stopped a press |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
 
-The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup has `backup: 'behind'`. So does the result of `steps`.
+The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 
 ### Advice codes of the start path (`advice.code`)
 
@@ -82,7 +82,8 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
 | `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes |
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
-| `unreadable` | the journal cannot be read (`unreadable`) | `show` | no |
+| `unreadable` | the journal or the stored data is damaged and there is no second copy (`unreadable`, I242) | `show` | no |
+| `app-outdated` | the network is on a version this app's parts do not know (protocol, proving data, an indexer of another shape; I240, I241). Before the hand-over nothing was sent; after it, the updated app finds out | `show` | no |
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
@@ -97,7 +98,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `store-other-network` | the store belongs to another network (`VaultNetworkError`): `join` and `joinAsNew` do not open it, and a call stops before proving when the network changed after opening (nothing sent). Also the reason a call already sent could not be saved | `show` | no |
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
-| `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
+| `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
@@ -279,7 +280,7 @@ What the independent acceptance found in rc3 ([ACCEPTANCE-RC3](https://github.co
 - **The option that deleted an entry on a node's `1010` is gone.** A copy of a transaction already in a block gets `1010` too, so it lost landed states. Passing it makes `createCallGuard` throw with the reason.
 - **Told once.** A page that died while a refused call was moved aside left two entries of that call; `acknowledge()` or the next press now clears both markers. And `open()` no longer leaves its own entry when it throws because the state of an earlier refused call could not be saved (that never-sent call was watched to its TTL). The random model found both.
 - **Nothing is sent with a store of another network (I48).** `callTx` and `open()` call `privateStateProvider.checkNetwork?.()` (the vault has it) before anything is journaled or proved, and so does sending a cut-off call again. If it throws, nothing is sent: `NotSentError` with that error as `cause`. A store without the method is not asked.
-- **`StartError`.** `startCallGuard()` throws it with one `advice` (`wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, ...).
+- **`StartError`.** `startCallGuard()` throws it with one `advice` (`wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, ...). Where this device can never open its data again it has `setAside()` too ([START-DETAILS](START-DETAILS.en.md)).
 - **The journal password opens in either Unicode form (NFC, NFD).** Entries are sealed with the password as typed; the other form is tried only to read. Older journals open as before. An envelope naming another `kdf` or `it` is reported as "unsupported journal envelope", not as a wrong password.
 - **`JournalValueError.path` never holds an object's key names** (they can be secret): `nextPrivateState{#1}[0]` is the first item under the object's first key (`Object.keys(state)[0]`). Every error class has its own `name`.
 

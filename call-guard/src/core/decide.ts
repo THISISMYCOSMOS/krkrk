@@ -89,7 +89,7 @@ export const landedShown = (e: { fallibleIn?: readonly number[] }, found: ChainA
  */
 export type Observation =
   | { pre: true; ownerAlive: boolean; scope?: string; era?: string }
-  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string }; storedHash?: string; scope?: string; era?: string };
+  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string; /** I241: it answered, and this version cannot read it (a class name). */ fault?: string }; storedHash?: string; scope?: string; era?: string };
 
 /** B8: the ledger era call-guard builds and reads today (midnight-js CURRENT_LEDGER_ERA for ledger-v9). */
 export const LEDGER_ERA = 'v9';

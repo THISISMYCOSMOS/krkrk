@@ -10,7 +10,8 @@ import { META, VaultNetworkError, VaultForeignNetworkError, VaultStateMissingErr
 import { fromVault, exportBackup, inspectBackup, importBackup } from '../portable/index.ts';
 import { openFile, sealPayload } from '../portable/inner.ts';
 import { MemoryJournalStore, createCallGuard, wasNotSent } from '../src/index.ts';
-import { startCallGuard } from '../start/index.ts';
+import { startCallGuard, StartError } from '../start/index.ts';
+import { SAY } from '../start/advice.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { memoryLocks } from '../vault/index.ts';
 import { env, open, bare, rawRows, check, summary, ADDR_A, G1, G2, PW, type Env } from './vault.helpers.ts';
@@ -151,7 +152,7 @@ await check('start: join() and joinAsNew() on a store of another network -> advi
     assert.equal(j.advice.code, 'store-other-network'); assert.ok(j.error instanceof VaultNetworkError);
   }
   s2.stop(); edit(io, (w) => { w.genesis = 'cd'.repeat(32); });
-  const s3 = await start(); const j3 = await s3.join(spec); assert.equal(j3.ok, false); s3.stop();
+  await assert.rejects(start(), (e: any) => e instanceof StartError && e.advice.code === 'store-other-network' && e.cause instanceof VaultNetworkError); // I245: the network itself was made anew: said at the start
   assert.equal(Object.keys(io.read().landed).length + Object.keys(io.read().mempool).length, 0, 'nothing was sent');
   edit(io, (w) => { delete w.genesis; });
   const s4 = await start(); assert.equal((await s4.join(spec)).ok, true); assert.deepEqual(await s4.vault.open(ADDR, PSID), { votes: 0, secret: 's' }); s4.stop();
@@ -184,7 +185,7 @@ await check('I48 start: the network changes after join(): a call sends nothing, 
   const spec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
   const j = await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.equal(j.ok, true); if (!j.ok) return;
   origin = B1b;
-  const r: any = await j.contract.callTx.vote(1n); assert.equal(r.ok, false, JSON.stringify(r)); assert.equal(r.advice.code, 'store-other-network'); assert.equal(wasNotSent(r.error), true);
+  const r: any = await j.contract.callTx.vote(1n); assert.equal(r.ok, false, JSON.stringify(r)); assert.equal(r.advice.code, 'store-other-network'); assert.equal(r.advice.text, SAY.networkMoved.en); assert.equal(wasNotSent(r.error), true);
   s.stop(); assert.equal(Object.keys(io.read().landed).length + Object.keys(io.read().mempool).length, 0, 'nothing was sent');
 });
 

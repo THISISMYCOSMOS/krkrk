@@ -506,7 +506,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X99', name: 'REPORT §3 H9: callTx가 노드가 돌려준 tx id를 적지 않음 (inspect가 준 것만)', inv: 'I21', patches: [
     { file: G, from: 'nid === null || entry.txIds!.includes(nid) ? entry.txIds : [nid, ...entry.txIds!]', to: 'entry.txIds' }] },
   { id: 'X100', name: 'REPORT §3 H6: 착지 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음', inv: 'I7/I17', patches: [
-    { file: G, from: 'if (c.ok || !last?.ok) last = c;', to: 'last = c;' }] },
+    { file: G, from: 'if (c.ok || !last?.ok || c.fault) last = c;', to: 'last = c;' }] },
   { id: 'X101', name: "REPORT §3 H5b: confirmKept가 id를 비교하지 않음 (다른 호출의 항목도 'kept'; 런타임 검사도 뺌)", inv: 'I31', patches: [
     { file: G, from: 'now.id === e.id;\n    const wrote', to: 'true;\n    const wrote' },
     { file: G, from: "if (there) { checkCleanupClaim('kept', now, e.id); return wrote", to: 'if (there) { return wrote' }],
@@ -576,9 +576,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X131', name: 'ACCEPTANCE-RC3: 지갑이 잠겨도 권고 없이 그대로 던짐 (계정 이름 "undefined"로도 시작)', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "  const accountId = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const accountId = String(await wallet.getCoinPublicKey());' }] },
   { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SA, from: 'if (typeof x.name === \'string\' && Object.hasOwn(BY_NAME, x.name)) return BY_NAME[x.name];', to: '' }] },
+    { file: SA, from: "export function codeOfCause(err: unknown): AdviceCode | undefined { const why = whyOf(err); return why === 'again' ? undefined : why?.code; }", to: 'export function codeOfCause(err: unknown): AdviceCode | undefined { return undefined; }' }] },
   { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SA, from: "  if (fault !== undefined && STAYS.has(fault)) return { advice: show(fault, c), sendAgain: false };\n", to: '' }] },
+    { file: SA, from: "if (fault !== undefined && fault !== 'again' && STAYS.has(fault.code)) return { advice: fault.code === 'app-outdated'", to: "if (false as boolean && fault !== undefined && fault !== 'again') return { advice: fault.code === 'app-outdated'" }] },
   { id: 'X134', name: 'ACCEPTANCE-RC3 #9: 정리가 던진 오류의 이름을 결과에 안 실음 (앱이 까닭을 모름)', inv: '시작 길', tests: START_TESTS, patches: [
     { file: G, from: "journal: 'kept', ...faultOf(err) };", to: "journal: 'kept' };" }] },
   { id: 'X135', name: 'ACCEPTANCE-RC3: 없는 계약 주소를 먼저 묻지 않음 (join()이 끝없이 기다리거나 백업을 찾으라 함)', inv: '시작 길', tests: START_TESTS, patches: [

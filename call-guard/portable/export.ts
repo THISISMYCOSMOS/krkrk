@@ -107,7 +107,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   if (!await passwordOk(o.password)) throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: 'PasswordValidationError' });
 
   let anchor: AnchorRead;
-  try { anchor = await anchorOf(o).read(); } catch (err) { throw new ExportOfflineError(String((err as Error)?.message ?? err)); }
+  try { anchor = await anchorOf(o).read(); } catch (err) { throw new ExportOfflineError(String((err as Error)?.message ?? err), err); }
   const vault = o.vault, scope = vault.scope;
   const vnet = await vault.network();
   const here: NetworkIdentity = { networkId: o.networkId, genesis: normGenesis(anchor.genesis), ...(anchor.origin ? { origin: anchor.origin.hash } : {}) };

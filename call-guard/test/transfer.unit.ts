@@ -189,7 +189,8 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
     const v = world(true), segments = [1, 2, 3].map((id) => ({ id, success: !(failed as readonly number[]).includes(id) })), chain = { ...chainOf(v.io) }, observe = chain.observe; chain.observe = async (ids: string[]) => { const x = await observe(ids); return x.found ? { ...x, found: { ...x.found, segments } } : x; };
     const vs = await v.open({ chain: chain as any, tools: { paidIn: async () => paidIn && [...paidIn] } }); await pay(vs); statuses.set(v.d.handed[0], 'FailFallible'); block(v.io); edit(v.io, (x) => { x.landOnSubmit = true; });
     if (none) { assert.deepEqual(line(await vs.recover()).map((x) => x.slice(0, 3)), [['dropped', 'did-not-land', true]]); yes(await pay(vs)); assert.equal(v.d.asked, 2); vs.stop(); continue; }
-    for (const ms of [0, 2 * HOUR]) { expire(v.io, ms); const x = await pay(vs); assert.deepEqual([said(x)[1], no(x).sendAgain, v.d.handed.length, v.d.asked], ['partly-landed', false, 1, 1], `${paidIn} ${failed}`); } vs.stop();
+    for (const ms of [0, 2 * HOUR]) { expire(v.io, ms); const x = await pay(vs); assert.deepEqual([said(x)[1], no(x).sendAgain, v.d.handed.length, v.d.asked], ['partly-landed', false, 1, 1], `${paidIn} ${failed}`); }
+    { const row = (await vs.recover())[0]; assert.equal(row.advice.code, 'partly-landed'); await row.acknowledge!(); assert.deepEqual(await vs.recover(), [], 'I244: seen, and not said at every start any more'); const x = await pay(vs); assert.deepEqual([said(x)[1], no(x).sendAgain, v.d.handed.length, v.d.asked], ['partly-landed', false, 1, 1], 'and never sent again'); } vs.stop();
   }
   statuses.clear();
   ok('applied in part: never sent again, and the person is told to ask the app; failed as a whole: held until its TTL is over');
