@@ -14,7 +14,7 @@ import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
 import pkg from '../package.json' with { type: 'json' };
-import { H, ABSENT, OPAQUE, digestOf } from './hash.ts';
+import { H, ABSENT, OPAQUE, digestOf, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
 import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
@@ -81,8 +81,9 @@ export interface Vault extends SigningKeyMembers {
    * I83, I84: this vault for code that is not the guard's (what ./start hands to the app): set() over a state this view has not
    * read as it is stored now -> VaultUnreadOverwriteError, nothing written; every value it replaces or removes is kept. The same for a
    * contract's signing key, and for an import that overwrites (I204). own: ids that are not the app's: it cannot write or clear them.
+   * landed: did this app hand a transaction over by itself? Then a set() may be what came of it, and is not refused for its kind (V-I20).
    */
-  forApp(o?: { own?: (privateStateId: string) => boolean }): Vault;
+  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean }): Vault;
   /** I204: the signing key the app last replaced or removed here, or null. */
   keptSigningKey(contractAddress: string): Promise<unknown | null>;
   /** I84: the value the app last replaced or removed here, or null. */
@@ -408,8 +409,15 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     await writeRow(slot.metaRow, next);                                                      // ⑤
     return next;
   };
+  /** V-I20: a value that no journal, backup or copy can hold is not taken. Where the call that led to it may have landed (landed), it is: the ledger would be ahead of this device otherwise. */
+  const carried = (slot: Slot, value: unknown, landed: boolean) => {
+    const bad = uncarried(value); if (!bad) return;
+    if (!landed) throw bad;
+    emit({ kind: 'warning', code: 'not-carried', key: slot.key, detail: `stored, but it holds ${bad.kind} at ${bad.path}: no backup, archive or second copy can have it, and the next guarded call is refused` });
+  };
   const writeSlot = async (slot: Slot, value: unknown, via: Via) => {
     await beforeWrite();
+    carried(slot, value, true); // (set() of the official provider: midnight-js calls it after the call is on chain)
     return withKey(slot, async () => {
       await assertNetwork();
       const { meta } = await settle(slot);
@@ -508,6 +516,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const ok = expect === null ? d === null && s === null : !!cur && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
       if (!ok) throw new VaultRaceError(slot.key, expect, cur);                     // V-I10: nothing written
       const h = H(state);
+      carried(slot, state, false);
       if (mode === 'copy') {
         if (h !== point.stateHash) throw new InvalidArgumentError(`call-guard vault: ${what} point.stateHash does not match the state`);
         const nx = withHash({ v: 2, root: point.root, lineage: point.lineage, generation: point.generation, ancestry: [...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX), ...(point.by ? { by: point.by } : {}), ...(point.past ? { past: point.past.slice(0, ANCESTRY_MAX) } : {}), stateHash: h, updatedAt: '' }, h);
@@ -559,6 +568,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const createIn = async (contractAddress: string, privateStateId: string, initial: unknown): Promise<{ state: unknown; meta: KeyMeta }> => {
     if (initial === null || initial === undefined) throw new InvalidArgumentError('call-guard vault: create() needs a state (null / undefined would be a removal)');
     const slot = stateSlot(addrOf(contractAddress), privateStateId);
+    carried(slot, initial, false);
     await refreshNet();
     return withKey(slot, async () => {
       await assertNetwork();
@@ -568,13 +578,14 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     });
   };
   const updateIn = (contractAddress: string, privateStateId: string, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions) => updateSlot(stateSlot(addrOf(contractAddress), privateStateId), fn, o);
-  const updateSlot = async (slot: Slot, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions): Promise<{ state: unknown; meta: KeyMeta }> => {
+  const updateSlot = async (slot: Slot, fn: (cur: unknown, meta: KeyMeta | null) => unknown, o?: UpdateOptions, landed = false): Promise<{ state: unknown; meta: KeyMeta }> => {
     await beforeWrite();
     return withKey(slot, async () => {
       await assertNetwork();
       const { meta, state } = await settle(slot);
       if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
       const next = await fn(state ?? null, meta);          // fn throws -> nothing written
+      if (next !== state) carried(slot, next, landed);
       if (o?.keep && meta && meta.stateHash !== OPAQUE && meta.stateHash === H(next)) return { state: next, meta }; // the same value: no change to keep the one before for
       return { state: next, meta: await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
     });
@@ -636,7 +647,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const saw = <T>(key: string, v: T, m: KeyMeta | null): T => { read.set(key, mark(v, m)); return v; };
       const over = (slot: Slot, { meta, state }: { meta: KeyMeta | null; state: unknown }) => { if (state !== null && state !== undefined && read.get(slot.key) !== mark(state, meta)) throw new VaultUnreadOverwriteError(slot.key); };
       const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
-      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const r = await updateSlot(slot, fn, { ...o, keep: true }); return saw(slot.key, r.state, r.meta); };
+      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const r = await updateSlot(slot, fn, { ...o, keep: true }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
       /** A value put where one may be: only over the one this view knows, or the same one again. */
       const put = (slot: Slot, v: unknown) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
       const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };

@@ -55,8 +55,8 @@ await check('I80: a write the store refused leaves no copy; a copy that cannot b
   await assert.rejects((await d.open({ networkId: 'other' })).v.forContract(A).set(ID, at(7)), VaultNetworkError); assert.deepEqual(await (await d.open()).v.open(A, ID), at(2), 'refused for its network: not in the copies either');
 });
 await check('I83: a value without a hash (a Map) is told by its point in the history: unread is refused, read or written by this view is not', async () => {
-  const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A), m = (x: string) => ({ m: new Map([[1, x]]) });
-  await app.create(A, ID, m('first')); await c.set(ID, m('mine')); await c.set(ID, m('mine too')); await p.v.forContract(A).set(ID, m('landed'));
+  const d = new Disk(), p = await d.open(), app = p.v.forApp({ landed: () => true }), c = app.forContract(A), m = (x: string) => ({ m: new Map([[1, x]]) }); // (landed: V-I20 does not refuse the kind)
+  await c.set(ID, m('first')); await c.set(ID, m('mine')); await c.set(ID, m('mine too')); await p.v.forContract(A).set(ID, m('landed'));
   await assert.rejects(c.set(ID, m('stale')), VaultUnreadOverwriteError); assert.deepEqual(await app.open(A, ID), m('landed')); await c.set(ID, m('knowing')); await c.get(ID); await c.set(ID, m('again'));
 });
 await check('I83: a value that came back is another point: what was derived from the first one is not written over the last; the app can still write what is there', async () => {

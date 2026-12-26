@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
-const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', ACCOUNT = ['test/account.unit.ts'];
+const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -76,6 +76,12 @@ const MUTATIONS: Mutation[] = [
   one('G42', 'I206', '배포는 돌려주기 전에 지움', BACK, D, "    if (mark) tell(mark.key, mark.id);", "    if (mark) await acknowledged(mark.key, mark.id);"),
   one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "telling.add(clears(result));", ""),
   one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, S, "if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue;", "break;"),
+  // V-I20: what no backup can hold is refused at the write
+  one('G45', 'V-I20', '첫 상태가 백업에 못 담는 값인데 받음', VAULT, V, "    carried(slot, initial, false);\n", ""),
+  one('G46', 'V-I20', '앱이 쓰는 값이 백업에 못 담는 것인데 받음', VAULT, V, "      if (next !== state) carried(slot, next, landed);\n", ""),
+  one('G47', 'V-I20', '들어간 호출의 결과일 수 있는데 거절함', VAULT, V, "if (!landed) throw bad;", "throw bad;"),
+  one('G48', 'V-I20', '백업에 못 담는 값을 저장하고 말하지 않음', VAULT, V, "    carried(slot, value, true); // (set()", "    // (set()"),
+  one('G49', 'V-I20', '백업에 못 담는 값을 가져옴', VAULT, V, "      carried(slot, state, false);\n", ""),
 ];
 
 

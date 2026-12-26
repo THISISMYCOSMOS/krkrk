@@ -1,5 +1,6 @@
 // 0.4: H(S) = 'absent' for null/undefined, stateHash(S) inside I26 (assertJournalable), 'opaque' outside it.
-// 'opaque' values are stored and counted like any other (V-I8); only hashing, backup and judgement need I26.
+// 'opaque' values that came in by a way that cannot be refused are stored and counted like any other (V-I8); hashing, the journal, a backup and
+// the second copy need I26, so the vault takes no new one where it can say no (V-I20).
 import { stateHash, assertJournalable, JournalValueError } from '../src/browser.ts';
 
 export const ABSENT = 'absent';
@@ -7,8 +8,12 @@ export const OPAQUE = 'opaque';
 
 export function H(s: unknown): string {
   if (s === null || s === undefined) return ABSENT;
-  try { assertJournalable(s); } catch (e) { if (e instanceof JournalValueError) return OPAQUE; throw e; }
-  return stateHash(s);
+  return uncarried(s) ? OPAQUE : stateHash(s);
+}
+/** V-I20: why the journal, a backup and the second copy cannot hold this value, or null. The one place that says so: a codec that learns more changes it here. */
+export function uncarried(s: unknown): JournalValueError | null {
+  if (s === null || s === undefined) return null;
+  try { assertJournalable(s, 'the private state'); return null; } catch (e) { if (e instanceof JournalValueError) return e; throw e; }
 }
 
 /** 0.10.1: SHA-256 (hex) of the sorted `key:lineage:generation:stateHash` lines, joined by '\n'. */

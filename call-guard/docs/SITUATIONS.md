@@ -486,7 +486,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.more.unit.ts` `[b.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `network-down > (in time)` | `situations.more.unit.ts` `[b.first.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (backup: backup-failed) > not-sent backup-first again` | `situations.more.unit.ts` `[b.first.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `app-config > joined` | `situations.more.unit.ts` `[b.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.first.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 

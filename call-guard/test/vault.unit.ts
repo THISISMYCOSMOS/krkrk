@@ -195,6 +195,24 @@ await check(`V-I8: Map / Set / Date / Buffer / nested undefined are stored and c
   assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, undefined);
 });
 
+// ---------- V-I20 what no backup can hold is refused where it is written
+await check('V-I20: create, update, the app\'s set and an import refuse a value no backup can hold, with nothing written; after a landing it is stored and said', async () => {
+  const e = env(), seen: any[] = [], v = await open(e, { onEvent: (x: any) => seen.push(x) }), app = v.forApp(), c = app.forContract(ADDR_A);
+  const bad: [string, unknown][] = [['Map', { m: new Map([[1n, 'a']]) }], ['Set', new Set([1])], ['Date', { at: new Date(5) }], ['undefined', { a: undefined }]];
+  await v.create(ADDR_A, 'k', { n: 1n }); await c.get('k');
+  const before = await rawRows(e);
+  for (const [n, val] of bad) for (const [how, f] of [
+    ['create', () => v.create(ADDR_A, 'new', val)], ['update', () => v.update(ADDR_A, 'k', () => val)], ['app create', () => app.create(ADDR_A, 'new', val)], ['app update', () => app.update(ADDR_A, 'k', () => val)], ['app set', () => c.set('k', val)],
+    ['importRecord', () => v.importRecord({ contractAddress: ADDR_A, privateStateId: 'z' }, val, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: 'opaque' }, null, 'copy')],
+  ] as [string, () => Promise<unknown>][]) await assert.rejects(f(), (x: any) => x.name === 'JournalValueError' && /private state/.test(x.message), `${how} of ${n}`);
+  const after = await rawRows(e); assert.deepEqual([...after.keys()].sort(), [...before.keys()].sort(), 'no row'); for (const [k, val] of before) assert.equal(after.get(k), val);
+  assert.deepEqual(seen, []); assert.deepEqual(await c.get('k'), { n: 1n });
+  // midnight-js stores what a landed call led to with set(): refusing it would leave the device behind its contract
+  await v.forContract(ADDR_A).set('k', bad[0]![1]); assert.deepEqual(await c.get('k'), bad[0]![1]); assert.deepEqual(seen.map((x) => x.code), ['not-carried']); assert.match(seen[0].detail, /Map/);
+  await v.update(ADDR_A, 'k', (s) => s); assert.equal(seen.length, 1, 'what is there may stay'); await v.update(ADDR_A, 'k', () => ({ n: 2n }));
+  const sent = v.forApp({ landed: () => true }).forContract(ADDR_A); await sent.get('k'); await sent.set('k', bad[1]![1]); assert.deepEqual(await sent.get('k'), bad[1]![1]); assert.equal(seen.length, 2);
+});
+
 // ---------- V-I9 never deletes
 await check('V-I9: foreign network refuses every write (nothing written, nothing deleted, reads and settling still work); a wrong password stops at open and deletes nothing', async () => {
   const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);

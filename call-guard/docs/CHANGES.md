@@ -23,6 +23,7 @@
   - **파일을 손으로 받는 브라우저:** 배포, 결제, 단계, 키 교체는 보내기 직전에 `onBackupNeeded`를 부르고 파일을 받을 때까지 기다려요. 이때 `need.cancel`이 있어요(I205). 지금의 백업 버튼이면 바꿀 것이 없어요.
   - **키 교체:** 바뀐 것을 먼저 말하고, 증명 서버나 지갑이 답하지 않아도 그만둘 수 있어요(I201·I202). 앱 보기(`forApp()`)는 읽지 않은 서명 키를 덮거나 지우지 못해요. 새 API: `vault.keptSigningKey`, `forApp({ own })`(I204).
   - **참여:** 인덱서가 답하지 않으면 60초 뒤 `network-down`으로 끝나요(I203).
+  - **`Map`·`Set`·`Date`를 상태에 넣으면 저장할 때 거절해요(V-I20).** 전에는 참여한 뒤 백업에서야 실패했어요. `join`·`joinAsNew`는 `app-config`, `cg.vault`의 쓰기는 `JournalValueError`예요. 새 export `uncarried(value)`, `forApp({ landed })`, 경고 `not-carried`.
   - **결과를 돌려준 뒤에 "알렸다"고 적어요(I206).** 결과를 받자마자 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내세요. 아니면 다음 실행의 같은 요청이 한 번 멈춰요.
 - **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. 0이라는 DUST는 30초까지만 막고 그 뒤에는 지갑이 정해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
 - **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.

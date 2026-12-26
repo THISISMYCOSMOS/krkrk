@@ -65,7 +65,7 @@ interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   /
 |---|---|
 | `forContract(addr)` | 소문자. 잘못된 주소·`META`는 `InvalidArgumentError`(`@midnightntwrk/midnight-js-protocol/errors`) |
 | `.get(id)` | 키 잠금 안 1.2.2·1.2.5 → Level `get`. 없음·지움 표시 → `null`. 복호화 실패는 Level 오류 그대로 |
-| `.set(id, state)` | 1.2.4. 값 때문에 거부하지 않음(범위 밖 → `'opaque'`). 거부는 `foreign-network`·설정 오류뿐, 쓴 것 0 |
+| `.set(id, state)` | 1.2.4. 값 때문에 거부하지 않음(범위 밖 → `'opaque'`, `not-carried` 경고). 앱 보기(`forApp`)와 `create`·`update`는 거부함(V-I20). 거부는 `foreign-network`·설정 오류뿐, 쓴 것 0 |
 | `.remove(id)` | 1.2.4(`via: 'remove'`), 지움 표시 + 세대 +1 |
 | `.clear()`·`clearAll()` | `…:all`(exclusive). 계약마다 Level `forContract(addr).clear()`(META 안 건드림) + 색인된 키 지움 표시. `clearAll()`은 "vault가 아는(색인의) 계약 전부". Level `clearAll()`은 메타를 지워서 안 부름 |
 | `.exportPrivateStates(o)` | `…:all`(shared) 안에서 그 계약의 색인된 키마다 1.2.5 → Level 것에 위임. 공식 형식 그대로, 계보 없음 |
@@ -305,7 +305,7 @@ interface BackupPayload {
 | 4 | C8·C9·C13·Q7 lab | `LAB-CONTRACT.md` 3절 |
 | 5 | C7 flow, C10·C11 ui | U1(5.1 15줄 + 5.2 10판정 + 5.4 6줄 + 5.5 4줄), U2(15장) |
 
-## 8. vault·portable 불변 (V-I1–V-I19)
+## 8. vault·portable 불변 (V-I1–V-I20)
 
 표기: 키 k의 상태 `S(k)`, 메타 `M(k)`, `H`는 0.4, `gen(k) = M(k).generation`. "잠금 해제 시점" = vault 연산이 키 잠금을 놓는 때. P1·V1이 시험해요.
 
@@ -318,7 +318,7 @@ interface BackupPayload {
 | V-I5 | 색인 포함 | `cg~index` ⊇ { k : `M(k)` 있음 } |
 | V-I6 | META 격리 | `forContract(META)`를 밖에 주지 않음, Level `clearAll()` 호출 0, 앱 계약 공식 내보내기의 `cg~` 줄 0 |
 | V-I7 | Level 호환 | 앱 상태 줄은 공식 형식. 같은 `midnightDbName`·`accountId`·비밀번호의 맨 Level이 모든 앱 상태를 읽음 |
-| V-I8 | 거부로 잃지 않음 | Level이 받는 `set`을 값 때문에 거부 0. 거부는 `foreign-network`·설정 오류뿐, 그때 쓴 것 0 |
+| V-I8 | 거부로 잃지 않음 | vault의 `forContract().set`(들어간 호출의 결과가 오는 길)은 Level이 받는 값을 값 때문에 거부 0. 거부는 `foreign-network`·설정 오류뿐, 그때 쓴 것 0. 다른 쓰기는 V-I20 |
 | V-I9 | 지우지 않음 | `S(k)`를 없애는 경로 ⊆ {`remove`, `clear`, `clearAll`, `allowDelete`, `rebaseNetwork`}. 망 다름·밖 쓰기·읽기·복호화 실패는 삭제 사유 아님 |
 | V-I10 | 비교 후 쓰기 | `importRecord`는 잠금 안 `(gen, H) = expect`일 때만 씀, 아니면 쓴 것 0 |
 | V-I11 | 판정 전 확정 | portable은 D를 읽기 전에 1.2.2·1.2.5를 돌림. 판정의 D는 V-I1을 만족 |
@@ -330,6 +330,7 @@ interface BackupPayload {
 | V-I17 | 잠금 순서 | guard 호출 잠금(`callLockOf`) → guard 키 → `…:all` → `…:<키>` → `…:index`, 역순 0. 정리가 guard 키를 쥔 채 호출 잠금을 물어보는 것만 예외(두 잠금 다 기다리지 않고 바로 `BUSY`, I18 R5). vault 잠금을 쥔 채 guard 호출 0 |
 | V-I18 | 저장 금지 값 | 저장물에 인덱서 id·커서·`startIndex` 0(0.9), 판정에 기기 시계 0(0.8) |
 | V-I19 | 있던 값도 센다 | `levelFactory`로 연 저장소에서, 여는 때 저장소에 있던 `(계약, id)`의 상태는 모두 색인에 있거나 `not-adopted`로 말함. 값은 그대로 |
+| V-I20 | 못 싣는 값은 쓸 때 거절 | 일지·백업·둘째 사본이 못 담는 값(`uncarried()`, I26 밖)은 `create`·`update`·앱 보기의 쓰기·`importRecord`에서 `JournalValueError`, 쓴 것 0. `set`과, 앱이 `cg.providers`로 직접 넘긴 뒤의 앱 보기 `set`은 저장하고 `not-carried`로 말함(들어간 호출의 결과일 수 있음) |
 
 ## 9. 3.1 메모 (구현이 정한 것, 다섯째 물결)
 

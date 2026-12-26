@@ -882,7 +882,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   NoAnswerError: 'network-down', InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
-  OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
+  OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 // (Proof Server request failed: the words midnight-js 6 has for it; the ledger's wasm passes them on as text, without the fetch error behind them)

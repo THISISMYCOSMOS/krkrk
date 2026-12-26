@@ -45,7 +45,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 4. 소금 경주는 vault가 여는 저장소만 막아요. 같은 저장소를 vault 밖 코드가 처음 쓰면 Level 그대로의 경주가 남아요.
 5. `device-secret`은 비밀번호를 IndexedDB에 평문으로 둬요. 같은 기기의 코드·사람에게 보호가 없어요(ui가 늘 표시, 5.4). 그 DB를 잃으면 새 비밀을 뽑지만 Level이 거부해 저장소는 읽기 불가로 멈추고, vault는 아무것도 덮어쓰거나 지우지 않아요. 백업에 실리지 않아요.
 6. 망은 vault를 만들 때, `open()`·`create()`·`checkNetwork()`·`network()`마다, 그리고 `unchecked`일 때 다음 쓰기 전에 읽어요. 열린 vault가 보통 쓰기(`set`·`update`)마다 다시 읽지는 않아요. **`open()` 없이 `forContract().get()`만 거치는 길**(guard를 직접 붙이고 `findDeployedContract`를 바로 부름)은 읽기라서 막지 않아요: 다른 망의 저장소로 부른 호출이 착지한 뒤 저장이 거부될 수 있으니 join 앞에 `open()`이나 `checkNetwork()`를 부르세요(시작 길 `join()`은 그렇게 해요).
-7. `archive()`는 범위 밖(`'opaque'`, I26 밖) 키를 싣지 못해요. 빠진 키는 `archive-skipped` 경고로 알려요(0.4: 백업·판정은 I26 안).
+7. 범위 밖 값(`Map`·`Set`·`Date`, I26 밖)은 `create`·`update`·앱 보기의 쓰기에서 거절해요(V-I20). 들어간 호출의 결과가 오는 `set()`은 저장하고 `not-carried`로 말해요. 그런 키는 `archive()`가 싣지 못하고 빠진 키는 `archive-skipped` 경고로 알려요(0.4: 백업·판정은 I26 안).
 8. 프로필 복사·동기화로 같은 `vaultId`가 두 곳에 있으면 portable의 `newer`·`older` 판정이 틀릴 수 있어요(3.6).
 9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 10. `findDeployedContract`에 `initialPrivateState`를 넘기면 6.0.0은 저장된 값을 보지 않고 `set`해요(`dist/index.js` 5253행). vault에는 이것이 호출 뒤 저장과 같은 보통 쓰기라 **덮어쓰기를 막지 못해요.** `open()`/`create()` 뒤 `initialPrivateState` 없이 find를 부르세요. 그 줄은 audit `A-join-overwrite`·`A-silent-fresh`가 찾아요(정적 경고, 실행 중 막음은 `open()` 쪽만).

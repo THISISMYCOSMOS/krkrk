@@ -448,8 +448,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       return given.midnightProvider.submitTx(tx);
     };
   }
+  let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
+  const midnight = given.midnightProvider && Object.create(given.midnightProvider, { submitTx: { value: async (tx: unknown) => { sentByApp = true; return given.midnightProvider.submitTx(tx); } } });
   // I83: the app gets the same store, but not a way to write over a state it has not seen
-  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT });
+  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp });
   const t = env.timing ?? {};
   const account = accountNow({ scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }); // I199
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -867,7 +869,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
       return open ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
     },
-    providers: { ...providers, walletProvider: lined().wallet, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
+    providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
     stop: () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; },
   };

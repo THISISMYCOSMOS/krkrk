@@ -1962,7 +1962,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.a-types]",
-   "says": "joined > (backup: backup-failed) > not-sent backup-first again"
+   "says": "app-config > joined"
   },
   "b.first.a-over": {
    "status": "kept",
