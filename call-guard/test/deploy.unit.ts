@@ -97,6 +97,15 @@ for (const lang of ['ko', 'en'] as const) {
   assert.deepEqual([sent(io).length, landed(io)], [1, [m.tx]]); assert.equal(d.made.length, 2); await none(s, d.made[1], 'the held one'); await kept(s, m); assert.equal(d.deploys.m.size, 0); s.stop();
   ok('refused, but the wallet had relayed it: within the settling window the chain is asked again right before the new bytes would go; it is told, and there is one contract');
 }
+{ // another tab saw it land and told the person while this press was proving: its record is gone, the contract is not (one that is gone on with is under the lock of that press: no other tab can settle it)
+  const { io, d } = world(true), timing = { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }; let go = () => {};
+  const first = await d.open({ refuse: 'after-relay' }); assert.equal(no(await press(first)).status, 'refused'); const [m] = d.made; first.stop();
+  const here = await d.open({ prove: new Promise((r) => { go = () => r(undefined); }) }, { timing }), p = press(here); for (let i = 0; d.made.length < 2 && i < 200; i++) await rest(); await rest(); block(io);
+  const other = await d.open(), [row] = await other.recover(); assert.equal(row.advice.code, 'deployed'); await row.acknowledge!(); assert.ok(![...d.deploys.m.values()].some((e) => e.contractAddress === m.address)); go();
+  const r = no(await p); assert.deepEqual([r.status, r.advice.code, r.contractAddress, r.sendAgain, r.advice.text], ['already-done', 'deployed', m.address, false, at(SAY.deployHeld.en, m.address)]);
+  assert.deepEqual([sent(io).length, landed(io)], [1, [m.tx]]); other.stop(); here.stop();
+  ok('refused, landed, and told in another tab while this press was proving: one contract, and this press says where it is');
+}
 { // the same found at a later start
   const { io, d } = world(true); const s = await d.open({ refuse: 'after-relay' }); await press(s); const [m] = d.made; block(io); s.stop(); const s2 = await (await d.died()).open();
   assert.deepEqual(rows(s2.recovered), [['stored', 'show', 'deployed', false, m.address, true]]); assert.equal(s2.recovered[0].advice.text, at(SAY.deployRefusedLanded.en, m.address)); await kept(s2, m); s2.stop();

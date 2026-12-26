@@ -73,7 +73,7 @@ const MUTATIONS: Mutation[] = [
   one('O20', 'I73', "새 거래가 적히기 전에 앞 기록을 덮음", G,
     "on.delete(e.key); } else x.now = copy(e);", "on.delete(e.key); } else { x.now = copy(e); await inner.put(e); }"),
   one('O21', 'I73', "보내기 바로 전에 앞 거래가 들어갔는지 보지 않음", S,
-    "if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll();", ""),
+    "if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll(was.contractAddress);", ""),
 ];
 
 

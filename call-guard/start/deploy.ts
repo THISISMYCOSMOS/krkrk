@@ -83,8 +83,8 @@ export interface DeployDeps {
 /** What createDeploys keeps in the vault's record 'deploys': the refused deployments a later one went past. */
 interface Kept { v: 1; passed: string[] }
 type No = Extract<DeployOutcome, { ok: false }>;
-/** I73: the refused deployment this press was going on with shows on chain: this one is not sent. */
-class LandedAfterAll extends Error {}
+/** I73: the refused deployment this press was going on with (or past) shows on chain: this one is not sent. */
+class LandedAfterAll extends Error { readonly at: string; constructor(at: string) { super('call-guard/start: the deployment the wallet refused landed'); this.at = at; } }
 class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
 /** What tells one kind of contract from another in the deployment record. */
@@ -218,14 +218,14 @@ export function createDeploys(d: DeployDeps) {
    * sending the same bytes AGAIN was refused ('hand-over-refused'): the wallet took them once, so they can be on their way.
    */
   const givenUp = (r: SettleResult) => r.outcome === 'pending' && !!r.entry?.refused;
+  const doneAt = (at: string): No => no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at}; this one was not sent. Call deploy() again to deploy one more`), at);
   /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
   async function inTheWay(rs: SettleResult[], id: string): Promise<No | null> {
     const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
     const landed = newest(mine.filter((r) => r.outcome === 'stored'));
     if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
-      const at = landed.entry!.contractAddress;
       await tell(landed.key, landed.entry!.id);
-      return no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at} and nobody had been told; this one was not sent. Call deploy() again to deploy one more`), at);
+      return doneAt(landed.entry!.contractAddress);
     }
     const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
     if (lost) return no(adviceForDeployment(factsOf(lost), ctx), named('JournalUnreadableError', 'the record of an earlier deployment cannot be read; not sent'));
@@ -300,8 +300,12 @@ export function createDeploys(d: DeployDeps) {
           const rs = (await settle()).filter((r) => r.entry && past.has(r.entry.id));
           const stop = await inTheWay(rs.filter((r) => r.outcome !== 'offline' && r.outcome !== 'busy'), id);
           if (stop) throw new Stopped(stop);
+          // One that landed and was told in another tab meanwhile has no record any more: its ids say what became of it
+          const gone = refused.map((r) => r.entry!).filter((e) => past.has(e.id) && e.txIds?.length && !rs.some((r) => r.entry!.id === e.id));
+          const asked = await Promise.all(gone.map((e) => chain.observe([...e.txIds!]).catch(() => null))), there = asked.findIndex((a) => a?.found?.status === 'SucceedEntirely');
+          if (there >= 0) throw new LandedAfterAll(gone[there].contractAddress);
           if (left <= 0) {
-            if (rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
+            if (asked.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
             throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
           }
           await new Promise((r) => setTimeout(r, Math.min(left, pollMs)));
@@ -309,7 +313,7 @@ export function createDeploys(d: DeployDeps) {
         // I73: the same for the one this press goes on with. Two contracts it cannot make any more, only a second fee
         for (const was = again?.was; was;) {
           const left = (refusedAt.get(was.id) ?? began) + settleMs - performance.now(), a = await chain.observe(was.txIds!).catch(() => null);
-          if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll();
+          if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll(was.contractAddress);
           if (left <= 0) {
             if (!a) throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
             break;
@@ -326,7 +330,7 @@ export function createDeploys(d: DeployDeps) {
     } catch (error) {
       if (error instanceof Stopped) return error.no;
       if (ended instanceof Stopped) return ended.no;
-      if (ended instanceof LandedAfterAll) { const way = await settle().then((rs) => inTheWay(rs, id)).catch(() => null); if (way) return way; }
+      if (ended instanceof LandedAfterAll) return await settle().then((rs) => inTheWay(rs, id)).catch(() => null) ?? doneAt(ended.at); // (null: another tab stored and told it)
       if (!address) return notSent(error);
       if (error instanceof CallNotStoredError && error.reason === 'node-refused' && error.entry?.id) refusedAt.set(error.entry.id, performance.now()); // I110
       if (wasRefused(error)) { const e = (error as { refusedEntry?: { id?: string } }).refusedEntry; if (e?.id) refusedAt.set(e.id, performance.now()); }

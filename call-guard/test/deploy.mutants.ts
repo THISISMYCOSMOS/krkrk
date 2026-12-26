@@ -87,7 +87,7 @@ const MUTATIONS: Mutation[] = [
   one('D23', 'I63', "거절된 배포가 올라갈 시간을 기다리지 않음", S,
     "        for (; past.size;) {", "        for (; false;) {"),
   one('D24', 'I63', "거절된 배포를 물을 수 없는데 보냄", S,
-    "            if (rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;", "            break;"),
+    "            if (asked.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;", "            break;"),
   one('D25', 'I63', "받아 간 적 있는 배포를 다시 넘길 때 거절당하면 새 배포를 보냄", S,
     "r.outcome === 'pending' && !!r.entry?.refused;", "r.outcome === 'pending' && (!!r.entry?.refused || r.reason === 'hand-over-refused');"),
   one('D26', 'I63', "못 읽는 배포 기록이 있어도 보냄", S,
@@ -158,6 +158,10 @@ const MUTATIONS: Mutation[] = [
     "last = last.filter(open); now.calls", "now.calls"),
   one('D58', 'I66', "서명 키가 안 온 채 끊긴 복구 뒤에 그냥 참여함", X,
     "if (await backups.keyToCome(spec.contractAddress)) return", "if (false) return"),
+  one('D59', 'I63', "거절된 배포가 들어갔고 다른 탭이 알려 기록이 없으면 새 배포를 보냄", S,
+    "if (there >= 0) throw new LandedAfterAll(", "if (false) throw new LandedAfterAll("),
+  one('D60', 'I63', "기록이 없는 거절된 배포가 들어갔는데 보내지 못했다고만 말함", S,
+    " ?? doneAt(ended.at);", " ?? notSent(error);"),
 ];
 
 
