@@ -130,7 +130,7 @@ interface Vault {                                   // 공식 밖 추가 면
 
 ### 1.6 망 기준점 (Q4)
 
-1.6.1 `createVault`가 지금 망을 읽어 없으면 적고(`networkSince`), 못 읽으면 `unchecked`(읽기·쓰기 됨, 다음 쓰기 전에 다시 읽음).
+1.6.1 `createVault`가 지금 망을 읽어요. 새 저장소는 열 때가 아니라 처음 쓸 때(또는 첫 요청의 `checkNetwork()`에서) 그 망을 적어요(`networkSince: 'created'`, V-I21). 못 읽으면 `unchecked`(읽기·쓰기 됨, 다음 쓰기 전에 다시 읽음).
 1.6.2 적힌 망 ≠ 지금 망이면 `foreign-network`: 읽기만 되고 `open()`과 쓰기는 `VaultNetworkError`(옛 이름 `VaultForeignNetworkError`), **아무것도 지우지 않아요**. `warning`, ui 5.4. 망은 `networkId`·`genesis`, 그리고 둘 다 알 때 `origin`(블록 1)이에요(3.3.2 메모).
 1.6.3 `archive()`는 `kind: 'archive'` 백업(모든 키)을 돌려주고 `cg~vault.archived = { backupId, at, digest }`를 적어요. `rebaseNetwork`는 운영자 2단 확인 뒤 0.10 조건으로만, `clearAll()`과 같이 지움 표시하고 새 망을 적어요(메타는 남음, V-I4).
 
@@ -305,7 +305,7 @@ interface BackupPayload {
 | 4 | C8·C9·C13·Q7 lab | `LAB-CONTRACT.md` 3절 |
 | 5 | C7 flow, C10·C11 ui | U1(5.1 15줄 + 5.2 10판정 + 5.4 6줄 + 5.5 4줄), U2(15장) |
 
-## 8. vault·portable 불변 (V-I1–V-I20)
+## 8. vault·portable 불변 (V-I1–V-I24)
 
 표기: 키 k의 상태 `S(k)`, 메타 `M(k)`, `H`는 0.4, `gen(k) = M(k).generation`. "잠금 해제 시점" = vault 연산이 키 잠금을 놓는 때. P1·V1이 시험해요.
 
@@ -331,6 +331,10 @@ interface BackupPayload {
 | V-I18 | 저장 금지 값 | 저장물에 인덱서 id·커서·`startIndex` 0(0.9), 판정에 기기 시계 0(0.8) |
 | V-I19 | 있던 값도 센다 | `levelFactory`로 연 저장소에서, 여는 때 저장소에 있던 `(계약, id)`의 상태는 모두 색인에 있거나 `not-adopted`로 말함. 값은 그대로 |
 | V-I20 | 못 싣는 값은 쓸 때 거절 | 일지·백업·둘째 사본이 못 담는 값(`uncarried()`, I26 밖)은 `create`·`update`·앱 보기의 쓰기·`importRecord`에서 `JournalValueError`, 쓴 것 0. `set`과, 앱이 `cg.providers`로 직접 넘긴 뒤의 앱 보기 `set`은 저장하고 `not-carried`로 말함(들어간 호출의 결과일 수 있음) |
+| V-I21 | 열기만으로 망을 정하지 않음 | 아무것도 안 쓴 저장소는 어느 망의 것도 아님. 망은 첫 쓰기, `record`, `checkNetwork()`, 사본에서 돌아온 값, 받아들인 값 가운데 처음 것이 적음. 그 뒤는 그대로(1.6.1) |
+| V-I22 | 비밀번호의 꼴 | 준 글자 그대로, NFC, NFD 순서로 열어 봄. 셋 다 아니면 첫 오류, 쓴 것 0. 저장된 비밀번호는 바꾸지 않음 |
+| V-I23 | 통째로 복사한 저장소 | 앱의 쓰기에도 임의의 `by`를 남김. `lineage`가 같아도 앞선 쪽의 길(`past`)에 상대의 걸음이 없으면 `diverged`. 16번 넘게 앞섰거나 옛 판이 쓴 것이면 전처럼 세대로만 봄 |
+| V-I24 | 범위 밖 값의 밖 쓰기 | `stateHash = 'opaque'`인 값은 저장소가 돌려준 모양의 해시(`opaqueHash`)를 메타에 둠. 달라졌으면 V-I2의 밖 쓰기로 셈. 백업에는 안 실림 |
 
 ## 9. 3.1 메모 (구현이 정한 것, 다섯째 물결)
 

@@ -109,7 +109,9 @@ export const otherEra = (e: { era?: unknown }, o: { era?: string }) => o.era !==
  * with scope never saves, deletes or resolves it, because it cannot tell which account wrote it (I29).
  */
 export const otherScope = (e: { scope?: string }, scope: string | undefined) => e.scope !== scope;
-export const short = (s: unknown) => (s === undefined ? 'none' : typeof s !== 'string' ? `(${typeof s})` : s.length > 16 ? `${s.slice(0, 12)}…` : s);
+/** Text from outside (an indexer, a wallet, an error) for a message: at most n characters, and no control character or one that turns the text around. */
+export const said = (s: unknown, n: number): string => { const t = String(s); return (t.length > n ? `${t.slice(0, n)}…` : t).replace(/[\p{Cc}\u200e\u200f\u2028-\u202e\u2066-\u2069]+/gu, ' '); };
+export const short = (s: unknown) => (s === undefined ? 'none' : typeof s !== 'string' ? `(${typeof s})` : s.length > 16 ? said(s, 12) : said(s, 16));
 /** I29: what to do with an entry written without a scope, as the guard says it (detail, refusals, PendingCallError). */
 export const UNSCOPED_WAY = 'settle it on the account that made it with a guard WITHOUT scope (reconcile()), then pass scope again';
 const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'foreign', action: 'none', detail: e.scope === undefined
@@ -178,7 +180,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
   const crossEra = (what: string): Decision => ({ outcome: 'undecidable', action: 'none', detail: `${what}, but the entry was ${eraNote}: an answer across eras is no proof that it did not land (I37); kept: discard(key, { id, force: true, reason }) once you are sure`, reason: 'cross-era' });
   const cross = otherEra(e, o);
   if (found) {
-    const at = `block ${found.blockHeight ?? '?'}`;
+    const at = `block ${said(found.blockHeight ?? '?', 20)}`;
     if (found.status === 'FailEntirely') {
       if (cross && late) return crossEra(`landed in ${at} as FailEntirely and chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s)`);
       if (late && !cross) return { outcome: 'dropped', action: 'delete', detail: `landed in ${at} as FailEntirely: nothing changed; chain time ${time.toISOString()} is past its TTL ${e.ttl} (+${marginMs / 1000} s), so the same bytes can no longer land`, reason: 'fail-entirely' };
@@ -198,6 +200,7 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
       if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused (${e.passedRefused!.length}) was still open: that call's save of an equal candidate looks the same`);
       return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
     }
+    if (passed && o.storedHash !== e.prevHash) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state moved on from there`);
     if (o.storedHash !== e.prevHash) return { outcome: 'conflict', action: 'none', detail: `landed in ${at}, but the stored private state changed since the call began: not overwritten; decide with resolve()` };
     if (passed) return twice(`although the wallet said it refused it, after a later call on this private state from the same stored state went while it was open (it may land too)`);
     return { outcome: 'stored', action: 'save', detail: `landed in ${at}; saved` };

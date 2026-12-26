@@ -43,7 +43,7 @@ const MUTATIONS: Mutation[] = [
   one('C5', 'I81', "해시가 다르기만 하면 사본으로 덮음 (옛 판의 탭이 쓴 값을 잃음)", V,
     "was.meta ? behind(was.meta, c.meta) :", "was.meta ? was.meta.stateHash !== c.meta.stateHash :"),
   one('C6', 'I81', "다른 망의 사본을 가져옴", V,
-    "(header.network && c.network && !sameNet(c.network, header.network))", "false"),
+    "(net && c.network && !sameNet(c.network, net))", "false"),
   one('C7', 'I81', "망을 모르는 동안 본 것을 다시 보지 않음", V,
     "unjudged.set(slot.key, c); return was;", "unjudged.set(slot.key, c); looked.add(slot.key); return was;"),
   one('C8', 'I82', "판정 못 한 사본을 첫 값이 지움", V,

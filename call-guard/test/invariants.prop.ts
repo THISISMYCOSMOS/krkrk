@@ -198,7 +198,7 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA), ([
   const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : st === 'FailFallible' ? (gone(e, o) ? 'no-effect' : 'BAD') : 'expired')
     : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
     : d.outcome === 'undecidable' ? (!e.txIds?.length || !validTtl(e.ttl) ? 'no-tx-ids-or-ttl' : st === 'FailFallible' ? 'fail-fallible' : 'cross-era')
-    : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e) : o.storedHash === e.prevHash && passedR(e)) ? 'double-landing' : undefined)
+    : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e) : passedR(e)) ? 'double-landing' : undefined)
     : undefined;
   assert.equal(d.reason, want, JSON.stringify({ e, o, d }));
   if (d.reason === 'cross-era') assert.ok(acrossEras(e, o) && !o.pre && o.chain.ok && o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m, 'cross-era only across eras, past TTL + margin');

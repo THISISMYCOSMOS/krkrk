@@ -13,7 +13,7 @@ import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
-import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
+import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkRelease, checkTold, checkTaken, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
@@ -736,7 +736,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const ERA = typeof opts.sdk?.era === 'string' && opts.sdk.era ? opts.sdk.era : LEDGER_ERA;
   const eraNow = () => ERA;
   const emit = (e: GuardEvent) => { try { opts.onEvent?.(e); } catch { /* a UI handler must not break the call */ } };
-  const why = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
+  const why = (err: unknown) => said((err as Error)?.message ?? err, 120);
   // I18: the liveness lock (in-process / Web Locks) and, if the journal has one, its cross-process lock (FileJournalStore).
   // fn gets held(): false once the journal saw its cross-process lock taken over (callTx then sends nothing), or fn ended.
   // I30: withLock ends as fn ended (its value or its error), whatever the release does. A failing release is a
@@ -1065,8 +1065,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const f = found as { segments?: unknown; calls?: unknown };
       const segs = Array.isArray(f.segments) ? f.segments.filter((g: any) => g && typeof g === 'object' && (typeof g.id === 'number' || typeof g.id === 'string') && typeof g.success === 'boolean') : [];
       const cls = Array.isArray(f.calls) ? f.calls.filter((c: any) => c && typeof c === 'object' && typeof c.address === 'string' && c.address) : [];
-      const seg = segs.length ? `segments ${segs.map((g: any) => `${String(g.id).slice(0, 8)} ${g.success ? 'ok' : 'failed'}`).join(', ')}` : '';
-      const calls = cls.length ? `calls ${cls.map((c: any) => `${c.address.length > 16 ? `${c.address.slice(0, 12)}…` : c.address}${typeof c.entryPoint === 'string' && c.entryPoint ? `:${c.entryPoint.slice(0, 40)}` : ` (${typeof c.kind === 'string' ? c.kind.slice(0, 40) : 'ContractAction'})`}`).join(', ')}` : '';
+      const few = (all: string[]) => (all.length > 8 ? [...all.slice(0, 8), `${all.length - 8} more`] : all).join(', ');
+      const seg = segs.length ? `segments ${few(segs.map((g: any) => `${said(g.id, 8)} ${g.success ? 'ok' : 'failed'}`))}` : '';
+      const calls = cls.length ? `calls ${few(cls.map((c: any) => `${short(c.address)}${typeof c.entryPoint === 'string' && c.entryPoint ? `:${said(c.entryPoint, 40)}` : ` (${typeof c.kind === 'string' ? said(c.kind, 40) : 'ContractAction'})`}`))}` : '';
       const parts = [seg, calls].filter(Boolean);
       return parts.length ? ` [indexer: ${parts.join('; ')}]` : '';
     } catch { return ''; }
@@ -2981,6 +2982,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
             // only this call's own entry goes, or it would be watched to its TTL as if it had been (I20)
             if (held()) await journal.remove(key, entry.id).catch(() => {});
             throw err instanceof NotSentError || err instanceof InvariantError || err instanceof PendingCallError ? err : new NotSentError(`call-guard: this call could not journal the refused calls it goes past (${why(err)}); its entry was removed, do not submit`, { cause: err });
+          }
+        } else if (refused === undefined) { // I35 8: a call that was sent elsewhere went past them as well: if both land, a person hears that it was twice
+          try {
+            const beside = (await journal.list()).entries.filter((s) => isSideKey(s.key) && lockKeyOf(s.key) === key && s.id !== entry.id && s.landed === undefined && !!s.refused && !wentPast?.includes(s.id)).map((s) => s.key);
+            const passed = beside.length ? await markPassed(beside, entry, held) : []; if (passed.length) await update(entry, { passedRefused: [...(wentPast ?? []), ...passed] });
+          } catch (err) {
+            if (held()) await journal.remove(key, entry.id).catch(() => {});
+            throw err instanceof InvariantError ? err : new NotSentError(`call-guard: open(): the refused calls beside this one could not be marked (${why(err)}); nothing of this call is journaled, call open() again`, { cause: err });
           }
         }
         emit({ kind: 'journal', entry: entryInfo(entry) });

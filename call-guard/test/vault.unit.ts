@@ -6,7 +6,8 @@ import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/in
 import { deriveKey, unseal, decode } from '../src/seal.ts';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { META, H, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
-import { PW, ADDR_A, ADDR_B, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
+import { relation } from '../portable/relation.ts';
+import { PW, ADDR_A, ADDR_B, G1, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 
@@ -115,7 +116,8 @@ await check('V-I3: a copied foreign point is split on the next local write (own 
   await v.forContract(ADDR_A).set('k', { n: 2n });
   m = (await v.meta(ADDR_A, 'k'))!;
   assert.ok(m.lineage.startsWith(v.vaultId + '.')); assert.equal(m.generation, 5); assert.equal(m.root, 'R.root');
-  assert.deepEqual(m.ancestry.slice(0, 2), [{ lineage: 'other.L', generation: 4 }, { lineage: 'other.L0', generation: 2 }]);
+  assert.match(m.ancestry[0].to!, /^[0-9a-f]{22} [0-9a-f-]{36}$/, 'by a step of its own (V-I23)');
+  assert.deepEqual(m.ancestry.slice(0, 2), [{ lineage: 'other.L', generation: 4, to: m.ancestry[0].to }, { lineage: 'other.L0', generation: 2 }]);
   // outside write on a foreign lineage
   await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'j' }, { n: 1n }, { v: 2, root: 'R2', lineage: 'other.M', generation: 9, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy');
   await bare(e).forContract(ADDR_A).set('j', { n: 3n });
@@ -133,7 +135,7 @@ await check('V-I3: a copied foreign point is split on the next local write (own 
   await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'q' }, { n: 1n }, { v: 2, root: 'R3', lineage: 'o.top', generation: 21, ancestry: long, stateHash: H({ n: 1n }) }, null, 'copy');
   assert.equal((await v.meta(ADDR_A, 'q'))!.ancestry.length, 16, 'copy keeps at most 16');
   await v.forContract(ADDR_A).set('q', { n: 2n });
-  const mq = (await v.meta(ADDR_A, 'q'))!; assert.equal(mq.ancestry.length, 16); assert.deepEqual(mq.ancestry[0], { lineage: 'o.top', generation: 21 });
+  const mq = (await v.meta(ADDR_A, 'q'))!; assert.equal(mq.ancestry.length, 16); assert.deepEqual(mq.ancestry[0], { lineage: 'o.top', generation: 21, to: mq.ancestry[0].to });
 });
 
 // ---------- V-I4 tombstones persist
@@ -190,9 +192,44 @@ await check(`V-I8: Map / Set / Date / Buffer / nested undefined are stored and c
   await A.set('t', { n: 1n });
   await assert.rejects(A.set('t', new Thing()), (err: any) => /Serializ/.test(err.name), 'Level refuses a class instance');
   const raw = await metaRow(e, key(ADDR_A, 't')); assert.equal(raw.next, undefined); assert.equal(raw.generation, 1); assert.deepEqual(await A.get('t'), { n: 1n });
-  // documented limit: an outside write from one opaque value to another is not seen
-  await bare(e).forContract(ADDR_A).set('o1', new Set([3]));
-  assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, undefined);
+  // V-I24: an outside write from one opaque value to another is seen, in every kind; the same value again is not one, nor is one counted twice
+  const others: unknown[] = [new Map([[2n, 'c']]), new Set([1, 3]), new Date(6), Buffer.from('ac'), { a: undefined, b: 2 }];
+  for (const [i, val] of others.entries()) {
+    const n = (await v.meta(ADDR_A, 'o' + i))!.generation; await bare(e).forContract(ADDR_A).set('o' + i, await A.get('o' + i)); assert.equal((await v.meta(ADDR_A, 'o' + i))!.generation, n);
+    await bare(e).forContract(ADDR_A).set('o' + i, val); for (let k = 0; k < 2; k++) { const m = (await v.meta(ADDR_A, 'o' + i))!; assert.equal(m.outsideWrites, 1, String(i)); assert.equal(m.generation, n + 1); }
+  }
+  // a store from before: the first look takes the value as it is, and the next change is seen
+  const row = await metaRow(e, key(ADDR_A, 'o1')); delete row.opaqueHash; await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, 'o1'), row); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 1); await bare(e).forContract(ADDR_A).set('o1', new Set([9])); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 2);
+});
+
+await check('V-I21: a store that was only opened belongs to no network: looked into, asked, joined with nothing; the first thing kept, or the first request, gives it one', async () => {
+  for (const use of ['create', 'set', 'record', 'checkNetwork', 'signing key', 'importRecord'] as const) {
+    const e = env(); e.chain.g = G2; const v = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined }), H0 = () => bare(e).forContract(META).get('cg~vault') as Promise<any>;
+    await assert.rejects(v.open(ADDR_A, 'k')); await v.forContract(ADDR_A).get('k'); await v.getSigningKey(ADDR_A as any); await v.record('note'); await v.list(); assert.equal((await v.network()).state, 'same'); assert.equal((await v.network()).recorded, undefined); assert.equal((await H0()).networkId, undefined);
+    e.chain.g = G1; const w = await open(e, { signingKeys: 'include', signingKeyDelegate: undefined }); assert.equal((await w.network()).state, 'same', 'the other network after all');
+    await ({ create: () => w.create(ADDR_A, 'k', { n: 1n }), set: () => w.forContract(ADDR_A).set('k', { n: 1n }), record: () => w.record('note', () => 1), checkNetwork: () => w.checkNetwork(), 'signing key': () => w.setSigningKey(ADDR_A as any, SK1),
+      importRecord: () => w.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 1n }, { v: 2, root: 'r', lineage: 'o.l', generation: 1, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy') })[use]();
+    assert.equal((await H0()).network.genesis, G1, use); e.chain.g = G2; assert.equal((await (await open(e, { signingKeys: 'include', signingKeyDelegate: undefined })).network()).state, 'foreign-network', use);
+  }
+  // two pages on two networks at once: one of them has it, and the other one's write is refused
+  const e = env(), a = await open(e); e.chain.g = G2; const b = await open(e), rs = await Promise.allSettled([a.create(ADDR_A, 'a', 1), b.create(ADDR_A, 'b', 2)]); void rs; const f = env(), c = await open(f), d = await open({ ...f, chain: fakeChain(G2) }), two = await Promise.allSettled([c.create(ADDR_A, 'a', 1), d.create(ADDR_A, 'b', 2)]); assert.deepEqual(two.map((x) => x.status).sort(), ['fulfilled', 'rejected']);
+});
+
+await check('V-I22: the password typed in the other Unicode form opens the store, reads, writes and changes it; another password does not', async () => {
+  const typed = 'Vault-비밀번호é-9Q!x'; for (const [made, then] of [['NFC', 'NFD'], ['NFD', 'NFC']] as const) {
+    const e = env(), o = (p: string) => open(e, { password: () => p, signingKeys: 'include', signingKeyDelegate: undefined }), v = await o(typed.normalize(made)); await v.create(ADDR_A, 'k', { n: 1n }); await v.setSigningKey(ADDR_A as any, SK1);
+    const w = await o(typed.normalize(then)); assert.deepEqual(await w.open(ADDR_A, 'k'), { n: 1n }); assert.deepEqual(await w.getSigningKey(ADDR_A as any), SK1); await w.forContract(ADDR_A).set('k', { n: 2n }); assert.deepEqual(await (await o(typed.normalize(made))).open(ADDR_A, 'k'), { n: 2n }, 'one store, one form');
+    const n = (await rawRows(e)).size; await assert.rejects(o(typed + 'x')); assert.equal((await rawRows(e)).size, n);
+    const NEW = 'Another-Pass-2026!x'; let cur = typed.normalize(then); const x = await open(e, { password: () => cur, signingKeys: 'include', signingKeyDelegate: undefined }); await x.changePassword(() => typed.normalize(then), () => NEW); await x.changeSigningKeysPassword(() => typed.normalize(then), () => NEW); cur = NEW; assert.deepEqual(await x.open(ADDR_A, 'k'), { n: 2n }); assert.deepEqual(await (await o(NEW)).getSigningKey(ADDR_A as any), SK1);
+  }
+});
+
+await check('V-I23: a store that was copied whole: what the app wrote in the two is told apart, whichever is further; one that only went on is newer or older', async () => {
+  const e = env(), v = await open(e); await v.create(ADDR_A, 'k', { n: 1n }); const base = (await v.meta(ADDR_A, 'k'))!; const rows = await rawRows(e), f = env(); for (const [k, x] of rows) await f.db.put(k, x);
+  const w = await open(f), step = (x: Vault, n: bigint) => x.forContract(ADDR_A).set('k', { n }), at = async (x: Vault) => (await x.meta(ADDR_A, 'k'))! as any; assert.equal(w.vaultId, v.vaultId); await step(v, 2n); const a2 = await at(v); await step(w, 3n); const b2 = await at(w);
+  assert.equal(relation(base as any, a2), 'newer'); assert.equal(relation(a2, base as any), 'older'); assert.equal(relation(a2, b2), 'diverged');
+  await step(v, 5n); const a3 = await at(v); assert.equal(relation(b2, a3), 'diverged'); assert.equal(relation(a3, b2), 'diverged'); assert.equal(relation(a2, a3), 'newer'); assert.equal(relation(a3, a2), 'older');
+  const old = (m: any) => { const { by: _b, past: _p, ...o } = m; return o; }; assert.equal(relation(old(b2), a3), 'newer', 'an older version says nothing'); for (let i = 0; i < 17; i++) await step(v, BigInt(10 + i)); assert.equal(relation(b2, await at(v)), 'newer', 'more than 16 steps on');
 });
 
 // ---------- V-I20 what no backup can hold is refused where it is written
@@ -522,16 +559,16 @@ await check(`signing keys with points: expect checked under the key lock (VaultR
 });
 
 // ---------- network anchor (1.6)
-await check('1.6: offline at open -> unchecked, writes allowed; the next write reads the network and records it (adopted); genesis or networkId change -> foreign-network', async () => {
+await check('1.6: offline at open -> unchecked, writes allowed; the next write reads the network and records it; genesis or networkId change -> foreign-network', async () => {
   const e = env(); e.chain.offline = true; const v = await open(e);
   assert.equal((await v.environment()).network, 'unchecked');
   e.chain.offline = false;
   await v.forContract(ADDR_A).set('k', { n: 1n });
   const n = await v.network(); assert.equal(n.state, 'same'); assert.equal(n.recorded!.genesis, 'ab'.repeat(32));
-  assert.equal((await bare(e).forContract(META).get('cg~vault')).networkSince, 'adopted');
+  assert.equal((await bare(e).forContract(META).get('cg~vault')).networkSince, 'created');
   const vOther = await open(e, { networkId: 'preview' }); assert.equal((await vOther.network()).state, 'foreign-network');
   await assert.rejects(vOther.forContract(ADDR_A).set('k', { n: 2n }), VaultNetworkError);
-  const e2 = env(); const v2 = await open(e2); assert.equal((await bare(e2).forContract(META).get('cg~vault')).networkSince, 'created');
+  const e2 = env(); const v2 = await open(e2); await v2.create(ADDR_A, 'k', 0); assert.equal((await bare(e2).forContract(META).get('cg~vault')).networkSince, 'created');
   e2.chain.g = '0x' + G2.toUpperCase(); assert.equal((await v2.network()).state, 'foreign-network');
   await assert.rejects(v2.forContract(ADDR_A).set('k', 1), VaultNetworkError, 'a running vault sees the change on network()');
 });

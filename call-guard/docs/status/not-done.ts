@@ -27,15 +27,7 @@ fix('F13', 'both', '주인이 죽은 잠금을 셋 이상이 같은 순간 깨�
 fix('F14', 'both', '`hold`가 없는 직접 만든 `JournalStore`를 말없이 받아요. 일지 폴더가 다른 두 프로세스도 몰라요', '일지 저장소를 직접 만든 앱', '아무 말 없음', '시작할 때 말하거나 거부하면 돼요. 폴더가 다른 것은 상태 저장소 옆에 잠금을 두면 알아봐요', ['I2', 'I18', 'docs/LIMITS.md :: 다른 일지 폴더']);
 fix('F16', 'loss', '형식 번호 없이 앱을 올리면 옛 단위의 값이 저장될 수 있어요', '상태의 모양을 바꾼 앱의 사용자', '`saved`', '시작 길의 `join`이 형식 번호와 바꾸는 함수를 받게 하면 돼요. 지금은 문서의 규칙뿐이에요', ['L18', 'I36']);
 fix('F19', 'loss', '옮겨 온 뒤 예전 저장소에 쓴 것은 다시 보지 않아요', '앱을 예전 판으로 되돌려 쓴 사람', '아무 말 없음. 그동안의 상태가 예전 저장소에만 있어요', '열 때 예전 저장소가 바뀌었는지 보고 말해야 해요', ['L35', 'docs/INVARIANTS.md :: 앱을 예전 판으로 되돌려 쓴 동안의 요청은']);
-fix('F20', 'loss', '프로필을 통째로 복사한 두 기기는 이름표(`vaultId`)가 같아요. 요청으로 바뀐 값은 갈라진 것을 알아보지만(I167), 앱이 `set()`으로 바꾼 값은 어느 백업이 새것인지 틀릴 수 있어요', '브라우저 프로필을 복사하거나 동기화한 사람', '`backup-older`나 복구 성공', '앱의 쓰기에도 임의 값을 남기면 알아봐요', ['V8', 'I167', 'docs/INVARIANTS.md :: 시작 길 밖에서 `createVault`를 쓰면 `because`를 줘야 적혀요']);
-fix('F22', 'double', '옮겨 온 호출을 `open()`으로 열면 옆의 거절된 호출을 적지 않아서, 둘 다 들어가도 두 번이라고 말하지 않아요', '`open()`을 직접 부르는 앱', '한쪽은 저장됨, 한쪽은 까닭이 다른 `conflict`', '`open()`도 `passedRefused`를 적으면 돼요', ['L25', 'I35']);
-fix('F23', 'loss', '범위 밖 값을 다른 코드가 vault 밖에서 바꾸면 알아채지 못해요', '맨 Level을 함께 쓰는 앱', '아무 말 없음', '저장된 바이트의 해시를 견주면 돼요', ['L22', 'V3']);
-fix('F26', 'none', '다른 망에서 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요', '새 기기에서 망을 잘못 고른 사람', '`store-other-network`. 그 네트워크로 바꾸라는데 바꿔도 안 풀려요', '첫 쓰기 전에는 망을 적지 않으면 돼요', ['R8', 'V13']);
 fix('F27', 'none', '인덱서가 연결만 받고 답하지 않으면 Node 예시의 참여가 끝나지 않아요', '예시를 따라 만든 Node 앱의 사용자', '아무 말 없음', '시작 길처럼 기다리는 시간의 끝을 두면 돼요(I203)', ['R9']);
-fix('F28', 'told', '거절된 단계가 늦게 들어가 두 번이 되면 까닭을 틀리게 말해요', '여러 단계를 쓰는 앱의 사용자', '`landed-but-changed`. 두 번 됐다는 말이 없어요', '보통 요청처럼 두 번 됐다고 말해야 해요', ['R10']);
-fix('F29', 'none', 'vault의 비밀번호는 한글을 치는 꼴(NFC·NFD)이 다르면 다른 비밀번호예요', 'Node 앱에서 비밀번호를 치는 사람', '저장소가 열리지 않는 오류. 지워지는 것은 없어요', '일지와 백업처럼 두 꼴을 다 해 보면 돼요', ['L28', 'V14']);
-fix('F30', 'none', '인덱서가 준 긴 글자를 자르지 않아요', '`ChainReader`를 직접 만든 앱', '아주 긴 오류 글자', '자르는 줄 하나예요', ['L15']);
-fix('F31', 'none', '문서에 사실과 다른 줄이 있어요: 멈췄다 깬 두 프로세스 시험은 이미 돌렸는데(`test/logs/twoproc-A15-file.txt`) 두 문서가 아직 안 했다고 적어요', '문서를 읽는 개발자', '틀린 말', '두 줄을 고치면 돼요', ['docs/LIMITS.md :: 판정 뒤 저장 전에 멈추는 실제 두 프로세스 시험은 아직 안 했어요', 'docs/INVARIANTS.md :: MASTER-PLAN A15예요(아직 안 돌림)', 'docs/MASTER-PLAN.md :: 멈춘 프로세스 실제 시험(I34']);
 fix('F32', 'none', 'Node 예시에서 복구를 잇달아 두 번 누르면 하나가 파일 시스템 오류를 던져요', '복구 버튼을 두 번 누른 Node 앱 사용자', '앱이 잡지 않으면 영어 오류. 다른 하나가 복구를 끝내요', '임시 파일 이름을 누름마다 다르게 하면 돼요', ['R11']);
 
 // ---- to measure ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -50,7 +42,7 @@ measure('M8', 'none', '다시 만든 devnet에서 블록 1이 바뀌는 것, 증
 measure('M9', 'none', '탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서', '모두', '모름', '6판 기준 6, 7에서 돌려요', ['docs/TOOLS.md :: devnet·testkit 실행기는 아직', 'docs/COMPLETION-CRITERIA-V6.md :: 우리 장면이 아닌 곳에서도']);
 measure('M10', 'none', 'T3를 백업 먼저가 들어간 뒤 다시 재지 않았어요. 거절 뒤 30초를 기다리는 칸과 복구가 느린 칸도 그대로예요', '비교 결과를 읽는 사람', 'T3 미통과 기록', '6판 측정 한 번으로 재요. 30초는 일부러 정한 시간이라 줄이려면 근거가 있어야 해요', ['docs/COMPLETION-CRITERIA-V6.md :: T3 6판 측정', 'docs/COMPLETION-CRITERIA-V6.md :: S3.wallet-reject.reopen', 'I35']);
 measure('M11', 'none', '시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인, 지갑을 처음 맞추는 동안의 점검', '문서를 읽는 개발자, 느린 기기 사용자', '실제와 다를 수 있는 숫자', '조건마다 재고 조건을 숫자 옆에 적어요', ['L4', 'L32', 'docs/INVARIANTS.md :: 지갑을 처음 만들어 처음 맞추는 동안은 재지 않았어요']);
-measure('M12', 'loss', '판을 올릴 때의 시험이 고정된 장면 몇 개뿐이에요', '판을 올리는 앱의 사용자', '모름', '모델 시험의 생성기에 옛 판의 데이터를 넣어요. rc5에서 올리는 것은 상황표에 있어요', ['docs/LIMITS.md :: 올림은 여전히 고정 시나리오 3개로만 봐요', 'docs/COMPLETION-CRITERIA-V6.md :: 0.1.1-rc5에서 올린 사용자 데이터']);
+measure('M12', 'loss', '판을 올릴 때의 시험이 고정된 장면 몇 개뿐이에요', '판을 올리는 앱의 사용자', '모름', '모델 시험의 생성기에 옛 판의 데이터를 넣어요. rc5에서 올리는 것은 상황표에 있어요', ['docs/LIMITS.md :: 판 올림은 여전히 고정 시나리오 3개로만 봐요', 'docs/COMPLETION-CRITERIA-V6.md :: 0.1.1-rc5에서 올린 사용자 데이터']);
 measure('M13', 'none', '확정된 블록만 준다는 인덱서의 전제를 코드 읽기로만 봤고, 읽은 판과 돌린 판이 같은지 몰라요', '모두', '모름', '돌린 이미지의 소스를 확인해요', ['L11']);
 measure('M14', 'none', '문서가 잰 것보다 크게 말하지 않는지, 시험이 틀린 값을 기대값으로 굳히지 않았는지 보는 검사가 없어요', '문서를 읽는 사람', '없음', '상황표의 빈칸 둘이에요. 기준 9의 독자와 고장 시험이 이 일을 해요', ['docs/status/table.ts :: x.docs.brag', 'docs/status/table.ts :: x.harness.models']);
 measure('M15', 'none', 'midnight-js 6.1 이상이 깔릴 수 있는데 6.0.x만 돌렸어요', '새로 설치하는 개발자', '모름', '나온 판이 있으면 돌리고, 없으면 범위를 6.0.x로 좁혀요', ['L3', 'docs/REFERENCE.md :: 범위로 6.1 이상이 깔릴 수 있지만']);
@@ -73,7 +65,7 @@ no('P14', 'told', '마지막 계정 확인과 지갑이 서명하는 사이에 �
 no('P15', 'none', 'Node에서 앱이 계정을 바꿨는데 guard에 말하지 않음', '계정을 바꿔 쓰는 Node 앱', '앞 계정의 상태로 만든 요청이 나가요', 'Node에는 물어볼 지갑이 없어요. 앱이 `scopeNow`를 주면 멈춰요', ['docs/REFERENCE.md :: scopeNow', 'I28'], 'REFERENCE');
 no('P16', 'both', '30분 넘게 멈췄다가, 잠금을 확인하고 쓰는 몇 ms 사이에 깨어난 프로세스. 다른 컴퓨터와 함께 쓰는 폴더(NFS)도 같아요', '일지를 여러 컴퓨터가 함께 쓰는 Node 앱', '아무 말 없음', '파일 시스템에 "잠금이 내 것일 때만 쓰기"가 없어요', ['L16', 'I34', 'I9', 'docs/LIMITS.md :: 다른 호스트(NFS 같은 네트워크 파일 시스템)'], 'LIMITS 16');
 no('P17', 'loss', '앱이 읽고도 틀린 값을 쓰거나, 두 코드가 저마다 읽고 쓰거나, 있던 사람에게 `create()`·`joinAsNew()`를 부름', '앱의 버그를 만난 사람', '`undoChange()`로 바로 앞 값까지 돌아가요', '값의 뜻은 앱만 알아요', ['L20', 'L27', 'V1', 'V11', 'I84', 'docs/START-DETAILS.md :: `joinAsNew()`를 사람의 "처음 참여" 없이 부르면'], 'START-DETAILS "지키지 않는 것" 5');
-no('P18', 'both', 'SDK 함수를 앱이 직접 부름(`deployContract`, `makeTransfer`, `withContractScopedTransaction`), 맨 Level에 직접 씀', '우리 함수를 거치지 않는 앱의 사용자', '일반 SDK와 같아요', '거치지 않는 코드는 볼 수 없어요. vault 밖의 쓰기는 다음에 알아채요', ['L22', 'L31', 'V4', 'I130', 'docs/LIMITS.md :: 배포(deploy) 감싸기'], 'START-DETAILS "지키지 않는 것" 1');
+no('P18', 'both', 'SDK 함수를 앱이 직접 부름(`deployContract`, `makeTransfer`, `withContractScopedTransaction`), 맨 Level에 직접 씀', '우리 함수를 거치지 않는 앱의 사용자', '일반 SDK와 같아요', '거치지 않는 코드는 볼 수 없어요. vault 밖의 쓰기는 다음에 알아채요', ['L22', 'V3', 'L31', 'V4', 'I130', 'docs/LIMITS.md :: 배포(deploy) 감싸기'], 'START-DETAILS "지키지 않는 것" 1');
 no('P19', 'loss', '사람이 까닭을 적고 `discard({ force })`로 지움', '손상된 기록을 지운 사람', '지우기 전의 경고', '무엇이 들었는지 읽을 수 없는 기록이에요', ['I21', 'I14', 'docs/LIMITS.md :: 사람이 고르는 손실로 둬요'], '`discard`가 요구하는 `reason`');
 no('P20', 'loss', '디스크가 "썼다"고 거짓으로 답함', '그런 기기의 사용자', '예전 상태가 돌아와요', '앱이 알 길이 없어요. 두 자리에 써서 줄여요', ['L21', 'I80'], 'LIMITS 21');
 no('P21', 'loss', '자동 백업 파일을 확인하고 쓰는 사이에 동기화 프로그램이 끼어듦', '한 파일을 두 기기가 쓰는 사람', '나중에 `auto-backup-other`', '브라우저의 파일 쓰기에는 "그대로일 때만 쓰기"가 없어요. 저장소에는 있어요(`version`)', ['I92'], 'START-DETAILS의 자동 백업');
@@ -85,6 +77,7 @@ no('P26', 'told', '일부만 성공한 거래의 비공개 상태를 저절로 �
 no('P27', 'both', '직접 만든 `ChainReader`나 앱이 준 TTL이 틀린 답을 함', '그런 앱의 사용자', '안 들어간 것을 `saved`라고 할 수 있어요', '체인에 대해 아는 것이 그 답뿐이에요. 형식과 순서까지는 검사해요', ['L11', 'I1', 'I45', 'docs/LIMITS.md :: 직접 만든 `ChainReader`가 16진수가 아닌'], 'REFERENCE');
 no('P28', 'double', '이미 돌고 있는 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청', '판을 올린 직후의 사람', '아무 말 없음', '이미 열린 옛 코드는 바꿀 수 없어요. 탭을 닫으면 없어져요', ['I19', 'docs/START-DETAILS.md :: 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청'], 'REFERENCE "앱을 올릴 때"');
 no('P29', 'none', '유효 시간이 끝날 때까지 기다리게 하는 자리들: 지갑이 받아 간 배포를 거절한 뒤, 아무도 못 들은 거절, 다 실패한 거래, 얼어 있는 다른 탭', '그런 사람', '최대 유효 시간 + 2분 동안 `checking`이나 `previous-call-open`', '그 전에는 아직 들어갈 수 있어서, 보내면 두 번이 될 수 있어요', ['L30', 'L31', 'I73', 'docs/START-DETAILS.md :: 얼어 있는 다른 탭의 요청은']);
+no('P30', 'loss', '망을 적지 않던 옛 판(0.1.1-rc3 이하)의 저장소를 다른 망에서 처음 열면 그 망의 것으로 적어요. 새 판이 열기만 하고 적은 저장소도 같아요', '개발 중에 devnet을 다시 만든 사람', '값은 남고 읽혀요. 다른 망의 값인지는 말하지 못해요', '옛 저장소에 어느 망인지가 적혀 있지 않아요. 새 저장소는 처음 쓸 때 적어요(V-I21)', ['V13'], 'vault/README 13');
 
 // ---- not in this release -------------------------------------------------------------------------------------------------------------------------------------
 later('S1', 'none', '실제로 상태를 잃는 빈도', '없음', '없음', '쓰는 사람이 있어야 세요', ['L1']);
@@ -117,7 +110,7 @@ later('S27', 'none', 'audit이 놓치는 모양과 잘못 짚는 곳', 'audit을
 
 export const ITEMS: readonly Item[] = list;
 /** `limit` of a cell of docs/status/cells.json -> the items that answer for it. */
-export const LIMIT_OF: Record<string, string[]> = { 24: ['P5'], 21: ['F10'], 27: ['F9'], 28: ['F29'], 30: ['P2'], 'REFERENCE I28': ['P15'], 'vault/README 12': ['F11'], '본체가 안 하는 일': ['F1'] };
+export const LIMIT_OF: Record<string, string[]> = { 24: ['P5'], 21: ['F10'], 27: ['F9'], 30: ['P2'], 'REFERENCE I28': ['P15'], 'vault/README 12': ['F11'], '본체가 안 하는 일': ['F1'] };
 
 const advice = text('start/advice.ts')!, sentence = (c: string) => new RegExp(`\\n  '?${c}'?: \\{\\s*ko: (['"\`])((?:\\\\.|(?!\\1)[\\s\\S])*)\\1`).exec(advice)?.[2].replaceAll("\\'", "'");
 const codesOf = (it: Item) => [...it.sees.matchAll(/`([a-z]+(?:-[a-z]+)*)`/g)].map((m) => m[1]).filter((c) => !['conflict', 'foreign', 'offline'].includes(c));
@@ -138,7 +131,7 @@ export function faults(items: readonly Item[] = ITEMS): string[] {
     }
   }
   const all = new Set(items.flatMap((i) => i.src));
-  for (const m of limits.matchAll(/^(\d+)\. /gm)) if (!all.has(`L${m[1]}`)) out.push(`LIMITS ${m[1]} is on no item`);
+  for (const m of limits.matchAll(/^(\d+)\. (.*)$/gm)) if (!m[2].includes('**[고쳤어요]**') && !all.has(`L${m[1]}`)) out.push(`LIMITS ${m[1]} is on no item`);
   for (const r of roots) if (!all.has(r)) out.push(`${r} is on no item`);
   for (const [l, ids] of Object.entries(LIMIT_OF)) for (const id of ids) if (!seen.has(id)) out.push(`LIMIT_OF ${l}: no ${id}`);
   return out;

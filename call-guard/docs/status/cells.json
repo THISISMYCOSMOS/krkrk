@@ -1127,12 +1127,11 @@
    "says": "1: refused wallet-refused again > ok"
   },
   "b.steps.w-lied-late": {
-   "status": "red",
+   "status": "limit",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.w-lied-late]",
-   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)",
-   "why": "in effect twice, and the sentence says that the value of this device \"was changed elsewhere\": not that it was done twice",
-   "root": "R10"
+   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
+   "limit": "24"
   },
   "b.steps.c-node": {
    "status": "kept",
@@ -1150,7 +1149,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok"
   },
   "b.steps.c-other": {
    "status": "kept",
@@ -1192,7 +1191,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent backup-first again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1234,7 +1233,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -1513,12 +1512,10 @@
    "says": "waiting checking > network-down > (again: restored) > already-done saved"
   },
   "b.restore.c-other": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.c-other]",
-   "says": "(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)",
-   "why": "The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.",
-   "root": "R8"
+   "says": "(opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
   },
   "b.restore.p-same": {
    "status": "kept",
@@ -2867,11 +2864,10 @@
    "silent": "loss"
   },
   "n.call.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)",
-   "limit": "28"
+   "says": "ok > ok > (a wrong one: PrivateStateDecryptionError)"
   },
   "n.plain.cut-before": {
    "status": "kept",
@@ -3061,7 +3057,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)"
+   "says": "ok > ok"
   },
   "n.batch.cut-before": {
    "status": "kept",
@@ -3248,11 +3244,10 @@
    "silent": "loss"
   },
   "n.batch.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)",
-   "limit": "28"
+   "says": "ok > ok > (a wrong one: PrivateStateDecryptionError)"
   },
   "n.deploy.cut-before": {
    "status": "limit",
@@ -4527,11 +4522,10 @@
    "says": "joined > (VaultStateExistsError)"
   },
   "n.adopt.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.a-nfc]",
-   "says": "joined > (PrivateStateDecryptionError)",
-   "limit": "28"
+   "says": "joined > (the other form: the same data)"
   },
   "n.first.cut-before": {
    "status": "kept",
@@ -4704,11 +4698,10 @@
    "says": "joined > (VaultStateExistsError)"
   },
   "n.first.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.a-nfc]",
-   "says": "joined > (PrivateStateDecryptionError)",
-   "limit": "28"
+   "says": "joined > (the other form: the same data)"
   },
   "n.recover.cut-before": {
    "status": "kept",
@@ -4888,11 +4881,10 @@
    "silent": "loss"
   },
   "n.recover.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)",
-   "limit": "28",
+   "says": "ok > ok > (a wrong one: PrivateStateDecryptionError)",
    "same": "n.call.a-nfc",
    "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
   },
@@ -5076,11 +5068,10 @@
    "silent": "loss"
   },
   "n.result.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)",
-   "limit": "28",
+   "says": "ok > ok > (a wrong one: PrivateStateDecryptionError)",
    "same": "n.call.a-nfc",
    "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
   },
@@ -5261,11 +5252,10 @@
    "says": "(cancel: true) > showNotSent CallCancelledError > ok"
   },
   "n.cancel.a-nfc": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.a-nfc]",
-   "says": "ok > (start: PrivateStateDecryptionError)",
-   "limit": "28",
+   "says": "ok > ok > (a wrong one: PrivateStateDecryptionError)",
    "same": "n.call.a-nfc",
    "why": "저장소가 열리지 않아 앱이 시작에서 멈춰요"
   },

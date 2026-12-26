@@ -41,19 +41,19 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 
 1. 앱 코드가 `get` 뒤 `set`을 따로 부르는 읽고-쓰기 경주는 `vault.forApp()`이 거부해요(I83). 한 페이지의 두 코드가 저마다 읽고 쓰는 것과, `createVault()`의 `set()`을 바로 쓰는 것은 못 막아요. 막으려면 `update()`를 써요.
 2. `copies`를 주지 않으면 OS 크래시·전원 차단이 마지막 쓰기를 잃을 수 있어요(공식 Level 저장소는 엄격 내구성을 쓰지 않아요). `copies`를 주면(시작 길은 기본) 값을 둘째 자리에 먼저 적고, 저장소가 뒤로 갔으면 되돌려요(I80·I81, `test/powercut.ts`). V1의 80/80(새로고침·탭 닫기·렌더러 크래시·브라우저 강제 종료)은 `copies` 없이 잰 것이에요.
-3. vault를 거치지 않은 쓰기(맨 Level, 다른 코드)는 다음 접근에서 **감지만** 해요(`outsideWrites + 1`, 세대 +1, `warning`, 지우지 않음). 그런 쓰기끼리의 직렬화는 없고, `'opaque'` 값에서 `'opaque'` 값으로 바뀐 밖 쓰기는 해시가 같아 감지하지 못해요.
+3. vault를 거치지 않은 쓰기(맨 Level, 다른 코드)는 다음 접근에서 **감지만** 해요(`outsideWrites + 1`, 세대 +1, `warning`, 지우지 않음). 범위 밖 값에서 범위 밖 값으로 바뀐 것도 알아요(V-I24). 그런 쓰기끼리의 직렬화는 없어요.
 4. 소금 경주는 vault가 여는 저장소만 막아요. 같은 저장소를 vault 밖 코드가 처음 쓰면 Level 그대로의 경주가 남아요.
 5. `device-secret`은 비밀번호를 IndexedDB에 평문으로 둬요. 같은 기기의 코드·사람에게 보호가 없어요(ui가 늘 표시, 5.4). 그 DB를 잃으면 새 비밀을 뽑지만 Level이 거부해 저장소는 읽기 불가로 멈추고, vault는 아무것도 덮어쓰거나 지우지 않아요. 백업에 실리지 않아요.
 6. 망은 vault를 만들 때, `open()`·`create()`·`checkNetwork()`·`network()`마다, 그리고 `unchecked`일 때 다음 쓰기 전에 읽어요. 열린 vault가 보통 쓰기(`set`·`update`)마다 다시 읽지는 않아요. **`open()` 없이 `forContract().get()`만 거치는 길**(guard를 직접 붙이고 `findDeployedContract`를 바로 부름)은 읽기라서 막지 않아요: 다른 망의 저장소로 부른 호출이 착지한 뒤 저장이 거부될 수 있으니 join 앞에 `open()`이나 `checkNetwork()`를 부르세요(시작 길 `join()`은 그렇게 해요).
 7. 범위 밖 값(`Map`·`Set`·`Date`, I26 밖)은 `create`·`update`·앱 보기의 쓰기에서 거절해요(V-I20). 들어간 호출의 결과가 오는 `set()`은 저장하고 `not-carried`로 말해요. 그런 키는 `archive()`가 싣지 못하고 빠진 키는 `archive-skipped` 경고로 알려요(0.4: 백업·판정은 I26 안).
-8. 프로필 복사·동기화로 같은 `vaultId`가 두 곳에 있으면 portable의 `newer`·`older` 판정이 틀릴 수 있어요(3.6).
+8. 프로필 복사·동기화로 같은 `vaultId`가 두 곳에 있어도 portable이 갈라진 것을 알아봐요(V-I23). 한쪽이 16번 넘게 앞섰거나 옛 판이 쓴 값이면 세대로만 견줘서 `newer`·`older`가 틀릴 수 있어요(3.6).
 9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 10. `findDeployedContract`에 `initialPrivateState`를 넘기면 6.0.0은 저장된 값을 보지 않고 `set`해요(`dist/index.js` 5253행). vault에는 이것이 호출 뒤 저장과 같은 보통 쓰기라 **덮어쓰기를 막지 못해요.** `open()`/`create()` 뒤 `initialPrivateState` 없이 find를 부르세요. 그 줄은 audit `A-join-overwrite`·`A-silent-fresh`가 찾아요(정적 경고, 실행 중 막음은 `open()` 쪽만).
 11. `create()`는 사람이 "새 참가자"를 고른 때를 앱이 가려 불러야 해요. 기존 참가자에게 앱이 `create()`를 부르면 vault는 그것을 새 참가자와 구분하지 못해요(`open({ check })`의 체인 비교가 있을 때만 다음 열기에서 드러남).
 12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 디렉터리) 이 잠금은 닿지 않아요. Level 6.0.0은 연산마다 열고 닫아서 두 프로세스의 연산이 사이사이 끼어들 수 있고, vault는 그것을 막지 않아요.
 
-13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
-14. **비밀번호는 vault 저장소에서는 글자 그대로 견줘요.** 같은 한글·악센트 글자를 NFC와 NFD로 쳐서 넣으면 Level이 다른 비밀번호로 봐요(`PrivateStateDecryptionError`, 지우는 것 없음). 앱이 `password`에서 `.normalize('NFC')`를 하세요. 백업 파일을 열 때는 portable이 두 꼴을 다 시도해요.
+13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 새 판이 만든 저장소는 열기만 해서는 망을 적지 않고, 처음 쓸 때 적어요(V-I21). 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
+14. **비밀번호는 준 글자 그대로 먼저 열어 보고, 안 열리면 NFC와 NFD 꼴로도 열어 봐요(V-I22).** 같은 한글·악센트 글자를 다른 자판으로 쳐도 열려요. 저장된 비밀번호는 바꾸지 않아요. 셋 다 아니면 `PrivateStateDecryptionError`이고 지우는 것은 없어요.
 15. **`set()`은 언제나 써요. 앱 코드에는 `vault.forApp()`을 넘기세요(장면 H13).** 앱 보기의 `set()`은 앱이 읽지 않은 저장된 상태를 덮으면 `VaultUnreadOverwriteError`를 던지고, 바꾸거나 지운 바로 앞 값을 남겨요(`keptState()`, `putBack()`, `copies`가 있어야 해요). 서명 키의 쓰기·지우기와 덮어쓰는 가져오기도 같아요(I204). 시작 길의 `cg.vault`가 이 보기예요. 첫 값은 `create()`로 쓰세요. guard와 `deployContract`에는 원래 vault를 줘요(I83·I84).
 
 ## 시험

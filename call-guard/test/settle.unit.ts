@@ -700,6 +700,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   // Fable F4 recommendation 2: a custom ChainReader that gives malformed segments / calls: the call is stored and reported
   // 'stored' (callInfo never throws; the malformed parts are left out). Before: stored, entry gone, but reported 'offline'.
   for (const [name, extra] of [['segments [null]', { segments: [null] }], ['calls [{ kind }]', { calls: [{ kind: 'ContractCall' }] }], ["segments 'zzz'", { segments: 'zzz' }],
+    ['long', { segments: Array.from({ length: 3000 }, (_, id) => ({ id, success: true })), calls: [{ address: 'a\nb\u202ec', entryPoint: 'vote\u0000\u001b[2J' }, ...Array.from({ length: 3000 }, () => ({ address: 'ff'.repeat(32), entryPoint: 'x'.repeat(5000) }))] }],
     ['mixed', { segments: [null, { id: 1 }, { id: 2, success: true }], calls: [null, { address: 5 }, { address: '0300ff', entryPoint: 7 }] }]] as const) {
     const jr = new MemoryJournalStore(); const st = mkStore({ votes: 0 }); const evs: any[] = [];
     const ch3 = { genesis: async () => 'g', observe: async (ids: string[]) => ({ time: new Date(), network: 'g', found: { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 3, ...extra } as any }) };
@@ -710,9 +711,10 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     assert.deepEqual(await st.get(), { votes: 1 }); assert.equal((await jr.list()).entries.length, 0);
     const ev = evs.find((e) => e.kind === 'settled'); assert.equal(ev.outcome, 'stored');
     if (name === 'mixed') assert.match(ev.detail, /\[indexer: segments 2 ok; calls 0300ff \(ContractAction\)\]$/);
+    else if (name === 'long') { assert.ok(ev.detail.length < 900, `${ev.detail.length}`); assert.match(ev.detail, /7 ok, 2992 more; calls a b c:vote \[2J, /); assert.doesNotMatch(ev.detail, /[\p{Cc}\u202e]/u); }
     else assert.doesNotMatch(ev.detail, /\[indexer/);
   }
-  console.log('ok per-call detail from a custom ChainReader with malformed segments / calls: stored and reported stored (malformed parts left out)');
+  console.log('ok per-call detail from a custom ChainReader with malformed segments / calls: stored and reported stored (malformed parts left out; thousands of them, or control characters, cut to a line)');
 }
 
 // I28 (Astra 4fbb9c4 counterexample 1): ONE private-state store object that follows the wallet's current account (the

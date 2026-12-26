@@ -87,10 +87,22 @@ const MUTATIONS: Mutation[] = [
   one('G51', 'I207', '옛 판이 적은 기록을 제 걸음으로 세지 않음', COPIES, V, "await copyRecord(name, n + 1, cur); await writeRow(ROW.n(name), n + 1); return { cur, n: n + 1 };", "await copyRecord(name, n, cur); return { cur, n };"),
   one('G52', 'I207', '저장소가 거절한 기록이 사본에 남음', COPIES, V, "catch (e) { await copyRecord(name, n, cur); throw e; }", "catch (e) { throw e; }"),
   one('G53', 'I207', '이름표를 둘째 자리에 안 적음 (새 키가 있는 줄 모름)', [...COPIES, ...cells('b.key.power')], V, "if (opts.copies) await copyAside(ROW.index, 1, idx);", ""),
-  one('G54', 'I207', '다른 망의 기록을 가져옴', COPIES, V, "if (is === null || (c!.network && header.network && !sameNet(c!.network, header.network)))", "if (is === null)"),
+  one('G54', 'I207', '다른 망의 기록을 가져옴', COPIES, V, "if (is === null || (c!.network && net && !sameNet(c!.network, net)))", "if (is === null)"),
   one('G55', 'I208', '사본이 없는 것을 말하지 않음', SPARE, B, "if (bare !== undefined && (code === null", "if (false && (code === null"),
   one('G56', 'I208', '못 쓴 사본을 다시 쓰지 않음', SPARE, V, "for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; });", ""),
   one('G57', 'I208', '사본이 생겨도 없다고 셈', SPARE, V, "kept); lacking.delete(slot.metaRow); }", "kept); }"),
+  // V-I21..V-I24: whose network, which password, which copy, which value
+  one('G58', 'V-I21', '열기만 해도 그 망의 저장소가 됨', VAULT, V, "vaultId: globalThis.crypto.randomUUID(), scope }; //", "vaultId: globalThis.crypto.randomUUID(), scope, networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' as const } : {}) }; //"),
+  one('G59', 'V-I21', '쓰고도 망을 안 적음', VAULT, V, "    if (uses) await takeNetwork();\n", ""),
+  one('G60', 'V-I21', '없는 것을 열어 본 것도 쓴 것으로 침', VAULT, V, "await assertNetwork(false); return settle(slot);", "await assertNetwork(); return settle(slot);"),
+  one('G61', 'V-I22', '비밀번호의 다른 꼴을 안 해 봄', VAULT, V, "for (const f of FORMS) { if", "for (const f of [] as typeof FORMS) { if"),
+  one('G62', 'V-I23', '앱의 쓰기에 임의 값을 안 남김', VAULT, V, "by: string = stepOf(h, globalThis.crypto.randomUUID())", "by?: string"),
+  one('G63', 'V-I23', '통째로 복사한 두 저장소를 가리지 않음', VAULT, 'portable/relation.ts', "  if (d.lineage === b.lineage && forked(d, b)) return 'diverged';\n", ""),
+  one('G64', 'V-I24', '범위 밖 값이 밖에서 바뀐 것을 모름', VAULT, V, "|| (odd !== undefined && odd !== m.opaqueHash)", ""),
+  one('G65', 'I35 8', '옮겨 온 호출이 지나간 거절된 호출을 안 적음', ['test/portable.realvault.ts', 'test/calltx.unit.ts'], G, "} else if (refused === undefined) { // I35 8", "} else if (false) { // I35 8"),
+  one('G66', 'I35 8', '두 번 됐는데 "다른 곳에서 바뀌었다"고 함', cells('b.steps.w-lied-late'), 'src/core/decide.ts', "if (passed && o.storedHash !== e.prevHash) return twice(", "if (false) return twice("),
+  one('G67', '한계 15', '인덱서가 준 글자를 그대로 실음', ['test/settle.unit.ts'], 'src/core/decide.ts', "const t = String(s); return (t.length > n ?", "const t = String(s); if (n) return t; return (t.length > n ?"),
+  one('G68', '한계 15', '구간과 호출을 다 늘어놓음', ['test/settle.unit.ts'], G, "(all.length > 8 ?", "(all.length > 1e9 ?"),
 ];
 
 

@@ -511,7 +511,7 @@ test('real vault (I35 S8): a refused call moved aside on the key between the ver
   assert.equal(await b.vault.forContract(A1).get('s1'), null, 'nothing written');
 });
 
-test('real vault (I35 S8, limit): guard.open({ phase: \'submitted\' }) beside a refused call moved aside does not mark it as passed (no passedRefused); both landing -> the opened call stored, the aside one conflict (not double-landing); portable does not reach this (busy above)', async () => {
+test('real vault (I35 S8): guard.open({ phase: \'submitted\' }) beside a refused call moved aside marks it as passed; both landing -> the aside one says double-landing; portable does not reach this (busy above)', async () => {
   const net = new FakeNet();
   const b = await device(net, 'B');
   await b.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['beef0301'], ttl: new Date(net.time + 600_000), nextPrivateState: v(7) });
@@ -519,13 +519,12 @@ test('real vault (I35 S8, limit): guard.open({ phase: \'submitted\' }) beside a 
   const o = await b.guard.open({ contractAddress: A1, privateStateId: 's1', circuitId: 'vote', txIds: ['cafe0301'], ttl: new Date(net.time + 600_000), nextPrivateState: v(2), phase: 'submitted', prevHash: side.prevHash } as any);
   assert.equal(o.opened, true);
   const opened = (await b.journal.get(k('s1')))!;
-  assert.equal(opened.passedRefused, undefined, 'the src limit (ACCEPT-S8 "남은 틈"): the aside refused call is not recorded on the opened entry');
+  assert.deepEqual(opened.passedRefused, [side.id]);
   const asideNow = (await b.journal.get(side.key))!;
-  assert.equal(asideNow.passedBy, undefined, 'nor is the aside entry marked passedBy');
-  // both land: the opened call is saved as if alone; the refused one then reads conflict (no 'double-landing' reason)
+  assert.equal(asideNow.passedBy, opened.id);
   net.landed.set('beef0301', 'SucceedEntirely'); net.landed.set('cafe0301', 'SucceedEntirely');
   const rows = await b.guard.reconcile();
-  assert.deepEqual(rows.map((x) => [x.key === k('s1') ? 'slot' : 'aside', x.outcome, x.reason ?? null]), [['slot', 'stored', null], ['aside', 'conflict', null]]);
+  assert.deepEqual(rows.map((x) => [x.key === k('s1') ? 'slot' : 'aside', x.outcome, x.reason ?? null]), [['slot', 'stored', null], ['aside', 'conflict', 'double-landing']]);
   assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
 });
 

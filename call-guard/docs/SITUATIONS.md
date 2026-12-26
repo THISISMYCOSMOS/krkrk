@@ -6,8 +6,8 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 402 | 37 | 9 | 0 | 2 | 0 |
-| Node 길 | 253 | 23 | 160 | 138 | 14 | 0 |
+| 브라우저 시작 길 | 403 | 37 | 10 | 0 | 0 | 0 |
+| Node 길 | 260 | 23 | 153 | 138 | 14 | 0 |
 | 문서·도구·API | 14 | 0 | 0 | 0 | 0 | 2 |
 
 ## 빨강: 시험이 보여 준 결함
@@ -17,9 +17,7 @@
 | # | 심함 | 무엇 | 칸 |
 |--|--|--|--|
 | R3 | 1 | Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요 | `n.call.p-device` `n.plain.p-device` `n.batch.p-device` `n.restore.cut-before` `n.restore.cut-after` `n.restore.cut-landed` `n.restore.c-index` `n.restore.c-other` `n.restore.p-device` `n.restore.s-old` `n.result.p-device` |
-| R8 | 2 | 새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요 | `b.restore.c-other` |
 | R9 | 2 | 인덱서가 연결만 받고 답하지 않으면 Node 예시의 `join()`이 끝나지 않고 아무 말도 없어요. 브라우저 시작 길은 고쳤어요(I203) | `n.first.t-over` `n.adopt.t-over` |
-| R10 | 2 | 단계 하나가 거절된 뒤 다시 눌러 들어가고, 거절됐다던 것이 늦게 또 들어가면 "다른 곳에서 바뀌었어요"라고 말해요. 두 번 됐다는 말이 아니에요 | `b.steps.w-lied-late` |
 | R11 | 2 | Node 예시에서 복구를 잇달아 두 번 누르면 하나가 파일 시스템 오류(`ENOENT … restore-unfinished.tmp`)로 던져져요. 두 누름이 같은 임시 파일 이름을 써요. 잃는 것은 없고 다른 하나가 복구를 끝내요 | `n.restore.p-same` |
 
 ## 브라우저 시작 길 한눈에
@@ -36,11 +34,11 @@
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절이라 했는데 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | △ | △ | △ | ✓ | ✓ | ✓ | ✗ | △ | △ | · | · | △ | △ | △ | △ |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | △ | △ | △ | ✓ | ✓ | ✓ | △ | △ | △ | · | · | △ | △ | △ | △ |
 | 체인: 노드 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 일부만 성공 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 인덱서 멈춤이나 틀린 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 체인: 다른 망, 새로 만든 망 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 체인: 다른 망, 새로 만든 망 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 같은 요청 다시 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 다른 요청 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 두 번째 탭이나 프로세스 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -96,7 +94,7 @@
 | 때: 약속한 기다림을 넘김 | ✓ | ✓ | ✓ | △! | △! | △! | △! | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ |
 | 앱: Map·Set·Date 같은 값 | ✓ | ✓ | ✓ | △! | △! | △! | △! | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | △! | ✓ | △! | △! | △! | △! | △! | △! | ✓ | ✓ | ✓ | △! | △! | ✓ | △! |
-| 앱: 비밀번호의 NFC·NFD | △ | ✓ | △ | △! | △! | △! | △! | ✓ | ✓ | △ | △ | △ | △ | △ | ✓ |
+| 앱: 비밀번호의 NFC·NFD | ✓ | ✓ | ✓ | △! | △! | △! | △! | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 `△!`는 안 지키면서 사람에게도 말하지 않는 칸이에요. 상태를 잃거나 두 번 될 수 있어요.
 
@@ -326,24 +324,24 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `1: refused wallet-refused again > ok` | `situations.unit.ts` `[b.steps.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | **빨강** R10 | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: landed-but-changed)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
 | 체인: 노드 거절 | 지킴 | `1: refused node-refused again > ok` | `situations.unit.ts` `[b.steps.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed` | `situations.unit.ts` `[b.steps.c-part]` |
-| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.c-index]` |
+| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.c-other]` |
 | 사람: 같은 요청 다시 | 지킴 | `1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.p-same]` |
 | 사람: 다른 요청 | 지킴 | `1: waiting previous-call-open > ok > ok` | `situations.unit.ts` `[b.steps.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.unit.ts` `[b.steps.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `1: not-sent other-account again > 1: not-sent other-account again > ok` | `situations.unit.ts` `[b.steps.p-account]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 1: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent backup-first again > 1: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.unit.ts` `[b.steps.s-wiped]` |
 | 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(opened: saved) > ok > ok` | `situations.unit.ts` `[b.steps.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.steps.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.steps.t-both]` |
-| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok` | `situations.unit.ts` `[b.steps.t-frozen]` |
+| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > 2: waiting checking > ok` | `situations.unit.ts` `[b.steps.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.steps.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok` | `situations.unit.ts` `[b.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.steps.a-over]` |
@@ -400,7 +398,7 @@
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > restored` | `situations.more.unit.ts` `[b.restore.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting checking > network-down > (again: restored) > already-done saved` | `situations.more.unit.ts` `[b.restore.c-index]` |
-| 체인: 다른 망, 새로 만든 망 | **빨강** R8 | `(opened: other-network) > backup-other-network > (opened: saved) > (again: store-other-network)` | `situations.more.unit.ts` `[b.restore.c-other]` |
+| 체인: 다른 망, 새로 만든 망 | 지킴 | `(opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved` | `situations.more.unit.ts` `[b.restore.c-other]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.more.unit.ts` `[b.restore.p-same]` |
 | 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.more.unit.ts` `[b.restore.p-tab]` |
@@ -662,7 +660,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `showPending pending > ok` | `situations.node.unit.ts` `[n.call.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok` | `situations.node.unit.ts` `[n.call.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 안 지킴 ([한계 27](LIMITS.md)). 상태를 잃어요. | `ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it)` | `situations.node.unit.ts` `[n.call.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > ok > (a wrong one: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
 
 ### Node 길: 비공개 상태 없는 호출
 
@@ -697,7 +695,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `showPending pending > ok` | `situations.node.unit.ts` `[n.plain.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok` | `situations.node.unit.ts` `[n.plain.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok` | `situations.node.unit.ts` `[n.plain.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.plain.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > ok` | `situations.node.unit.ts` `[n.plain.a-nfc]` |
 
 ### Node 길: 묶음
 
@@ -732,7 +730,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `showPending pending > ok` | `situations.node.unit.ts` `[n.batch.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok` | `situations.node.unit.ts` `[n.batch.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 안 지킴 ([한계 27](LIMITS.md)). 상태를 잃어요. | `ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it)` | `situations.node.unit.ts` `[n.batch.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.batch.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > ok > (a wrong one: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.batch.a-nfc]` |
 
 ### Node 길: 배포
 
@@ -853,7 +851,7 @@
 | 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.node.unit.ts` `[n.adopt.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (joined; no backup can be made of it, and the backup says so)` | `situations.node.unit.ts` `[n.adopt.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (VaultStateExistsError)` | `situations.node.unit.ts` `[n.adopt.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | `joined > (PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.adopt.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `joined > (the other form: the same data)` | `situations.node.unit.ts` `[n.adopt.a-nfc]` |
 
 ### Node 길: 처음 참여
 
@@ -888,7 +886,7 @@
 | 때: 약속한 기다림을 넘김 | **빨강** R9 |  | `situations.node.unit.ts` `[n.first.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (joined; no backup can be made of it, and the backup says so)` | `situations.node.unit.ts` `[n.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (VaultStateExistsError)` | `situations.node.unit.ts` `[n.first.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | `joined > (PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.first.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `joined > (the other form: the same data)` | `situations.node.unit.ts` `[n.first.a-nfc]` |
 
 ### Node 길: 다시 맞추기
 
@@ -923,7 +921,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `showPending pending > (expired) > ok` | `situations.node.unit.ts` `[n.recover.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > (nothing) > ok` | `situations.node.unit.ts` `[n.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 안 지킴 ([한계 27](LIMITS.md)). 상태를 잃어요. | `ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it) > (nothing)` | `situations.node.unit.ts` `[n.recover.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > ok > (a wrong one: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
 
 ### Node 길: 반환값 받기
 
@@ -958,7 +956,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `showPending pending > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `showNotSent JournalValueError > showNotSent JournalValueError > showNotSent JournalValueError > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 안 지킴 ([한계 27](LIMITS.md)). 상태를 잃어요. | `ok > (vault.forApp(): VaultUnreadOverwriteError) > (written over, as the example has it) > (the value is there)` | `situations.node.unit.ts` `[n.result.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > ok > (a wrong one: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
 
 ### Node 길: 그만두기
 
@@ -993,7 +991,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `(cancel: true) > showNotSent CallCancelledError > ok` | `situations.node.unit.ts` `[n.cancel.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 일어날 수 없음 | `guard.cancel(key, { id })`은 앱의 값을 받지도 저장하지도 않아요 `src/guard.ts :: cancel(` |  |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(cancel: true) > showNotSent CallCancelledError > ok` | `situations.node.unit.ts` `[n.cancel.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 안 지킴 ([한계 28](LIMITS.md)). | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > (start: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | 저장소가 열리지 않아 앱이 시작에서 멈춰요 (`n.call.a-nfc`) `ok > ok > (a wrong one: PrivateStateDecryptionError)` | `situations.node.unit.ts` `[n.call.a-nfc]` |
 
 ### Node 길: 문서 예시 그대로 돌리기
 
@@ -1106,7 +1104,7 @@
 | 45 | `b.call.a-over` 지킴, `n.call.a-over` 안 지킴 |
 | 46 | `b.first.c-other` 지킴, `n.first.c-other` 지킴 |
 | 47 | `b.first.c-index` 지킴 |
-| 48 | `n.call.a-nfc` 안 지킴, `n.restore.a-nfc` 지킴 |
+| 48 | `n.call.a-nfc` 지킴, `n.restore.a-nfc` 지킴 |
 | 49 | `b.call.w-silent` 지킴, `n.call.w-silent` 지킴 |
 | 50 | `x.tool.lab` 지킴 |
 | 51 | `b.call.cut-landed` 지킴 |
@@ -1176,7 +1174,6 @@
 | `checking` | 요청이 체인에 들어갔는지 확인하고 있어요. 같은 요청을 다시 하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인해요. |
 | `did-not-land` | 이 요청은 체인에 들어가지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요. |
 | `double-landing` | 거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. |
-| `landed-but-changed` | 요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. |
 | `network-down` | 네트워크에 연결할 수 없어서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요. |
 | `node-refused` | 네트워크가 이 요청을 받지 않았어요. 그사이 다른 사람이 먼저 바꿨을 수 있으니, 지금 값을 확인하고 원하면 다시 해 주세요. 이 기기에서 다시 하면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요. |
 | `not-enough-funds` | 지갑에 수수료로 쓸 DUST나 보낼 토큰이 모자라서 이 요청은 보내지 않았어요. 지갑 잔액을 확인하고, 채워지면 다시 해 주세요. |

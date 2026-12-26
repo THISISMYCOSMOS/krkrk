@@ -20,6 +20,16 @@ const along = (m: PortMeta, p: PortMeta['ancestry'][number]): boolean => m.gener
 /** The other way round: x left p by one request and stayed there, and m, which went on from p, settled that request too, at that step. */
 const passed = (m: PortMeta, x: PortMeta, p: PortMeta['ancestry'][number]): boolean => p.to !== undefined && x.generation === p.generation + 1 && !!m.past?.includes(`${x.generation} ${p.to}`);
 
+/**
+ * V-I23: one lineage is written by one store, but a store can be copied whole (a browser profile). Then the later one of the two does not have, at the
+ * place of the earlier one, the step that one was made by. Only where both say it: older versions, and more than 16 steps between them, say nothing.
+ */
+const forked = (x: PortMeta, y: PortMeta): boolean => {
+  const [a, b] = x.generation <= y.generation ? [x, y] : [y, x], by = stepHere(a); if (by === undefined) return false;
+  if (a.generation === b.generation) return stepHere(b) !== undefined && stepHere(b) !== by;
+  const there = b.past?.find((p) => p.startsWith(`${a.generation} `)); return there !== undefined && there !== `${a.generation} ${by}`;
+};
+
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
   // REPORT 2026-12-22 §2 사: a put-back tombstone (`undone`) stands for "this device never held the key" (3.3.6 ③)
   if (d === null || (d.tombstone === true && d.undone === true)) return 'fresh';
@@ -33,6 +43,7 @@ export function relation(d: PortMeta | null, b: PortMeta): Relation {
  */
 export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | 'fresh'> {
   if (d.root !== b.root) return 'diverged';
+  if (d.lineage === b.lineage && forked(d, b)) return 'diverged';
   if (d.lineage === b.lineage) return b.generation > d.generation ? 'newer' : b.generation < d.generation ? 'older' : 'unknown';
   const inB = at(b.ancestry, d.lineage);
   if (inB !== undefined) return along(d, inB) ? 'newer' : passed(d, b, inB) ? 'older' : 'diverged';

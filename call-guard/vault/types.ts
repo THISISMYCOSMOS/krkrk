@@ -29,6 +29,8 @@ export interface KeyMeta {
   /** I167: the request this value came from (stepOf(): its hash and the id of the journal entry), and `<generation> <by>` of the ones before it, most recent first, at most 16. Two devices that settled one request hold the same. Versions before 0.2.0 write neither, and leave what is there as it is. */
   by?: string; past?: string[];
   stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
+  /** V-I24: of a value outside I26 ('opaque'), as the store gives it back: only to see that it was changed outside the vault. Never in a backup, never compared with another device's. */
+  opaqueHash?: string;
   tombstone?: true; outsideWrites?: number; updatedAt: string; // updatedAt: display only (0.8)
   /** REPORT §2 사: a tombstone portable's all-or-nothing put-back left on a key the device never held (CONTRACTS 3.3.6 ③). Judged as no record (fresh); any later write drops it. */
   undone?: true;

@@ -16,6 +16,18 @@ export function uncarried(s: unknown): JournalValueError | null {
   try { assertJournalable(s, 'the private state'); return null; } catch (e) { if (e instanceof JournalValueError) return e; throw e; }
 }
 
+/** V-I24: a hash of a value outside I26 as the store reads it back (Map, Set, Date, bytes, undefined, NaN): each kind under a tag of its own. */
+export function oddHash(s: unknown): string {
+  const flat = (x: any): unknown => {
+    if (x === undefined) return ['undefined']; if (typeof x === 'number') return ['n', Object.is(x, -0) ? '-0' : String(x)];
+    if (x === null || typeof x !== 'object') return typeof x === 'function' || typeof x === 'symbol' ? [typeof x] : x;
+    if (Array.isArray(x)) return ['a', Array.from(x, flat)]; if (x instanceof Map) return ['m', Array.from(x, ([k, v]) => [flat(k), flat(v)])]; if (x instanceof Set) return ['s', Array.from(x, flat)];
+    if (x instanceof Date) return ['d', String(x.getTime())]; if (ArrayBuffer.isView(x)) return [x.constructor.name, new Uint8Array(x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) as ArrayBuffer)];
+    return [Object.prototype.toString.call(x), String(x) === '[object Object]' ? '' : String(x), Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => [k, flat(v)])];
+  };
+  return stateHash(flat(s));
+}
+
 /** 0.10.1: SHA-256 (hex) of the sorted `key:lineage:generation:stateHash` lines, joined by '\n'. */
 export async function digestOf(lines: string[]): Promise<string> {
   const text = [...lines].sort().join('\n');

@@ -491,13 +491,14 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   { const { e, jj, gg } = await attempt({ node: 'walletRejected' });
     const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0f'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n } } as any);
     assert.equal(o.opened, true); assert.deepEqual([(await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, (await jj.get(keyOf('c', 'p')) as any)?.passedRefused, o.entry.passedRefused], [o.entry.id, [e.refusedEntry.id], [e.refusedEntry.id]]); }
-  // ... I32 (S8): one reconcile settles the slot first (here a carried open({ phase: 'submitted' }) call, which marks
-  //     nothing: the I35 8 residual), then the unmarked refused call beside it, which lands and stores: the slot's
+  // ... I32 (S8): one reconcile settles the slot first (here a carried open({ phase: 'submitted' }) call, as a
+  //     version before 0.2.0 left it: not marked), then the unmarked refused call beside it, which lands and stores: the slot's
   //     earlier conflict is settled again so its storedHash is the stored state now (X103; the model's fixed example no
   //     longer reaches this since refused calls a call went past are never stored by themselves)
   { const { e, jj, gg, landed, state } = await attempt({ node: 'walletRejected' }); assert.ok(e instanceof WalletRefusedError, String(e));
     const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0e'], ttl: Date.now() + 600_000, nextPrivateState: { total: 5n }, prevHash: stateHash({ total: 7n }), phase: 'submitted', id: 'carried' } as any);
-    assert.equal(o.opened, true); assert.equal((await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, undefined);
+    assert.equal(o.opened, true); const sideNow: any = await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)), slotNow: any = await jj.get(keyOf('c', 'p')); assert.deepEqual([sideNow.passedBy, slotNow.passedRefused], ['carried', [e.refusedEntry.id]], 'I35 8: marked (F22)');
+    delete sideNow.passedBy; delete slotNow.passedRefused; await jj.put(sideNow); await jj.put(slotNow);
     landed.add('ab0e'); landed.add('ab02');
     const rs = await gg.reconcile(); const sr: any = rs.find((x) => x.entry?.id === 'carried'), rr: any = rs.find((x) => x.entry?.id === e.refusedEntry.id);
     assert.deepEqual([rr?.outcome, state().total, sr?.outcome], ['stored', 1n, 'conflict'], `${rr?.detail} | ${sr?.detail}`);
