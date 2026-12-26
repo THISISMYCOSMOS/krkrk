@@ -308,6 +308,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 - **`discard`와 `force` discard는 되돌릴 수 없어요.** 항목에 들어 있던 새 비공개 상태(예: 투표 비밀, 새 잔액 비밀)가 함께 영구히 사라져요. 그 호출이 이미 체인에 들어갔다면, 기기에는 옛 상태가 남아 이 상태로 하는 다음 호출이 계속 실패할 수 있어요. 최종 사용자에게 맡길 때는 이 결과를 그대로 적은 확인창을 거쳐요.
 - 기다림 상한: SDK는 블록까지 무한정 기다리지만 `callTx`는 `waitMs`(기본 120초) 뒤 `CallNotStoredError('pending')`를 던지고 일지를 지켜요. `waitMs`는 바이트를 지갑에 **넘긴 때부터** 세고, 그동안 지갑의 답과 상관없이 체인을 함께 봐요(I49). 지갑이 "받았다"고 답하면 그때부터 다시 `waitMs`예요.
 - 내보내는 오류 판별: `wasNotSent(e)`, `wasRefused(e)`, `NotSentError`(보내지 않은 오류의 부모 클래스), `TooLateError`(유효 시간이 거의 끝나 보내지 않음, I192), `WalletRefusedError`, `RefusedCallLandedError`, `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`. 클래스마다 `name`이 제 이름이에요.
+- 옵션 `oneProcess?: true`(Node, 기본 없음, 0.2.0): 이 일지를 쓰는 프로세스가 하나뿐이라는 말이에요. `hold()`가 없는 직접 만든 `JournalStore`는 이것이 있어야 받아요(I226). 같은 일지 폴더는 프로세스 여럿과 `worker_threads`가 함께 써도 돼요(I221). 한 vault에 일지 폴더가 둘이면 `CALL_GUARD_OTHER_JOURNAL` 경고가 나와요.
 - 곁 검사(Node, 기본 꺼짐 `coinCheck: true`): 계약 호출의 코인은 증명 뒤 잔액 맞추기에서 정해져서 증명 시간은 못 아끼고, 노드 거부와 지갑 코인 잠김만 막아요.
 
 ### 0.1.1 B 묶음: 스스로 정리, `watch`, `wrap`, `open`
