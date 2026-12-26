@@ -127,21 +127,26 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   const terminal = asked === undefined && process.stdin.isTTY && process.stdout.isTTY ? terminalScreen({ lang }) : undefined, screen = asked || terminal;
   const byItself = !!store && (!!code || !!(screen?.showCode && screen.ask));
   let running: Promise<Advice | null> | undefined;
-  /** Does what the button of a backup screen does, with the code of the secret or at the terminal. null: a request can go. */
-  const prepare = (): Promise<Advice | null> => (running ??= (async () => {
+  /**
+   * Somebody else goes on with this account, and this machine was in use: only takeOver() goes on here. One that never got as far as its first request (`confirmed`) is a new
+   * machine that was cut off while it took over the backup: it finishes that.
+   */
+  const passedOn = (k: Awaited<ReturnType<typeof kept>>) => !!k?.other && k.confirmed === true;
+  /** Does what the button of a backup screen does, with the code of the secret or at the terminal; one process of the folder at a time, and whoever waited finds it done. null: a request can go. */
+  const prepare = (): Promise<Advice | null> => (running ??= (pieces.locks ?? locks).request('call-guard-node:prepare', {}, async () => {
     const k = await kept(); if (isReady(k) && !k?.other) return null;
-    if (k?.other) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice; // a machine that was in use: only takeOver() goes on here
+    if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
     const r = await cg.setUpBackup({ with: 'store', ...(code ? {} : screen as BackupScreen) }); if (!r.ok) return r.advice;
     if (r.confirmed) return null; if (!code) return r.advice;
     const c = await cg.confirmCode(code); return c.ok ? null : c.advice;
-  })().finally(() => { running = undefined; }));
+  }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
   cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
   try {
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
-    if (!isReady(k) && !k?.other) {
+    if (!isReady(k) && !passedOn(k)) {
       if (byItself) { const why = await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
