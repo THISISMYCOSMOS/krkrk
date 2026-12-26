@@ -8,7 +8,7 @@ If your app has a server, use this. The sealed backup is uploaded by itself, so 
 
 ```ts
 import { startCallGuard, type BackupStore } from '@proof-kit/call-guard/start';
-const at = (id: string) => `https://my-dapp.example/backup/${id}`;
+const at = (id: string) => `/backup/${id}`; // on the app's own origin: on another one every write is two round trips
 const answer = (r: Response) => { if (!r.ok) throw new Error(`backup store: ${r.status}`); return r; }; // a throw counts as "could not be reached"
 const backupStore: BackupStore = {
   async get(id) {
@@ -46,6 +46,8 @@ If you write your own, keep to this.
 | No list of what is stored. Keep the ids out of your access logs too | Whoever knows an id can fetch, replace and delete the backup there |
 | Limit the size (256 KB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Raise the size if your states are large |
 | Answer with `Cache-Control: no-store` | So that nothing on the way gives out an old backup |
+
+One request is two writes: one right before it is sent, and one about a second after its result was told. The second only leaves the finished request out, so when it fails nobody is told and it is tried again.
 
 A store without `version` works as well. call-guard then reads and compares right before it writes. **If two devices write at that very moment, one backup can be lost.**
 

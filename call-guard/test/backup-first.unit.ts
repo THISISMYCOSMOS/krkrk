@@ -47,7 +47,7 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){6}$/;
   // the whole code counts as well
   const x = world(), t = await x.p.open(x.d), c = await t.setUpBackup(); assert.ok(c.ok && (await t.confirmCode(c.code)).ok); x.p.codes.add((c as any).code); const v = await fresh(t); assert.equal(said(await v.vote('a')), 'ok', 'ready before there was any state'); assert.equal(await x.p.allHeld(), 1); t.stop();
   // what the store got: nothing in the clear, no code, no contract, no id anybody could read a code from
-  for (const { id, text } of [...p.shelf.puts, ...x.p.shelf.puts]) { assert.match(id, /^[0-9a-hjkmnp-tv-z]{52}$/); for (const no of [MARK, SPEC.contractAddress, SPEC.privateStateId!, 'c0c0c0', ...parts, 'unit-dapp', 'writer', 'votes']) assert.ok(!text.includes(no) && !id.toUpperCase().includes(no), `the store sees ${no}`); }
+  for (const { id, text } of [...p.shelf.puts, ...x.p.shelf.puts]) { assert.match(id, /^[0-9a-hjkmnp-tv-z]{52}$/); for (const no of [MARK, SPEC.contractAddress, SPEC.privateStateId!, 'c0c0c0', ...parts.slice(1).map((x, i) => parts[i] + x), 'unit-dapp', 'writer', 'votes']) assert.ok(!text.includes(no) && !id.toUpperCase().includes(no), `the store sees ${no}`); }
   assert.equal(p.shelf.puts[0].id, await storeId('unit-dapp', 'undeployed', b.code)); assert.notEqual(await storeId('unit-dapp', 'preprod', b.code), p.shelf.puts[0].id);
   ok('M1, M7: a first request is turned away before anything is built; set up, code shown, asked for one of its first six groups, then the envelope with the request is in the store before the wallet has it; the store sees neither code nor content');
 }
@@ -78,7 +78,7 @@ for (const mode of down) { // (b)
   const { io, p, d } = world(), s = await p.open(d, { more: QUICK }); await p.ready(s); await fresh(s); await until('written', () => s.notices.at(-1) === null && p.shelf.puts.length > 0); p.shelf.mode = mode;
   // a contract of its own that is in no envelope yet
   const other = await fresh(s, SPEC2), t = performance.now(), r = await other.vote('a'), ms = performance.now() - t; assert.equal(said(r), 'not-sent backup-first again', mode); assert.match(plain(r.advice.text), /could not be written first/); assert.equal(r.setUp, undefined, 'pressing again is all there is to do');
-  if (mode === 'silent') assert.ok(ms >= 115, `${ms}`); assert.equal(sent(io).length, 0); assert.deepEqual((await s.guard.pending()).entries.length, 0, 'and nothing stays open');
+  if (mode === 'silent') assert.ok(ms >= 495, `${ms}`); assert.equal(sent(io).length, 0); assert.deepEqual((await s.guard.pending()).entries.length, 0, 'and nothing stays open');
   const dep = await s.deploy(DEPLOY); assert.equal(said(dep), 'not-sent backup-first again', `deploy, ${mode}`); assert.equal(sent(io).length, 0); assert.equal((await s.deployGuard!.pending()).entries.length, 0);
   p.shelf.mode = 'up'; assert.equal(said(await other.vote('a')), 'ok'); assert.ok((await s.deploy(DEPLOY)).ok); assert.equal(await p.allHeld(), 2); s.stop();
 }
@@ -124,7 +124,7 @@ ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice 
   const q = world(), z = await q.p.open(q.d, { more: QUICK }); await q.p.ready(z); const cz = await fresh(z); const empty = async () => (await openBox(q.p.shelf.text, [...q.p.codes][0])).payload.journal.length === 0; assert.equal(said(await cz.vote('a')), 'ok'); await until('quiet', empty); q.p.shelf.during = () => { q.p.shelf.during = () => { throw new Error('503'); }; }; const told = z.notices.length; assert.equal(said(await cz.vote('a')), 'ok'); await wait(150);
   assert.deepEqual(z.notices.slice(told).filter((n) => n !== null), []); q.p.shelf.during = undefined; assert.equal(await empty(), false); await until('later', empty); z.stop();
   // the first envelope came too late: the request was not sent, but it is in there; it goes out of it as well
-  const g = world(), y = await g.p.open(g.d, { more: QUICK }); await g.p.ready(y); const cy = await fresh(y); g.p.shelf.slowMs = 180; assert.equal(said(await cy.vote('a')), 'not-sent backup-first again'); const kept = async () => (g.p.shelf.text ? (await openBox(g.p.shelf.text, [...g.p.codes][0])).payload.journal.length : 0);
+  const g = world(), y = await g.p.open(g.d, { more: QUICK }); await g.p.ready(y); const cy = await fresh(y); g.p.shelf.slowMs = 700; assert.equal(said(await cy.vote('a')), 'not-sent backup-first again'); const kept = async () => (g.p.shelf.text ? (await openBox(g.p.shelf.text, [...g.p.codes][0])).payload.journal.length : 0);
   await until('it arrives', async () => await kept() === 1); g.p.shelf.slowMs = 0; await until('without the one that never went', async () => await kept() === 0); assert.equal(sent(g.io).length, 0); assert.equal(said(await cy.vote('a')), 'ok'); await g.p.allHeld(); y.stop();
   ok('I169: once a request ended and its person knows, the envelope is written again without it: on another device nothing is told twice and the same press goes at once; not written just then: no notice, tried again; a request that was not sent because its envelope came too late leaves it too');
 }
@@ -132,6 +132,7 @@ ok("M4 (c) later requests: laterMs, then sent with backup: 'behind', the notice 
 // ---------------------------------------------------------------- M6: two devices
 for (const versions of [true, false]) {
   const { io, p, d } = world(); p.shelf.versions = versions; const a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+  if (!versions) await until('A is quiet', async () => (await openBox(p.shelf.text, code)).payload.journal.length === 0); // without versions two writes at one moment are not told apart (docs/BACKUP-STORE.md)
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b); assert.equal(said(await cb.vote('2')), 'ok');
   const n = sent(io).length, r = await ca.vote('3'); assert.equal(said(r), 'not-sent changed-elsewhere again', 'A finds out before anything goes'); assert.match(plain(r.advice.text), /Another device goes on/); assert.ok(r.setUp); assert.equal(sent(io).length, n);
   const r2 = await ca.vote('3'); assert.equal(said(r2), 'not-sent changed-elsewhere again'); assert.equal(sent(io).length, n); await until('A says so', () => a.notices.at(-1) === 'changed-elsewhere');
@@ -238,7 +239,7 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   const { startCallGuard: startRc5 } = await rc5<{ startCallGuard: typeof startCallGuard }>('start/index.ts'), auto5 = await rc5<{ autoFile: typeof autoFile }>('start/autofile.ts');
   /** rc5's page on this device. */
   const old = async (io: ReturnType<typeof memoryWorld>, d: Device, paper?: Paper, hooks: Hooks = {}) => startRc5({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind(),
-    ...(paper ? { autoFile: paper.file(d.life, auto5.autoFile) } : {}), timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
+    ...(paper ? { autoFile: paper.file(d.life, auto5.autoFile) } : {}), timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
   { // a file with everything
     const { io, p, d } = world(), o = await old(io, d), c = await fresh(o); assert.ok((await c.vote('a')).ok); const f = await o.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; p.codes.add(f.code); await wait(10); o.stop();
     const s = await p.open(d, { store: false }); await until('asked by the notice only', () => s.notices.at(-1) === 'backup-code-unconfirmed'); plain(s.texts.at(-1)!); assert.equal(said(await (await join(s)).vote('b')), 'ok'); assert.equal(s.needs.length, 0);

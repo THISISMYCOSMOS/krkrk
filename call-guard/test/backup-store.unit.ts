@@ -41,7 +41,7 @@ const ID = 'a'.repeat(52), BOX = (x: unknown) => JSON.stringify({ format: 'call-
 
 /** The client code of the page, over a server at url. */
 function client(url: string, doc = 'docs/BACKUP-STORE.md'): BackupStore {
-  const code = /```ts\n([\s\S]*?)```/.exec(file(doc))![1]; assert.ok(code.split('\n').length <= 26, 'the client stays short'); const body = code.replace(/^import .*\n/, '').replace('https://my-dapp.example', url).replace('const cg = await startCallGuard(', 'return (');
+  const code = /```ts\n([\s\S]*?)```/.exec(file(doc))![1]; assert.ok(code.split('\n').length <= 26, 'the client stays short'); const body = code.replace(/^import .*\n/, '').replace('`/backup/', `\`${url}/backup/`).replace('const cg = await startCallGuard(', 'return (');
   assert.ok(body.includes(url) && body.includes('return (')); return new Function('providers', 'INDEXER_GRAPHQL_URL', 'onBackupNeeded', 'onBackup', ts.transpileModule(body, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText)().backupStore;
 }
 for (const doc of ['docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md']) {

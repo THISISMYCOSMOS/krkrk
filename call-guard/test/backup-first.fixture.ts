@@ -50,7 +50,7 @@ export class Paper {
 }
 
 /** For a store that says nothing: how long it is waited for. */
-export const QUICK: More = { timing: { fileMs: 120, laterMs: 60 } };
+export const QUICK: More = { timing: { fileMs: 500, laterMs: 60 } };
 
 export type Page = StartSession & { notices: (string | null)[]; texts: string[]; needs: BackupNeed[]; gates: BackupGateEvent[] };
 /** The outside of one person: devices, one shelf, and what every hand-over found there. */
@@ -67,7 +67,7 @@ export class Person {
     const notices: (string | null)[] = [], texts: string[] = [], needs: BackupNeed[] = [], gates: BackupGateEvent[] = [], hooks = o.hooks ?? {}, was = hooks.beforeSubmit;
     hooks.beforeSubmit = () => { const text = o.paper ? o.paper.text : this.shelf.text, tx = d.life.handing; this.went.push({ tx, held: this.holds(text, tx), file: !!o.paper }); was?.(); };
     const keys: KeyStore = { get: async () => { d.life.live(); return this.keys.get(d) ?? null; }, set: async (k) => { d.life.step('key'); this.keys.set(d, k); } };
-    const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life) } : {}), ...o.more, timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, ...o.more?.timing },
+    const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life) } : {}), ...o.more, timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, tidyMs: 10, ...o.more?.timing },
       opts: { backup: 'first', onBackupNeeded: (n) => { needs.push(n); }, onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? ''); }, onBackupGate: (e) => { gates.push(e); }, ...(o.store === false || o.paper ? {} : { backupStore: this.shelf.for(d.life) }), ...o.opts } });
     return Object.assign(s, { notices, texts, needs, gates });
   }

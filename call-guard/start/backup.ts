@@ -119,7 +119,7 @@ export interface BackupDeps {
   store?: BackupStore; keys: KeyStore; share?: ShareSheet;
   onNeeded?: (need: BackupNeed) => void; onGate?: (e: BackupGateEvent) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
-  laterMs?: number; retryMs?: number;
+  laterMs?: number; retryMs?: number; /** How long nothing happens before the envelope is written once more only to leave a told request out (I169). */ tidyMs?: number;
 }
 
 /** vault.record('fresh'): the first states joinAsNew() made here, by key, and (was) the one a restore put aside for the backup's. */
@@ -264,7 +264,7 @@ export function createBackups(d: BackupDeps) {
 
   // ---- the notice. Beside the calls, never in their way: started, not awaited; one look at a time; told again only when
   // what is stored or what to say changed.
-  let told = '', looking = false, again = false, stopped = false, wrote = false, later: ReturnType<typeof setTimeout> | undefined, wait = 0;
+  let told = '', looking = false, again = false, stopped = false, wrote = false, /** When the envelope is written again only to leave a told request out; 0: not at all. */ due = 0, later: ReturnType<typeof setTimeout> | undefined, wait = 0;
   /** Private states whose request went without its envelope. */
   const behind = new Set<string>();
   /**
@@ -291,15 +291,17 @@ export function createBackups(d: BackupDeps) {
           // switched on: that file is the one that counts, also when another one was made by hand since
           const holds = auto === 'off' ? k?.holds : auto === 'empty' ? undefined : k?.auto;
           let code: AdviceCode | null = isCut ? 'restore-unfinished' : !now.size ? null : !holds ? 'backup-missing' : holdsAll(holds, now) && (auto === 'off' || await holdsCalls(holds)) ? null : 'backup-stale';
-          const tidy = code === null && now.size > 0 && (auto === 'on' || auto === 'stuck') && await leftover(k);
-          if ((auto === 'on' || auto === 'empty') && (code !== null || tidy) && !wrote) {
+          const tidy = code === null && now.size > 0 && (auto === 'on' || auto === 'stuck') && await leftover(k); due = tidy ? due || Date.now() + (d.tidyMs ?? 1_000) : 0;
+          if ((auto === 'on' || auto === 'empty') && (code !== null || (tidy && Date.now() >= due)) && !wrote) {
             wrote = true; const w = writeAuto();
             const r = await within(w, () => 'stuck' as const); // a folder that went away may never answer: then it is said, and looked at again when it does
             if (r === 'stuck') void w.then((b) => { if (b?.ok) look(); }); else if (r?.ok) { again = true; continue; } // looked at once more
           }
           if (auto === 'paused' || auto === 'other') code = store ? 'changed-elsewhere' : auto === 'paused' ? 'auto-backup-paused' : 'auto-backup-other';
           // a write that failed, or one of another tab that is still on its way: looked at again by itself, less and less often
-          clearTimeout(later); if ((auto === 'on' || auto === 'empty' || auto === 'stuck') && (code !== null || tidy) && !stopped) { later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); (later as any).unref?.(); wait = Math.min(wait * 2, 300_000); } else wait = 0;
+          clearTimeout(later); if (tidy && !wrote) later = setTimeout(look, Math.max(0, due - Date.now())); // not in the way of a press that comes at once: its envelope is without it anyway
+          else if ((auto === 'on' || auto === 'empty' || auto === 'stuck') && (code !== null || tidy) && !stopped) { later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); wait = Math.min(wait * 2, 300_000); } else wait = 0;
+          (later as any)?.unref?.();
           const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false, s = notice(code, k, holds, now, auto !== 'off');
           const sig = s === null ? '' : `${s.code} ${[...now].flat().join(' ')}`;
           if (sig !== told && !stopped) { told = sig; try { d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
@@ -570,7 +572,9 @@ export function createBackups(d: BackupDeps) {
   /** The text of a backup file of what this device has now, sealed with its code. */
   type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; n: number; open: string[] };
   /** itself: written by itself (I90): also states whose request is being made, and the requests of hold() as they will stand in the journal. */
+  let building = 0;
   async function build(itself = false): Promise<Built> {
+      building++;
       return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         let k = await read(), code = '', device = '', writer: Writer, r: ExportResult, left: (Say & { forGood: boolean }) | null;
         do {
@@ -588,7 +592,7 @@ export function createBackups(d: BackupDeps) {
           k = await keep((c) => ((c.code && c.code !== code) || (c.device && c.device !== device) || (c.code && c.device) ? undefined : { ...c, code, device })); // the code is kept before a file sealed with it is handed out
         } while (k!.code !== code || k!.device !== device); // another tab made the first file meanwhile: once more, with its code
         return { ok: true, text: r.file, code, holds: Object.fromEntries(r.held.map((h) => [h.key, [...h.hashes, ...(h.generation === undefined ? [] : [`#${h.generation}`])]])), was: k!.holds, left, held: r.held.map((h) => h.key), n: writer.n, open: r.open };
-      });
+      }).finally(() => { building--; });
   }
   async function makeBackup(): Promise<BackupResult> {
     try { const f = await fileNow(); if (f.ok) handedOut(f.b.code, f.b.holds, f.b.was); return f.ok ? { ok: true, file: f.file, code: f.b.code, advice: f.advice } : { ok: false, advice: f.advice }; }
@@ -648,14 +652,15 @@ export function createBackups(d: BackupDeps) {
     if (elsewhere && turn < 3) { const newer = await restoreBackup(null, typed, turn + 1); if (!newer.ok) return newer; }
     return r;
   }
-  async function restore(file: Blob | string, typed: string, known?: Keys, from?: { n: number; hash: string }): Promise<RestoreResult> {
+  async function restore(file: Blob | string, typed: string, known?: Keys, from?: { n: number; hash: string }, turn = 1): Promise<RestoreResult> {
+    let writes = false;
     try {
       const text = await contentOf(file);
       if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) };
       const code = await readCode(typed);
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
-        if (!lock) return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) };
+        if (!lock) { writes = building > 0; return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) }; }
         const before = (await read())?.restoring;
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
@@ -687,14 +692,18 @@ export function createBackups(d: BackupDeps) {
           restoringHere = false;
           if (mark !== 'stays') await keep((k) => (k.restoring ? { ...without(k, 'restoring'), ...(mark === 'before' && before ? { restoring: before } : {}) } : undefined));
         }
+      }).then(async (r) => { // only this page's own backup is being written: that is over in a moment, and nobody's request
+        if (!writes || turn > 5) return r;
+        await within(writing.catch(() => null), () => null); return restore(file, typed, known, from, turn + 1);
       });
     } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'restore-unfinished' }), error }; }
     finally { look(); }
   }
 
   // the network is back, or the page is looked at again: another device may have written meanwhile
-  const page = globalThis as any, again_ = () => { stock?.again(); wait = 0; look(); }, seen = () => { if (page.document?.visibilityState === 'visible') again_(); };
-  if (stock) { page.addEventListener?.('online', again_); page.document?.addEventListener?.('visibilitychange', seen); }
+  const page = globalThis as any, again_ = () => { stock?.again(); wait = 0; look(); }, seen = () => { if (page.document?.visibilityState === 'visible') { if (stock) again_(); } else if (due) { due = 1; look(); } }; // left, perhaps for another device: written now
+  if (stock) page.addEventListener?.('online', again_);
+  if (stock || d.auto) page.document?.addEventListener?.('visibilitychange', seen);
 
   return {
     makeBackup, restoreBackup: (file: Blob | string | null, typed: string) => restoreBackup(file, typed), startedAnew, look, cut, beforeHandOver, keepBackup, stopKeeping,

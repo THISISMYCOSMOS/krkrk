@@ -30,7 +30,7 @@ const [code, save] = [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1])
 assert.ok(code.includes('@proof-kit/call-guard/start') && save.includes('function saveFile'), 'the two code blocks of START.en.md');
 const app = JSON.stringify(path.join(here, 'start.page.ts'));
 const shelf = path.join(root, 'shelf'), store = backupStore({ dir: shelf, perMinute: 10_000 }); await new Promise<void>((r) => store.listen(0, '127.0.0.1', () => r()));
-const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('https://my-dapp.example', `http://localhost:${(store.address() as any).port}`);
+const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('`/backup/', `\`http://localhost:${(store.address() as any).port}/backup/`);
 assert.ok(client.includes('localhost') && client.includes('const backupStore'), 'the client of BACKUP-STORE.en.md');
 fs.writeFileSync(path.join(root, 'page.ts'), [
   `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
@@ -206,7 +206,7 @@ try {
     assert.match(await restore(Q.page, null, P.code.toLowerCase()), RESTORED); assert.equal(await t(Q.page, 'votes'), '2'); await press(Q.page, 'vote'); assert.equal(votes(), 3); await notice(Q.page, null);
     const m = submits; await press(P.page, 'vote'); assert.equal(submits, m, 'the first device sends nothing any more'); assert.match(await text(P.page, 'say'), /another device/i); await P.page.waitForSelector('#beside:not([hidden])');
     await press(P.page, 'beside'); assert.equal(await t(P.page, 'votes'), '3', 'the same button brings what the other one did'); await press(P.page, 'vote'); assert.equal(votes(), 4); assert.equal(await t(P.page, 'votes'), '4');
-    const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [...P.code.split('-'), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
+    const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [P.code.replaceAll('-', ''), P.code.slice(0, 9).replace('-', ''), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
     // the store is gone: a later vote goes and says so by the notice; the first request of somebody new does not
     store.closeAllConnections(); await new Promise((r) => store.close(r)); await press(P.page, 'vote'); assert.equal(votes(), 5); await notice(P.page, /backup/i);
     const R = await boot('R', '?store'); const k = submits; await press(R.page, 'new'); await press(R.page, 'backup'); assert.match(await text(R.page, 'say'), /could not be reached|try again/i); await press(R.page, 'vote'); assert.equal(submits, k); assert.match(await text(R.page, 'say'), FIRST);

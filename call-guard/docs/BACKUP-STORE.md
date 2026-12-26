@@ -8,7 +8,7 @@
 
 ```ts
 import { startCallGuard, type BackupStore } from '@proof-kit/call-guard/start';
-const at = (id: string) => `https://my-dapp.example/backup/${id}`;
+const at = (id: string) => `/backup/${id}`; // 앱과 같은 주소에 두세요. 다른 주소면 쓸 때마다 두 번 오가요
 const answer = (r: Response) => { if (!r.ok) throw new Error(`backup store: ${r.status}`); return r; }; // 던지면 "닿지 못했다"로 봐요
 const backupStore: BackupStore = {
   async get(id) {
@@ -46,6 +46,8 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 | 목록 보기를 만들지 않아요. 접속 기록에도 id를 남기지 마세요 | id를 아는 사람은 그 자리의 백업을 받고, 덮어쓰고, 지울 수 있어요 |
 | 크기(예시는 256KB)와 주소별 횟수(1분 120번)를 제한해요 | 디스크를 채우는 사람을 늦춰요. 상태가 큰 앱은 크기를 늘리세요 |
 | 답은 `Cache-Control: no-store`로 줘요 | 옛 백업이 중간에서 나오지 않게 해요 |
+
+요청 하나에 두 번 올려요. 보내기 바로 전에 한 번, 결과를 알리고 1초쯤 뒤에 한 번이에요. 두 번째는 끝난 요청을 빼려는 것이라, 못 올려도 사람에게 알리지 않고 다시 해요.
 
 `version`을 안 주는 저장소도 돼요. 그때는 call-guard가 쓰기 바로 전에 읽어서 비교해요. **두 기기가 바로 그 사이에 함께 쓰면 하나가 지워질 수 있어요.**
 
