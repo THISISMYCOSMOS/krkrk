@@ -19,6 +19,7 @@
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { encode } from '../src/core/codec.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import type { AutoFile, AutoState } from './autofile.ts';
@@ -565,7 +566,7 @@ export function createBackups(d: BackupDeps) {
       if (!e || (!going.has(e.id) && !shared[e.id])) return e;
       if (e.phase !== 'reserved' && e.phase !== 'built') { going.delete(e.id); return e; }
       const g = going.get(e.id) ?? { ...e, ...shared[e.id] };
-      used[e.id] = Object.fromEntries(Object.entries(g).filter(([k, v]) => { const was = (e as any)[k]; return v !== was && JSON.stringify(v) !== JSON.stringify(was); }));
+      used[e.id] = Object.fromEntries(Object.entries(g).filter(([k, v]) => { const was = (e as any)[k]; return v !== was && encode(v) !== encode(was); })); // (what a journal holds has bigints and bytes in it)
       return g as E;
     };
     return { get: async (key: string) => as(await j.get(key)), list: async () => { const l = await j.list(); return { ...l, entries: l.entries.map(as) }; } } as unknown as JournalStore;
