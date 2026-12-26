@@ -12,7 +12,7 @@ import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } fro
 import { SPEC as DEPLOY, memoryWorld, pageLiveness, sent, type Device as Any } from './deploy.fixture.ts';
 import { Bank, NIGHT, PayDevice } from './transfer.fixture.ts';
 import { NAME, THREE, Together, room, said as told } from './together.fixture.ts';
-import { Device, Paper, Person, QUICK, SPEC, SPEC2, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
+import { Device, MARK, Paper, Person, QUICK, SPEC, SPEC2, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -139,6 +139,11 @@ test('4 the envelope with the request is replaced before the hand-over (a tab wi
   assert.equal(said(await c.vote('1')), 'ok behind'); s.stop();
 });
 
+test('a state with bigints and bytes in it, as contracts have them: every request goes, with its envelope, and comes back as it was', async () => {
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), own = { votes: 0, secret: MARK, big: 5n, raw: new Uint8Array([1, 2, 255]), deep: { list: [7n, { b: new Uint8Array(3) }] } };
+  const j = await a.joinAsNew(SPEC, own); assert.ok(j.ok); const c = await join(a); for (const v of ['1', '2']) assert.equal(said(await c.vote(v)), 'ok'); await p.allHeld(); await quiet(p, code); a.stop();
+  const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.deepEqual(await state(b), { ...own, votes: 2 }); b.stop();
+});
 test('5 no timer at 0 ms: a store that says nothing useful after a request is asked a few times a second at most', async () => {
   const { p, d } = world(), a = await p.open(d, { more: { timing: { retryMs: 1_000, tidyMs: 60 } } }); await p.ready(a); const c = await fresh(a); assert.equal(said(await c.vote('1')), 'ok'); p.shelf.mode = 'error'; await wait(300); const n = p.shelf.asked; await wait(1_000); assert.ok(p.shelf.asked - n <= 4, `asked ${p.shelf.asked - n} times in a second`);
   a.stop();

@@ -93,6 +93,7 @@ const MUTATIONS: Mutation[] = [
   one('F61', 'I162', "비공개 데이터가 없는 단계가 백업보다 먼저 감", B, "d.strict || fresh || !!at.steps || lacks(k.auto", "d.strict || fresh || lacks(k.auto"),
   one('F62', 'I197', "다시 누른 단계의 새 거래가 지갑 창 뒤에야 멈춤", S, "else if (openStep && await isStep(o)) await backups.sure({ deploy: true });", ""),
   one('F63', 'I162', "단계의 결과가 백업이 밀렸다고 말하지 않음", S, "return r.ok && last?.backup ? { ...r, backup: last.backup } : r;", "return r;"),
+  one('F64', 'I162', "큰 정수나 바이트가 든 요청을 봉투에 적지 못함", B, "encode(v) !== encode(was)", "JSON.stringify(v) !== JSON.stringify(was)"),
 ];
 
 

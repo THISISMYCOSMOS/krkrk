@@ -72,9 +72,11 @@ interface Kept {
   other?: 'device' | 'file' | 'gone';
   /** I169: the ids of the requests that are open in the envelope there. */
   open?: string[];
-  /** Requests that are in the envelope there as they will stand in the journal in a moment (hold()), by entry id, what differs from the journal: another tab's envelope has them as well. */
-  going?: Record<string, Partial<JournalEntry>>;
+  /** Requests that are in the envelope there as they will stand in the journal in a moment (hold()), by entry id: another tab's envelope has them as well. How they will stand is in a record of its own (Going): the bytes of a transaction are in it, and this one is read all the time. */
+  going?: string[];
 }
+/** vault.record('going'): of the requests in Kept.going, by entry id, what differs from the journal. */
+type Going = Record<string, Partial<JournalEntry>>;
 /** How many entries `sent` has. */
 const SENT = 16;
 const hashIn = (x: string) => x.split(' ')[0], numberIn = (x: string) => Number(x.split(' ')[1] ?? 0);
@@ -361,7 +363,7 @@ export function createBackups(d: BackupDeps) {
    */
   const leftover = async (k: Kept | null | undefined): Promise<boolean> => {
     if (!d.first || !k?.open?.length) return false;
-    const deploys = await d.deploys.recorded(), now = new Set((await Promise.all([ahead(d.journal, k.going).list(), ...(deploys ? [ahead(deploys, k.going).list()] : [])])).flatMap((l) => l.entries).filter((e) => e.phase === 'submitting' || e.phase === 'submitted').map((e) => e.id));
+    const deploys = await d.deploys.recorded(), going: Going = Object.fromEntries((k.going ?? []).map((id) => [id, { phase: 'submitting' }])), now = new Set((await Promise.all([ahead(d.journal, going).list(), ...(deploys ? [ahead(deploys, going).list()] : [])])).flatMap((l) => l.entries).filter((e) => e.phase === 'submitting' || e.phase === 'submitted').map((e) => e.id));
     return k.open.some((id) => !now.has(id));
   };
   function look(): void {
@@ -434,7 +436,8 @@ export function createBackups(d: BackupDeps) {
           const k = await read(), f = target(k); if (!f || (b.left && Object.keys(k?.auto ?? {}).some((x) => !Object.hasOwn(b.holds, x)))) return null;
           const hash = await hashOf(b.text), put = f === stock ? await stock.write(b.text, b.n) : await (f as AutoFile).write(b.text);
           if (put !== true) { if (put) await verdict(put); else if (f !== stock) await stateOf(f); return null; } // (what was found, noted now: the store may not answer the next time)
-          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: b.going, of: hash } : undefined));
+          const ids = Object.keys(b.going); if (ids.length || k?.going?.length) await vault.record<Going>('going', () => b.going);
+          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
           behind.clear();
           return b;
         });
@@ -527,6 +530,7 @@ export function createBackups(d: BackupDeps) {
     await adopt();
     const why = await notReady(at.address, !!at.deploy);
     // the permission of the file ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
+    if (!why && asks(await read())) askNow();
     if (!why) { if (!at.again && d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await d.auto.ask().catch(() => {}); return; }
     const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => e.scope === vault.scope) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why, why.what !== 'notWritten');
@@ -536,11 +540,14 @@ export function createBackups(d: BackupDeps) {
     const s = k.place === 'window' && d.auto ? await within(d.auto.state(), () => 'off' as const).catch(() => 'off' as const) : 'off';
     return s === 'paused' ? stop({ code: 'backup-first', what: 'fileFirstAllow' }) : s === 'other' ? stop({ code: 'backup-first', what: 'fileTaken' }) : stop({ code: 'backup-first', what: 'notWritten' }, false);
   };
-  /** The store is asked whether another device went on, for ms at most; false: it did not answer. Throws when one did. */
-  async function askWhose(ms: number): Promise<boolean> {
-    const s = await within(askStore(), () => null, ms).catch(() => null), k = await read(), why = k && elsewhere(k); if (why) { if (k.other === 'gone') warned = 'gone'; throw stop(why); }
+  /** The store is asked whether another device went on, for ms at most; false: it did not answer. Throws when one did. asking: it was asked already, for this press. */
+  async function askWhose(ms: number, asking = askStore()): Promise<boolean> {
+    const s = await within(asking, () => null, ms).catch(() => null), k = await read(), why = k && elsewhere(k); if (why) { if (k.other === 'gone') warned = 'gone'; throw stop(why); }
     return s !== null;
   }
+  /** What gate() asked the store for the press it let through: sure() waits for that answer, so that a slow store costs a press as little as it can. */
+  let asking: { s: Promise<StoreState>; at: number } | undefined;
+  const askNow = () => { asking = { s: askStore(), at: Date.now() }; asking.s.catch(() => {}); };
   /** A write that failed, and none that worked since. */
   let failing = false;
   /**
@@ -550,8 +557,9 @@ export function createBackups(d: BackupDeps) {
   async function sure(at: { address?: string; deploy?: true }): Promise<void> {
     if (!d.first) return;
     const why = await notReady(at.address, !!at.deploy); if (why) throw stop(why, why.what !== 'notWritten');
+    if (asks(await read()) && !(asking && Math.abs(Date.now() - asking.at) < LATER_MS)) askNow(); const asked = asking?.s; asking = undefined; // (an older answer is another press's)
     const k = (await read())!, now = await stored(), itself = !k.without && k.place !== 'hand', none = lacks(k.auto, now, at.address), must = itself && (d.strict || !!at.deploy || none);
-    if (asks(k) && !await askWhose(must && k.place === 'store' ? FILE_MS : Math.min(LATER_MS, 500)) && must && k.place === 'store') throw await notThere(k);
+    if (asks(k) && !await askWhose(must && k.place === 'store' ? FILE_MS : Math.min(LATER_MS, 500), asked) && must && k.place === 'store') throw await notThere(k);
     if (!must) return;
     const shut = k.place === 'window' && ['paused', 'other'].includes(await within(d.auto!.state(), () => 'off' as const).catch(() => 'off' as const));
     // (nothing is stored yet: there is nothing to write before this request makes it)
@@ -561,7 +569,7 @@ export function createBackups(d: BackupDeps) {
   /** Requests as they are journaled next, by entry id: the envelope that is written for one holds it (I161). */
   const going = new Map<string, JournalEntry>();
   /** The journal as it will be: exportBackup() reads get() and list(), nothing else. shared: what the envelope there has of other tabs' requests; used: what this one will have. */
-  const ahead = (j: JournalStore, shared: Kept['going'] = {}, used: NonNullable<Kept['going']> = {}): JournalStore => {
+  const ahead = (j: JournalStore, shared: Going = {}, used: Going = {}): JournalStore => {
     const as = <E extends JournalEntry | null>(e: E): E => {
       if (!e || (!going.has(e.id) && !shared[e.id])) return e;
       if (e.phase !== 'reserved' && e.phase !== 'built') { going.delete(e.id); return e; }
@@ -718,7 +726,7 @@ export function createBackups(d: BackupDeps) {
   }
 
   /** The text of a backup file of what this device has now, sealed with its code. */
-  type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; n: number; open: string[]; going: NonNullable<Kept['going']> };
+  type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; n: number; open: string[]; going: Going };
   /** itself: written by itself (I90): also states whose request is being made, and the requests of hold() as they will stand in the journal. */
   let building = 0;
   /** leaving: for leave(). */
@@ -727,12 +735,13 @@ export function createBackups(d: BackupDeps) {
       return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         // (its number is this one's alone, in all tabs: a file made by hand has one as well)
         let k = await keep((c) => ({ ...c, n: (c.n ?? 0) + 1 })), code = '', device = '', writer: Writer;
-        const n = k!.n!; let r: ExportResult, left: (Say & { forGood: boolean }) | null, used: NonNullable<Kept['going']>;
+        const n = k!.n!; let r: ExportResult, left: (Say & { forGood: boolean }) | null, used: Going;
+        const shared = itself && k!.going?.length ? await vault.record<Going>('going') ?? {} : {}; // (one writes at a time: writeAuto())
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || await drawCode()); used = {};
           device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
           writer = { device, n, ...(itself && (leaving || k?.place === 'store') ? { place: await placeOf(code) } : {}), ...(leaving ? { left: true } : {}) };
-          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: port, journal: itself ? ahead(d.journal, k?.going, used) : d.journal, ...(deploys ? { deploys: itself ? ahead(deploys, k?.going, used) : deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer });
+          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: port, journal: itself ? ahead(d.journal, shared, used) : d.journal, ...(deploys ? { deploys: itself ? ahead(deploys, shared, used) : deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer });
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one
