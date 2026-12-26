@@ -5,7 +5,7 @@
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
 import assert from 'node:assert/strict';
-import { ACTS, DEPLOY, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
+import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
 import { cells, type Cell } from './situations.run.ts';
 import { held, PW, pageLiveness, sdkOf } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -16,7 +16,7 @@ export class X {
   w = new World(); a: Act; cell: Cell; p!: Page; constructor(a: Act, cell: Cell) { this.a = a; this.cell = cell; }
   say = (s: string) => this.cell.say(s); get f() { return this.p.f; }
   /** A page of a person who has set the backup up, attached. */
-  async start(timing?: Record<string, number>) { this.p = await this.w.page(undefined, { timing }); this.w.code = await this.w.p.ready(this.p.s); await this.a.prep(this.w, this.p, true); await wait(10); }
+  async start() { this.p = await this.w.page(undefined, { timing: this.a.timing }); this.w.code = await this.w.p.ready(this.p.s); await this.a.prep(this.w, this.p, true); await wait(10); }
   sum = (n = 1) => this.a.count(this.w, n).reduce((s, c) => s + c, 0);
   /** One press, and whether its answer is true. */
   async press(p = this.p, n = 1, o: { alone?: boolean; quiet?: boolean } = {}): Promise<any> {
@@ -31,7 +31,7 @@ export class X {
   /** What a person does who reads: presses again when told so, else waits for what is under way. It has to end, with the request in effect once. */
   async follow(p = this.p, n = 1) {
     for (let i = 0; i < 8; i++) {
-      if (this.a.row === 'key' && [...p.s.recovered, ...p.s.rows].some((r) => r.authority?.contractAddress === (n === 1 ? SPEC.contractAddress : OTHER) && r.outcome === 'stored')) { this.say('(told: authority-replaced)'); return this.end(p, n); } // read, so nobody presses again
+await this.a.ready?.(this.w, p); const read = this.a.told?.(this.w, p, n); if (read) { this.say(`(told: ${read})`); return this.end(p, n); } // read, so nobody presses again
       const r = await this.press(p, n); if (r.ok || (r.status === 'already-done' && !r.sendAgain)) return this.end(p, n);
       if (r.sendAgain) { if (r.status === 'refused' || r.advice.code === 'node-refused') await wait(8); continue; }
       if (this.sum(n) === this.a.labels(n).length && r.advice.kind === 'show') return this.end(p, n);
@@ -48,7 +48,7 @@ export class X {
   }
   /** Opened again. */
   async again(o: { level?: Rows; attach?: boolean } = {}) {
-    this.p = await this.w.again(this.p, o); const rs = this.p.s.recovered; for (const r of rs) sentence(r.advice); this.say(`(opened: ${rs.map((r) => r.advice.code).join(', ') || 'nothing'})`);
+    this.p = await this.w.again(this.p, { ...o, timing: this.a.timing }); const rs = this.p.s.recovered; for (const r of rs) sentence(r.advice); this.say(`(opened: ${rs.map((r) => r.advice.code).join(', ') || 'nothing'})`);
     for (const r of rs) if (r.advice.code === 'saved') assert.ok(this.sum(1) + this.sum(2) >= 1, 'said saved, and nothing is there'); if (o.attach !== false) await this.a.prep(this.w, this.p, false); return this.p;
   }
   /** The wallet, the disk and the net are well again. */
@@ -108,9 +108,9 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   async 'p-diff'(x) { // at once, and while one is under way
     await x.start(); const rs = await Promise.all([1, 2].map((n) => x.press(x.p, n, { alone: false, quiet: true }))); x.w.hit('two at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); for (const n of [1, 2]) if (!rs[n - 1].ok) await x.follow(x.p, n); await x.end(x.p, 1, 2);
   },
-  async 'p-tab'(x) { await x.start(); const t = await x.w.page(x.p.d); await x.a.prep(x.w, t, false); const rs = await Promise.all([x.p, t].map((p) => x.press(p, 1, { alone: false, quiet: true }))); x.w.hit('two tabs at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); await x.end(); for (const [i, r] of rs.entries()) if (!r.ok) assert.ok(r.advice.kind === 'auto' || r.status === 'waiting' || r.status === 'already-done' || r.sendAgain, `tab ${i}: ${codeOf(r)}`); await x.a.kept(x.w, t); },
+  async 'p-tab'(x) { await x.start(); const t = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, t, false); const rs = await Promise.all([x.p, t].map((p) => x.press(p, 1, { alone: false, quiet: true }))); x.w.hit('two tabs at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); await x.end(); for (const [i, r] of rs.entries()) if (!r.ok) assert.ok(r.advice.kind === 'auto' || r.status === 'waiting' || r.status === 'already-done' || r.sendAgain, `tab ${i}: ${codeOf(r)}`); await x.a.kept(x.w, t); },
   async 'p-device'(x) { // it went from here, the page died, and the person goes on elsewhere with the code; then comes back
-    await x.start(); await x.cut('after'); const b = await x.w.page(new PayDevice(x.w.bank)); x.w.disks.set(b.d, new Map()); const back = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); x.say(`(there: ${back.advice.code})`); if (x.a.holds) assert.ok(back.ok, back.advice.text); await x.a.prep(x.w, b, false); await x.follow(b);
+    await x.start(); await x.cut('after'); const b = await x.w.page(new PayDevice(x.w.bank), { timing: x.a.timing }); x.w.disks.set(b.d, new Map()); const back = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); x.say(`(there: ${back.advice.code})`); if (x.a.holds) assert.ok(back.ok, back.advice.text); await x.a.prep(x.w, b, false); await x.follow(b);
     await x.again({ attach: false }); await x.a.prep(x.w, x.p, false); const r = await x.press(); assert.ok(x.sum() === x.a.labels(1).length, `in effect ${x.a.count(x.w, 1)}`); if (!r.ok && r.advice.code === 'changed-elsewhere') { const o = await x.p.s.takeOver(); x.say(`(taken over: ${o.advice.code})`); assert.ok(o.ok, o.advice.text); await x.a.prep(x.w, x.p, false); await x.a.kept(x.w, x.p); }
   },
   async 'p-account'(x) { // the person switches the wallet to another account: before the press, and while the wallet is asked
@@ -127,7 +127,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     }
   },
   async 's-wiped'(x) {
-    await x.start(); await x.cut('after'); x.p.s.stop(); x.p.closed = true; const d = new PayDevice(x.w.bank); x.w.d = d; x.p = await x.w.page(d); x.w.hit('nothing is left on this device'); x.say(`(opened: ${x.p.s.recovered.map((r) => r.advice.code).join() || 'nothing'})`);
+    await x.start(); await x.cut('after'); x.p.s.stop(); x.p.closed = true; const d = new PayDevice(x.w.bank); x.w.d = d; x.p = await x.w.page(d, { timing: x.a.timing }); x.w.hit('nothing is left on this device'); x.say(`(opened: ${x.p.s.recovered.map((r) => r.advice.code).join() || 'nothing'})`);
     let told = false; try { await x.a.prep(x.w, x.p, false); } catch (e: any) { if (!e.said) throw e; told = true; x.say(`(join: ${e.said})`); assert.equal(e.said, 'state-missing'); } if (!told) { const r = await x.press(); if (!r.ok && r.advice.code === 'backup-first') told = true; else if (r.ok) return x.end(); }
     const b = await x.p.s.restoreBackup(null, x.w.code); x.say(`(restored: ${b.advice.code})`); if (x.a.holds) assert.ok(b.ok, b.advice.text); await x.a.prep(x.w, x.p, false); await x.follow();
   },
@@ -135,10 +135,10 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     const { rc5 } = await import('./rc5.ts'), old = await rc5<typeof import('../start/index.ts')>('start/index.ts'), { w } = x, d = w.d, f = new (await import('./situations.fixture.ts')).Fault(), hooks = w.hooksOf(d, f), providers = fakeProviders(w.io, hooks), submit = providers.midnightProvider.submitTx; let dead = false;
     providers.midnightProvider.submitTx = async (tx: any) => { d.life.handing = tx.id; const id = await submit(tx); if (dead) { d.life.dead = true; throw new Error('killed'); } return id; }; const env = w.env(d, f, hooks) as any;
     const s = await old.startCallGuard({ providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, ...env, timing: { waitMs: 300, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
-    const j: any = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(9n)).ok); if (x.a.row === 'key') assert.ok((await s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' })).ok);
-    dead = true; const o = x.a.row === 'plain' ? await s.join({ contractAddress: 'cc'.repeat(32), compiledContract: SPEC.compiledContract }) as any : j; const open = x.a.row === 'deploy' ? s.deploy({ ...DEPLOY, privateStateId: 'owner1' }) : o.contract.callTx.reveal(1n); void open; await until('it is on the chain', () => w.all().length === 2); await wait(10); s.stop();
+    const j: any = await s.joinAsNew({ ...SPEC, privateStateId: x.a.id }, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(9n)).ok); if (x.a.row === 'key') assert.ok((await s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' })).ok);
+    dead = true; const o = x.a.row === 'plain' ? await s.join({ contractAddress: 'cc'.repeat(32), compiledContract: SPEC.compiledContract }) as any : j; const open = x.a.row === 'deploy' ? s.deploy({ ...DEPLOY, privateStateId: 'owner1' }) : o.contract.callTx[x.a.open](1n); void open; await until('it is on the chain', () => w.all().length === 2); await wait(10); s.stop();
     const next = await d.died(), left = [...(await next.journal.list()).entries, ...(await next.deploys.list()).entries]; assert.ok(left.length >= 1); w.hits += left.length; w.why['entries rc5 left'] = left.length; w.disks.set(next, w.disks.get(d)!); w.d = next;
-    x.p = await w.page(next); x.say(`(opened: ${x.p.s.recovered.map((r) => r.advice.code).join(', ') || 'nothing'})`); w.code = await w.p.ready(x.p.s); await x.a.prep(w, x.p, false); if (x.a.row === 'steps') { const r = await x.press(); if (r.ok || !r.sendAgain) { const c = x.a.count(w, 1); assert.deepEqual(c.slice(1), r.ok ? [1, 1] : [0, 0]); } } await x.follow();
+    x.p = await w.page(next, { timing: x.a.timing }); x.say(`(opened: ${x.p.s.recovered.map((r) => r.advice.code).join(', ') || 'nothing'})`); w.code = await w.p.ready(x.p.s); await x.a.prep(w, x.p, false); if (x.a.row === 'steps') { const r = await x.press(); if (r.ok || !r.sendAgain) { const c = x.a.count(w, 1); assert.deepEqual(c.slice(1), r.ok ? [1, 1] : [0, 0]); } } await x.follow();
   },
   async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); assert.equal(x.sum(), 0); await x.follow(); },
   async 'v-dust'(x) { // none at all, which the wallet can say before the proof; and too little, which it says when it is asked to pay
@@ -153,7 +153,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     await x.start(); // another page of the same device, idle until now: one more of each kind at the same moment
   },
   async 't-frozen'(x) { // the page stands still between the hand-over and the answer, longer than the request can live; another tab goes on
-    x.w.waitMs = 60; await x.start(); const t = await x.w.page(x.p.d); await x.a.prep(x.w, t, false); let wake!: () => void, frozen = false; const { life } = x.p.d;
+    x.w.waitMs = 60; await x.start(); const t = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, t, false); let wake!: () => void, frozen = false; const { life } = x.p.d;
     x.f.answer = x.w.counted('stands still', new Promise<void>((r) => { wake = r; })); x.w.later(); const slow = x.press(x.p, 1, { alone: false, quiet: true }); await until('it was handed over', () => x.w.all().length > 0); frozen = true; void frozen; void life;
     const r = await x.press(t, 1, { alone: false }); assert.ok(!r.ok, codeOf(r)); block(x.w.io); edit(x.w.io, (w) => { w.chainTime += 3 * HOUR; }); await t.s.recover(); wake(); x.w.hit('and wakes'); const s = await slow; x.say(codeOf(s)); x.calm(); if (x.a.row === 'steps') { await x.follow(t); return; }
     if (!s.ok) { await x.p.s.recover(); await wait(5); } await x.end(t);
@@ -165,7 +165,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   async 'a-types'(x) { // the app hands over a Map, a Set, a Date where this row takes a value of the app
     for (const [what, v] of [['a Map', new Map([[1, 2]])], ['a Set', new Set([1])], ['a Date', new Date(0)]] as const) {
       const y = new X(x.a, x.cell); y.w.waitMs = 200; await y.start(); x.w.hit(what); const { p, w } = y; let r: any;
-      if (['call', 'batch', 'steps'].includes(x.a.row)) { p.f.nextState = (c) => ({ ...c, votes: c.votes + 1, extra: v }); r = await y.press(); assert.ok(!r.ok, `${what} in the new state: ${codeOf(r)}`); assert.equal(w.all().length, 0, 'nothing went'); p.f.nextState = undefined; }
+      if (['call', 'batch', 'steps', 'docs'].includes(x.a.row)) { p.f.nextState = (c) => ({ ...c, votes: c.votes + 1, extra: v }); r = await y.press(); assert.ok(!r.ok, `${what} in the new state: ${codeOf(r)}`); assert.equal(w.all().length, 0, 'nothing went'); p.f.nextState = undefined; }
       if (x.a.row === 'deploy') { r = await p.s.deploy({ ...DEPLOY, privateStateId: 'owner1', initialPrivateState: { extra: v } } as any); x.say(codeOf(r)); assert.ok(!r.ok); sentence(r.advice); assert.equal(w.all().length, 0); }
       if (x.a.row === 'plain') { p.f.returns = { value: v }; const q: any = await p.plain!.callTx.vote(v); x.say(`(as an argument: ${codeOf(q)})`); assert.ok(q.ok, codeOf(q)); p.f.returns = undefined; }
       if (x.a.row === 'pay') { r = await p.s.transfer({ paymentId: 'order-1', outputs: [{ kind: 'unshielded', type: '0'.repeat(64), value: v as any, recipient: 'x' }] }).catch((e) => { x.say(`(throws at once: ${e.name})`); return null; }); assert.ok(!r?.ok); assert.equal(p.d.asked, 0); }
@@ -178,10 +178,10 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     const first = await x.press(); assert.ok(first.ok, codeOf(first)); if (a.row === 'deploy') { const m = w.deploys[0]; x.p = await x.again(); const e = await over(m.address, 'owner1', { count: 0 }); assert.ok(e instanceof VaultUnreadOverwriteError, `the app wrote over it: ${e}`); w.hit('refused'); await a.kept(w, x.p); return x.end(); }
     if (a.row === 'key') { const app2 = p.s.providers.privateStateProvider; await app2.setSigningKey(SPEC.contractAddress, { tag: 'schnorr', value: '00'.repeat(32) }).catch(() => {}); w.hit('another signing key'); await a.kept(w, p); return x.end(); }
     if (a.row === 'plain' || a.row === 'pay') { const e = await over(a.row === 'pay' ? 'ee'.repeat(32) : 'cc'.repeat(32), 'mine', { a: 1 }); w.hit('a value of the app beside it'); x.say(e ? `(${e.name})` : '(written beside it)'); return x.follow(p, 2); }
-    let e = await over(SPEC.contractAddress, SPEC.privateStateId!, { votes: 0, secret: 'fresh' }); assert.ok(e instanceof VaultUnreadOverwriteError, `the app wrote over it: ${e}`); w.hit('refused before'); x.say('(the write is refused)');
-    p.f.relayed = () => { void over(SPEC.contractAddress, SPEC.privateStateId!, { votes: 0, secret: 'fresh' }).then((y) => { e = y; w.hit('tried while one is under way'); }); }; const second = await x.press(p, 2); await wait(5); p.f.relayed = undefined; assert.ok(second.ok, codeOf(second)); assert.ok(e instanceof VaultUnreadOverwriteError); await x.end(p, 1, 2);
+    let e = await over(SPEC.contractAddress, x.a.id, { votes: 0, secret: 'fresh' }); assert.ok(e instanceof VaultUnreadOverwriteError, `the app wrote over it: ${e}`); w.hit('refused before'); x.say('(the write is refused)');
+    p.f.relayed = () => { void over(SPEC.contractAddress, x.a.id, { votes: 0, secret: 'fresh' }).then((y) => { e = y; w.hit('tried while one is under way'); }); }; const second = await x.press(p, 2); await wait(5); p.f.relayed = undefined; assert.ok(second.ok, codeOf(second)); assert.ok(e instanceof VaultUnreadOverwriteError); await x.end(p, 1, 2);
   },
 };
 
-if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', ACTS.flatMap((a) => Object.keys(SITUATIONS).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } }))));
+if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', [...ACTS, DOCS].flatMap((a) => Object.keys(SITUATIONS).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } }))));
 void GENESIS; void held; void sdkOf;
