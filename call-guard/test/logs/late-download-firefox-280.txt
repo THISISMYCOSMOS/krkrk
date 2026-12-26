@@ -1,0 +1,4 @@
+   5.0s firefox 162.0, headless; the window of a browser's own permission question is not seen here
+  20.8s 1 one click, three files 6 s apart: 3 of 3 saved
+  21.1s    [pageerror] AbortError: The operation was aborted. 
+ 304.9s 2 a deployment, a person who takes 280 s: deploy, file (told first: backup-first), deploy, file (the deployment waited 280 s for it); done, handed over 1 time(s), 319 s of its 600 s left

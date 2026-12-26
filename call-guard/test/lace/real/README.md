@@ -18,5 +18,7 @@
 | `… start.cjs again 8` | 제출 때 거절된 것을 다시 누르기, 새로 고침 뒤 포함 (I170) |
 | `… start.cjs check 10`, `nodust 10`, `prover 10` | 증명 전 점검 (I173) |
 | `LAUNCH=… PID=… node cold.cjs 20` | 막 켠 Lace가 있는 DUST를 0이라고 하나 |
+| `node shapes.cjs <장면> 3` | Lace가 정말 하는 답과 오류, 글자 그대로. 장면: `balance`, `worker`, `submit`, `connect`, `proving`, `removed`, `moved`, `accounts` |
+| `node shapes.make.cjs` | 그것을 `shapes.json`으로. `test/lace-shapes.unit.ts`가 써요 |
 
 끼워 넣은 오류는 페이지의 어댑터가 던지는 것이지 Lace가 한 답이 아니에요.

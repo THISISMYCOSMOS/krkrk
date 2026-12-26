@@ -12,7 +12,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-const { chromium, FIREFOX } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright'); // preinstalled globally in CI images
+const { chromium, FIREFOX, EPHEMERAL } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright'); // preinstalled globally in CI images
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const js = (await build({ entryPoints: [path.join(here, 'page.ts')], bundle: true, platform: 'browser', format: 'esm', write: false, logLevel: 'silent', external: ['@midnightntwrk/*'] })).outputFiles[0].text;
@@ -89,12 +89,12 @@ async function trial(name: string, cut: (b: Awaited<ReturnType<typeof startBrows
 
 await trial('1 normal tab close', async (b, page) => { await page.close(); return b; });
 await trial('2 reload', async (b, page) => { await page.reload(); await page.close(); return b; });
-await trial('3 renderer crash', async (b, page) => {
+if (!EPHEMERAL) await trial('3 renderer crash', async (b, page) => {
   const crashed = new Promise((r) => page.once('crash', r));
   const cdp = await b.ctx.newCDPSession(page); within(cdp.send('Page.crash').catch(() => {}));
   await within(crashed, 5000); return b;
 });
-await trial('4 whole browser SIGKILL, same profile', async (b, _page) => {
+if (!EPHEMERAL) await trial('4 whole browser SIGKILL, same profile', async (b, _page) => {
   const profile = (b.proc.spawnargs.find((a) => a.startsWith('--user-data-dir=')) as string).split('=')[1];
   b.proc.kill('SIGKILL'); await new Promise((r) => b.proc.once('exit', r));
   return startBrowser(profile);

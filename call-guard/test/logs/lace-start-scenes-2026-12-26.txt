@@ -86,3 +86,31 @@ Call log:
   115.2s   marks 
   115.2s rows [{"outcome":"pending","code":"checking","text":"Checking whether the request got onto the chain. Please wait and do not send it again; if you close this page, the check goes on next time you open it.","cancel":false}]
   115.3s books {"chain":0,"device":0,"open":["submitting"]}
+
+--- steps, one page, the backup in a store
+    1.7s closed
+    5.0s page
+   34.6s deploy {"ok":true}
+   70.7s steps 1 {"ok":false,"status":"waiting","code":"previous-call-open","ms":35997,"error":"PendingCallError: call-guard: another call or reconcile on this private state is running (this process, another process or another tab) (\"use\", journal c883486b, phase submitted)"}
+  112.4s   pressed again 1 times; calls on chain for these two steps: 2 {"chain":2,"device":2,"open":[]}
+  185.3s steps 2 {"ok":true,"ms":72898,"error":""}
+  185.4s   pressed again 0 times; calls on chain for these two steps: 2 {"chain":4,"device":4,"open":[]}
+  221.4s steps 3 {"ok":false,"status":"waiting","code":"previous-call-open","ms":36058,"error":"PendingCallError: call-guard: another call or reconcile on this private state is running (this process, another process or another tab) (\"?\", journal --------, phase reserved)."}
+  262.7s   pressed again 1 times; calls on chain for these two steps: 2 {"chain":6,"device":6,"open":[]}
+
+--- a store that cannot be written; payment; steps
+    8.7s 4 setUp with a store that answers GET 404 and PUT 500 {"ok":true,"how":"store","text":"The backup is ready. From now on it is written again by itself whenever your saved data changes."}
+   19.6s   deploy {"ok":false,"status":"not-sent","code":"backup-first","text":"This request was not sent, because the backup could not be written first. Please press again."}
+   24.9s   deploy {"ok":false,"status":"not-sent","code":"backup-first","text":"This request was not sent, because the backup could not be written first. Please press again."}
+   32.6s setUp true store
+   52.9s deploy {"ok":true}
+   83.5s pay {"ok":true,"txId":"00155f3590bf1e2eba9dcf2c8f7b70fd7069aaea5c4d70819282992a82d915ae19","ms":30563}
+   83.6s the same payment again {"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"This payment has already been made. Nothing was sent this time, so it did not go out twice, and there is nothing more to do.","error":"PaidBeforeError: call-guard/start: the payment with this paymentId is on chain already (00155f3590bf1e2eba9dcf2c8f7b70fd7069aaea5c4d70819282992a82d915ae19); this one was not sen","txId":"00155f3590bf1e2eba9dcf2c8f7b70fd7069aaea5c4d70819282992a82d915ae19","ms":150}
+  124.9s steps {"ok":false,"status":"waiting","code":"previous-call-open","sendAgain":false,"text":"An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.","error":"PendingCallError: call-guard: another call or reconcile on this private state is running (this process, another process or another tab) (\"?\", journal --------, phase reserved).","of":2,"ms":41290}
+  167.7s the same steps again {"ok":true,"ms":42775}
+  167.7s windows 12
+
+--- a press right after a deployment
+   72.3s 5 press right after a deploy on a fresh page 1 {"deploy":true,"press":true,"ms":42607}
+  144.3s 5 press right after a deploy on a fresh page 2 {"deploy":true,"press":true,"ms":42588}
+  209.7s 5 press right after a deploy on a fresh page 3 {"deploy":true,"press":true,"ms":35918}

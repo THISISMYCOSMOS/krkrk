@@ -1,0 +1,20 @@
+== first sync, wallet 1
+T [
+NET 1798319998876
+connect ok 10741 ms
+0.2s getDustBalance {"balance":"0","cap":"0"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+5.9s getDustBalance {"balance":"9315..","cap":"730000000000000000000"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+6.3s getDustBalance {"balance":"7456..","cap":"1029995000000000000000"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+== first sync, wallet 2
+T [
+NET 1798320137934
+connect ok 7182 ms
+0.2s getDustBalance {"balance":"0","cap":"0"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+5.1s getDustBalance {"balance":"7456..","cap":"1029995000000000000000"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+== first sync, wallet 3
+T [
+NET 1798320290470
+connect ok 7949 ms
+0.2s getDustBalance {"balance":"0","cap":"0"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+5.4s getDustBalance {"balance":"2917..","cap":"130000000000000000000"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given
+5.8s getDustBalance {"balance":"7456..","cap":"1029995000000000000000"} | getUnshieldedBalances {"NIGHT":"205999000000"} | getConnectionStatus {"status":"connected","networkId":"undeployed"} | getShieldedAddresses given

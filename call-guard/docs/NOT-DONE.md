@@ -8,63 +8,47 @@
 
 | 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |
 |--|--|--|
-| 고칠 것 | 22 | 15 |
-| 고칠 것(재기) | 14 | 2 |
-| 원리로 안 됨 | 29 | 16 |
+| 고칠 것 | 10 | 2 |
+| 고칠 것(재기) | 10 | 1 |
+| 원리로 안 됨 | 31 | 18 |
 | 이번 판에 안 넣음 | 27 | 0 |
-| 모두 | 92 | 33 |
+| 모두 | 78 | 21 |
 
-## 고칠 것 (22)
+## 고칠 것 (10)
 
 심한 것부터예요.
 
 | # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | 어떻게 | 나온 곳 |
 |--|--|--|--|--|--|--|
-| F2 | 페이지가 열린 채 지갑의 계정을 바꾸면 요청이 바꾼 계정으로 나가요 | 계정이 둘 이상인 사람 | 성공했다고 나와요 | 잃거나 모르게 두 번 | 지금 계정을 지갑에 다시 물으면 돼요 | [상황표](SITUATIONS.md) R1 |
-| F3 | 비공개 상태 없는 요청은 백업에 기록이 없고 백업을 기다리지도 않아요 | 기기를 바꾸거나 저장소를 지운 사람 | 성공했다고 나와요. 같은 요청이 두 번 들어가요 | 모르게 두 번 | 요청의 지문만 봉투에 실으면 새 기기가 한 번 멈출 수 있어요 | [상황표](SITUATIONS.md) R2, [한계 34](LIMITS.md), [I56](INVARIANTS.md), [LIMITS](LIMITS.md) "백업 파일에는 이 요청들의 기록이 없어요…" |
-| F5 | 앱이 `setSigningKey`로 계약의 관리 키를 덮어도 막지 않아요 | 키를 직접 다루는 앱의 계약 주인 | 아무 말 없음 | 잃을 수 있음 | 상태에는 있는 거부(I83)를 키에도 하면 돼요 | [상황표](SITUATIONS.md) R4 |
-| F6 | 관리 키를 바꾼 뒤 일지 지우기가 실패하면 바뀐 줄 몰라요 | 저장 공간이 찬 사람 | `storage-full`. 새로 고치면 아무 말 없음 | 잃거나 모르게 두 번 | 바뀐 것을 먼저 적고 말해야 해요 | [상황표](SITUATIONS.md) R5 |
-| F7 | 파일을 손으로 받는 자리에서는 배포, 결제, 단계가 그것을 담은 파일보다 먼저 가요 | Firefox·Safari 사용자, 저장소가 없는 앱 | 보낸 뒤에 `backup-stale`. 새 파일을 받기 전에 기기를 잃으면 새 계약의 키가 없어요 | 잃을 수 있음 | LIMITS는 "원리로 못 막음"이라고 적었지만, 거래를 만든 뒤 파일을 먼저 주고 그다음에 넘기면 돼요 | [한계 34](LIMITS.md), [INVARIANTS](INVARIANTS.md) "파일을 손으로 받는 자리에서는 코드만 보고 보내요…" |
-| F8 | `version`이 없는 백업 저장소에 두 기기가 같은 순간에 쓰면 하나를 잃어요 | 저장소를 직접 만든 앱의 사용자 | 아무 말 없음 | 잃을 수 있음 | `version` 없는 저장소를 받지 않거나, 시작할 때 개발자에게 말하면 돼요 | [한계 34](LIMITS.md) |
-| F15 | 앱이 `get`과 `set`을 따로 부르는 사이에 다른 쓰기가 끼면 그것을 덮어요 | 상태를 직접 고치는 앱 | 아무 말 없음 | 잃을 수 있음 | 앱 보기(`forApp`)가 읽은 세대를 기억하고 있어요. 그 세대가 아니면 거부하면 돼요 | [한계 20](LIMITS.md), vault/README 1, [LIMITS](LIMITS.md) "읽고 쓰는 사이의 짧은 창은 남아요…" |
 | F16 | 형식 번호 없이 앱을 올리면 옛 단위의 값이 저장될 수 있어요 | 상태의 모양을 바꾼 앱의 사용자 | `saved` | 잃을 수 있음 | 시작 길의 `join`이 형식 번호와 바꾸는 함수를 받게 하면 돼요. 지금은 문서의 규칙뿐이에요 | [한계 18](LIMITS.md), [I36](INVARIANTS.md) |
-| F17 | `Map`처럼 백업·사본에 못 담는 값을 저장할 때는 받고, 요청과 백업에서야 거절해요 | 그런 값을 상태에 넣은 앱 | 참여는 됐는데 백업이 실패했다고 해요. 전원이 끊기면 그 값의 사본이 없어요 | 잃을 수 있음 | 저장하는 자리에서 거절하면 돼요. `adopt`는 이미 그래요 | [I80](INVARIANTS.md), vault/README 7, `test/situations.more.unit.ts` |
-| F18 | 둘째 자리에 사본을 못 쓰면 쓰기는 그대로 가고, 경고는 vault 사건으로만 나와요 | 저장 공간이 거의 찬 사람 | 시작 길에서는 아무 말 없음 | 잃을 수 있음 | 시작 길이 `copy-failed`를 사람에게 보여 주면 돼요 | [I80](INVARIANTS.md), `vault/types.ts` |
-| F19 | 옮겨 온 뒤 예전 저장소에 쓴 것은 다시 보지 않아요 | 앱을 예전 판으로 되돌려 쓴 사람 | 아무 말 없음. 그동안의 상태가 예전 저장소에만 있어요 | 잃을 수 있음 | 열 때 예전 저장소가 바뀌었는지 보고 말해야 해요 | [한계 35](LIMITS.md), [INVARIANTS](INVARIANTS.md) "앱을 예전 판으로 되돌려 쓴 동안의 요청은…" |
-| F20 | 프로필을 통째로 복사한 두 기기는 이름표(`vaultId`)가 같아요. 요청으로 바뀐 값은 갈라진 것을 알아보지만(I167), 앱이 `set()`으로 바꾼 값은 어느 백업이 새것인지 틀릴 수 있어요 | 브라우저 프로필을 복사하거나 동기화한 사람 | `backup-older`나 복구 성공 | 잃을 수 있음 | 앱의 쓰기에도 임의 값을 남기면 알아봐요 | vault/README 8, [I167](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "시작 길 밖에서 createVault를 쓰면 bec…" |
-| F21 | 결과를 돌려주는 몇 ms 사이에 페이지가 죽으면 그 요청의 표시가 이미 지워져 있어요 | 그 순간 탭을 닫은 사람 | 아무 말 없음. 같은 요청이 또 나가요 | 모르게 두 번 | 표시를 결과를 돌려준 뒤에 지우면 돼요. 대신 드물게 한 번 더 멈춰요(안전한 쪽) | [I50](INVARIANTS.md), [I55](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "결과를 돌려주는 바로 그 순간…" |
-| F22 | 옮겨 온 호출을 `open()`으로 열면 옆의 거절된 호출을 적지 않아서, 둘 다 들어가도 두 번이라고 말하지 않아요 | `open()`을 직접 부르는 앱 | 한쪽은 저장됨, 한쪽은 까닭이 다른 `conflict` | 모르게 두 번 | `open()`도 `passedRefused`를 적으면 돼요 | [한계 25](LIMITS.md), [I35](INVARIANTS.md) |
-| F23 | 범위 밖 값을 다른 코드가 vault 밖에서 바꾸면 알아채지 못해요 | 맨 Level을 함께 쓰는 앱 | 아무 말 없음 | 잃을 수 있음 | 저장된 바이트의 해시를 견주면 돼요 | [한계 22](LIMITS.md), vault/README 3 |
-| F24 | 전원이 끊긴 뒤 첫 요청이 다른 기기가 이어 쓰고 있다며 멈춰요 | 전원이 끊긴 사람 | `changed-elsewhere`. 다른 기기는 없으니 틀린 말이에요. `takeOver()` 버튼으로 풀려요 | 없음 | 백업 기록도 둘째 자리에 두면 돼요 | [상황표](SITUATIONS.md) R6 |
-| F25 | 관리 키 교체에서 지갑이나 증명 서버가 답하지 않으면 끝나지 않아요 | 계약 주인 | 아무 줄도 그만두기도 없고, 다시 누르면 보낸 적이 없는데 `authority-checking` | 없음 | 다른 요청처럼 1분 뒤 말하고 그만두게 해야 해요 | [상황표](SITUATIONS.md) R7 |
-| F26 | 다른 망에서 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요 | 새 기기에서 망을 잘못 고른 사람 | `store-other-network`. 그 네트워크로 바꾸라는데 바꿔도 안 풀려요 | 없음 | 첫 쓰기 전에는 망을 적지 않으면 돼요 | [상황표](SITUATIONS.md) R8, vault/README 13 |
-| F27 | 인덱서가 연결만 받고 답하지 않으면 참여가 끝나지 않아요 | 참여하는 사람 | 아무 말 없음 | 없음 | 기다리는 시간의 끝을 두면 돼요 | [상황표](SITUATIONS.md) R9 |
-| F28 | 거절된 단계가 늦게 들어가 두 번이 되면 까닭을 틀리게 말해요 | 여러 단계를 쓰는 앱의 사용자 | `landed-but-changed`. 두 번 됐다는 말이 없어요 | 될 수 있지만 말해 줌 | 보통 요청처럼 두 번 됐다고 말해야 해요 | [상황표](SITUATIONS.md) R10 |
-| F29 | `createVault()`를 직접 부르는 앱에서는 한글을 치는 꼴(NFC·NFD)이 다르면 다른 비밀번호예요 | 비밀번호를 손으로 치는 화면을 직접 만든 앱의 사용자 | 저장소가 열리지 않는 오류. 지워지는 것은 없어요 | 없음 | Node의 시작 길은 한 꼴로 맞춰요(I225). vault도 일지와 백업처럼 두 꼴을 다 해 보면 돼요 | [한계 28](LIMITS.md), vault/README 14 |
-| F30 | 인덱서가 준 긴 글자를 자르지 않아요 | `ChainReader`를 직접 만든 앱 | 아주 긴 오류 글자 | 없음 | 자르는 줄 하나예요 | [한계 15](LIMITS.md) |
+| F30 | Firefox에서 "저장을 허용할까요?" 물음에 답할 때까지 시작 길이 시작되지 않아요 | Firefox 사용자 | 아무 말 없음. 버튼이 안 눌려요 | 없음 | `navigator.storage.persist()`의 답을 기다리지 않으면 돼요. Firefox 162에서 20초씩 3번 모두 답이 없었어요 | [fixes/y-real](fixes/y-real.md) "## 1.…" |
+| F31 | 높이가 다른 인덱서 여럿이 한 주소 뒤에 있고, 12분 넘게 뒤처진 것이 그 요청 도중에 따라잡을 때 | 그런 공개 인덱서를 쓰는 사람 | 들어간 거래를 `did-not-land`라고 해요 | 잃거나 모르게 두 번 | 가짜 인덱서 둘로 봤어요: 멈춰 있으면 324쌍 모두 맞고, 도중에 따라잡으면 11,520번 가운데 240번 틀려요(`test/replicas.unit.ts`). "안 들어감"은 조금 뒤 한 번 더 물어보고 정하면 돼요 | [한계 6](LIMITS.md), [I1](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "부하 분산기 뒤에서 높이가 다른 복제본…" |
+| F32 | 이어지는 단계의 둘째 단계가 제 페이지의 뒷정리와 부딪혀 멈춰요 | 단계를 쓰는 앱의 사용자 | `previous-call-open`. 다시 누르면 이어지고 두 번 가지 않아요 | 없음 | 제 페이지의 일이면 기다리면 돼요. 실제 Lace와 devnet에서 5번 가운데 3번 | [한계 35](LIMITS.md), [fixes/y-real](fixes/y-real.md) "## 2.…" |
+| F33 | Lace의 뒷일꾼이 다시 시작된 뒤에는 페이지가 다시 연결할 때까지 모든 요청이 실패해요 | Lace 사용자 | `not-sent`. 다시 눌러도 늘 같아요 | 없음 | "No account is connected"를 알아보고 다시 연결하거나 새로 고치라고 하면 돼요 | [fixes/y-real](fixes/y-real.md) "## 3.…" |
+| F34 | 실제 Lace의 "DUST가 모자라요"를 못 알아봐요 | DUST가 없거나 묶인 Lace 사용자 | `not-enough-funds` 대신 `not-sent` | 없음 | 오류가 `cause.error` 안에 들어 있어요 | [fixes/y-real](fixes/y-real.md) "## 4.…", [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "1·2·4번의 Lace 동작은 모두…" |
+| F35 | Lace를 거치면 노드의 거절을 알 수 없어요 | Lace 사용자 | 유효 시간이 끝날 때까지 약 12분 동안 `checking` | 없음 | Lace가 번호를 지우고 "Transaction submission failed"만 줘요. 원인이 연결 끊김인지도 같은 말이라, 인덱서에 물어보는 시간을 줄일 수 있는지부터 봐야 해요 | [I110](INVARIANTS.md), [LIMITS](LIMITS.md) "지갑이 그것을 숨기면…", [fixes/y-real](fixes/y-real.md) "## 5.…" |
+| F36 | 쓸 수 없는 백업 저장소에도 "백업이 준비됐어요"라고 해요 | 저장소를 잘못 붙인 앱의 사용자 | 그다음 요청마다 `backup-first` | 없음 | 첫 백업에서 한 번 써 보면 돼요 | [fixes/y-real](fixes/y-real.md) "## 6.…" |
+| F37 | midnight-js의 허용 범위가 `^6.0.0`이라 돌려 보지 않은 6.1이 나중에 깔릴 수 있어요 | 새로 설치하는 개발자 | 모름 | 없음 | npm에 6.1은 아직 없어요(최신 6.0.0, 다음은 7.0.0-rc.1. 2026-12-26). `~6.0.0`으로 좁히면 돼요 | [한계 3](LIMITS.md), [REFERENCE](REFERENCE.md) "범위로 6.1 이상이 깔릴 수 있지만…" |
+| F27 | 인덱서가 연결만 받고 답하지 않으면 Node 예시의 참여가 끝나지 않아요 | 예시를 따라 만든 Node 앱의 사용자 | 아무 말 없음 | 없음 | 시작 길처럼 기다리는 시간의 끝을 두면 돼요(I203) | [상황표](SITUATIONS.md) R9 |
 
-## 고칠 것(재기) (14)
+## 고칠 것(재기) (10)
 
 팀이 잴 수 있는데 안 잰 것이에요. 재서 틀린 것이 나오면 고칠 것이 돼요.
 
 | # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | 어떻게 재나 | 나온 곳 |
 |--|--|--|--|--|--|--|
-| M1 | 높이가 다른 인덱서 여럿이 한 주소 뒤에 있을 때 | 공개 인덱서를 쓰는 사람 | 들어간 거래를 `did-not-land`라고 할 수 있어요 | 잃거나 모르게 두 번 | 가짜 인덱서 둘로 만들 수 있어요. 틀린 답이 나오면 고칠 것이에요 | [한계 6](LIMITS.md), [I1](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "부하 분산기 뒤에서 높이가 다른 복제본…" |
-| M3 | 0.1.1-rc2 이후의 판과 새 기능(백업 먼저, 결제, 단계, 옮겨 오기, 지갑 점검)을 실제 Lace와 실제 체인에서 | 모두 | 모름 | 없음 | 로컬 devnet의 Lace로 재요(6판 기준 5와 6). Preview는 S3 | [한계 2](LIMITS.md), [한계 3](LIMITS.md), [한계 34](LIMITS.md), [한계 35](LIMITS.md), `vault/README.md`, [TOOLS](TOOLS.md) "가짜 체인 + 실제 Chromium이에요…" |
-| M4 | 실제 Lace가 하는 일: 넘긴 뒤 거절, 거절의 오류 모양, 노드 거절 번호를 넘기는지, 겹친 요청, 승인 창의 계정, 잠겼을 때의 답 | Lace 사용자 | 모르면 최대 12분을 기다려요 | 될 수 있지만 말해 줌 | 장면마다 devnet의 Lace로 재요 | [한계 17](LIMITS.md), [한계 24](LIMITS.md), [한계 35](LIMITS.md), [I110](INVARIANTS.md), [I27](INVARIANTS.md), [I28](INVARIANTS.md), [LIMITS](LIMITS.md) "지갑이 그것을 숨기면…", [INVARIANTS](INVARIANTS.md) "실제 지갑은 확인하지 않았어요…", [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "1·2·4번의 Lace 동작은 모두…" |
-| M5 | 자동 백업의 실제 파일 창과 허락 창, 동기화 폴더 | Chrome·Edge 사용자 | 모름 | 없음 | 화면이 있는 Chrome으로 돌려 볼 수 있어요 | [한계 32](LIMITS.md), [I93](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "실제 파일 창과 허락 창은 아직 시험하지 않았…" |
-| M6 | 일지에 평문이 없는 것을 Chromium 한 판에서만 봤어요 | 다른 브라우저 사용자 | 없음 | 없음 | Firefox와 지금 Chrome의 프로필에서 같은 검사를 돌려요 | [LIMITS](LIMITS.md) "Chromium 한 판(1243)에서만 봤어요…" |
-| M7 | 일부만 성공한 거래와 `FailEntirely` 뒤 같은 바이트가 또 들어갈 수 있는지를 실제 체인에서 못 봤어요 | 일부만 성공한 사람 | `partly-landed` | 될 수 있지만 말해 줌 | devnet에 그런 회로를 올려 재요. 원장 명세에서 같은 바이트 규칙도 찾아야 해요 | [I11](INVARIANTS.md), [I47](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "노드의 거부(1010)를 이 갈래에서…" |
-| M8 | 다시 만든 devnet에서 블록 1이 바뀌는 것, 증명하는 동안 망이 바뀌는 것 | 개발 중인 사람 | 모름 | 없음 | devnet을 내렸다 올리면 봐요 | [I14](INVARIANTS.md), [I48](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "S7 I14: 실제 devnet…" |
-| M9 | 탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서 | 모두 | 모름 | 없음 | 6판 기준 6, 7에서 돌려요 | [TOOLS](TOOLS.md) "devnet·testkit 실행기는 아직…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "우리 장면이 아닌 곳에서도…" |
+| M3 | 실제 Lace와 devnet에서 백업 먼저·배포·호출·결제·단계를 많이 되풀이하기, 옮겨 오기와 다른 기기 복구 | 모두 | 모름 | 없음 | 짧게 봤어요(2026-12-26, `test/logs/lace-start-scenes-2026-12-26.txt`): 결제 2/2, 단계 2/5(F32). 큰 측정은 판을 고정한 뒤에 해요. Preview는 S3 | [한계 2](LIMITS.md), [한계 3](LIMITS.md), [한계 34](LIMITS.md), [한계 35](LIMITS.md), `vault/README.md`, [TOOLS](TOOLS.md) "가짜 체인 + 실제 Chromium이에요…" |
+| M4 | 실제 Lace에서 아직 못 본 것: 새로 등록해 정말 조금뿐인 DUST, 증명 도중의 거절, 겹친 요청 | Lace 사용자 | 모르면 최대 12분을 기다려요 | 될 수 있지만 말해 줌 | 나머지 장면은 3번씩 재서 `test/lace/real/shapes.json`에 적었어요 | [한계 17](LIMITS.md), [한계 24](LIMITS.md), [한계 35](LIMITS.md), [I27](INVARIANTS.md), [I28](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "실제 지갑은 확인하지 않았어요…" |
+| M5 | 자동 백업의 실제 파일 창과 허락 창, 동기화 폴더 | Chrome·Edge 사용자 | 모름 | 없음 | 화면 없는 Chrome에서는 그 창을 누를 수 없어요. 화면이 있는 Chrome에서 사람이 눌러야 해요 | [한계 32](LIMITS.md), [I93](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "실제 파일 창과 허락 창은 아직 시험하지 않았…" |
+| M6 | Safari에서는 못 봤어요. WebKitGTK에서는 일지만 봤어요 | Safari 사용자 | 모름 | 없음 | Mac이 있어야 해요. WebKitGTK는 프로필을 디스크에 두지 않아 끊고 다시 여는 것과 평문 검사를 못 했어요 | [LIMITS](LIMITS.md) "Safari에서는 못 봤어요…" |
+| M8 | 증명하는 동안 devnet이 새것으로 바뀌는 것 | 개발 중인 사람 | 모름 | 없음 | 블록 1이 바뀌는 것은 따로 띄운 노드로 봤어요(2번). 증명 도중에 바꾸는 것은 가짜 체인으로만 봤어요 | [I14](INVARIANTS.md), [I48](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "S7 I14: 실제 devnet…" |
+| M9 | 탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서 | 모두 | 모름 | 없음 | 이번에는 하지 않았어요. 판을 고정한 뒤에 돌려요 | [TOOLS](TOOLS.md) "devnet·testkit 실행기는 아직…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "우리 장면이 아닌 곳에서도…" |
+| M11 | 시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인 | 문서를 읽는 개발자, 느린 기기 사용자 | 실제와 다를 수 있는 숫자 | 없음 | 조건마다 재고 조건을 숫자 옆에 적어요. 지갑을 처음 맞추는 동안은 쟀어요: 3번 모두 연결 뒤 약 5초 동안 DUST 0 | [한계 4](LIMITS.md), [한계 32](LIMITS.md) |
 | M10 | T3를 백업 먼저가 들어간 뒤 다시 재지 않았어요. 거절 뒤 30초를 기다리는 칸과 복구가 느린 칸도 그대로예요 | 비교 결과를 읽는 사람 | T3 미통과 기록 | 없음 | 6판 측정 한 번으로 재요. 30초는 일부러 정한 시간이라 줄이려면 근거가 있어야 해요 | [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "T3 6판 측정…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "S3.wallet-reject.reopen…", [I35](INVARIANTS.md) |
-| M11 | 시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인, 지갑을 처음 맞추는 동안의 점검 | 문서를 읽는 개발자, 느린 기기 사용자 | 실제와 다를 수 있는 숫자 | 없음 | 조건마다 재고 조건을 숫자 옆에 적어요 | [한계 4](LIMITS.md), [한계 32](LIMITS.md), [INVARIANTS](INVARIANTS.md) "지갑을 처음 만들어 처음 맞추는 동안은 재지 않았어…" |
-| M12 | 판을 올릴 때의 시험이 고정된 장면 몇 개뿐이에요 | 판을 올리는 앱의 사용자 | 모름 | 잃을 수 있음 | 모델 시험의 생성기에 옛 판의 데이터를 넣어요. rc5에서 올리는 것은 상황표에 있어요 | [LIMITS](LIMITS.md) "올림은 여전히 고정 시나리오 3개로만 봐요…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "0.1.1-rc5에서 올린 사용자 데이터…" |
-| M13 | 확정된 블록만 준다는 인덱서의 전제를 코드 읽기로만 봤고, 읽은 판과 돌린 판이 같은지 몰라요 | 모두 | 모름 | 없음 | 돌린 이미지의 소스를 확인해요 | [한계 11](LIMITS.md) |
+| M12 | 판을 올릴 때의 시험이 고정된 장면 몇 개뿐이에요 | 판을 올리는 앱의 사용자 | 모름 | 잃을 수 있음 | 모델 시험의 생성기에 옛 판의 데이터를 넣어요. rc5에서 올리는 것은 상황표에 있어요 | [LIMITS](LIMITS.md) "판 올림은 여전히 고정 시나리오 3개로만 봐요…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "0.1.1-rc5에서 올린 사용자 데이터…" |
 | M14 | 문서가 잰 것보다 크게 말하지 않는지, 시험이 틀린 값을 기대값으로 굳히지 않았는지 보는 검사가 없어요 | 문서를 읽는 사람 | 없음 | 없음 | 상황표의 빈칸 둘이에요. 기준 9의 독자와 고장 시험이 이 일을 해요 | [상황표](SITUATIONS.md) |
-| M15 | midnight-js 6.1 이상이 깔릴 수 있는데 6.0.x만 돌렸어요 | 새로 설치하는 개발자 | 모름 | 없음 | 나온 판이 있으면 돌리고, 없으면 범위를 6.0.x로 좁혀요 | [한계 3](LIMITS.md), [REFERENCE](REFERENCE.md) "범위로 6.1 이상이 깔릴 수 있지만…" |
 
-## 원리로 안 됨 (29)
+## 원리로 안 됨 (31)
 
 앱 쪽에서는 막을 길이 없다고 보는 것이에요. 잃거나 모르게 두 번 될 수 있으면 미리 말하는 자리를 적었어요.
 
@@ -75,7 +59,7 @@
 | P3 | 다른 기기에서 다시 누른 배포는 새 계약이에요 | 배포를 두 번 하는 사람 | 계약 둘 | 모르게 두 번 | 주소가 임의 값이라 앞 배포와 이을 것이 없어요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 1 | [한계 31](LIMITS.md), [한계 33](LIMITS.md), [I65](INVARIANTS.md) |
 | P4 | 누를 때마다 새로 만드는 인자(난수, 지금 시각)가 든 같은 뜻의 요청 | 그런 인자를 쓰는 앱의 사용자 | 두 번 들어가고 말이 없어요 | 모르게 두 번 | 뜻이 같은지는 앱만 알아요. `paymentId`나 `once()`로 앱이 말해 줄 수 있어요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 8 | [한계 30](LIMITS.md), [I50](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "앱이 누를 때마다 새로 만드는 인자…" |
 | P5 | 지갑이 거절이라고 한 거래가 30초보다 늦게 들어가면 둘 다 들어가요. 거절된 뒤 바꿔서 한 배포도 같아요 | 거절하고 다른 요청을 누른 사람 | `double-landing` | 될 수 있지만 말해 줌 | 거절된 거래도 유효 시간까지는 들어갈 수 있어요. 막으려면 거절마다 12분을 기다려야 해요 | [한계 24](LIMITS.md), [한계 30](LIMITS.md), [한계 31](LIMITS.md), [I35](INVARIANTS.md), [I73](INVARIANTS.md) |
-| P6 | 갈라진 두 기기의 데이터 합치기. 백업 하나를 두 기기에 복구해 둘 다 쓴 때도 같아요 | 두 기기를 함께 쓰는 사람 | `backup-parted`. 앱 운영자와 한 쪽을 골라야 해요 | 될 수 있지만 말해 줌 | 어느 쪽이 맞는지는 앱의 뜻이에요. 알아채고 멈추는 데까지 해요 | [한계 33](LIMITS.md), [한계 35](LIMITS.md), [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "여러 기기의 데이터 합치기…" |
+| P6 | 갈라진 두 기기의 데이터 합치기. 백업 하나를 두 기기에 복구해 둘 다 쓴 때, 앱을 예전 판으로 되돌려 쓴 때도 같아요 | 두 기기를 함께 쓰는 사람 | `backup-parted`. 앱 운영자와 한 쪽을 골라야 해요 | 될 수 있지만 말해 줌 | 어느 쪽이 맞는지는 앱의 뜻이에요. 알아채고 멈추는 데까지 해요 | [한계 33](LIMITS.md), [한계 35](LIMITS.md), [I210](INVARIANTS.md), [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "여러 기기의 데이터 합치기…" |
 | P7 | 백업 저장소에 닿지 못하는 옛 기기는 새 기기가 이어 쓰는 것을 모르고 보내요 | 두 기기를 쓰는 사람 | 나중에 `backup-parted` | 잃을 수 있음 | 닿지 못하면 알 길이 없어요. `strict: true`면 보내지 않아요. 미리 말하는 곳: BACKUP-STORE | [한계 34](LIMITS.md), [I163](INVARIANTS.md) |
 | P8 | 저장소나 사람이 옛 백업을 주면 새 기기는 옛것인지 몰라요 | 옛 파일로 복구한 사람 | 복구한 파일을 만든 시각 | 잃을 수 있음 | 비교할 새것이 그 기기에 없어요. 미리 말하는 곳: 복구 결과의 시각 | [한계 34](LIMITS.md), [I166](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "새 기기는 받은 파일이 가장 새것인지 늘 알지 못해…" |
 | P9 | 백업 자리가 3초 안에 답하지 않으면 요청이 백업보다 먼저 가요 | 저장소가 느린 사람 | `backup-behind` | 잃을 수 있음 | 멈추거나 보내거나 둘 중 하나예요. 앱이 `strict: true`로 고를 수 있고, 배포와 결제는 늘 기다려요. 미리 말하는 곳: 화면의 알림 | [한계 34](LIMITS.md), [한계 32](LIMITS.md), [I161](INVARIANTS.md) |
@@ -86,8 +70,8 @@
 | P14 | 마지막 계정 확인과 지갑이 서명하는 사이에 계정을 바꿈 | 그 순간 계정을 바꾼 사람 | 바꾼 계정이 수수료를 내요 | 될 수 있지만 말해 줌 | 그 사이는 지갑 안이에요. F2가 이 앞까지 좁혀요 | [한계 17](LIMITS.md), [I28](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "I28-1b 남은 창…" |
 | P15 | 시작 길 밖에서 `createCallGuard`를 쓰는 앱이 계정을 바꿨는데 guard에 말하지 않음 | 조각을 직접 쓰고 계정을 바꾸는 앱 | 앞 계정의 상태로 만든 요청이 나가요 | 없음 | `createCallGuard`는 지금 계정을 물어볼 곳을 받지 않아요. 앱이 `scopeNow`를 주면 멈춰요. 시작 길은 Node에서도 스스로 줘요(F2). 미리 말하는 곳: REFERENCE | [REFERENCE](REFERENCE.md) "scopeNow…", [I28](INVARIANTS.md) |
 | P16 | 시작 길 밖에서: 30분 넘게 멈췄다가, 잠금을 확인하고 쓰는 몇 ms 사이에 깨어난 프로세스. 어느 길이든: 폴더 하나를 여러 컴퓨터가 함께 씀(NFS) | 파일 일지를 직접 쓰는 Node 앱. 폴더를 컴퓨터끼리 나누는 앱 | 아무 말 없음 | 잃거나 모르게 두 번 | 파일 시스템에 "잠금이 내 것일 때만 쓰기"가 없어요. 한 컴퓨터 안의 시작 길은 운영 체제의 잠금이라 멈춰도 안 깨져요(I222). 미리 말하는 곳: LIMITS 16, START-NODE | [한계 16](LIMITS.md), [I34](INVARIANTS.md), [I9](INVARIANTS.md), [LIMITS](LIMITS.md) "다른 호스트(NFS 같은 네트워크 파일 시스템)…" |
-| P17 | 앱이 읽고도 틀린 값을 쓰거나, 있던 사람에게 `create()`·`joinAsNew()`를 부름 | 앱의 버그를 만난 사람 | `undoChange()`로 바로 앞 값까지 돌아가요 | 잃을 수 있음 | 값의 뜻은 앱만 알아요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 5 | [한계 27](LIMITS.md), vault/README 11, [I84](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "joinAsNew()를 사람의 "처음 참여" 없이 …" |
-| P18 | SDK 함수를 앱이 직접 부름(`deployContract`, `makeTransfer`, `withContractScopedTransaction`), 맨 Level에 직접 씀 | 우리 함수를 거치지 않는 앱의 사용자 | 일반 SDK와 같아요 | 잃거나 모르게 두 번 | 거치지 않는 코드는 볼 수 없어요. vault 밖의 쓰기는 다음에 알아채요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 1 | [한계 22](LIMITS.md), [한계 31](LIMITS.md), vault/README 4, [I130](INVARIANTS.md), [LIMITS](LIMITS.md) "배포(deploy) 감싸기…" |
+| P17 | 앱이 읽고도 틀린 값을 쓰거나, 두 코드가 저마다 읽고 쓰거나, 있던 사람에게 `create()`·`joinAsNew()`를 부름 | 앱의 버그를 만난 사람 | `undoChange()`로 바로 앞 값까지 돌아가요 | 잃을 수 있음 | 값의 뜻은 앱만 알아요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 5 | [한계 20](LIMITS.md), [한계 27](LIMITS.md), vault/README 1, vault/README 11, [I84](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "joinAsNew()를 사람의 "처음 참여" 없이 …" |
+| P18 | SDK 함수를 앱이 직접 부름(`deployContract`, `makeTransfer`, `withContractScopedTransaction`), 맨 Level에 직접 씀 | 우리 함수를 거치지 않는 앱의 사용자 | 일반 SDK와 같아요 | 잃거나 모르게 두 번 | 거치지 않는 코드는 볼 수 없어요. vault 밖의 쓰기는 다음에 알아채요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 1 | [한계 22](LIMITS.md), vault/README 3, [한계 31](LIMITS.md), vault/README 4, [I130](INVARIANTS.md), [LIMITS](LIMITS.md) "배포(deploy) 감싸기…" |
 | P19 | 사람이 까닭을 적고 `discard({ force })`로 지움 | 손상된 기록을 지운 사람 | 지우기 전의 경고 | 잃을 수 있음 | 무엇이 들었는지 읽을 수 없는 기록이에요. 미리 말하는 곳: `discard`가 요구하는 `reason` | [I21](INVARIANTS.md), [I14](INVARIANTS.md), [LIMITS](LIMITS.md) "사람이 고르는 손실로 둬요…" |
 | P20 | 디스크가 "썼다"고 거짓으로 답함 | 그런 기기의 사용자 | 예전 상태가 돌아와요 | 잃을 수 있음 | 앱이 알 길이 없어요. 두 자리에 써서 줄여요. 미리 말하는 곳: LIMITS 21 | [한계 21](LIMITS.md), [한계 7](LIMITS.md), [I3](INVARIANTS.md), [I80](INVARIANTS.md) |
 | P21 | 자동 백업 파일을 확인하고 쓰는 사이에 동기화 프로그램이 끼어듦 | 한 파일을 두 기기가 쓰는 사람 | 나중에 `auto-backup-other` | 잃을 수 있음 | 브라우저의 파일 쓰기에는 "그대로일 때만 쓰기"가 없어요. 저장소에는 있어요(`version`). 미리 말하는 곳: START-DETAILS의 자동 백업 | [I92](INVARIANTS.md) |
@@ -99,6 +83,8 @@
 | P27 | 직접 만든 `ChainReader`나 앱이 준 TTL이 틀린 답을 함 | 그런 앱의 사용자 | 안 들어간 것을 `saved`라고 할 수 있어요 | 잃거나 모르게 두 번 | 체인에 대해 아는 것이 그 답뿐이에요. 형식과 순서까지는 검사해요. 미리 말하는 곳: REFERENCE | [한계 11](LIMITS.md), [I1](INVARIANTS.md), [I45](INVARIANTS.md), [LIMITS](LIMITS.md) "직접 만든 ChainReader가 16진수가 아닌…" |
 | P28 | 이미 돌고 있는 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청 | 판을 올린 직후의 사람 | 아무 말 없음 | 모르게 두 번 | 이미 열린 옛 코드는 바꿀 수 없어요. 탭을 닫으면 없어져요. 미리 말하는 곳: REFERENCE "앱을 올릴 때" | [I19](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청…" |
 | P29 | 유효 시간이 끝날 때까지 기다리게 하는 자리들: 지갑이 받아 간 배포를 거절한 뒤, 아무도 못 들은 거절, 다 실패한 거래, 얼어 있는 다른 탭 | 그런 사람 | 최대 유효 시간 + 2분 동안 `checking`이나 `previous-call-open` | 없음 | 그 전에는 아직 들어갈 수 있어서, 보내면 두 번이 될 수 있어요 | [한계 30](LIMITS.md), [한계 31](LIMITS.md), [I73](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "얼어 있는 다른 탭의 요청은…" |
+| P30 | 망을 적지 않던 옛 판(0.1.1-rc3 이하)의 저장소를 다른 망에서 처음 열면 그 망의 것으로 적어요. 새 판이 열기만 하고 적은 저장소도 같아요 | 개발 중에 devnet을 다시 만든 사람 | 값은 남고 읽혀요. 다른 망의 값인지는 말하지 못해요 | 잃을 수 있음 | 옛 저장소에 어느 망인지가 적혀 있지 않아요. 새 저장소는 처음 쓸 때 적어요(V-I21). 미리 말하는 곳: vault/README 13 | vault/README 13 |
+| P31 | `version`을 견주기는 하는데, 견주기와 쓰기 사이에 다른 쓰기가 끼는 백업 서버. 지울 때 견주지 않는 서버도 같아요 | 저장소를 직접 만든 앱의 사용자 | 아무 말 없음 | 잃을 수 있음 | 서버 안의 순서는 밖에서 볼 수 없어요. 아예 견주지 않는 서버는 첫 백업에서 거절해요(I209). 예시 서버는 한 번에 해요. 미리 말하는 곳: BACKUP-STORE "직접 만들 때 지킬 것" | [한계 34](LIMITS.md), [I209](INVARIANTS.md) |
 
 ## 이번 판에 안 넣음 (27)
 
@@ -111,7 +97,7 @@
 | S3 | Preview·mainnet의 Lace를 사람이 손으로 쓰기 | Lace 사용자 | 모름 | 없음 | 사용자의 지갑과 시간이 있어야 해요(사용자 확인 "나") | [한계 2](LIMITS.md), [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "사용자 PC의 Lace로 Preview에서…" |
 | S4 | 휴대폰 | 휴대폰 사용자 | 안 돼요 | 없음 | Lace 휴대폰 앱이 아직 Midnight을 지원하지 않는다고 적혀 있어요(사용자 확인 "라") | [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "휴대폰 전용 길…" |
 | S5 | midnight-js 7과 원장 10, 옛 원장(v8)의 실제 SDK | 새 원장으로 옮기는 앱 | 시작이 거절돼요 | 없음 | 정식판이 나온 것을 확인하지 못했어요 | [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "midnight-js 7, 원장 10…", [I37](INVARIANTS.md), [I43](INVARIANTS.md) |
-| S6 | 비공개 상태에 `Map`, `Set`, `Date` 넣기 | 그런 값을 쓰는 앱 | `app-config`. 보낸 것 없음 | 없음 | 적는 형식과 해시가 바뀌어서 옛 데이터와 함께 봐야 해요. 거절하는 자리는 F17이 앞당겨요 | [한계 10](LIMITS.md), [I26](INVARIANTS.md) |
+| S6 | 비공개 상태에 `Map`, `Set`, `Date` 넣기 | 그런 값을 쓰는 앱 | `app-config`. 보낸 것 없음 | 없음 | 적는 형식과 해시가 바뀌어서 옛 데이터와 함께 봐야 해요. 지금은 참여할 때와 앱이 쓸 때 거절해요(V-I20) | [한계 10](LIMITS.md), [I26](INVARIANTS.md) |
 | S7 | 큰 상태(1MB 넘음)에서 화면이 1초쯤 멈춤 | 상태가 큰 앱의 사용자 | 잠깐 멈춤 | 없음 | 보통 상태는 0.01초예요. 해시를 뒤로 옮기면 판정 순서를 다시 증명해야 해요 | [한계 13](LIMITS.md) |
 | S8 | 복구 코드를 새 코드로 바꾸기 | 코드가 샌 사람 | 바꾸는 버튼이 없어요. 샌 코드로 백업을 열 수 있어요 | 없음 | 저장소와 파일을 모두 새 코드로 다시 봉인하고 옛 봉투를 지우는 일이라 끊김 표가 따로 필요해요 | [한계 34](LIMITS.md), [I52](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "복구 코드를 바꾸는 길이 없어요…" |
 | S9 | 한 사람의 백업 파일이 같은 사람 것임을 알아볼 수 있어요(`salt`가 같음) | 저장소 운영자에게 숨고 싶은 사람 | 없음 | 없음 | 코드 하나로 키를 한 번만 유도하려고 골랐어요. 내용은 못 봐요 | [한계 34](LIMITS.md), [I160](INVARIANTS.md) |
@@ -139,15 +125,12 @@
 | 코드 | 사람이 보는 문장 |
 |--|--|
 | `app-config` | 앱 설정이 잘못되어 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요. |
-| `authority-checking` | 계약을 관리하는 키가 바뀌었는지 확인하고 있어요. 새 키는 이 기기에 저장해 두었으니, 화면을 닫아도 다음에 열 때 이어서 확인해요. |
 | `auto-backup-other` | 그 백업 파일은 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았어요. 자동 백업 버튼을 누르고 이 기기가 쓸 새 파일을 골라 주세요. |
 | `backup-behind` | 마지막 변경이 아직 백업에 없어요. 저절로 다시 저장해 보고 있으니, 이 문장이 사라질 때까지 이 기기의 데이터를 지우지 마세요. |
 | `backup-code-other` | 복구 코드는 바르게 입력됐지만 이 파일이 열리지 않아요. 코드는 지갑 계정마다 다르니 이 파일을 만들 때 나온 코드인지 확인하고, 맞다면 파일이 손상된 것이니 다른 백업 파일을 써 주세요. |
 | `backup-code-typo` | 복구 코드가 잘못 입력됐어요. 적어 둔 28글자와 하나씩 맞춰 보고 다시 넣어 주세요. |
-| `backup-older` | 이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 이 기기에서 그대로 쓰면 돼요. |
+| `backup-first` | 이 요청은 아직 보내지 않았어요. 이 기기를 잃어도 데이터를 되찾을 수 있게 백업부터 준비하고, 다시 눌러 주세요. |
 | `backup-parted` | 이 기기의 데이터와 백업 파일의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 둘 다 지우지 말고 앱 운영자에게 알려 주세요. |
-| `backup-stale` | 마지막 백업 파일에는 지금 이 기기에 있는 이 지갑 계정의 비공개 데이터가 다 들어 있지 않아요. 백업 파일을 새로 만들어 주세요. |
-| `changed-elsewhere` | 이 기기의 데이터가 방금 다른 탭이나 창에서 바뀌어서 아무것도 덮어쓰지 않았어요. 이 페이지를 새로 고쳐 주세요. |
 | `checking` | 요청이 체인에 들어갔는지 확인하고 있어요. 같은 요청을 다시 하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인해요. |
 | `contract-refused` | 계약의 규칙에 맞지 않아 이 요청은 보내지 않았어요. 이미 했거나 지금은 할 수 없는 일일 수 있고, 그대로 다시 눌러도 같아요. 이 앱을 다른 기기에서도 썼다면 이 기기의 데이터가 뒤처진 것이니, 그 기기에서 만든 최신 백업 파일로 복구해 주세요. |
 | `device-secret-changed` | 이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. |
@@ -163,5 +146,3 @@
 | `previous-call-open` | 앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝나면 다시 해 주세요. |
 | `saved` | 끊겼던 요청이 체인에 반영됐고, 이 기기에 저장했어요. |
 | `state-missing` | 이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업 파일로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요. |
-| `storage-full` | 이 기기에 저장할 공간이 모자라요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비운 뒤 이 페이지를 새로 고쳐 주세요. |
-| `store-other-network` | 이 기기에 저장된 데이터는 다른 네트워크의 것이라, 아무것도 쓰거나 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요. |
