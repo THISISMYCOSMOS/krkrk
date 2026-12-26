@@ -1365,7 +1365,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         end = Math.max(end, performance.now() + waitMs);
       }
       const c: Look = await within(end - performance.now() + lookupMs, look(e)) ?? { ok: false, why: 'no answer from the chain before the wait ended' };
-      if (c.ok || !last?.ok) last = c; // keep the latest explicit answer over a later failure
+      if (c.ok || !last?.ok || c.fault) last = c; // keep the latest explicit answer over a later failure, except one that no waiting ends (I241)
       if (c.ok && c.answer.found) return { seen: c, answer };
       if (performance.now() + pollMs >= end && (told || !answer)) return { seen: last, answer };
     }

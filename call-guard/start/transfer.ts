@@ -260,7 +260,7 @@ export function createTransfers(d: TransferDeps) {
       const open = before !== undefined && before.outcome !== 'dropped';
       if (open && (before.outcome !== 'pending' || before.reason === 'invariant' || !was?.going)) {
         const said = adviceForPayment({ ...detailOf(before), outcome: before.outcome, ...(before.entry?.scope !== undefined ? { scope: before.entry.scope } : {}) }, ctx);
-        return no({ ...said, sendAgain: before.outcome === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`));
+        return no({ ...said, sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`));
       }
       if (was?.going && before === undefined) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'the journal does not hold the transaction of this payment; nothing was sent'));
       const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await d.ready?.();

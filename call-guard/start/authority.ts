@@ -187,7 +187,7 @@ export function createAuthority(d: AuthorityDeps) {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
-        if (before.is === 'offline') return no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
+        if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
         if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { leave(address, before); return yes(); }
         await drop(address, before.over); // what is left of it would be taken for this one

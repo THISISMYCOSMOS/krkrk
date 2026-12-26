@@ -5,7 +5,7 @@
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
 import assert from 'node:assert/strict';
-import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
+import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, otherSchema, rejected, sentence, statuses, until, upgraded, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { held, PW, pageLiveness, sdkOf } from './deploy.fixture.ts';
@@ -61,6 +61,10 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     x.w.io.write({ ...x.w.io.read(), genesis: 'ff'.repeat(32) }); await x.again({ attach: false, env: { networkId: 'preview' } }); // a wallet on another network
     try { await x.a.prep(x.w, x.p, false); const r = await x.press(); assert.ok(!r.ok, 'a request went to another chain with the data of this one'); } catch (e: any) { if (!e.said) throw e; x.say(`(join: ${e.said})`); } assert.equal(x.w.all().length, n, 'nothing went to the other chain');
     x.w.io.write(was); await x.again(); await x.follow();
+  },
+  async 'c-new'(x) { // the network (or a package) is newer than this app: before the press nothing goes, and nobody is told that another try helps; with one under way it is kept until it can be read
+    await x.start(); for (const e of upgraded()) { x.f.window = { then: (a: any, b: any) => { x.w.hit('of a newer ledger'); return Promise.reject(e).then(a, b); } } as any; const r = await x.press(); assert.ok(!r.ok); assert.deepEqual([r.status, r.advice.code, r.sendAgain, r.advice.kind], ['not-sent', 'app-outdated', false, 'show'], `${e.name}: ${codeOf(r)}`); assert.equal(x.sum(), 0); x.calm(); }
+    x.f.relayed = () => { x.w.lies = async () => { x.w.hit('an indexer of another version'); throw otherSchema(); }; }; const r = await x.press(); assert.ok(!r.ok); assert.notEqual(r.sendAgain, true, codeOf(r)); assert.equal(r.advice.code, 'app-outdated', codeOf(r)); const n = x.w.all().length, more = await x.press(); assert.ok(!more.ok); assert.notEqual(more.sendAgain, true, codeOf(more)); assert.equal(x.w.all().length, n, 'pressed again, and it went again'); x.calm(); block(x.w.io); await x.follow();
   },
   async 'p-same'(x) { await x.start(); const rs = await Promise.all([1, 2, 3].map(() => x.press(x.p, 1, { alone: false, quiet: true }))); x.w.hit('pressed three times at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); assert.equal(rs.filter((r) => r.ok).length, 1); await x.end(); },
   async 'p-diff'(x) { // at once, and while one is under way
