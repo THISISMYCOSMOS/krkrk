@@ -72,7 +72,7 @@ const RICH = () => [{ number: 2n ** 80n, tag: Uint8Array.from(BYTES), first: tru
 }
 { // ---- what the journal cannot carry: the call goes, and it is said where and what kind, with no key name and no value
   class Point { x = 1n; } const loop: any = { a: 1n }; loop.me = loop; const trap = new Proxy({}, { ownKeys() { throw new Error(SECRET); }, getPrototypeOf() { throw new Error(SECRET); } });
-  const cases: [unknown, RegExp][] = [[new Map([[SECRET, 1n]]), /result is a Map/], [{ [SECRET]: [1n, new Point()] }, /result\{#1\}\[1\] is a Point/], [loop, /result\{#2\} is a cycle/], [[NaN], /result\[0\] is NaN/], [() => SECRET, /result is a function/], [{ a: undefined }, /result\{#1\} is undefined/], [{ $b: '1' }, /codec tag/], [trap, /cannot be read/]];
+  const cases: [unknown, RegExp][] = [[new Map([[SECRET, undefined]]), /result\{#1\} is undefined/], [{ [SECRET]: [1n, new Point()] }, /result\{#1\}\[1\] is a Point/], [loop, /result\{#2\} is a cycle/], [[new Date(NaN)], /result\[0\] is an invalid Date/], [() => SECRET, /result is a function/], [{ a: undefined }, /result\{#1\} is undefined/], [trap, /cannot be read/]];
   for (const [value, say] of cases) {
     const w = world(); w.returns = value; const live = await w.guard().press(); assert.ok(live.v, String(live.e)); assert.equal(live.v.result, value, 'a call that is not cut off gives it as it is'); assert.equal(live.v.journal, 'removed');
     await w.cut(value); const g = w.guard(); const [r] = await g.reconcile(); const got = g.circuitResult(r); assert.ok(!got.known && got.why === 'not-encodable', JSON.stringify(got)); assert.match(got.detail, say); assert.ok(!got.detail.includes(SECRET)); assert.deepEqual([w.chain.size, Number(w.state.total)], [2, 2]);
@@ -89,7 +89,7 @@ const RICH = () => [{ number: 2n ** 80n, tag: Uint8Array.from(BYTES), first: tru
 }
 { // ---- open(): the app's own hand-over, or an entry carried from a backup
   const spec = (more: object) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: ['ab0001'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n }, prevHash: stateHash({ total: 0n }), id: 'carried', phase: 'submitted' as const, ...more });
-  const cases: [object, object][] = [[{}, { known: false, why: 'not-recorded' }], [{ result: { value: RICH() } }, { known: true, value: RICH() }], [{ result: {} }, { known: true, value: undefined }], [{ result: { value: new Map() } }, { known: false, why: 'not-encodable' }], [{ result: { lost: 'result is a Map' } }, { known: false, why: 'not-encodable' }], [{ result: 'damaged' as any }, { known: false, why: 'not-encodable' }]];
+  const cases: [object, object][] = [[{}, { known: false, why: 'not-recorded' }], [{ result: { value: RICH() } }, { known: true, value: RICH() }], [{ result: {} }, { known: true, value: undefined }], [{ result: { value: { a: undefined } } }, { known: false, why: 'not-encodable' }], [{ result: { lost: 'result is a Map' } }, { known: false, why: 'not-encodable' }], [{ result: 'damaged' as any }, { known: false, why: 'not-encodable' }]];
   for (const [more, want] of cases) { const w = world(); w.chain.add('ab0001'); const g = w.guard(); assert.equal((await g.open(spec(more))).opened, true); const [r] = await g.reconcile(); const { detail: _, ...got } = g.circuitResult(r) as any; assert.equal(r.outcome, 'stored'); assert.deepEqual(got, want); }
   ok('open({ result }): as given, or its absence said; it never stops the entry');
 }

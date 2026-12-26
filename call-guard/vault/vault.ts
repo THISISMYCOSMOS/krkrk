@@ -10,9 +10,11 @@
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import type { ContractPrivateStates, ExportPrivateStatesOptions, ImportPrivateStatesOptions, ImportPrivateStatesResult, PrivateStateExport, ExportSigningKeysOptions, ImportSigningKeysOptions, ImportSigningKeysResult, SigningKeyExport } from '@midnightntwrk/midnight-js-types';
+import superjson from 'superjson';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
+import { useBuffer } from '../src/core/codec.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
@@ -22,6 +24,9 @@ import { withStage } from './stage.ts';
 import { entryFault, stepOf, stepHere } from '../portable/format.ts';
 import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError, VaultOutdatedError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry, StateCopy } from './types.ts';
+
+// I235: the Buffer this store gives back (its own copy in a browser). What it is told to restore is registered with superjson: another copy of that knows nothing of it.
+try { useBuffer(superjson.deserialize({ json: '00', meta: { values: [['custom', 'buffer']] } } as never)); } catch { /* the Buffer of the page, if it has one */ }
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
 export const META = '0'.repeat(64);
@@ -411,6 +416,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       outside = how === 'access'; m = isProv(m) ? null : strip(m);
       if (!m) await delRow(slot.metaRow);
     } else if (m && isProv(m)) { await delRow(slot.metaRow); m = null; }   // defensive: a provisional row always has next
+    // I235: a value that a version before could not carry and this one can: the same value, and it has a hash from now on
+    if (m && m.stateHash === OPAQUE && h !== OPAQUE && h !== ABSENT) { const { opaqueHash, ...o } = m as KeyMeta; if (opaqueHash === undefined || opaqueHash === oddHash(s)) await writeRow(slot.metaRow, m = { ...o, stateHash: h }); }
     const odd = m && h === OPAQUE && m.stateHash === OPAQUE ? oddHash(s) : undefined; // V-I24
     if (odd !== undefined && (m as KeyMeta).opaqueHash === undefined) { m = { ...(m as KeyMeta), opaqueHash: odd }; await writeRow(slot.metaRow, m); }
     if (m && (h !== m.stateHash || (odd !== undefined && odd !== m.opaqueHash))) {

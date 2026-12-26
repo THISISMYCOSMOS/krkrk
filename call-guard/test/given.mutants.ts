@@ -25,7 +25,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
 const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
-const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts';
+const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -125,6 +125,24 @@ const MUTATIONS: Mutation[] = [
     "if (Number.isSafeInteger(o.v) && (o.v as number) > 3) newer(", "if (false) newer("),
   one('V18', 'I234', 'version.unit written', "다음 버전이 만든 저장소를 읽음", V,
     "if (raw.v !== 3) throw new VaultOutdatedError(", "if (false) throw new VaultOutdatedError("),
+  one('W1', 'I235', 'values.unit hand', "Map을 예전처럼 빈 객체로 적음", K,
+    "if (isNew(x)) { more = true; return null; }", ""),
+  one('W2', 'I235', 'values.unit hand', "새 글에 표시를 붙이지 않음(예전 판이 다른 값으로 읽음)", K,
+    "return more ? `${NEW}${JSON.stringify(tagged(value))}` : text;", "return more ? JSON.stringify(tagged(value)) : text;"),
+  one('W3', 'I235', 'values.unit hand', "해시가 Map의 순서를 보지 않음", K,
+    "`[${canonical(k)},${canonical(v)}]`).join(',')}]`;", "`[${canonical(k)},${canonical(v)}]`).sort().join(',')}]`;"),
+  one('W4', 'I235', 'values.unit hand', "앱의 { $m: … }를 Map으로 읽음", K,
+    "return names.length === 1 && names[0].startsWith('$') ? { $o: o } : o;", "return o;"),
+  one('W5', 'I235', 'values.unit hand', "Map에 따로 붙은 속성을 말없이 버림", K,
+    "if (Reflect.ownKeys(x).length !== (x instanceof RegExp ? 1 : 0) ||", "if ("),
+  one('W6', 'I235', 'vault.unit', "예전 판이 해시 없이 둔 값을 밖에서 바뀐 것으로 셈", V,
+    "if (m && m.stateHash === OPAQUE && h !== OPAQUE && h !== ABSENT) {", "if (false) {"),
+  one('W7', 'I235', 'vault.unit', "해시 없던 값이 그사이 바뀌었어도 그냥 넘어감", V,
+    "if (opaqueHash === undefined || opaqueHash === oddHash(s)) await", "await"),
+  one('W8', 'I235', 'values.unit Buffer', "저장소의 Buffer를 쓰지 않음", K,
+    "const u = fromHex(v), c = BufferOf ?? ", "const u = fromHex(v), c = "),
+  one('W9', 'I235', 'values.unit hand', "실수 배열을 바이트로 견줌", K,
+    "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${itemsOf(x)})`;", "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${toHex(new Uint8Array(x.buffer, x.byteOffset, x.byteLength))})`;"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

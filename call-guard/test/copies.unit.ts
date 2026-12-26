@@ -52,7 +52,7 @@ await check('I207: a record of the layer above comes back as well; the row of a 
   d.level = []; assert.deepEqual(await (await d.open()).v.record<any>('backup', (k) => k ?? { n: 'first' }), { n: 5 }, 'the whole store is gone'); d.level = []; d.genesis = G2; const other = await d.open(); assert.equal(await R(other.v), null, 'another chain'); await R(other.v, { n: 'there' }); await other.save(); assert.deepEqual(await R((await d.open()).v), { n: 'there' });
   // Level takes nothing any more: the caller hears it, and no later page brings the value in
   const s = await d.open(), db = s.db as any, put = db.put; await R(s.v); db.put = async () => { throw new Error('full'); }; await assert.rejects(R(s.v, { n: 'refused' })); db.put = put; await s.save(); assert.deepEqual(await R((await d.open()).v), { n: 'there' });
-  const m = await d.open(); await R(m.v, { m: new Map([[1, 2]]) }); await m.save(); assert.deepEqual(await R((await d.open()).v), { m: new Map([[1, 2]]) }, 'what a copy cannot hold is not taken from one');
+  const m = await d.open(); await R(m.v, { m: undefined, n: 1 }); await m.save(); assert.deepEqual(await R((await d.open()).v), { m: undefined, n: 1 }, 'what a copy cannot hold is not taken from one');
 });
 await check('I207: a state, a signing key and a record that are new since what the disk has are found by whoever asks for all of them', async () => {
   const d = new Disk(), p = await d.open(), B = 'cd'.repeat(32); await p.v.create(A, ID, at(1)); const old = await p.save(); await p.v.create(B, 'new', at(2)); await p.v.setSigningKey(B as any, K1 as any); d.level = old;
@@ -69,8 +69,8 @@ await check('I80: a write the store refused leaves no copy; a copy that cannot b
   await r.save(); for (const k of d.copies.keys()) d.copies.set(k, '{broken'); const s = await d.open(); assert.deepEqual(await s.v.open(A, ID), at(2));
   await assert.rejects((await d.open({ networkId: 'other' })).v.forContract(A).set(ID, at(7)), VaultNetworkError); assert.deepEqual(await (await d.open()).v.open(A, ID), at(2), 'refused for its network: not in the copies either');
 });
-await check('I83: a value without a hash (a Map) is told by its point in the history: unread is refused, read or written by this view is not', async () => {
-  const d = new Disk(), p = await d.open(), app = p.v.forApp({ landed: () => true }), c = app.forContract(A), m = (x: string) => ({ m: new Map([[1, x]]) }); // (landed: V-I20 does not refuse the kind)
+await check('I83: a value without a hash (undefined inside it) is told by its point in the history: unread is refused, read or written by this view is not', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp({ landed: () => true }), c = app.forContract(A), m = (x: string) => ({ m: undefined, x }); // (landed: V-I20 does not refuse the kind)
   await c.set(ID, m('first')); await c.set(ID, m('mine')); await c.set(ID, m('mine too')); await p.v.forContract(A).set(ID, m('landed'));
   await assert.rejects(c.set(ID, m('stale')), VaultUnreadOverwriteError); assert.deepEqual(await app.open(A, ID), m('landed')); await c.set(ID, m('knowing')); await c.get(ID); await c.set(ID, m('again'));
 });

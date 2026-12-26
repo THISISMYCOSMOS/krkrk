@@ -46,10 +46,10 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   let late!: (x: any) => void; const t = performance.now(), slow = failed(await cg.join(SPEC, { adopt: () => new Promise((r) => { late = r; }) }), 'join-failed');
   assert.ok(performance.now() - t < 2_000 && slow.advice.text === text); late({ state: { votes: 99, secret: 'late' }, signingKey: null }); await new Promise((r) => setTimeout(r, 30));
   await nothing(cg);
-  // a value the journal cannot keep exactly is refused before it is moved, and the same page takes it as plain data
-  const map = failed(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, seen: new Map([['private words', 1]]) }, signingKey: null }) }), 'app-config'); assert.ok(!String(map.error?.cause).includes('private words')); await nothing(cg);
-  assert.equal(said(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old', seen: [['private words', 1]] }, signingKey: null }) })), 'joined'); assert.deepEqual(await held(cg), { votes: 5, secret: 'old', key: 'fe' }, 'no old key: midnight-js draws one as before'); cg.stop();
-  ok('nothing there: "no data here"; a function that throws or never answers: its own sentence, nothing written, a late answer is not used; a forgotten signingKey or a Map: "app-config", nothing written');
+  // a value the journal cannot keep exactly is refused before it is moved, and the same page takes a Map (I235)
+  const odd = failed(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, seen: { 'private words': () => 1 } }, signingKey: null }) }), 'app-config'); assert.ok(!String(odd.error?.cause).includes('private words')); await nothing(cg);
+  assert.equal(said(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old', seen: new Map([['private words', 1]]) }, signingKey: null }) })), 'joined'); assert.deepEqual(await held(cg), { votes: 5, secret: 'old', key: 'fe' }, 'no old key: midnight-js draws one as before'); cg.stop();
+  ok('nothing there: "no data here"; a function that throws or never answers: its own sentence, nothing written, a late answer is not used; a forgotten signingKey or a function in the state: "app-config", nothing written');
 }
 
 // ---- 4. before anything is asked: the contract is there, the network answers

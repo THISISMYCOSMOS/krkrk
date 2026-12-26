@@ -188,7 +188,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   ok('expired unseen: recover -> dropped / did-not-land, sendAgain true, state unchanged');
 
   // a value the journal cannot keep: nothing sent, app-bug, sendAgain false
-  hooks.nextState = (cur) => ({ ...cur, when: new Map([[1, 2]]) });
+  hooks.nextState = (cur) => ({ ...cur, when: undefined });
   const r7 = notOk(await j.contract.callTx.vote('yes'));
   assert.ok(r7.error instanceof JournalValueError);
   assert.equal(r7.status, 'not-sent'); assert.equal(r7.advice.code, 'app-bug'); assert.equal(r7.sendAgain, false);
@@ -413,7 +413,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   for (let k = 0; k < 400 && !seen.some((y) => y.reason === 'landed-untold'); k++) { wake.forEach((f) => f()); await new Promise((q) => setTimeout(q, 5)); }
   const row = seen.find((y) => y.reason === 'landed-untold'); assert.deepEqual(row.result, PAID); await row.acknowledge(); assert.deepEqual(await p.s.recover(), []); p.s.stop();
   // one the journal cannot carry: the call goes, and only its absence is told; nothing returned is a value; a call still open has none
-  for (const [value, want] of [[new Map([['k', 1n]]), { resultMissing: 'not-encodable' }], [undefined, { result: undefined }], [[], { result: [] }]] as const) {
+  for (const [value, want] of [[{ k: undefined }, { resultMissing: 'not-encodable' }], [new Map([['k', 1n]]), { result: new Map([['k', 1n]]) }], [undefined, { result: undefined }], [[], { result: [] }]] as const) {
     const y = await setup(); y.hooks.returns = { value }; await y.cut('yes'); const q = await y.open(); const [w] = q.s.recovered; assert.ok(!('result' in w) && !('resultMissing' in w), 'not on chain yet');
     y.block(); const [z] = await q.s.recover(); assert.deepEqual({ ...('result' in z ? { result: z.result } : {}), ...('resultMissing' in z ? { resultMissing: z.resultMissing } : {}) }, want); assert.equal(z.advice.code, 'saved'); assert.deepEqual(await y.books(), [1, 1]); q.s.stop(); }
   ok('I55 the return value of a request that was cut off: in recovered, onChange, earlier and the press that is told, until acknowledge(); not in errors or advice; one the journal cannot carry -> resultMissing, and the request still goes');

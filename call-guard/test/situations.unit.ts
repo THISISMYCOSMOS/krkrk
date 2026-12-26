@@ -5,7 +5,7 @@
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
 import assert from 'node:assert/strict';
-import { ACCOUNT, ACTS, DEPLOY, FRESH, pay, spelled, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
+import { ACCOUNT, ACTS, DEPLOY, FRESH, KINDS, NO_KIND, pay, spelled, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { held, PW, pageLiveness, sdkOf } from './deploy.fixture.ts';
@@ -129,14 +129,17 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     x.w.waitMs = 100; await x.start(); x.f.relayed = () => x.w.hit('nobody ever puts it in a block'); x.w.later(); const t = performance.now(), r = await x.press(), took = performance.now() - t; assert.ok(!r.ok); assert.ok(took < 100 + 1_500, `a press took ${Math.round(took)} ms, waitMs is 100`); x.calm();
     x.w.later(); expire(x.w.io, 2 * HOUR); x.w.later(false); const rs = await x.p.s.recover(); await wait(5); const ended = [...rs, ...x.p.s.rows].filter((y) => y.advice.kind === 'show').at(-1); x.say(`(its time is over: ${ended?.advice.code ?? 'nothing said'})`); await x.follow();
   },
-  async 'a-types'(x) { // the app hands over a Map, a Set, a Date where this row takes a value of the app
-    for (const [what, v] of [['a Map', new Map([[1, 2]])], ['a Set', new Set([1])], ['a Date', new Date(0)]] as const) {
-      const y = new X(x.a, x.cell); y.w.waitMs = 200; await y.start(); x.w.hit(what); const { p, w } = y; let r: any;
-      if (['call', 'batch', 'steps', 'docs'].includes(x.a.row)) { p.f.nextState = (c) => ({ ...c, votes: c.votes + 1, extra: v }); r = await y.press(); assert.ok(!r.ok, `${what} in the new state: ${codeOf(r)}`); assert.equal(w.all().length, 0, 'nothing went'); p.f.nextState = undefined; }
-      if (x.a.row === 'deploy') { r = await p.s.deploy({ ...DEPLOY, privateStateId: 'owner1', initialPrivateState: { extra: v } } as any); x.say(codeOf(r)); assert.ok(!r.ok); sentence(r.advice); assert.equal(w.all().length, 0); }
-      if (x.a.row === 'plain') { p.f.returns = { value: v }; const q: any = await p.plain!.callTx.vote(v); x.say(`(as an argument: ${codeOf(q)})`); assert.ok(q.ok, codeOf(q)); p.f.returns = undefined; }
-      if (x.a.row === 'pay') { r = await p.s.transfer({ paymentId: 'order-1', outputs: [{ kind: 'unshielded', type: '0'.repeat(64), value: v as any, recipient: 'x' }] }).catch((e) => { x.say(`(throws at once: ${e.name})`); return null; }); assert.ok(!r?.ok); assert.equal(p.d.asked, 0); }
-      if (x.a.row === 'key') { r = await p.s.replaceAuthority({ contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract, signingKey: v } as any).catch((e) => { x.say(`(throws at once: ${e.name})`); return null; }); if (r) { x.say(codeOf(r)); assert.ok(!r.ok); } assert.equal(w.all().length, 0); }
+  async 'a-types'(x) { // the app hands over a Map, a Set, a Date ... where this row takes a value of the app: kept through a cut, here and on a new device (I235); a function is refused
+    for (const [what, v] of [...KINDS, ['a function', NO_KIND] as [string, unknown]]) {
+      const y = new X(x.a, x.cell), good = v !== NO_KIND; y.say = x.cell.also; y.w.waitMs = 200; await y.start(); x.w.hit(what); const { w } = y; let r: any;
+      if (['call', 'batch', 'steps', 'docs'].includes(x.a.row)) {
+        y.f.nextState = (c) => ({ ...c, votes: c.votes + 1, extra: v }); if (good) { await y.cut('after'); w.extra = v; await y.again(); await y.follow(); const q = await y.press(y.p, 2); assert.ok(q.ok, `${what}: ${codeOf(q)}`); await y.end(y.p, 1, 2); await wait(60); const b = await w.page(new PayDevice(w.bank), { store: false, timing: x.a.timing }); w.disks.set(b.d, new Map()); const back = await b.s.restoreBackup(w.p.shelf.text, w.code); assert.ok(back.ok, `${what}: ${back.advice.code}`); await x.a.kept(w, b); y.w.stop(); continue; }
+        r = await y.press(); assert.ok(!r.ok, `${what} in the new state: ${codeOf(r)}`); assert.equal(r.advice.code, 'app-bug'); assert.equal(w.all().length, 0, 'nothing went'); y.f.nextState = undefined;
+      }
+      if (x.a.row === 'deploy') { r = await y.p.s.deploy({ ...DEPLOY, privateStateId: 'owner1', initialPrivateState: { extra: v } } as any); y.say(codeOf(r)); if (good) { assert.ok(r.ok, `${what}: ${codeOf(r)}`); assert.deepStrictEqual((w.deploys[0].state as any).extra, v); await y.end(); await y.again(); await y.end(); y.w.stop(); continue; } assert.ok(!r.ok); sentence(r.advice); assert.equal(w.all().length, 0); }
+      if (x.a.row === 'plain') { y.f.returns = { value: v }; const q: any = await y.p.plain!.callTx.vote(v); y.say(`(as an argument: ${codeOf(q)})`); assert.ok(q.ok, codeOf(q)); assert.deepStrictEqual(q.result.result, v); y.f.returns = undefined; }
+      if (x.a.row === 'pay') { r = await y.p.s.transfer({ paymentId: 'order-1', outputs: [{ kind: 'unshielded', type: '0'.repeat(64), value: v as any, recipient: 'x' }] }).catch((e) => { y.say(`(throws at once: ${e.name})`); return null; }); assert.ok(!r?.ok); assert.equal(y.p.d.asked, 0); }
+      if (x.a.row === 'key') { r = await y.p.s.replaceAuthority({ contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract, signingKey: v } as any).catch((e) => { y.say(`(throws at once: ${e.name})`); return null; }); if (r) { y.say(codeOf(r)); assert.ok(!r.ok); } assert.equal(w.all().length, 0); }
       await y.follow(); y.w.stop();
     }
   },

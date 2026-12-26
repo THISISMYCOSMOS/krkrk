@@ -65,7 +65,7 @@ try {
     const q = await A.tab(); await run(p, 'stall', true); const slow = run(p, 'deploy', plain); await until(() => run(p, 'canCancel'), 'cancel offered'); assert.equal((await run(q, 'deploy', plain)).code, 'previous-call-open');
     await run(p, 'cancel'); assert.equal((await slow).code, 'cancelled'); await run(p, 'stall', false); await sleep(300); assert.equal(handed.length, n + 1);
     const again = await run(q, 'deploy', plain); assert.equal(again.ok, true); assert.equal(handed.length, n + 2); await A.kill();
-    ok(`${plain ? 'without' : 'with'} private state: deployed; browser killed after the hand-over: told the address, the key is the contract's own, the next press held once; two tabs one at a time; a stalled one cancelled, then deployed again without a reload`);
+    ok(`${plain ? 'without' : 'with'} private state: deployed; browser killed after the hand-over: told the address, the key is the contract's own,${plain ? '' : ' the state whole (a Map, a Set, a Date, a Buffer, bytes of another kind, Infinity: I235),'} the next press held once; two tabs one at a time; a stalled one cancelled, then deployed again without a reload`);
   }
   console.log(`deploy browser: ${passed} ok`);
 } finally { for (const p of procs) p.kill('SIGKILL'); server.close(); await sleep(200); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }

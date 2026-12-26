@@ -45,6 +45,7 @@ export class World extends Together {
   /** How often the situation really occurred. */ hits = 0; why: Record<string, number> = {};
   /** Every transaction: what it is. */ made = new Map<string, string>(); deploys: Made[] = []; keys = new Contracts({ read: () => { const w = this.io.read(); return { ...w, landed: Object.fromEntries(Object.entries(w.landed).filter(([id]) => (statuses.get(id) ?? 'SucceedEntirely') === 'SucceedEntirely')) }; }, write: () => {} }); disks = new Map<PayDevice, Map<string, string>>(); pages: Page[] = [];
   /** The indexer answers this instead. */ lies?: (ids: string[], real: () => Promise<any>) => Promise<any>; readFails = 0; waitMs = 400; stallMs = 60_000; /** What 30 seconds are here (refusedSettleMs). */ settleMs = 5; code = ''; screen: string[] = [];
+  /** What the app keeps in its private state beside the votes (I235): every request leaves it there, and stateKept() looks for it. */ extra?: unknown;
   hit = (what = 'it') => { this.hits++; this.why[what] = (this.why[what] ?? 0) + 1; };
   /** Counted when it is waited for. */
   counted(what: string, p: Promise<unknown>): PromiseLike<unknown> { return { then: (a: any, b: any) => { this.hit(what); return p.then(a, b); } }; }
@@ -91,7 +92,8 @@ export class World extends Together {
     };
   }
   hooksOf(d: PayDevice, f: Fault): Hooks {
-    return { get prove() { return f.prove as any; }, get balance() { return f.window as any; }, get answer() { return f.answer as any; }, get nextState() { return f.nextState as any; }, beforeSubmit: () => f.submit?.(d.life.handing), afterSubmit: (id: string) => f.relayed?.(id) } as Hooks;
+    const keeps = () => this.extra !== undefined;
+    return { get prove() { return f.prove as any; }, get balance() { return f.window as any; }, get answer() { return f.answer as any; }, get nextState() { return (f.nextState ?? (keeps() ? (cur: any) => ({ ...cur, votes: cur.votes + 1 }) : undefined)) as any; }, beforeSubmit: () => f.submit?.(d.life.handing), afterSubmit: (id: string) => f.relayed?.(id) } as Hooks;
   }
   /** A page on a device. */
   async page(d: PayDevice = this.d, o: { f?: Fault; store?: boolean; env?: Record<string, unknown>; opts?: Record<string, unknown>; timing?: Record<string, number> } = {}): Promise<Page> {
@@ -130,7 +132,7 @@ const bare = async (p: Page) => { const j = await p.s.join(PLAIN); if (!j.ok) th
 /** The state on the device is the one that every landed request of the contract made. */
 export async function stateKept(w: World, p: Page, psid = SPEC.privateStateId!) {
   const n = [...w.made].filter(([id, l]) => /^(reveal|claim|vote)/.test(l) && w.landed(l).includes(id)).length, x: any = await rawVault(p.s.vault).forContract(SPEC.contractAddress).get(psid); // (not through the app's view: that would be the app having read it, I83)
-  assert.ok(x, 'the private state is not on the device'); assert.equal(x.votes, n, `the state on the device counts ${x.votes} requests, the chain ${n}`); assert.equal(x.secret, 's');
+  assert.ok(x, 'the private state is not on the device'); assert.equal(x.votes, n, `the state on the device counts ${x.votes} requests, the chain ${n}`); assert.equal(x.secret, 's'); if (w.extra !== undefined) assert.deepStrictEqual(x.extra, w.extra);
 }
 const plainCount = (labels: (n: number) => string[]) => (w: World, n: number) => labels(n).map((l) => w.landed(l).length);
 const act = (a: Omit<Act, 'count' | 'nth' | 'holds' | 'kept' | 'id' | 'open'> & Partial<Act>): Act => ({ count: plainCount(a.labels), nth: 1, holds: true, id: SPEC.privateStateId!, open: 'reveal', kept: (w, p) => stateKept(w, p), ...a });
@@ -150,6 +152,8 @@ export const ACTS: Act[] = [
     kept: async (w, p) => { for (const n of [1, 2]) if (w.landed(`pay ${n}`).length) { const r = await record(p.s, PAYMENT); assert.ok(r, 'the record of the payment is on the device'); } } }),
   act({ row: 'steps', nth: 2, prep: (_w, p, fresh) => joined(p, fresh), press: (_w, p, n = 1) => p.c!.steps(`settle:${n}`, Object.fromEntries(STEP.map((x) => [x, (c: any) => c.callTx[x](BigInt(n))]))), labels: (n) => STEP.map((x) => `${x}(${n})`) }),
 ];
+/** Values of an app that the official store gives back as they were (I235), and one that it does not. */
+export const KINDS: [string, unknown][] = [['a Map', new Map<unknown, unknown>([['r1', new Set([1n])], [2n, new Date(5)]])], ['a Set', new Set(['b', 'a'])], ['a Date', new Date(0)], ['other bytes', { a: new Uint16Array([1, 2]), b: Buffer.from('ab') }], ['numbers that JSON has not', { least: Infinity, mean: NaN }]], NO_KIND = () => 1;
 /** The same account as ACCOUNT, as another version of the wallet writes it. */
 export const SPELLED = ShieldedCoinPublicKey.codec.encode('undeployed', new ShieldedCoinPublicKey(Buffer.from(ACCOUNT, 'hex'))).asString();
 export const spelled = (f = new Fault()) => { f.account = SPELLED; return f; };

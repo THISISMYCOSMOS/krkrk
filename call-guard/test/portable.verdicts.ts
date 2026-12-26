@@ -538,11 +538,11 @@ test('3.2.1 / 0.10.1: the network cannot be read -> ImportOfflineError, nothing 
   assert.deepEqual(diff(before, await snapshot(b, UNIVERSE)), []);
   // a device state outside I26 hashes 'opaque': unequal even to itself, so never 'same' (0.4)
   const c = await makeDevice('C', net);
-  await c.vault.forContract(A1).set('s1', new Map([['k', 1]]));
+  await c.vault.forContract(A1).set('s1', { k: undefined });
   const m = await c.port.meta({ kind: 'state', key: sk(c, A1, 's1'), contractAddress: A1, privateStateId: 's1' });
   assert.equal(m!.stateHash, 'opaque');
   await row(c, file, { key: sk(c, A1, 's1'), verdict: 'diverged', changed: false });
-  assert.equal(H(new Map()), 'opaque');
+  assert.equal(H({ k: undefined }), 'opaque');
 });
 
 test('3.3.3: signing keys use the same table (fresh, same, older) without journal / era / carried', async () => {

@@ -2189,7 +2189,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // 2. Build, journal the candidate state BEFORE proving.
       const prev = privateStateId === '' ? undefined : await before.or(ps(contractAddress).get(privateStateId));
       // I26: both states must survive the journal and the hash exactly, else refuse before anything is journaled or
-      // sent (the slot is freed below: pre-submit). A Map/Set/Date would silently become {} (state lost or corrupted).
+      // sent (the slot is freed below: pre-submit). A class instance would silently become {} (state lost or corrupted).
       assertJournalable(prev, 'stored private state');
       const time = timed(clock, (tx) => sdk.inspect(tx), providers.config?.ttlSeconds), unproven = await before.or(sdk.createUnprovenCallTx(all, forSdk));
       const next = unproven.private.nextPrivateState;

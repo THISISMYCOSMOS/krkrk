@@ -82,7 +82,7 @@ for (const where of ['the same tab', 'after a reload'] as const) {
     'without holdUntold': { extra: { holdUntold: false }, wait: true }, 'no window': { extra: { refusedSettleMs: 0 }, wait: false },
     'the window is over': { before: (w) => { w.skew += W; }, wait: false },
     'the stored state changed meanwhile': { before: (w) => { w.state = { total: 0n, note: 'changed by the app' }; }, wait: true },
-    'a return value the journal could not carry': { refuse: async (w) => { w.result = () => new Map([[1, 2]]); const g = await refused(w); w.result = () => 1; return g; }, wait: true },
+    'a return value the journal could not carry': { refuse: async (w) => { w.result = () => ({ a: undefined }); const g = await refused(w); w.result = () => 1; return g; }, wait: true },
     'an SDK that cannot read bytes back': { refuse: async (w) => { const g = await refused(w); const [x] = await w.entries(); await w.j.put({ ...x, tx: undefined }); return g; }, wait: true },
   };
   for (const [name, s] of Object.entries(scenes)) {

@@ -53,7 +53,7 @@ const MUTATIONS: Mutation[] = [
   one('C10', 'I83', "해시 없는 값은 안 읽었어도 덮어씀", V,
     "=> `${H(v)} ${m?.lineage} ${m?.generation}`;", "=> H(v);"),
   one('C11', 'I84', "앱이 바꾼 앞 값을 남기지 않음", V,
-    "{ ...o, keep: true }", "{ ...o }"),
+    "{ ...o, keep: true, ...(n", "{ ...o, ...(n"),
   one('C12', 'I84', "거부된 쓰기가 남긴 값을 바꿈", V,
     "tombstone: true }, s, had);", "tombstone: true }, s);"),
   one('C13', 'I84', "착지한 호출 아래로 되돌림", V,

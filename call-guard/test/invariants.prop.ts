@@ -292,18 +292,20 @@ if (!modelOnly) {
 
 // I26 (journalable range): over random values of the allowed range, decode(encode(x)) deep-equals x and the state
 // hash is injective (equal hashes <=> equal values; key order ignored). The leaf domain is kept small so equal and
-// near-equal pairs (1 vs 1n vs "1", [] vs {}, bytes vs array, tag-like keys) actually meet. Any value with a Map, Set,
-// Date, class instance, NaN, Infinity, -0, nested undefined or a tag-only object somewhere inside is refused.
+// near-equal pairs (1 vs 1n vs "1", [] vs {}, bytes vs array, tag-like keys, a Map vs its list of pairs) actually meet. Any value with a
+// class instance, a function, an invalid Date or undefined somewhere inside is refused. (I235; test/values.unit.ts asks the official store itself.)
 {
   const keyJ = fc.constantFrom('a', 'b', '1', '10', '$b', '$u', 'x y');
   const leafJ = fc.oneof(fc.constant(null), fc.boolean(), fc.constantFrom('', '1', 'a', '$b'), fc.integer({ min: -2, max: 2 }), fc.constantFrom(0.5, -1.25, 1e21),
-    fc.bigInt({ min: -2n, max: 2n }), fc.uint8Array({ maxLength: 2, max: 1 }));
-  const noTagOnly = (o: Record<string, unknown>) => { const k = Object.keys(o); return !(k.length === 1 && (k[0] === '$b' || k[0] === '$u')); };
+    fc.bigInt({ min: -2n, max: 2n }), fc.uint8Array({ maxLength: 2, max: 1 }),
+    fc.constantFrom(-0, NaN, Infinity), fc.integer({ min: 0, max: 2 }).map((n) => new Date(n)), fc.uint16Array({ maxLength: 2, max: 1 }));
   const { treeJ } = fc.letrec<{ treeJ: unknown }>((tie) => ({
     treeJ: fc.oneof({ depthSize: 'small', withCrossShrink: true }, leafJ, fc.array(tie('treeJ'), { maxLength: 3 }),
-      fc.dictionary(keyJ, tie('treeJ'), { maxKeys: 3, noNullPrototype: true }).filter(noTagOnly)),
+      fc.dictionary(keyJ, tie('treeJ'), { maxKeys: 3, noNullPrototype: true }),
+      fc.array(tie('treeJ'), { maxLength: 3 }).map((l) => new Set(l)), fc.array(fc.tuple(tie('treeJ'), tie('treeJ')), { maxLength: 2 }).map((l) => new Map(l))),
   }));
-  const eqJ = (x: unknown, y: unknown) => { try { assert.deepStrictEqual(x, y); return true; } catch { return false; } };
+  const inOrder = (x: any): any => (x instanceof Map || x instanceof Set ? { [`<${x.constructor.name}>`]: [...x].map(inOrder) } : Array.isArray(x) ? x.map(inOrder) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inOrder(v)])) : x); // the order of a Map counts
+  const eqJ = (x: unknown, y: unknown) => { try { assert.deepStrictEqual(inOrder(x), inOrder(y)); return true; } catch { return false; } };
   await prop('I26 allowed range: assertJournalable accepts, decode(encode(x)) deep-equals x', fc.tuple(treeJ), (x) => {
     assertJournalable(x); assert.deepStrictEqual(decode(encode(x)), x);
   });
@@ -312,9 +314,9 @@ if (!modelOnly) {
     assert.equal(stateHash(x) === stateHash(y), eqJ(x, y));
     const rev = decode(encode(x)); assert.equal(stateHash(rev), stateHash(x)); // what the journal gives back hashes the same
   });
-  const poison = fc.constantFrom<[string, () => unknown]>(['Map', () => new Map([[1, 2]])], ['Set', () => new Set()], ['Date', () => new Date(0)],
-    ['class', () => new (class P { a = 1; })()], ['NaN', () => NaN], ['Infinity', () => -Infinity], ['-0', () => -0], ['undefined', () => undefined],
-    ['tag', () => ({ $u: 'ff' })], ['Uint16Array', () => new Uint16Array(1)]);
+  const poison = fc.constantFrom<[string, () => unknown]>(['BigInt64Array', () => new BigInt64Array(1)], ['invalid Date', () => new Date(NaN)], ['a Map with a function', () => new Map([[1, () => 1]])],
+    ['class', () => new (class P { a = 1; })()], ['ArrayBuffer', () => new ArrayBuffer(1)], ['function', () => () => 1], ['undefined', () => undefined],
+    ['a RegExp in use', () => Object.assign(/a/g, { lastIndex: 1 })], ['a Set with undefined', () => new Set([undefined])]);
   await prop('I26 a value outside the range anywhere inside is refused with its path', fc.tuple(treeJ, poison, fc.array(fc.oneof(keyJ, fc.nat({ max: 2 })), { maxLength: 3 })), (x, [what, make], steps) => {
     if (!steps.length && what === 'undefined') return; // undefined at the top means "no private state" (allowed)
     // put the poison at a path built from steps (objects: key, arrays: index), creating containers as needed
@@ -324,7 +326,7 @@ if (!modelOnly) {
       cur[k] = box; cur = box; k = st; path += typeof st === 'number' ? `[${st}]` : '{#1}'; // a place, never the key's name
     }
     cur[k] = make();
-    assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && (e.path === path || path.startsWith(e.path)) /* or a tag-only parent ({ $u: ... }) on the way */, path);
+    assert.throws(() => assertJournalable(root.r), (e: any) => e instanceof JournalValueError && e.path.startsWith(path), path);
   });
 }
 
@@ -703,8 +705,8 @@ const reqName = (o: { circuitId: string; args?: unknown[]; requestId?: string })
 const sameReq = (a: string, b: string) => (a.split('(')[0] !== b.split('(')[0] ? false : a.includes('?') || b.includes('?') ? undefined : a === b);
 /** I55: what the circuit of call `tag` returned (every fourth one something the journal cannot carry), and what circuitResult() may say of it. */
 const RET = 'RET-private-';
-const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4; return k === 0 ? new Map([[RET + tag, 1n]]) : k === 1 ? undefined : k === 2 ? [{ [RET + tag]: BigInt(tag.slice(1)) }, new Uint8Array([Number(tag.slice(1)) % 256])] : `${RET}${tag}`; };
-const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : returnOf(tx.tag) instanceof Map ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
+const returnOf = (tag: string): unknown => { const k = Number(tag.slice(1)) % 4; return k === 0 ? new (class { [x: string]: unknown; constructor() { this[RET + tag] = 1n; } })() : k === 1 ? undefined : k === 2 ? [{ [RET + tag]: BigInt(tag.slice(1)) }, new Uint8Array([Number(tag.slice(1)) % 256])] : `${RET}${tag}`; };
+const saysOf = (tx: { tag: string; noRes?: boolean }) => (tx.noRes ? 'not-recorded' : Number(tx.tag.slice(1)) % 4 === 0 ? 'not-encodable' : encode({ value: returnOf(tx.tag) }));
 const count = (k: string) => stats.set(k, (stats.get(k) ?? 0) + 1);
 type St = 'SucceedEntirely' | 'FailFallible' | 'FailEntirely';
 interface Tx { ids: string[]; tag: string; ps: string; acct: string; scope?: string; ttl: number; fate: Fate; landSec: number; againSec: number; lagSec: number; node: string; arrived: boolean; lands: { at: number; status: St }[]; network: string; inst: number; era: string; entryId?: string; sends?: number; carried?: boolean; markedRefused?: boolean; again?: string; req?: string; lastNo?: boolean; everNo?: boolean; /** I174: a hand-over of it ended for its caller without the wallet refusing it. */ took?: boolean; hands?: number; noRun?: string; noRes?: boolean }
