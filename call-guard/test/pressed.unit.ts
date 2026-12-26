@@ -65,10 +65,12 @@ for (const [how, refuse] of Object.entries(HOWS)) for (const [args, circuit] of 
   assert.deepEqual([w.ids().slice(sends), w.books()], [[r.v.txId], [1, 1]], `${how}: only Y's bytes went`);
   assert.deepEqual([r.v.earlier.outcome, r.v.earlier.reason, r.v.earlier.sameRequest, r.v.earlier.key, r.v.earlier.entry.id, r.v.earlier.journal], ['pending', 'refused-until-ttl', false, sideKey(K, x.id), x.id, 'kept']);
   const [side] = await w.entries(); assert.deepEqual([side.id, side.key, side.slot, side.refused, side.noResend, side.passedBy], [x.id, sideKey(K, x.id), K, x.noResend, x.noResend, r.v.entry?.id ?? side.passedBy]); assert.ok(side.passedBy);
-  // nothing sends X again now: not reconcile(), not another press, also not of X's own request (S8: a new transaction)
+  // nothing sends X again now: not reconcile(), not another press. X's own request pressed again is held (I174): the wallet had taken X
+  // before it refused it, Y changed the state X was built on, and X can still land: no second transaction for it until X's time is over
   for (const y of [g, w.guard()]) assert.deepEqual((await y.reconcile()).map((z) => [z.outcome, z.reason]), [['pending', 'refused-until-ttl']]);
-  const again = await w.guard().press(['yes']); assert.ok(again.v && !w.ids().slice(sends).includes(x.txIds![0]));
-  await pass(w, HOUR); assert.deepEqual((await w.guard().reconcile()).map((z) => [z.outcome, z.reason, z.journal]), [['dropped', 'expired', 'removed']]); assert.deepEqual([await w.entries(), w.books()], [[], [2, 2]]);
+  for (let i = 0; i < 2; i++) { const again = await w.guard().press(['yes']); assert.ok(again.e instanceof PendingCallError && wasNotSent(again.e) && again.e.settled?.entry?.id === x.id && again.e.settled.sameRequest === true, String(again.e ?? 'sent')); assert.equal(again.e.settled.settlesAfter, new Date(Date.parse(x.ttl!) + 120_000).toISOString()); }
+  assert.deepEqual([w.sent.length, w.books()], [sends + 1, [1, 1]]); assert.ok((await w.guard().press(['no'])).v, 'nobody else is held up'); assert.deepEqual(w.books(), [2, 2]);
+  await pass(w, HOUR); assert.deepEqual((await w.guard().reconcile()).map((z) => [z.outcome, z.reason, z.journal]), [['dropped', 'expired', 'removed']]); assert.ok((await w.guard().press(['yes'])).v, 'its time over: a new one goes'); assert.deepEqual([await w.entries(), w.books(), w.ids().includes(x.txIds![0], sends)], [[], [3, 3], false]);
   ok(`${how}, then ${circuit === 'vote' ? 'the same circuit with other arguments' : 'another circuit'}, ${where}: X is not sent, Y goes and names it, X expires aside`);
 }
 { // ---- X did go out before the wallet said no (relayed), and lands: seen, never in silence

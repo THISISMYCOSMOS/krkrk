@@ -44,9 +44,11 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   // I35 / I47 (ACCEPTANCE-RC3-R2 CE1): `refused` is what callTx told its caller about its own hand-over. A refusal of a send again
   // (the caller was told 'pending') is `noResend`, and `refused` only once another request went past it (same time in both):
   // else the next, wanted call would be stopped as "refused, but landed"
-  invariant(!to.refused || !!from.refused || !(to.resent || to.noResend) || to.refused === to.noResend, 'I35', 'a call that was sent again is marked as refused although the wallet did not refuse its last hand-over, or nothing went past it');
+  // I170: or that press itself was told, after a hand-over that followed a refusal: then `noResend` becomes `refused` (I174 reads the difference)
+  const toldAgain = !!from.noResend && !from.refused && to.refused === from.noResend && to.noResend === undefined;
+  invariant(!to.refused || !!from.refused || !(to.resent || to.noResend) || to.refused === to.noResend || toldAgain, 'I35', 'a call that was sent again is marked as refused although the wallet did not refuse its last hand-over, or nothing went past it');
   // I47: the wallet's refusal of the last hand-over goes only with the next one (counted in the same write)
-  invariant(!from.noResend || from.noResend === to.noResend || (to.noResend === undefined && (to.resent ?? 0) > (from.resent ?? 0)), 'I13', 'the mark that the wallet refused the last hand-over was changed or dropped without a send again');
+  invariant(!from.noResend || from.noResend === to.noResend || toldAgain || (to.noResend === undefined && (to.resent ?? 0) > (from.resent ?? 0)), 'I13', 'the mark that the wallet refused the last hand-over was changed or dropped without a send again');
   // I152: the bytes of a carried call stay where they came until they go from here, on a press of that request (moved in the write
   // that counts it); a marker (I50) needs them no more
   invariant(from.carriedTx === to.carriedTx || (!!from.carriedTx && to.carriedTx === undefined && ((to.tx === from.carriedTx && (to.resent ?? 0) > (from.resent ?? 0)) || (!!to.landed && !to.refused))), 'I152', 'the bytes this call came here with were added, changed, or dropped without being sent from here');
@@ -284,6 +286,16 @@ export function checkWaiting(held: boolean) {
 export function checkTold(marks: ReadonlyArray<{ id: string; untold: boolean; same: boolean | undefined }>) {
   const m = marks.find((x) => x.untold && x.same !== false);
   invariant(!m, 'I50', `the same request landed before (journal ${String(m?.id).slice(0, 8)}) and nobody was told: sending it again would do it twice`);
+}
+
+/**
+ * I174: right before a new call's bytes go, of the refused calls it goes past (open: asked about just now, not on chain, still able to land):
+ * none is this very request (same: undefined, cannot be told, is taken as the same one) after the wallet had taken it. noResend says that:
+ * the refusal was of a later hand-over than the one its caller was answered about. One the node refused (I110) cannot land.
+ */
+export function checkTaken(open: ReadonlyArray<Pick<JournalEntry, 'id' | 'noResend' | 'refusedBy'> & { same: boolean | undefined }>) {
+  const m = open.find((x) => !!x.noResend && x.refusedBy !== 'node' && x.same !== false);
+  invariant(!m, 'I174', `the wallet had taken the same request (journal ${String(m?.id).slice(0, 8)}) before it refused to hand it over again, and it can still land: a new transaction beside it could do it twice`);
 }
 
 /** I120: the wallet is told to release a transaction's coins only when nobody can send it any more: not handed over, and its call's entry is gone. */

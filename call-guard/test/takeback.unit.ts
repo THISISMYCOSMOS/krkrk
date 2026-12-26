@@ -71,7 +71,7 @@ for (const where of ['the same tab', 'after a reload'] as const) {
 }
 { // refused again and again: told as the first time, and the same bytes each time while the window runs; past it a new transaction (a wallet may never take these bytes)
   const w = world(); const g = await refused(w);
-  for (let i = 0; i < 5; i++) { w.wallet = 'locked'; const { e } = await g.press(); assert.ok(wasRefused(e) && !wasNotSent(e), String(e)); assert.equal(e.refusedEntry.id, (await w.entries())[0].id); assert.match(String(e.cause.message), /locked/); const [x] = await w.entries(); assert.deepEqual([x.refused, x.resent, x.key], [x.noResend, i + 1, K]); }
+  for (let i = 0; i < 5; i++) { w.wallet = 'locked'; const { e } = await g.press(); assert.ok(wasRefused(e) && !wasNotSent(e), String(e)); assert.equal(e.refusedEntry.id, (await w.entries())[0].id); assert.match(String(e.cause.message), /locked/); const [x] = await w.entries(); assert.deepEqual([typeof x.refused, x.noResend, x.resent, x.key], ['string', undefined, i + 1, K], 'told each time, never taken in between (I174)'); }
   assert.deepEqual([[...new Set(w.sent)], w.sent.length, w.builds, w.books()], [['ab0001'], 6, 1, [0, 0]]);
   w.skew += W; w.slept = 0; w.wallet = 'ok'; const { v } = await g.press(); assert.deepEqual([v?.txId, w.slept, w.books(), (await w.entries()).map((x) => [x.key, x.passedBy !== undefined])], ['ab0002', 0, [1, 1], [[sideKey(K, (await w.entries())[0].id), true]]]);
   ok('refused 6 times: 6 x "refused", one transaction; the window over: a new one, the old one aside');
