@@ -17,11 +17,12 @@ const fresh = (x: X, o: { store?: boolean } = {}) => x.w.page(new PayDevice(x.w.
 const throwing = (x: X, e: () => Error, what: string) => () => { x.w.hit(what); throw e(); };
 
 /** A page of 0.1.1-rc5 on this device, that dies with a call in a block and nobody told. */
-async function rc5Page(x: X) {
+async function rc5Page(x: X, waits = false) {
   const { rc5 } = await import('./rc5.ts'), old = await rc5<typeof import('../start/index.ts')>('start/index.ts'), { w } = x, d = w.d, f = new Fault(), hooks = w.hooksOf(d, f), providers = fakeProviders(w.io, hooks), submit = providers.midnightProvider.submitTx; let dead = false;
   providers.midnightProvider.submitTx = async (tx: any) => { d.life.handing = tx.id; const id = await submit(tx); if (dead) { d.life.dead = true; throw new Error('killed'); } return id; };
   const s = await old.startCallGuard({ providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, ...w.env(d, f, hooks), timing: { waitMs: 300, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } } as any);
-  const j: any = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(9n)).ok); dead = true; void j.contract.callTx.reveal(1n); await until('it is on the chain', () => w.all().length === 2); await wait(10); s.stop();
+  const j: any = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(9n)).ok); let waiting!: () => void; if (waits) f.window = w.counted('a call that rc5 runs waits', new Promise<void>((r) => { waiting = r; })); else dead = true; void j.contract.callTx.reveal(1n); if (waits) return { answer: () => { waiting(); }, s };
+  await until('it is on the chain', () => w.all().length === 2); await wait(10); s.stop();
   const next = await d.died(), left = (await next.journal.list()).entries; assert.equal(left.length, 1); w.hit('an open entry of rc5'); w.disks.set(next, w.disks.get(d)!); w.d = next; x.p = await w.page(next); w.code = await w.p.ready(x.p.s);
 }
 /** Leaves x.p in the situation, with the request reveal(1) as far as it got. A function given back ends what is still running. */
@@ -163,6 +164,12 @@ const stop = (col: string) => async (x: X) => {
   if (how === 'dead') return x.follow(); const r = await p; x.say(codeOf(r)); if (how === 'late') { const late = x.p.s.rows.findLast((y) => y.advice.code === 'cancel-too-late'); if (late) x.say('(cancel-too-late)'); x.calm(); block(x.w.io); return r.ok ? x.end() : x.follow(); }
   assert.ok(!r.ok); assert.equal(r.status, 'not-sent', codeOf(r)); x.calm(); answer(); await wait(10); assert.equal(x.w.landed('reveal(1)').length, 0, 'stopped, and it went'); await x.follow();
 };
+/** The tab that waits runs 0.1.1-rc5, and a tab of this version is opened beside it. */
+async function stopOld(x: X) {
+  const old = await rc5Page(x, true) as { answer(): void; s: any }; await until('asked', () => x.w.hits > 0); x.w.waitMs = 60; x.p = await x.w.page(x.w.d); await joined(x.p, false); const rows = [...x.p.s.recovered, ...await x.p.s.recover()]; x.say(`(opened: ${[...new Set(rows.map((r) => r.advice.code))].join(', ') || 'nothing'})`); const row: any = rows.find((r) => r.cancel) ?? x.p.s.rows.find((r) => r.cancel);
+  if (row) { await row.cancel(); old.answer(); await wait(20); x.say(x.w.landed('reveal(1)').length ? '(too late)' : '(stopped)'); } else { const r = await x.a.press(x.w, x.p); x.say(codeOf(r)); assert.ok(!r.ok); sentence(r.advice); old.answer(); await until('the old one went', () => x.w.landed('reveal(1)').length === 1); await wait(20); }
+  old.s.stop(); await x.p.s.recover(); if (x.sum() === 0) await x.follow(); await x.end();
+}
 /** The restore itself cut short, failing, or given a code typed another way. */
 const RESTORE: Record<string, (x: X) => Promise<void>> = {
   async power(x) { // it dies in the middle, at each write; and what it had written goes back
@@ -186,6 +193,6 @@ const jobs = [
   ...Object.keys(ROWS).flatMap((row) => COLS.map((col) => ({ row, col, run: async (x: X) => { const own = row === 'restore' ? RESTORE[col] : col === 's-fail' ? (y: X) => FAIL[row](y, col, undefined) : undefined; if (own) return own(x); if (row === 'restore' && col === 's-wiped') await STRUCK['s-wiped'](x).then(() => ROWS.restore(x, col, undefined)); else await ROWS[row](x, col, await STRUCK[col](x)); } }))),
   { row: 'restore', col: 'a-nfc', run: RESTORE['a-nfc'] },
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
-  ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })),
+  ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })), { row: 'cancel', col: 's-old', run: stopOld },
 ];
 await cells('b', jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } })));

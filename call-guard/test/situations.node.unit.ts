@@ -196,12 +196,15 @@ const STOP: Record<string, (x: N, s: { p: Promise<any>; answer(): void; refuse(e
   async 'p-account'(x, s) { x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); await x.cancel(); await s.p; x.f.account = 'c0'.repeat(32); },
   async 's-fail'(x, s) { let on = true; x.m.d.life.on = (what) => { if (!on || /hand over|store put/.test(what)) return; x.w.hit('a write failed'); throw full(); }; const r = await x.cancel().catch((e) => { x.say(`(cancel throws: ${e.name})`); return null; }); on = false; if (!(r as any)?.cancelled) await x.cancel(); void s; },
   async 's-wiped'(x, s) { const { rmSync } = await import('node:fs'); rmSync(`${x.w.dirOf(x.m.d)}/journal`, { recursive: true, force: true }); x.w.hit('the folder is gone'); const p = await x.m.guard.pending().catch((e: any) => { x.say(`(pending() throws: ${e.name} ${e.code ?? ''})`); });  void p; s.answer(); const r = await s.p; x.say(r.code); assert.ok(!r.found || x.sum() === 1); if (!r.found) { x.calm(); const q = await x.press(); if (!q.found) { x.say('(started again)'); await x.again(); await x.follow(); } } return 'done'; },
-  async 's-old'(x) { x.w.hit('a call that rc5 runs'); return 'done'; },
   async 'v-silent'(x) { x.w.hit('no proof'); await x.cancel(); }, async 'v-dust'(x, s) { const c = x.cancel(); s.refuse(noDust()); x.w.hit('too little DUST, said in that moment'); await c.catch(() => {}); },
   async 't-late'(x, s) { await x.cancel(); await s.p; s.answer(); x.w.hit('the answer came after all'); await wait(30); assert.equal(x.w.all().length, 0); }, async 't-both'(x) { await Promise.all([x.cancel(), x.m.guard.reconcile(), x.m.backup(file(x.w), FILEPW).catch(() => {})]); x.w.hit('beside a recovery and a backup'); },
   async 't-frozen'(x) { edit(x.w.io, (w) => { w.chainTime += 3 * HOUR; }); x.w.hit('three hours later'); await x.cancel(); }, async 't-over'(x, s) { const t = performance.now(); x.w.hit('timed'); await x.cancel(); await s.p; assert.ok(performance.now() - t < 1_000); },
 };
-delete STOP['s-old'];
+/** The process that waits runs 0.1.1-rc5, and this version stops its request from another process. */
+async function stopOld(x: N) {
+  const { rc5 } = await import('./rc5.ts'), code = { core: await rc5<any>('src/index.ts'), vault: await rc5<any>('vault/index.ts'), portable: await rc5<any>('portable/index.ts') }, { w } = x, old = await w.machine(w.d, { f: x.f, code }); await old.vault.create(at.contractAddress, at.privateStateId, FIRST); let answer!: () => void; x.f.window = w.counted('a call that rc5 runs waits', new Promise<void>((r) => { answer = r; }));
+  const p = w.call(old, 'call', [1n]); p.catch(() => {}); await until('asked', () => w.hits > 0); x.f = new Fault(); x.m = await w.machine(w.d, { f: x.f }); const c: any = await x.cancel(); answer(); const r = await p; x.say(r.found ? '(rc5: ok)' : '(rc5: not sent)'); if (c.cancelled) { assert.ok(!r.found, 'stopped, and it went'); await x.follow(); } else { await x.end(); }
+}
 const stop = (col: string) => async (x: N) => { await x.start(); let answer!: () => void, refuse!: (e: Error) => void; const w = new Promise<void>((ok, no) => { answer = ok; refuse = no; }); w.catch(() => {}); if (col === 'v-silent') x.f.prove = w; else x.f.window = w; const p = x.press(1, x.m, { quiet: true, alone: false }); p.catch(() => {}); await until('its entry', () => { void x.m.guard.pending().then((y: any) => { x.entry = y.entries[0]; }); return !!x.entry; }); await wait(5); const how = await STOP[col](x, { p, answer, refuse }); if (how === 'done') return; const r = await p; x.say(r.code); if (how === 'late') { x.calm(); block(x.w.io); await x.m.guard.reconcile(); return r.found ? x.end() : x.follow(); } assert.equal(r.showed.at(-1)!.what, 'showNotSent'); x.calm(); answer(); await wait(10); assert.equal(x.sum(), 0, 'stopped, and it went'); await x.follow(); };
 /** The restore itself: cut at every write, and with the password of the file in another form. */
 const RESTORE: Record<string, (x: N) => Promise<void>> = {
@@ -216,6 +219,6 @@ const COLS = Object.keys(STRUCK).concat('s-fail'), jobs = [
   ...Object.keys(ROWS).flatMap((row) => COLS.map((col) => ({ row, col, req: 'call' as Req, run: async (x: N) => { const own = row === 'restore' ? RESTORE[col] : undefined; if (own) return own(x); if (col === 's-fail') return rowFail[row](x); await ROWS[row](x, col, await STRUCK[col](x)); } }))),
   { row: 'restore', col: 'a-nfc', req: 'call' as Req, run: RESTORE['a-nfc'] },
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, req: 'call' as Req, run: (x: N) => JOIN[col](x, row) }))),
-  ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, req: 'call' as Req, run: stop(col) })),
+  ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, req: 'call' as Req, run: stop(col) })), { row: 'cancel', col: 's-old', req: 'call' as Req, run: stopOld },
 ];
 await cells('n', jobs.map((j) => ({ row: j.row, col: j.col, run: async (cell: Cell) => { const x = new N(j.req, cell); try { await j.run(x); } finally { x.w.stop(); } } })));
