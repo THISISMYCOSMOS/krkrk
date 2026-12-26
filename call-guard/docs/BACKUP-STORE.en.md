@@ -94,7 +94,7 @@ For "save a backup file instead", a button can call `cg.setUpBackup({ with: 'fil
 - If the new device's backup is gone from the store, `takeOver()` has nothing to bring. It says to make a backup file on that device, and one more press goes on with the older data of this one.
 - If the old device cannot reach the store it does not know that the new one goes on, and may send. The result of that request has `backup: 'behind'`. With `strict: true` it does not send then either.
 - A device that moves its backups from the store to a file writes "an old one" into the backup it leaves in the store. When another device wants to bring that one over it is told first (`backup-older`), and one more press brings it. While the store cannot be reached this cannot be written; it is written once it can.
-- The data of two devices is not merged. If they went separate ways already, it is `backup-parted`.
+- The data of two devices is not merged. If they went separate ways already, it is `backup-parted`. Restoring once more goes on with the backup (I244).
 
 ## Deleting it
 

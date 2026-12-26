@@ -31,7 +31,7 @@ async function vote(choice: number) {
   sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // 다른 것을 눌러도 될 때는 켜져 있어요
-  if (!r.ok) return show(r.advice.text);                    // 결과마다 문장 하나
+  if (!r.ok) return show(r.advice.text, r.acknowledge);     // 결과마다 문장 하나
   show(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result;                                          // 체인에 들어갔고 저장까지 끝남
 }

@@ -20,6 +20,9 @@ import type { WalletTurn } from './wallet.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
+import { forPerson, type Closing, type ClosingGuard } from './closing.ts';
+import { answered } from './soon.ts';
+import type { AuthorityTools } from './authority.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
 export interface DeploySpec {
@@ -72,7 +75,7 @@ export interface DeployDeps {
   same: SameDeploy;
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
-  timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
+  timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** afterwards() of start/soon.ts (I206). */
@@ -80,6 +83,8 @@ export interface DeployDeps {
   attach: (spec: JoinSpec) => Promise<JoinResult>;
   /** The watch's rows changed. */
   onRows: (rows: SettleResult[]) => void;
+  /** I244: start/closing.ts, and what tells which signing key a contract takes. */
+  end: Closing['end']; tools: Pick<AuthorityTools, 'now' | 'nameOf'>;
   /** What the guard of deployments says while it works (I54: 'stalled', 'stall-over'). */
   onEvent: (e: GuardEvent) => void;
 }
@@ -135,19 +140,34 @@ export function createDeploys(d: DeployDeps) {
       return (key === null || mine) && (state === null || H(state) === H(ours.state)) ? null : OTHER;
     },
     /** I61: the state, then the key; nothing that is stored is ever replaced (a race throws, the entry stays). */
-    async set(id: string, next: unknown): Promise<void> {
+    async set(id: string, next: unknown, kept = false): Promise<void> { // kept: what is there stays, and the rest is written (fill())
       if (!isDeploymentState(next)) throw named('InvalidArgumentError', 'not a deployment');
       // one starting point whichever device settles it, so that a later backup of one is newer on the other, not a stranger (portable/relation.ts)
       const point = (h: string) => ({ v: 2 as const, root: `deployment.${address}`, lineage: `deployment.${address}`, generation: 1, ancestry: [], stateHash: h });
       const first = async (m: { generation: number; stateHash: string } | null, value: unknown, write: (h: string, expect: { generation: number; stateHash: string } | null) => Promise<void>) => {
         const h = H(value);
-        if (m && m.stateHash !== ABSENT) { if (m.stateHash === h) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }
+        if (m && m.stateHash !== ABSENT) { if (m.stateHash === h || kept) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }
         await write(h, m && { generation: m.generation, stateHash: m.stateHash });
       };
       if ('state' in next) await first(await vault.meta(address, id), next.state, (h, expect) => vault.importRecord({ contractAddress: address, privateStateId: id }, next.state, point(h), expect, 'copy'));
       await first(await vault.signingKeyMeta(address), next.signingKey, (h, expect) => vault.importSigningKeyRecord(address, next.signingKey, point(h), expect, 'copy'));
     },
   });
+
+  /**
+   * I244: the person goes on with what is here, and this device has something else for a contract that did land. What it has none of is stored: the first state.
+   * A signing key the contract does not take is of no use to anybody (midnight-js draws one for a contract it has none for): then the deployment's own comes.
+   */
+  async function fill(e: JournalEntry): Promise<void> {
+    const ours = e.nextPrivateState, { key } = await read(e.contractAddress, e.privateStateId); if (!isDeploymentState(ours)) return;
+    if (key !== null && H(key) !== H(ours.signingKey)) {
+      const { keys } = await answered(d.tools.now(e.contractAddress), 'which key the contract takes', d.timing.contractWaitMs ?? 30_000);
+      if (keys.includes(await d.tools.nameOf(ours.signingKey)) && !keys.includes(await d.tools.nameOf(key))) await vault.removeSigningKey(e.contractAddress as any);
+    }
+    await stateOf(e.contractAddress).set(e.privateStateId, ours, true);
+  }
+  const closing = (): ClosingGuard => ({ journal: made ? seen!.journal : d.journal()!, settle, resolve: made!.resolve, discard: made!.discard, fill, made: (e) => (isDeploymentState(e.nextPrivateState) ? (e.nextPrivateState as { state?: unknown }).state : undefined) });
+  const ending = (r: SettleResult | undefined) => (r?.entry && forPerson(r) ? { acknowledge: d.end(closing, { key: r.key, id: r.entry.id }) } : {});
 
   // ---- the guard
   const sdkOf = (s: Sdk): Sdk => ({
@@ -211,7 +231,7 @@ export function createDeploys(d: DeployDeps) {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
       ...(e ? { deployment: { contractAddress: e.contractAddress, ...(hasNoState(e.privateStateId) ? { kind: e.privateStateId.slice(NO_STATE_ID.length) } : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
-      ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => acknowledged(r.key, e.id) } : {}) };
+      ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => acknowledged(r.key, e.id) } : ending(r)) };
   }
   /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. */
   const tell = (key: string, id: string) => d.telling.add(made!.told(null, { key, id }));
@@ -241,8 +261,9 @@ export function createDeploys(d: DeployDeps) {
       ?? mine.find((r) => r.outcome !== 'dropped' && r.outcome !== 'foreign' && !givenUp(r));
     if (!open) return null;
     const said = adviceForDeployment(factsOf(open), ctx), waits = said.advice.kind === 'auto' && open.outcome !== 'offline';
-    return no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
+    const stop = no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
       named('DeploymentOpenError', `an earlier deployment is not settled (${open.outcome}${open.reason ? `, ${open.reason}` : ''}); this one was not sent`), open.outcome === 'conflict' ? open.entry!.contractAddress : undefined);
+    return { ...stop, ...ending(open) };
   }
   /**
    * I73: the refused deployment that this press would make once more: the same first private state, code and first ledger, and no other

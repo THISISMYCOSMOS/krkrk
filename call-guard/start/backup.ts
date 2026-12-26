@@ -138,6 +138,10 @@ export interface BackupDeps {
   tell: (slots: string[]) => Promise<void>;
   /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
+  /** I244: puts a private state of this device aside before the backup's takes its place (start/closing.ts). */
+  aside: (address: string, id: string, value: unknown) => Promise<unknown>;
+  /** The contract takes the signing key this device has for it. */
+  counts: (address: string) => Promise<boolean>;
   /** Contracts (lower-case addresses) this page asked for and found no state of. */
   missing: ReadonlySet<string>;
   onBackup?: (advice: Advice | null) => void;
@@ -841,6 +845,25 @@ export function createBackups(d: BackupDeps) {
     return Object.keys(out).length ? out : null;
   }
   /**
+   * I244: the backup parted from this device, the person was told, and pressed restore once more: the backup's side is taken, and this device's private states are
+   * put aside first. Not everything is a side: a payment that was made stays made and a step that is done stays done, whichever of the two knows of it; a
+   * signing key the contract takes stays.
+   */
+  async function takeBackup(report: ImportReport, sides: Map<string, Partial<Record<'device' | 'backup', unknown>>>): Promise<Record<string, ImportChoice>> {
+    const out: Record<string, ImportChoice> = {};
+    for (const r of report.rows) if (r.key && r.seen && r.needs === 'take') {
+      const at = r.target!.contractAddress, id = r.target!.privateStateId, s = sides.get(`${at} ${id}`) as { device?: any; backup?: any } | undefined; let take: 'device' | 'backup' = 'backup';
+      if (isKey(r)) { if (await d.counts(at)) take = 'device'; }
+      else if (id === PAYMENT) { if (s?.device?.done !== undefined || s?.backup?.done === undefined) take = 'device'; }
+      else if (id === STEPS) { if (!((s?.backup?.done?.length ?? 0) > (s?.device?.done?.length ?? 0))) take = 'device'; }
+      else { const was = await vault.forContract(at).get(id!); if (was !== null) await d.aside(at, id!, was); }
+      out[r.key] = { take, seen: r.seen };
+    }
+    return out;
+  }
+  /** Which backup has parted from which data of this device, as the person was told: the same press once more is the answer. */
+  let toldParted = '';
+  /**
    * file null: from the store, with the code alone (I164). Whoever restored last goes on: the device puts its own envelope there at once,
    * and the one that wrote there before finds that out before its next request.
    */
@@ -891,12 +914,14 @@ export function createBackups(d: BackupDeps) {
             beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); },
             verify: async (state, at) => { const slot = `${at.contractAddress} ${at.privateStateId}`; if (at.privateStateId === PAYMENT || at.privateStateId === STEPS) sides.set(slot, { ...sides.get(slot), [at.side]: state }); } };
           let report = await importBackup(text, context);
-          const anew = await takeTheirs(report, sides);
+          let anew = await takeTheirs(report, sides);
           if (anew) report = await importBackup(text, context, anew);
+          const parted = report.rows.filter((r) => r.needs === 'take' && !Object.hasOwn(anew ?? {}, r.key ?? '')), which = JSON.stringify([from ? `store ${from.device}` : await hashOf(text), parted.map((r) => [r.key, r.seen])]);
+          if (parted.length && toldParted === which) { anew = { ...anew, ...await takeBackup(report, sides) }; report = await importBackup(text, context, anew); }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device
-          const s = sayOfReport(anew ? { ...report, rows: report.rows.map((r) => (r.key && Object.hasOwn(anew, r.key) && r.changed ? { ...r, verdict: r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) } : report, (hash) => took.has(hash));
-          mark = s.mark;
+          const s = sayOfReport(anew ? { ...report, rows: report.rows.map((r) => (r.key && Object.hasOwn(anew!, r.key) && (r.changed || r.outcome === 'kept-device') ? { ...r, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) } : report, (hash) => took.has(hash));
+          mark = s.mark; toldParted = s.code === 'backup-parted' ? which : '';
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.key!));
           const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
           if (!s.ok && !brought) return { ok: false, advice: say(s), report };

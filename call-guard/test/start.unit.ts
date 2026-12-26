@@ -692,6 +692,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   assert.deepEqual([e(cns).advice.code, e(cns).sendAgain, e(cns).status], ['did-not-land', true, 'did-not-land']);
   const und = new CallNotStoredError({ id: 'i1', circuitId: 'vote', scope: COIN }, 'undecidable', 'FailFallible');
   assert.deepEqual([e(und).advice.code, e(und).status], ['partly-landed', 'needs-person']);
+  assert.equal(adviceForOutcome('undecidable', COIN, { lang: 'en', scope: COIN, recover: async () => {} }, { reason: 'cross-era' }).advice.text, SAY.beforeUpgrade.en); // I244: from before an upgrade: nothing says "in part"
   // S8 rows of the table
   const o = (x: Outcome, d: any) => { const r = adviceForOutcome(x, COIN, ctx('en'), d); return [r.advice.code, r.sendAgain]; };
   assert.deepEqual(o('stored', { refused: true }), ['refused-landed', false]);

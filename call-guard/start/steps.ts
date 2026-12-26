@@ -31,7 +31,7 @@ export interface StepResult { txId?: string; result?: unknown; resultMissing?: '
 /** ok: false: `step` (from 1) of `of` is the one it stopped at, with that call's own advice; `results` are of the steps before it. sendAgain: these steps can be pressed again; those that are done are not called. */
 export type StepsOutcome =
   | { ok: true; results: StepResult[]; /** As in CallOutcome, of the last one of them: the backup has not all of it. */ backup?: 'behind' }
-  | { ok: false; step: number; of: number; results: StepResult[]; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; /** As in CallOutcome. */ setUp?: () => void; backup?: 'behind' };
+  | { ok: false; step: number; of: number; results: StepResult[]; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; /** As in CallOutcome. */ setUp?: () => void; backup?: 'behind'; acknowledge?: () => Promise<void> };
 
 export interface StepsDeps {
   name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike; chain: ChainReader; ttlMarginMs: number; pollMs: number; /** GuardOptions.refusedSettleMs. */ refusedSettleMs: number;
@@ -259,8 +259,8 @@ export function createSteps(d: StepsDeps) {
     if (names.some((n) => /^\d+$/.test(n))) throw new Error('call-guard/start: steps(name, { ... }): a step is named with a number only (JavaScript puts those first, whatever their order is): give it a word');
     const address = placeOf(at, name), beside = new Map<number, Recovery>();
     let run: Run = { v: 1, name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), of: names.length, at: new Date().toISOString(), done: [], going: [], told: 0 };
-    const no = (r: { advice: Advice; sendAgain: boolean; status?: CallStatus; earlier?: Recovery; setUp?: () => void; backup?: 'behind' }, error: unknown): StepsOutcome =>
-      ({ ok: false, step: Math.min(run.done.length + 1, run.of), of: run.of, results: given(run, beside), status: r.status ?? statusOf(r.advice.code), sendAgain: r.sendAgain, advice: r.advice, error, ...(r.earlier ? { earlier: r.earlier } : {}), ...(r.setUp ? { setUp: r.setUp } : {}), ...(r.backup ? { backup: r.backup } : {}) });
+    const no = (r: { advice: Advice; sendAgain: boolean; status?: CallStatus; earlier?: Recovery; setUp?: () => void; backup?: 'behind'; acknowledge?: () => Promise<void> }, error: unknown): StepsOutcome =>
+      ({ ok: false, step: Math.min(run.done.length + 1, run.of), of: run.of, results: given(run, beside), status: r.status ?? statusOf(r.advice.code), sendAgain: r.sendAgain, advice: r.advice, error, ...(r.earlier ? { earlier: r.earlier } : {}), ...(r.setUp ? { setUp: r.setUp } : {}), ...(r.backup ? { backup: r.backup } : {}), ...(r.acknowledge ? { acknowledge: r.acknowledge } : {}) });
     // (a look holds lockOf() for a moment: waited for, and not taken for another press)
     return d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? d.locks.request(lockOf(address), { mode: 'exclusive' }, () => press(true)) : press(false)));
     async function press(lock: boolean): Promise<StepsOutcome> {
@@ -283,7 +283,7 @@ export function createSteps(d: StepsDeps) {
           if (s.is === 'landed') { me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
           const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && g.step !== step && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
-          if (s.is === 'offline' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no(adviceForOutcome(s.is === 'offline' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx), named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
+          if (s.is === 'offline' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
           me.run = run; me.step = step; me.call = me.out = undefined; me.lost = s.lost;
           let threw: { e: unknown } | undefined;
           try { await list[step](view(at, me, s.is !== 'none')); } catch (e) { threw = { e }; }
@@ -301,6 +301,12 @@ export function createSteps(d: StepsDeps) {
     }
   }
 
+  async function forget(address: string, id?: string): Promise<void> {
+    for (const g of (await read(address))?.going ?? []) if (g.txIds && (id === undefined || g.id === id)) {
+      if ((await d.chain.observe(g.txIds)).found?.status !== 'FailFallible') continue;
+      over.add(g.id); const run = await read(address); if (run) await save(address, { ...run, going: run.going.filter((x) => x.id !== g.id) });
+    }
+  }
   /** What a person is told of steps nobody is at: how far they are. Nothing while the guard still has one (its own row says "checking"). */
   async function look(address: string): Promise<Recovery | null> {
     let run = await read(address); if (!run || run.told >= run.of) return null;
@@ -324,6 +330,8 @@ export function createSteps(d: StepsDeps) {
   let looking: Promise<unknown> = Promise.resolve();
   return {
     steps, begun, handing, ahead, clear,
+    /** I244: the person has ended this call, which landed in part: the step is not done by it, and the next press makes it anew. (One that landed whole is done: the chain says so.) */
+    forget: async (id: string): Promise<void> => { for (const address of await recorded()) await forget(address, id); },
     /** Is this journal entry a call of steps of this page? */
     has: (id: string): boolean => [...active].some((me) => !!me.call && me.run.going.some((g) => g.id === id)),
     /**

@@ -18,6 +18,7 @@ import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { sameAccount } from './account.ts';
 import { goingOn } from './again.ts';
+import { forPerson, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
 
@@ -87,6 +88,8 @@ export interface TransferDeps {
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** The payment is written down by now, and nothing has gone out (I91). */
   beforeHandOver: () => Promise<unknown>;
+  /** I244: start/closing.ts. */
+  end: Closing['end'];
   /** Rows for onChange. */
   onRows: (rows: Recovery[]) => void;
   /** What the guard of payments says while it works (I54: 'stalled', 'stall-over'). */
@@ -206,7 +209,7 @@ export function createTransfers(d: TransferDeps) {
         here.add(e.contractAddress); await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));
       }
       out.push(row(r.key, p, r, adviceForPayment({ ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), minutes: minutesLeft(p) }, ctx),
-        r.outcome === 'stored' && r.journal !== 'removed' && e ? () => tell(r.key, e.id) : r.outcome === 'dropped' && e ? async () => { await forget(e.contractAddress); } : undefined));
+        r.outcome === 'stored' && r.journal !== 'removed' && e ? () => tell(r.key, e.id) : r.outcome === 'dropped' && e ? async () => { await forget(e.contractAddress); } : e && forPerson(r) ? ends(r.key, e.id) : undefined));
     }
     for (const x of await news()) {
       if (here.has(x.address) || making.has(keyAt(x.address))) continue;
@@ -216,6 +219,8 @@ export function createTransfers(d: TransferDeps) {
     waiting = out.filter((r) => r.outcome === 'pending' || r.outcome === 'offline');
     return out;
   }
+  /** I244: it landed in part, and the person has seen that. Its record stays: this payment is never sent again, whatever is pressed. */
+  const ends = (key: string, id: string) => d.end(() => ({ journal: seen!.journal, settle: () => reconcile(made!), resolve: made!.resolve, discard: made!.discard, made: () => undefined }), { key, id });
   /** The person knows. Not cleared (held by another tab): shown again. The payment is known as paid in any case. */
   const tell = async (key: string, id: string) => { try { await made!.acknowledge(key, { id }); } catch { /* as above */ } };
   function look(): void {

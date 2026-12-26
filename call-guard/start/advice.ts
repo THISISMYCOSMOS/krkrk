@@ -90,12 +90,12 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.',
   },
   'landed-but-changed': {
-    ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The request reached the chain, but the value saved on this device was changed elsewhere meanwhile, so nothing was overwritten. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'The request reached the chain, but the value saved on this device was changed elsewhere meanwhile, so nothing was overwritten. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'partly-landed': {
-    ko: '요청이 체인에 일부만 반영됐을 수 있어서, 이 기기의 데이터를 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the request may have reached the chain, so this device\'s data was left as it is. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '요청이 체인에 일부만 반영됐을 수 있어서, 이 기기의 데이터를 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'Only part of the request may have reached the chain, so this device\'s data was left as it is. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'other-account': {
     ko: '다른 계정으로 하던 요청이 남아 있어요. 그 계정으로 다시 연결하면 저절로 정리돼요.',
@@ -154,8 +154,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The earlier request that was refused never got onto the chain. The request made after it is not affected.',
   },
   'double-landing': {
-    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team.',
+    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'done-elsewhere': {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
@@ -352,8 +352,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device\'s data is newer than the backup file, so nothing was changed. Just go on using this device.',
   },
   'backup-parted': {
-    ko: '이 기기의 데이터와 백업 파일의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 둘 다 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The data on this device and the data in the backup file went separate ways, so it was not overwritten. Please keep both and tell the app\'s team.',
+    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요.',
+    en: 'The data on this device and the data in the backup went separate ways, so it was not overwritten. To go on with the data of this device, just use it. To go on with the backup instead, restore it once more. The one used last is usually the right one.',
   },
   'restore-unfinished': {
     ko: '복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요.',
@@ -624,8 +624,8 @@ export const SAY = {
     en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
   },
   deployChanged: {
-    ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 계약 주소: {address}',
-    en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. Contract address: {address}',
+    ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 계약 주소: {address}',
+    en: 'The contract is deployed, but this device already holds another key or other data for it, so nothing was overwritten and what the deployment was made with is kept too. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. Contract address: {address}',
   },
   // makeBackup() and restoreBackup(): 'previous-call-open' three times, 'refused-landed', 'state-missing', 'backup-older', 'backup-partial', 'backup-failed', 'backup-other-network', 'restored'
   backupHeld: {
@@ -676,9 +676,14 @@ export const SAY = {
     ko: '거절됐다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
     en: 'The request that was said to be refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
   },
+  /** 'undecidable' of an entry from before an upgrade of the network ('cross-era', I37): the chain does not say any more. */
+  beforeUpgrade: {
+    ko: '네트워크가 새 판으로 바뀌기 전에 보낸 요청이라, 체인에 들어갔는지 이제 확인할 수 없어요. 들어갔는지 화면에서 보고, "확인"을 누르면 이 기기의 데이터로 계속해요.',
+    en: 'This request was sent before the network moved to a new version, and nobody can tell now whether it got onto the chain. Look at whether it was done, and press "OK" to go on with the data of this device.',
+  },
   partlyPlain: {
-    ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team.',
+    ko: '요청이 체인에 일부만 반영됐을 수 있어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 무엇이 반영됐는지 화면에서 보고, "확인"을 눌러 계속하세요.',
+    en: 'Only part of the request may have reached the chain. Please do not make it again and tell the app\'s team. If there is no team, look at what was done, and press "OK" to go on.',
   },
   /** 'done-elsewhere' of a request without private state: there is nothing to bring over. */
   donePlain: {
@@ -715,8 +720,8 @@ export const SAY = {
     en: 'The payment was not made. Nothing went to the recipient, so it is fine to pay again.',
   },
   payPart: {
-    ko: '결제 가운데 일부만 체인에 들어갔을 수 있어요. 다시 결제하지 말고 앱 운영자에게 알려 주세요.',
-    en: 'Only part of the payment may have reached the chain. Please do not pay again and tell the app\'s team.',
+    ko: '결제 가운데 일부만 체인에 들어갔을 수 있어요. 다시 결제하지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 지갑의 내역에서 무엇이 나갔는지 보고, "확인"을 누르세요. 이 결제는 다시 눌러도 또 보내지 않아요.',
+    en: 'Only part of the payment may have reached the chain. Please do not pay again and tell the app\'s team. If there is no team, look in your wallet at what went out and press "OK". This payment is not sent again, whatever is pressed.',
   },
   payMismatch: {
     ko: '이 결제 번호로 받는 사람이나 금액이 다른 결제를 이미 한 적이 있어서 보내지 않았어요. 앱 운영자에게 알려 주세요.',
@@ -938,6 +943,11 @@ export const NOTE = {
     ko: '이 지갑 계정으로 이 기기가 만드는 백업 파일은 앞으로도 이 기기에서 전에 나온 복구 코드를 쓰고, 방금 넣은 코드는 방금 쓴 파일에 계속 필요해요.',
     en: 'Backup files made on this device for this wallet account keep using the recovery code this device showed before; the code you just entered is still needed for the file you just used.',
   },
+  /** 'contract-refused', and the person had ended a request that landed (I244). */
+  closedData: {
+    ko: '이 기기에는 전에 "확인"으로 끝낸 요청의 데이터가 따로 남아 있어요. 그 데이터로 바꿔 다시 해 보려면 "확인"을 누르고 다시 눌러 주세요. 지금 데이터도 남겨 둬요.',
+    en: 'This device still has the data of a request you ended with "OK" before. To try with that data instead, press "OK" and then make the request again. The data you have now is kept too.',
+  },
   /** After "please try again" where nobody can tell why it failed (I240): who to turn to, and the name of the error. */
   /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
   usedElsewhere: {
@@ -1099,7 +1109,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
     case 'offline': return { advice: auto('offline', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
-    case 'undecidable': return { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
+    case 'undecidable': return d.reason === 'cross-era' ? { advice: saying(show('partly-landed', c), 'beforeUpgrade', c), sendAgain: false } : { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
     case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };
     case 'unreadable': return { advice: show('unreadable', c), sendAgain: false };
     default: return { advice: auto('unknown', c), sendAgain: false };

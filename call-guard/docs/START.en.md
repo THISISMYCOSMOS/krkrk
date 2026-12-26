@@ -31,7 +31,7 @@ async function vote(choice: number) {
   sending = true; button(); show('Sending. Approve it in your wallet when it asks.');
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // on whenever pressing something else is fine
-  if (!r.ok) return show(r.advice.text);                    // one sentence per result
+  if (!r.ok) return show(r.advice.text, r.acknowledge);     // one sentence per result
   show(r.earlier ? `Done. ${r.earlier.advice.text}` : 'Done.'); // earlier: what became of the one pressed before
   return r.result;                                          // on chain and saved
 }
