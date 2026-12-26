@@ -2,7 +2,7 @@
 
 > 한국어: [START.md](START.md) · Details and every limit: [START-DETAILS.en.md](START-DETAILS.en.md)
 
-For a Midnight browser DApp built by following the official guide. You attach one function, and then:
+For a Midnight browser DApp built by following the official guide (a server, a script, CI: [START-NODE.en.md](START-NODE.en.md)). You attach one function, and then:
 
 - When a tab is closed or killed in the middle of a request, the next start reads the chain and saves the private data.
 - When a request whose result nobody heard is pressed again, it is stopped once and says so. It is not sent twice without knowing.

@@ -5472,6 +5472,16 @@
    "test": "test/docs.node.unit.ts",
    "line": "run as it stands: done, refused, not sent"
   },
+  "x.node.procs": {
+   "status": "kept",
+   "test": "test/node.procs.unit.ts",
+   "line": "killed with SIGKILL before a write of a request"
+  },
+  "x.node.power": {
+   "status": "kept",
+   "test": "test/powercut.node.ts",
+   "line": "power cuts ("
+  },
   "x.docs.brag": {
    "status": "blank",
    "why": "사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요"

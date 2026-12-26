@@ -50,6 +50,8 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 - **Code that tries again.** Only when `r.sendAgain` is true. Otherwise wait for `onChange`. Code that always tries again hears "it is done already" and then sends one more.
 - **A new machine.** With an empty `dir` and the same `RECOVERY_CODE` and `BACKUP_DIR` it goes on from the newest backup by itself. A `dir` that was in use before never takes over by itself: if another machine went on, requests stop with `changed-elsewhere`, and `cg.takeOver()` goes on here.
 - **Several processes** of one computer may share a `dir` (`worker_threads` too). Different computers must not share it. Use one wallet account on one machine at a time.
+- **A Node app that is in use already.** Start with a new `dir` and move the old state and authority key in with `cg.join(spec, { adopt })` ([how](START-DETAILS.en.md#moving-the-data-people-already-have-adopt)). If the app used `createCallGuard`, first run `guard.reconcile()` with the old code until `guard.pending()` is empty: open requests are not moved.
+- **Time.** Each request writes one backup and waits for it. With a fake wallet a request took 0.4 to 0.8 s on the machine it was tested on (without proving and blocks), and about 2 s when another process was at work in the same `dir`.
 - **A program that ends** calls `await cg.close()` last. It finishes the backup that is being written.
 - **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first`.
 - **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy.

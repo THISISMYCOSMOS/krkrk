@@ -2,6 +2,7 @@
 //   node test/filelocks.unit.ts [seed]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fork, type ChildProcess } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -113,6 +114,18 @@ async function main() {
     const n = files(await left()).length; assert.ok(n >= 6);
     for (let i = 0; i < n; i++) for (const how of ['gone', 'empty']) { const dir = await left(), f = files(dir)[i]; if (how === 'gone') fs.rmSync(f); else fs.truncateSync(f, 0); const h = hold(fileLocks(dir), 'a'); await until(h.has, `the lock, when ${path.basename(f)} of the one that had it is ${how}`, 3_000); await h.free(); }
     console.log(`ok I222 any of the ${n} files a dead owner left is empty or not there (a power cut): the lock is free all the same`);
+  }
+  // 6. who was breaking the short lock of a dead one is gone too, or stands still: the next one finishes it, or waits without standing still itself
+  {
+    const run = (n: number) => String(n).padStart(32, '0'), gate = `${createHash('sha256').update('k').digest('hex').slice(0, 32)}.gate`, token = (r: string, n: string) => JSON.stringify({ run: r, n });
+    for (const still of [false, true]) {
+      const dir = dirOf('claim'), ended = new Set([run(8)]), l = locksIn(dir, { me: async () => run(1), isGone: async (r) => ended.has(r) }), q = (x: string) => path.join(dir, 'q', x); if (!still) ended.add(run(9));
+      fs.writeFileSync(q(gate), token(run(8), 'dead-owner')); fs.writeFileSync(q(`${gate}.dead-owner.brk`), token(run(9), 'the-breaker')); // run 9 found run 8 gone and was cut there, or paused
+      let ticks = 0; const t = setInterval(() => { ticks++; }, 5), h = hold(l, 'k');
+      if (still) { await Promise.race([sleep(300), new Promise((r) => setImmediate(r)).then(() => sleep(300))]); assert.ok(ticks > 10, 'the event loop stands still'); assert.equal(h.has(), false, 'taken while another one is breaking it'); fs.rmSync(q(gate)); fs.rmSync(q(`${gate}.dead-owner.brk`)); }
+      await until(h.has, still ? 'after the paused one went on' : 'the breaker is gone too', 5_000); clearInterval(t); await h.free(); assert.deepEqual(fs.readdirSync(path.join(dir, 'q')), [], 'left over');
+    }
+    console.log('ok I222 a process that ended while it broke the lock of another is no dead end; one that is paused there is waited for');
   }
   clearInterval(awake);
 }

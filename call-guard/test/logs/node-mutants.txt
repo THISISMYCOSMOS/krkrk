@@ -1,0 +1,60 @@
+call-guard Node start path mutation check (I220-I226), 2026-12-26T15:59:35.481Z
+source: git HEAD (ac1bdb3); node v22.23.5; copies: 2
+tests (each mutant: those named with it): locks.unit.ts, node.procs.unit.ts first, filelocks.unit.ts, node.files.unit.ts, node.unit.ts, node.procs.unit.ts newcut, node.procs.unit.ts machine, journal-hold.unit.ts, node.procs.unit.ts end
+copies: /tmp/call-guard-node-mutants-ESQt31, /tmp/call-guard-node-mutants-rKyDNz (the real sources untouched)
+
+baseline (unmutated copy): locks.unit.ts ok 3s, node.procs.unit.ts first ok 25s, filelocks.unit.ts ok 22s, node.files.unit.ts ok 6s, node.unit.ts ok 22s, node.procs.unit.ts newcut ok 23s, node.procs.unit.ts machine ok 7s, journal-hold.unit.ts ok 1s, node.procs.unit.ts end ok 3s
+
+N1 [I220] 죽은 잠금을 깰 권리를 먼저 얻지 않음: caught by locks.unit.ts
+    locks.unit.ts (0s): AssertionError [ERR_ASSERTION]: two held the lock in 23 of 337 orders
+N2 [I220] 깰 권리를 얻은 뒤 잠금을 다시 보지 않음: caught by locks.unit.ts
+    locks.unit.ts (1s): AssertionError [ERR_ASSERTION]: two held the lock in 66 of 318 orders
+N3 [I221] 같은 pid의 다른 실행을 모두 죽은 것으로 봄: caught by locks.unit.ts
+    locks.unit.ts (3s): AssertionError [ERR_ASSERTION]: a worker took the lock this thread holds
+N4 [I221] 죽은 워커를 알아보지 못함: caught by locks.unit.ts
+    locks.unit.ts (3s): AssertionError [ERR_ASSERTION]: the lock of a thread that ended is free at once
+N5 [I221] 다시 쓰인 pid를 알아보지 못함: caught by locks.unit.ts
+    locks.unit.ts (4s): AssertionError [ERR_ASSERTION]: the lock of a process that ended, whose pid another program has now, is not free
+N6 [I222] 시작 길의 잠금이 한 프로세스 안에서만 보임: caught by node.procs.unit.ts first
+    node.procs.unit.ts first (16s): AssertionError [ERR_ASSERTION]: child first: ended 1 without a word: file:///tmp/call-guard-node-mutants-rKyDNz/test/node.procs.unit.ts:27
+N7 [I222] 앞에 선 공유 잠금을 보지 않음: caught by filelocks.unit.ts
+    filelocks.unit.ts (1s): AssertionError [ERR_ASSERTION]: a reader does not go past a writer that waits
+N8 [I222] 망가진 파일을 남긴 죽은 주인이 잠금을 계속 쥠: caught by filelocks.unit.ts
+    filelocks.unit.ts (24s): AssertionError [ERR_ASSERTION]: never: the lock, when CURRENT of the one that had it is gone
+N9 [I222] 살아 있는 주인을 죽은 것으로 봄: caught by filelocks.unit.ts
+    filelocks.unit.ts (14s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N10 [I223] 사본을 디스크에 적기 전에 이름을 바꿈: caught by node.files.unit.ts
+    node.files.unit.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N11 [I223] Level의 쓰기를 기다리지 않음: caught by node.files.unit.ts
+    node.files.unit.ts (5s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N12 [I223] Level 폴더를 차례 없이 엶: caught by node.files.unit.ts
+    node.files.unit.ts (4s): AssertionError [ERR_ASSERTION]: another process opened a folder that is open here
+N13 [I223] 사본 없는 vault가 말하지 않음: caught by node.files.unit.ts
+    node.files.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+N14 [I224] 백업 폴더가 읽은 판이 아니어도 덮음: caught by node.files.unit.ts
+    node.files.unit.ts (4s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+N15 [I224] 먼저 쓴 쪽이 있어도 들어갔다고 말함: caught by node.files.unit.ts
+    node.files.unit.ts (5s): AssertionError [ERR_ASSERTION]: told that it went in, and it is not there
+N16 [I224] 같은 디스크의 백업 폴더를 말하지 않음: caught by node.unit.ts
+    node.unit.ts (11s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+N17 [I225] 이어받다 끊긴 새 기계가 멈춤: caught by node.procs.unit.ts newcut
+    node.procs.unit.ts newcut (17s): AssertionError [ERR_ASSERTION]: restore-unfinished Error: call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it
+N18 [I225] 쓰던 기계가 다른 기계의 것을 스스로 넘겨받음: caught by node.unit.ts
+    node.unit.ts (5s): AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+N19 [I225] 새 기계의 두 프로세스가 함께 준비함: caught by node.procs.unit.ts machine
+    node.procs.unit.ts machine (5s): AssertionError [ERR_ASSERTION]: the new machine has what the chain has
+N20 [I225] 물을 사람도 코드도 없는데 시작함: caught by node.unit.ts
+    node.unit.ts (6s): AssertionError [ERR_ASSERTION]: Missing expected rejection.
+N21 [I225] 비밀번호의 한글 꼴을 맞추지 않음: caught by node.unit.ts
+    node.unit.ts (10s): const no = (what                   , why        , code             = 'app-config', cause          ) => new StartError({ kind: 'show', code, text: SAYS[what][lang] }, new Error(why, { cause }));
+N22 [I225] 쓸 수 없는 폴더를 시작할 때 말하지 않음: caught by node.unit.ts
+    node.unit.ts (6s): AssertionError [ERR_ASSERTION]: Error: EPERM: operation not permitted, link
+N23 [I226] hold() 없는 일지를 말없이 받음: caught by journal-hold.unit.ts
+    journal-hold.unit.ts (1s): AssertionError [ERR_ASSERTION]: Missing expected exception.
+N24 [I226] 일지 폴더가 다른 두 프로세스를 말하지 않음: caught by journal-hold.unit.ts
+    journal-hold.unit.ts (1s): AssertionError [ERR_ASSERTION]: another folder on the same store
+N25 [I222] close()가 적고 있던 백업을 기다리지 않음: caught by node.unit.ts
+    node.unit.ts (3s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+after restoring the copies: 8 patched files equal the source in every copy
+RESULT node mutants: 25/25 caught

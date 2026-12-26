@@ -8,13 +8,13 @@
 
 | 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |
 |--|--|--|
-| 고칠 것 | 23 | 15 |
+| 고칠 것 | 22 | 15 |
 | 고칠 것(재기) | 14 | 2 |
 | 원리로 안 됨 | 29 | 16 |
 | 이번 판에 안 넣음 | 27 | 0 |
-| 모두 | 93 | 33 |
+| 모두 | 92 | 33 |
 
-## 고칠 것 (23)
+## 고칠 것 (22)
 
 심한 것부터예요.
 
@@ -42,7 +42,6 @@
 | F28 | 거절된 단계가 늦게 들어가 두 번이 되면 까닭을 틀리게 말해요 | 여러 단계를 쓰는 앱의 사용자 | `landed-but-changed`. 두 번 됐다는 말이 없어요 | 될 수 있지만 말해 줌 | 보통 요청처럼 두 번 됐다고 말해야 해요 | [상황표](SITUATIONS.md) R10 |
 | F29 | `createVault()`를 직접 부르는 앱에서는 한글을 치는 꼴(NFC·NFD)이 다르면 다른 비밀번호예요 | 비밀번호를 손으로 치는 화면을 직접 만든 앱의 사용자 | 저장소가 열리지 않는 오류. 지워지는 것은 없어요 | 없음 | Node의 시작 길은 한 꼴로 맞춰요(I225). vault도 일지와 백업처럼 두 꼴을 다 해 보면 돼요 | [한계 28](LIMITS.md), vault/README 14 |
 | F30 | 인덱서가 준 긴 글자를 자르지 않아요 | `ChainReader`를 직접 만든 앱 | 아주 긴 오류 글자 | 없음 | 자르는 줄 하나예요 | [한계 15](LIMITS.md) |
-| F31 | 문서에 사실과 다른 줄이 있어요: 멈췄다 깬 두 프로세스 시험은 이미 돌렸는데(`test/logs/twoproc-A15-file.txt`) 두 문서가 아직 안 했다고 적어요 | 문서를 읽는 개발자 | 틀린 말 | 없음 | 두 줄을 고치면 돼요 | [LIMITS](LIMITS.md) "판정 뒤 저장 전에 멈추는 실제 두 프로세스 시험은…", [INVARIANTS](INVARIANTS.md) "MASTER-PLAN A15예요(아직 안 돌림)…", [MASTER-PLAN](MASTER-PLAN.md) "멈춘 프로세스 실제 시험(I34…" |
 
 ## 고칠 것(재기) (14)
 
@@ -71,7 +70,7 @@
 
 | # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | 왜 안 되나 | 나온 곳 |
 |--|--|--|--|--|--|--|
-| P1 | 백업이 한 번도 없던 기기를 잃음. 일지 없이 이미 잃은 상태 되살리기 | `remind`를 고른 앱이나 백업을 안 붙인 Node 앱의 사용자 | 새 기기에서 `state-missing` | 잃거나 모르게 두 번 | 비밀이 그 기기에만 있었어요. 기본 길에서는 첫 요청 전에 백업을 하니 생기지 않아요. 미리 말하는 곳: START, 백업 화면 | [한계 33](LIMITS.md), [LIMITS](LIMITS.md) "일지 없이 이미 잃은 상태 되살리기…" |
+| P1 | 백업이 한 번도 없던 기기를 잃음. 일지 없이 이미 잃은 상태 되살리기 | `remind`를 고른 앱이나 시작 길을 안 쓰는 앱의 사용자 | 새 기기에서 `state-missing` | 잃거나 모르게 두 번 | 비밀이 그 기기에만 있었어요. 기본 길에서는 첫 요청 전에 백업을 하니 생기지 않아요. 미리 말하는 곳: START, 백업 화면 | [한계 33](LIMITS.md), [LIMITS](LIMITS.md) "일지 없이 이미 잃은 상태 되살리기…" |
 | P2 | `once()` 없는 계약에 다른 기기나 지운 저장소에서 같은 일을 또 함. 마지막 백업 뒤의 일도 같아요 | 기기를 바꾼 사람 | 두 번 들어가고 말이 없어요 | 모르게 두 번 | 두 기기가 함께 보는 곳이 계약과 백업뿐이에요. 저장소를 쓰면 알아채요(I163). 미리 말하는 곳: START-DETAILS "지키지 않는 것" 8, 복구할 때의 문장 | [한계 5](LIMITS.md), [한계 24](LIMITS.md), [한계 30](LIMITS.md), [한계 33](LIMITS.md), [한계 35](LIMITS.md), [I51](INVARIANTS.md), [I70](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "다른 기기나 다른 브라우저에서 누른 것…" |
 | P3 | 다른 기기에서 다시 누른 배포는 새 계약이에요 | 배포를 두 번 하는 사람 | 계약 둘 | 모르게 두 번 | 주소가 임의 값이라 앞 배포와 이을 것이 없어요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 1 | [한계 31](LIMITS.md), [한계 33](LIMITS.md), [I65](INVARIANTS.md) |
 | P4 | 누를 때마다 새로 만드는 인자(난수, 지금 시각)가 든 같은 뜻의 요청 | 그런 인자를 쓰는 앱의 사용자 | 두 번 들어가고 말이 없어요 | 모르게 두 번 | 뜻이 같은지는 앱만 알아요. `paymentId`나 `once()`로 앱이 말해 줄 수 있어요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 8 | [한계 30](LIMITS.md), [I50](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "앱이 누를 때마다 새로 만드는 인자…" |
@@ -85,12 +84,12 @@
 | P12 | 그만둔 뒤 지갑 창을 닫거나 Lace가 묶은 코인을 풀기 | Lace 사용자 | 다음 요청에서 `not-enough-funds` | 없음 | connector에 그런 요청이 없어요(midnight-wallet#705) | [I54](INVARIANTS.md), [I120](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "그만둔 요청의 뒷정리는 지갑 몫이에요…", [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "묶인 코인 풀기(Lace)…" |
 | P13 | 다른 사이트나 앱이 직접 부른 지갑 창과 겹침 | 여러 사이트를 함께 쓰는 사람 | 지갑 창이 겹쳐요 | 없음 | 다른 사이트를 볼 수 없어요 | [한계 35](LIMITS.md), [I171](INVARIANTS.md) |
 | P14 | 마지막 계정 확인과 지갑이 서명하는 사이에 계정을 바꿈 | 그 순간 계정을 바꾼 사람 | 바꾼 계정이 수수료를 내요 | 될 수 있지만 말해 줌 | 그 사이는 지갑 안이에요. F2가 이 앞까지 좁혀요 | [한계 17](LIMITS.md), [I28](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "I28-1b 남은 창…" |
-| P15 | Node에서 앱이 계정을 바꿨는데 guard에 말하지 않음 | 계정을 바꿔 쓰는 Node 앱 | 앞 계정의 상태로 만든 요청이 나가요 | 없음 | Node에는 물어볼 지갑이 없어요. 앱이 `scopeNow`를 주면 멈춰요. 미리 말하는 곳: REFERENCE | [REFERENCE](REFERENCE.md) "scopeNow…", [I28](INVARIANTS.md) |
-| P16 | 30분 넘게 멈췄다가, 잠금을 확인하고 쓰는 몇 ms 사이에 깨어난 프로세스. 다른 컴퓨터와 함께 쓰는 폴더(NFS)도 같아요 | 일지를 여러 컴퓨터가 함께 쓰는 Node 앱 | 아무 말 없음 | 잃거나 모르게 두 번 | 파일 시스템에 "잠금이 내 것일 때만 쓰기"가 없어요. 미리 말하는 곳: LIMITS 16 | [한계 16](LIMITS.md), [I34](INVARIANTS.md), [I9](INVARIANTS.md), [LIMITS](LIMITS.md) "다른 호스트(NFS 같은 네트워크 파일 시스템)…" |
+| P15 | 시작 길 밖에서 `createCallGuard`를 쓰는 앱이 계정을 바꿨는데 guard에 말하지 않음 | 조각을 직접 쓰고 계정을 바꾸는 앱 | 앞 계정의 상태로 만든 요청이 나가요 | 없음 | `createCallGuard`는 지금 계정을 물어볼 곳을 받지 않아요. 앱이 `scopeNow`를 주면 멈춰요. 시작 길은 Node에서도 스스로 줘요(F2). 미리 말하는 곳: REFERENCE | [REFERENCE](REFERENCE.md) "scopeNow…", [I28](INVARIANTS.md) |
+| P16 | 시작 길 밖에서: 30분 넘게 멈췄다가, 잠금을 확인하고 쓰는 몇 ms 사이에 깨어난 프로세스. 어느 길이든: 폴더 하나를 여러 컴퓨터가 함께 씀(NFS) | 파일 일지를 직접 쓰는 Node 앱. 폴더를 컴퓨터끼리 나누는 앱 | 아무 말 없음 | 잃거나 모르게 두 번 | 파일 시스템에 "잠금이 내 것일 때만 쓰기"가 없어요. 한 컴퓨터 안의 시작 길은 운영 체제의 잠금이라 멈춰도 안 깨져요(I222). 미리 말하는 곳: LIMITS 16, START-NODE | [한계 16](LIMITS.md), [I34](INVARIANTS.md), [I9](INVARIANTS.md), [LIMITS](LIMITS.md) "다른 호스트(NFS 같은 네트워크 파일 시스템)…" |
 | P17 | 앱이 읽고도 틀린 값을 쓰거나, 있던 사람에게 `create()`·`joinAsNew()`를 부름 | 앱의 버그를 만난 사람 | `undoChange()`로 바로 앞 값까지 돌아가요 | 잃을 수 있음 | 값의 뜻은 앱만 알아요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 5 | [한계 27](LIMITS.md), vault/README 11, [I84](INVARIANTS.md), [START-DETAILS](START-DETAILS.md) "joinAsNew()를 사람의 "처음 참여" 없이 …" |
 | P18 | SDK 함수를 앱이 직접 부름(`deployContract`, `makeTransfer`, `withContractScopedTransaction`), 맨 Level에 직접 씀 | 우리 함수를 거치지 않는 앱의 사용자 | 일반 SDK와 같아요 | 잃거나 모르게 두 번 | 거치지 않는 코드는 볼 수 없어요. vault 밖의 쓰기는 다음에 알아채요. 미리 말하는 곳: START-DETAILS "지키지 않는 것" 1 | [한계 22](LIMITS.md), [한계 31](LIMITS.md), vault/README 4, [I130](INVARIANTS.md), [LIMITS](LIMITS.md) "배포(deploy) 감싸기…" |
 | P19 | 사람이 까닭을 적고 `discard({ force })`로 지움 | 손상된 기록을 지운 사람 | 지우기 전의 경고 | 잃을 수 있음 | 무엇이 들었는지 읽을 수 없는 기록이에요. 미리 말하는 곳: `discard`가 요구하는 `reason` | [I21](INVARIANTS.md), [I14](INVARIANTS.md), [LIMITS](LIMITS.md) "사람이 고르는 손실로 둬요…" |
-| P20 | 디스크가 "썼다"고 거짓으로 답함 | 그런 기기의 사용자 | 예전 상태가 돌아와요 | 잃을 수 있음 | 앱이 알 길이 없어요. 두 자리에 써서 줄여요. 미리 말하는 곳: LIMITS 21 | [한계 21](LIMITS.md), [I80](INVARIANTS.md) |
+| P20 | 디스크가 "썼다"고 거짓으로 답함 | 그런 기기의 사용자 | 예전 상태가 돌아와요 | 잃을 수 있음 | 앱이 알 길이 없어요. 두 자리에 써서 줄여요. 미리 말하는 곳: LIMITS 21 | [한계 21](LIMITS.md), [한계 7](LIMITS.md), [I3](INVARIANTS.md), [I80](INVARIANTS.md) |
 | P21 | 자동 백업 파일을 확인하고 쓰는 사이에 동기화 프로그램이 끼어듦 | 한 파일을 두 기기가 쓰는 사람 | 나중에 `auto-backup-other` | 잃을 수 있음 | 브라우저의 파일 쓰기에는 "그대로일 때만 쓰기"가 없어요. 저장소에는 있어요(`version`). 미리 말하는 곳: START-DETAILS의 자동 백업 | [I92](INVARIANTS.md) |
 | P22 | Firefox와 Safari에서 파일로 자동 백업 | 그 브라우저 사용자 | 손으로 받는 버튼 | 없음 | 페이지가 파일을 다시 쓰는 길이 없어요 | [한계 32](LIMITS.md), [I90](INVARIANTS.md) |
 | P23 | 이 기기에서 코드를 돌리거나 프로필을 읽을 수 있는 사람에게서 비밀을 숨기기 | 기기를 함께 쓰는 사람 | 없음 | 없음 | 페이지가 읽는 것은 같은 사이트의 코드도 읽어요 | [한계 23](LIMITS.md), vault/README 5, [START-DETAILS](START-DETAILS.md) "기기 비밀은 이 기기의 코드·사람에게 보호가 없어요…" |
@@ -123,8 +122,8 @@
 | S14 | 거래 내역 화면, 상태 표시 부품, 우리가 운영하는 백업 저장소 | 없음 | 없음 | 없음 | 제품의 일이 아니에요. 붙일 예시를 줘요 | [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "거래 내역 화면…", [product/NEXT-FEATURES](product/NEXT-FEATURES.md) "우리가 운영하는 백업 저장소…" |
 | S15 | 설치한 꾸러미에서 `lab`의 탭·비교·고장 시험 돌리기, 브라우저 진단 묶음의 공개 입구 | 우리 시험을 직접 돌리려는 개발자 | 한 줄 오류로 멈춰요 | 없음 | 저장소를 받으면 돼요 | [한계 29](LIMITS.md) |
 | S16 | `scope` 없이 만든 옛 항목(0.1.0–rc3)을 저절로 옮기기, `origin`이 없는 옛 항목 가리기 | 그 판에서 바로 올리는 Node 앱 | `foreign` 또는 새 호출이 막혀요. 옛 설정으로 `reconcile()`하면 풀려요 | 없음 | 어느 계정의 것인지 적혀 있지 않아요. 잘못 옮기면 다른 계정에 써요 | [한계 14](LIMITS.md), [한계 10](LIMITS.md), [I27](INVARIANTS.md), [I14](INVARIANTS.md) |
-| S17 | 막힌 자리가 30분 뒤에 풀리는 드문 경우: 일지 지우기 실패, 다시 쓰인 pid | Node 앱 사용자 | `PendingCallError` | 없음 | 30분 뒤 저절로 풀리고 잃는 것이 없어요 | [I20](INVARIANTS.md), [LIMITS](LIMITS.md) "pid가 재사용…", [LIMITS](LIMITS.md) "항목 지우기 자체가 실패하면…" |
-| S18 | `link()`가 없는 파일 시스템(FAT 등)에서 파일 일지 쓰기 | 그런 디스크의 Node 앱 | 호출이 시작되지 않아요 | 없음 | 안전한 쪽으로 멈춰요 | [LIMITS](LIMITS.md) "link()를 못 하는 파일 시스템…" |
+| S17 | 막힌 자리가 30분 뒤에 풀리는 드문 경우: 일지 지우기 실패, macOS·Windows에서 다시 쓰인 pid나 혼자 죽은 워커 | 시작 길 밖에서 파일 일지를 직접 쓰는 Node 앱의 사용자 | `PendingCallError` | 없음 | 30분 뒤 저절로 풀리고 잃는 것이 없어요. 시작 길은 운영 체제의 잠금이라 해당이 없어요 | [한계 19](LIMITS.md), [I20](INVARIANTS.md), [LIMITS](LIMITS.md) "pid가 재사용…", [LIMITS](LIMITS.md) "항목 지우기 자체가 실패하면…" |
+| S18 | `link()`가 없는 파일 시스템(FAT 등)을 `dir`로 쓰기 | 그런 디스크의 Node 앱 | 시작할 때 `app-config`. 까닭과 할 일을 말해요. 보낸 것 없음 | 없음 | 안전한 쪽으로 멈춰요. 보통 디스크로 바꾸면 돼요 | [LIMITS](LIMITS.md) "link()를 못 하는 파일 시스템…" |
 | S19 | 보내기 전 실패의 `settled` 사건, `network` 없는 `ChainReader`의 항목 | 사건을 세는 앱 | 그 사건만 없어요. 뒤의 것은 `offline`으로 남아요 | 없음 | 안전한 쪽이고 결과는 호출이 돌려줘요 | [LIMITS](LIMITS.md) "settled 사건이 없어요…", [LIMITS](LIMITS.md) "답에 network를 주지 않으면…" |
 | S20 | `once()`는 한 사람이 평생 한 번이고, 계약 원장이 사람마다 32바이트씩 늘어요 | `once()`를 쓰는 계약의 사용자 | `done-elsewhere` | 없음 | 일부러 정한 동작이에요. 회차마다 하려면 회차 번호를 넣어요 | [I70](INVARIANTS.md) |
 | S21 | 256MB 넘는 백업 파일, 오프라인에서 백업과 복구 | 그런 사람 | 열지 않는다는 문장 | 없음 | 파일이 어느 망의 것인지 물어야 해요 | [START-DETAILS](START-DETAILS.md) "256MB가 넘는 파일도 열지 않아요…" |

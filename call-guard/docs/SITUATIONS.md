@@ -8,7 +8,7 @@
 |--|--|--|--|--|--|--|
 | 브라우저 시작 길 | 378 | 37 | 9 | 0 | 26 | 0 |
 | Node 길 | 379 | 38 | 9 | 0 | 24 | 0 |
-| 문서·도구·API | 15 | 0 | 0 | 0 | 0 | 2 |
+| 문서·도구·API | 17 | 0 | 0 | 0 | 0 | 2 |
 
 ## 빨강: 시험이 보여 준 결함
 
@@ -1167,6 +1167,8 @@
 | `x.docs.claims` | 문서의 숫자·링크·설치 줄이 코드와 기록에 맞음 | 지킴 | `test/docs.check.ts` "console.log(" |
 | `x.docs.run` | 문서의 START 예시가 그대로 돌아감 | 지킴 | `test/docs.run.unit.ts` "console.log(" |
 | `x.docs.node` | 문서의 Node 예시(START-NODE, REFERENCE의 조각)가 그대로 돌아감 | 지킴 | `test/docs.node.unit.ts` "run as it stands: done, refused, not sent" |
+| `x.node.procs` | Node: 프로세스를 요청의 쓰기마다 kill -9로 죽이고, 셋이 함께 쓰고, 멈췄다 깨움 | 지킴 | `test/node.procs.unit.ts` "killed with SIGKILL before a write of a request" |
+| `x.node.power` | Node: 요청 도중에 전원이 끊김(디스크 그림) | 지킴 | `test/powercut.node.ts` "power cuts (" |
 | `x.docs.brag` | 문서가 잰 것보다 크게 말하지 않음 | 빈칸. 사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요 |  |
 | `x.tool.audit` | audit: 놓침과 잘못 짚음 | 지킴 | `test/audit.unit.ts` "C-call-no-journal" |
 | `x.tool.flow` | flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음 | 지킴 | `test/flow.run.ts` "console.log(" |

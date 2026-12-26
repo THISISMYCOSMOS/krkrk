@@ -10,6 +10,7 @@
 2. 승인 창에서 거절한 요청의 `advice.code`는 이제 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 끊긴 지갑은 `wallet-locked`가 아니라 `wallet-disconnected`, 허용하지 않은 사이트는 `not-sent`가 아니라 `wallet-permission`이에요. `advice.text`만 보이는 앱은 바꿀 것이 없어요.
 3. 넘기기 전에 멈춘 키 교체의 `status`는 이제 `not-sent`예요.
 4. 백업 파일 형식은 그대로고 rc5와 서로 열려요.
+5. Node에서 `hold()`가 없는 직접 만든 `JournalStore`를 쓰면 `createCallGuard`가 시작하지 않아요. `hold()`를 만들거나, 프로세스를 하나만 띄우는 앱이면 `oneProcess: true`를 적으세요.
 
 **바뀐 동작과 새로 생긴 것**
 
@@ -24,8 +25,12 @@
 - **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.
 - **함께 쓸 때.** 결제와 단계도 백업을 기다려요. 비공개 데이터가 없는 계약도 단계면 기다려요. 백업을 못 써서 멈춘 결제와 단계는 "보냈다"고 하지 않아요. 두 기기가 같은 결제나 단계를 시작만 했으면 `takeOver()`가 다른 기기의 것으로 이어 가요. 단계 하나에 넘기기 전 백업 쓰기는 두 번이 아니라 한 번이에요. 시작 길의 `StepsOutcome`에 `setUp`·`backup`이 있어요.
 
+- **Node의 시작 길 (I222–I225).** `startCallGuardNode({ providers, name, indexerUri, dir, password, backupDir, recoveryCode })`, 새 입구 `@proof-kit/call-guard/start/node`([START-NODE](START-NODE.md)). 브라우저와 같은 `cg`예요: 배포, 키 바꾸기, 결제, 여러 단계, 백업 먼저, 옮겨 오기. 모든 것이 폴더 하나에 있고 프로세스와 워커 여럿이 함께 써요. 끝낼 때는 `cg.close()`. 코드는 `npx call-guard code`. 조각은 `folderStore`, `fileLocks`, `fileCopies`, `fileLevel`, `terminalScreen`. 의존 꾸러미에 `level`이 생겼어요.
+- **새 경고.** `CALL_GUARD_OTHER_JOURNAL`(한 vault에 일지 폴더가 둘), `CALL_GUARD_ONE_COPY`(`copies` 없는 `createVault`), `CALL_GUARD_SAME_DISK`와 `CALL_GUARD_BACKUP`(Node 시작 길).
+
 **고친 것**
 
+- **죽은 잠금을 둘이 쥐던 것(I220):** 주인이 죽은 파일 일지 잠금을 프로세스 셋 이상이 함께 깨면 둘이 쥘 수 있었어요. 워커 둘은 서로의 잠금을 깼어요(I221). 다시 쓰인 pid는 이제 Linux에서 알아봐요.
 - **거절된 배포가 들어갔는데 또 배포하던 것(I63):** 그 사실을 다른 탭이 알리고 기록을 지운 사이에 증명하던 누름은 새 계약을 하나 더 만들었어요. 이제 기록이 없으면 거래 번호로 체인에 물어요.
 - **유효 시간이 끝난 거래의 승인을 받던 것(I192):** 증명이나 기다림이 길면 지갑에 묻기 전에 `not-sent`로 끝나요. 오류는 `TooLateError`예요.
 - **두 번 보냄 하나를 고쳤어요(I174):** 지갑이 받은 요청이 나중에 다시 넘길 때 거절되고, 다른 요청이 그것을 지나간 뒤 처음 요청을 다시 누르면 새 거래가 만들어졌어요. 이제 같은 거래를 이어 보내거나, 그럴 수 없으면 앞 거래가 더는 못 들어갈 때까지 `PendingCallError`로 기다려요. 전 판에도 있던 문제예요.

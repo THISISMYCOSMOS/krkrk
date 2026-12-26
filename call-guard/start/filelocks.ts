@@ -95,6 +95,10 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
   const isGone = async (run: string) => { if (over.has(run)) return true; if (!(await presence.isGone(run))) return false; over.add(run); return true; };
   const token = (run: string) => JSON.stringify({ run, n: any() });
 
+  /** Asks about those who are breaking the short lock of this line (their claims, src/lock/lockfile.ts). */
+  const breakers = async (lock: string) => {
+    for (const x of readdirSync(q)) if (x.startsWith(`${lock}.gate.`) && x.endsWith('.brk')) { let who: unknown; try { who = JSON.parse(readFileSync(path.join(q, x), 'utf8')).run; } catch { /* done meanwhile, or not ours */ } if (typeof who === 'string') await isGone(who); }
+  };
   /** Under the short lock of a lock's line. fn does not wait for anything, so it is held for some file calls. undefined: not to be had until `end`. */
   const atGate = async <T>(lock: string, run: string, end: number, fn: () => T): Promise<{ v: T } | undefined> => {
     const f = path.join(q, `${lock}.gate`), ended = (seen: string) => { try { return over.has(JSON.parse(seen).run); } catch { return true; } };
@@ -104,7 +108,10 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
       const seen = (() => { try { return readFileSync(f, 'utf8'); } catch { return null; } })();
       if (seen !== null && wait > 3) {
         let who: string | undefined; try { who = JSON.parse(seen).run; } catch { /* not ours */ }
-        if (who === undefined || await isGone(who)) { changeLock(f, seen, ended, () => token(run)); continue; }
+        if (who === undefined || await isGone(who)) {
+          if (changeLock(f, seen, ended, () => token(run))) continue;
+          await breakers(lock); // somebody else is at it: it does so in a moment, or it ended there and the next turn takes its claim away
+        }
       }
       if (performance.now() > end) return undefined;
       await sleep(Math.min(20, wait) + Math.random());
@@ -112,7 +119,7 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
   };
   /** Who stands in the way of t: before it in the line, and not both shared. */
   const against = (t: Pick<Ticket, 'lock' | 'mode'> & Partial<Ticket>, now: Ticket[]) => now.filter((x) => x.lock === t.lock && x.file !== t.file && (t.seq === undefined || before(x, t as Ticket)) && !(x.mode === 'shared' && t.mode === 'shared'));
-  const clear = async (ts: Ticket[]) => { let some = false; for (const x of ts) if (await isGone(x.run)) { gone(path.join(q, x.file)); some = true; } return some; };
+  const clear = async (ts: Ticket[]) => { let some = false; for (const x of ts) if (await isGone(x.run)) { gone(path.join(q, x.file)); some ||= !existsSync(path.join(q, x.file)); } return some; };
 
   // A lock taken away by steal: whoever has it is told (request() ends with an AbortError), at the latest after TELL_MS.
   const mine = new Map<string, () => void>(); let timer: ReturnType<typeof setInterval> | undefined;
