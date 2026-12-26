@@ -100,7 +100,7 @@ const MUTATIONS: Mutation[] = [
   one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed ? ['without' as const] : [])", "'without' as const"),
   one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "'otherWayProgram' : 'otherWay'] });", "'otherWayProgram' : 'otherWay'] }, false);"),
   one('F70', 'I248', "못 쓰는 저장소를 알림이 말하지 않음", B, "now.size && stock?.unfit()) return { code: 'app-config' };", "false) return { code: 'app-config' };"),
-  one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms * 8"),
+  one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms"),
   one('F72', 'I249', "봉투를 쓰는 사이 새것이 들어오면 저장하지 못했다고 함", B, "|| round === 4 ||", "|| round === 0 ||"),
   one('F73', 'I249', "새것이 자꾸 들어오면 쉬지 않고 씀", B, "|| round === 4 ||", "||"),
   one('F74', 'I198', "방금 파일로 복구한 사람에게 파일을 찾으라고 함", B, "toldLeft !== there.text && !hadFile)", "toldLeft !== there.text)"),

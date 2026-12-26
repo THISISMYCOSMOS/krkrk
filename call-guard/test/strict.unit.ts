@@ -44,6 +44,10 @@ for (const mode of ['silent', 'error', 'junk'] as const) { // the way on, from t
   }
 }
 ok('the store away (silent, failing, junk): not sent, before the wallet is asked; the button beside the sentence asks once: a file (goes, and the file brings it all back), without (goes, says so, and ends by itself when the store is back), or closed: nothing changed, and pressed again when the store is back it goes');
+for (const types of ['1', '2']) { // a store that says nothing for as long as it is waited for: waited for once, before the question, and not once more after the answer
+  const { io, p, d } = world(), s = await p.open(d, { more: { timing: { fileMs: 3_000, laterMs: 100, retryMs: 60_000 } } }); await p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); p.shelf.mode = 'silent'; let answered = 0;
+  const b = await s.setUpBackup(screen(p, () => { answered = performance.now(); return types; })), after = performance.now() - answered; assert.equal(b.ok, types === '1'); assert.ok(after < 1_800, `${types}: ${after} ms`); void io; s.stop();
+}
 { // a screen that can save no file is not offered one; without a screen the result says it, and continueWithout() is there
   const w = await ready({ lang: 'ko' }); w.p.shelf.mode = 'error'; await stopped(w, 'ko'); const { saveFile, ...sc } = screen(w.p, () => '1'); void saveFile; const b = await w.s.setUpBackup(sc); assert.equal(sc.asked[0], SAY.storeWait.ko); assert.deepEqual([b.ok, b.advice.code], [false, 'backup-store-unreachable'], '1 was not offered');
   assert.equal((await w.s.setUpBackup()).advice.code, 'backup-store-unreachable'); assert.equal((await w.s.setUpBackup({ ...sc, with: 'store' })).advice.code, 'backup-store-unreachable', 'the app chose the place: no question'); assert.equal((await w.s.continueWithout()).code, 'backup-without'); assert.equal(said(await w.c.vote('2')), 'ok'); w.s.stop();
