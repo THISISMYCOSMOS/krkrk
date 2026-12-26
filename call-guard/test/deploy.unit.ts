@@ -159,7 +159,7 @@ for (const lang of ['ko', 'en'] as const) {
   ok('another wallet account: not sent when it changed before or while proving; what one account deployed is not stored for, told as done to, or in the way of another, and is settled when the first is back');
 }
 {
-  const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; block(io); s.stop(); edit(io, (w) => { w.genesis = 'cd'.repeat(32); }); const d2 = await d.died(), s2 = await d2.open();
+  const { io, d } = world(true); const s = await d.open(); await press(s); const [m] = d.made; block(io); s.stop(); edit(io, (w) => { w.genesis = 'cd'.repeat(32); }); const d2 = await d.died(), s2 = await d2.open({}, { networkId: 'preview' });
   assert.deepEqual(rows(s2.recovered), [['foreign', 'show', 'other-network', false, m.address, false]]); await none(s2, m, 'another network'); const n = d.made.length;
   assert.deepEqual(said(await press(s2)), ['not-sent', 'show', 'store-other-network', false]); assert.equal(d.made.length, n); s2.stop();
   edit(io, (w) => { delete w.genesis; }); const s3 = await (await d2.died()).open(); assert.deepEqual(rows(s3.recovered), [['stored', 'show', 'deployed', false, m.address, true]]); await kept(s3, m); s3.stop();

@@ -56,7 +56,9 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     let n = 0; x.w.lies = async (_ids, real) => { x.w.hit('a wrong answer'); if (n++ % 2) return { nonsense: true }; const a = await real(); return { ...a, found: null }; }; const q = await x.press(); if (!q.ok && x.a.row !== 'pay' /* the same bytes, whatever happens (I184) */) assert.notEqual(q.sendAgain, true, `${codeOf(q)}: it is on the chain`); x.calm(); if (q.ok) await x.end(); else await x.follow();
   },
   async 'c-other'(x) {
-    await x.start(); await x.cut('after'); const was = x.w.io.read(); x.w.io.write({ ...was, landed: {}, mempool: {}, genesis: 'ff'.repeat(32) }); x.w.hit('a chain made anew'); await x.again({ attach: false }).catch((e) => { x.say(`(start: ${e.advice?.code ?? e.message})`); }); const n = x.w.all().length;
+    await x.start(); await x.cut('after'); const was = x.w.io.read(); x.w.io.write({ ...was, landed: {}, mempool: {}, genesis: 'ff'.repeat(32) }); x.w.hit('a chain made anew'); const n = x.w.all().length;
+    await x.again({ attach: false }).then(() => assert.fail('it started on a chain made anew, beside the data of the one before'), (e) => { assert.ok(e.advice, String(e)); x.say(`(start: ${e.advice.code})`); sentence(e.advice); }); // the way on is test/aside.unit.ts
+    x.w.io.write({ ...x.w.io.read(), genesis: 'ff'.repeat(32) }); await x.again({ attach: false, env: { networkId: 'preview' } }); // a wallet on another network
     try { await x.a.prep(x.w, x.p, false); const r = await x.press(); assert.ok(!r.ok, 'a request went to another chain with the data of this one'); } catch (e: any) { if (!e.said) throw e; x.say(`(join: ${e.said})`); } assert.equal(x.w.all().length, n, 'nothing went to the other chain');
     x.w.io.write(was); await x.again(); await x.follow();
   },

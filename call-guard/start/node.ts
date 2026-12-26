@@ -5,6 +5,7 @@
 // no request on private state leaves before a backup of it is somewhere else and somebody has the code.
 //   <dir>/<name>-call-guard/journal, deploys, payments   the open requests          level    the official private state store
 //                          /copies                       the second place of every value     locks    see filelocks.ts
+//   <dir>/<name>-call-guard-aside.json                   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard-1, ...)
 import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
@@ -14,9 +15,10 @@ import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
 import type { LockManagerLike, Vault } from '../vault/index.ts';
 import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNeed, type BackupScreen, type BackupStore, type Lang, type StartEnvironment, type StartOptions, type StartSession } from './index.ts';
+import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { fileLocks } from './filelocks.ts';
-import { fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
+import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
 import { terminalScreen } from './terminal.ts';
 
 export * from './index.ts';
@@ -77,6 +79,20 @@ const SAYS = {
     ko: '이 폴더는 다른 비밀번호로 잠겨 있어요. 처음에 쓰던 비밀번호를 주세요. 지운 것은 없어요.',
     en: 'This folder is locked with another password. Give the one it was started with. Nothing was removed.',
   },
+  lostPassword: { ko: '잃어버렸으면 되찾을 수 없어요.', en: 'If it is lost, nobody can bring it back.' },
+  /** I245, instead of the button "OK": after the sentence that says what is so. */
+  aside: {
+    ko: '새로 시작하려면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요(또는 dir을 새 폴더로 바꾸세요). 이 폴더는 그대로 두고, 같은 recoveryCode의 백업이 있으면 거기서 이어 가요.',
+    en: 'To start afresh call setAside() of this error once and start the app again (or give a new folder as dir). This folder stays as it is, and with the same recoveryCode the app goes on from the backup if there is one.',
+  },
+  asideReset: {
+    ko: '먼저 indexerUri가 맞는지 봐 주세요. 네트워크가 정말 새로 만들어졌으면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요(또는 dir을 새 폴더로 바꾸세요). 이 폴더는 그대로 두고 새로 시작해요.',
+    en: 'First check indexerUri. If the network really was made anew, call setAside() of this error once and start the app again (or give a new folder as dir). This folder stays as it is, and the app starts afresh.',
+  },
+  asideBack: {
+    ko: '그 데이터로 돌아가려면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요. 지우는 것은 없어요.',
+    en: 'To go back to it call setAside() of this error once and start the app again. Nothing is removed.',
+  },
   weakPassword: {
     ko: '비밀번호가 약해요. 16자 이상으로, 대문자·소문자·숫자·기호 가운데 셋 이상을 섞고, 같은 글자나 이어지는 글자를 넷 이상 잇지 마세요.',
     en: 'The password is too weak: 16 characters or more, three of upper case, lower case, digits and signs, and no four equal or consecutive ones in a row.',
@@ -111,7 +127,8 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
 
-  const root = path.join(path.resolve(dir), `${opts.name}-call-guard`), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
+  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${opts.name}-call-guard-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : e; });
+  const root = path.join(path.resolve(dir), baseOf(opts.name, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
   let store: BackupStore | undefined = opts.backupStore;
@@ -124,10 +141,13 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
     store = folderStore(b);
   }
   const locks = own.locks ?? fileLocks(at('locks')), copies = fileCopies(at('copies'), password);
-  try { await copies.ready(); } catch (e) { if (e instanceof WrongPasswordError) throw no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e); throw e; }
+  try { await copies.ready(); } catch (e) {
+    if (!(e instanceof WrongPasswordError)) throw e; const said = no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e);
+    throw new StartError({ ...said.advice, text: `${said.advice.text} ${SAYS.lostPassword[lang]} ${SAYS.aside[lang]}` }, said.cause, leave(aside, was).go);
+  }
   const made: StartEnvironment = {
     journal: new FileJournalStore(at('journal'), password), deployJournal: new FileJournalStore(at('deploys'), password), transferJournal: new FileJournalStore(at('payments'), password),
-    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, ...(code ? { code } : {}), ...own,
+    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, ...(code ? { code } : {}), ...own,
   };
   const pieces = wrap ? wrap(made) : made;
 

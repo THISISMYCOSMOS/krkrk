@@ -26,11 +26,12 @@ import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { timed } from '../src/core/time.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
-import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
+import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, VaultNetworkError, type KnownNetwork, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
+import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
 import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
@@ -158,6 +159,8 @@ export interface StartEnvironment {
   authority?: AuthorityTools;
   /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
   autoFile?: AutoFile;
+  /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
+  aside?: AsideStore;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
@@ -380,9 +383,14 @@ export interface StartSession {
 export class StartError extends Error {
   readonly code = 'CALL_GUARD_START';
   readonly advice: Advice;
-  constructor(advice: Advice, cause: unknown) {
+  /**
+   * I245: only where this device can never open its data again (another key, a damaged record, a network that was made anew): "OK" beside the sentence. The data is
+   * left where it is, and the next start begins beside it; the person then restores a backup. It loads the page again; a program starts again by itself.
+   */
+  readonly setAside?: () => Promise<void>;
+  constructor(advice: Advice, cause: unknown, setAside?: () => Promise<void>) {
     super(`call-guard/start: ${advice.code}: ${String((cause as Error | undefined)?.message ?? cause).slice(0, 200)}`, { cause });
-    this.name = 'StartError'; this.advice = advice;
+    this.name = 'StartError'; this.advice = advice; if (setAside) this.setAside = setAside;
   }
 }
 
@@ -421,7 +429,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if (backupFirst && typeof opts.onBackupNeeded !== 'function') throw new StartError({ ...show('app-config'), text: SAY.backupNoScreen[lang] }, new Error("backup: 'first' (the default) needs onBackupNeeded; or write backup: 'remind'"));
   /** One stage of starting: what it throws becomes a StartError, by its own kind or else by the stage. */
   const stage = async <T>(otherwise: AdviceCode, run: () => T | Promise<T>): Promise<T> => {
-    try { return await run(); } catch (error) { throw new StartError(adviceForFailure(error, otherwise, lang), error); }
+    try { return await run(); } catch (error) { throw asideOf(adviceForFailure(error, otherwise, lang), error); }
+  };
+  let asides: AsideStore | undefined, where: Aside | null = null;
+  /** I245: with a way out where there is no other. */
+  const asideOf = (advice: Advice, error: unknown, net?: { stored?: KnownNetwork; now?: KnownNetwork }): StartError => {
+    const said = net ? 'networkReset' : advice.code === 'device-secret-changed' ? 'keyGone' : advice.code === 'unreadable' ? 'recordGone' : undefined; if (!said) return new StartError(advice, error);
+    if (!asides) return new StartError({ ...advice, text: `${SAY[said][lang]} ${NOTE.asideTeam[lang]}` }, error);
+    const { back, go } = leave(asides, where, net?.stored, net?.now), then = (asides.how ?? NOTE)[back ? 'asideBack' : net ? 'asideReset' : 'aside'];
+    return new StartError({ ...advice, text: `${SAY[back ? 'asideBack' : said][lang]} ${then[lang]}` }, error, go);
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
   const accountId = await stage('wallet-locked', async () => {
@@ -434,19 +450,24 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* not granted */ }
 
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
-  const password = env.password ?? deviceSecret(`${name}-call-guard`);
+  asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${name}-call-guard-aside`, accountId)); where = await stage('storage-unavailable', async () => await asides?.get() ?? null);
+  const base = baseOf(name, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
+  const password = env.password ?? deviceSecret(base);
   const journalPassword = await stage('storage-unavailable', () => password());
-  const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
+  const journal = env.journal ?? new IndexedDbJournalStore(`${base}-journal`, journalPassword);
   let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
-    name: `${name}-call-guard`, accountId, password, networkId,
+    name: base, accountId, password, networkId,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
-    ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${name}-call-guard-copies`, journalPassword) }),
+    ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
     onEvent: (e) => { if (e.code === 'copy-failed') setTimeout(bare, 0); },
   }));
+  // I245: the same name of a network and another chain under it: it was made anew (or the indexer is another one). No wallet can be switched back to the one before
+  { const net = await made.network(), { recorded, current } = net, own = recorded?.networkId === current?.networkId;
+    if (current && ((net.state === 'foreign-network' && own && recorded) || (!recorded && strayed(where, current)))) throw asideOf(show('store-other-network'), new VaultNetworkError(recorded ?? current, current), { stored: recorded, now: current }); }
   // I242: a record of ours that is damaged and has no copy would fail later, at a press, where nothing can be done about it: said now, with the way out (setAside)
   await stage('start-failed', async () => { if ((await made.network()).state !== 'foreign-network') for (const r of RECORDS) await made.record(r); });
   const vault = env.store?.(made) ?? made;
@@ -553,7 +574,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   /** The journal without what this page has said already: a backup made in that moment has no more to tell than one made after it. */
   const untold = (j: JournalStore, g: () => Pick<typeof guard, 'toldOf'> | undefined): JournalStore => new Proxy(j, { get: (o: any, k) => (k === 'list' ? async () => { const l = await o.list(); return { ...l, entries: l.entries.filter((e: JournalEntry) => !g()?.toldOf(e)) }; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   const missing = new Set<string>(); // contracts this page could not join for want of a state
-  const auto = env.autoFile ?? (env.journal ? undefined : autoFile(idbAuto(`${name}-call-guard-autofile`, `${networkId} ${vault.scope}`)));
+  const auto = env.autoFile ?? (env.journal ? undefined : autoFile(idbAuto(`${base}-autofile`, `${networkId} ${vault.scope}`)));
   const backups = createBackups({
     missing,
     name, networkId, vault, journal: untold(journal, () => guard), ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
@@ -565,7 +586,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     aside: closing.aside, counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key || (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function')) return false; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
-    ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
+    ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
@@ -581,7 +602,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     if (store !== undefined) return store !== null;
     try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
   };
-  const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
+  const deploysName = `${base}-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const deploys = createDeploys({
     ...release, ...holding(true),
@@ -600,7 +621,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     waits: (row) => { const id = {}; stalled.set(id, row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
-  const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
+  const payName = `${base}-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
   const transfers = createTransfers({
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
@@ -612,8 +633,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
+  /** I245: a damaged entry of a journal is in the way for good, and nobody can read which request it was. The backup has that request: afresh beside it, not without it. */
+  const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: SAY.entryGone[lang] }, acknowledge: leave(asides, where).go }) : r);
   const view = (r: SettleResult, here = false): Recovery => {
-    const row = viewOf(r, here), id = r.entry?.id;
+    const row = lost(viewOf(r, here)), id = r.entry?.id;
     return r.outcome === 'dropped' && id !== undefined && !here ? Object.assign(row, { acknowledge: () => dropNews((x) => x.entry!.id === id) }) : row;
   };
   const settledOf = (e: unknown): SettleResult | undefined => (e instanceof PendingCallError ? e.settled : e instanceof CallNotStoredError && e.entry?.key ? { key: e.entry.key, entry: e.entry, outcome: e.outcome, reason: e.reason, detail: e.detail } as SettleResult : undefined);
@@ -737,7 +760,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
-      return { ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(settledOf(error))), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) };
+      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(settledOf(error))), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
     } finally { mine.set(slot, (mine.get(slot) ?? 1) - 1); backups.look(); }
   };
 
@@ -886,15 +909,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     async replaceAuthority(spec) {
       try {
         const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
-        const r = await authority.replace(spec); return r.ok ? r : { ...r, ...backups.beside(r.error) };
+        const r = await authority.replace(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { backups.look(); }
     },
-    async deploy(spec) { try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : { ...d, ...backups.beside(d.error) }; if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
+    async deploy(spec) { try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
     async transfer(spec) {
       transfers.check(spec);
       try {
         const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
-        const r = await transfers.transfer(spec); return r.ok ? r : { ...r, ...backups.beside(r.error) };
+        const r = await transfers.transfer(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { backups.look(); }
     },
     recover,

@@ -202,8 +202,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The wallet is locked or not connected to this page, so nothing was started. Please unlock the wallet and reload this page.',
   },
   'device-secret-changed': {
-    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed; please do not clear this device\'s data and tell the app\'s team.',
+    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았으니 이 기기의 데이터를 지우지 말고, 앱을 다시 열어 주세요. 그러면 어떻게 하면 되는지 알려 드려요.',
+    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed; please do not clear this device\'s data, and open the app again: it tells you what to do.',
   },
   'storage-unavailable': {
     ko: '이 브라우저 창에는 데이터를 저장할 수 없어서 시작하지 않았어요. 시크릿 창이 아닌 보통 창에서 이 페이지를 다시 열어 주세요.',
@@ -676,6 +676,33 @@ export const SAY = {
     ko: '거절됐다던 앞 요청도 체인에 들어가서, 같은 요청이 두 번 반영됐을 수 있어요. 한 번만 하려던 것이면 앱 운영자에게 알려 주세요.',
     en: 'The request that was said to be refused got onto the chain too, so the same request may have been done twice. If you wanted it only once, please tell the app\'s team.',
   },
+  // StartError with setAside (I245): what is so, then NOTE.aside or NOTE.asideReset
+  keyGone: {
+    ko: '이 기기의 데이터를 여는 열쇠가 바뀌어서 저장된 데이터를 열 수 없어요. 아무것도 지우지 않았어요.',
+    en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed.',
+  },
+  recordGone: {
+    ko: '이 기기에 저장된 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요.',
+    en: 'A record saved on this device is damaged and cannot be read. Nothing was removed.',
+  },
+  /** One entry of a journal: the rest can be read, so the person without a backup is told not to leave it. */
+  entryGone: {
+    ko: '이 기기에 적어 둔 지난 요청의 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요. 백업이 있으면 이 앱의 다른 탭을 닫고 "확인"을 누른 다음 백업으로 복구해 주세요. 예전 데이터는 그대로 두고 새로 시작해요. 백업이 없으면 누르지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device\'s record of an earlier request is damaged and cannot be read. Nothing was removed. If you have a backup, close the other tabs of this app, press "OK" and then restore the backup: the old data stays where it is and the app starts afresh. Without a backup do not press it, and tell the app\'s team.',
+  },
+  networkReset: {
+    ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 새 네트워크에서 쓸 수 없고, 아무것도 지우지 않았어요.',
+    en: 'The network this app is connected to was made anew or is another one. The data on this device belongs to the network before, so it cannot be used on the new one. Nothing was removed.',
+  },
+  asideBack: {
+    ko: '이 기기에서 지금 쓰는 데이터는 다른 네트워크의 것이에요. 이 네트워크에서 쓰던 예전 데이터가 이 기기에 남아 있어요.',
+    en: 'The data this device uses now belongs to another network. The data you had on this network is still on this device.',
+  },
+  /** The same network name and another chain, noticed by a page that is open: the start that follows has the way out. */
+  networkMoved: {
+    ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 여기서 쓸 수 없어요. 보낸 것도 지운 것도 없어요. 앱을 다시 열면 어떻게 하면 되는지 알려 드려요.',
+    en: 'The network this app is connected to was made anew or is another one. The data on this device belongs to the network before, so it cannot be used here. Nothing was sent and nothing was removed. Open the app again and it tells you what to do.',
+  },
   /** 'undecidable' of an entry from before an upgrade of the network ('cross-era', I37): the chain does not say any more. */
   beforeUpgrade: {
     ko: '네트워크가 새 판으로 바뀌기 전에 보낸 요청이라, 체인에 들어갔는지 이제 확인할 수 없어요. 들어갔는지 화면에서 보고, "확인"을 누르면 이 기기의 데이터로 계속해요.',
@@ -747,8 +774,8 @@ export const SAY = {
     en: 'What was done later in the older version of this app is stored apart on this device. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
   },
   networkRestarted: {
-    ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
-    en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
+    ko: '이 백업은 네트워크가 새로 시작되기 전의 것이라 지금 네트워크에서는 쓸 수 없고, 아무것도 바꾸지 않았어요. 버리지는 말고, 지금 네트워크에서는 처음부터 새로 시작해 주세요.',
+    en: 'This backup is from before the network was started over, so it cannot be used on the network of now, and nothing was changed. Keep it, and start from the beginning on this network.',
   },
   // I161-I166. 'backup-first' five times
   confirmFirst: {
@@ -948,12 +975,27 @@ export const NOTE = {
     ko: '이 기기에는 전에 "확인"으로 끝낸 요청의 데이터가 따로 남아 있어요. 그 데이터로 바꿔 다시 해 보려면 "확인"을 누르고 다시 눌러 주세요. 지금 데이터도 남겨 둬요.',
     en: 'This device still has the data of a request you ended with "OK" before. To try with that data instead, press "OK" and then make the request again. The data you have now is kept too.',
   },
-  /** After "please try again" where nobody can tell why it failed (I240): who to turn to, and the name of the error. */
+  /** I245: what "OK" does beside keyGone, recordGone, networkReset and asideBack. */
+  aside: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 그다음 백업으로 복구해 주세요.',
+    en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. Then please restore your backup.',
+  },
+  asideReset: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 네트워크가 바뀐다는 말을 못 들었으면 누르지 말고 나중에 다시 열어 보세요.',
+    en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. If you were not told of a new network, do not press it and open this page again later.',
+  },
+  asideBack: {
+    ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 그 데이터로 돌아가요. 지우는 것은 없어요.',
+    en: 'Close the other tabs of this app and press "OK" to go back to it. Nothing is removed.',
+  },
+  /** Stores the app put together itself: nothing here could begin beside them. */
+  asideTeam: { ko: '이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.', en: 'Please do not clear this device\'s data, and tell the app\'s team.' },
   /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
   usedElsewhere: {
     ko: '다른 기기에서 이 앱을 썼다면 새로 만들지 말고, 그 기기의 복구 코드로 먼저 복구해 주세요.',
     en: 'If you used this app on another device, do not start over here: first restore with that device\'s recovery code.',
   },
+  /** After "please try again" where nobody can tell why it failed (I240): who to turn to, and the name of the error. */
   tellIfAgain: {
     ko: '또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
     en: 'If it says the same, please tell the app\'s team. (error: {name})',
@@ -989,10 +1031,13 @@ const PAGE_GONE = /dynamically imported module|importing a module script failed|
 /** The ledger's words for bytes of another version. */
 const OTHER_BYTES = /\bexpected header tag\b|\bunsupported (ledger|transaction|protocol) version\b/i;
 /** I240: what is known of an error, from the outside in, at most 8 causes deep. 'again': it passes by itself. undefined: nobody can tell. */
+/** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). */
+const sameName = (e: any): boolean => typeof e.storedNetwork?.networkId === 'string' && e.storedNetwork.networkId === e.currentNetwork?.networkId;
 export function whyOf(err: unknown): Why | 'again' | undefined {
   let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined, weak: Why | undefined;
   for (let i = 0; x && typeof x === 'object' && i < 8; x = x.cause as typeof x, i++) {
     const words = typeof x.message === 'string' ? x.message : '';
+    if (x.name === 'VaultNetworkError' && sameName(x)) return { code: 'store-other-network', say: 'networkMoved' };
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) { const code = BY_NAME[x.name]; if (!WEAK.has(x.name)) return { code }; weak ??= { code }; continue; }
     if (/\bfailed assert\b/i.test(words)) return { code: 'contract-refused' }; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold
     const sdk = meansOf(x); // (by code, class name, tag, or the name inside the ledger's words)

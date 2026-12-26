@@ -54,6 +54,7 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 - **Time.** Each request writes one backup and waits for it. With a fake wallet a request took 0.4 to 0.8 s on the machine it was tested on (without proving and blocks), and 2 to 3 s when other processes sent requests in the same `dir` too.
 - **A program that ends** calls `await cg.close()` last. It finishes the backup that is being written.
 - **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first`.
-- **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy.
+- **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy. When changing `dir` is hard, call `e.setAside()` of the error once and start again: the app begins in a new folder inside the same `dir` and leaves the old one as it is. The same goes for a network that was made anew under its old name. It never happens by itself.
+- **When a sentence says "OK"**, that means the `acknowledge()` of that result.
 - For data you can lose, write `backup: 'remind'`. Requests then go without a backup.
 - For the pieces alone see [`createCallGuard` in REFERENCE](REFERENCE.en.md#node). They have no deployments, key replacement, payments, steps or backup-first.

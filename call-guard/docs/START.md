@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
-  .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김
+  .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"

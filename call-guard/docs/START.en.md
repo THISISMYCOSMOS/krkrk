@@ -22,7 +22,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of a request that had to wait; once for each
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // nothing is being checked any more: the button is back
-  .catch((e) => { show(e.advice?.text ?? String(e)); throw e; }); // cannot start, e.g. the wallet is locked
+  .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text); // with the private data stored here. None: "… restore your backup file first …"

@@ -58,6 +58,8 @@ interface Kept {
   confirmed?: true | 'later';
   /** continueWithout(): since when (ISO). */
   without?: string;
+  /** I245: in the place of this code was an envelope of the network before (the same name, made anew): it stays there, and the envelopes of this network are beside it. */
+  beside?: { code: string; net: string };
   /** I163: this device's name inside the envelopes, the number of the last one it made, and what it put into the store or took over from there, the last one first: "<hash> <its own number, 0 for one it took over>". */
   device?: string; n?: number; sent?: string[]; /** Which of them `auto` tells about. */ of?: string;
   /** Something of this device is in the store: another device could go on from it. Not said of a first write whose answer never came (docs/LIMITS.md). (Not written down by a version before this: isThere().) */
@@ -250,8 +252,21 @@ export function createBackups(d: BackupDeps) {
   const ring = async (code: string): Promise<Keys> => { const id = await keyId(code), k = sealing?.id === id ? sealing : await d.keys.get().catch(() => null); return keyring(k?.id === id ? [{ ...k, password: code }] : []); };
 
   // ---- I163, I164: the store, as the file that is written by itself
-  let place = { of: '', id: '' };
-  const placeOf = async (code: string) => (place.of === code ? place : place = { of: code, id: await storeId(d.name, d.networkId, code) }).id;
+  let place: { of: string; id: string; net?: string } = { of: '', id: '' };
+  const besideId = (code: string, net?: string) => storeId(d.name, net === undefined ? d.networkId : `${d.networkId} ${net}`, code);
+  const placeOf = async (code: string) => { if (place.of === code) return place.id; const b = (await read())?.beside; const net = b?.code === code ? b.net : undefined; return (place = { of: code, id: await besideId(code, net), net }).id; };
+  /** Written down once something of this device is there, or came from there: an empty device takes no network for having looked. */
+  const noteBeside = () => keep((k) => (k.code === place.of && place.net !== undefined && k.beside?.net !== place.net ? { ...k, beside: { code: place.of, net: place.net } } : undefined));
+  /**
+   * I245: an envelope of another chain under the same network name is nobody's that goes on here, and nothing this device may write over: the indexer can have been the wrong
+   * one, and it may be the only copy. true: from now on the place beside it counts, the same one for every device with this code on this network.
+   */
+  async function movedFrom(code: string, of: { genesis: string; origin?: string }): Promise<boolean> {
+    const { current, recorded } = await vault.network(), here = current?.genesis ? current : recorded; if (!here?.genesis) return false;
+    const net = here.genesis !== of.genesis ? here.genesis : here.origin && of.origin && here.origin !== of.origin ? here.origin : undefined; if (net === undefined) return false;
+    const id = await besideId(code, net); if (await placeOf(code) === id) return false;
+    place = { of: code, id, net }; await noteBeside(); return true;
+  }
   const SAYS = { device: { code: 'changed-elsewhere', what: 'otherDevice' }, file: { code: 'changed-elsewhere', what: 'otherDeviceFile' }, gone: { code: 'backup-first', what: 'storeLost' } } as const;
   /** Why nothing is sent from here since another device goes on, or may. */
   const elsewhere = (k: Kept): Say | null => (k.other ? SAYS[k.other] : null);
@@ -266,7 +281,7 @@ export function createBackups(d: BackupDeps) {
     async whose(text) {
       const k = await read(); if (!k?.code) return 'other';
       try {
-        const w = (await openBox(text, k.code, await ring(k.code))).payload.writer;
+        const { payload } = await openBox(text, k.code, await ring(k.code)), w = payload.writer; if (await movedFrom(k.code, payload.network)) return 'moved';
         if (!w || w.place !== await placeOf(k.code)) return 'old';
         // the same name and not among what was sent from here: so old that it dropped out of that list, or a copy of this browser profile (or a later state of it) wrote it
         if (w.device === k.device) { const own = (k.sent ?? []).map(numberIn).filter((n) => n > 0); return (k.sent ?? []).length >= SENT && own.length > 0 && w.n < Math.min(...own) ? 'old' : 'other'; }
@@ -879,17 +894,21 @@ export function createBackups(d: BackupDeps) {
     }
     const no = (s: Say, error?: unknown): RestoreResult => ({ ok: false, advice: say(s), ...(error === undefined ? {} : { error }) });
     const code = await readCode(typed); if (code === null) return no({ code: 'backup-code-typo' });
-    const id = await placeOf(code), had = await read(), mine = had?.code === code ? had : null; let there: { text: string } | null, w: Writer | undefined;
+    let id = await placeOf(code); const had = await read(), mine = had?.code === code ? had : null; let there: { text: string } | null, w: Writer | undefined;
     try { there = await asked(d.store, FILE_MS).get(id); } catch (error) { return no({ code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
     if (mine?.other === 'device' && (!there || (mine.sent ?? []).map(hashIn).includes(await hashOf(there.text)))) { warned = 'device'; return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
     if (!there) { const k = mine && isThere(mine) ? await known() : null; return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found' }); }
     const keys = await ring(code);
-    try { w = (await openBox(there.text, code, keys)).payload.writer; } catch (error) { return no({ code: 'backup-unreadable', what: 'storeDamaged' }, error); }
+    try {
+      const { payload } = await openBox(there.text, code, keys); w = payload.writer;
+      // I245: of the network before: is there one of this network beside it? Else the sentence about the one there
+      if (await movedFrom(code, payload.network)) { const newer = await asked(d.store, FILE_MS).get(await placeOf(code)).catch((e) => { throw new StoreError('get() failed', e); }); if (newer) { there = newer; id = await placeOf(code); w = (await openBox(newer.text, code, keys)).payload.writer; } }
+    } catch (error) { if (error instanceof StoreError) return no({ code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); return no({ code: 'backup-unreadable', what: 'storeDamaged' }, error); }
     if (w?.place !== id) return no({ code: 'backup-unreadable', what: 'storeDamaged' }, new StoreError('the envelope there was written for another place'));
     if (w.left && w.device !== mine?.device && toldLeft !== there.text) { toldLeft = there.text; return no({ code: 'backup-older', what: 'leftBehind' }); }
     const r = await restore(there.text, code, keys, { n: w.n, device: w.device, hash: await hashOf(there.text) }); if (!r.ok) return r;
-    stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
+    await noteBeside(); stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended): what it wrote is taken as well
     if ((await read())?.other === 'device' && turn < 3) { const newer = await restoreBackup(null, typed, turn + 1); if (!newer.ok) return newer; }
     return r;
